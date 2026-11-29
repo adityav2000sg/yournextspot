@@ -156,7 +156,7 @@ export default function VisitEntryPanel({ slug, initialVisits, compact = false }
               max={10}
               step={0.1}
               required
-              value={form.rating}
+              value={form.rating ?? ""}
               onChange={(e) => setForm((current) => ({ ...current, rating: Number(e.target.value) }))}
               className="input mt-2 min-h-[42px] py-2 text-sm"
             />
@@ -196,7 +196,7 @@ export default function VisitEntryPanel({ slug, initialVisits, compact = false }
         <label className="flex items-center gap-3 text-sm text-mist-300">
           <input
             type="checkbox"
-            checked={form.wouldReturn}
+            checked={form.wouldReturn === true}
             onChange={(e) => setForm((current) => ({ ...current, wouldReturn: e.target.checked }))}
             className="h-4 w-4 accent-aqua"
           />
@@ -234,7 +234,7 @@ export default function VisitEntryPanel({ slug, initialVisits, compact = false }
               <article key={visit.id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-sm text-gilt">{visit.rating.toFixed(1)} / 10</p>
+                    <p className="font-mono text-sm text-gilt">{visit.rating == null ? "Unrated" : visit.rating.toFixed(1) + " / 10"}</p>
                     <p className="mt-1 text-xs text-mist-400">
                       {new Date(visit.visitDate).toLocaleDateString("en-SG", {
                         day: "2-digit",
@@ -244,9 +244,9 @@ export default function VisitEntryPanel({ slug, initialVisits, compact = false }
                       {visit.companion ? ` · ${visit.companion}` : ""}
                     </p>
                   </div>
-                  <span className={`decision-chip ${visit.wouldReturn ? "border-aqua/25 bg-aqua/10 text-aqua" : "border-ember/25 bg-ember/10 text-ember"}`}>
+                  {visit.wouldReturn != null && <span className={`decision-chip ${visit.wouldReturn ? "border-aqua/25 bg-aqua/10 text-aqua" : "border-ember/25 bg-ember/10 text-ember"}`}>
                     {visit.wouldReturn ? "return" : "skip next"}
-                  </span>
+                  </span>}
                 </div>
                 {visit.favoriteItem && <p className="mt-2 text-sm text-mist-200">Best: {visit.favoriteItem}</p>}
                 {visit.note && <p className="mt-2 text-sm leading-6 text-mist-300">{visit.note}</p>}

@@ -98,16 +98,34 @@ export async function googlePlaces(params: URLSearchParams, ip: string) {
         signal: AbortSignal.timeout(5500),
       },
     );
-    if (!res.ok)
-      return json(
-        {
-          error:
-            res.status === 429
-              ? "Google Maps search has reached its quota. Try again later."
-              : "Google Maps could not return this listing. Try the guide or search again.",
-        },
-        res.status === 429 ? 429 : 502,
+    if (!res.ok) {
+      const failure = (await res.json().catch(() => null)) as {
+        error?: {
+          message?: string;
+          status?: string;
+          details?: Array<{ reason?: string }>;
+        };
+      } | null;
+      const reasons =
+        failure?.error?.details?.map((detail) => detail.reason ?? "") ?? [];
+      const billing =
+        reasons.some((r) => r.includes("BILLING")) ||
+        /billing/i.test(failure?.error?.message ?? "");
+      const label = billing
+        ? "Provider billing is inactive. Worldwide search will resume when Google Cloud billing is active."
+        : res.status === 429
+          ? "Google Maps search has reached its quota. Try again later."
+          : res.status === 403 || res.status === 401
+            ? "Google Maps has denied access to worldwide search. You can still use the Singapore guide."
+            : "Google Maps could not return this listing. Try the guide or search again.";
+      // Provider status codes suffice for operations. Never log a key or a member's search.
+      console.warn(
+        "Places request rejected",
+        res.status,
+        reasons.filter((r) => /^[A-Z_]{1,80}$/.test(r)),
       );
+      return json({ error: label }, res.status === 429 ? 429 : 502);
+    }
     if (id) return json({ place: listing((await res.json()) as Listing) });
     const data = (await res.json()) as { places?: Listing[] };
     const places = (data.places ?? [])

@@ -24,6 +24,10 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to attach to your visit.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos to include in your food and drink passport.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>YourNextSpot uses the microphone only when you tap the voice orb so it can turn your request into text.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

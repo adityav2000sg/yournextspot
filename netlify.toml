@@ -1,8 +1,6 @@
 [build]
-  command = "npm run build -w client"
+  command = "node scripts/build-netlify.mjs"
   publish = "client/dist"
 
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+[functions]
+  node_bundler = "esbuild"

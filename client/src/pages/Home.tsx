@@ -68,17 +68,6 @@ export default function Home({ onSignIn }: { onSignIn: () => void }) {
   const timeContext = useSingaporeClock();
 
   useEffect(() => {
-    const isMobile = window.matchMedia("(max-width: 680px)").matches;
-    const sessionKey = "yns.voiceWelcomeSeen";
-    if (!isMobile || window.sessionStorage.getItem(sessionKey)) return;
-    const timer = window.setTimeout(() => {
-      window.sessionStorage.setItem(sessionKey, "1");
-      setVoiceOpen(true);
-    }, 650);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     api.areas().then(setAreas).catch(() => setAreas([]));
     api.spots().then(setAllSpots).catch(() => setAllSpots([]));
   }, []);
@@ -154,9 +143,9 @@ export default function Home({ onSignIn }: { onSignIn: () => void }) {
             <span className="eyebrow text-aqua">Singapore, picked with intent</span>
             <LiveStatus mode={timeContext.modeLabel} compact className="hidden sm:inline-flex" />
           </div>
-          <h1>One good place.<br /><span>No group-chat spiral.</span></h1>
+          <h1>Singapore atlas<span>.</span></h1>
           <p className="hero-lede">
-            Tell us the mood, or trust a quick pull. Every result comes from one shared Singapore list—not an endless search page.
+            Search the guide, ask the concierge or explore places on the map.
           </p>
 
           <div id="concierge" className="mt-6 scroll-mt-24">

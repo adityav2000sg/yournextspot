@@ -64,18 +64,21 @@ export interface Me {
   displayName: string | null;
 }
 
+export type PassportPlace = Pick<Spot, "name" | "category" | "area" | "cuisine"> & { slug: string | null; googlePlaceId?: string | null };
+
 export interface VisitEntry {
   id: string;
-  spotId: string;
+  spotId: string | null;
   visitDate: string;
-  rating: number;
+  rating: number | null;
   note: string | null;
   favoriteItem: string | null;
   companion: string | null;
-  wouldReturn: boolean;
+  wouldReturn: boolean | null;
   createdAt: string;
   updatedAt: string;
-  spot?: Pick<Spot, "id" | "slug" | "name" | "area" | "cuisine" | "price">;
+  spot?: PassportPlace;
+  photoCount?: number;
 }
 
 export interface LockerSummary {
@@ -110,4 +113,13 @@ export interface ConciergeResponse {
   spots: Spot[];
   source: "claude" | "local" | "offline" | "clarification";
   suggestions?: string[];
+}
+
+export interface GoogleListing {
+  id: string;
+  name: string;
+  address: string;
+  mapsUrl: string;
+  closed: boolean;
+  attributions: { provider?: string; providerUri?: string }[];
 }

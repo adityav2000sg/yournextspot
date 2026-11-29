@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type SpotQuery } from "../api";
+import { type SpotQuery } from "../api";
 import type { Spot } from "../types";
 import { CATEGORY_META } from "../lib/tiers";
 import TierCrest from "./TierCrest";
@@ -86,13 +86,7 @@ export default function DecideOverlay({
     }
 
     const start = Date.now();
-    let resultSpot: Spot | null = null;
-    let failed = false;
-
-    api
-      .random(filters)
-      .then((s) => (resultSpot = s))
-      .catch(() => (failed = true));
+    const resultSpot = availableRankedPool[rollKey % availableRankedPool.length].spot;
 
     const tick = () => {
       if (cancelled) return;
@@ -108,10 +102,6 @@ export default function DecideOverlay({
         setResult(finalSpot);
         setPhase("revealed");
         onPickedRef.current(finalSpot);
-        return;
-      }
-      if (elapsed > 3500 && failed) {
-        setPhase("error");
         return;
       }
       const delay = Math.min(50 + Math.pow(elapsed / 2200, 2.1) * 245, 320);

@@ -96,7 +96,7 @@ export default function SpotDetail({ onSignIn }: Props) {
     return (
       <main className="mx-auto max-w-4xl px-5 py-32 text-center">
         <p className="font-display text-3xl text-mist-100">That place is not in the atlas.</p>
-        <Link to="/#atlas" className="btn-secondary mt-5">Back to the atlas</Link>
+        <Link to="/explore#atlas" className="btn-secondary mt-5">Back to the atlas</Link>
       </main>
     );
   }
@@ -110,7 +110,7 @@ export default function SpotDetail({ onSignIn }: Props) {
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-5 sm:pt-12">
-      <Link to="/#atlas" className="inline-flex items-center gap-2 text-sm text-mist-400 hover:text-mist-100">← Back to the atlas</Link>
+      <Link to="/explore#atlas" className="inline-flex items-center gap-2 text-sm text-mist-400 hover:text-mist-100">← Back to the atlas</Link>
 
       <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="rounded-3xl border border-white/10 bg-ink-800/70 p-5 sm:p-8">
@@ -156,6 +156,7 @@ export default function SpotDetail({ onSignIn }: Props) {
 
           <div className="mt-5 flex flex-wrap gap-2">
             {spot.googleMapsUrl && <a href={spot.googleMapsUrl} target="_blank" rel="noreferrer" className="btn-primary">Open in Maps</a>}
+            <Link to={"/passport?spot=" + encodeURIComponent(spot.slug)} className="btn-primary">Stamp a visit</Link>
             <SaveSpotButton slug={spot.slug} saved={spot.saved} onSignIn={onSignIn} onChange={(saved) => setSpot((current) => current ? { ...current, saved } : current)} />
             <button type="button" onClick={() => setSharing(true)} className="btn-secondary">Share</button>
             <Link to={queryForSimilarPull(spot)} className="btn-secondary">Find something similar</Link>

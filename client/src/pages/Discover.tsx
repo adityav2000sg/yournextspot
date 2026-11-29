@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useSingaporeClock } from "../components/LiveStatus";
-import { PassportArt } from "../components/PassportArt";
+import VenueMap from "../components/VenueMap";
+import { AppIcon } from "../components/AppIcon";
 import { categoryLabels, passportStats } from "../lib/passport";
 import { recommend, type Preference } from "../lib/recommend";
 import { usePassport } from "../lib/usePassport";
 import { staticSpots } from "../lib/staticCatalog";
-import { tierMeta, TIERS } from "../lib/tiers";
+import { TIERS } from "../lib/tiers";
 import type { Category, Spot, Tier } from "../types";
 
 export default function Discover() {
@@ -65,214 +66,257 @@ export default function Discover() {
     setPreference("balanced");
     setIndex(0);
   }
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = [
+    area !== "all",
+    budget > 0,
+    occasion !== "all",
+    preference !== "balanced",
+  ].filter(Boolean).length;
+  const firstRow = Math.floor(selectedIndex / 5) * 5;
+  const shortlist = ranked.slice(firstRow, firstRow + 5);
   return (
-    <main className="field-guide">
-      <section className="dispatch-hero">
-        <div className="dispatch-intro">
-          <p className="kicker">
-            <span className="locator" /> SINGAPORE FIELD GUIDE
-          </p>
-          <h1>
-            Where to <i>next?</i>
-          </h1>
-          <p className="lede">Find your next table, coffee or nightcap.</p>
-          <div className="city-time">
-            <span>SGT</span> {time.timeLabel} <i /> {time.dayLabel}
+    <main className="field-guide discover-screen">
+      <header className="screen-heading">
+        <div>
+          <div className="screen-location">
+            <AppIcon name="pin" size={15} /> Singapore <span>·</span>{" "}
+            {time.timeLabel} SGT
           </div>
+          <h1>Discover</h1>
         </div>
-        <Link className="passport-teaser" to="/passport">
-          <div className="book-stage">
-            <PassportArt total={visits.length} compact />
-          </div>
-          <div>
-            <p className="kicker">YOUR COLLECTION</p>
-            <h2>Food &amp; drink passport</h2>
-            <p>
-              {stats.places.length
-                ? stats.places.length + " places · " + visits.length + " visits"
-                : "Collect the places you’ve tried."}
-            </p>
-            <span>Open passport ↗</span>
-          </div>
+        <Link to="/passport?add=1" className="log-action">
+          <AppIcon name="plus" size={17} />
+          Log visit
         </Link>
-      </section>
-      <section className="pick-console">
-        <div className="pick-controls">
-          <p className="kicker">DECISION ENGINE</p>
-          <h2>Pick my spot</h2>
-          <div className="seg-tabs">
-            {(Object.keys(categoryLabels) as Category[]).map((c) => (
-              <button
-                key={c}
-                aria-pressed={category === c}
-                onClick={() => {
-                  setCategory(c);
-                  setIndex(0);
-                }}
-              >
-                {categoryLabels[c]}
-              </button>
-            ))}
-          </div>
-          <div className="filter-fields">
-            <label>
-              Neighbourhood
-              <select
-                value={area}
-                onChange={(e) => {
-                  setArea(e.target.value);
-                  setIndex(0);
-                }}
-              >
-                <option value="all">Anywhere in Singapore</option>
-                {areas.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Budget
-              <select
-                value={budget}
-                onChange={(e) => {
-                  setBudget(Number(e.target.value));
-                  setIndex(0);
-                }}
-              >
-                <option value="0">Any price</option>
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    Up to {"$".repeat(n)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Occasion
-              <select
-                value={occasion}
-                onChange={(e) => {
-                  setOccasion(e.target.value as Tier | "all");
-                  setIndex(0);
-                }}
-              >
-                <option value="all">Any occasion</option>
-                {Object.values(TIERS).map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Visit history
-              <select
-                value={preference}
-                onChange={(e) => {
-                  setPreference(e.target.value as Preference);
-                  setIndex(0);
-                }}
-              >
-                <option value="balanced">Best match</option>
-                <option value="discover">Somewhere new</option>
-                <option value="return">Would go back</option>
-              </select>
-            </label>
-          </div>
+      </header>
+      <div className="discover-toolbar">
+        <div className="seg-tabs">
+          {(Object.keys(categoryLabels) as Category[]).map((c) => (
+            <button
+              key={c}
+              aria-pressed={category === c}
+              onClick={() => {
+                setCategory(c);
+                setIndex(0);
+              }}
+            >
+              <AppIcon name={c} size={17} />
+              {categoryLabels[c]}
+            </button>
+          ))}
         </div>
-        <div className="pick-ticket" aria-live="polite">
-          <div className="ticket-head">
-            <span className="kicker">YOUR PICK</span>
-            <span className="ticket-code">
-              SIN /{" "}
-              {category === "bar"
-                ? "DRK"
-                : category === "coffee"
-                  ? "CAF"
-                  : "EAT"}
-            </span>
-          </div>
+        <button
+          className="filter-button"
+          aria-expanded={filtersOpen}
+          aria-controls="discovery-filters"
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <AppIcon name="sliders" size={17} />
+          Filters{filterCount > 0 && <b>{filterCount}</b>}
+        </button>
+      </div>
+      <div hidden={!filtersOpen} id="discovery-filters">
+        <div className="filter-fields">
+          <label>
+            Neighbourhood
+            <select
+              value={area}
+              onChange={(e) => {
+                setArea(e.target.value);
+                setIndex(0);
+              }}
+            >
+              <option value="all">Anywhere in Singapore</option>
+              {areas.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Budget
+            <select
+              value={budget}
+              onChange={(e) => {
+                setBudget(Number(e.target.value));
+                setIndex(0);
+              }}
+            >
+              <option value="0">Any price</option>
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  Up to {"$".repeat(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Occasion
+            <select
+              value={occasion}
+              onChange={(e) => {
+                setOccasion(e.target.value as Tier | "all");
+                setIndex(0);
+              }}
+            >
+              <option value="all">Any occasion</option>
+              {Object.values(TIERS).map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Visit history
+            <select
+              value={preference}
+              onChange={(e) => {
+                setPreference(e.target.value as Preference);
+                setIndex(0);
+              }}
+            >
+              <option value="balanced">Best match</option>
+              <option value="discover">Somewhere new</option>
+              <option value="return">Would go back</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div className="discover-layout">
+        <section className="recommendation-card">
+          <VenueMap spots={ranked.map((r) => r.spot)} selected={result?.spot} />
           {result ? (
-            <>
-              <div className="ticket-body">
-                <p>
-                  {[result.spot.cuisine, result.spot.price]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <h2>
-                  <Link to={"/spot/" + result.spot.slug}>
-                    {result.spot.name}
-                  </Link>
-                </h2>
-                <p className="ticket-area">
-                  {result.spot.area || "Singapore"}
-                  {tierMeta(result.spot.ownerTier)?.short
-                    ? " · " + tierMeta(result.spot.ownerTier)?.short
-                    : ""}
-                </p>
-                <p className="ticket-reason">{result.reason}</p>
+            <div className="recommendation-body" aria-live="polite">
+              <div className="pick-label">
+                <span />
+                YOUR PICK
               </div>
-              <div className="ticket-end">
-                <div>
-                  <Link
-                    className="ticket-button"
-                    to={"/spot/" + result.spot.slug}
+              <h2>
+                <Link to={"/spot/" + result.spot.slug}>{result.spot.name}</Link>
+              </h2>
+              <dl className="place-facts">
+                {[
+                  ["Area", result.spot.area],
+                  ["Cuisine / style", result.spot.cuisine],
+                  ["Spend", result.spot.price],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value || "Unlisted"}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="match-reason">{result.reason}</p>
+              <div className="pick-actions">
+                <Link className="accent-btn" to={"/spot/" + result.spot.slug}>
+                  View place
+                </Link>
+                {ranked.length > 1 && (
+                  <button
+                    className="quiet-btn"
+                    onClick={() => setIndex(selectedIndex + 1)}
                   >
-                    View place
-                  </Link>
-                  {ranked.length > 1 && (
-                    <button onClick={() => setIndex(selectedIndex + 1)}>
-                      Another pick
-                    </button>
-                  )}
-                </div>
-                <span>
-                  {selectedIndex + 1} / {ranked.length}
-                </span>
+                    <AppIcon name="switch" size={16} />
+                    Another pick
+                  </button>
+                )}
+                {result.spot.googleMapsUrl && (
+                  <a
+                    className="hours-link"
+                    href={result.spot.googleMapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Check hours
+                  </a>
+                )}
               </div>
-              <a
-                className="hours-link"
-                href={result.spot.googleMapsUrl ?? undefined}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Check hours in Google Maps ↗
-              </a>
-            </>
+            </div>
           ) : (
-            <div className="ticket-body">
-              <h2>No match yet.</h2>
-              <p>
-                {preference === "return"
-                  ? "Log a favourite in your passport, or widen your search."
-                  : "Try another neighbourhood or a wider budget."}
-              </p>
-              <button className="ticket-button" onClick={reset}>
+            <div className="recommendation-body">
+              <h2>No matches</h2>
+              <p className="match-reason">Try a wider area or budget.</p>
+              <button className="quiet-btn" onClick={reset}>
                 Reset filters
               </button>
             </div>
           )}
-        </div>
-      </section>
-      <section className="next-tools">
-        <Link to="/passport?add=1">
-          <span className="tool-symbol">⌕</span>
-          <div>
-            <h2>Search a place</h2>
-            <p>Find a venue worldwide and stamp a visit.</p>
-          </div>
-          <span>↗</span>
-        </Link>
-        <Link to="/explore#atlas">
-          <span className="tool-symbol">◎</span>
-          <div>
-            <h2>Explore Singapore</h2>
-            <p>{spots.length} guide listings · List, map and concierge</p>
-          </div>
-          <span>↗</span>
-        </Link>
-      </section>
+        </section>
+        <aside className="discovery-side">
+          <section className="shortlist panel">
+            <header>
+              <h2>Shortlist</h2>
+              <span>{ranked.length} matches</span>
+            </header>
+            {shortlist.map(({ spot }, i) => (
+              <button
+                key={spot.slug}
+                aria-pressed={firstRow + i === selectedIndex}
+                onClick={() => setIndex(firstRow + i)}
+              >
+                <span className="list-position">
+                  {String(firstRow + i + 1).padStart(2, "0")}
+                </span>
+                <span className="shortlist-name">
+                  <strong>{spot.name}</strong>
+                  <small>
+                    {[spot.cuisine, spot.area].filter(Boolean).join(" · ") ||
+                      "Singapore"}
+                  </small>
+                </span>
+                <span className="list-price">{spot.price || "—"}</span>
+              </button>
+            ))}
+            {ranked.length > 5 && (
+              <div className="list-page">
+                <span>
+                  {firstRow + 1}–{Math.min(firstRow + 5, ranked.length)} of{" "}
+                  {ranked.length}
+                </span>
+                <button
+                  aria-label="Previous five matches"
+                  disabled={firstRow === 0}
+                  onClick={() => setIndex(firstRow - 5)}
+                >
+                  ‹
+                </button>
+                <button
+                  aria-label="Next five matches"
+                  disabled={firstRow + 5 >= ranked.length}
+                  onClick={() => setIndex(firstRow + 5)}
+                >
+                  ›
+                </button>
+              </div>
+            )}
+            {!ranked.length && (
+              <p className="match-reason">No venues meet these filters.</p>
+            )}
+          </section>
+          <Link className="passport-summary panel" to="/passport">
+            <header>
+              <div>
+                <AppIcon name="passport" />
+                <h2>Your passport</h2>
+              </div>
+              <AppIcon name="next" size={17} />
+            </header>
+            <div className="mini-stats">
+              {[
+                [stats.places.length, "Places"],
+                [visits.length, "Visits"],
+                [stats.areas.length, "Areas"],
+              ].map(([v, l]) => (
+                <div key={l}>
+                  <strong>{v}</strong>
+                  <small>{l}</small>
+                </div>
+              ))}
+            </div>
+          </Link>
+        </aside>
+      </div>
     </main>
   );
 }

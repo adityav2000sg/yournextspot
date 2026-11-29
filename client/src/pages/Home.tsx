@@ -135,15 +135,15 @@ export default function Home({ onSignIn }: { onSignIn: () => void }) {
 
   return (
     <main className="relative pb-20">
-      <div className="noise" />
+
 
       <section className="home-hero mx-auto max-w-7xl px-4 pb-8 pt-5 sm:px-5 sm:pb-10 sm:pt-9">
         <div className="hero-copy">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="eyebrow text-aqua">Singapore, picked with intent</span>
+            <span className="eyebrow text-aqua">Singapore</span>
             <LiveStatus mode={timeContext.modeLabel} compact className="hidden sm:inline-flex" />
           </div>
-          <h1>Singapore atlas<span>.</span></h1>
+          <h1>Atlas</h1>
           <p className="hero-lede">
             Search the guide, ask the concierge or explore places on the map.
           </p>
@@ -170,7 +170,7 @@ export default function Home({ onSignIn }: { onSignIn: () => void }) {
 
         <aside className="hero-guide" aria-label="Catalogue overview">
           <div>
-            <p className="eyebrow text-gilt">Your shared atlas</p>
+            <p className="eyebrow text-gilt">Places in the guide</p>
             <h2>{loading ? "—" : stats.total}</h2>
             <p>restaurants, cafés, and bars across Singapore</p>
           </div>
@@ -187,15 +187,13 @@ export default function Home({ onSignIn }: { onSignIn: () => void }) {
               </button>
             ))}
           </div>
-          <p className="hero-guide-note">Built for the places your people actually recommend, revisit, and photograph.</p>
         </aside>
       </section>
 
       <section id="atlas" className="mx-auto max-w-7xl scroll-mt-24 px-4 sm:px-5">
         <div className="atlas-heading">
           <div>
-            <p className="eyebrow text-orchid">The atlas</p>
-            <h2>Find somewhere worth going.</h2>
+            <h2>Browse places</h2>
           </div>
           <div className="view-switch" aria-label="Choose atlas view">
             {(["cards", "map"] as const).map((mode) => (

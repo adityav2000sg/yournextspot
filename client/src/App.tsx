@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { AppIcon } from "./components/AppIcon";
 import AuthModal from "./components/AuthModal";
 import Discover from "./pages/Discover";
 const Home = lazy(() => import("./pages/Home"));
@@ -14,9 +15,9 @@ const Profile = lazy(() => import("./pages/Profile"));
 function Header({ onSignIn }: { onSignIn: () => void }) {
   const { user } = useAuth();
   return <header className="guide-header"><div>
-    <Link className="wordmark" to="/"><span className="brand-sign" aria-hidden>◎</span>YourNextSpot</Link>
-    <nav aria-label="Main navigation"><NavLink end to="/">Discover</NavLink><NavLink to="/explore">Atlas</NavLink><NavLink to="/passport">Passport</NavLink>
-      {user && <NavLink to="/locker">Locker</NavLink>}</nav>
+    <Link className="wordmark" to="/"><span className="brand-sign"><AppIcon name="restaurant" size={19} /></span>YourNextSpot</Link>
+    <nav aria-label="Main navigation"><NavLink end to="/"><AppIcon name="discover" size={18} />Discover</NavLink><NavLink to="/explore"><AppIcon name="atlas" size={18} />Atlas</NavLink><NavLink to="/passport"><AppIcon name="passport" size={18} />Passport</NavLink>
+      {user && <NavLink to="/locker"><AppIcon name="locker" size={18} />Locker</NavLink>}</nav>
     {user ? <Link className="account-link" to="/profile">Account</Link> : <button onClick={onSignIn} className="account-link">Sign in</button>}
   </div></header>;
 }
@@ -57,7 +58,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={window.location.hash === "#atlas" ? <Home onSignIn={() => setAuthOpen(true)} /> : <Discover />} />
             <Route path="/explore" element={<Home onSignIn={() => setAuthOpen(true)} />} />
-            <Route path="/passport" element={<Passport key={user?.id ?? "device"} onSignIn={() => setAuthOpen(true)} />} />
+            <Route path="/passport" element={<Passport key={user?.id ?? "device"} />} />
             <Route path="/spot/:slug" element={<SpotDetail onSignIn={() => setAuthOpen(true)} />} />
             <Route path="/locker" element={<Locker onSignIn={() => setAuthOpen(true)} />} />
             <Route path="/locker/:id" element={<Locker onSignIn={() => setAuthOpen(true)} />} />

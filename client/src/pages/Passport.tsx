@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import { PassportArt } from "../components/PassportArt";
+import VenueMap from "../components/VenueMap";
+import { AppIcon } from "../components/AppIcon";
 import StampEditor from "../components/StampEditor";
 import { GoogleCredit } from "../components/PlaceSearch";
 import {
@@ -121,7 +122,7 @@ function VisitRow({
         }}
       >
         <span className={"stamp-icon " + p.category}>
-          {p.category === "restaurant" ? "F" : p.category === "bar" ? "D" : "C"}
+          <AppIcon name={p.category} size={18} />
         </span>
         <span className="stamp-title">
           <strong>
@@ -212,7 +213,7 @@ function VisitRow({
   );
 }
 
-export default function Passport({ onSignIn }: { onSignIn: () => void }) {
+export default function Passport() {
   const { user, owner, visits, loading, error, refresh } = usePassport();
   const [params, setParams] = useSearchParams();
   const [spots, setSpots] = useState<Spot[]>(staticSpots);
@@ -360,35 +361,26 @@ export default function Passport({ onSignIn }: { onSignIn: () => void }) {
         />
       ) : (
         <>
-          <section className="passport-banner">
+          <header className="screen-heading">
             <div>
-              <p className="kicker">PERSONAL FIELD GUIDE</p>
-              <h1>
-                Your passport<span>.</span>
-              </h1>
-              <p className="lede">
-                {user
-                  ? "Your private food and drink journal."
-                  : "Your food and drink journal, saved on this device."}
+              <p className="screen-location">
+                <AppIcon name="passport" size={16} />
+                {user ? "Private journal" : "Saved on this device"}
               </p>
-              <div className="hero-buttons">
-                <button className="accent-btn" onClick={add} disabled={loading}>
-                  + Stamp a visit
-                </button>
-                {stats.visits.length > 0 && (
-                  <button className="quiet-btn" onClick={share}>
-                    Share stats
-                  </button>
-                )}
-                {!user && (
-                  <button className="text-button" onClick={onSignIn}>
-                    Sign in
-                  </button>
-                )}
-              </div>
+              <h1>Passport</h1>
             </div>
-            <PassportArt total={visits.length} compact />
-          </section>
+            <div className="hero-buttons">
+              {stats.visits.length > 0 && (
+                <button className="quiet-btn" onClick={share}>
+                  Share stats
+                </button>
+              )}
+              <button className="log-action" onClick={add} disabled={loading}>
+                <AppIcon name="plus" size={17} />
+                Log visit
+              </button>
+            </div>
+          </header>
           {!!user && deviceCount > 0 && (
             <div className="sync-note">
               Bring {deviceCount} device visit{deviceCount === 1 ? "" : "s"}{" "}
@@ -435,18 +427,26 @@ export default function Passport({ onSignIn }: { onSignIn: () => void }) {
             </p>
           ) : (
             <>
-              <div className="metric-strip">
-                {[
-                  [stats.places.length, "Places"],
-                  [stats.visits.length, "Visits"],
-                  [stats.visits.length - stats.places.length, "Revisits"],
-                  [stats.areas.length, "Areas logged"],
-                ].map(([n, l]) => (
-                  <div key={l}>
-                    <strong>{n}</strong>
-                    <span>{l}</span>
-                  </div>
-                ))}
+              <div className="passport-overview">
+                <VenueMap
+                  collection
+                  spots={spots.filter((s) =>
+                    stats.places.some(({ place }) => place.slug === s.slug),
+                  )}
+                />
+                <div className="metric-strip">
+                  {[
+                    [stats.places.length, "Places"],
+                    [stats.visits.length, "Visits"],
+                    [stats.visits.length - stats.places.length, "Revisits"],
+                    [stats.areas.length, "Areas logged"],
+                  ].map(([n, l]) => (
+                    <div key={l}>
+                      <strong>{n}</strong>
+                      <span>{l}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
               {!stats.visits.length ? (
                 <div className="journal-panel empty-pass">
@@ -459,7 +459,7 @@ export default function Passport({ onSignIn }: { onSignIn: () => void }) {
                   <p>
                     {visits.length
                       ? "Change the year or passport to see your other visits."
-                      : "Start with a place you remember. Past visits count, too."}
+                      : "Log a restaurant, café or bar to start your visit history and cuisine breakdown."}
                   </p>
                   <button className="text-button" onClick={add}>
                     Add a visit
@@ -469,7 +469,6 @@ export default function Passport({ onSignIn }: { onSignIn: () => void }) {
                 <>
                   <div className="insight-grid">
                     <section className="journal-panel">
-                      <p className="kicker">TASTE PROFILE</p>
                       <h2>
                         {cat === "all" || cat === "restaurant"
                           ? "Cuisine breakdown"
@@ -510,7 +509,6 @@ export default function Passport({ onSignIn }: { onSignIn: () => void }) {
                       )}
                     </section>
                     <section className="journal-panel">
-                      <p className="kicker">PERSONAL RECORDS</p>
                       <h2>Your regulars</h2>
                       <dl className="record-list">
                         <div>
@@ -555,8 +553,7 @@ export default function Passport({ onSignIn }: { onSignIn: () => void }) {
                     </section>
                   </div>
                   <section className="journal-panel">
-                    <p className="kicker">VISIT HISTORY</p>
-                    <h2>Your stamps</h2>
+                    <h2>Visit history</h2>
                     {stats.visits.slice(0, limit).map((visit) => (
                       <VisitRow
                         key={owner + visit.id}

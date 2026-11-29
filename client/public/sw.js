@@ -1,4 +1,4 @@
-const CACHE = "yns-passport-v2";
+const CACHE = "yns-passport-v3";
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

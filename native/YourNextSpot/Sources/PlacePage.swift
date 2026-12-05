@@ -37,7 +37,7 @@ struct PlacePage: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: "\(place.name), \(place.subtitle). Found it on YourNextSpot.") { Image(systemName: "square.and.arrow.up") }
+                ShareLink(item: "\(place.name), \(place.subtitle). Found it on Chili.") { Image(systemName: "square.and.arrow.up") }
             }
         }
         .safeAreaInset(edge: .bottom) {

@@ -177,7 +177,7 @@ struct LogoBoardView: View {
                 } wordmark: {
                     HStack(spacing: 10) {
                         StickerMark(fill: Theme.primary, dot: Theme.ground).frame(width: 40, height: 40)
-                        Text("yournextspot").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                        Text("chili").font(Typo.display(28)).foregroundStyle(Theme.ink)
                     }
                 }
                 LogoConcept(letter: "C", name: "Three spots",
@@ -186,7 +186,7 @@ struct LogoBoardView: View {
                 } wordmark: {
                     HStack(spacing: 10) {
                         TrioMark(colors: [Theme.restaurant, Theme.coffee, Theme.bar]).frame(width: 54, height: 40)
-                        Text("yournextspot").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                        Text("chili").font(Typo.display(28)).foregroundStyle(Theme.ink)
                     }
                 }
             }

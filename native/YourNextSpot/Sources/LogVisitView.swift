@@ -211,7 +211,7 @@ struct MomentView: View {
 
     private var shareText: String {
         let link = session.user?.inviteUrl.map { " Come compare notes: \($0)" } ?? ""
-        return "\(place.name): \(rating.word). I'm keeping score of every spot on YourNextSpot.\(link)"
+        return "\(place.name): \(rating.word). I'm keeping score of every spot on Chili.\(link)"
     }
 
     var body: some View {

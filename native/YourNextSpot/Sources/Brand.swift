@@ -169,7 +169,7 @@ struct BrandBoardView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 10) {
                         BrandMark(direction: d, size: 34, color: d.onPrimary, cutout: d.primary)
-                        Text("yournextspot").font(d.display(28)).foregroundStyle(d.onPrimary)
+                        Text("chili").font(d.display(28)).foregroundStyle(d.onPrimary)
                     }
                     Text(d.tagline).font(d.display(40)).foregroundStyle(d.onPrimary).lineSpacing(-4)
                     Text(d.story).font(.system(size: 15)).foregroundStyle(d.onPrimary.opacity(0.85))

@@ -69,7 +69,7 @@ struct ProfileView: View {
 
                 Section {
                     if let invite = session.user?.inviteUrl {
-                        ShareLink(item: "I'm keeping score of every spot I eat and drink at on YourNextSpot. Add me: \(invite)") {
+                        ShareLink(item: "I'm keeping score of every spot I eat and drink at on Chili. Add me: \(invite)") {
                             Label("Bring a friend", systemImage: "person.badge.plus")
                         }
                     }
@@ -90,7 +90,7 @@ struct ProfileView: View {
                 }
 
                 Section {
-                    Text("YourNextSpot \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
+                    Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                         .font(Typo.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }

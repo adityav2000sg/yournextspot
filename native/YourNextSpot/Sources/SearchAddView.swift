@@ -48,7 +48,7 @@ struct SearchAddView: View {
                         }
                     }
                     if apple.locationDenied {
-                        Text("Location is off for YourNextSpot. Turn it on in Settings to find spots near you.")
+                        Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
                             .font(Typo.secondary).foregroundStyle(.secondary)
                     }
                     if apple.query.isEmpty { emptyState } else { results }

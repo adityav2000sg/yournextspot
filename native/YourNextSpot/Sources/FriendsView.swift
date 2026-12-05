@@ -12,7 +12,7 @@ struct FriendsView: View {
     @State private var blocking: Friend?
 
     private var inviteText: String {
-        "I'm keeping score of every spot I eat and drink at on YourNextSpot. Add me: \(session.user?.inviteUrl ?? "")"
+        "I'm keeping score of every spot I eat and drink at on Chili. Add me: \(session.user?.inviteUrl ?? "")"
     }
 
     var body: some View {

@@ -23,7 +23,7 @@ struct OnboardingView: View {
                             VStack(spacing: 16) {
                                 Image("Logo").resizable().scaledToFit().frame(width: 180, height: 180)
                                     .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
-                                Text("yournextspot").font(Typo.display(34)).foregroundStyle(Theme.primary)
+                                Text("chili").font(Typo.display(34)).foregroundStyle(Theme.primary)
                             }
                         } else if i == pages.count - 1 {
                             ZStack {

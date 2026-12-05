@@ -512,7 +512,7 @@ final class Store: ObservableObject {
 
     /// A summary of everything you've logged, for "Export everything".
     func exportFile() -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("YourNextSpot export.json")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Chili export.json")
         let e = JSONEncoder.api
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         struct Export: Encodable { let visits: [Visit]; let hitList: [Place]; let lists: [SpotList] }

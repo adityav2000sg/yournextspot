@@ -66,6 +66,7 @@ struct SpotPage: View {
                     .foregroundStyle(Color(uiColor: .systemBackground))
                     .background(Color.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
+            .buttonStyle(.plain)
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(.bar)
         }
@@ -211,7 +212,7 @@ struct ActionTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 18, weight: .regular))
+                Image(systemName: icon).font(.system(size: 18, weight: .regular)).frame(height: 22)
                 Text(title).font(.caption.weight(.medium))
             }
             .frame(maxWidth: .infinity, minHeight: 64)

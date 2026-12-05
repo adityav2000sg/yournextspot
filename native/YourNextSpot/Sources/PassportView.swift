@@ -69,7 +69,7 @@ struct PassportView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 40)
+            .padding(.bottom, 110)
         }
         .background(Theme.ground)
     }
@@ -120,6 +120,7 @@ struct PassportCover: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack {

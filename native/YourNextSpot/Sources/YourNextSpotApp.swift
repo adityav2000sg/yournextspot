@@ -2,9 +2,13 @@ import SwiftUI
 
 @main
 struct YourNextSpotApp: App {
+    @AppStorage("appearance") private var appearance = 0
     var body: some Scene {
         WindowGroup {
-            RootView().tint(Theme.primary)
+            RootView()
+                .environmentObject(Store.shared)
+                .tint(Theme.primary)
+                .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
         }
     }
 }
@@ -18,17 +22,59 @@ enum Launch {
     }
 }
 
+/// Where a navigation push can go.
+enum Route: Hashable {
+    case place(Place)
+    case map
+}
+
 struct RootView: View {
-    @State private var tab = Launch.value("-tab") ?? "spots"
+    @State private var tab = Launch.value("-tab") ?? "home"
+    @State private var onboarding = Launch.has("-onboarding")
 
     var body: some View {
         TabView(selection: $tab) {
-            SpotsView()
-                .tabItem { Label("Spots", systemImage: "list.bullet") }
-                .tag("spots")
-            PassportView()
-                .tabItem { Label("Passport", systemImage: "book.closed") }
-                .tag("passport")
+            Tab("Home", systemImage: "map", value: "home") { HomeView() }
+            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
+            Tab("Passport", systemImage: "book.closed", value: "passport") { PassportView() }
+        }
+        .fullScreenCover(isPresented: $onboarding) { OnboardingView { onboarding = false } }
+    }
+}
+
+/// Shared top bar: title on the left, search and profile on the right.
+struct TopBar: View {
+    let title: String
+    var subtitle: String? = nil
+    @Binding var showSearch: Bool
+    @Binding var showProfile: Bool
+    var body: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
+                Text(title).font(Typo.largeTitle)
+            }
+            Spacer()
+            RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }
+            Button { showProfile = true } label: {
+                Text("A").font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.primary, in: Circle())
+            }
+            .accessibilityLabel("Profile")
+        }
+    }
+}
+
+extension View {
+    /// Destinations every tab can push to.
+    func appDestinations() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .place(let p): PlacePage(place: p)
+            case .map: FullMapView()
+            }
         }
     }
 }

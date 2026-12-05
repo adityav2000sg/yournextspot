@@ -1,0 +1,59 @@
+import { Router } from "express";
+
+/** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
+export const pagesRouter = Router();
+
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
+
+function page(title: string, body: string) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · YourNextSpot</title>
+<style>
+  body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
+  h1{font-size:34px;line-height:1.1;margin:0 0 8px} h2{font-size:21px;margin:32px 0 6px}
+  a{color:#E5432D} .muted{color:#6b625a} .btn{display:inline-block;background:#E5432D;color:#fff;
+  padding:15px 22px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:18px}
+</style></head><body><main>${body}</main></body></html>`;
+}
+
+pagesRouter.get("/privacy", (_req, res) => {
+  res.type("html").send(page("Privacy policy", `
+<h1>Privacy policy</h1><p class="muted">Last updated 5 December 2026</p>
+<p>YourNextSpot is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
+<h2>What we store on our servers</h2>
+<p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), your lists, your friends and the people you've blocked, and any reports you send.</p>
+<h2>What never leaves your phone</h2>
+<p>Your photos. Photos you add to a visit are stored only on your device. We never upload them. Your precise location is used on your device to find places near you and is not stored by us. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
+<h2>Who can see your visits</h2>
+<p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
+<h2>Services we use</h2>
+<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway.</p>
+<h2>What we don't do</h2>
+<p>We don't sell your data, show ads, or track you across other apps or websites.</p>
+<h2>Deleting your data</h2>
+<p>Delete your account from Profile in the app. Everything we store about you is removed straight away. Photos on your phone are removed when you delete the app.</p>
+<h2>Contact</h2><p><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`));
+});
+
+pagesRouter.get("/support", (_req, res) => {
+  res.type("html").send(page("Support", `
+<h1>Support</h1>
+<p>Stuck, found a bug, or want to report someone? Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we'll reply within two working days.</p>
+<h2>Common questions</h2>
+<p><b>Where are my photos?</b> On your phone only. They aren't backed up by us, so they're gone if you delete the app.</p>
+<p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>
+<p><b>How do I report or block someone?</b> Press and hold their post in the Friends feed, then choose Report or Block. Manage blocked people in Profile.</p>
+<p><b>How do I delete my account?</b> Profile, then Delete account. It's immediate and permanent.</p>
+<p><a href="/privacy">Privacy policy</a></p>`));
+});
+
+pagesRouter.get("/invite/:code", (req, res) => {
+  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 12).toUpperCase();
+  res.type("html").send(page("You're invited", `
+<h1>You're invited to YourNextSpot</h1>
+<p>A friend wants to swap spots with you: where they've eaten, what they'd go back for, and what's on their hit list.</p>
+<a class="btn" href="yournextspot://invite/${code}">Open in the app</a>
+<p class="muted" style="margin-top:22px">Don't have it yet? Get YourNextSpot from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`));
+});

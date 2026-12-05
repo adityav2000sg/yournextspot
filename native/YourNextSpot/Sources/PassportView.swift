@@ -19,9 +19,9 @@ struct PassportView: View {
                 mapCard
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    Stamp(icon: "fork.knife", label: "Favourite cuisine", value: "Italian", note: "14 visits")
+                    Stamp(icon: "fork.knife", label: "Favourite cuisine", value: "Italian", note: "14 visits", tint: Theme.secondary)
                     Stamp(icon: "arrow.counterclockwise", label: "Most returned to", value: "Atlas", note: "Coffeehouse · 6×")
-                    Stamp(icon: "moon.stars", label: "Favourite meal", value: "Dinner", note: "52% of visits")
+                    Stamp(icon: "moon.stars", label: "Favourite meal", value: "Dinner", note: "52% of visits", tint: Theme.tertiary)
                     Stamp(icon: "cloud.rain", label: "Toughest month", value: "July", note: "Averaged 6.4")
                 }
 
@@ -35,7 +35,7 @@ struct PassportView: View {
                         Chart(Array(Sample.months.enumerated()), id: \.offset) { i, m in
                             BarMark(x: .value("Month", "\(i)"), y: .value("Visits", m.1), width: .ratio(0.55))
                                 .clipShape(Capsule())
-                                .foregroundStyle(i == 10 ? Color.primary : Color.primary.opacity(0.18))
+                                .foregroundStyle(i == 10 ? Theme.secondary : Theme.primary.opacity(0.35))
                         }
                         .chartXAxis {
                             AxisMarks { v in
@@ -58,7 +58,7 @@ struct PassportView: View {
                                 Text(c.0).font(.subheadline)
                                     .frame(width: 92, alignment: .leading)
                                 GeometryReader { g in
-                                    Capsule().fill(Color.primary.opacity(i == 0 ? 0.9 : 0.25))
+                                    Capsule().fill(i == 0 ? Theme.primary : Theme.primary.opacity(0.3))
                                         .frame(width: g.size.width * CGFloat(c.1) / 14)
                                 }
                                 .frame(height: 8)
@@ -81,7 +81,7 @@ struct PassportView: View {
                 span: .init(latitudeDelta: 0.13, longitudeDelta: 0.13)))) {
                 ForEach(Sample.dots) { d in
                     Annotation(d.name, coordinate: d.coordinate, anchor: .center) {
-                        Circle().fill(Color.primary).frame(width: 10, height: 10)
+                        Circle().fill(Theme.secondary).frame(width: 10, height: 10)
                             .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2))
                     }
                     .annotationTitles(.hidden)
@@ -133,7 +133,7 @@ struct PassportCover: View {
                 Spacer(minLength: 18)
 
                 Text("47").font(.system(size: 76, weight: .semibold)).monospacedDigit().kerning(-2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color(hex: 0xF0B94A))
                 Text("spots this year").font(.subheadline).foregroundStyle(.white.opacity(0.7))
 
                 Spacer(minLength: 20)
@@ -165,11 +165,13 @@ struct CoverStat: View {
 
 struct Stamp: View {
     let icon: String, label: String, value: String, note: String
+    var tint: Color = Theme.primary
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon).font(.system(size: 15, weight: .medium))
+                .foregroundStyle(tint)
                 .frame(width: 34, height: 34)
-                .background(Theme.fill, in: Circle())
+                .background(tint.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
                 Text(value).font(.system(size: 22, weight: .semibold)).kerning(-0.3).lineLimit(1).minimumScaleFactor(0.7)

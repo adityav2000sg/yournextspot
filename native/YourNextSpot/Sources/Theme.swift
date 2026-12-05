@@ -7,8 +7,16 @@ enum Theme {
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let fill = Color(uiColor: .tertiarySystemFill)
     static let hairline = Color(uiColor: .separator)
-    /// Deep ink used only for the passport itself.
-    static let ink = Color(red: 0.09, green: 0.12, blue: 0.19)
+    // Shophouse palette: Peranakan teal, terracotta, saffron.
+    static let primary = dynamic(light: 0x0F6E66, dark: 0x4FC2B4)
+    static let secondary = dynamic(light: 0xC2593A, dark: 0xE8825F)
+    static let tertiary = dynamic(light: 0xD99A1E, dark: 0xF0B94A)
+    /// Deep teal for the passport cover.
+    static let ink = Color(hex: 0x0B4640)
+
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    }
 
     /// Figures: medium weight, tabular digits. Sturdy without shouting.
     static func figure(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
@@ -100,8 +108,8 @@ struct Chip: View {
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 14).padding(.vertical, 9)
-        .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .primary)
-        .background(selected ? Color.primary : Theme.card, in: Capsule())
+        .foregroundStyle(selected ? Color.white : .primary)
+        .background(selected ? Theme.primary : Theme.card, in: Capsule())
     }
 }
 
@@ -112,10 +120,10 @@ struct ScoreRing: View {
     var line: CGFloat = 3
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.fill, lineWidth: line)
+            Circle().stroke(Theme.primary.opacity(0.15), lineWidth: line)
             Circle()
                 .trim(from: 0, to: score / 10)
-                .stroke(Color.primary, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .stroke(Theme.primary, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(score, format: .number.precision(.fractionLength(1)))
                 .font(Theme.figure(size * 0.32, .semibold))
@@ -134,4 +142,15 @@ struct PhotoTile: View {
             .fill(Color(white: 0.62 + shade * 0.25))
             .overlay(Image(systemName: "photo").foregroundStyle(.white.opacity(0.8)))
     }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+extension Color {
+    init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
 }

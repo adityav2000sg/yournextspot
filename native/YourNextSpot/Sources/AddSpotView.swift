@@ -73,7 +73,7 @@ struct AddSpotView: View {
         .frame(height: 54)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(focused ? Color.primary.opacity(0.35) : .clear, lineWidth: 1))
+            .strokeBorder(focused ? Theme.primary.opacity(0.5) : .clear, lineWidth: 1))
         .shadow(color: .black.opacity(0.05), radius: 12, y: 4)
     }
 
@@ -146,8 +146,9 @@ struct ResultRow: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Image(systemName: icon).font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.primary)
                     .frame(width: 36, height: 36)
-                    .background(Theme.fill, in: Circle())
+                    .background(Theme.primary.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.body.weight(.medium)).lineLimit(1)
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
@@ -167,8 +168,9 @@ struct WayRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Theme.secondary)
                 .frame(width: 36, height: 36)
-                .background(Theme.fill, in: Circle())
+                .background(Theme.secondary.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
                 Text(sub).font(.subheadline).foregroundStyle(.secondary)

@@ -4,7 +4,7 @@ import SwiftUI
 struct YourNextSpotApp: App {
     var body: some Scene {
         WindowGroup {
-            RootView().tint(.primary)
+            RootView().tint(Theme.primary)
         }
     }
 }

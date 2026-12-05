@@ -31,7 +31,7 @@ struct SpotPage: View {
                 infoCard
 
                 if let item {
-                    Map(initialPosition: .item(item)) { Marker(item: item).tint(.primary) }
+                    Map(initialPosition: .item(item)) { Marker(item: item).tint(Theme.secondary) }
                         .mapStyle(.standard(pointsOfInterest: .excludingAll))
                         .frame(height: 170)
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -63,8 +63,8 @@ struct SpotPage: View {
                 Text(history == nil ? "I've been here" : "Log a visit")
                     .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .foregroundStyle(Color(uiColor: .systemBackground))
-                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .foregroundStyle(.white)
+                    .background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -91,7 +91,7 @@ struct SpotPage: View {
             if let scene {
                 LookAroundPreview(initialScene: scene)
             } else if let item {
-                Map(initialPosition: .item(item)) { Marker(item: item).tint(.primary) }
+                Map(initialPosition: .item(item)) { Marker(item: item).tint(Theme.secondary) }
                     .allowsHitTesting(false)
             } else {
                 Rectangle().fill(Theme.fill)
@@ -213,6 +213,7 @@ struct ActionTile: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 18, weight: .regular)).frame(height: 22)
+                    .foregroundStyle(Theme.primary)
                 Text(title).font(.caption.weight(.medium))
             }
             .frame(maxWidth: .infinity, minHeight: 64)

@@ -180,8 +180,8 @@ struct VibeChip: View {
         Text(text)
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, 13).padding(.vertical, 8)
-            .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .primary)
-            .background(selected ? Color.primary : Theme.ground, in: Capsule())
+            .foregroundStyle(selected ? Theme.secondary : .primary)
+            .background(selected ? Theme.secondary.opacity(0.14) : Theme.ground, in: Capsule())
     }
 }
 

@@ -6,7 +6,7 @@ struct OnboardingView: View {
     @State private var page = 0
 
     private let pages: [(icon: String, color: Color, title: String, body: String)] = [
-        ("map.fill", Theme.primary, "Every spot, logged", "Restaurants, coffee and bars, in any city. Bin the Notes app list."),
+        ("map.fill", Theme.primary, "Every spot. Logged.", "Restaurants, coffee and bars, in any city. Bin the Notes app list."),
         ("camera.fill", Theme.restaurant, "Score it, snap it", "Rate it out of ten, vibe check it, add pics. Your photos are for your eyes only."),
         ("book.closed.fill", Theme.bar, "Collect the stamps", "First spot in a new area? That's a stamp. Fill your Passport, city by city."),
     ]
@@ -18,7 +18,12 @@ struct OnboardingView: View {
                     let p = pages[i]
                     VStack(spacing: 28) {
                         Spacer()
-                        if i == pages.count - 1 {
+                        if i == 0 {
+                            VStack(spacing: 16) {
+                                BrandMark(direction: BrandDirection.all[0], size: 150, color: Theme.primary, cutout: Theme.ground)
+                                Text("yournextspot").font(Typo.display(34)).foregroundStyle(Theme.primary)
+                            }
+                        } else if i == pages.count - 1 {
                             ZStack {
                                 StampView(area: "Shoreditch", cityName: "London", date: "Oct 2026", experience: .restaurant, size: 120, tilt: -10)
                                     .offset(x: -70, y: 12)

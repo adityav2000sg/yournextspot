@@ -220,9 +220,9 @@ struct MomentView: View {
                     .scaleEffect(appear ? 1 : 1.6)
                     .opacity(appear ? 1 : 0)
                 VStack(spacing: 6) {
-                    Text("New stamp: \(place.area)!").font(Typo.secondary.weight(.medium)).foregroundStyle(place.experience.color)
-                    Text("Spot \(spotNumber), logged").font(Typo.title)
-                    Text(place.name).font(Typo.body).foregroundStyle(.secondary)
+                    Text("New area unlocked: \(place.area)!").font(Typo.secondary.weight(.medium)).opacity(0.85)
+                    Text("Spot \(spotNumber)!").font(Typo.display(56))
+                    Text(place.name).font(Typo.title)
                     ScoreBadge(rating: rating, large: true).padding(.top, 4)
                 }
                 .opacity(appear ? 1 : 0)
@@ -241,15 +241,25 @@ struct MomentView: View {
                     Label("Show it off", systemImage: "square.and.arrow.up")
                         .font(Typo.headline)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .foregroundStyle(Theme.onPrimary)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(Theme.primary)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                SecondaryButton(title: "Back to it", action: onDone)
+                Button(action: onDone) {
+                    Text("Back to it").font(Typo.headline).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, 16)
         }
-        .background(Theme.ground)
+        .foregroundStyle(.white)
+        .background(Theme.primary.ignoresSafeArea())
+        .overlay(alignment: .topLeading) {
+            BrandMark(direction: BrandDirection.all[0], size: 260, color: .white.opacity(0.08), cutout: Theme.primary)
+                .offset(x: -90, y: -60).allowsHitTesting(false)
+        }
         .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.35).delay(0.15)) { appear = true } }
         .sensoryFeedback(.success, trigger: appear)
     }
@@ -260,12 +270,12 @@ struct MomentLine: View {
     let text: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Theme.primary).frame(width: 22)
+            Image(systemName: icon).frame(width: 22)
             Text(text).font(Typo.body)
             Spacer()
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

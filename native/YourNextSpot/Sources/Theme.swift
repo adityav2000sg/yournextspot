@@ -5,14 +5,17 @@ import MapKit
 
 enum Theme {
     // Colour roles
-    static let primary = dynamic(light: 0x0F6E66, dark: 0x4FC2B4)      // Peranakan teal
-    static let restaurant = dynamic(light: 0xC2593A, dark: 0xE8825F)   // terracotta
-    static let coffee = dynamic(light: 0xC98A12, dark: 0xF0B94A)       // saffron
-    static let bar = dynamic(light: 0x4B4FA8, dark: 0x8D92F0)          // night indigo
-    static let onPrimary = dynamic(light: 0xFFFFFF, dark: 0x06201D)
+    // Brand: Chilli
+    static let primary = dynamic(light: 0xE5432D, dark: 0xFF6A52)      // chilli red
+    static let peach = dynamic(light: 0xFFC9A8, dark: 0x5A2E22)        // partner colour
+    static let ink = dynamic(light: 0x1E1A16, dark: 0xF6EEE6)
+    static let restaurant = dynamic(light: 0xE5432D, dark: 0xFF6A52)   // chilli, the brand's home turf
+    static let coffee = dynamic(light: 0xB8742A, dark: 0xE3A25A)       // caramel
+    static let bar = dynamic(light: 0x5B3A8E, dark: 0xA88BE0)          // aubergine
+    static let onPrimary = Color.white
 
-    static let ground = dynamic(light: 0xF6F2EC, dark: 0x12110F)     // warm paper, not system grey
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x1E1C19)
+    static let ground = dynamic(light: 0xFFF5EA, dark: 0x15110E)     // cream
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x231C18)
     static let fill = Color(uiColor: .tertiarySystemFill)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -29,10 +32,11 @@ enum Theme {
 
 /// Type scale. Nothing smaller than 13pt; no letter-spaced capitals.
 enum Typo {
-    static func display(_ size: CGFloat = 64) -> Font { .system(size: size, weight: .semibold).monospacedDigit() }
-    static let largeTitle = Font.system(size: 34, weight: .bold)
-    static let title = Font.system(size: 24, weight: .semibold)
-    static let stat = Font.system(size: 28, weight: .semibold).monospacedDigit()
+    /// Brand display face (Bricolage Grotesque) for names, titles and big numbers. SF for everything else.
+    static func display(_ size: CGFloat = 64) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: size) }
+    static let largeTitle = display(34)
+    static let title = display(24)
+    static let stat = display(28)
     static let headline = Font.system(size: 17, weight: .semibold)
     static let body = Font.system(size: 17)
     static let secondary = Font.system(size: 15)
@@ -64,7 +68,7 @@ struct SectionHeader: View {
     var action: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.system(size: 22, weight: .semibold))
+            Text(title).font(Typo.display(22))
             Spacer()
             if let action { Text(action).font(Typo.secondary).foregroundStyle(Theme.primary) }
         }
@@ -228,8 +232,9 @@ struct StampView: View {
 extension View {
     /// Paints the status bar area so scrolled content never sits under the clock.
     func statusBarScrim() -> some View {
-        overlay(alignment: .top) {
-            Rectangle().fill(.bar).frame(height: 0).ignoresSafeArea(edges: .top)
+        // A zero-height inset whose background (which ignores safe areas by default) fills the status bar.
+        safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(Theme.ground.opacity(0.96))
         }
     }
 }

@@ -45,7 +45,7 @@ struct RootView: View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
-            Tab("Passport", systemImage: "book.closed", value: "passport") { PassportView() }
+            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
         .fullScreenCover(isPresented: $onboarding) { OnboardingView { onboarding = false } }
     }
@@ -62,7 +62,10 @@ struct TopBar: View {
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
+                HStack(spacing: 6) {
+                    BrandMark(direction: BrandDirection.all[0], size: 14, color: Theme.primary, cutout: Theme.ground)
+                    if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
+                }
                 if cityMenu {
                     Menu {
                         ForEach(store.cities) { c in

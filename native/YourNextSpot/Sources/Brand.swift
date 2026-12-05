@@ -348,7 +348,7 @@ struct RankCompare: View {
             if let rank {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primary)
-                    Text("of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
+                    Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
                 if !rivals.isEmpty {
                     Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = rivals.count } }

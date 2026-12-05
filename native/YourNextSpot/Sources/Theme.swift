@@ -11,6 +11,8 @@ enum Theme {
     static let primary = dynamic(light: 0x0F6E66, dark: 0x4FC2B4)
     static let secondary = dynamic(light: 0xC2593A, dark: 0xE8825F)
     static let tertiary = dynamic(light: 0xD99A1E, dark: 0xF0B94A)
+    /// Text on a primary-filled button: white in light mode, deep ink in dark.
+    static let onPrimary = dynamic(light: 0xFFFFFF, dark: 0x06201D)
     /// Deep teal for the passport cover.
     static let ink = Color(hex: 0x0B4640)
 
@@ -108,7 +110,7 @@ struct Chip: View {
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 14).padding(.vertical, 9)
-        .foregroundStyle(selected ? Color.white : .primary)
+        .foregroundStyle(selected ? Theme.onPrimary : .primary)
         .background(selected ? Theme.primary : Theme.card, in: Capsule())
     }
 }

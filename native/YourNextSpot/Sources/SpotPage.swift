@@ -63,7 +63,7 @@ struct SpotPage: View {
                 Text(history == nil ? "I've been here" : "Log a visit")
                     .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onPrimary)
                     .background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain)

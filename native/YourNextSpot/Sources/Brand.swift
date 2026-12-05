@@ -355,7 +355,7 @@ struct RankCompare: View {
                         .font(Typo.secondary).foregroundStyle(Theme.primary)
                 }
             } else if rivals.isEmpty {
-                Text("Your first of your \(kind). Straight in at #1.").font(Typo.display(22))
+                Text("Your first \(place.experience.single.lowercased()). Straight in at #1.").font(Typo.display(22))
                     .onAppear { rank = 0 }
             } else {
                 let h = hi ?? rivals.count

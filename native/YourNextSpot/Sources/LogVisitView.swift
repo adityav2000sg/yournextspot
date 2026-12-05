@@ -256,8 +256,9 @@ struct MomentView: View {
         .foregroundStyle(.white)
         .background(Theme.primary.ignoresSafeArea())
         .overlay(alignment: .topLeading) {
-            BrandMark(direction: BrandDirection.all[0], size: 260, color: .white.opacity(0.08), cutout: Theme.primary)
-                .offset(x: -90, y: -60).allowsHitTesting(false)
+            PinMark(fill: .white.opacity(0.08), inner: Theme.primary, experience: place.experience)
+                .frame(width: 240, height: 308)
+                .offset(x: -80, y: -70).allowsHitTesting(false)
         }
         .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.35).delay(0.15)) { appear = true } }
         .sensoryFeedback(.success, trigger: appear)

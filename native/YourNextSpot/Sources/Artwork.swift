@@ -270,9 +270,9 @@ struct PinShape: Shape {
         var p = Path()
         let w = r.width, c = CGPoint(x: r.midX, y: r.minY + w / 2), rad = w / 2
         p.addArc(center: c, radius: rad, startAngle: .degrees(150), endAngle: .degrees(30), clockwise: false)
-        p.addQuadCurve(to: CGPoint(x: r.midX, y: r.maxY), control: CGPoint(x: r.midX + rad * 0.45, y: r.minY + w * 1.02))
+        p.addQuadCurve(to: CGPoint(x: r.midX, y: r.maxY), control: CGPoint(x: r.midX + rad * 0.25, y: r.maxY - w * 0.04))
         p.addQuadCurve(to: CGPoint(x: c.x + rad * cos(.pi * 150 / 180), y: c.y + rad * sin(.pi * 150 / 180)),
-                       control: CGPoint(x: r.midX - rad * 0.45, y: r.minY + w * 1.02))
+                       control: CGPoint(x: r.midX - rad * 0.25, y: r.maxY - w * 0.04))
         p.closeSubpath()
         return p
     }

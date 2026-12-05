@@ -20,7 +20,11 @@ struct OnboardingView: View {
                         Spacer()
                         if i == 0 {
                             VStack(spacing: 16) {
-                                BrandMark(direction: BrandDirection.all[0], size: 150, color: Theme.primary, cutout: Theme.ground)
+                                HStack(alignment: .bottom, spacing: 18) {
+                                    PinMark(fill: Theme.coffee, inner: Theme.ground, experience: .coffee).frame(width: 64, height: 82)
+                                    PinMark(fill: Theme.primary, inner: Theme.ground, experience: .restaurant).frame(width: 110, height: 141)
+                                    PinMark(fill: Theme.bar, inner: Theme.ground, experience: .bar).frame(width: 64, height: 82)
+                                }
                                 Text("yournextspot").font(Typo.display(34)).foregroundStyle(Theme.primary)
                             }
                         } else if i == pages.count - 1 {

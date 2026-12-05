@@ -100,8 +100,9 @@ struct HeroBlock: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            BrandMark(direction: BrandDirection.all[0], size: 120, color: .white.opacity(0.14), cutout: accent)
-                .offset(x: 30, y: -24)
+            PinMark(fill: .white.opacity(0.14), inner: accent, experience: filter ?? .restaurant)
+                .frame(width: 120, height: 154)
+                .offset(x: 26, y: -30)
                 .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))

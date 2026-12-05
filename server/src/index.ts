@@ -1,3 +1,4 @@
+import { googlePlaces } from "./lib/googlePlaces.js";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -51,6 +52,10 @@ const api = express.Router();
 api.get("/health", (_req, res) =>
   res.json({ ok: true, claude: hasClaude, email: hasEmail })
 );
+api.get("/places", async (req, res) => {
+  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, req.ip || "unknown");
+  res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
+});
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);

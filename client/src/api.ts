@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import type {
   Spot,
   Me,
@@ -5,6 +6,8 @@ import type {
   LockerDetail,
   LockerSummary,
   VisitEntry,
+  PassportPlace,
+  GoogleListing,
   Category,
   Tier,
   ConciergeResponse,
@@ -19,11 +22,39 @@ import {
 } from "./lib/staticCatalog";
 
 const CONFIGURED_BASE = String(import.meta.env.VITE_API_BASE ?? "").trim().replace(/\/$/, "");
-const BASE = CONFIGURED_BASE || "/api";
+const native = Capacitor.isNativePlatform();
+const siteOrigin = import.meta.env.VITE_NATIVE_ORIGIN || "https://yournextspot.netlify.app";
+const BASE = native ? new URL(CONFIGURED_BASE || "/api", siteOrigin).href : CONFIGURED_BASE || "/api";
 
 export const apiStatus = {
   configured: import.meta.env.DEV || Boolean(CONFIGURED_BASE),
+  /**
+   * True once a configured backend call has failed and the bundled catalogue
+   * was served in its place. Without this, a completely unreachable API is
+   * indistinguishable from a working one returning weak results.
+   */
+  degraded: false,
 };
+
+/**
+ * Read-only endpoints fall back to the catalogue bundled into the build so the
+ * site still browses without a backend. That is intentional when the API was
+ * never configured -- but when it IS configured, falling back silently hides a
+ * broken deployment. Log loudly and flag it in that case.
+ */
+function offlineFallback<T>(label: string, compute: () => T) {
+  return (error: unknown): T => {
+    if (apiStatus.configured) {
+      apiStatus.degraded = true;
+      console.warn(
+        `[api] ${label} failed against ${BASE}; serving the bundled catalogue instead. ` +
+          `These results are not live.`,
+        error
+      );
+    }
+    return compute();
+  };
+}
 
 function backendUnavailable<T>(): Promise<T> {
   return Promise.reject(
@@ -38,9 +69,22 @@ function responseDeadline(milliseconds: number) {
 }
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
+  if (native) {
+    const result = await CapacitorHttp.request({
+      url: BASE + path, method: init?.method ?? "GET",
+      headers: { "Content-Type": "application/json" },
+      data: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      connectTimeout: 5500, readTimeout: 8000,
+    });
+    if (result.status >= 400 || (result.status !== 204 && typeof result.data !== "object")) {
+      throw new Error(result.data?.error || "The service is temporarily unavailable.");
+    }
+    return result.data as T;
+  }
   const res = await fetch(BASE + path, {
     credentials: "include",
     headers: { "Content-Type": "application/json" },
+    signal: responseDeadline(8000),
     ...init,
   });
   if (!res.ok) {
@@ -54,6 +98,9 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(message);
   }
   if (res.status === 204) return undefined as T;
+  if (!res.headers.get("content-type")?.includes("application/json")) {
+    throw new Error("The service is not connected. You can still use the Singapore guide and device passport.");
+  }
   return res.json() as Promise<T>;
 }
 
@@ -74,11 +121,11 @@ export interface SaveToLockersBody {
 
 export interface VisitBody {
   visitDate: string;
-  rating: number;
+  rating: number | null;
   note?: string | null;
   favoriteItem?: string | null;
   companion?: string | null;
-  wouldReturn: boolean;
+  wouldReturn: boolean | null;
 }
 
 export const api = {
@@ -89,17 +136,21 @@ export const api = {
     });
     const qs = params.toString();
     if (!apiStatus.configured) return Promise.resolve(filterStaticSpots(q));
-    return http<Spot[]>(`/spots${qs ? `?${qs}` : ""}`).catch(() => filterStaticSpots(q));
+    return http<Spot[]>(`/spots${qs ? `?${qs}` : ""}`).catch(
+      offlineFallback("spots", () => filterStaticSpots(q))
+    );
   },
 
   spot(slug: string): Promise<Spot> {
-    if (!apiStatus.configured) return Promise.resolve(staticSpot(slug));
-    return http<Spot>(`/spots/${slug}`).catch(() => staticSpot(slug));
+    if (!apiStatus.configured) return Promise.resolve().then(() => staticSpot(slug));
+    return http<Spot>(`/spots/${slug}`).catch(
+      offlineFallback(`spot ${slug}`, () => staticSpot(slug))
+    );
   },
 
   areas(): Promise<string[]> {
     if (!apiStatus.configured) return Promise.resolve(staticAreas());
-    return http<string[]>(`/areas`).catch(() => staticAreas());
+    return http<string[]>(`/areas`).catch(offlineFallback("areas", () => staticAreas()));
   },
 
   random(q: SpotQuery = {}): Promise<Spot> {
@@ -109,7 +160,9 @@ export const api = {
     });
     const qs = params.toString();
     if (!apiStatus.configured) return Promise.resolve(staticRandom(q));
-    return http<Spot>(`/random${qs ? `?${qs}` : ""}`).catch(() => staticRandom(q));
+    return http<Spot>(`/random${qs ? `?${qs}` : ""}`).catch(
+      offlineFallback("random", () => staticRandom(q))
+    );
   },
 
   concierge(prompt: string, excludeSlugs: string[] = []): Promise<ConciergeResponse> {
@@ -118,7 +171,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ prompt, excludeSlugs }),
       signal: responseDeadline(4_800),
-    }).catch(() => staticConcierge(prompt, excludeSlugs));
+    }).catch(offlineFallback("concierge", () => staticConcierge(prompt, excludeSlugs)));
   },
 
   // ---- auth ----
@@ -227,6 +280,23 @@ export const api = {
     return http(`/spots/${slug}/visits`);
   },
 
+  googleSearch(query: string, signal?: AbortSignal, openNow = false): Promise<{ places: GoogleListing[] }> {
+    return http("/places?q=" + encodeURIComponent(query) + (openNow ? "&open=1" : ""), { signal: signal ?? responseDeadline(8000) });
+  },
+  googlePlace(id: string): Promise<{ place: GoogleListing }> {
+    return http("/places?id=" + encodeURIComponent(id));
+  },
+  memories(id: string): Promise<{ photos: string[] }> {
+    return http("/visits/" + encodeURIComponent(id) + "/memories");
+  },
+
+  stamp(clientKey: string, place: PassportPlace, body: VisitBody, photos: string[] = []): Promise<{ visit: VisitEntry }> {
+    return http("/passport/visits", {
+      method: "POST",
+      body: JSON.stringify({ clientKey, place, photos, ...body }),
+    });
+  },
+
   allVisits(): Promise<{ visits: VisitEntry[] }> {
     if (!apiStatus.configured) return backendUnavailable();
     return http(`/visits`);
@@ -240,7 +310,7 @@ export const api = {
     });
   },
 
-  updateVisit(id: string, body: VisitBody): Promise<{ visit: VisitEntry }> {
+  updateVisit(id: string, body: VisitBody & { photos?: string[]; place?: PassportPlace }): Promise<{ visit: VisitEntry }> {
     if (!apiStatus.configured) return backendUnavailable();
     return http(`/visits/${id}`, {
       method: "PATCH",

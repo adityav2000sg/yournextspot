@@ -21,7 +21,7 @@ export function PrivacyPage() {
   return (
     <Shell eyebrow="Privacy" title="What YourNextSpot stores">
       <p>
-        Guests can browse the public place catalogue without signing in. If you sign in, YourNextSpot stores your email, display name, lockers, saved-place links, private visit entries, reviews, and photos you submit.
+        Guests can browse the guide and keep private passport entries and photos on this device. Clearing site data removes device entries. Signing in lets you explicitly import them into your account. If you sign in, YourNextSpot stores your email, display name, lockers, saved-place links, private visit entries, reviews, and photos you submit.
       </p>
       <p>
         Reviews and photos you mark public are visible to everyone. Private visit entries and photos you mark private are available only to your signed-in account. Do not enter sensitive personal information into notes or captions.
@@ -35,6 +35,7 @@ export function PrivacyPage() {
       <p>
         Public contributions can be reported by signed-in members for safety review. Reports store the reporting account, the content being reported, and the selected reason. When you block a member, YourNextSpot stores that block and hides their reviews and photos from your experience.
       </p>
+      <p>Worldwide searches send the search terms to Google Maps. Opening a Google listing requests its current details. We store the place ID alongside your own labels, reviews and photos. Google describes its data handling in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
       <p>Deleting your account removes your reviews, uploaded photos, saves, lockers, and private visit history.</p>
     </Shell>
   );
@@ -46,6 +47,7 @@ export function TermsPage() {
       <p>
         YourNextSpot is a decision aid for discovering places in Singapore. Place information can be incomplete or outdated; verify live hours, menus, availability and directions before going.
       </p>
+      <p>Google Maps listings are provided under the <a href="https://www.google.com/intl/en-US/help/terms_maps/">Google Maps terms</a>.</p>
       <p>
         Do not use the service to publish unlawful, abusive or misleading content. Account deletion is available from Profile.
       </p>

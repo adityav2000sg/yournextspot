@@ -10,3 +10,4 @@ server/dist/
 server/prisma/dev.db
 npm-debug.log*
 uploads/
+node_modules.nosync

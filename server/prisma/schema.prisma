@@ -153,17 +153,25 @@ model VisitEntry {
   id           String   @id @default(cuid())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId       String
-  spot         Spot     @relation(fields: [spotId], references: [id], onDelete: Cascade)
-  spotId       String
+  spot         Spot?     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  spotId       String?
+  googlePlaceId  String?
+  memoryPhotos   VisitMemoryPhoto[]
+  customName     String?
+  customCategory Category?
+  customCuisine  String?
+  customArea     String?
+  clientKey      String?
   visitDate    DateTime
-  rating       Float
+  rating       Float?
   note         String?
   favoriteItem String?
   companion    String?
-  wouldReturn  Boolean  @default(true)
+  wouldReturn  Boolean?  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  @@unique([userId, clientKey])
   @@index([userId])
   @@index([spotId])
 }
@@ -216,4 +224,13 @@ model BlockedUser {
 
   @@id([blockerId, blockedId])
   @@index([blockedId])
+}
+
+model VisitMemoryPhoto {
+  id      String @id @default(cuid())
+  visitId String
+  visit   VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  jpeg    Bytes
+
+  @@index([visitId])
 }

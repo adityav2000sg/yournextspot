@@ -106,3 +106,11 @@ npm run mobile:open
 ```
 
 Set `CLIENT_ORIGIN` to include the deployed web origin and `capacitor://localhost` before testing signed-in native builds. The release gates and App Store Connect checklist live in [docs/APP_STORE_READINESS.md](docs/APP_STORE_READINESS.md).
+
+## Food and drink passport
+
+Discover ranks the Singapore guide by category, time of day, neighbourhood, maximum spend, occasion and personal visit history. Passport counts distinct venues separately from visits, supports backdating, and keeps reviews and up to three personal photos per visit. Guests use IndexedDB on their device. Members can explicitly import device entries into their private account. The import uses a per-account retry key.
+
+Worldwide venue search uses Google Places API (New) Text Search and Place Details. Enable that API in a billing-enabled Google Cloud project, restrict the server key to the Places API (New), and set a request quota in Google Cloud. Store `GOOGLE_PLACES_API_KEY` only in the API runtime, or in Netlify Functions when deploying the standalone catalogue. Search sends requests only on submission. Visible passport entries without a personal nickname can request current details by ID. Durable records keep the place ID and the user's own fields and photos.
+
+On Netlify, set `RAILWAY_API_ORIGIN` to the deployed Express HTTPS origin to proxy member sessions, Places and private media through the website. With the standalone deployment, device passports work and the Netlify function serves Places when its key is configured. On Railway, deploy migrations before serving the new client. The iOS shell uses `VITE_NATIVE_ORIGIN` for its public API origin; set `VITE_API_BASE=/api` when syncing a build with the member service enabled.

@@ -11,9 +11,11 @@ export function issueToken(res: Response, payload: AuthPayload) {
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     secure: env.isProd,
-    // Netlify and Railway use different sites in production. SameSite=None keeps
-    // credentialed requests working there and in the Capacitor iOS shell.
-    sameSite: env.isProd ? "none" : "lax",
+    // The Netlify /api proxy makes the browser talk to a single origin, so the
+    // cookie is same-site and does not need SameSite=None. Lax is the safer
+    // choice: iOS Safari's tracking prevention treats cross-site None cookies
+    // far more aggressively, and Lax still survives arriving from an email link.
+    sameSite: "lax",
     maxAge: 30 * 24 * 60 * 60 * 1000,
     path: "/",
   });
@@ -23,7 +25,8 @@ export function clearToken(res: Response) {
   res.clearCookie(COOKIE_NAME, {
     path: "/",
     secure: env.isProd,
-    sameSite: env.isProd ? "none" : "lax",
+    // Must match the attributes used in issueToken or the browser keeps the cookie.
+    sameSite: "lax",
   });
 }
 

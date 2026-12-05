@@ -27,12 +27,22 @@ const saveToLockersSchema = z.object({
 
 const visitSchema = z.object({
   visitDate: z.string().min(4),
-  rating: z.number().min(1).max(10),
+  rating: z.number().min(1).max(10).nullable(),
   note: z.string().trim().max(500).optional().nullable(),
   favoriteItem: z.string().trim().max(120).optional().nullable(),
   companion: z.string().trim().max(120).optional().nullable(),
-  wouldReturn: z.boolean(),
+  wouldReturn: z.boolean().nullable(),
 });
+
+const photoList = z.array(z.string().max(800000).regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/)).max(3);
+const passportPlace = z.object({
+    slug: z.string().min(1).max(200).nullable(),
+    googlePlaceId: z.string().regex(/^[\w-]{5,260}$/).optional().nullable(),
+    name: z.string().trim().min(1).max(160),
+    category: z.enum(["restaurant", "coffee", "bar"]),
+    cuisine: z.string().trim().max(100).nullable(),
+    area: z.string().trim().max(100).nullable(),
+  });
 
 function auth(req: Parameters<typeof requireAuth>[0]) {
   return (req as typeof req & { auth: AuthPayload }).auth;
@@ -116,7 +126,7 @@ lockersRouter.get("/lockers/:lockerId", requireAuth, async (req, res) => {
   });
   const visitsBySpot = new Map<string, typeof visits>();
   for (const visit of visits) {
-    visitsBySpot.set(visit.spotId, [...(visitsBySpot.get(visit.spotId) ?? []), visit]);
+    if (visit.spotId) visitsBySpot.set(visit.spotId, [...(visitsBySpot.get(visit.spotId) ?? []), visit]);
   }
 
   res.json({
@@ -257,7 +267,7 @@ lockersRouter.get("/visits", requireAuth, async (req, res) => {
   const { userId } = auth(req);
   const visits = await prisma.visitEntry.findMany({
     where: { userId },
-    include: { spot: true },
+    include: { spot: true, _count: { select: { memoryPhotos: true } } },
     orderBy: { visitDate: "desc" },
   });
   res.json({ visits: visits.map(serializeVisitWithSpot) });
@@ -308,11 +318,11 @@ lockersRouter.post("/spots/:slug/visits", requireAuth, async (req, res) => {
 // PATCH /api/visits/:visitId
 lockersRouter.patch("/visits/:visitId", requireAuth, async (req, res) => {
   const { userId } = auth(req);
-  const parsed = visitSchema.safeParse(req.body);
+  const parsed = visitSchema.extend({ photos: photoList.optional(), place: passportPlace.optional() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Complete the visit entry." });
   const existing = await prisma.visitEntry.findFirst({
     where: { id: req.params.visitId, userId },
-    select: { id: true },
+    select: { id: true, spotId: true },
   });
   if (!existing) return res.status(404).json({ error: "Visit entry not found." });
   const visitDate = new Date(parsed.data.visitDate);
@@ -322,6 +332,13 @@ lockersRouter.patch("/visits/:visitId", requireAuth, async (req, res) => {
   const visit = await prisma.visitEntry.update({
     where: { id: req.params.visitId },
     data: {
+      ...(!existing.spotId && parsed.data.place ? {
+        customName: parsed.data.place.name, customCategory: parsed.data.place.category,
+        customArea: parsed.data.place.area, customCuisine: parsed.data.place.cuisine,
+      } : {}),
+      ...(parsed.data.photos ? { memoryPhotos: { deleteMany: {}, create: parsed.data.photos.map(photo => ({
+        jpeg: Buffer.from(photo.split(",")[1], "base64"),
+      })) } } : {}),
       visitDate,
       rating: parsed.data.rating,
       note: parsed.data.note || null,
@@ -343,4 +360,50 @@ lockersRouter.delete("/visits/:visitId", requireAuth, async (req, res) => {
   if (!existing) return res.status(404).json({ error: "Visit entry not found." });
   await prisma.visitEntry.delete({ where: { id: req.params.visitId } });
   res.status(204).end();
+});
+
+const stampSchema = visitSchema.extend({
+  clientKey: z.string().uuid(),
+  photos: photoList.default([]),
+  place: passportPlace,
+  visitDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+lockersRouter.post("/passport/visits", requireAuth, async (req, res) => {
+  const parsed = stampSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Check the place and visit details." });
+  const { clientKey, place, visitDate, photos, ...details } = parsed.data;
+  const date = new Date(visitDate);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Singapore" }).format(new Date());
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== visitDate || visitDate > today) {
+    return res.status(400).json({ error: "Choose today or an earlier visit date." });
+  }
+  const { userId } = auth(req);
+  const spot = place.slug ? await prisma.spot.findUnique({ where: { slug: place.slug } }) : null;
+  if (place.slug && !spot) return res.status(404).json({ error: "This guide entry is unavailable." });
+  // The client keeps its key across retries and device imports.
+  const visit = await prisma.visitEntry.upsert({
+    where: { userId_clientKey: { userId, clientKey } },
+    create: {
+      userId, clientKey, spotId: spot?.id, visitDate: date, ...details,
+      googlePlaceId: spot ? null : place.googlePlaceId,
+      memoryPhotos: { create: photos.map(photo => ({ jpeg: Buffer.from(photo.split(",")[1], "base64") })) },
+      customName: spot ? null : place.name, customCategory: spot ? null : place.category,
+      customArea: spot ? null : place.area, customCuisine: spot ? null : place.cuisine,
+    },
+    update: {},
+    include: { spot: true, _count: { select: { memoryPhotos: true } } },
+  });
+  res.json({ visit: serializeVisitWithSpot(visit) });
+});
+
+lockersRouter.get("/visits/:visitId/memories", requireAuth, async (req, res) => {
+  const photos = await prisma.visitMemoryPhoto.findMany({
+    where: { visitId: req.params.visitId, visit: { userId: auth(req).userId } },
+    orderBy: { id: "asc" },
+    select: { jpeg: true },
+  });
+  res.set("Cache-Control", "private, no-store").json({
+    photos: photos.map(p => "data:image/jpeg;base64," + Buffer.from(p.jpeg).toString("base64")),
+  });
 });

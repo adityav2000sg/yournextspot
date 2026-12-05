@@ -13,7 +13,7 @@ type LockerWithItems = Locker & {
   items: Array<LockerSpot & { spot: SpotWithReviews }>;
 };
 
-type VisitWithSpot = VisitEntry & { spot?: Spot };
+type VisitWithSpot = VisitEntry & { spot?: Spot | null; _count?: { memoryPhotos: number } };
 
 export async function ensureDefaultLockers(userId: string) {
   const user = await prisma.user.findUnique({
@@ -69,16 +69,21 @@ export function serializeVisit(entry: VisitEntry) {
 export function serializeVisitWithSpot(entry: VisitWithSpot) {
   return {
     ...serializeVisit(entry),
+    photoCount: entry._count?.memoryPhotos ?? 0,
     spot: entry.spot
       ? {
           id: entry.spot.id,
           slug: entry.spot.slug,
           name: entry.spot.name,
+          category: entry.spot.category,
           area: entry.spot.area,
           cuisine: entry.spot.cuisine,
           price: entry.spot.price,
         }
-      : undefined,
+      : entry.customName && entry.customCategory ? {
+          slug: null, googlePlaceId: entry.googlePlaceId, name: entry.customName, category: entry.customCategory,
+          cuisine: entry.customCuisine, area: entry.customArea, price: null,
+        } : undefined,
   };
 }
 

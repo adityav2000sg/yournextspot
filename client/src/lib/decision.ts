@@ -139,8 +139,8 @@ export function decisionBrief(
   const baseCaveat = spot.wishlist
     ? "This is still on the try-list, so treat it as a little more exploratory."
     : spot.needsReview
-      ? "It has a score, but it still needs a sharper fresh verdict."
-      : "Low planning risk: there is enough signal to make the call.";
+      ? "The guide flags this listing for a detail check."
+      : "Confirm the venue details before setting off.";
 
   const whyGo = spot.reviewCount > 0
     ? `People in the shared atlas have rated this ${score?.toFixed(1) ?? "place"} out of 10.`
@@ -282,7 +282,7 @@ export function pullReason(
   else if (spot.wishlist) parts.push("It is exploratory because it is still on the try-list.");
 
   if (spot.saved) parts.push("It is already in your Locker.");
-  else if (!spot.wishlist) parts.push("It has a rated-history signal, not just a wishlist guess.");
+  else if (spot.reviewCount > 0) parts.push("Members have reviewed this place.");
 
   return parts.join(" ");
 }

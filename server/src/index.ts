@@ -14,6 +14,8 @@ import { conciergeRouter } from "./routes/concierge.js";
 import { lockersRouter } from "./routes/lockers.js";
 import { photosRouter } from "./routes/photos.js";
 import { reportsRouter } from "./routes/reports.js";
+import { nativeRouter } from "./routes/native.js";
+import { pagesRouter } from "./routes/pages.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -56,6 +58,7 @@ api.get("/places", async (req, res) => {
   const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, req.ip || "unknown");
   res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
 });
+api.use("/native", nativeRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);
@@ -63,6 +66,7 @@ api.use("/", photosRouter);
 api.use("/", lockersRouter);
 api.use("/", spotsRouter);
 app.use("/api", api);
+app.use("/", pagesRouter);
 
 // ---- Static client (production) ----
 // In the built image, client/dist sits next to server/dist.

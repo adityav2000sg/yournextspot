@@ -33,8 +33,8 @@ enum PhotoStatus {
 }
 
 model Spot {
-  id            String    @id @default(cuid())
-  slug          String    @unique
+  id            String          @id @default(cuid())
+  slug          String          @unique
   name          String
   category      Category
   cuisine       String?
@@ -48,10 +48,10 @@ model Spot {
   ownerScore    Float?
   ownerVerdict  String?
   notes         String?
-  wishlist      Boolean   @default(false)
-  needsReview   Boolean   @default(false)
+  wishlist      Boolean         @default(false)
+  needsReview   Boolean         @default(false)
   coverImageUrl String?
-  createdAt     DateTime  @default(now())
+  createdAt     DateTime        @default(now())
   reviews       Review[]
   saves         SavedSpot[]
   lockerSpots   LockerSpot[]
@@ -64,38 +64,47 @@ model Spot {
 }
 
 model User {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  displayName String?
-  defaultLockersCreated Boolean @default(false)
-  createdAt   DateTime @default(now())
-  reviews     Review[]
-  saves       SavedSpot[]
-  lockers     Locker[]
-  visitEntries VisitEntry[]
-  photos      SpotPhoto[]
-  contentReports ContentReport[]
-  blocksMade     BlockedUser[] @relation("Blocker")
-  blocksReceived BlockedUser[] @relation("Blocked")
+  id                     String          @id @default(cuid())
+  email                  String          @unique
+  displayName            String?
+  appleSub               String?         @unique
+  googleSub              String?         @unique
+  inviteCode             String?         @unique
+  shareVisits            Boolean         @default(true)
+  homeCity               String?
+  defaultLockersCreated  Boolean         @default(false)
+  createdAt              DateTime        @default(now())
+  reviews                Review[]
+  saves                  SavedSpot[]
+  lockers                Locker[]
+  visitEntries           VisitEntry[]
+  photos                 SpotPhoto[]
+  contentReports         ContentReport[]
+  blocksMade             BlockedUser[]   @relation("Blocker")
+  blocksReceived         BlockedUser[]   @relation("Blocked")
+  friendRequestsSent     Friendship[]    @relation("FriendRequester")
+  friendRequestsReceived Friendship[]    @relation("FriendAddressee")
+  lists                  PlaceList[]
+  reportsAgainst         ContentReport[] @relation("ReportedUser")
 }
 
 model Review {
-  id          String   @id @default(cuid())
-  spot        Spot     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  id          String          @id @default(cuid())
+  spot        Spot            @relation(fields: [spotId], references: [id], onDelete: Cascade)
   spotId      String
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   userId      String?
   authorName  String
   score       Float
   tier        Tier
   verdict     String
-  wouldReturn Boolean  @default(true)
-  isSeed      Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  wouldReturn Boolean         @default(true)
+  isSeed      Boolean         @default(false)
+  createdAt   DateTime        @default(now())
   reports     ContentReport[]
 
-  @@index([spotId])
   @@unique([spotId, userId])
+  @@index([spotId])
 }
 
 model OtpCode {
@@ -150,11 +159,11 @@ model LockerSpot {
 }
 
 model VisitEntry {
-  id           String   @id @default(cuid())
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId       String
-  spot         Spot?     @relation(fields: [spotId], references: [id], onDelete: Cascade)
-  spotId       String?
+  id             String             @id @default(cuid())
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  spot           Spot?              @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  spotId         String?
   googlePlaceId  String?
   memoryPhotos   VisitMemoryPhoto[]
   customName     String?
@@ -162,14 +171,26 @@ model VisitEntry {
   customCuisine  String?
   customArea     String?
   clientKey      String?
-  visitDate    DateTime
-  rating       Float?
-  note         String?
-  favoriteItem String?
-  companion    String?
-  wouldReturn  Boolean?  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  visitDate      DateTime
+  rating         Float?
+  note           String?
+  favoriteItem   String?
+  companion      String?
+  wouldReturn    Boolean?           @default(true)
+  // Native app fields
+  verdict        Int? // 1 never again … 5 obsessed
+  rank           Int? // position in the user's own ranking for this category
+  moment         String?
+  vibes          String[]           @default([])
+  answers        Json?
+  withNames      String[]           @default([])
+  lat            Float?
+  lng            Float?
+  city           String?
+  applePlaceId   String?
+  reports        ContentReport[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   @@unique([userId, clientKey])
   @@index([userId])
@@ -194,20 +215,24 @@ model SpotPhoto {
 }
 
 model ContentReport {
-  id         String    @id @default(cuid())
-  reporter   User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  reporterId String
-  review     Review?   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  reviewId   String?
-  photo      SpotPhoto? @relation(fields: [photoId], references: [id], onDelete: Cascade)
-  photoId    String?
-  spot       Spot?     @relation(fields: [spotId], references: [id], onDelete: Cascade)
-  spotId     String?
-  reason     String
-  details    String?
-  status     String    @default("open")
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id             String      @id @default(cuid())
+  reporter       User        @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reporterId     String
+  review         Review?     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reviewId       String?
+  photo          SpotPhoto?  @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  photoId        String?
+  spot           Spot?       @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  spotId         String?
+  visit          VisitEntry? @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId        String?
+  reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reportedUserId String?
+  reason         String
+  details        String?
+  status         String      @default("open")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@index([reporterId])
   @@index([reviewId, status])
@@ -227,10 +252,66 @@ model BlockedUser {
 }
 
 model VisitMemoryPhoto {
-  id      String @id @default(cuid())
+  id      String     @id @default(cuid())
   visitId String
   visit   VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
   jpeg    Bytes
 
   @@index([visitId])
+}
+
+enum FriendStatus {
+  pending
+  accepted
+}
+
+model Friendship {
+  id          String       @id @default(cuid())
+  requester   User         @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  requesterId String
+  addressee   User         @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  addresseeId String
+  status      FriendStatus @default(pending)
+  createdAt   DateTime     @default(now())
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+}
+
+/// Native app lists ("Date night", "Fancy-ish"). Places are snapshots of Apple Maps places.
+model PlaceList {
+  id        String          @id @default(cuid())
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  clientKey String
+  name      String
+  emoji     String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  items     PlaceListItem[]
+
+  @@unique([userId, clientKey])
+  @@index([userId])
+}
+
+model PlaceListItem {
+  id        String    @id @default(cuid())
+  list      PlaceList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId    String
+  placeKey  String
+  place     Json
+  createdAt DateTime  @default(now())
+
+  @@unique([listId, placeKey])
+}
+
+/// How many food and drink places a city has, from OpenStreetMap. Powers "% of the city".
+model CityIndex {
+  key        String   @id
+  name       String
+  restaurant Int
+  coffee     Int
+  bar        Int
+  source     String   @default("openstreetmap")
+  updatedAt  DateTime @updatedAt
 }

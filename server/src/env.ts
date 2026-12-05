@@ -22,6 +22,12 @@ export const env = {
 
   uploadDir: process.env.UPLOAD_DIR ?? path.resolve(__dirname, "../../uploads"),
   publicMediaBase: (process.env.PUBLIC_MEDIA_BASE ?? "").replace(/\/$/, ""),
+
+  // Native sign-in: audiences the identity tokens must be issued for.
+  appleBundleIds: (process.env.APPLE_BUNDLE_IDS ?? "com.yournextspot.app").split(",").map((s) => s.trim()).filter(Boolean),
+  googleClientIds: (process.env.GOOGLE_IOS_CLIENT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  // Public web page that opens invite links (and hosts privacy/support pages).
+  publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };
 
 export const hasEmail = Boolean(env.resendApiKey);

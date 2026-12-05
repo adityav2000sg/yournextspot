@@ -6,6 +6,9 @@ import ContactsUI
 struct LogVisitView: View {
     let place: Place
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var store: Store
+    @State private var visitDate = Date.now
+    @State private var result: LogResult?
     @State private var rating: Rating = .goBack
     @State private var rank: Int? = nil
     @State private var moment: String = ""
@@ -17,6 +20,7 @@ struct LogVisitView: View {
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var photos: [UIImage] = []
     @State private var saved = Launch.has("-moment")
+    @State private var saving = false
 
     private var tint: Color { place.experience.color }
 
@@ -27,6 +31,8 @@ struct LogVisitView: View {
                     header
                     scoreCard
                     field("When'd you go?") {
+                        DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: .date)
+                            .labelsHidden().tint(tint)
                         FlowLayout(spacing: 8) {
                             ForEach(place.experience.moments, id: \.self) { m in
                                 Button { moment = m } label: { TagChip(text: m, color: tint, selected: moment == m) }
@@ -74,7 +80,7 @@ struct LogVisitView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: "Log it") { saved = true }
+                PrimaryButton(title: saving ? "Saving…" : "Log it") { save() }
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                     .background(.bar)
             }
@@ -83,7 +89,7 @@ struct LogVisitView: View {
                     .ignoresSafeArea()
             }
             .fullScreenCover(isPresented: $saved) {
-                MomentView(place: place, rating: rating, rank: rank, with: with) { saved = false; dismiss() }
+                MomentView(place: place, rating: rating, rank: rank.map { $0 + 1 }, with: with, result: result ?? LogResult(spotNumber: store.spotCount, newArea: true, firstTime: true, visitsThisMonth: 1)) { saved = false; dismiss() }
             }
             .onChange(of: photoItems) { _, items in
                 Task {
@@ -94,8 +100,24 @@ struct LogVisitView: View {
                     photos = loaded
                 }
             }
-            .onAppear { if moment.isEmpty { moment = place.experience.moments[2] } }
+            .onAppear { if moment.isEmpty { moment = place.experience.defaultMoment } }
         }
+    }
+
+    private func save() {
+        guard !saving else { return }
+        saving = true
+        let files = photos.compactMap(Photos.save)
+        var a: [String: String] = [:]
+        for (i, q) in place.experience.questions.enumerated() where !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
+            a[q.label] = answers[i].trimmingCharacters(in: .whitespaces)
+        }
+        let visit = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: visitDate, moment: moment, rating: rating,
+                          rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
+                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
+        result = store.log(visit, rankPosition: rank)
+        saved = true
+        saving = false
     }
 
     private var header: some View {
@@ -181,26 +203,30 @@ struct MomentView: View {
     let rating: Rating
     var rank: Int? = nil
     let with: [String]
+    var result: LogResult
     var onDone: () -> Void
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     @State private var appear = false
 
-    private var spotNumber: Int { 59 }
     private var shareText: String {
-        "\(place.name): \(rating.word). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
+        let link = session.user?.inviteUrl.map { " Come compare notes: \($0)" } ?? ""
+        return "\(place.name): \(rating.word). I'm keeping score of every spot on YourNextSpot.\(link)"
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
             VStack(spacing: 22) {
-                StampView(area: place.area, cityName: store.city(for: place).name, date: "Dec 2026",
+                StampView(area: place.area.ifEmpty(place.city), cityName: store.city(for: place).name, date: Date.now.formatted(.dateTime.month(.abbreviated).year()),
                           experience: place.experience, size: 170)
                     .scaleEffect(appear ? 1 : 1.6)
                     .opacity(appear ? 1 : 0)
                 VStack(spacing: 6) {
-                    Text("New area unlocked: \(place.area)!").font(Typo.secondary.weight(.medium)).opacity(0.85)
-                    Text("Spot \(spotNumber)!").font(Typo.display(56))
+                    if result.newArea {
+                        Text("New area unlocked: \(place.area)!").font(Typo.secondary.weight(.medium)).opacity(0.85)
+                    }
+                    Text(result.firstTime ? "Spot \(result.spotNumber)!" : "Back again!").font(Typo.display(56))
                     Text(place.name).font(Typo.title)
                     ScoreBadge(rating: rating, large: true).padding(.top, 4)
                 }
@@ -208,7 +234,7 @@ struct MomentView: View {
                 .offset(y: appear ? 0 : 16)
                 VStack(spacing: 10) {
                     if let rank { MomentLine(icon: "trophy", text: "Straight in at #\(rank) of your \(place.experience.name.lowercased())") }
-                    MomentLine(icon: "flame", text: "10 visits this month. Busy bee.")
+                    if result.visitsThisMonth > 2 { MomentLine(icon: "flame", text: "\(result.visitsThisMonth) visits this month. Busy bee.") }
                     if !with.isEmpty { MomentLine(icon: "person.2", text: "Fun with \(with.joined(separator: ", "))") }
                 }
                 .padding(.top, 6)

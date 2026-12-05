@@ -1,49 +1,98 @@
 import SwiftUI
+import AuthenticationServices
 
 struct ProfileView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = 0
-    @State private var calendar = true
-    @State private var friendsSee = true
+    @State private var name = ""
+    @State private var confirmDelete = false
+    @State private var confirmSignOut = false
+    @State private var deleting = false
+
+    private var initial: String { String((session.user?.displayName ?? "").prefix(1)).uppercased() }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Text("A").font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-                            .frame(width: 64, height: 64).background(Theme.primary, in: Circle())
+                        Group {
+                            if initial.isEmpty { Image(systemName: "person.fill") } else { Text(initial) }
+                        }
+                        .font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                        .frame(width: 64, height: 64).background(Theme.primary, in: Circle())
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Aditya").font(Typo.title)
-                            Text("58 spots across 2 cities").font(Typo.secondary).foregroundStyle(.secondary)
+                            if session.user != nil {
+                                TextField("Your name", text: $name)
+                                    .font(Typo.title)
+                                    .submitLabel(.done)
+                                    .onSubmit { Task { await session.update(displayName: name) } }
+                            } else {
+                                Text("Not signed in").font(Typo.title)
+                            }
+                            let cities = store.cities.filter { !$0.id.isEmpty }.count
+                            Text("\(store.spotCount) spots across \(cities) \(cities == 1 ? "city" : "cities")").font(Typo.secondary).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 6)
                 }
+
+                if session.user == nil && !AppConfig.demo {
+                    Section {
+                        SignInButtons()
+                    } header: { Text("Back up and add friends") } footer: {
+                        Text("Everything you've logged so far comes with you. Photos always stay on this phone.")
+                    }
+                }
+
                 Section("Privacy") {
-                    Toggle("Let friends see my visits", isOn: $friendsSee)
-                    Label("Your pics are for your eyes only", systemImage: "lock.fill")
+                    if session.user != nil {
+                        Toggle("Let friends see my visits", isOn: Binding(
+                            get: { session.user?.shareVisits ?? true },
+                            set: { v in Task { await session.update(shareVisits: v) } }))
+                    }
+                    Label("Your pics are for your eyes only. They never leave this phone.", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)
+                    if !store.blocked.isEmpty {
+                        NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() }
+                    }
                 }
-                Section("Connections") {
-                    Toggle("Spot bookings in my calendar", isOn: $calendar)
-                    NavigationLink("Bring your Notes or Sheets list") { Text("Paste a list or upload a CSV. We'll do the rest.").padding() }
-                    NavigationLink("Location") { Text("Used only to find spots near you.").padding() }
-                }
+
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
                         Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
                     }
                     .pickerStyle(.segmented)
                 }
+
                 Section {
-                    ShareLink(item: "I'm keeping score of every spot I eat and drink at on YourNextSpot. Come compare notes: https://yournextspot.app/invite") {
-                        Label("Bring a friend", systemImage: "person.badge.plus")
+                    if let invite = session.user?.inviteUrl {
+                        ShareLink(item: "I'm keeping score of every spot I eat and drink at on YourNextSpot. Add me: \(invite)") {
+                            Label("Bring a friend", systemImage: "person.badge.plus")
+                        }
                     }
-                    Label("Export everything", systemImage: "square.and.arrow.up.on.square")
+                    if let url = store.exportFile() {
+                        ShareLink(item: url) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
+                    }
+                    Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
+                    Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
                 }
+
+                if session.user != nil {
+                    Section {
+                        Button("Sign out") { confirmSignOut = true }
+                        Button("Delete account", role: .destructive) { confirmDelete = true }
+                    } footer: {
+                        Text("Deleting removes your account, visits, lists and friends from our servers and this phone. It can't be undone.")
+                    }
+                }
+
                 Section {
-                    Button("Sign out", role: .destructive) {}
+                    Text("YourNextSpot \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
+                        .font(Typo.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -51,6 +100,73 @@ struct ProfileView: View {
             .navigationTitle("You")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .onAppear { name = session.user?.displayName ?? "" }
+            .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }
+            .disabled(deleting)
+            .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { session.signOut(); dismiss() }
+            }
+            .confirmationDialog("Delete your account for good? Your visits, lists, friends and photos will be gone.", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete everything", role: .destructive) {
+                    deleting = true
+                    Task {
+                        if await session.deleteAccount() { PhotoIndex.wipe(); dismiss() }
+                        deleting = false
+                    }
+                }
+            }
         }
+    }
+}
+
+struct BlockedView: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        List {
+            ForEach(store.blocked) { f in
+                HStack {
+                    Avatar(friend: f, size: 32)
+                    Text(f.name)
+                    Spacer()
+                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primary)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.ground)
+        .navigationTitle("Blocked")
+    }
+}
+
+/// Apple first (required when offering other sign-ins), Google when configured.
+struct SignInButtons: View {
+    @EnvironmentObject var session: Session
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(spacing: 10) {
+            SignInWithAppleButton(.continue) { req in
+                req.requestedScopes = [.fullName, .email]
+            } onCompletion: { result in
+                Task { await session.handleApple(result) }
+            }
+            .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+            .frame(height: 52)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if !AppConfig.googleClientID.isEmpty {
+                Button { Task { await session.signInWithGoogle() } } label: {
+                    HStack(spacing: 8) {
+                        Text("G").font(.system(size: 19, weight: .bold))
+                        Text("Continue with Google").font(.system(size: 19, weight: .medium))
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
+                }
+                .buttonStyle(.plain)
+            }
+            if session.busy { ProgressView().padding(.top, 4) }
+        }
+        .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
     }
 }

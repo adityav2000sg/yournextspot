@@ -3,21 +3,25 @@ import MapKit
 
 struct HomeView: View {
     @EnvironmentObject var store: Store
-    @State private var path: [Route] = Launch.has("-place") ? [.place(Store.shared.place("cicheti"))] : (Launch.has("-map") ? [.map] : [])
+    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place("cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : [])
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
+    @State private var showAll = false
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: store.city.name, subtitle: "Saturday, 5 December", cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: store.cities.first?.id.isEmpty == false, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
+                    if store.visits.isEmpty && store.wantToGo.isEmpty {
+                        HomeEmpty { showSearch = true }.padding(.horizontal, 16)
+                    } else {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         NavigationLink(value: Route.map) { MiniMap(city: store.city, visits: store.cityVisits, wants: store.cityWants) }
                             .buttonStyle(.plain)
-                        MonthLine()
+                        if !store.visits.isEmpty { MonthLine() }
                     }
                     .padding(.horizontal, 16)
 
@@ -30,15 +34,22 @@ struct HomeView: View {
                         .padding(.horizontal, 16)
                     }
 
+                    if !store.cityVisits.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Lately", action: "See all")
-                        ForEach(store.cityVisits.prefix(4)) { v in
+                        SectionHeader(title: "Lately", action: store.cityVisits.count > 4 ? "\(store.cityVisits.count) visits" : nil)
+                        ForEach(store.cityVisits.prefix(showAll ? 200 : 4)) { v in
                             NavigationLink(value: Route.place(v.place)) { VisitCard(visit: v) }
                                 .buttonStyle(.plain)
                         }
+                        if store.cityVisits.count > 4 {
+                            Button(showAll ? "Show fewer" : "Show all \(store.cityVisits.count)") { withAnimation(.snappy) { showAll.toggle() } }
+                                .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primary).frame(maxWidth: .infinity, minHeight: 44)
+                        }
                     }
                     .padding(.horizontal, 16)
+                    }
 
+                    if !store.cityWants.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         SectionHeader(title: "Hit list", action: "\(store.cityWants.count) to try").padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -51,14 +62,19 @@ struct HomeView: View {
                         }
                     }
 
+                    }
+
+                    if !store.lists.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         SectionHeader(title: "Your lists", action: "\(store.lists.count) lists").padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
-                                ForEach(store.lists) { l in ListCard(list: l) }
+                                ForEach(store.lists) { l in NavigationLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
                             }
                             .padding(.horizontal, 16)
                         }
+                    }
+                    }
                     }
                 }
                 .padding(.top, 8)
@@ -126,16 +142,21 @@ struct Pin: View {
 }
 
 struct MonthLine: View {
+    @EnvironmentObject var store: Store
     var body: some View {
+        let cal = Calendar.current
+        let month = store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
+        let firsts = Set(month.map(\.place.id)).filter { id in !store.visits.contains { $0.place.id == id && !cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) } }
+        let stamps = store.stamps.filter { cal.isDate($0.earned, equalTo: .now, toGranularity: .month) }.count
         HStack(spacing: 0) {
-            MonthStat(value: "9", label: "visits")
-            MonthStat(value: "3", label: "first-timers")
-            MonthStat(value: "1", label: "new stamp")
+            MonthStat(value: "\(month.count)", label: month.count == 1 ? "visit" : "visits")
+            MonthStat(value: "\(firsts.count)", label: "first-timers")
+            MonthStat(value: "\(stamps)", label: stamps == 1 ? "new area" : "new areas")
         }
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            Text("This month").font(Typo.caption).foregroundStyle(.secondary).padding(16)
+            Text(Date.now.formatted(.dateTime.month(.wide))).font(Typo.caption).foregroundStyle(.secondary).padding(16)
         }
     }
 }
@@ -157,17 +178,12 @@ struct UpNextCard: View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
-                    Image(systemName: "calendar").font(.system(size: 13, weight: .semibold))
-                    Text("Tonight, 8:00 pm · spotted in your calendar").font(Typo.caption)
+                    Image(systemName: "bookmark.fill").font(.system(size: 13, weight: .semibold))
+                    Text("Top of your hit list").font(Typo.caption)
                 }
                 .foregroundStyle(Theme.primary)
                 Text(place.name).font(Typo.title)
-                Text("\(place.cuisine) · \(place.area)").font(Typo.secondary).foregroundStyle(.secondary)
-                HStack(spacing: 18) {
-                    Label("Leave by 7:35", systemImage: "car.fill")
-                    Label("With Mum, Arjun", systemImage: "person.2.fill")
-                }
-                .font(Typo.caption).foregroundStyle(.secondary)
+                Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -182,11 +198,32 @@ struct UpNextCard: View {
     }
 }
 
+/// First launch: nothing logged, nothing saved.
+struct HomeEmpty: View {
+    var onSearch: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                ForEach(Experience.allCases) { e in
+                    e.glyph(color: .white, paper: e.color).frame(width: 26, height: 26)
+                        .frame(width: 52, height: 52).background(e.color, in: Circle())
+                }
+            }
+            Text("Where did you eat last?").font(Typo.display(34)).fixedSize(horizontal: false, vertical: true)
+            Text("Restaurants, coffee, bars. Any city. Log the last great one and your map starts filling in.")
+                .font(Typo.body).foregroundStyle(.secondary)
+            PrimaryButton(title: "Find a spot", icon: "magnifyingglass", action: onSearch)
+        }
+        .padding(22)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+    }
+}
+
 struct VisitCard: View {
     let visit: Visit
     var body: some View {
         HStack(spacing: 14) {
-            PhotoTile(experience: visit.place.experience, seed: visit.photos)
+            VisitPhoto(visit: visit)
                 .frame(width: 76, height: 76)
                 .overlay(alignment: .bottomTrailing) {
                     if visit.photos > 1 {
@@ -197,8 +234,8 @@ struct VisitCard: View {
                 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(visit.place.name).font(Typo.headline).lineLimit(1)
-                Text("\(visit.date) · \(visit.moment) · \(visit.place.area)").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                ScoreBadge(score: visit.score)
+                Text([visit.date, visit.moment, visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                ScoreBadge(rating: visit.rating)
                 if let v = visit.vibes.first {
                     Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.color).lineLimit(1)
                         .accessibilityLabel("Vibe: \(v)")
@@ -217,7 +254,7 @@ struct WantCard: View {
         VStack(alignment: .leading, spacing: 8) {
             PhotoTile(experience: place.experience, seed: place.name.count).frame(width: 150, height: 100)
             Text(place.name).font(Typo.headline).lineLimit(1)
-            Text(place.area).font(Typo.caption).foregroundStyle(.secondary)
+            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary)
         }
         .frame(width: 150, alignment: .leading)
     }
@@ -250,8 +287,22 @@ struct FullMapView: View {
             }
             .background(.bar)
         }
-        .navigationTitle("Your \(store.city.name)")
+        .navigationTitle(store.city.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+    }
+}
+
+/// Your own photo for a visit if you added one, otherwise the experience tile.
+struct VisitPhoto: View {
+    let visit: Visit
+    var corner: CGFloat = 16
+    var body: some View {
+        if let f = visit.photoFiles.first, let img = Photos.load(f) {
+            Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        } else {
+            PhotoTile(experience: visit.place.experience, seed: visit.place.name.count, corner: corner)
+        }
     }
 }

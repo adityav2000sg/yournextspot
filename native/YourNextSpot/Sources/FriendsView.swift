@@ -2,87 +2,198 @@ import SwiftUI
 
 struct FriendsView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     @State private var path: [Route] = []
     @State private var showSearch = false
     @State private var showProfile = false
+    @State private var enteringCode = false
+    @State private var code = ""
+    @State private var reporting: FriendVisit?
+    @State private var blocking: Friend?
 
-    private let invite = "I'm keeping score of every spot I eat and drink at on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
+    private var inviteText: String {
+        "I'm keeping score of every spot I eat and drink at on YourNextSpot. Add me: \(session.user?.inviteUrl ?? "")"
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: "Friends", subtitle: "\(store.friends.count) friends, all hungry", showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: "Friends", subtitle: subtitle, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
-                    // Faces row
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 18) {
-                            ForEach(store.friends) { f in
-                                VStack(spacing: 6) {
-                                    Avatar(friend: f, size: 60)
-                                    Text(f.name).font(Typo.caption)
-                                }
-                            }
-                            ShareLink(item: invite) {
-                                VStack(spacing: 6) {
-                                    Image(systemName: "plus").font(.system(size: 22, weight: .medium))
-                                        .foregroundStyle(Theme.primary)
-                                        .frame(width: 60, height: 60)
-                                        .background(Theme.primary.opacity(0.12), in: Circle())
-                                    Text("Invite").font(Typo.caption).foregroundStyle(Theme.primary)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, Theme.margin)
-                    }
-
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "On both your hit lists")
-                        CardBox {
-                            VStack(alignment: .leading, spacing: 12) {
-                                OverlapRow(friend: store.friends[0], place: store.place("burnt-ends"))
-                                Divider()
-                                OverlapRow(friend: store.friends[1], place: store.place("tippling"))
-                            }
+                    if !session.signedIn {
+                        FriendsEmpty(title: "Eating's better with friends", text: "Sign in to swap spots with friends. Your visits stay private until you add someone.",
+                                     button: "Sign in") { showProfile = true }
+                            .padding(.horizontal, 16)
+                    } else {
+                        if !store.incoming.isEmpty { requests.padding(.horizontal, 16) }
+                        faces
+                        if store.friends.isEmpty {
+                            FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it, you're friends and their spots show up here.",
+                                         share: inviteText)
+                                .padding(.horizontal, 16)
+                        } else {
+                            feed.padding(.horizontal, 16)
+                            league.padding(.horizontal, 16)
                         }
                     }
-                    .padding(.horizontal, 16)
-
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Fresh from friends")
-                        ForEach(store.friendVisits) { fv in
-                            NavigationLink(value: Route.place(fv.place)) { FriendVisitCard(visit: fv) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "December league")
-                        CardBox {
-                            VStack(spacing: 14) {
-                                LeaderRow(rank: 1, name: "Mei", count: 14, friend: store.friends[2])
-                                LeaderRow(rank: 2, name: "You", count: 9, friend: nil)
-                                LeaderRow(rank: 3, name: "Arjun", count: 7, friend: store.friends[1])
-                                LeaderRow(rank: 4, name: "Priya", count: 4, friend: store.friends[0])
-                            }
-                        }
-                        Text("Most new spots this month. Mei is running away with it.").font(Typo.caption).foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-                    }
-                    .padding(.horizontal, 16)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 40)
             }
+            .refreshable { await store.pullFriends() }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             .sheet(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
+            .alert("Got an invite code?", isPresented: $enteringCode) {
+                TextField("ABC123", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Button("Add friend") { let c = code; code = ""; Task { store.banner = await store.acceptInvite(c) } }
+                Button("Cancel", role: .cancel) { code = "" }
+            } message: { Text("It's the last bit of their invite link.") }
+            .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                    Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
+                }
+            }
+            .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
+                                isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
+                Button("Block", role: .destructive) { if let b = blocking { Task { await store.block(b) } } }
+            }
         }
+    }
+
+    private var subtitle: String {
+        switch store.friends.count {
+        case 0: "Better with company"
+        case 1: "1 friend, very hungry"
+        default: "\(store.friends.count) friends, all hungry"
+        }
+    }
+
+    private var requests: some View {
+        VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: "Want to be friends")
+            ForEach(store.incoming) { f in
+                CardBox {
+                    HStack(spacing: 12) {
+                        Avatar(friend: f, size: 36)
+                        Text(f.name).font(Typo.headline)
+                        Spacer()
+                        Button("Accept") { Task { await store.acceptRequest(f) } }
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 14).padding(.vertical, 7).background(Theme.primary, in: Capsule())
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var faces: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 18) {
+                ForEach(store.friends) { f in
+                    VStack(spacing: 6) {
+                        Avatar(friend: f, size: 60)
+                        Text(f.name).font(Typo.caption).lineLimit(1)
+                    }
+                    .frame(width: 64)
+                    .contextMenu {
+                        Button("Remove friend", systemImage: "person.badge.minus") { Task { await store.removeFriend(f) } }
+                        Button("Report", systemImage: "flag") { Task { await store.report(visit: nil, user: f, reason: "other") } }
+                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
+                    }
+                }
+                ShareLink(item: inviteText) { FaceButton(icon: "plus", label: "Invite") }
+                Button { enteringCode = true } label: { FaceButton(icon: "number", label: "Add code") }.buttonStyle(.plain)
+            }
+            .padding(.horizontal, Theme.margin)
+        }
+    }
+
+    private var feed: some View {
+        VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: "Fresh from friends")
+            if store.friendVisits.isEmpty {
+                Text("Quiet in here. Your friends haven't logged anything yet.").font(Typo.secondary).foregroundStyle(.secondary)
+            }
+            ForEach(store.friendVisits) { fv in
+                NavigationLink(value: Route.place(fv.place)) { FriendVisitCard(visit: fv) }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Report post", systemImage: "flag") { reporting = fv }
+                        Button("Block \(fv.friend.name)", systemImage: "hand.raised", role: .destructive) { blocking = fv.friend }
+                    }
+            }
+        }
+    }
+
+    private var league: some View {
+        let cal = Calendar.current
+        let month = store.friendVisits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
+        var rows = Dictionary(grouping: month, by: \.friend).map { (name: $0.key.name, friend: Optional($0.key), count: Set($0.value.map(\.place.id)).count) }
+        rows.append((name: "You", friend: nil, count: Set(store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map(\.place.id)).count))
+        rows.sort { $0.count > $1.count }
+        let leader = rows.first
+        return VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: "\(Date.now.formatted(.dateTime.month(.wide))) league")
+            CardBox {
+                VStack(spacing: 14) {
+                    ForEach(Array(rows.prefix(6).enumerated()), id: \.offset) { i, r in
+                        LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: r.friend)
+                    }
+                }
+            }
+            Text(leader?.friend == nil ? "Most spots this month. You're top. Keep it that way." : "Most spots this month. \(leader!.name) is running away with it.")
+                .font(Typo.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
+        }
+    }
+}
+
+struct FaceButton: View {
+    let icon: String, label: String
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Theme.primary)
+                .frame(width: 60, height: 60)
+                .background(Theme.primary.opacity(0.12), in: Circle())
+            Text(label).font(Typo.caption).foregroundStyle(Theme.primary)
+        }
+    }
+}
+
+struct FriendsEmpty: View {
+    let title: String, text: String
+    var button: String? = nil
+    var share: String? = nil
+    var action: () -> Void = {}
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(Typo.display(30)).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(Typo.body).opacity(0.9)
+            Group {
+                if let share {
+                    ShareLink(item: share) { label("Send your invite") }
+                } else if let button {
+                    Button(action: action) { label(button) }.buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 4)
+        }
+        .foregroundStyle(.white)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.bar, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+    }
+    private func label(_ t: String) -> some View {
+        Text(t).font(Typo.headline).foregroundStyle(Theme.bar)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -104,34 +215,15 @@ struct FriendVisitCard: View {
                     PhotoTile(experience: visit.place.experience, seed: visit.place.name.count, corner: 12)
                         .frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 6) {
-                        ScoreBadge(score: visit.score)
-                        Text("“\(visit.note)”").font(Typo.secondary).lineLimit(2)
+                        ScoreBadge(rating: visit.rating)
+                        if !visit.note.isEmpty { Text("“\(visit.note)”").font(Typo.secondary).lineLimit(2) }
                     }
                 }
                 HStack(spacing: 6) {
                     Circle().fill(visit.place.experience.color).frame(width: 8, height: 8)
-                    Text("\(visit.place.cuisine) · \(visit.place.area)").font(Typo.caption).foregroundStyle(.secondary)
+                    Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-}
-
-struct OverlapRow: View {
-    let friend: Friend
-    let place: Place
-    var body: some View {
-        HStack(spacing: 12) {
-            Avatar(friend: friend, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.name).font(Typo.headline)
-                Text("\(friend.name)'s keen too").font(Typo.secondary).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text("Make plans").font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.primary)
-                .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Theme.primary.opacity(0.12), in: Capsule())
         }
     }
 }
@@ -146,7 +238,7 @@ struct LeaderRow: View {
             Text("\(rank)").font(.system(size: 17, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.secondary).frame(width: 18)
             if let friend { Avatar(friend: friend, size: 32) } else {
-                Text("A").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                Image(systemName: "person.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onPrimary)
                     .frame(width: 32, height: 32).background(Theme.primary, in: Circle())
             }
             Text(name).font(friend == nil ? Typo.headline : Typo.body)

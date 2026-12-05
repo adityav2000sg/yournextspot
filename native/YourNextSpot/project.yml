@@ -8,6 +8,17 @@ targets:
     type: application
     platform: iOS
     sources: [Sources, Resources]
+    entitlements:
+      path: YourNextSpot.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.yournextspot.app
+            CFBundleURLSchemes: [yournextspot]
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yournextspot.app
@@ -20,4 +31,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: YourNextSpot
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits. They stay on this phone."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "YourNextSpot looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
+        INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along. Only their first name is saved with your visit."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "YourNextSpot uses your location to find spots near you. It is never stored or shared."

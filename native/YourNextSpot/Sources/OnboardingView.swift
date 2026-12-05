@@ -3,12 +3,13 @@ import AuthenticationServices
 
 struct OnboardingView: View {
     var onFinish: () -> Void
+    @EnvironmentObject var session: Session
     @State private var page = 0
 
     private let pages: [(icon: String, color: Color, title: String, body: String)] = [
         ("map.fill", Theme.primary, "Every spot. Logged.", "Restaurants, coffee and bars, in any city. Bin the Notes app list."),
         ("camera.fill", Theme.restaurant, "Rate it, snap it", "Slide to rate, note what you ordered, add pics. Your photos are for your eyes only."),
-        ("book.closed.fill", Theme.bar, "Collect the stamps", "First spot in a new area? That's a stamp. Fill your Passport, city by city."),
+        ("book.closed.fill", Theme.bar, "Collect the stamps", "First spot in a new area? That's a stamp. Sign in to back it all up and swap spots with friends."),
     ]
 
     var body: some View {
@@ -20,11 +21,8 @@ struct OnboardingView: View {
                         Spacer()
                         if i == 0 {
                             VStack(spacing: 16) {
-                                HStack(alignment: .bottom, spacing: 18) {
-                                    PinMark(fill: Theme.coffee, inner: Theme.ground, experience: .coffee).frame(width: 64, height: 82)
-                                    PinMark(fill: Theme.primary, inner: Theme.ground, experience: .restaurant).frame(width: 110, height: 141)
-                                    PinMark(fill: Theme.bar, inner: Theme.ground, experience: .bar).frame(width: 64, height: 82)
-                                }
+                                Image("Logo").resizable().scaledToFit().frame(width: 180, height: 180)
+                                    .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
                                 Text("yournextspot").font(Typo.display(34)).foregroundStyle(Theme.primary)
                             }
                         } else if i == pages.count - 1 {
@@ -70,11 +68,8 @@ struct OnboardingView: View {
                     Button("Skip") { withAnimation { page = pages.count - 1 } }
                         .font(Typo.body).foregroundStyle(.secondary).frame(height: 44)
                 } else {
-                    SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in onFinish() }
-                        .signInWithAppleButtonStyle(.black)
-                        .frame(height: 52)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    Button("Just looking") { onFinish() }
+                    SignInButtons()
+                    Button("Not now, just let me log") { onFinish() }
                         .font(Typo.body).foregroundStyle(.secondary).frame(height: 44)
                 }
             }
@@ -82,5 +77,6 @@ struct OnboardingView: View {
             .padding(.bottom, 12)
         }
         .background(Theme.ground)
+        .onChange(of: session.user) { _, u in if u != nil { onFinish() } }
     }
 }

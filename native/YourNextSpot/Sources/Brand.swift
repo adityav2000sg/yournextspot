@@ -112,7 +112,7 @@ struct PinBubble: Shape {
 
 // MARK: - Rating: five playful steps
 
-enum Rating: Int, CaseIterable, Identifiable {
+enum Rating: Int, CaseIterable, Identifiable, Codable {
     case never = 1, meh, solid, goBack, obsessed
     var id: Int { rawValue }
     var word: String {
@@ -330,50 +330,54 @@ struct RatingSlider: View {
     }
 }
 
-/// Beli-style placing: after the verdict, two quick head-to-heads place the spot in your own ranking.
+/// Beli-style placing: a few "better or worse?" taps binary-search the spot into your own ranking.
 struct RankCompare: View {
     let place: Place
+    /// Position in your ranking, from 0 (best). Nil until placed.
     @Binding var rank: Int?
     @EnvironmentObject var store: Store
-    @State private var round = 0
-    @State private var low = 1
-    @State private var high = 34
+    @State private var lo = 0
+    @State private var hi: Int? = nil
 
-    private var rivals: [Place] {
-        store.visits.map(\.place).filter { $0.experience == place.experience && $0.id != place.id }
-            .reduce(into: [Place]()) { if !$0.contains($1) { $0.append($1) } }
-    }
+    private var rivals: [Place] { store.ranked(place.experience).filter { $0.id != place.id } }
 
     var body: some View {
-        let total = place.experience == .restaurant ? 33 : place.experience == .coffee ? 14 : 11
+        let rivals = self.rivals
+        let kind = place.experience.name.lowercased()
         VStack(alignment: .leading, spacing: 12) {
             if let rank {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("#\(rank)").font(Typo.display(44)).foregroundStyle(Theme.primary)
-                    Text("of your \(total + 1) \(place.experience.name.lowercased())").font(Typo.body).foregroundStyle(.secondary)
+                    Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primary)
+                    Text("of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
-                Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; round = 0; low = 1; high = total + 1 } }
-                    .font(Typo.secondary).foregroundStyle(Theme.primary)
-            } else if round < min(2, rivals.count), rivals.indices.contains(round) {
-                let rival = rivals[round]
-                Text("Better or worse than \(rival.name)?").font(Typo.display(22))
-                HStack(spacing: 10) {
-                    CompareButton(title: "Better") { answer(better: true, total: total) }
-                    CompareButton(title: "Worse") { answer(better: false, total: total) }
+                if !rivals.isEmpty {
+                    Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = rivals.count } }
+                        .font(Typo.secondary).foregroundStyle(Theme.primary)
                 }
+            } else if rivals.isEmpty {
+                Text("Your first of your \(kind). Straight in at #1.").font(Typo.display(22))
+                    .onAppear { rank = 0 }
             } else {
-                Text("Rank it later").font(Typo.secondary).foregroundStyle(.secondary)
+                let h = hi ?? rivals.count
+                let rival = rivals[min((lo + h) / 2, rivals.count - 1)]
+                Text("Better or worse than \(rival.name)?").font(Typo.display(22)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    CompareButton(title: "Better") { answer(better: true, total: rivals.count) }
+                    CompareButton(title: "Worse") { answer(better: false, total: rivals.count) }
+                }
+                Text("A few taps and it's ranked against everything you've rated.").font(Typo.caption).foregroundStyle(.secondary)
             }
         }
-        .animation(.snappy, value: round)
+        .animation(.snappy, value: lo)
+        .animation(.snappy, value: hi)
         .animation(.snappy, value: rank)
     }
 
     private func answer(better: Bool, total: Int) {
-        let mid = (low + high) / 2
-        if better { high = mid } else { low = mid + 1 }
-        round += 1
-        if round >= min(2, rivals.count) { rank = max(1, (low + high) / 2) }
+        let h = hi ?? total
+        let mid = (lo + h) / 2
+        if better { hi = mid } else { lo = mid + 1; hi = h }
+        if lo >= (hi ?? total) { rank = lo }
     }
 }
 

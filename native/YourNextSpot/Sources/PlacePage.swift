@@ -13,6 +13,8 @@ struct PlacePage: View {
     @State private var logging = Launch.has("-log")
     @State private var showLists = Launch.has("-lists")
     @State private var saved = false
+    @State private var deleting: Visit?
+    @State private var viewing: UIImage?
 
     private var history: [Visit] { store.visits(at: place) }
 
@@ -35,7 +37,7 @@ struct PlacePage: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: "\(place.name) on YourNextSpot: https://yournextspot.netlify.app") { Image(systemName: "square.and.arrow.up") }
+                ShareLink(item: "\(place.name), \(place.subtitle). Found it on YourNextSpot.") { Image(systemName: "square.and.arrow.up") }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -63,6 +65,21 @@ struct PlacePage: View {
             SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
         }
         .task { await load() }
+        .confirmationDialog("Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.deleteVisit(d) } } }
+        }
+        .fullScreenCover(item: Binding(get: { viewing.map(IdentifiedImage.init) }, set: { viewing = $0?.image })) { p in
+            ZStack(alignment: .topTrailing) {
+                Color.black.ignoresSafeArea()
+                Image(uiImage: p.image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
+                Button { viewing = nil } label: {
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).background(.white.opacity(0.18), in: Circle())
+                }
+                .padding(16)
+                .accessibilityLabel("Close photo")
+            }
+        }
     }
 
     private var hero: some View {
@@ -72,8 +89,8 @@ struct PlacePage: View {
                 else { PhotoTile(experience: place.experience, corner: 0) }
             }
             .frame(height: 260)
-            if !history.isEmpty {
-                Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
+            if history.contains(where: { $0.photos > 0 }) {
+                Label("\(history.reduce(0) { $0 + $1.photos }) of your photos, only on this phone", systemImage: "lock.fill")
                     .font(Typo.caption.weight(.semibold))
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(.regularMaterial, in: Capsule())
@@ -94,8 +111,8 @@ struct PlacePage: View {
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(place.experience.color.opacity(0.14), in: Capsule())
 
-            Text(place.name).font(.system(size: 30, weight: .bold))
-            Text([place.cuisine, place.area, place.price].filter { !$0.isEmpty }.joined(separator: " · "))
+            Text(place.name).font(Typo.display(30))
+            Text([place.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(Typo.secondary).foregroundStyle(.secondary)
             Text(history.isEmpty ? "Not been yet. Go on." : "Been \(history.count == 1 ? "once" : "\(history.count) times") · last on \(history[0].date)")
                 .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.primary)
@@ -122,18 +139,32 @@ struct PlacePage: View {
                         HStack {
                             Text("\(v.date) · \(v.moment)").font(Typo.secondary).foregroundStyle(.secondary)
                             Spacer()
-                            ScoreBadge(score: v.score)
+                            ScoreBadge(rating: v.rating)
+                        }
+                        ForEach(v.answers.sorted(by: { $0.key < $1.key }), id: \.key) { q, a in
+                            (Text(q + ": ").foregroundStyle(.secondary) + Text(a)).font(Typo.secondary)
                         }
                         if !v.note.isEmpty { Text(v.note).font(Typo.body) }
-                        HStack(spacing: 8) {
-                            ForEach(0..<min(v.photos, 4), id: \.self) { i in
-                                PhotoTile(experience: place.experience, seed: i, corner: 10).frame(width: 64, height: 64)
+                        if !v.photoFiles.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(v.photoFiles, id: \.self) { f in
+                                        if let img = Photos.load(f) {
+                                            Image(uiImage: img).resizable().scaledToFill().frame(width: 88, height: 88)
+                                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                                .onTapGesture { viewing = img }
+                                        }
+                                    }
+                                }
                             }
                         }
                         if !v.with.isEmpty {
                             Label("With \(v.with.joined(separator: ", "))", systemImage: "person.2.fill").font(Typo.caption).foregroundStyle(.secondary)
                         }
                     }
+                }
+                .contextMenu {
+                    Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }
                 }
             }
         }
@@ -149,7 +180,7 @@ struct PlacePage: View {
                         HStack(alignment: .top, spacing: 12) {
                             Avatar(friend: f.friend)
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack { Text(f.friend.name).font(Typo.headline); Spacer(); ScoreBadge(score: f.score) }
+                                HStack { Text(f.friend.name).font(Typo.headline); Spacer(); ScoreBadge(rating: f.rating) }
                                 Text(f.note).font(Typo.secondary)
                             }
                         }
@@ -261,4 +292,9 @@ struct Avatar: View {
             .frame(width: size, height: size)
             .background(Color(hue: friend.hue, saturation: 0.45, brightness: 0.7), in: Circle())
     }
+}
+
+struct IdentifiedImage: Identifiable {
+    let image: UIImage
+    var id: ObjectIdentifier { ObjectIdentifier(image) }
 }

@@ -14,7 +14,9 @@ struct SaveToListSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    ListRow(emoji: "📌", name: "Hit list", count: store.wantToGo.count, on: store.wantToGo.contains(place)) {}
+                    ListRow(emoji: "📌", name: "Hit list", count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
+                        withAnimation(.snappy) { store.setHitList(place, on: !store.wantToGo.contains(place)) }
+                    }
                     ForEach(store.lists) { l in
                         ListRow(emoji: l.emoji, name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
                             withAnimation(.snappy) { store.toggle(place, in: l) }
@@ -94,7 +96,7 @@ struct ListCard: View {
     let list: SpotList
     @EnvironmentObject var store: Store
     var body: some View {
-        let places = list.placeIDs.prefix(4).compactMap { id in store.places.first { $0.id == id } }
+        let places = Array(list.places.prefix(4))
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .bottomLeading) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
@@ -113,5 +115,51 @@ struct ListCard: View {
             Text("\(list.placeIDs.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
         }
         .frame(width: 150, alignment: .leading)
+    }
+}
+
+/// One of your lists, full size.
+struct ListDetailView: View {
+    let listID: String
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
+    var body: some View {
+        let list = store.lists.first { $0.id == listID }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if let list {
+                    if list.places.isEmpty {
+                        Text("Nothing here yet. Tap the bookmark on any spot to add it.")
+                            .font(Typo.body).foregroundStyle(.secondary).padding(.vertical, 40)
+                    }
+                    ForEach(list.places) { p in
+                        NavigationLink(value: Route.place(p)) {
+                            ResultRow(experience: p.experience, title: p.name, subtitle: p.subtitle, badge: store.visited(p) ? "Been" : nil)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Remove from \(list.name)", systemImage: "minus.circle") { store.toggle(p, in: list) }
+                        }
+                    }
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+            }
+            .padding(16)
+        }
+        .background(Theme.ground)
+        .navigationTitle(list.map { "\($0.emoji) \($0.name)" } ?? "List")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                } label: { Image(systemName: "ellipsis.circle") }
+            }
+        }
+        .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete list", role: .destructive) { if let list { store.deleteList(list); dismiss() } }
+        }
     }
 }

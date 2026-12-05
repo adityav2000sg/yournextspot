@@ -8,6 +8,8 @@ struct YourNextSpotApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(Store.shared)
+                .environmentObject(Session.shared)
+                .environmentObject(Connectivity.shared)
                 .tint(Theme.primary)
                 .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
         }
@@ -27,9 +29,15 @@ enum Launch {
 enum Route: Hashable {
     case place(Place)
     case map
+    case list(String)
 }
 
 struct RootView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @EnvironmentObject var net: Connectivity
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
     @State private var onboarding = Launch.has("-onboarding")
 
@@ -49,13 +57,67 @@ struct RootView: View {
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
-        .fullScreenCover(isPresented: $onboarding) { OnboardingView { onboarding = false } }
+        .overlay(alignment: .top) { banners }
+        .fullScreenCover(isPresented: $onboarding) { OnboardingView { onboarded = true; onboarding = false } }
+        .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
+        .task { await session.refresh(); await store.pullEverything() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await store.flush(); await store.pullFriends() } } }
+        .onOpenURL { url in handle(url) }
+        .alert("Sign-in", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(session.error ?? "") }
+    }
+
+    @ViewBuilder private var banners: some View {
+        VStack(spacing: 8) {
+            if !net.online {
+                Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
+            }
+            if let b = store.banner {
+                Toast(icon: "checkmark.circle.fill", text: b)
+                    .task { try? await Task.sleep(for: .seconds(3.5)); withAnimation { store.banner = nil } }
+                    .onTapGesture { withAnimation { store.banner = nil } }
+            }
+        }
+        .padding(.horizontal, 16)
+        .animation(.snappy, value: net.online)
+        .animation(.snappy, value: store.banner)
+    }
+
+    /// yournextspot://invite/CODE or https://…/invite/CODE
+    private func handle(_ url: URL) {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
+        guard let code else { return }
+        tab = "friends"
+        Task {
+            if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
+            store.banner = await store.acceptInvite(code)
+        }
+    }
+}
+
+/// A small floating notice at the top of the screen.
+struct Toast: View {
+    let icon: String
+    let text: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(Theme.primary)
+            Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 }
 
 /// Shared top bar: title on the left, search and profile on the right.
 struct TopBar: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     let title: String
     var subtitle: String? = nil
     var cityMenu = false
@@ -69,12 +131,12 @@ struct TopBar: View {
                 }
                 if cityMenu {
                     Menu {
-                        ForEach(store.cities) { c in
+                        ForEach(store.cities.filter { !$0.id.isEmpty }) { c in
                             Button { withAnimation(.snappy) { store.cityID = c.id } } label: {
                                 if c.id == store.cityID {
-                                    Label("\(c.flag) \(c.name)", systemImage: "checkmark")
+                                    Label("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces), systemImage: "checkmark")
                                 } else {
-                                    Text("\(c.flag) \(c.name)")
+                                    Text("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces))
                                 }
                             }
                         }
@@ -93,7 +155,10 @@ struct TopBar: View {
             Spacer()
             RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }
             Button { showProfile = true } label: {
-                Text("A").font(.system(size: 16, weight: .semibold))
+                Group {
+                    if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
+                }
+                .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .background(Theme.primary, in: Circle())
@@ -110,6 +175,7 @@ extension View {
             switch route {
             case .place(let p): PlacePage(place: p)
             case .map: FullMapView()
+            case .list(let id): ListDetailView(listID: id)
             }
         }
     }

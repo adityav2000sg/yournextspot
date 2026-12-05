@@ -57,9 +57,27 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         loading = false
     }
 
+    /// Food and drink spots right around a point (a photo's location, a calendar booking).
+    func nearby(_ c: CLLocationCoordinate2D, radius: Double = 150) async {
+        loading = true
+        let request = MKLocalPointsOfInterestRequest(center: c, radius: radius)
+        request.pointOfInterestFilter = Self.foodFilter
+        items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+        loading = false
+    }
+
+    /// Free-text search around a point.
+    func search(_ text: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.region = MKCoordinateRegion(center: c, latitudinalMeters: 2000, longitudinalMeters: 2000)
+        request.resultTypes = .pointOfInterest
+        return (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+    }
+
     func resolve(_ completion: MKLocalSearchCompletion) async -> MKMapItem? {
         let request = MKLocalSearch.Request(completion: completion)
-        request.region = Self.singapore
+        request.region = region
         return try? await MKLocalSearch(request: request).start().mapItems.first
     }
 

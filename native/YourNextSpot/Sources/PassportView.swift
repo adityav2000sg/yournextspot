@@ -91,7 +91,7 @@ struct YearCard: View {
 
             HStack(spacing: 0) {
                 HeroNumber(value: "\(numbers.visits)", label: "visits")
-                HeroNumber(value: "\(numbers.areas)", label: "neighbourhoods")
+                HeroNumber(value: "\(numbers.areas)", label: "areas")
                 HeroNumber(value: "12", label: "this month")
             }
         }
@@ -115,7 +115,7 @@ struct HeroNumber: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(Typo.stat).foregroundStyle(.white)
-            Text(label).font(Typo.secondary).foregroundStyle(.white.opacity(0.8))
+            Text(label).font(Typo.secondary).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

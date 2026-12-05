@@ -13,6 +13,16 @@ struct PlateGlyph: View {
                 Circle().fill(paper)
                 Circle().strokeBorder(color, lineWidth: s * 0.075)
                 Circle().strokeBorder(color.opacity(0.35), lineWidth: s * 0.03).padding(s * 0.17)
+                // Knife and fork resting on the plate, so it never reads as a plain ring
+                HStack(spacing: s * 0.1) {
+                    VStack(spacing: s * 0.02) {
+                        HStack(spacing: s * 0.025) {
+                            ForEach(0..<3, id: \.self) { _ in Capsule().fill(color).frame(width: s * 0.03, height: s * 0.14) }
+                        }
+                        Capsule().fill(color).frame(width: s * 0.06, height: s * 0.3)
+                    }
+                    Capsule().fill(color).frame(width: s * 0.07, height: s * 0.46)
+                }
             }
             .frame(width: s, height: s)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

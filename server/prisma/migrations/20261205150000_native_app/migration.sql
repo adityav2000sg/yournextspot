@@ -16,6 +16,7 @@ ADD COLUMN     "shareVisits" BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE "VisitEntry" ADD COLUMN     "answers" JSONB,
 ADD COLUMN     "applePlaceId" TEXT,
 ADD COLUMN     "city" TEXT,
+ADD COLUMN     "country" TEXT,
 ADD COLUMN     "lat" DOUBLE PRECISION,
 ADD COLUMN     "lng" DOUBLE PRECISION,
 ADD COLUMN     "moment" TEXT,

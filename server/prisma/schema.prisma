@@ -187,6 +187,7 @@ model VisitEntry {
   lat            Float?
   lng            Float?
   city           String?
+  country        String?
   applePlaceId   String?
   reports        ContentReport[]
   createdAt      DateTime           @default(now())

@@ -77,6 +77,7 @@ struct FriendsView: View {
                 .padding(.bottom, 40)
             }
             .background(Theme.ground)
+            .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             .sheet(isPresented: $showSearch) { SearchAddView() }

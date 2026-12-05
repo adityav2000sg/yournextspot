@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct YourNextSpotApp: App {
     @AppStorage("appearance") private var appearance = 0
+    init() { BrandFonts.register() }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -33,6 +34,14 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
 
     var body: some View {
+        if let id = Launch.value("-board"), let d = BrandDirection.all.first(where: { $0.id == id }) {
+            BrandBoardView(direction: d)
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }

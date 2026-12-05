@@ -134,29 +134,18 @@ struct TagChip: View {
     }
 }
 
-/// Score shown as a verdict word plus the number.
+/// A rating shown as its emoji and word. No bare decimals.
 struct ScoreBadge: View {
-    let score: Double
+    let rating: Rating
     var large = false
+    init(score: Double, large: Bool = false) { rating = Rating(score: score); self.large = large }
+    init(rating: Rating, large: Bool = false) { self.rating = rating; self.large = large }
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(score, format: .number.precision(.fractionLength(1)))
-                .font(large ? Typo.stat : .system(size: 17, weight: .semibold).monospacedDigit())
-            Text(Verdict.word(score)).font(large ? Typo.secondary : Typo.caption).foregroundStyle(.secondary)
+        HStack(spacing: 6) {
+            Text(rating.emoji).font(.system(size: large ? 22 : 15))
+            Text(rating.word).font(large ? .system(size: 20, weight: .semibold) : .system(size: 15, weight: .medium))
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-enum Verdict {
-    static func word(_ s: Double) -> String {
-        switch s {
-        case 9...: return "Obsessed"
-        case 8..<9: return "Would go back"
-        case 7..<8: return "Solid"
-        case 5..<7: return "Meh"
-        default: return "Never again"
-        }
     }
 }
 
@@ -230,14 +219,17 @@ struct StampView: View {
                     .padding(size * 0.045)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            Circle().strokeBorder(experience.color.opacity(0.3), lineWidth: 1.2)
-                .overlay(Circle().strokeBorder(experience.color.opacity(0.2), lineWidth: 1).padding(size * 0.035))
-                .frame(width: size * 0.34, height: size * 0.34)
-                .padding(size * 0.1)
-        }
         .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Paints the status bar area so scrolled content never sits under the clock.
+    func statusBarScrim() -> some View {
+        overlay(alignment: .top) {
+            Rectangle().fill(.bar).frame(height: 0).ignoresSafeArea(edges: .top)
+        }
     }
 }

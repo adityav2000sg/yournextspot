@@ -6,7 +6,7 @@ import ContactsUI
 struct LogVisitView: View {
     let place: Place
     @Environment(\.dismiss) private var dismiss
-    @State private var score: Double = 8.0
+    @State private var rating: Rating = .goBack
     @State private var moment: String = ""
     @State private var vibes: Set<String> = []
     @State private var answers: [String] = ["", ""]
@@ -82,7 +82,7 @@ struct LogVisitView: View {
                     .ignoresSafeArea()
             }
             .fullScreenCover(isPresented: $saved) {
-                MomentView(place: place, score: score, with: with) { saved = false; dismiss() }
+                MomentView(place: place, rating: rating, with: with) { saved = false; dismiss() }
             }
             .onChange(of: photoItems) { _, items in
                 Task {
@@ -108,23 +108,31 @@ struct LogVisitView: View {
     }
 
     private var scoreCard: some View {
-        CardBox(padding: 20) {
+        CardBox(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Out of ten. Be honest.").font(Typo.headline)
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(score, format: .number.precision(.fractionLength(1)))
-                        .font(Typo.display(56))
-                        .foregroundStyle(tint)
-                        .contentTransition(.numericText(value: score))
-                    Text(Verdict.word(score)).font(.system(size: 20, weight: .medium)).foregroundStyle(.secondary)
+                Text("So, how was it?").font(Typo.headline)
+                HStack(spacing: 6) {
+                    ForEach(Rating.allCases) { r in
+                        let on = r == rating
+                        Button { withAnimation(.snappy) { rating = r } } label: {
+                            VStack(spacing: 6) {
+                                Text(r.emoji).font(.system(size: on ? 32 : 26))
+                                Text(r.short).font(.system(size: 13, weight: on ? .semibold : .regular))
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            .foregroundStyle(on ? Theme.onPrimary : .primary)
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                            .background(on ? tint : Theme.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .animation(.snappy, value: score)
-                Slider(value: $score, in: 1...10, step: 0.1).tint(tint)
-                    .sensoryFeedback(.selection, trigger: Verdict.word(score))
-                HStack {
-                    Text("Never again"); Spacer(); Text("Obsessed")
+                .sensoryFeedback(.selection, trigger: rating)
+                HStack(spacing: 8) {
+                    Text(rating.word).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
+                    Text(rating.line).font(Typo.secondary).foregroundStyle(.secondary)
                 }
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .contentTransition(.opacity)
             }
         }
     }
@@ -192,7 +200,7 @@ struct LogVisitView: View {
 
 struct MomentView: View {
     let place: Place
-    let score: Double
+    let rating: Rating
     let with: [String]
     var onDone: () -> Void
     @EnvironmentObject var store: Store
@@ -200,7 +208,7 @@ struct MomentView: View {
 
     private var spotNumber: Int { 48 }
     private var shareText: String {
-        "\(place.name): \(String(format: "%.1f", score)), \(Verdict.word(score).lowercased()). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
+        "\(place.name): \(rating.emoji) \(rating.word). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
     }
 
     var body: some View {
@@ -215,7 +223,7 @@ struct MomentView: View {
                     Text("New stamp: \(place.area)!").font(Typo.secondary.weight(.medium)).foregroundStyle(place.experience.color)
                     Text("Spot \(spotNumber), logged").font(Typo.title)
                     Text(place.name).font(Typo.body).foregroundStyle(.secondary)
-                    ScoreBadge(score: score, large: true).padding(.top, 4)
+                    ScoreBadge(rating: rating, large: true).padding(.top, 4)
                 }
                 .opacity(appear ? 1 : 0)
                 .offset(y: appear ? 0 : 16)

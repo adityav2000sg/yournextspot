@@ -7,7 +7,7 @@ targets:
   YourNextSpot:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources: [Sources, Resources]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yournextspot.app

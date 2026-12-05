@@ -11,6 +11,7 @@ struct PlacePage: View {
     @State private var placeCard: MKMapItem?
     @State private var chooseMaps = false
     @State private var logging = Launch.has("-log")
+    @State private var showLists = Launch.has("-lists")
     @State private var saved = false
 
     private var history: [Visit] { store.visits(at: place) }
@@ -40,14 +41,14 @@ struct PlacePage: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Back again? Log it", icon: "plus") { logging = true }
-                Button { saved.toggle() } label: {
-                    Image(systemName: saved || store.wantToGo.contains(place) ? "bookmark.fill" : "bookmark")
+                Button { showLists = true } label: {
+                    Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Theme.primary)
                         .frame(width: 52, height: 52)
                         .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                .accessibilityLabel("Want to go")
+                .accessibilityLabel("Save to a list")
             }
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
             .background(.bar)
@@ -58,6 +59,9 @@ struct PlacePage: View {
             Button("Google Maps") { openGoogleMaps() }
         }
         .sheet(isPresented: $logging) { LogVisitView(place: place) }
+        .sheet(isPresented: $showLists) {
+            SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
+        }
         .task { await load() }
     }
 

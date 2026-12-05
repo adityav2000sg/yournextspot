@@ -136,6 +136,22 @@ final class Store: ObservableObject {
 
     lazy var wantToGo: [Place] = [place("burnt-ends"), place("tippling"), place("candlenut"), place("chye-seng"), place("brat"), place("satans"), place("bao"), place("prufrock")]
 
+    // Lists
+    @Published var lists: [SpotList] = [
+        SpotList(name: "Date night", emoji: "🕯️", placeIDs: ["cicheti", "kiln", "burnt-ends", "candlenut"]),
+        SpotList(name: "Fancy-ish", emoji: "🥂", placeIDs: ["tippling", "level33", "brat"]),
+        SpotList(name: "Cheap and cheerful", emoji: "🍜", placeIDs: ["maxwell", "lau-pa-sat", "bao", "dishoom"]),
+        SpotList(name: "Laptop cafés", emoji: "💻", placeIDs: ["common-man", "prufrock", "atlas-coffee"]),
+    ]
+    func isSaved(_ p: Place) -> Bool { lists.contains { $0.placeIDs.contains(p.id) } || wantToGo.contains(p) }
+    func toggle(_ p: Place, in list: SpotList) {
+        guard let i = lists.firstIndex(where: { $0.id == list.id }) else { return }
+        if let j = lists[i].placeIDs.firstIndex(of: p.id) { lists[i].placeIDs.remove(at: j) } else { lists[i].placeIDs.append(p.id) }
+    }
+    func addList(_ name: String, emoji: String, with p: Place) {
+        lists.insert(SpotList(name: name, emoji: emoji, placeIDs: [p.id]), at: 0)
+    }
+
     // Cities
     /// Cities come from where you've logged spots. Search works anywhere Apple Maps does.
     let cities = City.all
@@ -174,6 +190,14 @@ final class Store: ObservableObject {
     func place(_ id: String) -> Place { places.first { $0.id == id }! }
     func visits(at p: Place) -> [Visit] { visits.filter { $0.place.id == p.id } }
     func visited(_ p: Place) -> Bool { visits.contains { $0.place.id == p.id } }
+}
+
+/// Your own collections, like saved folders on Instagram.
+struct SpotList: Identifiable {
+    let id = UUID()
+    var name: String
+    var emoji: String
+    var placeIDs: [String]
 }
 
 struct AreaStamp: Identifiable {

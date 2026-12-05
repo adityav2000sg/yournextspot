@@ -50,11 +50,22 @@ struct HomeView: View {
                             .padding(.horizontal, 16)
                         }
                     }
+
+                    VStack(alignment: .leading, spacing: Theme.inside) {
+                        SectionHeader(title: "Your lists", action: "\(store.lists.count) lists").padding(.horizontal, 16)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(store.lists) { l in ListCard(list: l) }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 40)
             }
             .background(Theme.ground)
+            .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             .sheet(isPresented: $showSearch) { SearchAddView() }
@@ -118,14 +129,15 @@ struct Pin: View {
 struct MonthLine: View {
     var body: some View {
         HStack(spacing: 0) {
-            MonthStat(value: "9", label: "visits this month")
-            Divider().frame(height: 32)
-            MonthStat(value: "3", label: "first-timers").padding(.leading, 16)
-            Divider().frame(height: 32)
-            MonthStat(value: "1", label: "new stamp").padding(.leading, 16)
+            MonthStat(value: "9", label: "visits")
+            MonthStat(value: "3", label: "first-timers")
+            MonthStat(value: "1", label: "new stamp")
         }
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            Text("This month").font(Typo.caption).foregroundStyle(.secondary).padding(16)
+        }
     }
 }
 
@@ -134,7 +146,7 @@ struct MonthStat: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(Typo.stat)
-            Text(label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(label).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

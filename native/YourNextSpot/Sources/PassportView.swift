@@ -35,7 +35,7 @@ struct PassportView: View {
 
                     HStack(spacing: 12) {
                         MiniStat(icon: "arrow.triangle.2.circlepath", value: "7", unit: "visits", title: "Your regular", detail: "Atlas Coffeehouse", accent: accent)
-                        MiniStat(icon: "star", value: "8.2", unit: "average", title: "Average score", detail: "Tough but fair", accent: accent)
+                        MiniStat(icon: "face.smiling", value: "😋", unit: "", title: "Your usual verdict", detail: "Would go back", accent: accent)
                     }
                     ScoresCard(accent: accent)
                     RecordsCard(accent: accent)
@@ -46,6 +46,7 @@ struct PassportView: View {
                 .padding(.bottom, 40)
             }
             .background(Theme.ground)
+            .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             .sheet(isPresented: $showSearch) { SearchAddView() }
@@ -176,19 +177,21 @@ struct CitiesCard: View {
 struct StampBookCard: View {
     @EnvironmentObject var store: Store
     let filter: Experience?
-    private let tilts: [Double] = [-2.5, 1.5, -1, 2, -1.5, 1]
     var body: some View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         PassportCard(title: "Stamp book", icon: "seal", accent: filter?.color ?? Theme.primary) {
             Text("First spot in a new area earns a stamp. \(stamps.count) so far.")
                 .font(Typo.secondary).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 16) {
-                ForEach(Array(stamps.enumerated()), id: \.element.id) { i, st in
-                    StampView(area: st.area, cityName: store.cities.first { $0.id == st.city }?.name ?? "",
-                              date: st.date, experience: st.experience, size: 100, tilt: tilts[i % tilts.count])
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(stamps) { st in
+                        StampView(area: st.area, cityName: store.cities.first { $0.id == st.city }?.name ?? "",
+                                  date: st.date, experience: st.experience, size: 104)
+                    }
                 }
+                .padding(.vertical, 8).padding(.horizontal, 2)
             }
-            .padding(.vertical, 4)
+            .scrollClipDisabled()
         }
     }
 }
@@ -286,18 +289,24 @@ struct MiniStat: View {
 
 struct ScoresCard: View {
     let accent: Color
-    private let buckets: [(String, Int)] = [("5", 1), ("6", 3), ("7", 14), ("8", 29), ("9", 16)]
+    private let counts: [Rating: Int] = [.never: 2, .meh: 6, .solid: 17, .goBack: 31, .obsessed: 12]
     var body: some View {
-        PassportCard(title: "What kind of critic are you?", icon: "chart.bar", accent: accent) {
-            Chart(buckets, id: \.0) { b in
-                BarMark(x: .value("Score", b.0), y: .value("Visits", b.1), width: .ratio(0.7))
-                    .foregroundStyle(accent.opacity(b.0 == "8" ? 1 : 0.35))
-                    .cornerRadius(5)
+        PassportCard(title: "What kind of critic are you?", icon: "face.smiling", accent: accent) {
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(Rating.allCases) { r in
+                    let n = counts[r] ?? 0
+                    VStack(spacing: 6) {
+                        Text("\(n)").font(.system(size: 15, weight: .semibold).monospacedDigit())
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(r == .goBack ? accent : accent.opacity(0.3))
+                            .frame(height: CGFloat(n) * 3.2 + 8)
+                        Text(r.emoji).font(.system(size: 22))
+                        Text(r.short).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             }
-            .chartYAxis(.hidden)
-            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.system(size: 13)) } }
-            .frame(height: 110)
-            Text("Mostly 8s. Only 16 spots made you Obsessed.").font(Typo.secondary).foregroundStyle(.secondary)
+            Text("Generous, but not a pushover. Only 12 spots made you Obsessed.").font(Typo.secondary).foregroundStyle(.secondary)
         }
     }
 }
@@ -313,7 +322,7 @@ struct RecordsCard: View {
                 Divider().padding(.vertical, 10)
                 RecordRow(title: "Longest streak", value: "6 weeks", detail: "Somewhere new every week")
                 Divider().padding(.vertical, 10)
-                RecordRow(title: "Top score", value: "9.6", detail: "Bar Cicheti")
+                RecordRow(title: "Most obsessed with", value: "Kiln", detail: "🤤 three visits running")
             }
         }
     }

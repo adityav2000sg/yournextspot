@@ -279,13 +279,15 @@ struct RatingSlider: View {
                 Text(rating.word)
                     .font(Typo.display(48))
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .contentTransition(.interpolate)
+                    .id(rating)
+                    .transition(.push(from: .bottom))
                     .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
                         SpringKeyframe(1.06, duration: 0.1)
                         SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
                     }
                 Text(rating.line).font(.system(size: 17)).opacity(0.85)
-                    .contentTransition(.opacity)
+                    .id("line-\(rating.rawValue)")
+                    .transition(.opacity)
                 Spacer(minLength: 18)
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.28)).frame(height: 6)

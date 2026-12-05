@@ -64,7 +64,7 @@ struct LogVisitView: View {
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 8)
-                .padding(.bottom, 120)
+                .padding(.bottom, 200)
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)

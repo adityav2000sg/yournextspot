@@ -46,6 +46,7 @@ struct SpotDetailView: View {
             .padding(.bottom, 32)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: visit.spot) { Image(systemName: "square.and.arrow.up") }

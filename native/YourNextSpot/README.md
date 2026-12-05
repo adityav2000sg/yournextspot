@@ -6,4 +6,4 @@ Currently runs on sample data; it will talk to the existing Express API in `serv
     brew install xcodegen   # once
     cd native/YourNextSpot && xcodegen && open YourNextSpot.xcodeproj
 
-Launch arguments for screenshots: `-tab passport`, `-search -q bar`, `-detail`, `-detail -checkin`.
+Launch arguments for screenshots: `-tab passport`, `-search`, `-search -q bar`, `-search -cat Coffee`, `-detail`, `-detail -checkin`.

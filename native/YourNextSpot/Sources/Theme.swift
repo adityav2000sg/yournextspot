@@ -1,30 +1,62 @@
 import SwiftUI
+import MapKit
 
-/// Quiet, monochrome look. Colour is only used where it carries meaning.
+/// Quiet, monochrome look. Colour is reserved for things that carry meaning.
 enum Theme {
-    static let ground = Color(uiColor: .systemBackground)
-    static let raised = Color(uiColor: .secondarySystemBackground)
+    static let ground = Color(uiColor: .systemGroupedBackground)
+    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    static let fill = Color(uiColor: .tertiarySystemFill)
     static let hairline = Color(uiColor: .separator)
+    /// Deep ink used only for the passport itself.
+    static let ink = Color(red: 0.09, green: 0.12, blue: 0.19)
 
-    /// Big numbers: light weight, tabular digits.
-    static func figure(_ size: CGFloat) -> Font { .system(size: size, weight: .light).monospacedDigit() }
+    /// Figures: medium weight, tabular digits. Sturdy without shouting.
+    static func figure(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
+        .system(size: size, weight: weight).monospacedDigit()
+    }
+
+    static func verdict(_ s: Double) -> String {
+        switch s {
+        case 9...: return "Loved it"
+        case 8..<9: return "Really good"
+        case 7..<8: return "Good"
+        case 5..<7: return "Fine"
+        default: return "Not again"
+        }
+    }
+
+    static func icon(for category: MKPointOfInterestCategory?) -> String {
+        switch category {
+        case .some(.cafe): return "cup.and.saucer"
+        case .some(.bakery): return "birthday.cake"
+        case .some(.nightlife), .some(.brewery), .some(.winery): return "wineglass"
+        case .some(.foodMarket): return "basket"
+        default: return "fork.knife"
+        }
+    }
 }
 
 struct Eyebrow: View {
     let text: String
     var body: some View {
         Text(text.uppercased())
-            .font(.caption)
+            .font(.caption.weight(.medium))
             .kerning(0.6)
             .foregroundStyle(.secondary)
     }
 }
 
-struct Hairline: View {
-    var body: some View { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+struct Card<Content: View>: View {
+    var padding: CGFloat = 16
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
 }
 
-/// Custom header in place of the heavy bold large title.
 struct ScreenHeader<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
@@ -33,7 +65,7 @@ struct ScreenHeader<Trailing: View>: View {
         HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 if let subtitle { Eyebrow(text: subtitle) }
-                Text(title).font(.system(size: 32, weight: .regular)).kerning(-0.5)
+                Text(title).font(.system(size: 32, weight: .semibold)).kerning(-0.6)
             }
             Spacer()
             trailing
@@ -42,16 +74,55 @@ struct ScreenHeader<Trailing: View>: View {
     }
 }
 
+struct CircleButton: View {
+    let icon: String
+    var label: String
+    var action: () -> Void = {}
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .medium))
+                .frame(width: 36, height: 36)
+                .background(Theme.card, in: Circle())
+        }
+        .accessibilityLabel(label)
+    }
+}
+
 struct Chip: View {
     let text: String
+    var icon: String? = nil
     var selected = false
     var body: some View {
-        Text(text)
-            .font(.subheadline)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .primary)
-            .background(selected ? Color.primary : Color.clear, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? Color.clear : Theme.hairline))
+        HStack(spacing: 6) {
+            if let icon { Image(systemName: icon).font(.footnote) }
+            Text(text)
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .primary)
+        .background(selected ? Color.primary : Theme.card, in: Capsule())
+    }
+}
+
+/// A score shown as a ring that fills toward 10, with the number inside.
+struct ScoreRing: View {
+    let score: Double
+    var size: CGFloat = 40
+    var line: CGFloat = 3
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.fill, lineWidth: line)
+            Circle()
+                .trim(from: 0, to: score / 10)
+                .stroke(Color.primary, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(score, format: .number.precision(.fractionLength(1)))
+                .font(Theme.figure(size * 0.32, .semibold))
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel("Score \(score, specifier: "%.1f") out of 10")
     }
 }
 
@@ -60,15 +131,7 @@ struct PhotoTile: View {
     var shade: Double = 0.5
     var body: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Color(white: 0.55 + shade * 0.3))
-            .overlay(Image(systemName: "photo").font(.body).foregroundStyle(.white.opacity(0.7)))
-    }
-}
-
-struct ScoreText: View {
-    let score: Double
-    var size: CGFloat = 22
-    var body: some View {
-        Text(score, format: .number.precision(.fractionLength(1))).font(Theme.figure(size))
+            .fill(Color(white: 0.62 + shade * 0.25))
+            .overlay(Image(systemName: "photo").foregroundStyle(.white.opacity(0.8)))
     }
 }

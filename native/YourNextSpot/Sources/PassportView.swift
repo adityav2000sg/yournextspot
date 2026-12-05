@@ -1,96 +1,182 @@
 import SwiftUI
+import MapKit
+import Charts
 
 struct PassportView: View {
-    private let lit: Set<Int> = [3, 4, 14, 15, 16, 25, 26, 27, 30, 37, 41]
-
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                ScreenHeader(title: "Passport", subtitle: "2026") {
-                    ShareLink(item: "My 2026 on YourNextSpot") {
-                        Image(systemName: "square.and.arrow.up").font(.system(size: 17))
+            VStack(alignment: .leading, spacing: 16) {
+                ScreenHeader(title: "Passport", subtitle: "Your 2026") {
+                    ShareLink(item: "My 2026 on YourNextSpot: 47 spots, 63 visits. https://yournextspot.netlify.app") {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .medium))
                             .frame(width: 36, height: 36)
-                            .overlay(Circle().strokeBorder(Theme.hairline))
+                            .background(Theme.card, in: Circle())
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("47").font(Theme.figure(96)).kerning(-2)
-                    Text("spots this year, across 63 visits").foregroundStyle(.secondary)
+                PassportCover()
+
+                mapCard
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                    Stamp(icon: "fork.knife", label: "Favourite cuisine", value: "Italian", note: "14 visits")
+                    Stamp(icon: "arrow.counterclockwise", label: "Most returned to", value: "Atlas", note: "Coffeehouse · 6×")
+                    Stamp(icon: "moon.stars", label: "Favourite meal", value: "Dinner", note: "52% of visits")
+                    Stamp(icon: "cloud.rain", label: "Toughest month", value: "July", note: "Averaged 6.4")
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Eyebrow(text: "Singapore covered")
-                        Spacer()
-                        Text("11 of 55 neighbourhoods").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 11), spacing: 5) {
-                        ForEach(0..<55, id: \.self) { i in
-                            Circle()
-                                .fill(lit.contains(i) ? Color.primary : Color(uiColor: .systemFill))
-                                .frame(width: 9, height: 9)
+                Card(padding: 18) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Visits by month").font(.subheadline.weight(.medium))
+                            Spacer()
+                            Text("Busiest: November").font(.caption).foregroundStyle(.secondary)
                         }
-                    }
-                    Text("20%").font(Theme.figure(34))
-                }
-
-                VStack(spacing: 0) {
-                    StatLine(label: "Favourite cuisine", value: "Italian", note: "14 visits, averaging 8.4")
-                    StatLine(label: "Most returned to", value: "Atlas Coffeehouse", note: "6 visits")
-                    StatLine(label: "Your average", value: "7.9", note: "Toughest month was July")
-                    StatLine(label: "Hours at the table", value: "118", note: "Almost five whole days")
-                    StatLine(label: "New this year", value: "31", note: "Places you tried for the first time")
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Eyebrow(text: "When you eat out")
-                    GeometryReader { g in
-                        HStack(spacing: 2) {
-                            ForEach(Array(meals.enumerated()), id: \.offset) { i, m in
-                                Rectangle().fill(Color.primary.opacity(1 - Double(i) * 0.22))
-                                    .frame(width: (g.size.width - 6) * m.1)
+                        Chart(Array(Sample.months.enumerated()), id: \.offset) { i, m in
+                            BarMark(x: .value("Month", "\(i)"), y: .value("Visits", m.1), width: .ratio(0.55))
+                                .clipShape(Capsule())
+                                .foregroundStyle(i == 10 ? Color.primary : Color.primary.opacity(0.18))
+                        }
+                        .chartXAxis {
+                            AxisMarks { v in
+                                AxisValueLabel {
+                                    if let s = v.as(String.self), let i = Int(s) { Text(Sample.months[i].0) }
+                                }
                             }
                         }
+                        .chartYAxis(.hidden)
+                        .frame(height: 130)
                     }
-                    .frame(height: 6)
-                    .clipShape(Capsule())
-                    HStack {
-                        ForEach(meals, id: \.0) { m in
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text("\(Int(m.1 * 100))%").font(Theme.figure(20))
-                                Text(m.0).font(.caption).foregroundStyle(.secondary)
+                }
+
+                Card(padding: 18) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Top cuisines").font(.subheadline.weight(.medium))
+                        ForEach(Array(Sample.cuisines.enumerated()), id: \.offset) { i, c in
+                            HStack(spacing: 12) {
+                                Text("\(i + 1)").font(Theme.figure(15)).foregroundStyle(.secondary).frame(width: 16)
+                                Text(c.0).font(.subheadline)
+                                    .frame(width: 92, alignment: .leading)
+                                GeometryReader { g in
+                                    Capsule().fill(Color.primary.opacity(i == 0 ? 0.9 : 0.25))
+                                        .frame(width: g.size.width * CGFloat(c.1) / 14)
+                                }
+                                .frame(height: 8)
+                                Text("\(c.1)").font(Theme.figure(15)).frame(width: 24, alignment: .trailing)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.bottom, 40)
         }
         .background(Theme.ground)
     }
 
-    private var meals: [(String, Double)] {
-        [("Dinner", 0.52), ("Lunch", 0.21), ("Drinks", 0.15), ("Breakfast", 0.12)]
+    private var mapCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Map(initialPosition: .region(MKCoordinateRegion(
+                center: .init(latitude: 1.305, longitude: 103.83),
+                span: .init(latitudeDelta: 0.13, longitudeDelta: 0.13)))) {
+                ForEach(Sample.dots) { d in
+                    Annotation(d.name, coordinate: d.coordinate, anchor: .center) {
+                        Circle().fill(Color.primary).frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 2))
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .frame(height: 210)
+            .allowsHitTesting(false)
+
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your Singapore").font(.subheadline.weight(.medium))
+                    Text("11 of 55 neighbourhoods · next up: Joo Chiat").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text("20%").font(Theme.figure(26))
+            }
+            .padding(16)
+        }
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
-struct StatLine: View {
-    let label: String, value: String, note: String
+/// The passport itself: the one object in the app with its own colour.
+struct PassportCover: View {
     var body: some View {
-        VStack(spacing: 0) {
-            Hairline()
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(label).font(.subheadline).foregroundStyle(.secondary)
-                    Text(note).font(.caption).foregroundStyle(.tertiary)
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.ink)
+            // Fine guilloche-style rings, like security print on a real passport.
+            Canvas { ctx, size in
+                let c = CGPoint(x: size.width * 0.92, y: size.height * 0.1)
+                for r in stride(from: 30.0, through: 420.0, by: 9.0) {
+                    let rect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+                    ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.06)), lineWidth: 0.7)
                 }
-                Spacer(minLength: 12)
-                Text(value).font(Theme.figure(26)).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .padding(.vertical, 16)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("YOURNEXTSPOT · PASSPORT").font(.caption2.weight(.semibold)).kerning(1.6)
+                    Spacer()
+                    Text("SG · 2026").font(.caption2.weight(.semibold)).kerning(1.6)
+                }
+                .foregroundStyle(.white.opacity(0.6))
+
+                Spacer(minLength: 18)
+
+                Text("47").font(.system(size: 76, weight: .semibold)).monospacedDigit().kerning(-2)
+                    .foregroundStyle(.white)
+                Text("spots this year").font(.subheadline).foregroundStyle(.white.opacity(0.7))
+
+                Spacer(minLength: 20)
+
+                HStack(spacing: 0) {
+                    CoverStat(value: "63", label: "Visits")
+                    CoverStat(value: "31", label: "New spots")
+                    CoverStat(value: "118h", label: "At the table")
+                    CoverStat(value: "7.9", label: "Avg score")
+                }
+            }
+            .padding(20)
         }
+        .frame(height: 270)
+        .shadow(color: Theme.ink.opacity(0.25), radius: 16, y: 8)
+    }
+}
+
+struct CoverStat: View {
+    let value: String, label: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(Theme.figure(20)).foregroundStyle(.white)
+            Text(label).font(.caption2).foregroundStyle(.white.opacity(0.6))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct Stamp: View {
+    let icon: String, label: String, value: String, note: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icon).font(.system(size: 15, weight: .medium))
+                .frame(width: 34, height: 34)
+                .background(Theme.fill, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(value).font(.system(size: 22, weight: .semibold)).kerning(-0.3).lineLimit(1).minimumScaleFactor(0.7)
+                Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

@@ -208,8 +208,10 @@ struct StampView: View {
             Spacer(minLength: 0)
             Text(area).font(.system(size: max(15, size * 0.14), weight: .semibold))
                 .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-            Text("\(cityName) · \(date)").font(.system(size: max(13, size * 0.085)))
+            Text(cityName).font(.system(size: max(13, size * 0.085)))
                 .opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
+            Text(date).font(.system(size: max(13, size * 0.085)))
+                .opacity(0.6).lineLimit(1)
         }
         .foregroundStyle(experience.color)
         .padding(size * 0.11)
@@ -234,7 +236,7 @@ extension View {
     func statusBarScrim() -> some View {
         // A zero-height inset whose background (which ignores safe areas by default) fills the status bar.
         safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear.frame(height: 0).background(Theme.ground.opacity(0.96))
+            Color.clear.frame(height: 0).background(Theme.ground)
         }
     }
 }

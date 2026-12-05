@@ -206,7 +206,7 @@ struct MomentView: View {
     @EnvironmentObject var store: Store
     @State private var appear = false
 
-    private var spotNumber: Int { 48 }
+    private var spotNumber: Int { 59 }
     private var shareText: String {
         "\(place.name): \(rating.emoji) \(rating.word). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
     }

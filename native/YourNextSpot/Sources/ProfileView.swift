@@ -15,19 +15,19 @@ struct ProfileView: View {
                             .frame(width: 64, height: 64).background(Theme.primary, in: Circle())
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Aditya").font(Typo.title)
-                            Text("48 spots · since March 2024").font(Typo.secondary).foregroundStyle(.secondary)
+                            Text("58 spots across 2 cities").font(Typo.secondary).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 6)
                 }
                 Section("Privacy") {
-                    Toggle("Friends see my visits", isOn: $friendsSee)
-                    Label("Photos are only ever visible to you", systemImage: "lock.fill")
+                    Toggle("Let friends see my visits", isOn: $friendsSee)
+                    Label("Your pics are for your eyes only", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Section("Connections") {
-                    Toggle("Read plans from Calendar", isOn: $calendar)
-                    NavigationLink("Import from Notes or Sheets") { Text("Paste a list or upload a CSV.").padding() }
+                    Toggle("Spot bookings in my calendar", isOn: $calendar)
+                    NavigationLink("Bring your Notes or Sheets list") { Text("Paste a list or upload a CSV. We'll do the rest.").padding() }
                     NavigationLink("Location") { Text("Used only to find spots near you.").padding() }
                 }
                 Section("Appearance") {
@@ -37,16 +37,18 @@ struct ProfileView: View {
                     .pickerStyle(.segmented)
                 }
                 Section {
-                    ShareLink(item: "I'm logging my Singapore food spots on YourNextSpot. Join me: https://yournextspot.app/invite") {
-                        Label("Invite friends", systemImage: "person.badge.plus")
+                    ShareLink(item: "I'm keeping score of every spot I eat and drink at on YourNextSpot. Come compare notes: https://yournextspot.app/invite") {
+                        Label("Bring a friend", systemImage: "person.badge.plus")
                     }
-                    Label("Export my data", systemImage: "square.and.arrow.up.on.square")
+                    Label("Export everything", systemImage: "square.and.arrow.up.on.square")
                 }
                 Section {
                     Button("Sign out", role: .destructive) {}
                 }
             }
-            .navigationTitle("Profile")
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .navigationTitle("You")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

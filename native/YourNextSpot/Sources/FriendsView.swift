@@ -6,13 +6,13 @@ struct FriendsView: View {
     @State private var showSearch = false
     @State private var showProfile = false
 
-    private let invite = "I'm logging my Singapore food spots on YourNextSpot. Join me: https://yournextspot.app/invite"
+    private let invite = "I'm keeping score of every spot I eat and drink at on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: "Friends", subtitle: "\(store.friends.count) friends", showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: "Friends", subtitle: "\(store.friends.count) friends, all hungry", showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
                     // Faces row
@@ -38,7 +38,7 @@ struct FriendsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Where you both want to go")
+                        SectionHeader(title: "On both your hit lists")
                         CardBox {
                             VStack(alignment: .leading, spacing: 12) {
                                 OverlapRow(friend: store.friends[0], place: store.place("burnt-ends"))
@@ -50,7 +50,7 @@ struct FriendsView: View {
                     .padding(.horizontal, 16)
 
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Latest")
+                        SectionHeader(title: "Fresh from friends")
                         ForEach(store.friendVisits) { fv in
                             NavigationLink(value: Route.place(fv.place)) { FriendVisitCard(visit: fv) }
                                 .buttonStyle(.plain)
@@ -59,7 +59,7 @@ struct FriendsView: View {
                     .padding(.horizontal, 16)
 
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "This month")
+                        SectionHeader(title: "December league")
                         CardBox {
                             VStack(spacing: 14) {
                                 LeaderRow(rank: 1, name: "Mei", count: 14, friend: store.friends[2])
@@ -68,7 +68,7 @@ struct FriendsView: View {
                                 LeaderRow(rank: 4, name: "Priya", count: 4, friend: store.friends[0])
                             }
                         }
-                        Text("New spots visited in December").font(Typo.caption).foregroundStyle(.secondary)
+                        Text("Most new spots this month. Mei is running away with it.").font(Typo.caption).foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
                     }
                     .padding(.horizontal, 16)
@@ -124,10 +124,10 @@ struct OverlapRow: View {
             Avatar(friend: friend, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(place.name).font(Typo.headline)
-                Text("\(friend.name) wants to go too").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("\(friend.name)'s keen too").font(Typo.secondary).foregroundStyle(.secondary)
             }
             Spacer()
-            Text("Plan").font(.system(size: 15, weight: .semibold))
+            Text("Make plans").font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.primary)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(Theme.primary.opacity(0.12), in: Capsule())

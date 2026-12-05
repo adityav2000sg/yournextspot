@@ -6,9 +6,9 @@ struct OnboardingView: View {
     @State private var page = 0
 
     private let pages: [(icon: String, color: Color, title: String, body: String)] = [
-        ("map.fill", Theme.primary, "Your Singapore, logged", "Every restaurant, café and bar you've been to, in one place. No more Notes lists."),
-        ("camera.fill", Theme.restaurant, "Photos stay yours", "Add photos, a score and the vibe after each visit. Only you see your photos."),
-        ("book.closed.fill", Theme.bar, "Your Passport", "Favourite cuisine, busiest day, how much of Singapore you've covered."),
+        ("map.fill", Theme.primary, "Every spot, logged", "Restaurants, coffee and bars, in any city. Bin the Notes app list."),
+        ("camera.fill", Theme.restaurant, "Score it, snap it", "Rate it out of ten, vibe check it, add pics. Your photos are for your eyes only."),
+        ("book.closed.fill", Theme.bar, "Collect the stamps", "First spot in a new area? That's a stamp. Fill your Passport, city by city."),
     ]
 
     var body: some View {
@@ -18,10 +18,21 @@ struct OnboardingView: View {
                     let p = pages[i]
                     VStack(spacing: 28) {
                         Spacer()
+                        if i == pages.count - 1 {
+                            ZStack {
+                                StampView(area: "Shoreditch", cityName: "London", date: "Oct 2026", experience: .restaurant, size: 120, tilt: -10)
+                                    .offset(x: -70, y: 12)
+                                StampView(area: "Tiong Bahru", cityName: "Singapore", date: "Sep 2026", experience: .coffee, size: 120, tilt: 9)
+                                    .offset(x: 70, y: 12)
+                                StampView(area: "Soho", cityName: "London", date: "Oct 2026", experience: .bar, size: 132, tilt: -2)
+                            }
+                            .frame(height: 200)
+                        } else {
                         ZStack {
                             Circle().fill(p.color.opacity(0.14)).frame(width: 200, height: 200)
                             Circle().fill(p.color.opacity(0.22)).frame(width: 136, height: 136)
                             Image(systemName: p.icon).font(.system(size: 54, weight: .medium)).foregroundStyle(p.color)
+                        }
                         }
                         VStack(spacing: 12) {
                             Text(p.title).font(Typo.largeTitle).multilineTextAlignment(.center)
@@ -46,7 +57,7 @@ struct OnboardingView: View {
 
             VStack(spacing: 12) {
                 if page < pages.count - 1 {
-                    PrimaryButton(title: "Continue") { withAnimation { page += 1 } }
+                    PrimaryButton(title: "Next") { withAnimation { page += 1 } }
                     Button("Skip") { withAnimation { page = pages.count - 1 } }
                         .font(Typo.body).foregroundStyle(.secondary).frame(height: 44)
                 } else {
@@ -54,7 +65,7 @@ struct OnboardingView: View {
                         .signInWithAppleButtonStyle(.black)
                         .frame(height: 52)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    Button("Not now") { onFinish() }
+                    Button("Just looking") { onFinish() }
                         .font(Typo.body).foregroundStyle(.secondary).frame(height: 44)
                 }
             }

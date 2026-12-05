@@ -39,7 +39,7 @@ struct PlacePage: View {
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? "I've been here" : "Log a visit", icon: "plus") { logging = true }
+                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Back again? Log it", icon: "plus") { logging = true }
                 Button { saved.toggle() } label: {
                     Image(systemName: saved || store.wantToGo.contains(place) ? "bookmark.fill" : "bookmark")
                         .font(.system(size: 18, weight: .semibold))
@@ -93,7 +93,7 @@ struct PlacePage: View {
             Text(place.name).font(.system(size: 30, weight: .bold))
             Text([place.cuisine, place.area, place.price].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(Typo.secondary).foregroundStyle(.secondary)
-            Text(history.isEmpty ? "You haven't been yet" : "You've been \(history.count == 1 ? "once" : "\(history.count) times") · last on \(history[0].date)")
+            Text(history.isEmpty ? "Not been yet. Go on." : "Been \(history.count == 1 ? "once" : "\(history.count) times") · last on \(history[0].date)")
                 .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.primary)
         }
     }
@@ -190,7 +190,7 @@ struct PlacePage: View {
     private var address: String {
         guard let p = item?.placemark else { return "Finding the address…" }
         let line = [p.subThoroughfare, p.thoroughfare].compactMap { $0 }.joined(separator: " ")
-        return [line, p.postalCode.map { "Singapore \($0)" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        return [line, p.locality, p.postalCode].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private func load() async {
@@ -203,8 +203,8 @@ struct PlacePage: View {
     }
 
     private func openGoogleMaps() {
-        let q = place.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let url = URL(string: "https://www.google.com/maps/search/?api=1&query=\(q)%20Singapore") { UIApplication.shared.open(url) }
+        let q = "\(place.name) \(item?.placemark.locality ?? place.area)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        if let url = URL(string: "https://www.google.com/maps/search/?api=1&query=\(q)") { UIApplication.shared.open(url) }
     }
 }
 

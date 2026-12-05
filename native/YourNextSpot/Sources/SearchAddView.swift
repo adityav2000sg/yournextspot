@@ -9,7 +9,7 @@ struct SearchAddView: View {
     @FocusState private var focused: Bool
     @State private var filter: Experience? = nil
     @State private var path: [Route] = []
-    private let recent = ["Candlenut", "flat white Tiong Bahru", "rooftop bars"]
+    private var recent: [String] { store.cityID == "ldn" ? ["Brat", "flat white Soho", "natural wine bars"] : ["Candlenut", "flat white Tiong Bahru", "rooftop bars"] }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -39,6 +39,7 @@ struct SearchAddView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .appDestinations()
             .onAppear {
+                apple.setRegion(center: store.city.center, span: store.city.span)
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
             }
         }
@@ -47,7 +48,7 @@ struct SearchAddView: View {
     private var field: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(.secondary)
-            TextField("Restaurants, cafés, bars, dishes", text: $apple.query)
+            TextField("Any spot, any city, that one dish…", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
                 Button { apple.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
@@ -86,19 +87,19 @@ struct SearchAddView: View {
 
     @ViewBuilder private var results: some View {
         if !indexMatches.isEmpty {
-            ResultGroup(title: "In YourNextSpot") {
+            ResultGroup(title: "Spots we know") {
                 ForEach(indexMatches) { p in
                     NavigationLink(value: Route.place(p)) {
                         ResultRow(experience: p.experience, title: p.name,
                                   subtitle: "\(p.cuisine) · \(p.area)",
-                                  badge: store.visited(p) ? "Been" : (store.wantToGo.contains(p) ? "Want to go" : nil))
+                                  badge: store.visited(p) ? "Been" : (store.wantToGo.contains(p) ? "Hit list" : nil))
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
         if !apple.completions.isEmpty {
-            ResultGroup(title: "From Apple Maps") {
+            ResultGroup(title: "Everywhere else") {
                 ForEach(apple.completions, id: \.self) { c in
                     Button {
                         Task {
@@ -114,7 +115,7 @@ struct SearchAddView: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: Theme.inside) {
-                Text("Recent").font(Typo.headline)
+                Text("You were after").font(Typo.headline)
                 ForEach(recent, id: \.self) { r in
                     Button { apple.query = r } label: {
                         Label(r, systemImage: "clock.arrow.circlepath").font(Typo.body).foregroundStyle(.primary)
@@ -122,12 +123,12 @@ struct SearchAddView: View {
                 }
             }
             VStack(alignment: .leading, spacing: Theme.inside) {
-                Text("Other ways to add").font(Typo.headline)
+                Text("Or try").font(Typo.headline)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    WayTile(icon: "link", title: "Paste a link", sub: "Google Maps, Instagram, TikTok")
-                    WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We read where and when")
-                    WayTile(icon: "calendar", title: "From calendar", sub: "Finds your bookings")
-                    WayTile(icon: "dice", title: "Surprise me", sub: "Nearby, not been yet")
+                    WayTile(icon: "link", title: "Paste a link", sub: "That TikTok you saved")
+                    WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll work out where")
+                    WayTile(icon: "calendar", title: "From calendar", sub: "We'll find your bookings")
+                    WayTile(icon: "dice", title: "Surprise me", sub: "Somewhere new, nearby")
                 }
             }
         }
@@ -145,7 +146,7 @@ extension Place {
         }
         let c = item.placemark.coordinate
         self.init(id: item.identifier?.rawValue ?? (item.name ?? UUID().uuidString), name: item.name ?? "Place",
-                  experience: exp, cuisine: exp.single, area: item.placemark.subLocality ?? item.placemark.locality ?? "Singapore",
+                  experience: exp, cuisine: exp.single, area: item.placemark.subLocality ?? item.placemark.locality ?? "",
                   price: "", lat: c.latitude, lng: c.longitude)
     }
 }

@@ -25,7 +25,7 @@ struct LogVisitView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     header
                     scoreCard
-                    field("When") {
+                    field("When'd you go?") {
                         HStack(spacing: 8) {
                             ForEach(place.experience.moments, id: \.self) { m in
                                 Button { moment = m } label: { TagChip(text: m, color: tint, selected: moment == m) }
@@ -33,7 +33,7 @@ struct LogVisitView: View {
                             }
                         }
                     }
-                    field("The vibe") {
+                    field("Vibe check") {
                         FlowLayout(spacing: 8) {
                             ForEach(place.experience.vibes, id: \.self) { v in
                                 Button { if vibes.contains(v) { vibes.remove(v) } else { vibes.insert(v) } } label: {
@@ -51,10 +51,10 @@ struct LogVisitView: View {
                                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                     }
-                    field("Who with") { withRow }
-                    field("Photos") { photoRow }
-                    field("Notes") {
-                        TextField("What made it, what to skip, what to order next time", text: $note, axis: .vertical)
+                    field("Who came along?") { withRow }
+                    field("Pics or it didn't happen") { photoRow }
+                    field("Notes to future you") {
+                        TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                             .lineLimit(3...6)
                             .font(Typo.body)
                             .padding(14)
@@ -67,13 +67,13 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Log a visit")
+            .navigationTitle("How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: "Save visit") { saved = true }
+                PrimaryButton(title: "Log it") { saved = true }
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                     .background(.bar)
             }
@@ -110,7 +110,7 @@ struct LogVisitView: View {
     private var scoreCard: some View {
         CardBox(padding: 20) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("How was it?").font(Typo.headline)
+                Text("Out of ten. Be honest.").font(Typo.headline)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(score, format: .number.precision(.fractionLength(1)))
                         .font(Typo.display(56))
@@ -122,7 +122,7 @@ struct LogVisitView: View {
                 Slider(value: $score, in: 1...10, step: 0.1).tint(tint)
                     .sensoryFeedback(.selection, trigger: Verdict.word(score))
                 HStack {
-                    Text("Not again"); Spacer(); Text("Loved it")
+                    Text("Never again"); Spacer(); Text("Obsessed")
                 }
                 .font(Typo.caption).foregroundStyle(.secondary)
             }
@@ -172,7 +172,7 @@ struct LogVisitView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 if photos.isEmpty {
-                    Label("Only you can see your photos", systemImage: "lock.fill")
+                    Label("Your pics stay private. Always.", systemImage: "lock.fill")
                         .font(Typo.caption).foregroundStyle(.secondary)
                         .padding(.leading, 4)
                 }
@@ -200,52 +200,49 @@ struct MomentView: View {
 
     private var spotNumber: Int { 48 }
     private var shareText: String {
-        "\(place.name) · \(String(format: "%.1f", score)) \(Verdict.word(score)). I'm logging my Singapore spots on YourNextSpot. Join me: https://yournextspot.app/invite"
+        "\(place.name): \(String(format: "%.1f", score)), \(Verdict.word(score).lowercased()). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
             VStack(spacing: 22) {
-                ZStack {
-                    Circle().fill(place.experience.color.opacity(0.15)).frame(width: 132, height: 132)
-                        .scaleEffect(appear ? 1 : 0.6)
-                    Image(systemName: place.experience.icon)
-                        .font(.system(size: 46, weight: .medium))
-                        .foregroundStyle(place.experience.color)
-                        .symbolEffect(.bounce, value: appear)
+                StampView(area: place.area, cityName: store.city(for: place).name, date: "Dec 2026",
+                          experience: place.experience, size: 170, tilt: appear ? -4 : 8)
+                    .scaleEffect(appear ? 1 : 1.6)
+                    .opacity(appear ? 1 : 0)
+                VStack(spacing: 6) {
+                    Text("New stamp: \(place.area)!").font(Typo.secondary.weight(.medium)).foregroundStyle(place.experience.color)
+                    Text("Spot \(spotNumber), logged").font(Typo.title)
+                    Text(place.name).font(Typo.body).foregroundStyle(.secondary)
+                    ScoreBadge(score: score, large: true).padding(.top, 4)
                 }
-                VStack(spacing: 8) {
-                    Text("Spot \(spotNumber)").font(Typo.display(52)).foregroundStyle(place.experience.color)
-                    Text(place.name).font(Typo.title)
-                    ScoreBadge(score: score, large: true)
-                }
+                .opacity(appear ? 1 : 0)
+                .offset(y: appear ? 0 : 16)
                 VStack(spacing: 10) {
-                    MomentLine(icon: "mappin.and.ellipse", text: "Your first spot in \(place.area)")
-                    MomentLine(icon: "calendar", text: "Your 10th visit this month")
-                    if !with.isEmpty { MomentLine(icon: "person.2", text: "With \(with.joined(separator: ", "))") }
+                    MomentLine(icon: "flame", text: "10 visits this month. Busy bee.")
+                    if !with.isEmpty { MomentLine(icon: "person.2", text: "Fun with \(with.joined(separator: ", "))") }
                 }
                 .padding(.top, 6)
+                .opacity(appear ? 1 : 0)
             }
             .padding(.horizontal, Theme.margin)
-            .opacity(appear ? 1 : 0)
-            .offset(y: appear ? 0 : 20)
             Spacer()
             VStack(spacing: 12) {
                 ShareLink(item: shareText) {
-                    Label("Share this moment", systemImage: "square.and.arrow.up")
+                    Label("Show it off", systemImage: "square.and.arrow.up")
                         .font(Typo.headline)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .foregroundStyle(Theme.onPrimary)
                         .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                SecondaryButton(title: "Done", action: onDone)
+                SecondaryButton(title: "Back to it", action: onDone)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, 16)
         }
         .background(Theme.ground)
-        .onAppear { withAnimation(.spring(duration: 0.6, bounce: 0.3)) { appear = true } }
+        .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.35).delay(0.15)) { appear = true } }
         .sensoryFeedback(.success, trigger: appear)
     }
 }

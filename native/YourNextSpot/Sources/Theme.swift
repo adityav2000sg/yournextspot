@@ -11,8 +11,8 @@ enum Theme {
     static let bar = dynamic(light: 0x4B4FA8, dark: 0x8D92F0)          // night indigo
     static let onPrimary = dynamic(light: 0xFFFFFF, dark: 0x06201D)
 
-    static let ground = Color(uiColor: .systemGroupedBackground)
-    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    static let ground = dynamic(light: 0xF6F2EC, dark: 0x12110F)     // warm paper, not system grey
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x1E1C19)
     static let fill = Color(uiColor: .tertiarySystemFill)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -151,11 +151,11 @@ struct ScoreBadge: View {
 enum Verdict {
     static func word(_ s: Double) -> String {
         switch s {
-        case 9...: return "Loved it"
-        case 8..<9: return "Really good"
-        case 7..<8: return "Good"
-        case 5..<7: return "Fine"
-        default: return "Not again"
+        case 9...: return "Obsessed"
+        case 8..<9: return "Would go back"
+        case 7..<8: return "Solid"
+        case 5..<7: return "Meh"
+        default: return "Never again"
         }
     }
 }
@@ -194,5 +194,50 @@ struct FlowLayout: Layout {
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing; rowH = max(rowH, size.height)
         }
+    }
+}
+
+// MARK: - Stamps (the identity, used sparingly: earned moments and the stamp book)
+
+/// An area stamp, earned with your first spot in a neighbourhood. Quiet on purpose:
+/// a tinted tile, a dashed frame and a faint postmark ring. No perforations, no guilloche.
+struct StampView: View {
+    let area: String
+    let cityName: String
+    let date: String
+    let experience: Experience
+    var size: CGFloat = 104
+    var tilt: Double = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: experience.icon).font(.system(size: size * 0.16, weight: .medium))
+            Spacer(minLength: 0)
+            Text(area).font(.system(size: max(15, size * 0.14), weight: .semibold))
+                .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            Text("\(cityName) · \(date)").font(.system(size: max(13, size * 0.085)))
+                .opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(experience.color)
+        .padding(size * 0.11)
+        .frame(width: size, height: size * 1.2, alignment: .leading)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.12, style: .continuous).fill(Theme.card)
+                RoundedRectangle(cornerRadius: size * 0.12, style: .continuous).fill(experience.color.opacity(0.10))
+                RoundedRectangle(cornerRadius: size * 0.08, style: .continuous)
+                    .strokeBorder(experience.color.opacity(0.4), style: StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
+                    .padding(size * 0.045)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Circle().strokeBorder(experience.color.opacity(0.3), lineWidth: 1.2)
+                .overlay(Circle().strokeBorder(experience.color.opacity(0.2), lineWidth: 1).padding(size * 0.035))
+                .frame(width: size * 0.34, height: size * 0.34)
+                .padding(size * 0.1)
+        }
+        .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
+        .rotationEffect(.degrees(tilt))
+        .accessibilityElement(children: .combine)
     }
 }

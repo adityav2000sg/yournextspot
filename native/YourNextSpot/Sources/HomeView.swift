@@ -11,26 +11,28 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: "Your Singapore", subtitle: "Saturday, 5 December", showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: store.city.name, subtitle: "Saturday, 5 December", cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        NavigationLink(value: Route.map) { MiniMap(visits: store.visits, wants: store.wantToGo) }
+                        NavigationLink(value: Route.map) { MiniMap(city: store.city, visits: store.cityVisits, wants: store.cityWants) }
                             .buttonStyle(.plain)
                         MonthLine()
                     }
                     .padding(.horizontal, 16)
 
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Up next")
-                        NavigationLink(value: Route.place(store.place("burnt-ends"))) { UpNextCard(place: store.place("burnt-ends")) }
-                            .buttonStyle(.plain)
+                    if let next = store.cityWants.first {
+                        VStack(alignment: .leading, spacing: Theme.inside) {
+                            SectionHeader(title: "Coming up")
+                            NavigationLink(value: Route.place(next)) { UpNextCard(place: next) }
+                                .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
 
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Recent", action: "See all 63")
-                        ForEach(store.visits.prefix(4)) { v in
+                        SectionHeader(title: "Lately", action: "See all")
+                        ForEach(store.cityVisits.prefix(4)) { v in
                             NavigationLink(value: Route.place(v.place)) { VisitCard(visit: v) }
                                 .buttonStyle(.plain)
                         }
@@ -38,10 +40,10 @@ struct HomeView: View {
                     .padding(.horizontal, 16)
 
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Want to go", action: "\(store.wantToGo.count) places").padding(.horizontal, 16)
+                        SectionHeader(title: "Hit list", action: "\(store.cityWants.count) to try").padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
-                                ForEach(store.wantToGo) { p in
+                                ForEach(store.cityWants) { p in
                                     NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.plain)
                                 }
                             }
@@ -62,11 +64,12 @@ struct HomeView: View {
 }
 
 struct MiniMap: View {
+    let city: City
     let visits: [Visit]
     let wants: [Place]
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Map(initialPosition: .region(MKCoordinateRegion(center: Singapore.center, span: .init(latitudeDelta: 0.075, longitudeDelta: 0.075)))) {
+            Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
                 ForEach(visits) { v in
                     Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
                         .annotationTitles(.hidden)
@@ -78,6 +81,7 @@ struct MiniMap: View {
             }
             .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
             .allowsHitTesting(false)
+            .id(city.id)
 
             HStack(spacing: 14) {
                 ForEach(Experience.allCases) { e in
@@ -114,11 +118,11 @@ struct Pin: View {
 struct MonthLine: View {
     var body: some View {
         HStack(spacing: 0) {
-            MonthStat(value: "9", label: "visits in December")
+            MonthStat(value: "9", label: "visits this month")
             Divider().frame(height: 32)
-            MonthStat(value: "3", label: "new spots").padding(.leading, 16)
+            MonthStat(value: "3", label: "first-timers").padding(.leading, 16)
             Divider().frame(height: 32)
-            MonthStat(value: "1", label: "new neighbourhood").padding(.leading, 16)
+            MonthStat(value: "1", label: "new stamp").padding(.leading, 16)
         }
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -143,7 +147,7 @@ struct UpNextCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar").font(.system(size: 13, weight: .semibold))
-                    Text("Tonight, 8:00 pm · from your calendar").font(Typo.caption)
+                    Text("Tonight, 8:00 pm · spotted in your calendar").font(Typo.caption)
                 }
                 .foregroundStyle(Theme.primary)
                 Text(place.name).font(Typo.title)
@@ -213,11 +217,11 @@ struct FullMapView: View {
     @EnvironmentObject var store: Store
     @State private var filter: Experience? = nil
     var body: some View {
-        Map(initialPosition: .region(MKCoordinateRegion(center: Singapore.center, span: .init(latitudeDelta: 0.12, longitudeDelta: 0.12)))) {
-            ForEach(store.visits.filter { filter == nil || $0.place.experience == filter }) { v in
+        Map(initialPosition: .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))) {
+            ForEach(store.cityVisits.filter { filter == nil || $0.place.experience == filter }) { v in
                 Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
             }
-            ForEach(store.wantToGo.filter { filter == nil || $0.experience == filter }) { p in
+            ForEach(store.cityWants.filter { filter == nil || $0.experience == filter }) { p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
             }
         }
@@ -235,7 +239,7 @@ struct FullMapView: View {
             }
             .background(.bar)
         }
-        .navigationTitle("Your map")
+        .navigationTitle("Your \(store.city.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
     }

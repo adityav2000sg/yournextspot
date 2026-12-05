@@ -17,6 +17,12 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         .restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket,
     ])
 
+    func setRegion(center: CLLocationCoordinate2D, span: Double) {
+        region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span * 4, longitudeDelta: span * 5))
+        completer.region = region
+    }
+    private(set) var region = PlaceSearch.singapore
+
     private let completer = MKLocalSearchCompleter()
     private let location = CLLocationManager()
 
@@ -44,7 +50,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         loading = true
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
-        request.region = Self.singapore
+        request.region = region
         request.resultTypes = .pointOfInterest
         request.pointOfInterestFilter = Self.foodFilter
         items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []

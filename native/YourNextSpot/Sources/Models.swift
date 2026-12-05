@@ -29,16 +29,16 @@ enum Experience: String, CaseIterable, Identifiable, Hashable {
     /// The questions this experience asks when you log a visit.
     var questions: [(label: String, placeholder: String)] {
         switch self {
-        case .restaurant: [("Standout dish", "What would you order again?"), ("Spent", "About how much?")]
-        case .coffee: [("What you ordered", "Flat white, iced latte…"), ("Good for working?", "Seats, wifi, plugs")]
-        case .bar: [("What you drank", "Negroni, house sour…"), ("Music and noise", "Could you talk?")]
+        case .restaurant: [("The dish", "What would you fight someone for?"), ("The damage", "Roughly what did it cost?")]
+        case .coffee: [("Your order", "Oat flat white, iced long black…"), ("Laptop friendly?", "Seats, wifi, plugs, vibes")]
+        case .bar: [("Your poison", "Negroni, house sour…"), ("Could you hear yourself?", "Music, noise, crowd")]
         }
     }
     var moments: [String] {
         switch self {
-        case .restaurant: ["Breakfast", "Lunch", "Dinner", "Supper"]
+        case .restaurant: ["Brekkie", "Lunch", "Dinner", "Late night"]
         case .coffee: ["Morning", "Afternoon", "Working", "Catch-up"]
-        case .bar: ["Early", "After work", "Late", "Very late"]
+        case .bar: ["Pre-drinks", "After work", "Late", "Way too late"]
         }
     }
 }
@@ -53,6 +53,7 @@ struct Place: Identifiable, Hashable {
     let area: String
     let price: String
     let lat: Double, lng: Double
+    var city = "sg"
     var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
     static func == (a: Place, b: Place) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
@@ -109,6 +110,15 @@ final class Store: ObservableObject {
         Place(id: "chye-seng", name: "Chye Seng Huat Hardware", experience: .coffee, cuisine: "Roastery", area: "Jalan Besar", price: "$$", lat: 1.3112, lng: 103.8608),
         Place(id: "candlenut", name: "Candlenut", experience: .restaurant, cuisine: "Peranakan", area: "Dempsey", price: "$$$", lat: 1.3045, lng: 103.8115),
         Place(id: "lau-pa-sat", name: "Lau Pa Sat", experience: .restaurant, cuisine: "Hawker", area: "Raffles Place", price: "$", lat: 1.2807, lng: 103.8504),
+        // London
+        Place(id: "dishoom", name: "Dishoom Shoreditch", experience: .restaurant, cuisine: "Indian", area: "Shoreditch", price: "$$", lat: 51.5245, lng: -0.0768, city: "ldn"),
+        Place(id: "kiln", name: "Kiln", experience: .restaurant, cuisine: "Thai", area: "Soho", price: "$$", lat: 51.5118, lng: -0.1357, city: "ldn"),
+        Place(id: "bao", name: "Bao Soho", experience: .restaurant, cuisine: "Taiwanese", area: "Soho", price: "$$", lat: 51.5133, lng: -0.1353, city: "ldn"),
+        Place(id: "monmouth", name: "Monmouth Coffee", experience: .coffee, cuisine: "Specialty coffee", area: "Borough", price: "$", lat: 51.5054, lng: -0.0912, city: "ldn"),
+        Place(id: "prufrock", name: "Prufrock Coffee", experience: .coffee, cuisine: "Specialty coffee", area: "Farringdon", price: "$$", lat: 51.5197, lng: -0.1093, city: "ldn"),
+        Place(id: "satans", name: "Satan's Whiskers", experience: .bar, cuisine: "Cocktails", area: "Bethnal Green", price: "$$", lat: 51.5296, lng: -0.0565, city: "ldn"),
+        Place(id: "termini", name: "Bar Termini", experience: .bar, cuisine: "Negronis and coffee", area: "Soho", price: "$$", lat: 51.5136, lng: -0.1320, city: "ldn"),
+        Place(id: "brat", name: "Brat", experience: .restaurant, cuisine: "Basque grill", area: "Shoreditch", price: "$$$", lat: 51.5241, lng: -0.0774, city: "ldn"),
     ]
 
     lazy var visits: [Visit] = [
@@ -118,9 +128,36 @@ final class Store: ObservableObject {
         Visit(place: place("maxwell"), date: "Tue 24 Nov", moment: "Lunch", score: 8.0, vibes: ["Hawker"], note: "Tian Tian queue was 20 minutes. Worth it.", with: [], photos: 1),
         Visit(place: place("firangi"), date: "Sun 22 Nov", moment: "Dinner", score: 7.6, vibes: ["Group", "Great service"], note: "", with: ["Mum", "Arjun"], photos: 6),
         Visit(place: place("common-man"), date: "Sat 21 Nov", moment: "Working", score: 7.9, vibes: ["Laptop friendly", "Busy"], note: "", with: [], photos: 0),
+        Visit(place: place("dishoom"), date: "Sat 17 Oct", moment: "Breakfast", score: 9.0, vibes: ["Worth the wait", "Group"], note: "Bacon naan roll. Every single time.", with: ["Arjun"], photos: 3),
+        Visit(place: place("termini"), date: "Fri 16 Oct", moment: "Late", score: 8.7, vibes: ["Cocktails", "Chill"], note: "Tiny, loud, perfect negroni.", with: [], photos: 1),
+        Visit(place: place("monmouth"), date: "Thu 15 Oct", moment: "Morning", score: 8.2, vibes: ["Great beans", "Busy"], note: "", with: [], photos: 0),
+        Visit(place: place("kiln"), date: "Wed 14 Oct", moment: "Dinner", score: 9.3, vibes: ["Worth the wait", "Hidden gem"], note: "Clay pot glass noodles. Counter seats only.", with: ["Priya"], photos: 5),
     ]
 
-    lazy var wantToGo: [Place] = [place("burnt-ends"), place("tippling"), place("candlenut"), place("chye-seng")]
+    lazy var wantToGo: [Place] = [place("burnt-ends"), place("tippling"), place("candlenut"), place("chye-seng"), place("brat"), place("satans"), place("bao"), place("prufrock")]
+
+    // Cities
+    /// Cities come from where you've logged spots. Search works anywhere Apple Maps does.
+    let cities = City.all
+    @Published var cityID: String = Launch.value("-city") ?? "sg"
+    var city: City { cities.first { $0.id == cityID } ?? cities[0] }
+    var cityVisits: [Visit] { visits.filter { $0.place.city == cityID } }
+    var cityWants: [Place] { wantToGo.filter { $0.city == cityID } }
+    func city(for p: Place) -> City { cities.first { $0.id == p.city } ?? cities[0] }
+    func spots(in c: City) -> Int { Set(visits.filter { $0.place.city == c.id }.map(\.place.id)).count }
+
+    /// Area stamps: earned with your first spot in a neighbourhood.
+    lazy var stamps: [AreaStamp] = [
+        AreaStamp(area: "Keong Saik", city: "sg", date: "Dec 2026", spots: 4, experience: .restaurant),
+        AreaStamp(area: "Soho", city: "ldn", date: "Oct 2026", spots: 6, experience: .bar),
+        AreaStamp(area: "Tiong Bahru", city: "sg", date: "Sep 2026", spots: 5, experience: .coffee),
+        AreaStamp(area: "Shoreditch", city: "ldn", date: "Oct 2026", spots: 3, experience: .restaurant),
+        AreaStamp(area: "Tanjong Pagar", city: "sg", date: "Jun 2026", spots: 9, experience: .bar),
+        AreaStamp(area: "Borough", city: "ldn", date: "Oct 2026", spots: 2, experience: .coffee),
+        AreaStamp(area: "Dempsey", city: "sg", date: "Apr 2026", spots: 3, experience: .restaurant),
+        AreaStamp(area: "Jalan Besar", city: "sg", date: "Mar 2026", spots: 2, experience: .coffee),
+        AreaStamp(area: "Bugis", city: "sg", date: "Feb 2026", spots: 3, experience: .bar),
+    ]
 
     lazy var friends: [Friend] = [
         Friend(name: "Priya", initials: "P", hue: 0.95),
@@ -139,8 +176,32 @@ final class Store: ObservableObject {
     func visited(_ p: Place) -> Bool { visits.contains { $0.place.id == p.id } }
 }
 
-enum Singapore {
-    static let center = CLLocationCoordinate2D(latitude: 1.300, longitude: 103.835)
-    /// Places in our index (sample figure until the real index is built).
-    static let indexSize = 14_200
+struct AreaStamp: Identifiable {
+    var id: String { city + area }
+    let area: String
+    let city: String
+    let date: String
+    let spots: Int
+    let experience: Experience
+}
+
+/// A city you eat in. Coverage is measured against our index of that city's spots.
+struct City: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let flag: String
+    let lat: Double, lng: Double
+    let span: Double
+    /// Food and drink spots in our index (sample figures until the real index is built).
+    let indexSize: Int
+    /// Sample lifetime spot count shown on Passport.
+    let lifetimeSpots: Int
+    var center: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
+    static func == (a: City, b: City) -> Bool { a.id == b.id }
+    func hash(into h: inout Hasher) { h.combine(id) }
+
+    static let all: [City] = [
+        City(id: "sg", name: "Singapore", flag: "🇸🇬", lat: 1.300, lng: 103.835, span: 0.075, indexSize: 14_200, lifetimeSpots: 41),
+        City(id: "ldn", name: "London", flag: "🇬🇧", lat: 51.515, lng: -0.105, span: 0.09, indexSize: 23_800, lifetimeSpots: 17),
+    ]
 }

@@ -44,15 +44,38 @@ struct RootView: View {
 
 /// Shared top bar: title on the left, search and profile on the right.
 struct TopBar: View {
+    @EnvironmentObject var store: Store
     let title: String
     var subtitle: String? = nil
+    var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
-                Text(title).font(Typo.largeTitle)
+                if cityMenu {
+                    Menu {
+                        ForEach(store.cities) { c in
+                            Button { withAnimation(.snappy) { store.cityID = c.id } } label: {
+                                if c.id == store.cityID {
+                                    Label("\(c.flag) \(c.name)", systemImage: "checkmark")
+                                } else {
+                                    Text("\(c.flag) \(c.name)")
+                                }
+                            }
+                        }
+                        Divider()
+                        Button { showSearch = true } label: { Label("Somewhere new? Just search it", systemImage: "airplane") }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(title).font(Typo.largeTitle).foregroundStyle(.primary)
+                            Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.primary)
+                        }
+                    }
+                } else {
+                    Text(title).font(Typo.largeTitle)
+                }
             }
             Spacer()
             RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }

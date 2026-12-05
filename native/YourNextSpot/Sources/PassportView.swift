@@ -15,7 +15,7 @@ struct PassportView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    TopBar(title: "Passport", subtitle: "Since March 2024", showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: "Passport", subtitle: "Collecting since March 2024", showSearch: $showSearch, showProfile: $showProfile)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -28,13 +28,14 @@ struct PassportView: View {
                     .scrollClipDisabled()
 
                     YearCard(year: $year, accent: accent, filter: filter)
-                    CoverageCard(accent: accent)
+                    StampBookCard(filter: filter)
+                    CitiesCard(accent: accent)
                     TasteCard(accent: accent, filter: filter)
                     RhythmCard(accent: accent, filter: filter)
 
                     HStack(spacing: 12) {
-                        MiniStat(icon: "arrow.triangle.2.circlepath", value: "7", unit: "visits", title: "Most returned to", detail: "Atlas Coffeehouse", accent: accent)
-                        MiniStat(icon: "star", value: "8.2", unit: "average", title: "Your scores", detail: "You're a fair judge", accent: accent)
+                        MiniStat(icon: "arrow.triangle.2.circlepath", value: "7", unit: "visits", title: "Your regular", detail: "Atlas Coffeehouse", accent: accent)
+                        MiniStat(icon: "star", value: "8.2", unit: "average", title: "Average score", detail: "Tough but fair", accent: accent)
                     }
                     ScoresCard(accent: accent)
                     RecordsCard(accent: accent)
@@ -63,10 +64,10 @@ struct YearCard: View {
 
     private var numbers: (visits: Int, spots: Int, areas: Int) {
         switch filter {
-        case nil: (63, 48, 21)
-        case .restaurant: (34, 27, 16)
-        case .coffee: (19, 12, 9)
-        case .bar: (10, 9, 6)
+        case nil: (77, 58, 9)
+        case .restaurant: (42, 33, 4)
+        case .coffee: (23, 14, 3)
+        case .bar: (12, 11, 2)
         }
     }
 
@@ -85,14 +86,14 @@ struct YearCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(numbers.spots)").font(Typo.display(76)).foregroundStyle(.white)
                     .contentTransition(.numericText())
-                Text(filter == nil ? "spots in Singapore" : "\(filter!.name.lowercased()) spots")
+                Text(filter == nil ? "spots and counting" : "\(filter!.name.lowercased()) spots, and counting")
                     .font(.system(size: 20, weight: .medium)).foregroundStyle(.white.opacity(0.85))
             }
 
             HStack(spacing: 0) {
                 HeroNumber(value: "\(numbers.visits)", label: "visits")
-                HeroNumber(value: "\(numbers.areas)", label: "areas")
-                HeroNumber(value: "12", label: "this month")
+                HeroNumber(value: "2", label: "cities")
+                HeroNumber(value: "\(numbers.areas)", label: "stamps")
             }
         }
         .padding(22)
@@ -138,41 +139,56 @@ struct PassportCard<Content: View>: View {
     }
 }
 
-struct CoverageCard: View {
+/// Coverage per city: spots you've been to out of every food and drink spot we know there.
+struct CitiesCard: View {
+    @EnvironmentObject var store: Store
     let accent: Color
-    private let visited = 48
-    private var share: Double { Double(visited) / Double(Singapore.indexSize) }
-    private let areas: [(String, Int, Int)] = [("Tanjong Pagar", 9, 410), ("Keong Saik", 4, 120), ("Tiong Bahru", 5, 160), ("Dempsey", 3, 70)]
-
     var body: some View {
-        PassportCard(title: "Your Singapore", icon: "map", accent: accent) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(share, format: .percent.precision(.fractionLength(2))).font(Typo.display(44)).foregroundStyle(accent)
-                    Text("of Singapore").font(Typo.body).foregroundStyle(.secondary)
-                }
-                Text("\(visited) of \(Singapore.indexSize.formatted()) food and drink spots. Plenty left.")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
-            }
-            VStack(spacing: 12) {
-                ForEach(areas, id: \.0) { a in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(a.0).font(Typo.secondary)
+        PassportCard(title: "How much of each city you've eaten", icon: "globe.europe.africa", accent: accent) {
+            VStack(spacing: 16) {
+                ForEach(store.cities) { c in
+                    let share = Double(c.lifetimeSpots) / Double(c.indexSize)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(c.flag)  \(c.name)").font(Typo.headline)
                             Spacer()
-                            Text("\(a.1) of \(a.2)").font(.system(size: 15).monospacedDigit()).foregroundStyle(.secondary)
+                            Text(share, format: .percent.precision(.fractionLength(2)))
+                                .font(.system(size: 20, weight: .semibold).monospacedDigit()).foregroundStyle(accent)
                         }
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Theme.fill)
-                                Capsule().fill(accent).frame(width: max(6, g.size.width * min(1, Double(a.1) / Double(a.2) * 8)))
+                                Capsule().fill(accent).frame(width: max(8, g.size.width * share * 40))
                             }
                         }
                         .frame(height: 6)
+                        Text("\(c.lifetimeSpots) of \(c.indexSize.formatted()) spots. Long way to go, no rush.")
+                            .font(Typo.secondary).foregroundStyle(.secondary)
                     }
                 }
             }
-            Text("Sample figures. Real coverage comes from the place index.").font(Typo.caption).foregroundStyle(.tertiary)
+            Text("Sample numbers for now.").font(Typo.caption).foregroundStyle(.tertiary)
+        }
+    }
+}
+
+/// The stamp book: one stamp per area, earned with your first spot there.
+struct StampBookCard: View {
+    @EnvironmentObject var store: Store
+    let filter: Experience?
+    private let tilts: [Double] = [-2.5, 1.5, -1, 2, -1.5, 1]
+    var body: some View {
+        let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
+        PassportCard(title: "Stamp book", icon: "seal", accent: filter?.color ?? Theme.primary) {
+            Text("First spot in a new area earns a stamp. \(stamps.count) so far.")
+                .font(Typo.secondary).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 16) {
+                ForEach(Array(stamps.enumerated()), id: \.element.id) { i, st in
+                    StampView(area: st.area, cityName: store.cities.first { $0.id == st.city }?.name ?? "",
+                              date: st.date, experience: st.experience, size: 100, tilt: tilts[i % tilts.count])
+                }
+            }
+            .padding(.vertical, 4)
         }
     }
 }
@@ -188,9 +204,9 @@ struct TasteCard: View {
         }
     }
     var body: some View {
-        PassportCard(title: "Taste", icon: "fork.knife", accent: accent) {
+        PassportCard(title: "What you crave", icon: "fork.knife", accent: accent) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Favourite").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("Can't stop ordering").font(Typo.secondary).foregroundStyle(.secondary)
                 Text(rows[0].0).font(Typo.title)
             }
             Chart(rows, id: \.0) { r in
@@ -216,10 +232,10 @@ struct RhythmCard: View {
         switch filter { case .coffee: "Morning"; case .bar: "After work"; default: "Dinner" }
     }
     var body: some View {
-        PassportCard(title: "Rhythm", icon: "clock", accent: accent) {
+        PassportCard(title: "When you eat", icon: "clock", accent: accent) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Favourite time").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Peak hunger").font(Typo.secondary).foregroundStyle(.secondary)
                     Text(favourite).font(Typo.title)
                 }
                 Spacer()
@@ -272,7 +288,7 @@ struct ScoresCard: View {
     let accent: Color
     private let buckets: [(String, Int)] = [("5", 1), ("6", 3), ("7", 14), ("8", 29), ("9", 16)]
     var body: some View {
-        PassportCard(title: "How you score", icon: "chart.bar", accent: accent) {
+        PassportCard(title: "What kind of critic are you?", icon: "chart.bar", accent: accent) {
             Chart(buckets, id: \.0) { b in
                 BarMark(x: .value("Score", b.0), y: .value("Visits", b.1), width: .ratio(0.7))
                     .foregroundStyle(accent.opacity(b.0 == "8" ? 1 : 0.35))
@@ -281,7 +297,7 @@ struct ScoresCard: View {
             .chartYAxis(.hidden)
             .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.system(size: 13)) } }
             .frame(height: 110)
-            Text("Most visits land between 8 and 9. Only 16 got a Loved it.").font(Typo.secondary).foregroundStyle(.secondary)
+            Text("Mostly 8s. Only 16 spots made you Obsessed.").font(Typo.secondary).foregroundStyle(.secondary)
         }
     }
 }
@@ -289,15 +305,15 @@ struct ScoresCard: View {
 struct RecordsCard: View {
     let accent: Color
     var body: some View {
-        PassportCard(title: "Records", icon: "trophy", accent: accent) {
+        PassportCard(title: "Personal bests", icon: "trophy", accent: accent) {
             VStack(spacing: 0) {
-                RecordRow(title: "Busiest month", value: "October", detail: "14 visits")
+                RecordRow(title: "Busiest month", value: "October", detail: "14 visits. Legend.")
                 Divider().padding(.vertical, 10)
-                RecordRow(title: "Toughest month", value: "February", detail: "Average 6.9")
+                RecordRow(title: "Rough patch", value: "February", detail: "Average 6.9. Oof.")
                 Divider().padding(.vertical, 10)
-                RecordRow(title: "Longest streak", value: "6 weeks", detail: "A new spot every week")
+                RecordRow(title: "Longest streak", value: "6 weeks", detail: "Somewhere new every week")
                 Divider().padding(.vertical, 10)
-                RecordRow(title: "Highest score", value: "9.6", detail: "Bar Cicheti")
+                RecordRow(title: "Top score", value: "9.6", detail: "Bar Cicheti")
             }
         }
     }
@@ -326,13 +342,13 @@ struct PeopleCard: View {
             HStack(spacing: 14) {
                 Avatar(friend: store.friends[1], size: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Most often with").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Partner in crime").font(Typo.secondary).foregroundStyle(.secondary)
                     Text("Arjun").font(Typo.title)
-                    Text("17 visits together").font(Typo.secondary)
+                    Text("17 meals together").font(Typo.secondary)
                 }
                 Spacer()
             }
-            Text("You went solo 22 times, mostly for coffee.").font(Typo.secondary).foregroundStyle(.secondary)
+            Text("You flew solo 22 times, mostly for coffee.").font(Typo.secondary).foregroundStyle(.secondary)
         }
     }
 }

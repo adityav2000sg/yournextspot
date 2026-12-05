@@ -25,11 +25,11 @@ struct OnboardingView: View {
                             }
                         } else if i == pages.count - 1 {
                             ZStack {
-                                StampView(area: "Shoreditch", cityName: "London", date: "Oct 2026", experience: .restaurant, size: 120, tilt: -10)
-                                    .offset(x: -70, y: 12)
-                                StampView(area: "Tiong Bahru", cityName: "Singapore", date: "Sep 2026", experience: .coffee, size: 120, tilt: 9)
-                                    .offset(x: 70, y: 12)
-                                StampView(area: "Soho", cityName: "London", date: "Oct 2026", experience: .bar, size: 132, tilt: -2)
+                                StampView(area: "Shoreditch", cityName: "London", date: "Oct 2026", experience: .restaurant, size: 116)
+                                    .offset(x: -124)
+                                StampView(area: "Tiong Bahru", cityName: "Singapore", date: "Sep 2026", experience: .coffee, size: 116)
+                                    .offset(x: 124)
+                                StampView(area: "Soho", cityName: "London", date: "Oct 2026", experience: .bar, size: 116)
                             }
                             .frame(height: 200)
                         } else {

@@ -131,7 +131,7 @@ struct CriticBlock: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(r == .goBack ? Theme.primary : Theme.ink.opacity(0.12))
                             .frame(height: CGFloat(c) * 3 + 10)
-                        Text(r.emoji).font(.system(size: 24))
+                        RatingPlate(value: r.plateValue, paper: .white).frame(width: 34, height: 34)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -243,9 +243,9 @@ struct BestsBlock: View {
     private let rows: [(String, String, String)] = [
         ("Busiest month", "October", "14 visits. Legend."),
         ("Your regular", "Atlas Coffeehouse", "7 visits"),
-        ("Most obsessed with", "Kiln", "🤤 three times running"),
+        ("Most obsessed with", "Kiln", "Three clean plates running"),
         ("Longest streak", "6 weeks", "Somewhere new every week"),
-        ("Rough patch", "February", "Mostly 😐. Oof."),
+        ("Rough patch", "February", "Mostly meh. Oof."),
     ]
     var body: some View {
         Block(fill: Theme.card) {

@@ -36,9 +36,9 @@ enum Experience: String, CaseIterable, Identifiable, Hashable {
     }
     var moments: [String] {
         switch self {
-        case .restaurant: ["Brekkie", "Lunch", "Dinner", "Late night"]
+        case .restaurant: ["Breakfast", "Lunch", "Dinner", "Late night"]
         case .coffee: ["Morning", "Afternoon", "Working", "Catch-up"]
-        case .bar: ["Pre-drinks", "After work", "Late", "Way too late"]
+        case .bar: ["Early evening", "After work", "Late", "Very late"]
         }
     }
 }

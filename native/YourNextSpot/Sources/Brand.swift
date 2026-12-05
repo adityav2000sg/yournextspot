@@ -202,7 +202,7 @@ struct BrandBoardView: View {
                         ForEach(Rating.allCases) { r in
                             let on = r == .goBack
                             VStack(spacing: 4) {
-                                Text(r.emoji).font(.system(size: 24))
+                                RatingPlate(value: r.plateValue).frame(width: 28, height: 28)
                                 Text(r.short).font(.system(size: 13, weight: on ? .semibold : .regular))
                                     .lineLimit(1).minimumScaleFactor(0.8)
                             }

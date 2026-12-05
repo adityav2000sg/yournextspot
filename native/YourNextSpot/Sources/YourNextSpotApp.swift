@@ -34,7 +34,9 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
 
     var body: some View {
-        if let id = Launch.value("-board"), let d = BrandDirection.all.first(where: { $0.id == id }) {
+        if Launch.has("-logos") {
+            LogoBoardView()
+        } else if let id = Launch.value("-board"), let d = BrandDirection.all.first(where: { $0.id == id }) {
             BrandBoardView(direction: d)
         } else {
             tabs

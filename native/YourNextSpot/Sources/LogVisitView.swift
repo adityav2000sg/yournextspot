@@ -7,6 +7,7 @@ struct LogVisitView: View {
     let place: Place
     @Environment(\.dismiss) private var dismiss
     @State private var rating: Rating = .goBack
+    @State private var slide: Double = 3
     @State private var moment: String = ""
     @State private var vibes: Set<String> = []
     @State private var answers: [String] = ["", ""]
@@ -33,7 +34,7 @@ struct LogVisitView: View {
                             }
                         }
                     }
-                    field("Vibe check") {
+                    field("The vibe") {
                         FlowLayout(spacing: 8) {
                             ForEach(place.experience.vibes, id: \.self) { v in
                                 Button { if vibes.contains(v) { vibes.remove(v) } else { vibes.insert(v) } } label: {
@@ -107,32 +108,30 @@ struct LogVisitView: View {
         }
     }
 
+    /// Rate by sliding: the plate empties as it gets better. Snaps to the five verdicts on release.
     private var scoreCard: some View {
-        CardBox(padding: 18) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("So, how was it?").font(Typo.headline)
-                HStack(spacing: 6) {
-                    ForEach(Rating.allCases) { r in
-                        let on = r == rating
-                        Button { withAnimation(.snappy) { rating = r } } label: {
-                            VStack(spacing: 6) {
-                                Text(r.emoji).font(.system(size: on ? 32 : 26))
-                                Text(r.short).font(.system(size: 13, weight: on ? .semibold : .regular))
-                                    .lineLimit(1).minimumScaleFactor(0.8)
-                            }
-                            .foregroundStyle(on ? Theme.onPrimary : .primary)
-                            .frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .background(on ? tint : Theme.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                    }
+        let live = Rating(rawValue: Int(slide.rounded()) + 1) ?? .solid
+        return CardBox(padding: 20) {
+            VStack(spacing: 14) {
+                Text("So, how was it?").font(Typo.headline).frame(maxWidth: .infinity, alignment: .leading)
+                RatingPlate(value: slide, color: tint).frame(width: 150, height: 150)
+                    .padding(.vertical, 4)
+                VStack(spacing: 4) {
+                    Text(live.word).font(Typo.display(30)).foregroundStyle(tint)
+                        .contentTransition(.interpolate)
+                    Text(live.line).font(Typo.secondary).foregroundStyle(.secondary)
                 }
-                .sensoryFeedback(.selection, trigger: rating)
-                HStack(spacing: 8) {
-                    Text(rating.word).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
-                    Text(rating.line).font(Typo.secondary).foregroundStyle(.secondary)
+                .animation(.snappy, value: live)
+                Slider(value: $slide, in: 0...4) { editing in
+                    if !editing { withAnimation(.snappy) { slide = slide.rounded() } }
                 }
-                .contentTransition(.opacity)
+                .tint(tint)
+                .sensoryFeedback(.selection, trigger: live)
+                .onChange(of: slide) { _, v in rating = Rating(rawValue: Int(v.rounded()) + 1) ?? .solid }
+                HStack {
+                    Text("Left most of it"); Spacer(); Text("Licked it clean")
+                }
+                .font(Typo.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -208,7 +207,7 @@ struct MomentView: View {
 
     private var spotNumber: Int { 59 }
     private var shareText: String {
-        "\(place.name): \(rating.emoji) \(rating.word). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
+        "\(place.name): \(rating.word). I'm keeping score of every spot on YourNextSpot. Come compare notes: https://yournextspot.app/invite"
     }
 
     var body: some View {
@@ -216,7 +215,7 @@ struct MomentView: View {
             Spacer()
             VStack(spacing: 22) {
                 StampView(area: place.area, cityName: store.city(for: place).name, date: "Dec 2026",
-                          experience: place.experience, size: 170, tilt: appear ? -4 : 8)
+                          experience: place.experience, size: 170)
                     .scaleEffect(appear ? 1 : 1.6)
                     .opacity(appear ? 1 : 0)
                 VStack(spacing: 6) {

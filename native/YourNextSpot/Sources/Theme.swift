@@ -138,7 +138,7 @@ struct TagChip: View {
     }
 }
 
-/// A rating shown as its emoji and word. No bare decimals.
+/// A rating shown as its plate and word. No bare decimals, no emoji.
 struct ScoreBadge: View {
     let rating: Rating
     var large = false
@@ -146,7 +146,7 @@ struct ScoreBadge: View {
     init(rating: Rating, large: Bool = false) { self.rating = rating; self.large = large }
     var body: some View {
         HStack(spacing: 6) {
-            Text(rating.emoji).font(.system(size: large ? 22 : 15))
+            RatingPlate(value: rating.plateValue).frame(width: large ? 28 : 20, height: large ? 28 : 20)
             Text(rating.word).font(large ? .system(size: 20, weight: .semibold) : .system(size: 15, weight: .medium))
         }
         .accessibilityElement(children: .combine)
@@ -200,7 +200,6 @@ struct StampView: View {
     let date: String
     let experience: Experience
     var size: CGFloat = 104
-    var tilt: Double = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -226,7 +225,6 @@ struct StampView: View {
             }
         }
         .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-        .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .combine)
     }
 }

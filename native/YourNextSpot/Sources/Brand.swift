@@ -202,7 +202,7 @@ struct BrandBoardView: View {
                         ForEach(Rating.allCases) { r in
                             let on = r == .goBack
                             VStack(spacing: 4) {
-                                RatingPlate(value: r.plateValue).frame(width: 28, height: 28)
+                                RatingFace(rating: r).frame(width: 28, height: 28)
                                 Text(r.short).font(.system(size: 13, weight: on ? .semibold : .regular))
                                     .lineLimit(1).minimumScaleFactor(0.8)
                             }
@@ -244,5 +244,112 @@ struct BrandBoardView: View {
         }
         .background(d.paper.ignoresSafeArea())
         .environment(\.colorScheme, .light)
+    }
+}
+
+// MARK: - Rating artwork: Microsoft Fluent 3D emoji (MIT licence, bundled in Resources/Rating)
+
+extension Rating {
+    var asset: String {
+        switch self {
+        case .never: "rating-never"
+        case .meh: "rating-meh"
+        case .solid: "rating-solid"
+        case .goBack: "rating-goback"
+        case .obsessed: "rating-obsessed"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .never: Color(uiColor: UIColor(hex: 0x4DB57F))
+        case .meh: Color(uiColor: UIColor(hex: 0x9A948C))
+        case .solid: Color(uiColor: UIColor(hex: 0xEDA932))
+        case .goBack: Color(uiColor: UIColor(hex: 0xF07A3A))
+        case .obsessed: Color(uiColor: UIColor(hex: 0xE5432D))
+        }
+    }
+}
+
+struct RatingFace: View {
+    let rating: Rating
+    var body: some View {
+        Image(uiImage: UIImage(named: rating.asset) ?? UIImage())
+            .resizable().interpolation(.high).scaledToFit()
+            .accessibilityLabel(rating.word)
+    }
+}
+
+/// The rating control: a big face that springs as you slide, a glow in the verdict's colour,
+/// and a chunky track whose thumb carries the face. Snaps to five steps with a haptic tick each.
+struct RatingSlider: View {
+    @Binding var rating: Rating
+    @State private var drag: CGFloat? = nil
+    @State private var bounce = 0
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ZStack {
+                Circle().fill(rating.color.opacity(0.22)).frame(width: 210, height: 210).blur(radius: 30)
+                RatingFace(rating: rating)
+                    .frame(width: 150, height: 150)
+                    .id(rating)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity),
+                                            removal: .scale(scale: 1.2).combined(with: .opacity)))
+                    .shadow(color: rating.color.opacity(0.35), radius: 18, y: 10)
+                    .keyframeAnimator(initialValue: 1.0, trigger: bounce) { v, s in v.scaleEffect(s) } keyframes: { _ in
+                        SpringKeyframe(1.12, duration: 0.12)
+                        SpringKeyframe(1.0, duration: 0.35, spring: .bouncy)
+                    }
+            }
+            .frame(height: 180)
+
+            VStack(spacing: 4) {
+                Text(rating.word).font(Typo.display(34)).foregroundStyle(rating.color)
+                    .contentTransition(.interpolate)
+                Text(rating.line).font(Typo.secondary).foregroundStyle(.secondary)
+            }
+
+            GeometryReader { g in
+                let w = g.size.width, thumb: CGFloat = 44
+                let step = (w - thumb) / 4
+                let x = drag ?? CGFloat(rating.rawValue - 1) * step
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(LinearGradient(colors: Rating.allCases.map(\.color), startPoint: .leading, endPoint: .trailing))
+                        .opacity(0.9)
+                        .frame(height: 14)
+                        .padding(.horizontal, thumb / 2 - 7)
+                    ForEach(0..<5, id: \.self) { i in
+                        Circle().fill(.white.opacity(0.85)).frame(width: 6, height: 6)
+                            .offset(x: CGFloat(i) * step + thumb / 2 - 3)
+                    }
+                    Circle().fill(.white)
+                        .frame(width: thumb, height: thumb)
+                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                        .overlay(RatingFace(rating: rating).padding(7))
+                        .scaleEffect(drag == nil ? 1 : 1.12)
+                        .offset(x: x)
+                }
+                .frame(height: thumb)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            let nx = min(max(v.location.x - thumb / 2, 0), w - thumb)
+                            drag = nx
+                            let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
+                            if r != rating { withAnimation(.spring(duration: 0.3, bounce: 0.4)) { rating = r }; bounce += 1 }
+                        }
+                        .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.35)) { drag = nil } }
+                )
+            }
+            .frame(height: 44)
+            .sensoryFeedback(.selection, trigger: rating)
+
+            HStack {
+                Text("Never again"); Spacer(); Text("Obsessed")
+            }
+            .font(Typo.caption).foregroundStyle(.secondary)
+        }
     }
 }

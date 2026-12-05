@@ -157,49 +157,113 @@ extension Rating {
 // MARK: - Logo concepts (to choose from)
 
 struct LogoBoardView: View {
+    private let cream = Color(uiColor: UIColor(hex: 0xFFF5EA))
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Logo concepts").font(Typo.display(34)).foregroundStyle(Theme.ink)
-                LogoConcept(letter: "A", name: "Table for one",
-                            note: "The three things you order, seen from above, laid out like a table. Every icon in the app grows from these.") {
-                    TableMark(paper: Theme.primary, ink: Color(uiColor: UIColor(hex: 0xFFF5EA)))
+                Text("Logo concepts, round 2").font(Typo.display(30)).foregroundStyle(Theme.ink)
+                LogoConcept(letter: "A", name: "The hop",
+                            note: "Where you've been, and where you're going next. A solid spot hops to an open one.") {
+                    HopMark(color: cream)
                 } wordmark: {
                     HStack(spacing: 10) {
-                        TableMark(paper: Theme.ground, ink: Theme.primary).frame(width: 44, height: 44)
+                        HopMark(color: Theme.primary).frame(width: 52, height: 34)
+                        Text("nextspot").font(Typo.display(30)).foregroundStyle(Theme.ink)
+                    }
+                }
+                LogoConcept(letter: "B", name: "The sticker",
+                            note: "A chunky scalloped badge, like a sticker you slap on a place you love. Works as a stamp, a button and an icon.") {
+                    StickerMark(fill: cream, dot: Theme.primary)
+                } wordmark: {
+                    HStack(spacing: 10) {
+                        StickerMark(fill: Theme.primary, dot: Theme.ground).frame(width: 40, height: 40)
                         Text("yournextspot").font(Typo.display(28)).foregroundStyle(Theme.ink)
                     }
                 }
-                LogoConcept(letter: "B", name: "The spot",
-                            note: "A map pin whose head is a plate from above. Swaps to a cup or a glass for coffee and bars.") {
-                    PinMark(fill: Color(uiColor: UIColor(hex: 0xFFF5EA)), inner: Theme.primary)
+                LogoConcept(letter: "C", name: "Three spots",
+                            note: "Food, coffee and drinks as three overlapping spots. Abstract, but it quietly holds all three.") {
+                    TrioMark(colors: [cream, cream.opacity(0.75), cream.opacity(0.5)])
                 } wordmark: {
-                    HStack(spacing: 14) {
-                        ForEach(Experience.allCases) { e in
-                            PinMark(fill: e.color, inner: Theme.ground, experience: e).frame(width: 40, height: 52)
-                        }
-                        Text("nextspot").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                    HStack(spacing: 10) {
+                        TrioMark(colors: [Theme.restaurant, Theme.coffee, Theme.bar]).frame(width: 54, height: 40)
+                        Text("yournextspot").font(Typo.display(28)).foregroundStyle(Theme.ink)
                     }
-                }
-                LogoConcept(letter: "C", name: "The o is a plate",
-                            note: "Wordmark first. The o in spot is a plate, a cup or a glass depending on where you are in the app.") {
-                    PlateGlyph(color: Color(uiColor: UIColor(hex: 0xFFF5EA)), paper: Theme.primary).padding(20)
-                } wordmark: {
-                    HStack(alignment: .lastTextBaseline, spacing: 0) {
-                        Text("sp").font(Typo.display(40))
-                        PlateGlyph(color: Theme.primary, paper: Theme.ground).frame(width: 30, height: 30).padding(.horizontal, 1).offset(y: -1)
-                        Text("t").font(Typo.display(40))
-                        Spacer().frame(width: 18)
-                        CupGlyph(color: Theme.coffee, paper: Theme.ground).frame(width: 26, height: 26)
-                        Spacer().frame(width: 8)
-                        GlassGlyph(color: Theme.bar, paper: Theme.ground).frame(width: 26, height: 26)
-                    }
-                    .foregroundStyle(Theme.ink)
                 }
             }
             .padding(16)
         }
         .background(Theme.ground.ignoresSafeArea())
+    }
+}
+
+/// A: a solid dot, a dashed hop, an open dot.
+struct HopMark: View {
+    var color: Color
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let d = min(h * 0.62, w * 0.36)
+            ZStack {
+                Path { p in
+                    p.move(to: CGPoint(x: d * 0.5, y: h - d * 0.5))
+                    p.addQuadCurve(to: CGPoint(x: w - d * 0.5, y: h - d * 0.5), control: CGPoint(x: w / 2, y: -h * 0.35))
+                }
+                .stroke(color, style: StrokeStyle(lineWidth: max(2, d * 0.16), lineCap: .round, dash: [d * 0.01, d * 0.3]))
+                Circle().fill(color).frame(width: d, height: d).position(x: d * 0.5, y: h - d * 0.5)
+                Circle().strokeBorder(color, lineWidth: d * 0.2).frame(width: d, height: d).position(x: w - d * 0.5, y: h - d * 0.5)
+            }
+        }
+        .aspectRatio(1.5, contentMode: .fit)
+    }
+}
+
+/// B: a scalloped badge with a dot.
+struct StickerMark: View {
+    var fill: Color
+    var dot: Color
+    var body: some View {
+        ZStack {
+            Scallop(lobes: 12, depth: 0.09).fill(fill)
+            Circle().fill(dot).scaleEffect(0.34)
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+struct Scallop: Shape {
+    var lobes: Int
+    var depth: Double
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) / 2
+        let n = 240
+        for i in 0...n {
+            let t = Double(i) / Double(n) * 2 * .pi
+            let rad = R * (1 - depth + depth * cos(Double(lobes) * t))
+            let pt = CGPoint(x: c.x + rad * cos(t - .pi / 2), y: c.y + rad * sin(t - .pi / 2))
+            i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// C: three overlapping spots.
+struct TrioMark: View {
+    var colors: [Color]
+    var body: some View {
+        GeometryReader { g in
+            let h = g.size.height, w = g.size.width
+            let d = min(h, w / 2.1)
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle().fill(colors[i]).frame(width: d, height: d)
+                        .position(x: d / 2 + CGFloat(i) * (w - d) / 2, y: h / 2)
+                        .blendMode(i == 0 ? .normal : .multiply)
+                }
+            }
+            .compositingGroup()
+        }
     }
 }
 

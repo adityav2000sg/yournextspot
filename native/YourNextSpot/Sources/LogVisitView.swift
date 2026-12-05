@@ -7,7 +7,6 @@ struct LogVisitView: View {
     let place: Place
     @Environment(\.dismiss) private var dismiss
     @State private var rating: Rating = .goBack
-    @State private var slide: Double = 3
     @State private var moment: String = ""
     @State private var vibes: Set<String> = []
     @State private var answers: [String] = ["", ""]
@@ -108,31 +107,17 @@ struct LogVisitView: View {
         }
     }
 
-    /// Rate by sliding: the plate empties as it gets better. Snaps to the five verdicts on release.
     private var scoreCard: some View {
-        let live = Rating(rawValue: Int(slide.rounded()) + 1) ?? .solid
-        return CardBox(padding: 20) {
-            VStack(spacing: 14) {
-                Text("So, how was it?").font(Typo.headline).frame(maxWidth: .infinity, alignment: .leading)
-                RatingPlate(value: slide, color: tint).frame(width: 150, height: 150)
-                    .padding(.vertical, 4)
-                VStack(spacing: 4) {
-                    Text(live.word).font(Typo.display(30)).foregroundStyle(tint)
-                        .contentTransition(.interpolate)
-                    Text(live.line).font(Typo.secondary).foregroundStyle(.secondary)
-                }
-                .animation(.snappy, value: live)
-                Slider(value: $slide, in: 0...4) { editing in
-                    if !editing { withAnimation(.snappy) { slide = slide.rounded() } }
-                }
-                .tint(tint)
-                .sensoryFeedback(.selection, trigger: live)
-                .onChange(of: slide) { _, v in rating = Rating(rawValue: Int(v.rounded()) + 1) ?? .solid }
-                HStack {
-                    Text("Left most of it"); Spacer(); Text("Licked it clean")
-                }
-                .font(Typo.caption).foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("So, how was it?").font(Typo.headline)
+            RatingSlider(rating: $rating)
+                .padding(20)
+                .background(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(Theme.card)
+                        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(rating.color.opacity(0.08)))
+                )
+                .animation(.easeInOut(duration: 0.3), value: rating)
         }
     }
 
@@ -255,11 +240,6 @@ struct MomentView: View {
         }
         .foregroundStyle(.white)
         .background(Theme.primary.ignoresSafeArea())
-        .overlay(alignment: .topLeading) {
-            PinMark(fill: .white.opacity(0.08), inner: Theme.primary, experience: place.experience)
-                .frame(width: 240, height: 308)
-                .offset(x: -80, y: -70).allowsHitTesting(false)
-        }
         .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.35).delay(0.15)) { appear = true } }
         .sensoryFeedback(.success, trigger: appear)
     }

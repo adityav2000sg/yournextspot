@@ -65,7 +65,6 @@ struct TopBar: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    PinMark(fill: Theme.primary, inner: Theme.ground).frame(width: 13, height: 17)
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
                 }
                 if cityMenu {

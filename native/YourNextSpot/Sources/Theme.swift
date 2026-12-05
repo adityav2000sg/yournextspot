@@ -146,7 +146,7 @@ struct ScoreBadge: View {
     init(rating: Rating, large: Bool = false) { self.rating = rating; self.large = large }
     var body: some View {
         HStack(spacing: 6) {
-            RatingPlate(value: rating.plateValue).frame(width: large ? 28 : 20, height: large ? 28 : 20)
+            RatingFace(rating: rating).frame(width: large ? 30 : 20, height: large ? 30 : 20)
             Text(rating.word).font(large ? .system(size: 20, weight: .semibold) : .system(size: 15, weight: .medium))
         }
         .accessibilityElement(children: .combine)

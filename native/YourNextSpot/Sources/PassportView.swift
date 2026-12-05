@@ -27,14 +27,15 @@ struct PassportView: View {
                     .scrollClipDisabled()
                     .padding(.bottom, 6)
 
-                    HeroBlock(accent: accent, filter: filter)
-                    CriticBlock()
-                    CraveBlock(filter: filter)
-                    HungerBlock(filter: filter)
-                    CitiesBlock()
+                    let d = PassportData.make(filter)
+                    HeroBlock(accent: accent, filter: filter, d: d)
+                    CriticBlock(d: d, accent: accent)
+                    CraveBlock(d: d, accent: accent)
+                    HungerBlock(d: d, accent: accent)
+                    CitiesBlock(d: d, accent: accent)
                     StampsBlock(filter: filter)
-                    BestsBlock()
-                    CrewBlock()
+                    BestsBlock(d: d)
+                    CrewBlock(d: d, accent: accent)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -74,36 +75,101 @@ struct Kicker: View {
 
 // MARK: - Blocks
 
+// MARK: - Sample numbers per category (every block follows the filter)
+
+struct PassportData {
+    var spots: Int, visits: Int, areas: Int
+    var critic: [Int]            // never … obsessed
+    var criticLine: String
+    var craveTitle: String
+    var crave: [(String, String)] // (name, detail)
+    var hungerTitle: String
+    var hungerMoment: String
+    var days: [Int]              // Mon … Sun
+    var citiesTitle: String
+    var cities: [(id: String, spots: Int, index: Int)]
+    var bests: [(String, String, String)]
+    var crewTitle: String
+    var crewName: String
+    var crewFriend: Int?         // index into store.friends, nil = you, solo
+    var crewDetail: String
+    var crewFoot: String
+
+    var topRating: Rating { Rating(rawValue: (critic.indices.max { critic[$0] < critic[$1] } ?? 3) + 1) ?? .goBack }
+
+    static func make(_ e: Experience?) -> PassportData {
+        switch e {
+        case nil: PassportData(
+            spots: 58, visits: 77, areas: 9, critic: [2, 6, 17, 31, 12],
+            criticLine: "Only 12 spots made you Obsessed. Standards!",
+            craveTitle: "Your usuals",
+            crave: [("Thai", "Top cuisine · 11 visits"), ("Oat flat white", "Top coffee · 14 cups"), ("Negroni", "Top drink · 8 rounds")],
+            hungerTitle: "Peak hunger", hungerMoment: "Saturday dinner", days: [4, 6, 5, 8, 13, 16, 11],
+            citiesTitle: "How much of each city you've explored",
+            cities: [("sg", 41, 14_200), ("ldn", 17, 23_800)],
+            bests: [("Busiest month", "October", "14 visits. Legend."), ("Your regular", "Atlas Coffeehouse", "7 visits"),
+                    ("Most obsessed with", "Kiln", "Obsessed three times running"), ("Longest streak", "6 weeks", "Somewhere new every week")],
+            crewTitle: "Partner in crime", crewName: "Arjun", crewFriend: 1, crewDetail: "17 outings together",
+            crewFoot: "You flew solo 22 times, mostly for coffee.")
+        case .restaurant: PassportData(
+            spots: 33, visits: 42, areas: 4, critic: [1, 3, 9, 19, 10],
+            criticLine: "Ten restaurants made you Obsessed. Kiln did it three times.",
+            craveTitle: "Can't stop ordering",
+            crave: [("Thai", "11 visits"), ("Hawker", "9 visits"), ("Indian", "7 visits"), ("Italian", "6 visits")],
+            hungerTitle: "Peak hunger", hungerMoment: "Saturday dinner", days: [2, 3, 3, 5, 8, 11, 10],
+            citiesTitle: "How much of each city you've eaten",
+            cities: [("sg", 24, 9_800), ("ldn", 9, 15_000)],
+            bests: [("Busiest month", "October", "9 dinners out"), ("Most obsessed with", "Kiln", "Three times running"),
+                    ("Furthest for food", "Brat, Shoreditch", "10,800 km from home"), ("Rough patch", "February", "Mostly meh. Oof.")],
+            crewTitle: "Dinner date", crewName: "Priya", crewFriend: 0, crewDetail: "9 dinners together",
+            crewFoot: "Arjun is close behind on 7.")
+        case .coffee: PassportData(
+            spots: 14, visits: 23, areas: 3, critic: [0, 2, 9, 9, 3],
+            criticLine: "Tough on coffee. Only three cups made you Obsessed.",
+            craveTitle: "Your usual",
+            crave: [("Oat flat white", "14 cups"), ("Iced long black", "6 cups"), ("Batch brew", "3 cups")],
+            hungerTitle: "Peak caffeine", hungerMoment: "Saturday morning", days: [2, 2, 1, 2, 3, 8, 5],
+            citiesTitle: "How much of each city you've sipped",
+            cities: [("sg", 10, 2_600), ("ldn", 4, 4_600)],
+            bests: [("Your regular", "Atlas Coffeehouse", "7 visits"), ("Best laptop spot", "Common Man", "Plugs everywhere"),
+                    ("Earliest coffee", "6:48 am", "Monmouth, Borough"), ("Longest streak", "5 days", "A coffee a day")],
+            crewTitle: "Coffee companion", crewName: "Just you", crewFriend: nil, crewDetail: "18 solo coffees",
+            crewFoot: "Coffee is your me time.")
+        case .bar: PassportData(
+            spots: 11, visits: 12, areas: 2, critic: [1, 1, 2, 4, 4],
+            criticLine: "Bars either win you over or they don't.",
+            craveTitle: "Your poison",
+            crave: [("Negroni", "8 rounds"), ("Margarita", "4 rounds"), ("Natural wine", "3 glasses")],
+            hungerTitle: "Peak thirst", hungerMoment: "Friday, after work", days: [0, 1, 1, 2, 5, 3, 0],
+            citiesTitle: "How much of each city you've drunk your way through",
+            cities: [("sg", 7, 1_800), ("ldn", 4, 4_200)],
+            bests: [("Latest night", "2:40 am", "Jigger & Pony"), ("Most obsessed with", "Bar Termini", "Best negroni yet"),
+                    ("Best view", "Level33", "Marina Bay"), ("Busiest month", "October", "5 rounds out")],
+            crewTitle: "Drinking buddy", crewName: "Mei", crewFriend: 2, crewDetail: "7 rounds together",
+            crewFoot: "Mostly Fridays. Mostly negronis.")
+        }
+    }
+}
+
+// MARK: - Blocks
+
 struct HeroBlock: View {
     let accent: Color
     let filter: Experience?
-    private var n: (spots: Int, visits: Int, stamps: Int) {
-        switch filter {
-        case nil: (58, 77, 9)
-        case .restaurant: (33, 42, 4)
-        case .coffee: (14, 23, 3)
-        case .bar: (11, 12, 2)
-        }
-    }
+    let d: PassportData
     var body: some View {
         Block(fill: accent, ink: .white) {
             Kicker(text: filter == nil ? "Your 2026 so far" : "Your \(filter!.name.lowercased()) so far")
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(n.spots)").font(Typo.display(104)).contentTransition(.numericText())
+                Text("\(d.spots)").font(Typo.display(104)).contentTransition(.numericText())
                 Text("spots").font(Typo.display(30))
             }
             .padding(.vertical, -10)
             HStack(spacing: 22) {
-                HeroFact(value: "\(n.visits)", label: "visits")
-                HeroFact(value: "2", label: "cities")
-                HeroFact(value: "\(n.stamps)", label: "new areas")
+                HeroFact(value: "\(d.visits)", label: "visits")
+                HeroFact(value: "\(d.cities.count)", label: "cities")
+                HeroFact(value: "\(d.areas)", label: "new areas")
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            PinMark(fill: .white.opacity(0.14), inner: accent, experience: filter ?? .restaurant)
-                .frame(width: 120, height: 154)
-                .offset(x: 26, y: -30)
-                .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
@@ -120,47 +186,45 @@ struct HeroFact: View {
 }
 
 struct CriticBlock: View {
-    private let counts: [(Rating, Int)] = [(.never, 2), (.meh, 6), (.solid, 17), (.goBack, 31), (.obsessed, 12)]
+    let d: PassportData
+    let accent: Color
     var body: some View {
+        let top = d.topRating
+        let maxC = max(1, d.critic.max() ?? 1)
         Block(fill: Theme.peach) {
             Kicker(text: "Critic type")
-            Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(28)).fixedSize(horizontal: false, vertical: true)
+            Text("You're a \u{201C}\(top.word.lowercased())\u{201D} kind of person").font(Typo.display(28))
+                .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .bottom, spacing: 8) {
-                ForEach(counts, id: \.0) { r, c in
+                ForEach(Rating.allCases) { r in
+                    let c = d.critic[r.rawValue - 1]
                     VStack(spacing: 6) {
                         Text("\(c)").font(.system(size: 15, weight: .semibold).monospacedDigit())
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(r == .goBack ? Theme.primary : Theme.ink.opacity(0.12))
-                            .frame(height: CGFloat(c) * 3 + 10)
-                        RatingPlate(value: r.plateValue, paper: .white).frame(width: 34, height: 34)
+                            .fill(r == top ? accent : Theme.ink.opacity(0.12))
+                            .frame(height: CGFloat(c) / CGFloat(maxC) * 96 + 8)
+                        RatingFace(rating: r).frame(width: 34, height: 34)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            Text("Only 12 spots made you Obsessed. Standards!").font(.system(size: 15)).opacity(0.75)
+            Text(d.criticLine).font(.system(size: 15)).opacity(0.75)
         }
     }
 }
 
 struct CraveBlock: View {
-    let filter: Experience?
-    private var rows: [(String, Int)] {
-        switch filter {
-        case .coffee: [("Flat whites", 9), ("Bakery cafés", 5), ("Roasteries", 3)]
-        case .bar: [("Cocktails", 6), ("Craft beer", 2), ("Wine", 2)]
-        default: [("Thai", 11), ("Hawker", 9), ("Indian", 7), ("Italian", 6)]
-        }
-    }
+    let d: PassportData
+    let accent: Color
     var body: some View {
         Block(fill: Theme.card) {
-            Kicker(text: "Can't stop ordering")
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(r.0).font(Typo.display(i == 0 ? 44 : 26))
-                            .foregroundStyle(i == 0 ? Theme.primary : Theme.ink.opacity(1 - Double(i) * 0.2))
-                        Spacer()
-                        Text("\(r.1)").font(.system(size: 17, weight: .semibold).monospacedDigit()).opacity(0.6)
+            Kicker(text: d.craveTitle)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(d.crave.enumerated()), id: \.offset) { i, r in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(r.0).font(Typo.display(i == 0 ? 40 : 26))
+                            .foregroundStyle(i == 0 ? accent : Theme.ink.opacity(1 - Double(i) * 0.15))
+                        Text(r.1).font(.system(size: 15)).opacity(0.55)
                     }
                 }
             }
@@ -169,21 +233,21 @@ struct CraveBlock: View {
 }
 
 struct HungerBlock: View {
-    let filter: Experience?
-    private let days: [(String, Int)] = [("M", 4), ("T", 6), ("W", 5), ("T", 8), ("F", 13), ("S", 16), ("S", 11)]
-    private var moment: String {
-        switch filter { case .coffee: "Saturday morning"; case .bar: "Friday, after work"; default: "Saturday dinner" }
-    }
+    let d: PassportData
+    let accent: Color
+    private let labels = ["M", "T", "W", "T", "F", "S", "S"]
     var body: some View {
+        let peak = d.days.indices.max { d.days[$0] < d.days[$1] } ?? 5
+        let maxD = max(1, d.days.max() ?? 1)
         Block(fill: Color(uiColor: UIColor(hex: 0x1E1A16)), ink: .white) {
-            Kicker(text: "Peak hunger")
-            Text(moment).font(Typo.display(34))
+            Kicker(text: d.hungerTitle)
+            Text(d.hungerMoment).font(Typo.display(34))
             HStack(alignment: .bottom, spacing: 10) {
-                ForEach(Array(days.enumerated()), id: \.offset) { i, d in
+                ForEach(0..<7, id: \.self) { i in
                     VStack(spacing: 6) {
-                        Capsule().fill(i == 5 ? Theme.primary : .white.opacity(0.18))
-                            .frame(width: 22, height: CGFloat(d.1) * 5 + 8)
-                        Text(d.0).font(.system(size: 13)).opacity(0.7)
+                        Capsule().fill(i == peak ? accent : .white.opacity(0.18))
+                            .frame(width: 22, height: CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8)
+                        Text(labels[i]).font(.system(size: 13)).opacity(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -194,19 +258,22 @@ struct HungerBlock: View {
 
 struct CitiesBlock: View {
     @EnvironmentObject var store: Store
+    let d: PassportData
+    let accent: Color
     var body: some View {
         Block(fill: Theme.card) {
-            Kicker(text: "How much of each city you've eaten")
-            ForEach(store.cities) { c in
-                let share = Double(c.lifetimeSpots) / Double(c.indexSize)
+            Kicker(text: d.citiesTitle)
+            ForEach(d.cities, id: \.id) { row in
+                let c = store.cities.first { $0.id == row.id } ?? store.cities[0]
+                let share = Double(row.spots) / Double(row.index)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("\(c.flag) \(c.name)").font(Typo.display(24))
                         Spacer()
                         Text(share, format: .percent.precision(.fractionLength(2)))
-                            .font(Typo.display(24)).foregroundStyle(Theme.primary)
+                            .font(Typo.display(24)).foregroundStyle(accent)
                     }
-                    Text("\(c.lifetimeSpots) of \(c.indexSize.formatted()) spots. Long way to go, no rush.")
+                    Text("\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush.")
                         .font(.system(size: 15)).opacity(0.6)
                 }
             }
@@ -241,18 +308,12 @@ struct StampsBlock: View {
 }
 
 struct BestsBlock: View {
-    private let rows: [(String, String, String)] = [
-        ("Busiest month", "October", "14 visits. Legend."),
-        ("Your regular", "Atlas Coffeehouse", "7 visits"),
-        ("Most obsessed with", "Kiln", "Three clean plates running"),
-        ("Longest streak", "6 weeks", "Somewhere new every week"),
-        ("Rough patch", "February", "Mostly meh. Oof."),
-    ]
+    let d: PassportData
     var body: some View {
         Block(fill: Theme.card) {
             Kicker(text: "Personal bests")
             VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                ForEach(Array(d.bests.enumerated()), id: \.offset) { i, r in
                     if i > 0 { Divider().padding(.vertical, 10) }
                     HStack(alignment: .firstTextBaseline) {
                         Text(r.0).font(.system(size: 17)).opacity(0.75)
@@ -270,18 +331,26 @@ struct BestsBlock: View {
 
 struct CrewBlock: View {
     @EnvironmentObject var store: Store
+    let d: PassportData
+    let accent: Color
     var body: some View {
-        Block(fill: Theme.primary, ink: .white) {
-            Kicker(text: "Partner in crime")
+        Block(fill: accent, ink: .white) {
+            Kicker(text: d.crewTitle)
             HStack(spacing: 14) {
-                Avatar(friend: store.friends[1], size: 56)
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                Group {
+                    if let i = d.crewFriend { Avatar(friend: store.friends[i], size: 56) }
+                    else {
+                        Text("A").font(.system(size: 22, weight: .semibold)).foregroundStyle(accent)
+                            .frame(width: 56, height: 56).background(.white, in: Circle())
+                    }
+                }
+                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Arjun").font(Typo.display(34))
-                    Text("17 meals together").font(.system(size: 15)).opacity(0.85)
+                    Text(d.crewName).font(Typo.display(34))
+                    Text(d.crewDetail).font(.system(size: 15)).opacity(0.85)
                 }
             }
-            Text("You flew solo 22 times, mostly for coffee.").font(.system(size: 15)).opacity(0.85)
+            Text(d.crewFoot).font(.system(size: 15)).opacity(0.85)
         }
     }
 }

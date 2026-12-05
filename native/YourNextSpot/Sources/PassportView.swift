@@ -47,7 +47,7 @@ struct PassportView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 40)
+                .padding(.bottom, 110)
                 .animation(.snappy, value: filter)
             }
             .background(Theme.ground)

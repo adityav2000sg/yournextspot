@@ -45,10 +45,20 @@ struct GlassGlyph: View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height)
             ZStack {
-                Circle().strokeBorder(color, lineWidth: s * 0.06)                      // rim
-                Circle().fill(color.opacity(0.28)).padding(s * 0.12)                  // the drink
-                Capsule().fill(color).frame(width: s * 0.62, height: s * 0.045).offset(x: s * 0.14) // the pick
-                Circle().fill(color).frame(width: s * 0.24).offset(x: -s * 0.08)       // olive
+                Circle().fill(paper)
+                Circle().strokeBorder(color, lineWidth: s * 0.07)                      // coupe rim
+                Circle().fill(color.opacity(0.3)).padding(s * 0.16)                   // the drink
+                // A citrus wheel hooked on the rim
+                ZStack {
+                    Circle().fill(paper)
+                    Circle().strokeBorder(color, lineWidth: s * 0.045)
+                    ForEach(0..<3, id: \.self) { i in
+                        Capsule().fill(color).frame(width: s * 0.025, height: s * 0.2)
+                            .rotationEffect(.degrees(Double(i) * 60))
+                    }
+                }
+                .frame(width: s * 0.38, height: s * 0.38)
+                .offset(x: s * 0.27, y: -s * 0.27)
             }
             .frame(width: s, height: s)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -109,7 +119,7 @@ struct RatingPlate: View {
                     ForEach(0..<3, id: \.self) { i in
                         Circle().fill(color.opacity(0.7))
                             .frame(width: s * 0.045)
-                            .offset(x: s * [0.12, -0.16, 0.02][i], y: s * [0.14, 0.06, -0.18][i])
+                            .offset(x: s * [0.12, -0.15, 0.04][i], y: s * [0.15, 0.1, 0.2][i])
                     }
                 }
                 // A clean shine when obsessed
@@ -236,7 +246,7 @@ struct PinMark: View {
             let w = min(g.size.width, g.size.height * 0.78)
             ZStack(alignment: .top) {
                 PinShape().fill(fill).frame(width: w, height: w * 1.28)
-                experience.glyph(color: fill == inner ? Theme.primary : fill, paper: inner)
+                experience.glyph(color: inner, paper: fill)
                     .frame(width: w * 0.66, height: w * 0.66)
                     .padding(.top, w * 0.17)
             }

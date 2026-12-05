@@ -162,7 +162,7 @@ struct PhotoTile: View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(LinearGradient(colors: [experience.color.opacity(0.85), experience.color.opacity(0.55 + Double(seed % 3) * 0.1)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(Image(systemName: experience.icon).font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.9)))
+            .overlay(experience.glyph(color: .white.opacity(0.92), paper: .clear).frame(width: 28, height: 28))
     }
 }
 
@@ -203,7 +203,7 @@ struct StampView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: experience.icon).font(.system(size: size * 0.16, weight: .medium))
+            experience.glyph(paper: .clear).frame(width: size * 0.22, height: size * 0.22)
             Spacer(minLength: 0)
             Text(area).font(.system(size: max(15, size * 0.14), weight: .semibold))
                 .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)

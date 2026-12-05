@@ -116,10 +116,9 @@ struct Pin: View {
     let experience: Experience
     var hollow = false
     var body: some View {
-        Image(systemName: experience.icon)
-            .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(hollow ? experience.color : .white)
-            .frame(width: 26, height: 26)
+        experience.glyph(color: hollow ? experience.color : .white, paper: hollow ? Theme.card : experience.color)
+            .frame(width: 16, height: 16)
+            .frame(width: 28, height: 28)
             .background(hollow ? Color(uiColor: .systemBackground) : experience.color, in: Circle())
             .overlay(Circle().strokeBorder(experience.color, lineWidth: hollow ? 2 : 0))
             .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
@@ -175,9 +174,9 @@ struct UpNextCard: View {
         .padding(18)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            Image(systemName: place.experience.icon)
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34).background(place.experience.color, in: Circle())
+            place.experience.glyph(color: .white, paper: place.experience.color)
+                .frame(width: 22, height: 22)
+                .frame(width: 38, height: 38).background(place.experience.color, in: Circle())
                 .padding(16)
         }
     }

@@ -171,10 +171,14 @@ struct ResultRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Image(systemName: neutral ? "mappin" : experience.icon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(neutral ? Color.secondary : experience.color)
-                    .frame(width: 38, height: 38)
+                Group {
+                    if neutral {
+                        Image(systemName: "mappin").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.secondary)
+                    } else {
+                        experience.glyph(paper: .clear).frame(width: 20, height: 20)
+                    }
+                }
+                .frame(width: 38, height: 38)
                     .background((neutral ? Color.gray : experience.color).opacity(0.14), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)

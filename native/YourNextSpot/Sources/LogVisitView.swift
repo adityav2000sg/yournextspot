@@ -27,7 +27,7 @@ struct LogVisitView: View {
                     header
                     scoreCard
                     field("When'd you go?") {
-                        HStack(spacing: 8) {
+                        FlowLayout(spacing: 8) {
                             ForEach(place.experience.moments, id: \.self) { m in
                                 Button { moment = m } label: { TagChip(text: m, color: tint, selected: moment == m) }
                                     .buttonStyle(.plain)

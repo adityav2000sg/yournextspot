@@ -86,7 +86,7 @@ struct PlacePage: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: place.experience.icon)
+                place.experience.glyph().frame(width: 16, height: 16)
                 Text(place.experience.single)
             }
             .font(Typo.caption.weight(.semibold))

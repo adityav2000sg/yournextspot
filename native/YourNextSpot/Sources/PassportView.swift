@@ -124,7 +124,7 @@ struct PassportData {
             crewTitle: "Dinner date", crewName: "Priya", crewFriend: 0, crewDetail: "9 dinners together",
             crewFoot: "Arjun is close behind on 7.")
         case .coffee: PassportData(
-            spots: 14, visits: 23, areas: 3, critic: [0, 2, 9, 9, 3],
+            spots: 14, visits: 23, areas: 3, critic: [0, 2, 10, 8, 3],
             criticLine: "Tough on coffee. Only three cups made you Obsessed.",
             craveTitle: "Your usual",
             crave: [("Oat flat white", "14 cups"), ("Iced long black", "6 cups"), ("Batch brew", "3 cups")],
@@ -136,7 +136,7 @@ struct PassportData {
             crewTitle: "Coffee companion", crewName: "Just you", crewFriend: nil, crewDetail: "18 solo coffees",
             crewFoot: "Coffee is your me time.")
         case .bar: PassportData(
-            spots: 11, visits: 12, areas: 2, critic: [1, 1, 2, 4, 4],
+            spots: 11, visits: 12, areas: 2, critic: [1, 1, 2, 3, 5],
             criticLine: "Bars either win you over or they don't.",
             craveTitle: "Your poison",
             crave: [("Negroni", "8 rounds"), ("Margarita", "4 rounds"), ("Natural wine", "3 glasses")],
@@ -201,9 +201,9 @@ struct CriticBlock: View {
                     VStack(spacing: 6) {
                         Text("\(c)").font(.system(size: 15, weight: .semibold).monospacedDigit())
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(r == top ? accent : Theme.ink.opacity(0.12))
+                            .fill(r == top ? r.color : r.color.opacity(0.3))
                             .frame(height: CGFloat(c) / CGFloat(maxC) * 96 + 8)
-                        RatingFace(rating: r).frame(width: 34, height: 34)
+                        Text(r.short).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }

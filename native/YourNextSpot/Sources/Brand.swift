@@ -202,7 +202,7 @@ struct BrandBoardView: View {
                         ForEach(Rating.allCases) { r in
                             let on = r == .goBack
                             VStack(spacing: 4) {
-                                RatingFace(rating: r).frame(width: 28, height: 28)
+                                Circle().fill(r.color).frame(width: 14, height: 14)
                                 Text(r.short).font(.system(size: 13, weight: on ? .semibold : .regular))
                                     .lineLimit(1).minimumScaleFactor(0.8)
                             }
@@ -247,109 +247,144 @@ struct BrandBoardView: View {
     }
 }
 
-// MARK: - Rating artwork: Microsoft Fluent 3D emoji (MIT licence, bundled in Resources/Rating)
+// MARK: - Rating: pure typography, colour and motion. No faces, no icons.
 
 extension Rating {
-    var asset: String {
-        switch self {
-        case .never: "rating-never"
-        case .meh: "rating-meh"
-        case .solid: "rating-solid"
-        case .goBack: "rating-goback"
-        case .obsessed: "rating-obsessed"
-        }
-    }
     var color: Color {
         switch self {
-        case .never: Color(uiColor: UIColor(hex: 0x4DB57F))
-        case .meh: Color(uiColor: UIColor(hex: 0x9A948C))
-        case .solid: Color(uiColor: UIColor(hex: 0xEDA932))
-        case .goBack: Color(uiColor: UIColor(hex: 0xF07A3A))
-        case .obsessed: Color(uiColor: UIColor(hex: 0xE5432D))
+        case .never: Color(uiColor: UIColor(hex: 0x5E554D))     // stone
+        case .meh: Color(uiColor: UIColor(hex: 0x9A8C7C))       // sand
+        case .solid: Color(uiColor: UIColor(hex: 0xD38E22))     // amber
+        case .goBack: Color(uiColor: UIColor(hex: 0xE8672E))    // tangerine
+        case .obsessed: Color(uiColor: UIColor(hex: 0xE5432D))  // chilli
         }
     }
 }
 
-struct RatingFace: View {
-    let rating: Rating
-    var body: some View {
-        Image(uiImage: UIImage(named: rating.asset) ?? UIImage())
-            .resizable().interpolation(.high).scaledToFit()
-            .accessibilityLabel(rating.word)
-    }
-}
-
-/// The rating control: a big face that springs as you slide, a glow in the verdict's colour,
-/// and a chunky track whose thumb carries the face. Snaps to five steps with a haptic tick each.
+/// The rating card fills with the verdict's colour; the word is the hero.
+/// Drag anywhere on the card. Snaps to five steps with a haptic tick each.
 struct RatingSlider: View {
     @Binding var rating: Rating
     @State private var drag: CGFloat? = nil
-    @State private var bounce = 0
+    @State private var pulse = 0
 
     var body: some View {
-        VStack(spacing: 18) {
-            ZStack {
-                Circle().fill(rating.color.opacity(0.22)).frame(width: 210, height: 210).blur(radius: 30)
-                RatingFace(rating: rating)
-                    .frame(width: 150, height: 150)
-                    .id(rating)
-                    .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity),
-                                            removal: .scale(scale: 1.2).combined(with: .opacity)))
-                    .shadow(color: rating.color.opacity(0.35), radius: 18, y: 10)
-                    .keyframeAnimator(initialValue: 1.0, trigger: bounce) { v, s in v.scaleEffect(s) } keyframes: { _ in
-                        SpringKeyframe(1.12, duration: 0.12)
-                        SpringKeyframe(1.0, duration: 0.35, spring: .bouncy)
-                    }
-            }
-            .frame(height: 180)
-
-            VStack(spacing: 4) {
-                Text(rating.word).font(Typo.display(34)).foregroundStyle(rating.color)
+        GeometryReader { g in
+            let w = g.size.width - 40, thumb: CGFloat = 30
+            let step = (w - thumb) / 4
+            let x = drag ?? CGFloat(rating.rawValue - 1) * step
+            VStack(alignment: .leading, spacing: 0) {
+                Text("So, how was it?").font(.system(size: 15, weight: .medium)).opacity(0.8)
+                Spacer(minLength: 12)
+                Text(rating.word)
+                    .font(Typo.display(48))
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .contentTransition(.interpolate)
-                Text(rating.line).font(Typo.secondary).foregroundStyle(.secondary)
-            }
-
-            GeometryReader { g in
-                let w = g.size.width, thumb: CGFloat = 44
-                let step = (w - thumb) / 4
-                let x = drag ?? CGFloat(rating.rawValue - 1) * step
+                    .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
+                        SpringKeyframe(1.06, duration: 0.1)
+                        SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
+                    }
+                Text(rating.line).font(.system(size: 17)).opacity(0.85)
+                    .contentTransition(.opacity)
+                Spacer(minLength: 18)
                 ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(LinearGradient(colors: Rating.allCases.map(\.color), startPoint: .leading, endPoint: .trailing))
-                        .opacity(0.9)
-                        .frame(height: 14)
-                        .padding(.horizontal, thumb / 2 - 7)
+                    Capsule().fill(.white.opacity(0.28)).frame(height: 6)
+                    Capsule().fill(.white).frame(width: x + thumb / 2, height: 6)
                     ForEach(0..<5, id: \.self) { i in
-                        Circle().fill(.white.opacity(0.85)).frame(width: 6, height: 6)
+                        Circle().fill(.white).frame(width: 6, height: 6)
                             .offset(x: CGFloat(i) * step + thumb / 2 - 3)
                     }
                     Circle().fill(.white)
                         .frame(width: thumb, height: thumb)
-                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-                        .overlay(RatingFace(rating: rating).padding(7))
-                        .scaleEffect(drag == nil ? 1 : 1.12)
+                        .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+                        .scaleEffect(drag == nil ? 1 : 1.25)
                         .offset(x: x)
                 }
                 .frame(height: thumb)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { v in
-                            let nx = min(max(v.location.x - thumb / 2, 0), w - thumb)
-                            drag = nx
-                            let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
-                            if r != rating { withAnimation(.spring(duration: 0.3, bounce: 0.4)) { rating = r }; bounce += 1 }
-                        }
-                        .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.35)) { drag = nil } }
-                )
+                HStack { Text("Never again"); Spacer(); Text("Obsessed") }
+                    .font(.system(size: 13, weight: .medium)).opacity(0.75).padding(.top, 8)
             }
-            .frame(height: 44)
+            .foregroundStyle(.white)
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(LinearGradient(colors: [rating.color, rating.color.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        let nx = min(max(v.location.x - 20 - thumb / 2, 0), w - thumb)
+                        withAnimation(.interactiveSpring) { drag = nx }
+                        let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
+                        if r != rating { withAnimation(.easeInOut(duration: 0.35)) { rating = r }; pulse += 1 }
+                    }
+                    .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil } }
+            )
             .sensoryFeedback(.selection, trigger: rating)
-
-            HStack {
-                Text("Never again"); Spacer(); Text("Obsessed")
-            }
-            .font(Typo.caption).foregroundStyle(.secondary)
         }
+        .frame(height: 250)
+    }
+}
+
+/// Beli-style placing: after the verdict, two quick head-to-heads place the spot in your own ranking.
+struct RankCompare: View {
+    let place: Place
+    @Binding var rank: Int?
+    @EnvironmentObject var store: Store
+    @State private var round = 0
+    @State private var low = 1
+    @State private var high = 34
+
+    private var rivals: [Place] {
+        store.visits.map(\.place).filter { $0.experience == place.experience && $0.id != place.id }
+            .reduce(into: [Place]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    var body: some View {
+        let total = place.experience == .restaurant ? 33 : place.experience == .coffee ? 14 : 11
+        VStack(alignment: .leading, spacing: 12) {
+            if let rank {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("#\(rank)").font(Typo.display(44)).foregroundStyle(Theme.primary)
+                    Text("of your \(total + 1) \(place.experience.name.lowercased())").font(Typo.body).foregroundStyle(.secondary)
+                }
+                Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; round = 0; low = 1; high = total + 1 } }
+                    .font(Typo.secondary).foregroundStyle(Theme.primary)
+            } else if round < min(2, rivals.count), rivals.indices.contains(round) {
+                let rival = rivals[round]
+                Text("Better or worse than \(rival.name)?").font(Typo.display(22))
+                HStack(spacing: 10) {
+                    CompareButton(title: "Better") { answer(better: true, total: total) }
+                    CompareButton(title: "Worse") { answer(better: false, total: total) }
+                }
+            } else {
+                Text("Rank it later").font(Typo.secondary).foregroundStyle(.secondary)
+            }
+        }
+        .animation(.snappy, value: round)
+        .animation(.snappy, value: rank)
+    }
+
+    private func answer(better: Bool, total: Int) {
+        let mid = (low + high) / 2
+        if better { high = mid } else { low = mid + 1 }
+        round += 1
+        if round >= min(2, rivals.count) { rank = max(1, (low + high) / 2) }
+    }
+}
+
+struct CompareButton: View {
+    let title: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(Typo.display(22)).foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ink.opacity(0.08)))
+        }
+        .buttonStyle(.plain)
     }
 }

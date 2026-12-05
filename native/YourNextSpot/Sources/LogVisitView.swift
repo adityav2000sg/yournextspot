@@ -7,6 +7,7 @@ struct LogVisitView: View {
     let place: Place
     @Environment(\.dismiss) private var dismiss
     @State private var rating: Rating = .goBack
+    @State private var rank: Int? = nil
     @State private var moment: String = ""
     @State private var vibes: Set<String> = []
     @State private var answers: [String] = ["", ""]
@@ -82,7 +83,7 @@ struct LogVisitView: View {
                     .ignoresSafeArea()
             }
             .fullScreenCover(isPresented: $saved) {
-                MomentView(place: place, rating: rating, with: with) { saved = false; dismiss() }
+                MomentView(place: place, rating: rating, rank: rank, with: with) { saved = false; dismiss() }
             }
             .onChange(of: photoItems) { _, items in
                 Task {
@@ -108,16 +109,9 @@ struct LogVisitView: View {
     }
 
     private var scoreCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("So, how was it?").font(Typo.headline)
+        VStack(alignment: .leading, spacing: 20) {
             RatingSlider(rating: $rating)
-                .padding(20)
-                .background(
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(Theme.card)
-                        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(rating.color.opacity(0.08)))
-                )
-                .animation(.easeInOut(duration: 0.3), value: rating)
+            CardBox(padding: 18) { RankCompare(place: place, rank: $rank) }
         }
     }
 
@@ -185,6 +179,7 @@ struct LogVisitView: View {
 struct MomentView: View {
     let place: Place
     let rating: Rating
+    var rank: Int? = nil
     let with: [String]
     var onDone: () -> Void
     @EnvironmentObject var store: Store
@@ -212,6 +207,7 @@ struct MomentView: View {
                 .opacity(appear ? 1 : 0)
                 .offset(y: appear ? 0 : 16)
                 VStack(spacing: 10) {
+                    if let rank { MomentLine(icon: "trophy", text: "Straight in at #\(rank) of your \(place.experience.name.lowercased())") }
                     MomentLine(icon: "flame", text: "10 visits this month. Busy bee.")
                     if !with.isEmpty { MomentLine(icon: "person.2", text: "Fun with \(with.joined(separator: ", "))") }
                 }

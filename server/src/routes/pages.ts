@@ -8,7 +8,7 @@ const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 function page(title: string, body: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · YourNextSpot</title>
+<title>${title} · Chili</title>
 <style>
   body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
   main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
@@ -21,7 +21,7 @@ function page(title: string, body: string) {
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
 <h1>Privacy policy</h1><p class="muted">Last updated 5 December 2026</p>
-<p>YourNextSpot is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
+<p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), your lists, your friends and the people you've blocked, and any reports you send.</p>
 <h2>What never leaves your phone</h2>
@@ -52,8 +52,8 @@ pagesRouter.get("/support", (_req, res) => {
 pagesRouter.get("/invite/:code", (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 12).toUpperCase();
   res.type("html").send(page("You're invited", `
-<h1>You're invited to YourNextSpot</h1>
+<h1>You're invited to Chili</h1>
 <p>A friend wants to swap spots with you: where they've eaten, what they'd go back for, and what's on their hit list.</p>
 <a class="btn" href="yournextspot://invite/${code}">Open in the app</a>
-<p class="muted" style="margin-top:22px">Don't have it yet? Get YourNextSpot from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`));
+<p class="muted" style="margin-top:22px">Don't have it yet? Get Chili from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`));
 });

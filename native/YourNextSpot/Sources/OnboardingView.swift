@@ -7,7 +7,7 @@ struct OnboardingView: View {
 
     private let pages: [(icon: String, color: Color, title: String, body: String)] = [
         ("map.fill", Theme.primary, "Every spot. Logged.", "Restaurants, coffee and bars, in any city. Bin the Notes app list."),
-        ("camera.fill", Theme.restaurant, "Score it, snap it", "Rate it out of ten, vibe check it, add pics. Your photos are for your eyes only."),
+        ("camera.fill", Theme.restaurant, "Rate it, snap it", "Slide to rate, note what you ordered, add pics. Your photos are for your eyes only."),
         ("book.closed.fill", Theme.bar, "Collect the stamps", "First spot in a new area? That's a stamp. Fill your Passport, city by city."),
     ]
 

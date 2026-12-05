@@ -129,7 +129,7 @@ enum Rating: Int, CaseIterable, Identifiable {
         case .never: "Never"
         case .meh: "Meh"
         case .solid: "Solid"
-        case .goBack: "Again!"
+        case .goBack: "Go back"
         case .obsessed: "Obsessed"
         }
     }

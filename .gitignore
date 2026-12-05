@@ -10,3 +10,6 @@ server/dist/
 server/prisma/dev.db
 npm-debug.log*
 uploads/
+native/YourNextSpot/build
+native/YourNextSpot/*.xcodeproj/xcuserdata
+native/YourNextSpot/*.xcodeproj

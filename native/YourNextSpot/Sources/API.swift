@@ -11,7 +11,7 @@ enum AppConfig {
     /// The Railway API origin. Override at launch with `-api https://…` for testing.
     static var apiBase: URL {
         if let s = Launch.value("-api"), let u = URL(string: s) { return u }
-        return URL(string: "https://yournextspot-production.up.railway.app")!
+        return URL(string: "https://server-production-86e3bd3e.up.railway.app")!
     }
     /// Google iOS OAuth client ID (from Google Cloud Console). Empty hides the Google button.
     static let googleClientID = ""

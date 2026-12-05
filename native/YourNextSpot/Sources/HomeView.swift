@@ -148,16 +148,16 @@ struct MonthLine: View {
         let month = store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
         let firsts = Set(month.map(\.place.id)).filter { id in !store.visits.contains { $0.place.id == id && !cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) } }
         let stamps = store.stamps.filter { cal.isDate($0.earned, equalTo: .now, toGranularity: .month) }.count
-        HStack(spacing: 0) {
-            MonthStat(value: "\(month.count)", label: month.count == 1 ? "visit" : "visits")
-            MonthStat(value: "\(firsts.count)", label: "first-timers")
-            MonthStat(value: "\(stamps)", label: stamps == 1 ? "new area" : "new areas")
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(.secondary)
+            HStack(spacing: 0) {
+                MonthStat(value: "\(month.count)", label: month.count == 1 ? "visit" : "visits")
+                MonthStat(value: "\(firsts.count)", label: firsts.count == 1 ? "first-timer" : "first-timers")
+                MonthStat(value: "\(stamps)", label: stamps == 1 ? "new area" : "new areas")
+            }
         }
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            Text(Date.now.formatted(.dateTime.month(.wide))).font(Typo.caption).foregroundStyle(.secondary).padding(16)
-        }
     }
 }
 

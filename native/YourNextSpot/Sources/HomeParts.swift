@@ -94,7 +94,7 @@ struct TonightCard: View {
     private var pick: (Place, String)? {
         let all = candidates
         if let chosen, let hit = all.first(where: { $0.0 == chosen }) { return hit }
-        return all.first
+        return all.first { fitsNow($0.0) } ?? all.first
     }
 
     /// Bars only once it's evening; coffee only in the day.

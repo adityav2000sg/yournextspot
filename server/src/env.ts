@@ -34,6 +34,10 @@ export const env = {
   // Google Places (New) for venue photos. Only the photo itself is billed; the daily cap keeps it predictable.
   googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
   googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 60),
+  // Backup receipt reader (Gemini, paid tier). Only used when the phone's own read fails its checks.
+  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+  receiptAiModel: process.env.RECEIPT_AI_MODEL ?? "gemini-2.5-flash-lite",
+  receiptAiDailyCap: Number(process.env.RECEIPT_AI_DAILY_CAP ?? 100),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Public web page that opens invite links (and hosts privacy/support pages).

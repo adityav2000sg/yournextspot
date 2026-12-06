@@ -1,0 +1,2 @@
+Category icons (exp-restaurant, exp-coffee, exp-bar) are from Phosphor Icons (fill weight),
+https://phosphoricons.com, MIT License, Copyright (c) 2023 Phosphor Icons.

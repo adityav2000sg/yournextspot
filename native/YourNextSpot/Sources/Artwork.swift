@@ -76,13 +76,24 @@ struct GlassGlyph: View {
     }
 }
 
+/// The category mark: a clean, filled icon (Phosphor, MIT licence) tinted in the experience colour.
+struct ExperienceIcon: View {
+    let experience: Experience
+    var color: Color
+    var body: some View {
+        Image("exp-\(experience.rawValue)")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
+    }
+}
+
 extension Experience {
-    @ViewBuilder func glyph(color: Color? = nil, paper: Color = Theme.card) -> some View {
-        switch self {
-        case .restaurant: PlateGlyph(color: color ?? self.color, paper: paper)
-        case .coffee: CupGlyph(color: color ?? self.color, paper: paper)
-        case .bar: GlassGlyph(color: color ?? self.color, paper: paper)
-        }
+    /// `paper` is kept for older call sites; the icon is a single solid shape.
+    func glyph(color: Color? = nil, paper: Color = Theme.card) -> some View {
+        ExperienceIcon(experience: self, color: color ?? self.color)
     }
 }
 

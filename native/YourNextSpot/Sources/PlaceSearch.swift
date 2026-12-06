@@ -5,7 +5,16 @@ import SwiftUI
 /// Free, on-device place search through Apple Maps. No per-search cost.
 @MainActor
 final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDelegate, CLLocationManagerDelegate {
-    @Published var query = "" { didSet { completer.queryFragment = query } }
+    @Published var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            completer.queryFragment = query
+            scheduleLive()
+        }
+    }
+    /// Spots around a point (near me, a photo, a link). Kept apart from typed results.
+    @Published var nearbyItems: [MKMapItem] = []
+    private var liveTask: Task<Void, Never>?
     @Published var completions: [MKLocalSearchCompletion] = []
     @Published var locationDenied = false
 
@@ -45,16 +54,47 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     @Published var items: [MKMapItem] = []
     @Published var loading = false
 
-    /// Category or free-text search, results as full places.
+    /// Search as you type: wait for a pause, then ask Apple Maps.
+    private func scheduleLive() {
+        liveTask?.cancel()
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { items = []; loading = false; return }
+        loading = true
+        liveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self?.search(q)
+        }
+    }
+
+    /// Where you are right now, if location is on. Used for distances.
+    var here: CLLocation? { location.location }
+
+    /// Searches twice at once: around the city you're browsing, and wherever Apple thinks you mean
+    /// (your location, or a city named in the query). So "saddle" finds every outlet, wherever you are.
     func search(_ text: String) async {
         loading = true
+        async let near = run(text, region: region)
+        async let wide = run(text, region: nil)
+        let (a, b) = await (near, wide)
+        guard text == query.trimmingCharacters(in: .whitespaces) else { return }   // the query moved on
+        var seen = Set<String>(), out: [MKMapItem] = []
+        for i in a + b {
+            let c = i.placemark.coordinate
+            let k = i.identifier?.rawValue ?? "\(i.name ?? "")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))"
+            if seen.insert(k).inserted { out.append(i) }
+        }
+        items = out
+        loading = false
+    }
+
+    private func run(_ text: String, region: MKCoordinateRegion?) async -> [MKMapItem] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
-        request.region = region
+        if let region { request.region = region }
         request.resultTypes = .pointOfInterest
         request.pointOfInterestFilter = Self.foodFilter
-        items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
-        loading = false
+        return (try? await MKLocalSearch(request: request).start().mapItems) ?? []
     }
 
     /// Food and drink spots right around a point (a photo's location, a calendar booking).
@@ -62,7 +102,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         loading = true
         let request = MKLocalPointsOfInterestRequest(center: c, radius: radius)
         request.pointOfInterestFilter = Self.foodFilter
-        items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+        nearbyItems = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
         loading = false
     }
 
@@ -104,7 +144,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         Task { @MainActor in
             let request = MKLocalPointsOfInterestRequest(center: here, radius: 800)
             request.pointOfInterestFilter = Self.foodFilter
-            self.items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+            self.nearbyItems = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
             self.loading = false
         }
     }

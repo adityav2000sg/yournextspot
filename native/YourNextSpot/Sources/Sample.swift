@@ -32,21 +32,21 @@ enum Sample {
         func v(_ place: Place, _ daysAgo: Int, _ moment: String, _ r: Rating, _ vibes: [String], _ note: String, _ with: [String] = [], order: String = "") -> Visit {
             Visit(id: "demo-\(place.id)-\(daysAgo)", place: place,
                   visitDate: Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now)!, moment: moment, rating: r, rank: nil,
-                  vibes: vibes, answers: order.isEmpty ? [:] : [place.experience.orderQuestion: order], note: note, with: with)
+                  vibes: vibes, answers: order.isEmpty ? [:] : ["order": order], note: note, with: with)
         }
         let visits = [
             v(cicheti, 2, "Dinner", .obsessed, ["Date night", "Worth the wait"], "Crab spaghettini was unreal. Sit at the counter next time.", ["Priya"], order: "Crab spaghettini"),
-            v(atlasCoffee, 6, "Morning", .goBack, ["Quiet", "Pastries"], "Big windows, slow Sunday.", order: "Oat flat white"),
-            v(jigger, 8, "After work", .goBack, ["Buzzy", "Cocktails"], "Ask for the off-menu sour.", ["Arjun", "Mei"], order: "Negroni"),
-            v(maxwell, 11, "Lunch", .goBack, ["Cheap eats"], "Tian Tian queue was 20 minutes. Worth it.", order: "Chicken rice"),
-            v(firangi, 13, "Dinner", .solid, ["Group", "Great service"], "", ["Mum", "Arjun"]),
-            v(commonMan, 14, "Working", .solid, ["Laptop friendly", "Busy"], "", order: "Oat flat white"),
+            v(atlasCoffee, 6, "Morning", .goBack, ["Quiet", "Good food"], "Big windows, slow Sunday.", order: "Oat flat white"),
+            v(jigger, 8, "Evening", .goBack, ["Buzzy", "Cocktails"], "Ask for the off-menu sour.", ["Arjun", "Mei"], order: "Negroni"),
+            v(maxwell, 11, "Lunch", .goBack, ["Great value"], "Tian Tian queue was 20 minutes. Worth it.", order: "Chicken rice"),
+            v(firangi, 13, "Dinner", .solid, ["With friends", "Great service"], "", ["Mum", "Arjun"]),
+            v(commonMan, 14, "Afternoon", .solid, ["Good for working", "Buzzy"], "", order: "Oat flat white"),
             v(atlasCoffee, 20, "Morning", .obsessed, ["Quiet"], "", order: "Oat flat white"),
-            v(dishoom, 49, "Breakfast", .obsessed, ["Worth the wait", "Group"], "Bacon naan roll. Every single time.", ["Arjun"], order: "Bacon naan roll"),
-            v(termini, 50, "Late", .goBack, ["Cocktails", "Chill"], "Tiny, loud, perfect negroni.", order: "Negroni"),
-            v(monmouth, 51, "Morning", .goBack, ["Great beans", "Busy"], "", order: "Flat white"),
+            v(dishoom, 49, "Breakfast", .obsessed, ["Worth the wait", "With friends"], "Bacon naan roll. Every single time.", ["Arjun"], order: "Bacon naan roll"),
+            v(termini, 50, "Late night", .goBack, ["Cocktails", "Quiet"], "Tiny, loud, perfect negroni.", order: "Negroni"),
+            v(monmouth, 51, "Morning", .goBack, ["Great coffee", "Buzzy"], "", order: "Flat white"),
             v(kiln, 52, "Dinner", .obsessed, ["Worth the wait", "Hidden gem"], "Clay pot glass noodles. Counter seats only.", ["Priya"], order: "Glass noodles"),
-            v(bao, 53, "Lunch", .meh, ["Cheap eats"], "Fine, the queue isn't worth it.", order: "Classic bao"),
+            v(bao, 53, "Lunch", .meh, ["Great value"], "Fine, the queue isn't worth it.", order: "Classic bao"),
         ]
         let friends = [Friend(id: "f-priya", name: "Priya"), Friend(id: "f-arjun", name: "Arjun"), Friend(id: "f-mei", name: "Mei")]
         let feed = [

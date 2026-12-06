@@ -19,39 +19,60 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
     var color: Color {
         switch self { case .restaurant: Theme.restaurant; case .coffee: Theme.coffee; case .bar: Theme.bar }
     }
+    /// Tags that make sense anywhere in the world, at any hour, for any kind of spot (drive-thrus and kiosks included).
     var vibes: [String] {
         switch self {
-        case .restaurant: ["Date night", "Family", "Worth the wait", "Hidden gem", "Great service", "Group", "Pricey", "Cheap eats"]
-        case .coffee: ["Quiet", "Laptop friendly", "Great beans", "Pastries", "Busy", "Good light", "Outdoor seats"]
-        case .bar: ["Buzzy", "Cocktails", "Rooftop", "Live music", "Chill", "Late night", "Good snacks"]
+        case .restaurant: ["Date night", "With family", "With friends", "Solo", "Work meal", "Celebration", "Hidden gem", "Worth the wait", "Great service", "Great value", "Splurge", "Takeaway"]
+        case .coffee: ["Great coffee", "Good food", "Quiet", "Buzzy", "Good for working", "Grab and go", "Drive-thru", "Outdoor seats", "Open late", "Great value"]
+        case .bar: ["Cocktails", "Wine", "Beer", "Alcohol-free options", "Good food", "Rooftop", "Live music", "Buzzy", "Quiet", "Open late", "Great value"]
         }
     }
-    /// The questions this experience asks when you log a visit.
-    var questions: [(label: String, placeholder: String)] {
+
+    struct Question: Hashable {
+        let key: String          // stored with the visit
+        let label: String
+        let placeholder: String
+        var legacy: [String] = [] // keys older builds saved this answer under
+    }
+
+    /// The two questions every visit asks. Same shape everywhere, so they hold up in any country and any kind of spot.
+    var questions: [Question] {
+        let cost = Question(key: "cost", label: "What did it cost?", placeholder: "Roughly, in whatever you paid in", legacy: ["The damage"])
         switch self {
-        case .restaurant: [("The dish", "What would you fight someone for?"), ("The damage", "Roughly what did it cost?")]
-        case .coffee: [("Your order", "Oat flat white, iced long black…"), ("Laptop friendly?", "Seats, wifi, plugs, vibes")]
-        case .bar: [("Your poison", "Negroni, house sour…"), ("Could you hear yourself?", "Music, noise, crowd")]
+        case .restaurant: return [Question(key: "order", label: "What did you order?", placeholder: "The dish you'd fight someone for", legacy: ["The dish"]), cost]
+        case .coffee: return [Question(key: "order", label: "What did you order?", placeholder: "Flat white, iced latte, karak, a croissant…", legacy: ["Your order"]), cost]
+        case .bar: return [Question(key: "order", label: "What were you drinking?", placeholder: "Negroni, a pint, something alcohol-free…", legacy: ["Your poison"]), cost]
         }
     }
-    /// The answer that feeds "Can't stop ordering" on Passport.
-    var orderQuestion: String { questions[0].label }
+
+    /// A readable label for an answer key, including ones saved by older builds.
+    static func answerLabel(_ key: String) -> String {
+        switch key {
+        case "order": "Ordered"
+        case "cost": "Cost"
+        case "The dish", "Your order", "Your poison": "Ordered"
+        case "The damage": "Cost"
+        default: key.hasSuffix("?") ? String(key.dropLast()) : key
+        }
+    }
+
+    /// Six slots that cover the whole day, 3am included. Restaurants name them by meal.
     var moments: [String] {
         switch self {
-        case .restaurant: ["Breakfast", "Lunch", "Dinner", "Late night"]
-        case .coffee: ["Morning", "Afternoon", "Working", "Catch-up"]
-        case .bar: ["Early evening", "After work", "Late", "Very late"]
+        case .restaurant: ["Breakfast", "Brunch", "Lunch", "Afternoon", "Dinner", "Late night"]
+        case .coffee, .bar: ["Early morning", "Morning", "Midday", "Afternoon", "Evening", "Late night"]
         }
     }
-    /// The moment to preselect, based on the time of day.
-    var defaultMoment: String {
-        let h = Calendar.current.component(.hour, from: .now)
-        switch self {
-        case .restaurant: return h < 11 ? "Breakfast" : h < 16 ? "Lunch" : h < 22 ? "Dinner" : "Late night"
-        case .coffee: return h < 12 ? "Morning" : "Afternoon"
-        case .bar: return h < 19 ? "Early evening" : h < 22 ? "Late" : "Very late"
-        }
+
+    /// The moment that matches a time of day: 5–9, 9–12, 12–3, 3–6, 6–10, then late night until 5am.
+    func moment(at date: Date) -> String {
+        let h = Calendar.current.component(.hour, from: date)
+        let slot = h >= 5 && h < 9 ? 0 : h >= 9 && h < 12 ? 1 : h >= 12 && h < 15 ? 2 : h >= 15 && h < 18 ? 3 : h >= 18 && h < 22 ? 4 : 5
+        return moments[slot]
     }
+
+    /// The moment to preselect, based on the time now.
+    var defaultMoment: String { moment(at: .now) }
 }
 
 // MARK: - Places and visits
@@ -94,6 +115,15 @@ struct Visit: Identifiable, Hashable, Codable {
     var photoFiles: [String] = []
 
     var date: String { visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) }
+    /// The answer to one of the experience's questions, wherever an older build may have saved it.
+    func answer(_ key: String) -> String? {
+        let q = place.experience.questions.first { $0.key == key }
+        for k in [key] + (q?.legacy ?? []) {
+            if let a = answers[k]?.trimmingCharacters(in: .whitespacesAndNewlines), !a.isEmpty { return a }
+        }
+        return nil
+    }
+    var order: String? { answer("order") }
     var photos: Int { photoFiles.count }
     static func == (a: Visit, b: Visit) -> Bool { a.id == b.id && a.rating == b.rating && a.photoFiles == b.photoFiles && a.note == b.note }
     func hash(into h: inout Hasher) { h.combine(id) }

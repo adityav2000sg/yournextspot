@@ -1,0 +1,357 @@
+import SwiftUI
+import MapKit
+import CryptoKit
+
+// MARK: - Opening hours, cuisine and contact details from OpenStreetMap
+//
+// Apple Maps doesn't hand apps a place's hours, so we read them from OpenStreetMap (free, worldwide,
+// community-maintained) and cache them on the phone. When OSM has nothing, the page falls back to Apple's place card.
+
+struct PlaceInfo: Codable, Equatable {
+    var hours: String?
+    var cuisine: String?
+    var website: String?
+    var phone: String?
+    var fetched: Date
+
+    /// OSM cuisine tags look like "indian;vegetarian" or "coffee_shop". Make the first one readable.
+    var cuisineName: String? {
+        guard let first = cuisine?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces), !first.isEmpty else { return nil }
+        let skip: Set<String> = ["coffee_shop", "coffee", "cafe", "regional", "international", "bar", "pub"]
+        if skip.contains(first.lowercased()) { return nil }
+        return first.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+}
+
+@MainActor
+final class PlaceInfoStore {
+    static let shared = PlaceInfoStore()
+    private var cache: [String: PlaceInfo]
+    private var inflight: [String: Task<PlaceInfo?, Never>] = [:]
+
+    private static var file: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("place-info.json")
+    }
+
+    private init() {
+        cache = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: PlaceInfo].self, from: $0) } ?? [:]
+    }
+
+    func cached(_ p: Place) -> PlaceInfo? { cache[p.id] }
+
+    func info(for p: Place) async -> PlaceInfo? {
+        if let c = cache[p.id] {
+            let age = Date.now.timeIntervalSince(c.fetched)
+            let empty = c.hours == nil && c.cuisine == nil
+            if age < (empty ? 3 : 14) * 86_400 { return empty ? nil : c }
+        }
+        if let t = inflight[p.id] { return await t.value }
+        let t = Task { await Self.fetch(p) }
+        inflight[p.id] = t
+        let found = await t.value
+        inflight[p.id] = nil
+        guard !Task.isCancelled else { return found }
+        cache[p.id] = found ?? PlaceInfo(fetched: .now)
+        if let data = try? JSONEncoder().encode(cache) { try? data.write(to: Self.file, options: .atomic) }
+        return found
+    }
+
+    private struct Response: Decodable {
+        struct Element: Decodable {
+            let lat: Double?, lon: Double?
+            let center: Center?
+            let tags: [String: String]?
+            struct Center: Decodable { let lat: Double, lon: Double }
+        }
+        let elements: [Element]
+    }
+
+    private nonisolated static func fetch(_ p: Place) async -> PlaceInfo? {
+        let around = "(around:110,\(p.lat),\(p.lng))"
+        let query = """
+        [out:json][timeout:12];
+        (nwr\(around)["name"]["amenity"~"^(restaurant|cafe|bar|pub|fast_food|food_court|biergarten|ice_cream|nightclub)$"];
+         nwr\(around)["name"]["shop"~"^(bakery|coffee|pastry|confectionery)$"];);
+        out tags center 40;
+        """
+        for host in ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"] {
+            guard let url = URL(string: host) else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 14)
+            req.httpMethod = "POST"
+            req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            req.setValue("Chili-iOS/1.0", forHTTPHeaderField: "User-Agent")
+            var comps = URLComponents()
+            comps.queryItems = [URLQueryItem(name: "data", value: query)]
+            req.httpBody = comps.percentEncodedQuery?.data(using: .utf8)
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let r = try? JSONDecoder().decode(Response.self, from: data) else { continue }
+            return best(r.elements, for: p)
+        }
+        return nil
+    }
+
+    /// The OSM entry whose name best matches ours, nearest first on a tie.
+    private nonisolated static func best(_ els: [Response.Element], for p: Place) -> PlaceInfo? {
+        let ours = tokens(p.name)
+        guard !ours.isEmpty else { return nil }
+        var pick: (score: Double, dist: Double, tags: [String: String])?
+        for e in els {
+            guard let tags = e.tags, let name = tags["name"] else { continue }
+            let theirs = tokens(name).union(tokens(tags["name:en"] ?? ""))
+            let shared = Double(ours.intersection(theirs).count)
+            guard shared > 0 else { continue }
+            let score = shared / Double(max(ours.count, 1))
+            let lat = e.lat ?? e.center?.lat ?? p.lat, lon = e.lon ?? e.center?.lon ?? p.lng
+            let dist = hypot(lat - p.lat, (lon - p.lng) * cos(p.lat * .pi / 180))
+            if pick == nil || score > pick!.score || (score == pick!.score && dist < pick!.dist) { pick = (score, dist, tags) }
+        }
+        guard let t = pick?.tags, pick!.score >= 0.5 else { return nil }
+        return PlaceInfo(hours: t["opening_hours"], cuisine: t["cuisine"], website: t["website"] ?? t["contact:website"],
+                         phone: t["phone"] ?? t["contact:phone"], fetched: .now)
+    }
+
+    private nonisolated static func tokens(_ s: String) -> Set<String> {
+        let stop: Set<String> = ["the", "cafe", "café", "coffee", "restaurant", "bar", "and", "&", "co", "by", "de", "la", "le", "el"]
+        let folded = s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let words = folded.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 1 }
+        let kept = Set(words.filter { !stop.contains($0) })
+        return kept.isEmpty ? Set(words) : kept
+    }
+}
+
+// MARK: - Reading OSM opening_hours ("Mo-Fr 08:00-22:00; Sa,Su 09:00-01:00")
+
+struct OpeningHours {
+    /// Monday = 0. Minutes from midnight; an end past 1440 runs into the next day.
+    var week: [[ClosedRange<Int>]] = Array(repeating: [], count: 7)
+    var everyDay24 = false
+
+    init?(_ raw: String) {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s == "24/7" { everyDay24 = true; week = Array(repeating: [0...1440], count: 7); return }
+        let names = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+        let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        var any = false
+        for rule in s.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) where !rule.isEmpty {
+            let lower = rule.lowercased()
+            if lower.hasPrefix("ph") || lower.hasPrefix("sh") || months.contains(where: { lower.hasPrefix($0) }) { continue }
+            // Split into the day part and the time part at the first digit or "off"/"closed".
+            let cut = rule.firstIndex(where: { $0.isNumber })
+                ?? lower.range(of: "off")?.lowerBound ?? lower.range(of: "closed")?.lowerBound ?? rule.endIndex
+            let dayPart = rule[..<cut].trimmingCharacters(in: .whitespaces)
+            let timePart = rule[cut...].trimmingCharacters(in: .whitespaces).lowercased()
+            var days: [Int] = []
+            if dayPart.isEmpty { days = Array(0..<7) } else {
+                for piece in dayPart.lowercased().split(separator: ",") {
+                    let bits = piece.split(separator: "-").map { String($0.trimmingCharacters(in: .whitespaces).prefix(2)) }
+                    if bits.first == "ph" { continue }
+                    guard let a = names.firstIndex(of: bits[0]) else { days = []; break }
+                    if bits.count == 2, let b = names.firstIndex(of: bits[1]) {
+                        var d = a
+                        while true { days.append(d); if d == b { break }; d = (d + 1) % 7 }
+                    } else { days.append(a) }
+                }
+                if days.isEmpty { continue }
+            }
+            if timePart.hasPrefix("off") || timePart.hasPrefix("closed") {
+                for d in days { week[d] = [] }
+                any = true
+                continue
+            }
+            var ranges: [ClosedRange<Int>] = []
+            for span in timePart.split(separator: ",") {
+                let ends = span.replacingOccurrences(of: "+", with: "").split(separator: "-").map { String($0).trimmingCharacters(in: .whitespaces) }
+                guard let a = ends.first.flatMap(Self.minutes) else { continue }
+                var b = ends.count > 1 ? (Self.minutes(ends[1]) ?? 1440) : 1440
+                if b <= a { b += 1440 }
+                ranges.append(a...b)
+            }
+            guard !ranges.isEmpty else { continue }
+            for d in days { week[d] = ranges }
+            any = true
+        }
+        if !any { return nil }
+    }
+
+    private static func minutes(_ s: String) -> Int? {
+        let p = s.split(separator: ":").compactMap { Int($0) }
+        guard p.count == 2, (0...48).contains(p[0]), (0..<60).contains(p[1]) else { return nil }
+        return p[0] * 60 + p[1]
+    }
+
+    /// "Open · closes 11:00 PM" or "Closed · opens Tue 9:00 AM", in the place's own time zone.
+    func status(now: Date = .now, in tz: TimeZone?) -> (open: Bool, text: String)? {
+        if everyDay24 { return (true, "Open 24 hours") }
+        var cal = Calendar.current
+        if let tz { cal.timeZone = tz }
+        let comps = cal.dateComponents([.hour, .minute, .weekday], from: now)
+        let m = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let d = ((comps.weekday ?? 2) + 5) % 7
+        if let r = week[d].first(where: { $0.contains(m) && m < $0.upperBound }) { return (true, "Open · closes \(Self.clock(r.upperBound))") }
+        let y = (d + 6) % 7
+        if let r = week[y].first(where: { $0.upperBound > 1440 && m < $0.upperBound - 1440 }) { return (true, "Open · closes \(Self.clock(r.upperBound))") }
+        if let r = week[d].first(where: { $0.lowerBound > m }) { return (false, "Closed · opens \(Self.clock(r.lowerBound))") }
+        for step in 1...7 {
+            let nd = (d + step) % 7
+            if let r = week[nd].first {
+                let day = step == 1 ? "tomorrow" : Self.dayName(nd)
+                return (false, "Closed · opens \(day) \(Self.clock(r.lowerBound))")
+            }
+        }
+        return nil
+    }
+
+    /// Mon … Sun rows for the full week.
+    var rows: [(day: String, hours: String)] {
+        (0..<7).map { d in
+            let text = week[d].isEmpty ? "Closed" : week[d].map { r in
+                r.lowerBound == 0 && r.upperBound >= 1440 ? "Open 24 hours" : "\(Self.clock(r.lowerBound)) – \(Self.clock(r.upperBound))"
+            }.joined(separator: ", ")
+            return (Self.dayName(d), text)
+        }
+    }
+
+    static func dayName(_ d: Int) -> String {
+        let syms = Calendar.current.shortStandaloneWeekdaySymbols   // Sun first
+        return syms[(d + 1) % 7]
+    }
+
+    static func clock(_ minutes: Int) -> String {
+        let m = minutes % 1440
+        var c = DateComponents(); c.hour = m / 60; c.minute = m % 60
+        let date = Calendar.current.date(from: c) ?? .now
+        return m % 60 == 0 ? date.formatted(.dateTime.hour()) : date.formatted(.dateTime.hour().minute())
+    }
+}
+
+// MARK: - A picture for any place: Apple's Look Around street view, or a styled map when there isn't one
+
+@MainActor
+final class PlaceImages {
+    static let shared = PlaceImages()
+    private let memory = NSCache<NSString, UIImage>()
+    private var running = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    private static var dir: URL {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("place-images")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+
+    private func key(_ p: Place, _ size: CGSize) -> String {
+        let raw = "\(p.id)|\(Int(size.width))x\(Int(size.height))"
+        return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func cached(_ p: Place, size: CGSize) -> UIImage? {
+        let k = key(p, size)
+        if let m = memory.object(forKey: k as NSString) { return m }
+        if let img = UIImage(contentsOfFile: Self.dir.appendingPathComponent(k + ".jpg").path) {
+            memory.setObject(img, forKey: k as NSString)
+            return img
+        }
+        return nil
+    }
+
+    /// Street view if Apple has it there, otherwise a map. Never more than three requests at once.
+    func image(for p: Place, item: MKMapItem? = nil, size: CGSize) async -> UIImage? {
+        if let c = cached(p, size: size) { return c }
+        await acquire()
+        defer { release() }
+        if let c = cached(p, size: size) { return c }
+        var img: UIImage?
+        let scene: MKLookAroundScene?
+        if let item { scene = try? await MKLookAroundSceneRequest(mapItem: item).scene }
+        else { scene = try? await MKLookAroundSceneRequest(coordinate: p.coordinate).scene }
+        if let scene {
+            let opts = MKLookAroundSnapshotter.Options()
+            opts.size = size
+            opts.pointOfInterestFilter = .excludingAll
+            img = try? await MKLookAroundSnapshotter(scene: scene, options: opts).snapshot.image
+        }
+        if img == nil { img = await mapSnapshot(p, size: size) }
+        guard let img else { return nil }
+        let k = key(p, size)
+        memory.setObject(img, forKey: k as NSString)
+        if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
+        return img
+    }
+
+    private func mapSnapshot(_ p: Place, size: CGSize) async -> UIImage? {
+        let opts = MKMapSnapshotter.Options()
+        opts.region = MKCoordinateRegion(center: p.coordinate, latitudinalMeters: 500, longitudinalMeters: 500)
+        opts.size = size
+        opts.preferredConfiguration = MKStandardMapConfiguration(emphasisStyle: .muted)
+        opts.pointOfInterestFilter = .excludingAll
+        opts.traitCollection = UITraitCollection(userInterfaceStyle: .light)
+        guard let shot = try? await MKMapSnapshotter(options: opts).start() else { return nil }
+        let pt = shot.point(for: p.coordinate)
+        let color = UIColor(hex: p.experience == .coffee ? 0xB8742A : p.experience == .bar ? 0x5B3A8E : 0xE5432D)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            shot.image.draw(at: .zero)
+            let r: CGFloat = 13
+            let ring = UIBezierPath(ovalIn: CGRect(x: pt.x - r - 3, y: pt.y - r - 3, width: (r + 3) * 2, height: (r + 3) * 2))
+            UIColor.white.setFill(); ring.fill()
+            let dot = UIBezierPath(ovalIn: CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2))
+            color.setFill(); dot.fill()
+            if let icon = UIImage(named: "exp-\(p.experience.rawValue)")?.withTintColor(.white, renderingMode: .alwaysOriginal) {
+                icon.draw(in: CGRect(x: pt.x - 7, y: pt.y - 7, width: 14, height: 14))
+            }
+        }
+    }
+
+    private func acquire() async {
+        if running < 3 { running += 1; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    private func release() {
+        if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
+    }
+}
+
+/// A place's picture, loading in with a soft shimmer.
+struct PlaceThumb: View {
+    let place: Place
+    var item: MKMapItem? = nil
+    var size = CGSize(width: 160, height: 160)
+    var corner: CGFloat = 14
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
+            } else {
+                Shimmer(tint: place.experience.color)
+                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.5)).padding(size.width > 120 ? 40 : 16))
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .task(id: place.id) {
+            if let c = PlaceImages.shared.cached(place, size: size) { image = c; return }
+            let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+            withAnimation(.easeOut(duration: 0.35)) { image = img }
+        }
+    }
+}
+
+/// A gentle moving highlight, for anything still loading.
+struct Shimmer: View {
+    var tint: Color = Theme.primary
+    @State private var phase: CGFloat = -1
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                tint.opacity(0.10)
+                LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: g.size.width * 0.6)
+                    .offset(x: phase * g.size.width)
+            }
+        }
+        .clipped()
+        .onAppear { withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.4 } }
+    }
+}

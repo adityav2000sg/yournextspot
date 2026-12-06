@@ -7,6 +7,7 @@ struct HomeView: View {
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
     @State private var showAll = false
+    @State private var searchFilter: Experience? = nil
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -16,11 +17,12 @@ struct HomeView: View {
                         .padding(.horizontal, Theme.margin)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
-                        HomeEmpty { showSearch = true }.padding(.horizontal, 16)
+                        HomeEmpty { e in searchFilter = e; showSearch = true }.padding(.horizontal, 16)
                     } else {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         NavigationLink(value: Route.map) { MiniMap(city: store.city, visits: store.cityVisits, wants: store.cityWants) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
+                            .staggerIn(0)
                         if !store.visits.isEmpty { MonthLine() }
                     }
                     .padding(.horizontal, 16)
@@ -29,7 +31,8 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: Theme.inside) {
                             SectionHeader(title: "Coming up")
                             NavigationLink(value: Route.place(next)) { UpNextCard(place: next) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable)
+                                .staggerIn(1)
                         }
                         .padding(.horizontal, 16)
                     }
@@ -37,9 +40,11 @@ struct HomeView: View {
                     if !store.cityVisits.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         SectionHeader(title: "Lately", action: store.cityVisits.count > 4 ? "\(store.cityVisits.count) visits" : nil)
-                        ForEach(store.cityVisits.prefix(showAll ? 200 : 4)) { v in
+                        ForEach(Array(store.cityVisits.prefix(showAll ? 200 : 4).enumerated()), id: \.element.id) { i, v in
                             NavigationLink(value: Route.place(v.place)) { VisitCard(visit: v) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressable)
+                                .staggerIn(i)
+                                .scrollReveal()
                         }
                         if store.cityVisits.count > 4 {
                             Button(showAll ? "Show fewer" : "Show all \(store.cityVisits.count)") { withAnimation(.snappy) { showAll.toggle() } }
@@ -55,7 +60,7 @@ struct HomeView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
                                 ForEach(store.cityWants) { p in
-                                    NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.plain)
+                                    NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -84,7 +89,7 @@ struct HomeView: View {
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
-            .sheet(isPresented: $showSearch) { SearchAddView() }
+            .sheet(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
         }
     }
@@ -128,16 +133,17 @@ struct MiniMap: View {
     }
 }
 
+/// A map marker: the category icon in a solid colour disc with a white rim. Hollow = on your hit list.
 struct Pin: View {
     let experience: Experience
     var hollow = false
     var body: some View {
-        experience.glyph(color: hollow ? experience.color : .white, paper: hollow ? Theme.card : experience.color)
-            .frame(width: 16, height: 16)
-            .frame(width: 28, height: 28)
-            .background(hollow ? Color(uiColor: .systemBackground) : experience.color, in: Circle())
-            .overlay(Circle().strokeBorder(experience.color, lineWidth: hollow ? 2 : 0))
-            .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+        ExperienceIcon(experience: experience, color: hollow ? experience.color : .white)
+            .frame(width: 14, height: 14)
+            .frame(width: 30, height: 30)
+            .background(hollow ? Theme.card : experience.color, in: Circle())
+            .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
     }
 }
 
@@ -151,9 +157,9 @@ struct MonthLine: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(.secondary)
             HStack(spacing: 0) {
-                MonthStat(value: "\(month.count)", label: month.count == 1 ? "visit" : "visits")
-                MonthStat(value: "\(firsts.count)", label: firsts.count == 1 ? "first-timer" : "first-timers")
-                MonthStat(value: "\(stamps)", label: stamps == 1 ? "new area" : "new areas")
+                MonthStat(value: month.count, label: month.count == 1 ? "visit" : "visits")
+                MonthStat(value: firsts.count, label: firsts.count == 1 ? "first-timer" : "first-timers")
+                MonthStat(value: stamps, label: stamps == 1 ? "new area" : "new areas")
             }
         }
         .padding(16)
@@ -162,10 +168,10 @@ struct MonthLine: View {
 }
 
 struct MonthStat: View {
-    let value: String, label: String
+    let value: Int, label: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(Typo.stat)
+            CountUp(value: value, font: Typo.stat)
             Text(label).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -198,24 +204,96 @@ struct UpNextCard: View {
     }
 }
 
-/// First launch: nothing logged, nothing saved.
+/// First launch: nothing logged, nothing saved. A map waiting for its first pins.
 struct HomeEmpty: View {
-    var onSearch: () -> Void
+    var onSearch: (Experience?) -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 18) {
+            EmptyMapHero().frame(height: 220).staggerIn(0)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Your map's looking hungry.").font(Typo.display(32)).fixedSize(horizontal: false, vertical: true)
+                Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
+                    .font(Typo.body).foregroundStyle(.secondary)
+            }
+            .staggerIn(1)
             HStack(spacing: 10) {
-                ForEach(Experience.allCases) { e in
-                    e.glyph(color: .white, paper: e.color).frame(width: 26, height: 26)
-                        .frame(width: 52, height: 52).background(e.color, in: Circle())
+                QuickStart(experience: .restaurant, title: "Last meal") { onSearch(.restaurant) }
+                QuickStart(experience: .coffee, title: "Last coffee") { onSearch(.coffee) }
+                QuickStart(experience: .bar, title: "Last drink") { onSearch(.bar) }
+            }
+            .staggerIn(2)
+            PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
+        }
+        .padding(18)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+    }
+}
+
+struct QuickStart: View {
+    let experience: Experience
+    let title: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                experience.glyph(color: .white).frame(width: 18, height: 18)
+                    .frame(width: 38, height: 38).background(experience.color, in: Circle())
+                Text(title).font(Typo.headline).foregroundStyle(.primary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(experience.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+/// A little city of blocks; pins drop in one by one and the first one keeps pulsing.
+struct EmptyMapHero: View {
+    @State private var dropped = 0
+    @State private var pulse = false
+    private let pins: [(x: CGFloat, y: CGFloat, e: Experience)] = [(0.30, 0.42, .restaurant), (0.62, 0.30, .coffee), (0.74, 0.66, .bar), (0.44, 0.74, .coffee)]
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                Canvas { ctx, size in
+                    let cols = 6, rows = 4
+                    let gap: CGFloat = 10
+                    let w = (size.width - gap * CGFloat(cols + 1)) / CGFloat(cols)
+                    let h = (size.height - gap * CGFloat(rows + 1)) / CGFloat(rows)
+                    for r in 0..<rows {
+                        for c in 0..<cols {
+                            let rect = CGRect(x: gap + CGFloat(c) * (w + gap), y: gap + CGFloat(r) * (h + gap), width: w, height: h)
+                            let park = (r == 1 && c == 4) || (r == 3 && c == 1)
+                            ctx.fill(Path(roundedRect: rect, cornerRadius: 8), with: .color(park ? Color.green.opacity(0.12) : Theme.peach.opacity(0.45)))
+                        }
+                    }
+                }
+                ForEach(pins.indices, id: \.self) { i in
+                    let p = pins[i]
+                    ZStack {
+                        if i == 0 {
+                            Circle().stroke(p.e.color.opacity(0.5), lineWidth: 2)
+                                .frame(width: 30, height: 30)
+                                .scaleEffect(pulse ? 2.4 : 1).opacity(pulse ? 0 : 1)
+                        }
+                        Pin(experience: p.e, hollow: i != 0)
+                    }
+                    .position(x: g.size.width * p.x, y: g.size.height * p.y)
+                    .offset(y: dropped > i ? 0 : -g.size.height)
+                    .opacity(dropped > i ? 1 : 0)
                 }
             }
-            Text("Where did you eat last?").font(Typo.display(34)).fixedSize(horizontal: false, vertical: true)
-            Text("Restaurants, coffee, bars. Any city. Log the last great one and your map starts filling in.")
-                .font(Typo.body).foregroundStyle(.secondary)
-            PrimaryButton(title: "Find a spot", icon: "magnifyingglass", action: onSearch)
         }
-        .padding(22)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(Theme.ground)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .task {
+            for i in 1...pins.count {
+                try? await Task.sleep(for: .milliseconds(i == 1 ? 250 : 220))
+                withAnimation(.spring(duration: 0.55, bounce: 0.45)) { dropped = i }
+            }
+            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
+        }
     }
 }
 
@@ -252,7 +330,7 @@ struct WantCard: View {
     let place: Place
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PhotoTile(experience: place.experience, seed: place.name.count).frame(width: 150, height: 100)
+            PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
             Text(place.name).font(Typo.headline).lineLimit(1)
             Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary)
         }
@@ -302,7 +380,7 @@ struct VisitPhoto: View {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         } else {
-            PhotoTile(experience: visit.place.experience, seed: visit.place.name.count, corner: corner)
+            PlaceThumb(place: visit.place, size: CGSize(width: 200, height: 200), corner: corner)
         }
     }
 }

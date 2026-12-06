@@ -35,14 +35,17 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }
                     } else {
-                        HeroBlock(accent: accent, filter: filter, d: d)
-                        CriticBlock(d: d, accent: accent)
-                        if !d.crave.isEmpty { CraveBlock(d: d, accent: accent) }
-                        HungerBlock(d: d, accent: accent)
-                        if !d.cities.isEmpty { CitiesBlock(d: d, accent: accent) }
-                        if d.areas > 0 { StampsBlock(filter: filter) }
-                        if !d.bests.isEmpty { BestsBlock(d: d) }
-                        CrewBlock(d: d, accent: accent)
+                        Group {
+                            HeroBlock(accent: accent, filter: filter, d: d).staggerIn(0)
+                            CriticBlock(d: d, accent: accent).staggerIn(1)
+                            if !d.crave.isEmpty { CraveBlock(d: d, accent: accent).staggerIn(2) }
+                            HungerBlock(d: d, accent: accent).scrollReveal()
+                            if !d.cities.isEmpty { CitiesBlock(d: d, accent: accent).scrollReveal() }
+                            if d.areas > 0 { StampsBlock(filter: filter).scrollReveal() }
+                            if !d.bests.isEmpty { BestsBlock(d: d).scrollReveal() }
+                            CrewBlock(d: d, accent: accent).scrollReveal()
+                        }
+                        .id(filter?.rawValue ?? "all")
                     }
                 }
                 .padding(.horizontal, 16)
@@ -91,6 +94,8 @@ struct PassportData {
     var criticLine: String
     var craveTitle: String
     var crave: [(String, String)] // (name, detail)
+    var craveFoot: String?
+    var dishes: [Dish]
     var hungerTitle: String
     var hungerMoment: String
     var days: [Int]              // Mon … Sun
@@ -131,22 +136,39 @@ struct PassportData {
         }
         var crave: [(String, String)] = []
         var craveTitle = "Can't stop ordering"
+        var craveFoot: String? = nil
+        let unit = e == .coffee ? "times" : e == .bar ? "rounds" : "times"
+        let dishes = Dishes.tally(vs)
         switch e {
-        case .restaurant:
-            let cuisines = top(vs.compactMap(\.place.realCuisine))
-            crave = cuisines.prefix(4).map { ($0.0, plural($0.1, "visits")) }
-            if crave.isEmpty { crave = top(vs.compactMap { $0.answers[Experience.restaurant.orderQuestion] }).prefix(4).map { ($0.0, plural($0.1, "times")) } }
-        case .coffee:
-            craveTitle = "Your usual"
-            crave = top(vs.compactMap { $0.answers[Experience.coffee.orderQuestion] }).prefix(3).map { ($0.0, plural($0.1, "cups")) }
-        case .bar:
-            craveTitle = "Your poison"
-            crave = top(vs.compactMap { $0.answers[Experience.bar.orderQuestion] }).prefix(3).map { ($0.0, plural($0.1, "rounds")) }
+        case .restaurant, .coffee, .bar:
+            let repeats = dishes.filter { $0.count > 1 }
+            if !repeats.isEmpty {
+                craveTitle = e == .coffee ? "Your usual" : e == .bar ? "Your go-to" : "Can't stop ordering"
+                crave = repeats.prefix(3).map { ($0.name, "\(plural($0.count, unit))" + ($0.places > 1 ? " at \($0.places) spots" : "")) }
+                let more = repeats.count - 3
+                if more > 0 { craveFoot = "And \(more) more you keep going back for." }
+            } else if !dishes.isEmpty {
+                craveTitle = e == .bar ? "Lately drinking" : "Lately ordering"
+                crave = dishes.sorted { $0.last > $1.last }.prefix(3).map { ($0.name, $0.lastPlace) }
+                craveFoot = "Order anything twice and it moves up here."
+            }
         case nil:
             craveTitle = "Your usuals"
-            if let c = top(vs.compactMap(\.place.realCuisine)).first { crave.append((c.0, "Top cuisine · " + plural(c.1, "visits"))) }
-            if let c = top(vs.compactMap { $0.answers[Experience.coffee.orderQuestion] }).first { crave.append((c.0, "Top coffee · " + plural(c.1, "cups"))) }
-            if let c = top(vs.compactMap { $0.answers[Experience.bar.orderQuestion] }).first { crave.append((c.0, "Top drink · " + plural(c.1, "rounds"))) }
+            if let c = top(vs.compactMap { $0.place.realCuisine ?? PlaceInfoStore.shared.cached($0.place)?.cuisineName }).first, c.1 > 1 {
+                crave.append((c.0, "Top cuisine · " + plural(c.1, "visits")))
+            }
+            for x in Experience.allCases {
+                let d = Dishes.tally(vs.filter { $0.place.experience == x })
+                if let top = d.first, top.count > 1 {
+                    let label = x == .restaurant ? "Top dish" : x == .coffee ? "Top coffee order" : "Top drink"
+                    crave.append((top.name, "\(label) · " + plural(top.count, "times")))
+                }
+            }
+            if crave.isEmpty, let latest = dishes.sorted(by: { $0.last > $1.last }).first {
+                craveTitle = "Lately ordering"
+                crave = [(latest.name, latest.lastPlace)]
+                craveFoot = "Order anything twice and it moves up here."
+            }
         }
 
         // Peak hunger
@@ -206,7 +228,7 @@ struct PassportData {
         return PassportData(
             spots: Set(vs.map(\.place.id)).count, visits: vs.count,
             areas: store.stamps.filter { e == nil || $0.experience == e }.count,
-            critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave,
+            critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? "Not sure yet" : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, bests: bests,
             crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot)
@@ -223,7 +245,7 @@ struct HeroBlock: View {
         Block(fill: accent, ink: .white) {
             Kicker(text: filter == nil ? "Everything so far" : "Your \(filter!.name.lowercased()) so far")
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(d.spots)").font(Typo.display(104)).contentTransition(.numericText())
+                CountUp(value: d.spots, font: Typo.display(104))
                 Text("spots").font(Typo.display(30))
             }
             .padding(.vertical, -10)
@@ -250,6 +272,7 @@ struct HeroFact: View {
 struct CriticBlock: View {
     let d: PassportData
     let accent: Color
+    @State private var grown = false
     var body: some View {
         let top = d.topRating
         let maxC = max(1, d.critic.max() ?? 1)
@@ -264,7 +287,8 @@ struct CriticBlock: View {
                         Text("\(c)").font(.system(size: 15, weight: .semibold).monospacedDigit())
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(r == top ? r.color : r.color.opacity(0.3))
-                            .frame(height: CGFloat(c) / CGFloat(maxC) * 96 + 8)
+                            .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 96 + 8 : 8)
+                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
                         Text(r.short).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
@@ -272,12 +296,14 @@ struct CriticBlock: View {
             }
             Text(d.criticLine).font(.system(size: 15)).opacity(0.75)
         }
+        .onAppear { grown = true }
     }
 }
 
 struct CraveBlock: View {
     let d: PassportData
     let accent: Color
+    @State private var showAll = false
     var body: some View {
         Block(fill: Theme.card) {
             Kicker(text: d.craveTitle)
@@ -286,17 +312,32 @@ struct CraveBlock: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(r.0).font(Typo.display(i == 0 ? 40 : 26))
                             .foregroundStyle(i == 0 ? accent : Theme.ink.opacity(1 - Double(i) * 0.15))
+                            .lineLimit(2).minimumScaleFactor(0.7)
                         Text(r.1).font(.system(size: 15)).opacity(0.55)
                     }
+                    .staggerIn(i, step: 0.08)
                 }
             }
+            if let foot = d.craveFoot { Text(foot).font(.system(size: 15)).opacity(0.6) }
+            if d.dishes.count > 1 {
+                Button { showAll = true } label: {
+                    HStack(spacing: 6) {
+                        Text("See all \(d.dishes.count)")
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+                    }
+                    .font(Typo.secondary.weight(.semibold)).foregroundStyle(accent)
+                }
+                .buttonStyle(.pressable)
+            }
         }
+        .sheet(isPresented: $showAll) { AllDishesView(title: "Everything you've ordered", dishes: d.dishes) }
     }
 }
 
 struct HungerBlock: View {
     let d: PassportData
     let accent: Color
+    @State private var grown = false
     private let labels = ["M", "T", "W", "T", "F", "S", "S"]
     var body: some View {
         let peak = d.days.indices.max { d.days[$0] < d.days[$1] } ?? 5
@@ -308,18 +349,21 @@ struct HungerBlock: View {
                 ForEach(0..<7, id: \.self) { i in
                     VStack(spacing: 6) {
                         Capsule().fill(i == peak ? accent : .white.opacity(0.18))
-                            .frame(width: 22, height: CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8)
+                            .frame(width: 22, height: grown ? CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8 : 8)
+                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(Double(i) * 0.05), value: grown)
                         Text(labels[i]).font(.system(size: 13)).opacity(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
         }
+        .onAppear { grown = true }
     }
 }
 
 struct CitiesBlock: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     let d: PassportData
     let accent: Color
     var body: some View {
@@ -337,13 +381,29 @@ struct CitiesBlock: View {
                                 .font(Typo.display(24)).foregroundStyle(accent)
                         }
                     }
-                    Text(row.index > 0 ? "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush." : "\(row.spots) spots. Counting the rest of \(c.name)…")
+                    Text(cityLine(row, c))
                         .font(.system(size: 15)).opacity(0.6)
+                    if row.index > 0 {
+                        GeometryReader { g in
+                            Capsule().fill(Theme.ink.opacity(0.08))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(accent).frame(width: max(8, g.size.width * min(1, share)))
+                                }
+                        }
+                        .frame(height: 8)
+                    }
                 }
                 .task { await store.loadIndex(for: c) }
             }
             Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
         }
+    }
+
+    private func cityLine(_ row: (id: String, spots: Int, index: Int), _ c: City) -> String {
+        let n = row.spots == 1 ? "1 spot" : "\(row.spots) spots"
+        if row.index > 0 { return "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush." }
+        if !session.signedIn { return "\(n) so far. Sign in and we'll count the rest of \(c.name)." }
+        return "\(n) so far. Counting the rest of \(c.name)…"
     }
 }
 
@@ -420,25 +480,186 @@ struct CrewBlock: View {
     }
 }
 
-/// Nothing logged yet (or nothing in this category).
+/// Nothing logged yet (or nothing in this category): a peek at the pages you'll unlock.
 struct EmptyPassport: View {
     let filter: Experience?
     let accent: Color
     var onSearch: () -> Void
+    private var noun: String { filter == .coffee ? "coffee" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
     var body: some View {
-        Block(fill: accent, ink: .white) {
-            Kicker(text: filter == nil ? "Your Passport" : "Your \(filter!.name.lowercased())")
-            Text(filter == nil ? "Blank pages. For now." : filter == .coffee ? "No cups logged yet." : filter == .bar ? "No rounds logged yet." : "No meals logged yet.")
-                .font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
-            Text("Log a spot and this fills up: your critic type, peak hunger, how much of each city you've covered, your partner in crime.")
-                .font(.system(size: 17)).opacity(0.9)
-            Button(action: onSearch) {
-                Text("Log your first spot").font(Typo.headline).foregroundStyle(accent)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        VStack(spacing: 14) {
+            Block(fill: accent, ink: .white) {
+                Kicker(text: filter == nil ? "Your Passport" : "Your \(filter!.name.lowercased())")
+                Text(filter == nil ? "Blank pages. For now." : filter == .coffee ? "Not a single cup. Yet." : filter == .bar ? "Not a single round. Yet." : "Not a single meal. Yet.")
+                    .font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
+                Text("Every \(noun) you log unlocks a page. Here's what's waiting.")
+                    .font(.system(size: 17)).opacity(0.9)
+                Button(action: onSearch) {
+                    Text("Log your first \(noun)").font(Typo.headline).foregroundStyle(accent)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+                .padding(.top, 6)
             }
-            .buttonStyle(.plain)
-            .padding(.top, 6)
+            .staggerIn(0)
+
+            LockedBlock(fill: Theme.peach, ink: Theme.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
+                Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
+                FakeBars(count: 5, color: Theme.primary, height: 70)
+            }
+            .staggerIn(1)
+            LockedBlock(fill: Color(uiColor: UIColor(hex: 0x1E1A16)), ink: .white, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
+                Text("Friday dinner").font(Typo.display(30))
+                FakeBars(count: 7, color: accent, height: 60)
+            }
+            .staggerIn(2)
+            LockedBlock(fill: Theme.card, ink: Theme.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
+                Text("Your city  0.4%").font(Typo.display(24))
+                Capsule().fill(Theme.ink.opacity(0.08)).frame(height: 8)
+                    .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 60, height: 8) }
+            }
+            .staggerIn(3)
+        }
+    }
+}
+
+/// A Passport page you haven't earned yet: blurred, breathing, with a lock.
+struct LockedBlock<Content: View>: View {
+    let fill: Color
+    let ink: Color
+    let title: String
+    let unlock: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        Block(fill: fill, ink: ink) {
+            Kicker(text: title)
+            VStack(alignment: .leading, spacing: 14) { content }
+                .blur(radius: 5)
+                .opacity(0.55)
+                .overlay {
+                    Label(unlock, systemImage: "lock.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
+        }
+    }
+}
+
+/// Bars that rise and fall gently, so a locked page still feels alive.
+struct FakeBars: View {
+    let count: Int
+    let color: Color
+    var height: CGFloat = 60
+    @State private var phase = false
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            ForEach(0..<count, id: \.self) { i in
+                let a = 0.25 + 0.6 * abs(sin(Double(i) * 1.7 + 0.4))
+                let b = 0.25 + 0.6 * abs(cos(Double(i) * 1.3 + 0.9))
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(i == count / 2 ? color : color.opacity(0.35))
+                    .frame(height: height * (phase ? a : b))
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: height, alignment: .bottom)
+        .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever()) { phase = true } }
+    }
+}
+
+// MARK: - What you order, counted properly
+//
+// Free text doesn't group by itself: "Sea bream", "sea bream!" and "Grilled sea bream, chips" should all count.
+// We split each answer into items, fold case and accents, strip filler and plurals, then tally.
+// With 200 spots this stays a short list: only things you've had more than once make the block,
+// and everything else lives behind "See everything".
+
+struct Dish: Identifiable {
+    let id: String
+    var name: String
+    var count: Int
+    var places: Int
+    var last: Date
+    var lastPlace: String
+    var spots: [String]
+}
+
+enum Dishes {
+    static func items(_ text: String) -> [String] {
+        var t = text.replacingOccurrences(of: "\n", with: ",")
+        for sep in [" and ", " & ", " + ", ";", "/", " plus "] { t = t.replacingOccurrences(of: sep, with: ",", options: .caseInsensitive) }
+        return t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)) }.filter { $0.count > 1 }
+    }
+
+    static func key(_ s: String) -> String {
+        var words = s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let filler: Set<String> = ["a", "an", "the", "some", "x", "my", "usual", "one", "two", "2", "3", "2x", "x2"]
+        while let f = words.first, filler.contains(f) || Int(f) != nil, words.count > 1 { words.removeFirst() }
+        if var last = words.last, last.count > 4, last.hasSuffix("s"), !last.hasSuffix("ss"), !last.hasSuffix("us"), !last.hasSuffix("is"), !last.hasSuffix("ies") {
+            last.removeLast(); words[words.count - 1] = last
+        }
+        return words.joined(separator: " ")
+    }
+
+    static func tally(_ visits: [Visit]) -> [Dish] {
+        var out: [String: Dish] = [:]
+        var spellings: [String: [String: Int]] = [:]
+        for v in visits {
+            guard let order = v.order else { continue }
+            for item in items(order) {
+                let k = key(item)
+                guard !k.isEmpty else { continue }
+                spellings[k, default: [:]][item, default: 0] += 1
+                if var d = out[k] {
+                    d.count += 1
+                    if !d.spots.contains(v.place.id) { d.spots.append(v.place.id); d.places += 1 }
+                    if v.visitDate > d.last { d.last = v.visitDate; d.lastPlace = v.place.name }
+                    out[k] = d
+                } else {
+                    out[k] = Dish(id: k, name: item, count: 1, places: 1, last: v.visitDate, lastPlace: v.place.name, spots: [v.place.id])
+                }
+            }
+        }
+        for (k, sp) in spellings {
+            if let best = sp.max(by: { $0.value < $1.value })?.key {
+                out[k]?.name = best.prefix(1).uppercased() + best.dropFirst()
+            }
+        }
+        return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last > $1.last }
+    }
+}
+
+/// Everything you've ever ordered, most-ordered first.
+struct AllDishesView: View {
+    let title: String
+    let dishes: [Dish]
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    var body: some View {
+        NavigationStack {
+            List {
+                let shown = query.isEmpty ? dishes : dishes.filter { $0.name.localizedCaseInsensitiveContains(query) }
+                ForEach(shown) { d in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.name).font(Typo.headline)
+                            Text(d.places > 1 ? "At \(d.places) spots" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primary)
+                    }
+                }
+            }
+            .searchable(text: $query, prompt: "Find a dish or drink")
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
 }

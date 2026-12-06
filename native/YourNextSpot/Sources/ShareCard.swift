@@ -1,0 +1,281 @@
+import SwiftUI
+import CoreImage.CIFilterBuiltins
+
+// MARK: - Share cards: a story-sized poster of a spot, coloured by how much you loved it
+
+enum ShareLinks {
+    /// Set this to the App Store link once Apple approves the app (App Store Connect › App Information › Apple ID).
+    static let appStore: URL? = nil
+
+    @MainActor static func download(_ session: Session) -> URL {
+        if let appStore { return appStore }
+        if let s = session.user?.inviteUrl, let u = URL(string: s) { return u }
+        return AppConfig.apiBase
+    }
+}
+
+struct ShareCardContent: Identifiable {
+    var id = UUID()
+    let place: Place
+    var rating: Rating?
+    var order: String?
+    var rankLine: String?
+    var dateLine: String?
+    var photo: UIImage?
+
+    @MainActor
+    static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
+        let ranked = store.ranked(place.experience)
+        let pos = ranked.firstIndex(of: place)
+        let rank = pos.map { "#\($0 + 1) of my \(ranked.count) \(place.experience.name.lowercased())" }
+        return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
+                                rankLine: ranked.count > 1 ? rank : nil,
+                                dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
+                                photo: visit?.photoFiles.first.flatMap(Photos.load))
+    }
+
+    var kicker: String {
+        switch rating {
+        case .obsessed: "Officially obsessed with"
+        case .goBack: "Would go back to"
+        case .solid: "Solid spot alert"
+        case .meh: "Honest review: meh"
+        case .never: "Never again"
+        case nil: "Next on my list"
+        }
+    }
+}
+
+/// Backgrounds to choose from. The default follows the rating.
+enum CardPaint: String, CaseIterable, Identifiable {
+    case rating, chilli, ink, peach, cream, aubergine
+    var id: String { rawValue }
+    func fill(for r: Rating?) -> Color {
+        switch self {
+        case .rating: r?.color ?? Color(uiColor: UIColor(hex: 0xE5432D))
+        case .chilli: Color(uiColor: UIColor(hex: 0xE5432D))
+        case .ink: Color(uiColor: UIColor(hex: 0x1E1A16))
+        case .peach: Color(uiColor: UIColor(hex: 0xFFC9A8))
+        case .cream: Color(uiColor: UIColor(hex: 0xFFF5EA))
+        case .aubergine: Color(uiColor: UIColor(hex: 0x5B3A8E))
+        }
+    }
+    var lightPaper: Bool { self == .peach || self == .cream }
+}
+
+/// The poster itself: 360 × 640 points, rendered at 3x (1080 × 1920) for Stories.
+struct ShareCardView: View {
+    let content: ShareCardContent
+    var paint: CardPaint = .rating
+    var showOrder = true
+    var link: URL
+
+    private var bg: Color { paint.fill(for: content.rating) }
+    private var ink: Color { paint.lightPaper ? Color(uiColor: UIColor(hex: 0x1E1A16)) : .white }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image("Logo").resizable().scaledToFill().frame(width: 30, height: 30)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Text("chili").font(Typo.display(22))
+                Spacer()
+                if let d = content.dateLine { Text(d).font(.system(size: 13, weight: .medium)).opacity(0.75) }
+            }
+            .padding(.bottom, 18)
+
+            ZStack {
+                if let photo = content.photo {
+                    Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
+                } else {
+                    ZStack {
+                        ink.opacity(0.10)
+                        content.place.experience.glyph(color: ink.opacity(0.85)).frame(width: 74, height: 74)
+                    }
+                }
+            }
+            .frame(height: 270)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+
+            Text(content.kicker).font(.system(size: 16, weight: .semibold)).opacity(0.85).padding(.top, 22)
+            Text(content.place.name).font(Typo.display(content.place.name.count > 18 ? 34 : 42))
+                .lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
+            Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
+                .font(.system(size: 16)).opacity(0.8).lineLimit(1)
+
+            VStack(alignment: .leading, spacing: 8) {
+                if showOrder, let o = content.order { CardFact(icon: content.place.experience == .restaurant ? "fork.knife" : "cup.and.saucer", text: "Get the \(o.prefix(1).lowercased() + o.dropFirst())") }
+                if let r = content.rankLine { CardFact(icon: "trophy", text: r) }
+            }
+            .padding(.top, 14)
+
+            Spacer(minLength: 12)
+
+            HStack(spacing: 12) {
+                QRCode(text: link.absoluteString).frame(width: 58, height: 58)
+                    .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep score of every spot").font(.system(size: 15, weight: .semibold))
+                    Text("Get Chili on the App Store").font(.system(size: 13)).opacity(0.8)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .foregroundStyle(ink)
+        .padding(24)
+        .frame(width: 360, height: 640)
+        .background {
+            ZStack {
+                bg
+                Circle().fill(.white.opacity(paint.lightPaper ? 0.35 : 0.10)).frame(width: 420).offset(x: 170, y: -260).blur(radius: 6)
+                Circle().fill(.black.opacity(paint.lightPaper ? 0.03 : 0.10)).frame(width: 360).offset(x: -190, y: 300)
+            }
+        }
+        .clipped()
+        .environment(\.colorScheme, .light)
+    }
+}
+
+struct CardFact: View {
+    let icon: String, text: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).frame(width: 18)
+            Text(text).font(.system(size: 15, weight: .medium)).lineLimit(1)
+        }
+    }
+}
+
+struct QRCode: View {
+    let text: String
+    var body: some View {
+        if let img = Self.make(text) {
+            Image(uiImage: img).interpolation(.none).resizable().scaledToFit()
+        } else {
+            Color.clear
+        }
+    }
+    static func make(_ text: String) -> UIImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8)
+        f.correctionLevel = "M"
+        guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+              let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+// MARK: - The composer: pick a colour, see it, send it
+
+struct ShareComposer: View {
+    let content: ShareCardContent
+    @EnvironmentObject var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var paint: CardPaint = .rating
+    @State private var showOrder = true
+    @State private var streetPhoto: UIImage?
+    @State private var usePhoto = true
+    @State private var rendered: UIImage?
+    @State private var appear = false
+
+    private var effective: ShareCardContent {
+        var c = content
+        c.photo = usePhoto ? (content.photo ?? streetPhoto) : nil
+        return c
+    }
+
+    private var message: String {
+        let link = ShareLinks.download(session).absoluteString
+        let verdict = content.rating.map { " \($0.word)." } ?? ""
+        return "\(content.place.name).\(verdict) I keep score of every spot on Chili: \(link)"
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session))
+                        .scaleEffect(0.82)
+                        .frame(width: 360 * 0.82, height: 640 * 0.82)
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .shadow(color: .black.opacity(0.15), radius: 22, y: 12)
+                        .scaleEffect(appear ? 1 : 0.9)
+                        .opacity(appear ? 1 : 0)
+                        .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
+
+                    HStack(spacing: 12) {
+                        ForEach(CardPaint.allCases) { p in
+                            Button { withAnimation(.snappy) { paint = p } } label: {
+                                Circle().fill(p.fill(for: content.rating))
+                                    .frame(width: 36, height: 36)
+                                    .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
+                                    .padding(4)
+                                    .overlay(Circle().strokeBorder(paint == p ? Theme.primary : .clear, lineWidth: 2.5))
+                            }
+                            .buttonStyle(.pressable)
+                            .accessibilityLabel(p == .rating ? "Match the rating" : p.rawValue.capitalized)
+                        }
+                    }
+                    .sensoryFeedback(.selection, trigger: paint)
+
+                    VStack(spacing: 0) {
+                        Toggle("Show the picture", isOn: $usePhoto.animation(.snappy))
+                            .padding(.horizontal, 16).padding(.vertical, 12)
+                        if content.order != nil {
+                            Divider().padding(.leading, 16)
+                            Toggle("Show what I ordered", isOn: $showOrder.animation(.snappy))
+                                .padding(.horizontal, 16).padding(.vertical, 12)
+                        }
+                    }
+                    .tint(Theme.primary)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.vertical, 12)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Show it off")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                Group {
+                    if let rendered {
+                        ShareLink(item: Image(uiImage: rendered), message: Text(message),
+                                  preview: SharePreview(content.place.name, image: Image(uiImage: rendered))) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                                .font(Typo.headline).foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                }
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                .background(.bar)
+            }
+            .task {
+                withAnimation { appear = true }
+                if content.photo == nil {
+                    streetPhoto = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
+                }
+                render()
+            }
+            .onChange(of: paint) { _, _ in render() }
+            .onChange(of: usePhoto) { _, _ in render() }
+            .onChange(of: showOrder) { _, _ in render() }
+        }
+    }
+
+    private func render() {
+        let r = ImageRenderer(content: ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session)))
+        r.scale = 3
+        rendered = r.uiImage
+    }
+}

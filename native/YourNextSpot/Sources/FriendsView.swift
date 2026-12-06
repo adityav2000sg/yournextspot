@@ -174,13 +174,14 @@ struct FriendsEmpty: View {
     var action: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            FriendsCluster().frame(height: 96).padding(.bottom, 4)
             Text(title).font(Typo.display(30)).fixedSize(horizontal: false, vertical: true)
             Text(text).font(Typo.body).opacity(0.9)
             Group {
                 if let share {
-                    ShareLink(item: share) { label("Send your invite") }
+                    ShareLink(item: share) { label("Send your invite") }.buttonStyle(.pressable)
                 } else if let button {
-                    Button(action: action) { label(button) }.buttonStyle(.plain)
+                    Button(action: action) { label(button) }.buttonStyle(.pressable)
                 }
             }
             .padding(.top, 4)
@@ -194,6 +195,29 @@ struct FriendsEmpty: View {
         Text(t).font(Typo.headline).foregroundStyle(Theme.bar)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// Three friends' spots floating together, each a category icon, bobbing gently out of step.
+struct FriendsCluster: View {
+    @State private var bob = false
+    var body: some View {
+        HStack(spacing: -14) {
+            ForEach(Array(Experience.allCases.enumerated()), id: \.offset) { i, e in
+                e.glyph(color: .white).frame(width: 26, height: 26)
+                    .frame(width: 64, height: 64)
+                    .background(e == .bar ? Theme.primary : e.color, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.bar, lineWidth: 4))
+                    .offset(y: bob ? (i % 2 == 0 ? -6 : 6) : (i % 2 == 0 ? 6 : -6))
+                    .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.2), value: bob)
+            }
+            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.bar)
+                .frame(width: 64, height: 64).background(.white, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.bar, lineWidth: 4))
+                .scaleEffect(bob ? 1.06 : 0.94)
+                .animation(.easeInOut(duration: 1.6).repeatForever(), value: bob)
+        }
+        .onAppear { bob = true }
     }
 }
 
@@ -212,7 +236,7 @@ struct FriendVisitCard: View {
                     Text(visit.when).font(Typo.caption).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 12) {
-                    PhotoTile(experience: visit.place.experience, seed: visit.place.name.count, corner: 12)
+                    PlaceThumb(place: visit.place, size: CGSize(width: 150, height: 150), corner: 12)
                         .frame(width: 72, height: 72)
                     VStack(alignment: .leading, spacing: 6) {
                         ScoreBadge(rating: visit.rating)

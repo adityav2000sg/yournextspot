@@ -14,7 +14,7 @@ enum AppConfig {
         return URL(string: "https://server-production-86e3bd3e.up.railway.app")!
     }
     /// Google iOS OAuth client ID (from Google Cloud Console). Empty hides the Google button.
-    static let googleClientID = ""
+    static let googleClientID = "592380280028-hpph48buifrsj7k92iu0hdknbocu1vaq.apps.googleusercontent.com"
     /// Demo mode: sample data, no network. Used for screenshots and for browsing before sign-in.
     static var demo: Bool { Launch.has("-demo") }
 }

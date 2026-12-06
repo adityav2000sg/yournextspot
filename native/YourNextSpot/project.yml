@@ -29,6 +29,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.yournextspot.app
             CFBundleURLSchemes: [yournextspot]
+          - CFBundleURLName: google
+            CFBundleURLSchemes: [com.googleusercontent.apps.592380280028-hpph48buifrsj7k92iu0hdknbocu1vaq]
         ITSAppUsesNonExemptEncryption: false
         NSSupportsGroupActivities: true
         NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp]

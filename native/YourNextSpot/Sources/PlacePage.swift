@@ -19,6 +19,7 @@ struct PlacePage: View {
     @State private var sharing: ShareCardContent?
     @State private var info: PlaceInfo?
     @State private var showWeek = false
+    @State private var showStreet = false
     @State private var loadingInfo = true
 
     /// The place, with a cuisine filled in from OpenStreetMap when Apple Maps only gave a category.
@@ -103,10 +104,31 @@ struct PlacePage: View {
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             Group {
-                if let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
-                else { PlaceThumb(place: place, item: item, size: CGSize(width: 800, height: 520), corner: 0) }
+                if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0).id(item?.identifier?.rawValue ?? place.id) }
             }
-            .frame(height: 260)
+            .frame(height: 280)
+            .overlay(alignment: .topTrailing) {
+                if scene != nil {
+                    Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
+                        Label(showStreet ? "Photo" : "Street view", systemImage: showStreet ? "photo" : "binoculars.fill")
+                            .font(Typo.caption.weight(.semibold))
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(.regularMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(12)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !showStreet, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src != .map {
+                    Text(src == .website ? "Photo from their website" : src == .wikimedia ? "Photo: Wikimedia Commons" : "Apple Look Around")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .padding(10)
+                }
+            }
             if history.contains(where: { $0.photos > 0 }) {
                 Label("\(history.reduce(0) { $0 + $1.photos }) of your photos, only on this phone", systemImage: "lock.fill")
                     .font(Typo.caption.weight(.semibold))

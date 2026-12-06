@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import CryptoKit
+import LinkPresentation
 
 // MARK: - Opening hours, cuisine and contact details from OpenStreetMap
 //
@@ -292,7 +293,7 @@ final class PlaceImages {
     }
 
     private func key(_ p: Place, _ size: CGSize) -> String {
-        let raw = "\(p.id)|\(Int(size.width))x\(Int(size.height))"
+        let raw = "v2|\(p.id)|\(Int(size.width))x\(Int(size.height))"
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -307,27 +308,110 @@ final class PlaceImages {
     }
 
     /// Street view if Apple has it there, otherwise a map. Never more than three requests at once.
+    enum Source: String { case website, wikimedia, street, map }
+
+    /// Where the cached picture for a place came from, for the little credit line.
+    func source(_ p: Place, size: CGSize) -> Source? {
+        UserDefaults.standard.string(forKey: "img-src-" + key(p, size)).flatMap(Source.init(rawValue:))
+    }
+
+    /// The best free picture we can find, in order:
+    /// 1. the venue's own website preview image (what iMessage shows for a link; fetched on the phone, free),
+    /// 2. a matching photo on Wikimedia Commons (free, openly licensed),
+    /// 3. Apple's Look Around street view, 4. a styled map.
+    /// Never more than three lookups at once; results are cached on the phone.
     func image(for p: Place, item: MKMapItem? = nil, size: CGSize) async -> UIImage? {
         if let c = cached(p, size: size) { return c }
         await acquire()
         defer { release() }
         if let c = cached(p, size: size) { return c }
-        var img: UIImage?
-        let scene: MKLookAroundScene?
-        if let item { scene = try? await MKLookAroundSceneRequest(mapItem: item).scene }
-        else { scene = try? await MKLookAroundSceneRequest(coordinate: p.coordinate).scene }
-        if let scene {
-            let opts = MKLookAroundSnapshotter.Options()
-            opts.size = size
-            opts.pointOfInterestFilter = .excludingAll
-            img = try? await MKLookAroundSnapshotter(scene: scene, options: opts).snapshot.image
+        var mapItem = item
+        if mapItem == nil, let id = MKMapItem.Identifier(rawValue: p.id) {
+            mapItem = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem
         }
-        if img == nil { img = await mapSnapshot(p, size: size) }
+        var img: UIImage?
+        var src: Source = .map
+        let site = mapItem?.url ?? PlaceInfoStore.shared.cached(p)?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
+        let social = ["instagram.", "facebook.", "linktr.ee", "tiktok.", "wa.me", "x.com", "twitter."]
+        if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) { img = Self.fill(w, size); src = .website }
+        if img == nil, let w = await Self.commonsImage(p, width: Int(size.width)) { img = Self.fill(w, size); src = .wikimedia }
+        if img == nil {
+            let scene: MKLookAroundScene?
+            if let mapItem { scene = try? await MKLookAroundSceneRequest(mapItem: mapItem).scene }
+            else { scene = try? await MKLookAroundSceneRequest(coordinate: p.coordinate).scene }
+            if let scene {
+                let opts = MKLookAroundSnapshotter.Options()
+                opts.size = size
+                opts.pointOfInterestFilter = .excludingAll
+                img = try? await MKLookAroundSnapshotter(scene: scene, options: opts).snapshot.image
+                if img != nil { src = .street }
+            }
+        }
+        if img == nil { img = await mapSnapshot(p, size: size); src = .map }
         guard let img else { return nil }
         let k = key(p, size)
         memory.setObject(img, forKey: k as NSString)
+        UserDefaults.standard.set(src.rawValue, forKey: "img-src-" + k)
         if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
         return img
+    }
+
+    /// The preview image a venue's website declares for itself (og:image). Skips tiny images and obvious logos.
+    private static func websiteImage(_ url: URL) async -> UIImage? {
+        let provider = LPMetadataProvider()
+        provider.timeout = 8
+        guard let meta = try? await provider.startFetchingMetadata(for: url), let ip = meta.imageProvider else { return nil }
+        let image: UIImage? = await withCheckedContinuation { c in
+            ip.loadObject(ofClass: UIImage.self) { obj, _ in c.resume(returning: obj as? UIImage) }
+        }
+        guard let image else { return nil }
+        let w = image.size.width * image.scale, h = image.size.height * image.scale
+        guard w >= 400, h >= 250, (0.55...2.4).contains(w / h) else { return nil }
+        if let icon = meta.iconProvider, icon.hasItemConformingToTypeIdentifier("public.image") {
+            // Sites often reuse their logo as the preview; a logo is usually square-ish and mostly flat colour.
+            if abs(w - h) < 10 && w < 700 { return nil }
+        }
+        return image
+    }
+
+    /// A photo on Wikimedia Commons taken within 60 m whose title mentions the place.
+    private static func commonsImage(_ p: Place, width: Int) async -> UIImage? {
+        var comps = URLComponents(string: "https://commons.wikimedia.org/w/api.php")!
+        comps.queryItems = [
+            .init(name: "action", value: "query"), .init(name: "format", value: "json"),
+            .init(name: "generator", value: "geosearch"), .init(name: "ggsnamespace", value: "6"),
+            .init(name: "ggscoord", value: "\(p.lat)|\(p.lng)"), .init(name: "ggsradius", value: "60"), .init(name: "ggslimit", value: "20"),
+            .init(name: "prop", value: "imageinfo"), .init(name: "iiprop", value: "url"), .init(name: "iiurlwidth", value: "\(max(width, 400))"),
+        ]
+        guard let url = comps.url else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.setValue("Chili-iOS/1.0 (place photos)", forHTTPHeaderField: "User-Agent")
+        struct R: Decodable {
+            struct Q: Decodable { let pages: [String: Page]? }
+            struct Page: Decodable { let title: String; let imageinfo: [Info]? }
+            struct Info: Decodable { let thumburl: String? }
+            let query: Q?
+        }
+        guard let (data, _) = try? await URLSession.shared.data(for: req), let r = try? JSONDecoder().decode(R.self, from: data) else { return nil }
+        let name = p.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let words = name.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 2 }
+        guard !words.isEmpty else { return nil }
+        let hit = r.query?.pages?.values.first { page in
+            let t = page.title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            return words.filter { t.contains($0) }.count * 2 >= words.count && !t.hasSuffix(".svg") && !t.hasSuffix(".pdf")
+        }
+        guard let s = hit?.imageinfo?.first?.thumburl, let u = URL(string: s),
+              let (img, _) = try? await URLSession.shared.data(from: u) else { return nil }
+        return UIImage(data: img)
+    }
+
+    /// Crops to fill the requested size, so every thumbnail is the same shape.
+    private static func fill(_ img: UIImage, _ size: CGSize) -> UIImage {
+        let scale = max(size.width / img.size.width, size.height / img.size.height)
+        let drawn = CGSize(width: img.size.width * scale, height: img.size.height * scale)
+        let origin = CGPoint(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2)
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: f).image { _ in img.draw(in: CGRect(origin: origin, size: drawn)) }
     }
 
     private func mapSnapshot(_ p: Place, size: CGSize) async -> UIImage? {

@@ -310,6 +310,15 @@ final class PlaceImages {
         return d
     }
 
+    /// Maps are drawn to match the app: dark unless you picked Light (or System while your phone is in light mode).
+    static var darkUI: Bool {
+        switch UserDefaults.standard.object(forKey: "appearance") as? Int ?? 2 {
+        case 1: return false
+        case 2: return true
+        default: return UIScreen.main.traitCollection.userInterfaceStyle == .dark
+        }
+    }
+
     /// The Google cover file for a place, shared by every size.
     private static func gKey(_ p: Place) -> String {
         SHA256.hash(data: Data("g|\(p.id)".utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
@@ -317,7 +326,7 @@ final class PlaceImages {
 
     private func key(_ p: Place, _ size: CGSize) -> String {
         let ver = UserDefaults.standard.integer(forKey: "img-ver-" + p.id)   // bumped when the cover changes
-        let raw = "v4|\(p.id)|\(Int(size.width))x\(Int(size.height))" + (ver > 0 ? "|\(ver)" : "")
+        let raw = "v4|\(p.id)|\(Int(size.width))x\(Int(size.height))" + (ver > 0 ? "|\(ver)" : "") + (Self.darkUI ? "|d" : "")
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -647,7 +656,7 @@ final class PlaceImages {
         opts.size = size
         opts.preferredConfiguration = MKStandardMapConfiguration(emphasisStyle: .muted)
         opts.pointOfInterestFilter = .excludingAll
-        opts.traitCollection = UITraitCollection(userInterfaceStyle: .light)
+        opts.traitCollection = UITraitCollection(userInterfaceStyle: Self.darkUI ? .dark : .light)
         guard let shot = try? await MKMapSnapshotter(options: opts).start() else { return nil }
         let pt = shot.point(for: p.coordinate)
         let color = UIColor(hex: p.experience == .coffee ? 0x7A4A2E : p.experience == .bar ? 0x2F7D32 : 0xC21E2B)

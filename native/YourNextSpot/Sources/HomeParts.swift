@@ -209,13 +209,22 @@ struct LatelyCarousel: View {
 
 struct PosterCard: View {
     let visit: Visit
+    /// What's worth remembering: what you had, who with, then when. Never a generic tagline.
+    private var subline: String {
+        var bits: [String] = []
+        if let o = visit.order, !o.isEmpty { bits.append(o.count > 22 ? String(o.prefix(21)) + "…" : o) }
+        else if !visit.with.isEmpty { bits.append("With " + (visit.with.first?.components(separatedBy: " ").first ?? "")) + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
+        else if let c = visit.place.realCuisine { bits.append(c) }
+        bits.append(visit.visitDate.formatted(.dateTime.day().month(.abbreviated)))
+        return bits.joined(separator: " · ")
+    }
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Color.clear.overlay(VisitPhoto(visit: visit, corner: 0)).frame(width: 168, height: 220).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(visit.place.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
-                Text(visit.visitDate.formatted(.dateTime.day().month(.abbreviated))).font(Typo.caption).foregroundStyle(.white.opacity(0.85))
+                Text(subline).font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 30)   // clear of Apple's Maps mark on street views
         }

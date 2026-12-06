@@ -50,6 +50,7 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
         switch key {
         case "order": "Ordered"
         case "cost": "Cost"
+        case "costTable": "Whole table"
         case "The dish", "Your order", "Your poison": "Ordered"
         case "The damage": "Cost"
         default: key.hasSuffix("?") ? String(key.dropLast()) : key
@@ -661,4 +662,49 @@ struct FeedItem: Decodable {
         FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: visitDate, createdAt: createdAt,
                     rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "")
     }
+}
+
+// MARK: - Your usual: what you order and spend somewhere, from your own visits
+
+enum Money {
+    /// "S$45", "£12.50", "45 sgd", "about 30" → the symbol (or code) and the number.
+    static func parse(_ s: String) -> (symbol: String, value: Double)? {
+        let t = s.replacingOccurrences(of: ",", with: "")
+        guard let r = t.range(of: #"\d+(\.\d+)?"#, options: .regularExpression), let v = Double(t[r]) else { return nil }
+        let before = t[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
+        let after = t[r.upperBound...].trimmingCharacters(in: .whitespaces)
+        let sym = before.split(separator: " ").last.map(String.init) ?? after.split(separator: " ").first.map { String($0).uppercased() } ?? ""
+        return (sym.lowercased() == "about" || sym.lowercased() == "roughly" ? "" : sym, v)
+    }
+
+    static func format(_ symbol: String, _ v: Double) -> String {
+        let n = v >= 100 ? String(Int(v.rounded())) : (v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v))
+        if symbol.isEmpty { return n }
+        return symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) ? "\(n) \(symbol)" : "\(symbol)\(n)"
+    }
+}
+
+struct Usual {
+    let topOrder: String?
+    let orderCount: Int
+    let spend: String?
+
+    init(_ visits: [Visit]) {
+        var counts: [String: (name: String, n: Int)] = [:]
+        for v in visits {
+            for item in (v.answer("order") ?? "").split(whereSeparator: { ",;\n".contains($0) || $0 == "&" }) {
+                let name = item.trimmingCharacters(in: .whitespaces)
+                guard name.count > 1 else { continue }
+                counts[name.lowercased(), default: (name, 0)].n += 1
+            }
+        }
+        let top = counts.values.max { $0.n < $1.n }
+        topOrder = top?.name
+        orderCount = top?.n ?? 0
+        let costs = visits.compactMap { v in v.answer("cost").flatMap(Money.parse) }
+        if let sym = costs.first?.symbol, !costs.isEmpty {
+            spend = Money.format(sym, costs.map(\.value).reduce(0, +) / Double(costs.count))
+        } else { spend = nil }
+    }
+    var isEmpty: Bool { topOrder == nil && spend == nil }
 }

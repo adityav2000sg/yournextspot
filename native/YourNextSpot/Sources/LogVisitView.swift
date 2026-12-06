@@ -28,6 +28,7 @@ struct LogVisitView: View {
     @State private var saving = false
     @State private var loaded = false
     @State private var confirmDelete = false
+    @State private var costIsTable = false
 
     private var tint: Color { place.experience.color }
     private var isEdit: Bool { editing != nil }
@@ -77,6 +78,18 @@ struct LogVisitView: View {
                                 .font(Typo.body)
                                 .padding(14)
                                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            // Shared meals: say whether that's the whole bill, and we work out your share.
+                            if q.key == "cost", !with.isEmpty {
+                                Picker("Whose bill", selection: $costIsTable) {
+                                    Text("Just mine").tag(false)
+                                    Text("Whole table").tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                if costIsTable, let m = Money.parse(answers[i]) {
+                                    Text("That's about \(Money.format(m.symbol, m.value / Double(with.count + 1))) each, split \(with.count + 1) ways.")
+                                        .font(Typo.caption).foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                     field("Pics or it didn't happen") { photoRow }
@@ -179,6 +192,11 @@ struct LogVisitView: View {
         }
         for (i, q) in place.experience.questions.enumerated() where !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
             a[q.key] = answers[i].trimmingCharacters(in: .whitespaces)
+            // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
+            if q.key == "cost", costIsTable, !with.isEmpty, let m = Money.parse(answers[i]) {
+                a["costTable"] = answers[i].trimmingCharacters(in: .whitespaces)
+                a["cost"] = Money.format(m.symbol, m.value / Double(with.count + 1))
+            }
         }
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: place, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
@@ -479,22 +497,14 @@ struct MomentView: View {
                     }
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.white, in: Capsule())
-                    .foregroundStyle(Theme.ink)
+                    // Always dark text on the white pill: Theme.ink turns white in dark mode.
+                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
                     Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
                     Text([place.realCuisine, place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 15)).opacity(0.85).lineLimit(1)
                 }
                 .padding(18)
-            }
-            .overlay(alignment: .topTrailing) {
-                if result.newArea && !place.area.isEmpty {
-                    StampView(area: place.area, cityName: store.city(for: place).name,
-                              date: visit.visitDate.formatted(.dateTime.month(.abbreviated).year()), experience: place.experience, size: 84)
-                        .padding(14)
-                        .scaleEffect(stage >= 2 ? 1 : 2.2)
-                        .opacity(stage >= 2 ? 1 : 0)
-                }
             }
     }
 

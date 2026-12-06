@@ -96,7 +96,7 @@ enum Surprise {
     private struct Taste {
         var experience: [Experience: Double] = [:]
         var cuisine: [String: Double] = [:]
-        init(_ store: Store) {
+        @MainActor init(_ store: Store) {
             for v in store.visits {
                 let w = Double(v.rating.rawValue) - 3   // never -2 … obsessed +2
                 experience[v.place.experience, default: 0] += w * 0.25

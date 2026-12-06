@@ -15,7 +15,7 @@ import UserNotifications
 // Screenshots: -demo -onboarding -step <name>, names as in Step below.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, into, habit, manual, rate, reveal, nudges, save
+    case welcome, into, taste, habit, manual, rate, reveal, nudges, save
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
 }
@@ -147,7 +147,8 @@ struct OnboardingView: View {
         switch step {
         case .welcome: WelcomeStep(start: { go(.into) }, signIn: { signIn = true })
         case .into: IntoStep(selected: Binding(get: { interests }, set: { interestsRaw = $0.map(\.rawValue).sorted().joined(separator: ",") }),
-                             next: { go(.habit) })
+                             next: { go(.taste) })
+        case .taste: TasteStep(next: { go(.habit) })
         case .habit: HabitStep(selected: habit) { h in
                 habitRaw = h.rawValue
                 Task { try? await Task.sleep(for: .milliseconds(320)); go(.manual) }
@@ -394,6 +395,46 @@ private struct HabitStep: View {
                 }
             }
         } footer: { EmptyView() }
+    }
+}
+
+/// Three quick answers that make day-one picks good: budget, gems or classics, and whether you're new in town.
+private struct TasteStep: View {
+    @ObservedObject private var taste = TastePrefs.shared
+    var next: () -> Void
+    var body: some View {
+        StepScaffold(title: "How do you like to eat out?", text: "So your first picks already feel like yours.") {
+            VStack(alignment: .leading, spacing: 18) {
+                row("Usually") {
+                    ForEach(TastePrefs.Budget.allCases, id: \.self) { b in pill(b.title, on: taste.budget == b) { taste.budget = b } }
+                }
+                row("I'm into") {
+                    ForEach(TastePrefs.Style.allCases, id: \.self) { st in pill(st.title, on: taste.style == st) { taste.style = st } }
+                }
+                row("In this city I'm") {
+                    pill("A local", on: !taste.newcomer) { taste.newcomer = false }
+                    pill("New in town", on: taste.newcomer) { taste.newcomer = true }
+                }
+            }
+        } footer: {
+            StepButton(title: "Continue", enabled: true, action: next)
+        }
+    }
+    private func row<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+            HStack(spacing: 8) { c() }
+        }
+    }
+    private func pill(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { tap() } } label: {
+            Text(t).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: on)
     }
 }
 

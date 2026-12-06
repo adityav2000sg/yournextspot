@@ -141,7 +141,7 @@ placePhotosRouter.get("/place-photo/candidates", requireAuth, async (req: Reques
   const out: { rank: number; url: string; attribution: string | null }[] = [];
   for (const [rank, photo] of photos.slice(0, 4).entries()) {
     if (!(await spend())) break;
-    const m = await media(photo, 800);
+    const m = await media(photo, 1600);   // same price at any size
     if (m) out.push({ rank, url: m.url, attribution: m.attribution });
   }
   if (!out.length && photos.length) return res.status(429).json({ error: "Today's photo allowance is used up.", code: "cap" });

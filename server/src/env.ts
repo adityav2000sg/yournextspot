@@ -44,7 +44,7 @@ export const env = {
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Public web page that opens invite links (and hosts privacy/support pages).
-  publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
+  publicWebBase: (process.env.PUBLIC_WEB_BASE || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "") || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };
 
 export const hasEmail = Boolean(env.resendApiKey);

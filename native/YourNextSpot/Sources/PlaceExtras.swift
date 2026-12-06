@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import CryptoKit
+import Vision
 
 // MARK: - Opening hours, cuisine and contact details from OpenStreetMap
 //
@@ -366,12 +367,20 @@ final class PlaceImages {
         let social = ["instagram.", "facebook.", "linktr.ee", "tiktok.", "wa.me", "x.com", "twitter.", "oddle.me", "ubereats.", "deliveroo.",
                       "talabat.", "grab.com", "zomato.", "swiggy.", "doordash.", "opentable.", "sevenrooms.", "resy.", "exploretock.",
                       "quandoo.", "thefork.", "chope.", "google.", "bit.ly", "square.site", "toasttab."]
-        // Big hero spots get a real Google photo first (paid per photo, capped per day on our server).
-        if size.width >= 600, let g = await Self.googlePhoto(p, width: Int(size.width)) {
+        // Free first: the venue's own website photo, when it's a real, big photo (not a logo).
+        let hero = size.width >= 600
+        if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
+           !hero || w.size.width * w.scale >= 900 { img = Self.fill(w, size); src = .website }
+        // Big hero spots then get a real Google photo (paid per photo, capped per day on our server). One download
+        // per place per phone, shared by every size, so the place page, Right now, poster and celebration cost 1, not 4.
+        if img == nil, hero, let g = await googleCover(p) {
             img = Self.fill(g.image, size); src = .google
             UserDefaults.standard.set(g.credit, forKey: "img-attr-" + key(p, size))
         }
-        if img == nil, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) { img = Self.fill(w, size); src = .website }
+        // A small website image is still better than nothing when Google had none.
+        if img == nil, hero, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) {
+            img = Self.fill(w, size); src = .website
+        }
         if img == nil, let w = await Self.commonsImage(p, width: Int(size.width)) { img = Self.fill(w, size); src = .wikimedia }
         if img == nil {
             let scene: MKLookAroundScene?
@@ -399,13 +408,44 @@ final class PlaceImages {
     /// Who took a Google photo, which Google asks us to show with it.
     func credit(_ p: Place, size: CGSize) -> String? { UserDefaults.standard.string(forKey: "img-attr-" + key(p, size)) }
 
-    private static func googlePhoto(_ p: Place, width: Int) async -> (image: UIImage, credit: String)? {
+    /// The Google cover for a place: downloaded once at full width and kept on the phone, then cropped for each size.
+    /// The server picks a big landscape shot from Google's list for free; if it still turns out to be a logo, a menu
+    /// or a screenshot, we ask once for the runner-up. A place with no Google photo isn't asked again for a week.
+    private func googleCover(_ p: Place) async -> (image: UIImage, credit: String)? {
         guard !AppConfig.demo || Launch.has("-google"), API.token != nil || Launch.has("-google") else { return nil }
+        let k = key(p, CGSize(width: 0, height: 0))
+        let file = Self.dir.appendingPathComponent("g-" + k + ".jpg")
+        let creditKey = "img-gcredit-" + k, noneKey = "img-gnone-" + k
+        if let img = UIImage(contentsOfFile: file.path) { return (img, UserDefaults.standard.string(forKey: creditKey) ?? "Google") }
+        if let t = UserDefaults.standard.object(forKey: noneKey) as? Date, t.timeIntervalSinceNow > -7 * 86_400 { return nil }
         struct R: Decodable { let url: URL; let attribution: String? }
-        guard let r: R = try? await API.call("GET", "/place-photo", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)", "w": "\(min(1600, width))"]),
-              let (data, resp) = try? await URLSession.shared.data(from: r.url), (resp as? HTTPURLResponse)?.statusCode == 200,
-              let img = UIImage(data: data) else { return nil }
-        return (img, r.attribution.map { "Google · \($0)" } ?? "Google")
+        for rank in 0...1 {
+            let r: R
+            do {
+                r = try await API.call("GET", "/place-photo", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)", "w": "1600", "rank": "\(rank)"])
+            } catch {
+                // 404: Google has nothing usable here. Anything else (cap reached, offline) is worth trying again later.
+                if case APIError.server(let m) = error, m.hasPrefix("No photo") { UserDefaults.standard.set(Date(), forKey: noneKey) }
+                return nil
+            }
+            guard let (data, resp) = try? await URLSession.shared.data(from: r.url), (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let img = UIImage(data: data) else { return nil }
+            guard await Self.goodCover(img) else { continue }
+            let credit = r.attribution.map { "Google · \($0)" } ?? "Google"
+            try? data.write(to: file)
+            UserDefaults.standard.set(credit, forKey: creditKey)
+            return (img, credit)
+        }
+        UserDefaults.standard.set(Date(), forKey: noneKey)
+        return nil
+    }
+
+    /// A photo worth putting on a banner: not a logo or flat graphic, and not what Apple's on-device aesthetics model
+    /// calls a "utility" image (menus, receipts, screenshots, signs). Nothing leaves the phone.
+    private nonisolated static func goodCover(_ img: UIImage) async -> Bool {
+        guard looksLikePhoto(img) else { return false }
+        guard let cg = img.cgImage, let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: cg) else { return true }
+        return !obs.isUtility && obs.overallScore > -0.3
     }
 
     /// The venue's own picture from its website: the preview image it declares (og:image / twitter:image), or failing

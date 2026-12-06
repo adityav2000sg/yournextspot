@@ -51,7 +51,7 @@ targets:
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits, and find spots you have been to from where your photos were taken. Everything stays on this phone."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save your Chili posters to Photos."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
-        INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along. Only their first name is saved with your visit."
+        INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along, and find friends already on Chili. Only first names are saved with visits; to find friends, email addresses are turned into one-way codes on this phone and never uploaded."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Snap a receipt and Chili fills in what you ordered and what it cost. The photo is read on this phone and not kept."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."

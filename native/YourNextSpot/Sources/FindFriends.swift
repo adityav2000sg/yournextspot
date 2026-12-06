@@ -1,0 +1,221 @@
+import SwiftUI
+import Contacts
+import CryptoKit
+import MessageUI
+
+// MARK: - Find friends from your contacts
+// The phone hashes every email address in your contacts (SHA-256, lowercased) and asks the server which
+// hashes belong to people on Chili. Names, numbers and addresses never leave the phone.
+
+struct ContactMatch: Decodable, Identifiable {
+    let id: String
+    let name: String
+    var avatarVersion: Int64?
+    let emailHash: String?
+    var status: String   // none | requested | incoming | friends
+    var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
+}
+
+struct PhoneContact: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let phone: String?
+    let emailHashes: [String]
+}
+
+@MainActor
+final class FindFriendsModel: ObservableObject {
+    enum State { case idle, asking, denied, loading, ready }
+    @Published var state: State = .idle
+    @Published var onChili: [(contact: String, match: ContactMatch)] = []
+    @Published var others: [PhoneContact] = []
+
+    static func hash(_ email: String) -> String {
+        SHA256.hash(data: Data(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func start() async {
+        let status = CNContactStore.authorizationStatus(for: .contacts)
+        if status == .denied || status == .restricted { state = .denied; return }
+        if status == .notDetermined {
+            state = .asking
+            let ok = (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
+            if !ok { state = .denied; return }
+        }
+        state = .loading
+        let contacts = await Task.detached(priority: .userInitiated) { () -> [PhoneContact] in
+            let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactEmailAddressesKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
+            var out: [PhoneContact] = []
+            try? CNContactStore().enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) { c, _ in
+                let name = [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+                guard !name.isEmpty else { return }
+                out.append(PhoneContact(id: c.identifier, name: name,
+                                        phone: c.phoneNumbers.first?.value.stringValue,
+                                        emailHashes: c.emailAddresses.map { FindFriendsModel.hash($0.value as String) }))
+            }
+            return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }.value
+
+        let hashes = Array(Set(contacts.flatMap(\.emailHashes)).prefix(3000))
+        struct Body: Encodable { let hashes: [String] }
+        struct R: Decodable { let people: [ContactMatch] }
+        let r: R? = hashes.isEmpty ? nil : try? await API.call("POST", "/friends/match", body: Body(hashes: hashes))
+        let people = r?.people ?? []
+        var matched = Set<String>()
+        onChili = people.compactMap { m in
+            guard let c = contacts.first(where: { $0.emailHashes.contains(m.emailHash ?? "") }) else { return (m.name, m) }
+            matched.insert(c.id)
+            return (c.name, m)
+        }
+        others = contacts.filter { !matched.contains($0.id) && $0.phone != nil }
+        state = .ready
+    }
+
+    func add(_ m: ContactMatch) async {
+        struct R: Decodable { let status: String }
+        guard let i = onChili.firstIndex(where: { $0.match.id == m.id }) else { return }
+        onChili[i].match.status = "requested"
+        if let r: R = try? await API.call("POST", "/friends/\(m.id)/request", body: [String: String]()) {
+            onChili[i].match.status = r.status
+            if r.status == "friends" { await Store.shared.pullFriends() }
+        }
+    }
+}
+
+struct FindFriendsView: View {
+    @EnvironmentObject var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var model = FindFriendsModel()
+    @State private var search = ""
+    @State private var texting: PhoneContact?
+
+    private var inviteText: String {
+        let code = session.user?.inviteCode.map { " My code is \($0)." } ?? ""
+        return "Come on Chili with me, it's where I keep every spot I eat and drink at.\(code) \(session.user?.inviteUrl ?? "")"
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch model.state {
+                case .idle, .asking, .loading:
+                    VStack(spacing: 14) {
+                        ProgressView()
+                        Text("Looking through your contacts…").font(Typo.secondary).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .denied:
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Chili can't see your contacts.").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                        Text("Turn on Contacts for Chili in Settings to find friends who are already here. Or send your invite link instead.")
+                            .font(Typo.body).foregroundStyle(.secondary)
+                        PrimaryButton(title: "Open Settings", icon: "gear") {
+                            if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                        }
+                        InviteShareLink { Text("Send your invite link").font(Typo.headline).foregroundStyle(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44) }
+                    }
+                    .padding(Theme.margin)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                case .ready:
+                    list
+                }
+            }
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationTitle("Find friends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task { if model.state == .idle { await model.start() } }
+            .sheet(item: $texting) { c in
+                MessageComposer(recipient: c.phone ?? "", body: inviteText).ignoresSafeArea()
+            }
+        }
+    }
+
+    private var list: some View {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let others = q.isEmpty ? model.others : model.others.filter { $0.name.localizedCaseInsensitiveContains(q) }
+        return List {
+            Section {
+                if model.onChili.isEmpty {
+                    Text("None of your contacts are on Chili yet. Be the first: invite a few below.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                }
+                ForEach(model.onChili, id: \.match.id) { item in
+                    HStack(spacing: 12) {
+                        Avatar(friend: item.match.friend, size: 40)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.contact).font(Typo.headline).foregroundStyle(Theme.ink)
+                            if item.contact != item.match.name { Text("\(item.match.name) on Chili").font(Typo.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer()
+                        statusButton(item.match)
+                    }
+                    .listRowBackground(Theme.card)
+                }
+            } header: {
+                Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").textCase(nil)
+            } footer: {
+                Text("Found by email address. People who signed in with Apple and hid their email won't show up, so send them your code instead.")
+            }
+
+            if !model.others.isEmpty {
+                Section {
+                    ForEach(others.prefix(300)) { c in
+                        HStack {
+                            Text(c.name).font(Typo.body).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Button("Invite") {
+                                if MFMessageComposeViewController.canSendText() { texting = c }
+                                else if let p = c.phone, let u = URL(string: "sms:\(p.filter { $0.isNumber || $0 == "+" })") { UIApplication.shared.open(u) }
+                            }
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Theme.primary.opacity(0.12), in: Capsule())
+                            .buttonStyle(.plain)
+                        }
+                        .listRowBackground(Theme.card)
+                    }
+                } header: { Text("Invite by text").textCase(nil) }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .searchable(text: $search, prompt: "Search contacts")
+    }
+
+    @ViewBuilder private func statusButton(_ m: ContactMatch) -> some View {
+        switch m.status {
+        case "friends":
+            Label("Friends", systemImage: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+        case "requested":
+            Text("Requested").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+        default:
+            Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                .padding(.horizontal, 16).padding(.vertical, 7).background(Theme.primary, in: Capsule())
+                .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The system Messages sheet, filled in.
+struct MessageComposer: UIViewControllerRepresentable {
+    let recipient: String
+    let body: String
+    @Environment(\.dismiss) private var dismiss
+
+    func makeCoordinator() -> Coordinator { Coordinator(dismiss: { dismiss() }) }
+    func makeUIViewController(context: Context) -> MFMessageComposeViewController {
+        let vc = MFMessageComposeViewController()
+        vc.recipients = [recipient]
+        vc.body = body
+        vc.messageComposeDelegate = context.coordinator
+        return vc
+    }
+    func updateUIViewController(_ vc: MFMessageComposeViewController, context: Context) {}
+
+    final class Coordinator: NSObject, MFMessageComposeViewControllerDelegate {
+        let dismiss: () -> Void
+        init(dismiss: @escaping () -> Void) { self.dismiss = dismiss }
+        func messageComposeViewController(_ c: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) { dismiss() }
+    }
+}

@@ -13,7 +13,8 @@ struct InviteShareLink<Label: View>: View {
     private var message: String {
         let n = store.spotCount
         let lead = n >= 3 ? "I've logged \(n) spots on Chili" : "I'm logging every spot I eat and drink at on Chili"
-        return "\(lead). Add me and we can swap the good ones: \(link)"
+        let code = session.user?.inviteCode.map { " (or add me with \($0))" } ?? ""
+        return "\(lead). Add me and we can swap the good ones: \(link)\(code)"
     }
 
     var body: some View {
@@ -88,7 +89,10 @@ struct InviteCard: View {
                     .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Scan or tap the link").font(.system(size: 15, weight: .semibold)).foregroundStyle(ink)
-                    if !code.isEmpty { Text("Friend code \(code)").font(.system(size: 14).monospaced()).foregroundStyle(ink.opacity(0.65)) }
+                    // Old random codes are hard to read off a picture; only show the name-and-number kind.
+                    if code.count <= 11, code.contains(where: \.isLetter), code.last?.isNumber == true, code.prefix(2).allSatisfy(\.isLetter) {
+                        Text("or add me with \(code)").font(.system(size: 14, weight: .semibold)).foregroundStyle(ink.opacity(0.7))
+                    }
                 }
                 Spacer()
             }

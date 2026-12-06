@@ -11,7 +11,8 @@ struct HomeHero: View {
         let spots = Set(store.cityVisits.map(\.place.id)).count
         let month = store.cityVisits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count
         let index = store.indexes[city.id]?.total ?? 0
-        let share = index > 0 ? Double(spots) / Double(index) * 100 : nil
+        let raw = index > 0 ? Double(spots) / Double(index) * 100 : nil
+        let share = raw.map { max($0, spots > 0 ? 0.01 : 0) }
         VStack(spacing: 0) {
             Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
                 ForEach(store.cityVisits) { v in
@@ -53,7 +54,7 @@ private struct HeroStat: View {
     var percent = false
     var body: some View {
         VStack(spacing: 2) {
-            Text(percent ? value.formatted(.number.precision(.fractionLength(value < 10 ? 1 : 0))) + "%" : Int(value).formatted())
+            Text(percent ? value.formatted(.number.precision(.fractionLength(value < 1 ? 2 : (value < 10 ? 1 : 0)))) + "%" : Int(value).formatted())
                 .font(Typo.display(26)).foregroundStyle(Theme.ink).contentTransition(.numericText())
             Text(label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
         }
@@ -90,9 +91,10 @@ struct TonightCard: View {
                 let place = pick.0, line = pick.1
                 NavigationLink(value: Route.place(place)) {
                     ZStack(alignment: .bottomLeading) {
-                        PlaceThumb(place: place, size: CGSize(width: 720, height: 420), corner: 0)
-                            .frame(height: 210).frame(maxWidth: .infinity).clipped()
-                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 720, height: 460), corner: 0))
+                        // A solid scrim from the middle down, so the name reads even over a logo or a busy photo.
+                        LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0), .init(color: .black.opacity(0.25), location: 0.4),
+                                               .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
                             Text(place.name).font(Typo.display(28)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
@@ -101,6 +103,9 @@ struct TonightCard: View {
                         }
                         .padding(18)
                     }
+                    .frame(height: 230)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
                     .overlay(alignment: .topLeading) {
                         HStack(spacing: 6) {
                             if let w = weather.now {
@@ -156,13 +161,13 @@ struct PosterCard: View {
     let visit: Visit
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            VisitPhoto(visit: visit, corner: 0).frame(width: 168, height: 220).clipped()
+            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0)).frame(width: 168, height: 220).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(visit.place.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
                 Text(visit.visitDate.formatted(.dateTime.day().month(.abbreviated))).font(Typo.caption).foregroundStyle(.white.opacity(0.85))
             }
-            .padding(12)
+            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 30)   // clear of Apple's Maps mark on street views
         }
         .frame(width: 168, height: 220)
         .overlay(alignment: .topLeading) {

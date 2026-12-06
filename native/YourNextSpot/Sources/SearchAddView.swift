@@ -61,6 +61,7 @@ struct SearchAddView: View {
                         results
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
                 .animation(.snappy, value: apple.loading)
@@ -164,7 +165,7 @@ struct SearchAddView: View {
         for i in items {
             if let here = apple.here, let loc = i.placemark.location, loc.distance(from: here) < 30_000 { near.append(i); continue }
             let c = Place(item: i).city
-            let key = c.isEmpty ? "Elsewhere" : c
+            let key = c.isEmpty ? (i.placemark.country ?? "") : c
             if byCity[key] == nil { cityOrder.append(key) }
             byCity[key, default: []].append(i)
         }
@@ -175,7 +176,7 @@ struct SearchAddView: View {
         }
         var out: [(String, [OutletGroup])] = []
         if !near.isEmpty { out.append(("Near you", groups(near))) }
-        for c in cityOrder { out.append(("In \(c)", groups(byCity[c]!))) }
+        for c in cityOrder { out.append((c.isEmpty ? "Elsewhere" : "In \(c)", groups(byCity[c]!))) }
         return out
     }
 
@@ -557,7 +558,7 @@ struct OutletGroupRow: View {
                     .frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                        Text("\(group.items.count) spots · \(group.cities)").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(["\(group.items.count) spots", group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primary)
                     }
                     Spacer(minLength: 0)
@@ -565,7 +566,6 @@ struct OutletGroupRow: View {
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                Divider().padding(.leading, 90)
             }
             .contentShape(Rectangle())
         }

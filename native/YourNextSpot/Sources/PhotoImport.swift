@@ -387,7 +387,8 @@ struct PhotoImportView: View {
                 ForEach(Rating.allCases) { r in
                     let on = f.rating == r
                     Button { importer.rate(f, r) } label: {
-                        Text(r.short).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(r.short).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 4)
                             .frame(maxWidth: .infinity, minHeight: 36)
                             .foregroundStyle(on ? .white : Theme.ink)
                             .background(on ? r.color : Theme.fill, in: Capsule())

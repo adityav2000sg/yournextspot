@@ -7,6 +7,7 @@ struct FriendsView: View {
     @State private var showSearch = false
     @State private var showProfile = false
     @State private var enteringCode = false
+    @State private var findingFriends = false
     @State private var code = ""
     @State private var reporting: FriendVisit?
     @State private var blocking: Friend?
@@ -50,11 +51,12 @@ struct FriendsView: View {
             .appDestinations()
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
-            .alert("Got an invite code?", isPresented: $enteringCode) {
-                TextField("ABC123", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            .sheet(isPresented: $findingFriends, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
+            .alert("Add a friend by code", isPresented: $enteringCode) {
+                TextField("MAYA42", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 Button("Add friend") { let c = code; code = ""; Task { store.banner = await store.acceptInvite(c) } }
                 Button("Cancel", role: .cancel) { code = "" }
-            } message: { Text("It's the last bit of their invite link.") }
+            } message: { Text("Their friend code is their name and a number, like MAYA42. It's on their profile in Chili.") }
             .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
                     Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
@@ -110,6 +112,7 @@ struct FriendsView: View {
                     }
                 }
                 InviteShareLink { FaceButton(icon: "plus", label: "Invite") }
+                Button { findingFriends = true } label: { FaceButton(icon: "person.crop.circle.badge.plus", label: "Contacts") }.buttonStyle(.plain)
                 Button { enteringCode = true } label: { FaceButton(icon: "number", label: "Add code") }.buttonStyle(.plain)
             }
             .padding(.horizontal, Theme.margin)

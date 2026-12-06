@@ -86,7 +86,7 @@ struct ProfileView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Your friend code").font(Typo.secondary).foregroundStyle(.secondary)
-                                Text(code).font(Typo.display(26)).monospaced()
+                                Text(code).font(Typo.display(26))
                             }
                             Spacer()
                             Button { UIPasteboard.general.string = code; copied = true } label: {
@@ -94,7 +94,7 @@ struct ProfileView: View {
                             }
                             .buttonStyle(.bordered).tint(Theme.ink)
                         }
-                    } footer: { Text("Friends add you on Chili with this code. It's different from a Showdown game code.") }
+                    } footer: { Text("Say it or text it: friends type it in Friends › Add code. It's different from a Showdown game code.") }
                 }
 
                 Section {

@@ -41,6 +41,10 @@ export const env = {
   // Smart picks: Gemini tagging calls a day, and Google rating checks a day (Text Search Enterprise; ~1,000 free a month).
   recsAiDailyCap: Number(process.env.RECS_AI_DAILY_CAP ?? 300),
   googleRatingsDailyCap: Number(process.env.GOOGLE_RATINGS_DAILY_CAP ?? 30),
+  // Phone numbers checked by text (Firebase Phone Auth on the Google Cloud project). Each check sends one SMS:
+  // the first 10 a day are free, then about US$0.01-0.09 each, so this daily allowance is the spending cap.
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? "chili-516914",
+  phoneVerifyDailyCap: Number(process.env.PHONE_VERIFY_DAILY_CAP ?? 15),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Public web page that opens invite links (and hosts privacy/support pages).

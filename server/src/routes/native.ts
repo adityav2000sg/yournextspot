@@ -95,6 +95,7 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     inviteCode: user.friendCode ?? user.inviteCode,
     inviteUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/invite/${user.friendCode ?? user.inviteCode}` : null,
     shareVisits: user.shareVisits,
+    phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
     memberSince: user.createdAt,
@@ -460,8 +461,8 @@ nativeRouter.post("/friends/match", requireAuth, async (req, res) => {
   if (hashes.length === 0) return res.json({ people: [] });
   const blocked = await blockedIds(userId);
   const found = await prisma.user.findMany({
-    where: { emailHash: { in: hashes }, id: { not: userId } },
-    select: { id: true, displayName: true, avatarAt: true, emailHash: true },
+    where: { OR: [{ emailHash: { in: hashes } }, { phoneHash: { in: hashes } }], id: { not: userId } },
+    select: { id: true, displayName: true, avatarAt: true, emailHash: true, phoneHash: true },
     take: 300,
   });
   const ids = found.map((u) => u.id).filter((id) => !blocked.has(id));
@@ -471,7 +472,9 @@ nativeRouter.post("/friends/match", requireAuth, async (req, res) => {
   const people = found.filter((u) => !blocked.has(u.id)).map((u) => {
     const l = links.find((x) => x.requesterId === u.id || x.addresseeId === u.id);
     const status = !l ? "none" : l.status === "accepted" ? "friends" : l.requesterId === userId ? "requested" : "incoming";
-    return { ...person(u), emailHash: u.emailHash, status };
+    // Which of the phone's hashes matched, so it can show the contact's own name.
+    const matched = u.phoneHash && hashes.includes(u.phoneHash) ? u.phoneHash : u.emailHash;
+    return { ...person(u), emailHash: matched, status };
   });
   res.json({ people });
 });

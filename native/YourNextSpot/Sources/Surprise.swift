@@ -195,7 +195,7 @@ struct SurpriseSheet: View {
                         option("Somewhere new", "A spot you haven't tried", "sparkles", on: !familiar) { familiar = false }
                         option("An old favourite", "One you said you'd go back to", "heart.fill", on: familiar) { familiar = true }
                     }
-                    if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primary) }
+                    if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
                 }
                 .padding(Theme.margin)
             }
@@ -242,7 +242,7 @@ struct SurpriseSheet: View {
                     Text(sub).font(Typo.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if on { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.primary) }
+                if on { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.primaryText) }
             }
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

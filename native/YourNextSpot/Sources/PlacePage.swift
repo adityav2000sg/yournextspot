@@ -495,7 +495,7 @@ struct ActionTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 18)).frame(height: 22).foregroundStyle(Theme.primary)
+                Image(systemName: icon).font(.system(size: 18)).frame(height: 22).foregroundStyle(Theme.primaryText)
                 Text(title).font(Typo.caption.weight(.medium)).foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, minHeight: 66)
@@ -514,7 +514,7 @@ struct InfoRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 17)).frame(width: 22).foregroundStyle(Theme.primary)
+                Image(systemName: icon).font(.system(size: 17)).frame(width: 22).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).font(Typo.caption).foregroundStyle(.secondary)
                     Text(value).font(Typo.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
@@ -571,7 +571,7 @@ struct CoverPicker: View {
                     Text("Pick the photo everyone sees at the top of \(place.name).")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                     if let error {
-                        Text(error).font(Typo.secondary).foregroundStyle(Theme.primary)
+                        Text(error).font(Typo.secondary).foregroundStyle(Theme.primaryText)
                     } else if let options {
                         ForEach(options.candidates) { c in
                             Button { Task { await choose(c) } } label: { tile(c, current: c.rank == options.current) }

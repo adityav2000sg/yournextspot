@@ -197,7 +197,7 @@ struct UpNextCard: View {
                     Image(systemName: "bookmark.fill").font(.system(size: 13, weight: .semibold))
                     Text("Top of your hit list").font(Typo.caption)
                 }
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.primaryText)
                 Text(place.name).font(Typo.title)
                 Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
             }

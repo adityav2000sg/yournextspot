@@ -7,7 +7,12 @@ enum Theme {
     // Colour roles
     // Brand: Chilli
     static let primary = dynamic(light: 0x8E0F1E, dark: 0xA3172B)      // burgundy chilli: buttons, links, the brand
-    static let green = dynamic(light: 0x2F7D32, dark: 0x449A4C)        // chilli stem green, the partner colour
+    /// Chilli red for text, icons and links. The burgundy fill is too dark to read on charred black
+    /// (about 2.5:1), so dark mode lifts text to a brighter red that clears 4.5:1 on the ground and on cards.
+    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xF2606B)
+    /// Red text on a surface that stays white in both modes.
+    static let primaryOnWhite = Color(uiColor: UIColor(hex: 0x8E0F1E))
+    static let green = dynamic(light: 0x2F7D32, dark: 0x35803D)        // chilli stem green, the partner colour
     /// The deep green for big panels, the same in light and dark (the bright dark-mode green is for small marks only).
     static let deepGreen = Color(uiColor: UIColor(hex: 0x2F7D32))
     /// Avatar colours: the brand's reds, greens and browns, never a random hue.
@@ -15,12 +20,15 @@ enum Theme {
     static func avatar(_ seed: Double) -> Color { Color(uiColor: UIColor(hex: avatars[min(avatars.count - 1, Int(seed * Double(avatars.count)))])) }
     static let peach = dynamic(light: 0xF6D5D1, dark: 0x3A1A1C)        // soft blush for quiet fills
     static let ink = dynamic(light: 0x1E1A16, dark: 0xF6EEE6)
-    static let restaurant = dynamic(light: 0xC21E2B, dark: 0xE0353D)   // chilli, the brand's home turf
+    static let restaurant = dynamic(light: 0xC21E2B, dark: 0xD42F38)   // chilli, the brand's home turf
     static let coffee = dynamic(light: 0x7A4A2E, dark: 0x7E4B31)       // dark roast
-    static let bar = dynamic(light: 0x2F7D32, dark: 0x449A4C)          // lime and jalapeño green
+    static let bar = dynamic(light: 0x2F7D32, dark: 0x35803D)          // lime and jalapeño green
     static let onPrimary = Color.white
     /// Dark text for surfaces that stay light in both modes (white pills, white buttons). Theme.ink turns white in dark mode.
     static let inkOnLight = Color(uiColor: UIColor(hex: 0x1E1A16))
+    static var onWhite: Color { inkOnLight }
+    // Contrast rule: every fill that carries white text (primary, restaurant, coffee, bar, green, the rating
+    // colours) holds 4.5:1 or better in both modes; red text on the ground or a card uses primaryText.
 
     static let ground = dynamic(light: 0xFFF5EA, dark: 0x0F0C0B)     // cream / charred black
     static let card = dynamic(light: 0xFFFFFF, dark: 0x1D1716)
@@ -78,7 +86,7 @@ struct SectionHeader: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(Typo.display(22))
             Spacer()
-            if let action { Text(action).font(Typo.secondary).foregroundStyle(Theme.primary) }
+            if let action { Text(action).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
         }
     }
 }
@@ -91,7 +99,7 @@ struct RoundIconButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.primaryText)
                 .frame(width: 40, height: 40)
                 .background(Theme.card, in: Circle())
                 .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
@@ -125,7 +133,7 @@ struct SecondaryButton: View {
             Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
                 .font(Typo.headline)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.primaryText)
                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.pressable)
@@ -134,7 +142,7 @@ struct SecondaryButton: View {
 
 struct TagChip: View {
     let text: String
-    var color: Color = Theme.primary
+    var color: Color = Theme.primaryText
     var selected = false
     var body: some View {
         Text(text)

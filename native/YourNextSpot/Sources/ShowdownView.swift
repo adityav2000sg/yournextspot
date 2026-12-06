@@ -54,7 +54,7 @@ struct SDStartScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primary)
+                    Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text("Can't decide where to eat?").font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
                     Text("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.")
                         .font(Typo.body).foregroundStyle(.secondary)
@@ -157,7 +157,7 @@ struct SDStep: View {
     let n: Int, title: String, text: String
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Text("\(n)").font(Typo.display(18)).foregroundStyle(Theme.primary)
+            Text("\(n)").font(Typo.display(18)).foregroundStyle(Theme.primaryText)
                 .frame(width: 34, height: 34).background(Theme.primary.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline)
@@ -249,7 +249,7 @@ struct SDLobbyScreen: View {
     private func codeCard(_ room: SDRoom) -> some View {
         VStack(spacing: 16) {
             VStack(spacing: 4) {
-                Text("Game code").font(Typo.headline).foregroundStyle(Theme.primary)
+                Text("Game code").font(Typo.headline).foregroundStyle(Theme.primaryText)
                 Text("Friends type this to join this game. It's not your friend code.").font(Typo.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
@@ -274,14 +274,14 @@ struct SDLobbyScreen: View {
                     ShareLink(item: url, message: Text("Where are we eating? Join my Chili Showdown, code \(room.code)")) {
                         Label("Send link", systemImage: "paperplane.fill").font(Typo.headline)
                             .frame(maxWidth: .infinity, minHeight: 48)
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.primaryText)
                             .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     if faceTime.isEligibleForGroupSession {
                         Button { Task { await sd.shareOnFaceTime() } } label: {
                             Label("SharePlay", systemImage: "shareplay").font(Typo.headline)
                                 .frame(maxWidth: .infinity, minHeight: 48)
-                                .foregroundStyle(Theme.primary)
+                                .foregroundStyle(Theme.primaryText)
                                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.pressable)
@@ -315,7 +315,7 @@ struct SDLobbyScreen: View {
                     VStack(spacing: 6) {
                         Circle().strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                             .frame(width: 56, height: 56)
-                            .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primary))
+                            .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText))
                         Text("Waiting").font(Typo.caption).foregroundStyle(.secondary)
                     }
                     .frame(width: 68)
@@ -697,7 +697,7 @@ struct SDLeaderboard: View {
             ForEach(Array(room.finalists.enumerated()), id: \.element) { i, id in
                 if let c = room.card(id) {
                     HStack(spacing: 14) {
-                        Text("\(i + 1)").font(Typo.display(22)).foregroundStyle(Theme.primary).frame(width: 26)
+                        Text("\(i + 1)").font(Typo.display(22)).foregroundStyle(Theme.primaryText).frame(width: 26)
                         PlaceThumb(place: c.place, size: CGSize(width: 56, height: 56), corner: 14).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.name).font(Typo.headline).lineLimit(1)
@@ -951,7 +951,7 @@ struct ShowdownEntryCard: View {
                     Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primary)
+                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
             }
             .padding(14)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

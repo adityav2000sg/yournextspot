@@ -483,6 +483,7 @@ struct CrewBlock: View {
                     else {
                         Text("A").font(.system(size: 22, weight: .semibold)).foregroundStyle(accent)
                             .frame(width: 56, height: 56).background(.white, in: Circle())
+                            .environment(\.colorScheme, .light) // the accent's light shade reads on white
                     }
                 }
                 .overlay(Circle().strokeBorder(.white, lineWidth: 2))
@@ -514,6 +515,7 @@ struct EmptyPassport: View {
                     Text("Log your first \(noun)").font(Typo.headline).foregroundStyle(accent)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .environment(\.colorScheme, .light) // the accent's light shade reads on white
                 }
                 .buttonStyle(.pressable)
                 .padding(.top, 6)
@@ -666,7 +668,7 @@ struct AllDishesView: View {
                             Text(d.places > 1 ? "At \(d.places) spots" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primary)
+                        Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primaryText)
                     }
                 }
             }

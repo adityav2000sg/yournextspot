@@ -141,7 +141,7 @@ struct SearchAddView: View {
             }
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
-                Image(systemName: "location.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primary)
+                Image(systemName: "location.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
                     .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
             }
             .accessibilityLabel("Near me")
@@ -349,7 +349,7 @@ struct SearchAddView: View {
             Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
                 HStack(spacing: 14) {
                     Image(systemName: surprising ? "hourglass" : "dice.fill").font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Theme.primaryText)
                         .frame(width: 46, height: 46).background(.white, in: Circle())
                         .symbolEffect(.bounce, value: surprising)
                     VStack(alignment: .leading, spacing: 2) {
@@ -511,7 +511,7 @@ struct ResultRow: View {
 struct BadgePill: View {
     let text: String
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primary)
+        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primaryText)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(Theme.primary.opacity(0.12), in: Capsule())
     }
@@ -613,7 +613,7 @@ struct OutletGroupRow: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
                         Text(["\(group.items.count) spots", group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primary)
+                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
@@ -686,7 +686,7 @@ struct WayTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon).font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(hero ? Theme.primary : .white)
+                .foregroundStyle(hero ? Theme.primaryOnWhite : .white)
                 .frame(width: 34, height: 34)
                 .background(hero ? Color.white : Theme.primary, in: Circle())
             VStack(alignment: .leading, spacing: 1) {

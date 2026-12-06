@@ -361,12 +361,12 @@ struct RankCompare: View {
         VStack(alignment: .leading, spacing: 12) {
             if let rank {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primary)
+                    Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
                     Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
                 if !rivals.isEmpty {
                     Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = rivals.count } }
-                        .font(Typo.secondary).foregroundStyle(Theme.primary)
+                        .font(Typo.secondary).foregroundStyle(Theme.primaryText)
                 }
             } else if rivals.isEmpty {
                 Text("Your first \(place.experience.single.lowercased()). Straight in at #1.").font(Typo.display(22))

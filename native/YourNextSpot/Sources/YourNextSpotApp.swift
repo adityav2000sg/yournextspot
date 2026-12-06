@@ -14,7 +14,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
-                .tint(Theme.primary)
+                .tint(Theme.primaryText)
                 .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
         }
     }
@@ -79,7 +79,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()
                 .environmentObject(store).environmentObject(session).environmentObject(showdown)
-                .tint(Theme.primary)
+                .tint(Theme.primaryText)
         }
         .task { await showdown.listenForSharePlay() }
         .sheet(item: $trips.logPlace) { p in LogVisitView(place: p).environmentObject(store).environmentObject(session) }
@@ -145,7 +145,7 @@ struct Toast: View {
     let text: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Theme.primary)
+            Image(systemName: icon).foregroundStyle(Theme.primaryText)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -187,7 +187,7 @@ struct TopBar: View {
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
-                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primary)
+                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
                         Text(located ?? title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }

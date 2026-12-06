@@ -329,7 +329,7 @@ struct SurpriseBanner: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: "dice.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primary)
+                Image(systemName: "dice.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primaryOnWhite)
                     .frame(width: 46, height: 46).background(.white, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Surprise me").font(Typo.display(22)).foregroundStyle(.white)

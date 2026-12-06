@@ -162,7 +162,7 @@ struct BlockedView: View {
                     Avatar(friend: f, size: 32)
                     Text(f.name)
                     Spacer()
-                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primary)
+                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
                 }
             }
         }

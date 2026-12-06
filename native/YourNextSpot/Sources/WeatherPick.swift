@@ -106,7 +106,7 @@ struct WeatherPickCard: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(line).font(Typo.secondary).foregroundStyle(.secondary)
                                 Text(place.name).font(Typo.title).foregroundStyle(Theme.ink).lineLimit(1)
-                                Text(store.visited(place) ? "One of your favourites" : "From your hit list").font(Typo.caption).foregroundStyle(Theme.primary)
+                                Text(store.visited(place) ? "One of your favourites" : "From your hit list").font(Typo.caption).foregroundStyle(Theme.primaryText)
                             }
                             Spacer(minLength: 0)
                         }

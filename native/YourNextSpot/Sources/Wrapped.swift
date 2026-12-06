@@ -388,7 +388,7 @@ struct WrappedEntryCard: View {
                     Text("Your year in food and drink is ready").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.primary)
+                Image(systemName: "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.primaryOnWhite)
                     .frame(width: 46, height: 46).background(.white, in: Circle())
                     .scaleEffect(shimmer ? 1.06 : 1)
             }

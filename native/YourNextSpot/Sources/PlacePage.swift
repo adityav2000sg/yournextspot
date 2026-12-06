@@ -179,16 +179,25 @@ struct PlacePage: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if scene != nil {
-                    Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
-                        Label(showStreet ? "Back" : "See the street", systemImage: showStreet ? "photo" : "binoculars.fill")
+                // Your photos and the street view share one row, on one line.
+                HStack(spacing: 8) {
+                    if !showStreet, history.contains(where: { $0.photos > 0 }) {
+                        Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
                             .font(Typo.caption.weight(.semibold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.regularMaterial, in: Capsule())
                     }
-                    .buttonStyle(.pressable)
-                    .padding(12)
+                    if scene != nil {
+                        Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
+                            Label(showStreet ? "Back" : "See the street", systemImage: showStreet ? "photo" : "binoculars.fill")
+                                .font(Typo.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.pressable)
+                    }
                 }
+                .padding(12)
             }
             .overlay(alignment: .bottomTrailing) {
                 if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), PlaceImages.isReal(src) {
@@ -196,15 +205,6 @@ struct PlacePage: View {
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                         .padding(12)
                 }
-            }
-            if history.contains(where: { $0.photos > 0 }) {
-                Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
-                    .font(Typo.caption.weight(.semibold))
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.top, 34)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -242,9 +242,11 @@ struct PlacePage: View {
         if !u.isEmpty {
             HStack(spacing: 0) {
                 if let o = u.topOrder {
+                    // A dish you keep coming back for is "your usual"; otherwise, what you had last time, all of it.
+                    let had = u.orderCount > 1 ? o : (OrderText.summary(history.first { $0.order != nil }?.order) ?? o)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(u.orderCount > 1 ? "Your usual" : "You had").font(Typo.caption).foregroundStyle(.secondary)
-                        Text(o).font(Typo.headline).lineLimit(2)
+                        Text(had).font(Typo.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -273,43 +275,10 @@ struct PlacePage: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "Your visits")
             ForEach(history) { v in
-                CardBox {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("\(v.date) · \(v.moment)").font(Typo.secondary).foregroundStyle(.secondary)
-                            Spacer()
-                            ScoreBadge(rating: v.rating)
-                            Menu {
-                                Button("Edit", systemImage: "pencil") { editingVisit = v }
-                                Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
-                                Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
-                            } label: {
-                                Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
-                                    .frame(width: 32, height: 32).contentShape(Rectangle())
-                            }
-                            .accessibilityLabel("Visit options")
-                        }
-                        ForEach(v.answers.sorted(by: { $0.key > $1.key }), id: \.key) { q, a in
-                            (Text(Experience.answerLabel(q) + ": ").foregroundStyle(.secondary) + Text(a)).font(Typo.secondary)
-                        }
-                        if !v.note.isEmpty { Text(v.note).font(Typo.body) }
-                        if !v.photoFiles.isEmpty {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(v.photoFiles, id: \.self) { f in
-                                        if let img = Photos.load(f) {
-                                            Image(uiImage: img).resizable().scaledToFill().frame(width: 88, height: 88)
-                                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                                .onTapGesture { viewing = img }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if !v.with.isEmpty {
-                            Label("With \(v.with.joined(separator: ", "))", systemImage: "person.2.fill").font(Typo.caption).foregroundStyle(.secondary)
-                        }
-                    }
+                VisitPoster(visit: v, onPhoto: { viewing = $0 }) {
+                    Button("Edit", systemImage: "pencil") { editingVisit = v }
+                    Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
+                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .onTapGesture { editingVisit = v }
@@ -674,5 +643,118 @@ private extension View {
         self.font(Typo.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(fill, in: Capsule())
+    }
+}
+
+
+/// One of your visits as a little poster: the photo across the top (swipe through them), your verdict on it,
+/// then everything you had, what it cost, who came and what you said.
+struct VisitPoster<Actions: View>: View {
+    let visit: Visit
+    var onPhoto: (UIImage) -> Void = { _ in }
+    @ViewBuilder var actions: Actions
+    @State private var page = 0
+
+    private var dishes: [String] { OrderText.items(visit.order) }
+    private var cost: String? { visit.answer("cost") }
+    /// The experience's other questions (not the order or the bill), as label and answer.
+    private var others: [(String, String)] {
+        visit.answers.filter { !["order", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"].contains($0.key) }
+            .filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+            .sorted { $0.key < $1.key }
+            .map { (Experience.answerLabel($0.key), $0.value) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            VStack(alignment: .leading, spacing: 14) {
+                if !dishes.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        FlowLayout(spacing: 6) {
+                            ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
+                                Text(d).font(.system(size: 15, weight: .medium))
+                                    .padding(.horizontal, 11).padding(.vertical, 7)
+                                    .background(visit.rating.color.opacity(0.12), in: Capsule())
+                            }
+                        }
+                    }
+                }
+                if cost != nil || !visit.with.isEmpty {
+                    HStack(spacing: 16) {
+                        if let cost { Label(cost, systemImage: "creditcard.fill") }
+                        if !visit.with.isEmpty { Label("With \(visit.with.joined(separator: ", "))", systemImage: "person.2.fill").lineLimit(2) }
+                    }
+                    .font(Typo.secondary).foregroundStyle(.secondary)
+                }
+                ForEach(others, id: \.0) { q, a in
+                    (Text(q + ": ").foregroundStyle(.secondary) + Text(a)).font(Typo.secondary)
+                }
+                if !visit.note.isEmpty {
+                    Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()
+                }
+                if !visit.vibes.isEmpty {
+                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.color)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+
+    private var header: some View {
+        ZStack(alignment: .bottomLeading) {
+            if visit.photoFiles.count > 1 {
+                TabView(selection: $page) {
+                    ForEach(Array(visit.photoFiles.enumerated()), id: \.offset) { i, f in
+                        photo(f).tag(i)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .automatic))
+            } else if let f = visit.photoFiles.first {
+                photo(f)
+            } else {
+                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
+            }
+            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                .allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Circle().fill(visit.rating.color).frame(width: 9, height: 9)
+                    Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(.white, in: Capsule())
+                .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
+                Text("\(visit.date) · \(visit.moment)").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+            }
+            .padding(14)
+            .padding(.bottom, visit.photoFiles.count > 1 ? 14 : 0)
+            .allowsHitTesting(false)
+        }
+        .frame(height: 210)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .overlay(alignment: .topTrailing) {
+            Menu { actions } label: {
+                Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle())
+            }
+            .padding(10)
+            .accessibilityLabel("Visit options")
+        }
+    }
+
+    @ViewBuilder private func photo(_ f: String) -> some View {
+        if let img = Photos.load(f) {
+            Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).clipped()
+                .contentShape(Rectangle())
+                .onTapGesture { onPhoto(img) }
+        } else {
+            PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
+        }
     }
 }

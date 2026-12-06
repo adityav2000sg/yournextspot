@@ -321,6 +321,15 @@ final class Store: ObservableObject {
         return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth)
     }
 
+    /// Makes one of a visit's photos its cover (the first), the one on its card and its poster.
+    func setCover(_ file: String, of visitID: String) {
+        guard let i = visits.firstIndex(where: { $0.id == visitID }),
+              let j = visits[i].photoFiles.firstIndex(of: file), j > 0 else { return }
+        visits[i].photoFiles.remove(at: j)
+        visits[i].photoFiles.insert(file, at: 0)
+        save()
+    }
+
     func deleteVisit(_ v: Visit) {
         visits.removeAll { $0.id == v.id }
         Photos.delete(v.photoFiles)

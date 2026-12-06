@@ -370,7 +370,7 @@ struct MomentView: View {
             VStack(spacing: 10) {
                 Button { sharing = true } label: {
                     HStack(spacing: 12) {
-                        ShareCardView(content: ShareCardContent.make(place: place, visit: visit, store: store), link: ShareLinks.download(session))
+                        ShareCardView(content: posterContent, link: ShareLinks.download(session))
                             .scaleEffect(36.0 / 360.0)
                             .frame(width: 36, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -422,7 +422,7 @@ struct MomentView: View {
             .ignoresSafeArea()
             .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
         }
-        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: ShareCardContent.make(place: place, visit: visit, store: store)) }
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
         .task { await play() }
         .sensoryFeedback(.impact(weight: .heavy), trigger: stage) { _, s in s == 1 }
         .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
@@ -457,6 +457,13 @@ struct MomentView: View {
                         .opacity(stage >= 2 ? 1 : 0)
                 }
             }
+    }
+
+    /// The poster says exactly what the scoreboard says.
+    private var posterContent: ShareCardContent {
+        var c = ShareCardContent.make(place: place, visit: visit, store: store)
+        if let t = tiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
+        return c
     }
 
     private struct Tile { let value: String; let label: String; let icon: String }

@@ -85,7 +85,7 @@ struct ShareCardView: View {
                         content.place.experience.glyph(color: ink.opacity(0.85)).frame(width: 84, height: 84)
                     }
                 }
-                LinearGradient(colors: [.black.opacity(0.35), .clear, .clear], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
             }
             .frame(height: 360)
             .frame(maxWidth: .infinity)
@@ -240,16 +240,7 @@ struct ShareComposer: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
-                    ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session))
-                        .scaleEffect(0.82)
-                        .frame(width: 360 * 0.82, height: 640 * 0.82)
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .shadow(color: .black.opacity(0.15), radius: 22, y: 12)
-                        .scaleEffect(appear ? 1 : 0.9)
-                        .opacity(appear ? 1 : 0)
-                        .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
-
+                VStack(spacing: 14) {
                     // Colour and what's on it, as one quiet row of controls.
                     HStack(spacing: 8) {
                         ForEach(swatches) { p in
@@ -275,11 +266,21 @@ struct ShareComposer: View {
                         }
                     }
                     .buttonStyle(.pressable)
+                    ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session))
+                        .scaleEffect(0.8)
+                        .frame(width: 360 * 0.8, height: 640 * 0.8)
+                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .shadow(color: .black.opacity(0.15), radius: 22, y: 12)
+                        .scaleEffect(appear ? 1 : 0.9)
+                        .opacity(appear ? 1 : 0)
+                        .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
+
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 12)
             }
-            .background(Theme.ground)
+            .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Show it off")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }

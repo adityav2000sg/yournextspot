@@ -78,6 +78,7 @@ model User {
   saves                  SavedSpot[]
   lockers                Locker[]
   visitEntries           VisitEntry[]
+  cloudPhotos            CloudPhoto[]
   photos                 SpotPhoto[]
   contentReports         ContentReport[]
   blocksMade             BlockedUser[]   @relation("Blocker")
@@ -315,4 +316,21 @@ model CityIndex {
   bar        Int
   source     String   @default("openstreetmap")
   updatedAt  DateTime @updatedAt
+}
+
+/// A visit photo stored in Cloudflare R2, tied to the account (not the device).
+/// Keyed by the app's visit clientKey so it survives offline logging and edits.
+model CloudPhoto {
+  id             String   @id @default(cuid())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  visitClientKey String
+  objectKey      String   @unique
+  contentType    String
+  bytes          Int
+  position       Int      @default(0)
+  uploaded       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([userId, visitClientKey])
 }

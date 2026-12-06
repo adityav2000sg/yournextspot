@@ -15,6 +15,7 @@ import { lockersRouter } from "./routes/lockers.js";
 import { photosRouter } from "./routes/photos.js";
 import { reportsRouter } from "./routes/reports.js";
 import { nativeRouter } from "./routes/native.js";
+import { cloudPhotosRouter } from "./routes/cloudPhotos.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
 
@@ -61,6 +62,7 @@ api.get("/places", async (req, res) => {
 });
 api.use("/native/showdown", showdownRouter);
 api.use("/native", nativeRouter);
+api.use("/native", cloudPhotosRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);

@@ -20,20 +20,22 @@ function page(title: string, body: string) {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 5 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 6 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
-<p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), your lists, your friends and the people you've blocked, and any reports you send.</p>
+<p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
+<h2>Your photos</h2>
+<p>Photos you add to a visit are backed up to your account so they follow you to a new phone. They're stored privately with Cloudflare R2 and only you can see them. Friends don't see your visit photos unless you choose to share them.</p>
 <h2>What never leaves your phone</h2>
-<p>Your photos. Photos you add to a visit are stored only on your device. We never upload them. Your precise location is used on your device to find places near you and is not stored by us. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
+<p>Your precise location is used on your device to find places near you and is not stored by us. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
 <h2>Who can see your visits</h2>
 <p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
 <h2>Services we use</h2>
-<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway.</p>
+<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
 <h2>What we don't do</h2>
 <p>We don't sell your data, show ads, or track you across other apps or websites.</p>
 <h2>Deleting your data</h2>
-<p>Delete your account from Profile in the app. Everything we store about you is removed straight away. Photos on your phone are removed when you delete the app.</p>
+<p>Delete your account from Profile in the app. Everything we store about you, photos included, is removed straight away.</p>
 <h2>Contact</h2><p><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`));
 });
 
@@ -42,7 +44,7 @@ pagesRouter.get("/support", (_req, res) => {
 <h1>Support</h1>
 <p>Stuck, found a bug, or want to report someone? Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we'll reply within two working days.</p>
 <h2>Common questions</h2>
-<p><b>Where are my photos?</b> On your phone only. They aren't backed up by us, so they're gone if you delete the app.</p>
+<p><b>Where are my photos?</b> On your phone and backed up to your account, so they come back when you sign in on a new phone. Only you can see them.</p>
 <p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>
 <p><b>How do I report or block someone?</b> Press and hold their post in the Friends feed, then choose Report or Block. Manage blocked people in Profile.</p>
 <p><b>How do I delete my account?</b> Profile, then Delete account. It's immediate and permanent.</p>

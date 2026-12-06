@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 import ActivityKit
 
 @main
@@ -157,6 +158,19 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
+    @State private var located: String?
+
+    /// Name the city you're standing in, and switch Home to it if you've logged spots there.
+    private func locate() async {
+        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
+        guard let city = marks?.first?.locality else { return }
+        located = city
+        if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
+            withAnimation(.snappy) { store.cityID = match.id }
+        }
+    }
+
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
@@ -164,24 +178,12 @@ struct TopBar: View {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
                 }
                 if cityMenu {
-                    Menu {
-                        ForEach(store.cities.filter { !$0.id.isEmpty }) { c in
-                            Button { withAnimation(.snappy) { store.cityID = c.id } } label: {
-                                if c.id == store.cityID {
-                                    Label("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces), systemImage: "checkmark")
-                                } else {
-                                    Text("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces))
-                                }
-                            }
-                        }
-                        Divider()
-                        Button { showSearch = true } label: { Label("Somewhere new? Just search it", systemImage: "airplane") }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(title).font(Typo.largeTitle).foregroundStyle(.primary)
-                            Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.primary)
-                        }
+                    // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
+                    HStack(spacing: 8) {
+                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primary)
+                        Text(located ?? title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
+                    .task { await locate() }
                 } else {
                     Text(title).font(Typo.largeTitle)
                 }

@@ -29,10 +29,21 @@ enum Surprise {
         return junk.contains { n.contains($0) }
     }
 
-    static func pick(near here: CLLocation, store: Store, filter: Experience?) async -> Pick? {
+    static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false) async -> Pick? {
+        // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
+        if favourite {
+            let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && (filter == nil || $0.place.experience == filter) }
+                .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) < radius }
+            var latest: [String: Visit] = [:]
+            for v in mine where (latest[v.place.id]?.visitDate ?? .distantPast) < v.visitDate { latest[v.place.id] = v }
+            let pool = latest.values.sorted { $0.visitDate < $1.visitDate }.prefix(4)
+            guard let v = pool.randomElement() else { return nil }
+            let weeks = max(1, Int(Date.now.timeIntervalSince(v.visitDate) / 604_800))
+            return Pick(place: v.place, reason: weeks > 3 ? "You loved it, and it's been \(weeks) weeks" : "One of your favourites, close by")
+        }
         // Hit list first: you already said you want to go.
         let saved = store.wantToGo.filter { !store.visited($0) && (filter == nil || $0.experience == filter) }
-            .filter { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: here) < 2500 }
+            .filter { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: here) < min(radius, 2500) }
         if let p = saved.randomElement() { return Pick(place: p, reason: "It's on your hit list, and it's close") }
 
         // Candidates: a wider net than "next door", one request per kind so restaurants don't crowd out bars.
@@ -40,7 +51,7 @@ enum Surprise {
         await withTaskGroup(of: [MKMapItem].self) { g in
             for cats in [[MKPointOfInterestCategory.restaurant], [.cafe, .bakery], [.nightlife, .brewery, .winery]] {
                 g.addTask {
-                    let r = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: 1500)
+                    let r = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: min(radius, 8000))
                     r.pointOfInterestFilter = MKPointOfInterestFilter(including: cats)
                     return (try? await MKLocalSearch(request: r).start().mapItems) ?? []
                 }
@@ -64,7 +75,7 @@ enum Surprise {
             if item.url != nil { score += 2 }            // a real venue usually has its own site
             if item.phoneNumber != nil { score += 0.5 }
             if chain { score -= 4 }
-            score += d < 150 ? -1 : (d < 1200 ? 1 : 0)   // not the place downstairs, not across town
+            score += d < 150 ? -1 : (d < radius * 0.8 ? 1 : 0)   // not the place downstairs, not at the very edge
             if let w = taste.experience[place.experience], w > 0 { score += w; reason = "You rate \(place.experience.name.lowercased()) spots highly" }
             if let w = taste.cuisine[place.cuisine.lowercased()], w > 0 { score += w * 1.5; reason = "You keep rating \(place.cuisine.lowercased()) well" }
             if friendIDs.contains(place.id) { score += 3; reason = "A friend would go back" }
@@ -105,5 +116,107 @@ enum Surprise {
             experience = experience.mapValues { min(2, $0) }
             cuisine = cuisine.mapValues { min(2, $0) }
         }
+    }
+}
+
+import SwiftUI
+
+/// Home's Surprise me (unlocks at 10 spots): say how far you'll go, what you're after and new or familiar, then reveal.
+struct SurpriseSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    var onPick: (Place) -> Void
+
+    enum Reach: Double, CaseIterable { case walk = 1200, ride = 4000, trip = 10000
+        var title: String { switch self { case .walk: "A short walk"; case .ride: "A quick ride"; case .trip: "Worth the trip" } }
+        var sub: String { switch self { case .walk: "About 15 minutes on foot"; case .ride: "Up to 4 km"; case .trip: "Up to 10 km" } }
+        var icon: String { switch self { case .walk: "figure.walk"; case .ride: "car.fill"; case .trip: "map.fill" } }
+    }
+    @State private var reach: Reach = .walk
+    @State private var kind: Experience? = nil
+    @State private var familiar = false
+    @State private var working = false
+    @State private var note: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("Three quick taps and we'll pick for you.").font(Typo.secondary).foregroundStyle(.secondary)
+                    group("How far will you go?") {
+                        ForEach(Reach.allCases, id: \.self) { r in
+                            option(r.title, r.sub, r.icon, on: reach == r) { reach = r }
+                        }
+                    }
+                    group("What are you after?") {
+                        HStack(spacing: 8) {
+                            chip("Anything", on: kind == nil) { kind = nil }
+                            ForEach(Experience.allCases, id: \.self) { e in chip(e.name, on: kind == e) { kind = e } }
+                        }
+                    }
+                    group("New or familiar?") {
+                        option("Somewhere new", "A spot you haven't tried", "sparkles", on: !familiar) { familiar = false }
+                        option("An old favourite", "One you said you'd go back to", "heart.fill", on: familiar) { familiar = true }
+                    }
+                    if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primary) }
+                }
+                .padding(Theme.margin)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Surprise me")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
+                    .disabled(working)
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+            }
+        }
+    }
+
+    private func go() {
+        working = true; note = nil
+        Task {
+            defer { working = false }
+            guard let c = await Here.shared.coordinate() else { note = "Turn on location so we know where you're starting from."; return }
+            let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+            if let pick = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar) {
+                dismiss()
+                onPick(pick.place)
+            } else {
+                note = familiar ? "None of your favourites are that close. Try a longer reach." : "Nothing new worth it in that range. Try a longer reach."
+            }
+        }
+    }
+
+    private func group<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) { Text(title).font(Typo.headline); c() }
+    }
+    private func option(_ t: String, _ sub: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { tap() } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(on ? Theme.onPrimary : Theme.primary)
+                    .frame(width: 38, height: 38).background(on ? Theme.primary : Theme.primary.opacity(0.12), in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(t).font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if on { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.primary) }
+            }
+            .padding(12)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Theme.primary : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.pressable)
+    }
+    private func chip(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { tap() } } label: {
+            Text(t).font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(on ? Theme.primary : Theme.card, in: Capsule())
+        }
+        .buttonStyle(.pressable)
     }
 }

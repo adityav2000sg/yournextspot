@@ -281,11 +281,15 @@ struct BestOfCard: View {
 /// The extras, as two equal tiles at the bottom instead of a stack of banners at the top.
 struct HomeTools: View {
     @EnvironmentObject var sd: Showdown
-    var onPhotos: () -> Void
+    @EnvironmentObject var store: Store
+    var onSurprise: () -> Void = {}
     var body: some View {
         VStack(spacing: 10) {
-            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.primary) { sd.open() }
-            ToolTile(icon: "photo.stack.fill", title: "Fill your map from photos", sub: "Finds the spots in your camera roll", color: Theme.coffee, action: onPhotos)
+            // Surprise me earns its place on Home once we know your taste (10 spots).
+            if store.spotCount >= 10 {
+                ToolTile(icon: "dice.fill", title: "Surprise me", sub: "Pick how far, we'll pick where", color: Theme.primary, action: onSurprise)
+            }
+            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.green) { sd.open() }
         }
     }
 }

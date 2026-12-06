@@ -1,7 +1,9 @@
 import SwiftUI
+import ActivityKit
 
 @main
 struct YourNextSpotApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 0
     init() { BrandFonts.register() }
     var body: some Scene {
@@ -38,6 +40,7 @@ struct RootView: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var net: Connectivity
     @EnvironmentObject var showdown: Showdown
+    @ObservedObject private var trips = Trips.shared
     @Environment(\.scenePhase) private var phase
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
@@ -71,6 +74,10 @@ struct RootView: View {
                 .tint(Theme.primary)
         }
         .task { await showdown.listenForSharePlay() }
+        .sheet(item: $trips.logPlace) { p in LogVisitView(place: p).environmentObject(store).environmentObject(session) }
+        .sheet(item: $trips.showPlace) { p in
+            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
+        }
         .task {
             if Launch.value("-showdown") != nil {
                 showdown.presented = true
@@ -103,6 +110,11 @@ struct RootView: View {
         let parts = url.pathComponents.filter { $0 != "/" }
         let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)
         if let game { showdown.open(code: game); return }
+        if url.host() == "place", let id = parts.first?.removingPercentEncoding {
+            trips.showPlace = store.place(id) ?? Activity<TripAttributes>.activities.first { $0.attributes.placeID == id }
+                .flatMap { try? JSONDecoder().decode(Place.self, from: $0.attributes.placeJSON) }
+            return
+        }
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
         guard let code else { return }
         tab = "friends"

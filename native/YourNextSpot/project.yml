@@ -7,7 +7,9 @@ targets:
   YourNextSpot:
     type: application
     platform: iOS
-    sources: [Sources, Resources]
+    sources: [Sources, Resources, Shared]
+    dependencies:
+      - target: ChiliWidgets
     entitlements:
       path: YourNextSpot.entitlements
       properties:
@@ -39,5 +41,27 @@ targets:
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits, and find spots you have been to from where your photos were taken. Everything stays on this phone."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along. Only their first name is saved with your visit."
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near you. It is never stored or shared."
+  ChiliWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Chili
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili.widgets
+        DEVELOPMENT_TEAM: 6KVBPSZ3WS
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "4"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES

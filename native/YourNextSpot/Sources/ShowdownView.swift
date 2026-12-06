@@ -894,6 +894,7 @@ struct SDWinnerScreen: View {
     }
 
     private func directions(_ p: Place) {
+        Trips.shared.start(p)
         mapItem(p).openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
     }
 

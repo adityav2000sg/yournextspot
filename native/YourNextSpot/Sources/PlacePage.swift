@@ -74,8 +74,8 @@ struct PlacePage: View {
         }
         .mapItemDetailSheet(item: $placeCard)
         .confirmationDialog("Open in", isPresented: $chooseMaps) {
-            Button("Apple Maps") { item?.openInMaps() }
-            Button("Google Maps") { openGoogleMaps() }
+            Button("Apple Maps") { Trips.shared.start(enriched); item?.openInMaps() }
+            Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
         }
         .sheet(isPresented: $logging) { LogVisitView(place: enriched) }
         .sheet(item: $editingVisit) { v in LogVisitView(place: v.place, editing: v) }

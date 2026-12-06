@@ -61,9 +61,19 @@ enum ReceiptReader {
             }.value
         }
         let local = await readOnPhone(lines)
-        guard needsBackup(local), let cloud = await CloudReceipt.read(images) else { return local }
+        // Phones without Apple's on-device model (before iPhone 15 Pro) go straight to the backup reader, which reads
+        // messy receipts far better than our rules. If it's off, capped or offline, the phone's own read stands.
+        guard needsBackup(local) || !hasOnPhoneModel, let cloud = await CloudReceipt.read(images) else { return local }
         // Keep whichever read is more complete.
         return (cloud.total != nil && local.total == nil) || cloud.items.count >= local.items.count ? cloud : local
+    }
+
+    /// Apple Intelligence phones (iPhone 15 Pro and newer, on iOS 26) can tidy receipts on the phone.
+    static var hasOnPhoneModel: Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
+        #endif
+        return false
     }
 
     /// The phone's own read failed its checks: nothing usable, no total, items that don't add up, or lots of guesses.

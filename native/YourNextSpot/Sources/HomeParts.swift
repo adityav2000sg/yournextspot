@@ -246,18 +246,17 @@ private struct ToolTile: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 40, height: 40).background(color, in: Circle())
-                Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 38, height: 38).background(color, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                 }
+                Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .frame(minHeight: 118)
-            .padding(14)
+            .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.pressable)

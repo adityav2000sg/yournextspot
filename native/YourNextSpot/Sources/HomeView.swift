@@ -33,6 +33,11 @@ struct HomeView: View {
                     // Bookings your calendar remembers and you haven't logged.
                     FromCalendarCard().padding(.horizontal, 16)
 
+                    // Surprise me, up top once you've logged enough for us to know your taste.
+                    if store.spotCount >= 10 {
+                        SurpriseBanner { showSurprise = true }.padding(.horizontal, 16)
+                    }
+
                     // 3. Where you've been lately, as pictures.
                     if !store.cityVisits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {

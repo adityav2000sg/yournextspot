@@ -295,9 +295,6 @@ struct HomeTools: View {
     var body: some View {
         VStack(spacing: 10) {
             // Surprise me earns its place on Home once we know your taste (10 spots).
-            if store.spotCount >= 10 {
-                ToolTile(icon: "dice.fill", title: "Surprise me", sub: "Pick how far, we'll pick where", color: Theme.primary, action: onSurprise)
-            }
             ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.green) { sd.open() }
         }
     }
@@ -320,6 +317,29 @@ private struct ToolTile: View {
             }
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+
+/// Home's Surprise me, in the brand red: unlocked at 10 spots.
+struct SurpriseBanner: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: "dice.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primary)
+                    .frame(width: 46, height: 46).background(.white, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Surprise me").font(Typo.display(22)).foregroundStyle(.white)
+                    Text("Say how far you'll go. We'll pick where.").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+            }
+            .padding(16)
+            .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

@@ -241,6 +241,8 @@ struct SDLobbyScreen: View {
                 .padding(.bottom, 130)
             }
             .safeAreaInset(edge: .bottom) { bottom(room) }
+        } else {
+            SDLoading(text: "Setting the table…")
         }
     }
 
@@ -723,7 +725,7 @@ struct SDMatchResult: View {
         VStack(spacing: 16) {
             Spacer()
             if let w = room.card(match.winner) {
-                PlaceThumb(place: w.place, size: CGSize(width: 220, height: 220), corner: 30)
+                PlaceThumb(place: w.place, size: CGSize(width: 220, height: 220), corner: 30, hero: true)
                     .frame(width: 220, height: 220)
                     .shadow(color: .black.opacity(0.15), radius: 18, y: 10)
                 Text(w.name).font(Typo.display(30)).multilineTextAlignment(.center)
@@ -754,9 +756,10 @@ struct SDFaceOff: View {
                     .overlay(alignment: .leading) {
                         GeometryReader { g in Capsule().fill(Theme.primary).frame(width: g.size.width * left / total) }
                     }
-                Text("VS").font(Typo.display(20)).foregroundStyle(.white)
-                    .frame(width: 54, height: 54).background(Theme.primary, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 5))
+                Image(systemName: "bolt.fill").font(.system(size: 22, weight: .black)).foregroundStyle(.white)
+                    .frame(width: 54, height: 54).background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
+                    .accessibilityLabel("versus")
             }
             .padding(.vertical, -10)
             .zIndex(2)
@@ -771,7 +774,7 @@ struct SDFaceOff: View {
         let won = match.winner == c.id
         return Button { vote(c.id) } label: {
             ZStack(alignment: .bottomLeading) {
-                PlaceThumb(place: c.place, size: CGSize(width: 360, height: 240), corner: 0)
+                PlaceThumb(place: c.place, size: CGSize(width: 360, height: 240), corner: 0, hero: true)
                 LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -833,7 +836,7 @@ struct SDWinnerScreen: View {
                         .opacity(shown ? 1 : 0)
                     ZStack {
                         ConfettiBurst(fire: fire)
-                        PlaceThumb(place: place, size: CGSize(width: 260, height: 300), corner: 30)
+                        PlaceThumb(place: place, size: CGSize(width: 260, height: 300), corner: 30, hero: true)
                             .frame(width: 250, height: 290)
                             .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 5))
                             .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
@@ -937,8 +940,8 @@ struct ShowdownEntryCard: View {
     var body: some View {
         Button { sd.open() } label: {
             HStack(spacing: 14) {
-                Text("VS").font(Typo.display(18)).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).background(Theme.primary, in: Circle())
+                Image(systemName: "bolt.fill").font(.system(size: 20, weight: .black)).foregroundStyle(.white)
+                    .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Where are we eating?").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
@@ -950,5 +953,23 @@ struct ShowdownEntryCard: View {
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.pressable)
+    }
+}
+
+
+/// While a game is being set up or joined: the bolt, breathing, and a line saying what's happening.
+struct SDLoading: View {
+    var text: String
+    @State private var on = false
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "bolt.fill").font(.system(size: 34, weight: .black)).foregroundStyle(.white)
+                .frame(width: 84, height: 84).background(Theme.primary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .scaleEffect(on ? 1.06 : 0.94)
+                .animation(.easeInOut(duration: 0.9).repeatForever(), value: on)
+            Text(text).font(Typo.headline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { on = true }
     }
 }

@@ -41,6 +41,7 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits, and find spots you have been to from where your photos were taken. Everything stays on this phone."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save your Chili posters to Photos."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along. Only their first name is saved with your visit."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES

@@ -96,6 +96,18 @@ struct ShareCardView: View {
             }
             .frame(height: 270)
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                if let r = content.rating {
+                    HStack(spacing: 6) {
+                        Circle().fill(r.color).frame(width: 9, height: 9)
+                        Text(r.word).font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.white, in: Capsule())
+                    .padding(12)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
 
@@ -182,11 +194,18 @@ struct ShareComposer: View {
     @State private var usePhoto = true
     @State private var rendered: UIImage?
     @State private var appear = false
+    @State private var saved = false
+    @State private var copied = false
 
     private var effective: ShareCardContent {
         var c = content
         c.photo = usePhoto ? (content.photo ?? streetPhoto) : nil
         return c
+    }
+
+    /// Obsessed already paints the card chilli red, so don't offer the same red twice.
+    private var swatches: [CardPaint] {
+        CardPaint.allCases.filter { !($0 == .chilli && (content.rating == nil || content.rating == .obsessed)) }
     }
 
     private var message: String {
@@ -209,7 +228,7 @@ struct ShareComposer: View {
                         .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
 
                     HStack(spacing: 12) {
-                        ForEach(CardPaint.allCases) { p in
+                        ForEach(swatches) { p in
                             Button { withAnimation(.snappy) { paint = p } } label: {
                                 Circle().fill(p.fill(for: content.rating))
                                     .frame(width: 36, height: 36)
@@ -222,6 +241,20 @@ struct ShareComposer: View {
                         }
                     }
                     .sensoryFeedback(.selection, trigger: paint)
+
+                    if let rendered {
+                        HStack(spacing: 10) {
+                            QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? "Saved" : "Save image") {
+                                UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
+                                withAnimation(.snappy) { saved = true }
+                            }
+                            QuickAction(icon: copied ? "checkmark" : "link", title: copied ? "Copied" : "Copy link") {
+                                UIPasteboard.general.string = message
+                                withAnimation(.snappy) { copied = true }
+                            }
+                        }
+                        .sensoryFeedback(.success, trigger: saved || copied)
+                    }
 
                     VStack(spacing: 0) {
                         Toggle("Show the picture", isOn: $usePhoto.animation(.snappy))
@@ -277,5 +310,21 @@ struct ShareComposer: View {
         let r = ImageRenderer(content: ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session)))
         r.scale = 3
         rendered = r.uiImage
+    }
+}
+
+struct QuickAction: View {
+    let icon: String, title: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.pressable)
     }
 }

@@ -154,7 +154,7 @@ struct LogVisitView: View {
             moment = place.experience.defaultMoment
             if Launch.has("-moment") {
                 savedVisit = Visit(id: "demo-moment", place: place, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
-                                   vibes: [], answers: ["order": "Crab spaghettini"], note: "", with: ["Priya"])
+                                   vibes: ["Date night", "Worth the wait"], answers: ["order": "Crab spaghettini"], note: "", with: ["Priya"])
             }
         }
     }
@@ -282,7 +282,8 @@ struct LogVisitView: View {
 
 // MARK: - The moment (after saving)
 
-/// The celebration: the screen fills with the rating's colour, the picture lands, the count rolls over.
+/// The celebration: the screen fills with the rating's colour, the picture lands, the count rolls over,
+/// and a little scoreboard explains what this visit did to your stats.
 struct MomentView: View {
     let visit: Visit
     var rank: Int? = nil
@@ -299,86 +300,118 @@ struct MomentView: View {
     private var bg: Color { visit.rating.color }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 12)
-            ZStack {
-                ConfettiBurst(fire: stage >= 1)
-                VisitHeroCard(visit: visit)
-                    .frame(width: 230, height: 270)
-                    .scaleEffect(stage >= 1 ? 1 : 0.4)
-                    .opacity(stage >= 1 ? 1 : 0)
-                    .overlay(alignment: .bottomTrailing) {
-                        if result.newArea && !place.area.isEmpty {
-                            StampView(area: place.area, cityName: store.city(for: place).name,
-                                      date: visit.visitDate.formatted(.dateTime.month(.abbreviated).year()), experience: place.experience, size: 92)
-                                .offset(x: 40, y: 34)
-                                .scaleEffect(stage >= 2 ? 1 : 2.2)
-                                .opacity(stage >= 2 ? 1 : 0)
+        ScrollView {
+            VStack(spacing: 0) {
+                HStack {
+                    Label("Logged", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.white.opacity(0.18), in: Capsule())
+                    Spacer()
+                    Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + visit.moment)
+                        .font(.system(size: 15, weight: .medium)).opacity(0.85)
+                }
+                .opacity(stage >= 1 ? 1 : 0)
+
+                ZStack {
+                    ConfettiBurst(fire: stage >= 1)
+                    hero
+                        .scaleEffect(stage >= 1 ? 1 : 0.6)
+                        .opacity(stage >= 1 ? 1 : 0)
+                }
+                .padding(.top, 14)
+
+                VStack(spacing: 4) {
+                    if result.firstTime {
+                        HStack(spacing: 0) {
+                            Text("Spot ")
+                            Text("\(count)").contentTransition(.numericText(value: Double(count)))
+                        }
+                        .font(Typo.display(48))
+                    } else {
+                        Text("Back again").font(Typo.display(48))
+                    }
+                    Text(visit.rating.line).font(.system(size: 17, weight: .medium)).opacity(0.9)
+                }
+                .padding(.top, 14)
+                .opacity(stage >= 2 ? 1 : 0)
+                .offset(y: stage >= 2 ? 0 : 16)
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    ForEach(Array(tiles.enumerated()), id: \.offset) { i, t in
+                        MomentTile(value: t.value, label: t.label, icon: t.icon)
+                            .opacity(stage >= 3 ? 1 : 0)
+                            .offset(y: stage >= 3 ? 0 : 18)
+                            .animation(.spring(duration: 0.5, bounce: 0.3).delay(Double(i) * 0.07), value: stage)
+                    }
+                }
+                .padding(.top, 16)
+
+                if !details.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(details, id: \.self) { d in
+                            Text(d).font(.system(size: 15, weight: .medium))
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(.white.opacity(0.14), in: Capsule())
                         }
                     }
-            }
-            .frame(height: 320)
-
-            VStack(spacing: 6) {
-                if result.firstTime {
-                    HStack(spacing: 0) {
-                        Text("Spot ")
-                        Text("\(count)").contentTransition(.numericText(value: Double(count)))
-                        Text("!")
-                    }
-                    .font(Typo.display(58))
-                } else {
-                    Text("Back again!").font(Typo.display(58))
-                }
-                Text(place.name).font(Typo.title).multilineTextAlignment(.center)
-                Text(visit.rating.word).font(.system(size: 20, weight: .semibold))
-                    .padding(.horizontal, 14).padding(.vertical, 6)
-                    .background(.white.opacity(0.18), in: Capsule())
-                    .padding(.top, 4)
-            }
-            .opacity(stage >= 2 ? 1 : 0)
-            .offset(y: stage >= 2 ? 0 : 20)
-            .padding(.top, 8)
-
-            VStack(spacing: 10) {
-                let lines = momentLines
-                ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
-                    MomentLine(icon: l.0, text: l.1)
-                        .opacity(stage >= 3 ? 1 : 0)
-                        .offset(y: stage >= 3 ? 0 : 16)
-                        .animation(.spring(duration: 0.5, bounce: 0.3).delay(Double(i) * 0.08), value: stage)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
+                    .opacity(stage >= 3 ? 1 : 0)
+                    .animation(.easeOut(duration: 0.4).delay(0.3), value: stage)
                 }
             }
-            .padding(.top, 18)
             .padding(.horizontal, Theme.margin)
-            Spacer(minLength: 12)
-            VStack(spacing: 12) {
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
                 Button { sharing = true } label: {
-                    Label("Show it off", systemImage: "square.and.arrow.up")
-                        .font(Typo.headline)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .foregroundStyle(bg)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    HStack(spacing: 12) {
+                        ShareCardView(content: ShareCardContent.make(place: place, visit: visit, store: store), link: ShareLinks.download(session))
+                            .scaleEffect(36.0 / 360.0)
+                            .frame(width: 36, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Show it off").font(Typo.headline)
+                            Text("Make a poster for your story").font(.system(size: 13)).opacity(0.7)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .bold))
+                    }
+                    .foregroundStyle(bg)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .buttonStyle(.pressable)
                 Button(action: onDone) {
-                    Text("Back to it").font(Typo.headline).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text("Done").font(Typo.headline).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.pressable)
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.bottom, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .background {
+                // Solid behind the buttons so scrolled content never shows through them.
+                LinearGradient(colors: [bg.opacity(0), bg, bg], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -24)
+                    .ignoresSafeArea()
+            }
             .opacity(stage >= 3 ? 1 : 0)
         }
         .foregroundStyle(.white)
         .background {
             ZStack {
-                bg
+                LinearGradient(colors: [bg, bg.opacity(0.88)], startPoint: .top, endPoint: .bottom)
                 Circle().fill(.white.opacity(0.10)).frame(width: 520).offset(x: 160, y: -330)
                     .scaleEffect(breathe ? 1.08 : 0.94)
-                Circle().fill(.black.opacity(0.08)).frame(width: 460).offset(x: -200, y: 380)
+                Circle().fill(.black.opacity(0.07)).frame(width: 460).offset(x: -200, y: 380)
                     .scaleEffect(breathe ? 0.94 : 1.06)
             }
             .ignoresSafeArea()
@@ -390,13 +423,75 @@ struct MomentView: View {
         .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
     }
 
-    private var momentLines: [(String, String)] {
-        var out: [(String, String)] = []
-        if let rank { out.append(("trophy", "Straight in at #\(rank) of your \(place.experience.name.lowercased())")) }
-        if result.newArea && !place.area.isEmpty { out.append(("map", "New area unlocked: \(place.area)")) }
-        if result.visitsThisMonth > 2 { out.append(("flame", "\(result.visitsThisMonth) visits this month. On a roll.")) }
-        if !visit.with.isEmpty { out.append(("person.2", "With \(visit.with.joined(separator: ", "))")) }
-        return Array(out.prefix(3))
+    /// The photo, with the name laid over it like a magazine cover.
+    private var hero: some View {
+        VisitHeroCard(visit: visit, corner: 30)
+            .frame(height: 250)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Circle().fill(bg).frame(width: 9, height: 9)
+                        Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.white, in: Capsule())
+                    .foregroundStyle(Theme.ink)
+                    Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text([place.realCuisine, place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 15)).opacity(0.85).lineLimit(1)
+                }
+                .padding(18)
+            }
+            .overlay(alignment: .topTrailing) {
+                if result.newArea && !place.area.isEmpty {
+                    StampView(area: place.area, cityName: store.city(for: place).name,
+                              date: visit.visitDate.formatted(.dateTime.month(.abbreviated).year()), experience: place.experience, size: 84)
+                        .padding(14)
+                        .scaleEffect(stage >= 2 ? 1 : 2.2)
+                        .opacity(stage >= 2 ? 1 : 0)
+                }
+            }
+    }
+
+    private struct Tile { let value: String; let label: String; let icon: String }
+
+    /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
+    private var tiles: [Tile] {
+        let e = place.experience
+        let kind = e.name.lowercased()
+        let ranked = store.ranked(e)
+        var out: [Tile] = []
+        if let pos = ranked.firstIndex(of: place) {
+            out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
+        } else if let rank {
+            out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))
+        }
+        let here = store.visits(at: place).count
+        out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
+                            : Tile(value: "New", label: "first time here", icon: "sparkles"))
+        let month = result.visitsThisMonth
+        out.append(Tile(value: "\(month)", label: month == 1 ? "visit this \(Date.now.formatted(.dateTime.month(.wide)))" : "visits this \(Date.now.formatted(.dateTime.month(.wide)))", icon: "calendar"))
+        let c = store.city(for: place)
+        let spots = store.spots(in: c)
+        if let idx = store.indexes[c.id]?.count(e), idx > 0 {
+            let share = Double(Set(store.visits.filter { $0.place.city == c.id && $0.place.experience == e }.map(\.place.id)).count) / Double(idx)
+            out.append(Tile(value: share.formatted(.percent.precision(.fractionLength(share < 0.01 ? 2 : 1))), label: "of \(c.name)'s \(kind)", icon: "map.fill"))
+        } else if result.newArea && !place.area.isEmpty {
+            out.append(Tile(value: place.area, label: "new area unlocked", icon: "map.fill"))
+        } else {
+            out.append(Tile(value: "\(spots)", label: spots == 1 ? "spot in \(c.name.ifEmpty("this city"))" : "spots in \(c.name.ifEmpty("this city"))", icon: "map.fill"))
+        }
+        return Array(out.prefix(4))
+    }
+
+    /// What you had, who with, the vibe: the bits you just typed, played back.
+    private var details: [String] {
+        var d: [String] = []
+        if let o = visit.order { d.append("Had the " + o.prefix(1).lowercased() + o.dropFirst()) }
+        if !visit.with.isEmpty { d.append("With " + visit.with.joined(separator: ", ")) }
+        d += visit.vibes.prefix(3)
+        return d
     }
 
     private func play() async {
@@ -408,24 +503,43 @@ struct MomentView: View {
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 2 }
         try? await Task.sleep(for: .milliseconds(250))
         withAnimation(.spring(duration: 0.6, bounce: 0.25)) { count = result.spotNumber }
-        try? await Task.sleep(for: .milliseconds(250))
+        try? await Task.sleep(for: .milliseconds(200))
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 3 }
+        if Launch.has("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true }
     }
 }
 
-/// The visit's picture as a card: your photo, or the street view, or the category mark.
+struct MomentTile: View {
+    let value: String, label: String, icon: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(value).font(Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
+                Spacer(minLength: 4)
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.7)
+            }
+            Text(label).font(.system(size: 14)).opacity(0.8).lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// The visit's picture as a card: your photo, or the venue's own photo, or the street view.
 struct VisitHeroCard: View {
     let visit: Visit
+    var corner: CGFloat = 28
     var body: some View {
         Group {
             if let f = visit.photoFiles.first, let img = Photos.load(f) {
                 Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
             } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 460, height: 540), corner: 0)
+                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white, lineWidth: 5))
+        .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
     }
 }

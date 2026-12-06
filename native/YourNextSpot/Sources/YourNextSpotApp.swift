@@ -80,7 +80,7 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .modifier(SocialHooks())
         .onChange(of: phase) { _, p in
-            if p == .active { Task { await store.flush(); await store.pullFriends() } }
+            if p == .active { Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) } }
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
         }
         .onOpenURL { url in handle(url) }

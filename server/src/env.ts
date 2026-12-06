@@ -45,6 +45,11 @@ export const env = {
   // the first 10 a day are free, then about US$0.01-0.09 each, so this daily allowance is the spending cap.
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? "chili-516914",
   phoneVerifyDailyCap: Number(process.env.PHONE_VERIFY_DAILY_CAP ?? 15),
+  // Apple Wallet "Chili card". A Pass Type ID certificate (.p12, base64) from the Apple Developer account.
+  passTypeId: process.env.PASS_TYPE_ID ?? "pass.com.adityavaidya.chili",
+  passTeamId: process.env.PASS_TEAM_ID ?? "6KVBPSZ3WS",
+  passCertP12: process.env.PASS_CERT_P12 ?? "",
+  passCertPassword: process.env.PASS_CERT_PASSWORD ?? "",
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Public web page that opens invite links (and hosts privacy/support pages).

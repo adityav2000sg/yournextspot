@@ -242,8 +242,9 @@ struct QuickStart: View {
                 experience.glyph(color: .white).frame(width: 18, height: 18)
                     .frame(width: 40, height: 40).background(experience.color, in: Circle())
                 Spacer(minLength: 14)
-                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.primary)
-                    .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
+                // One fixed size for all three so their baselines line up (no per-tile shrinking).
+                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+                    .lineLimit(1).fixedSize()
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

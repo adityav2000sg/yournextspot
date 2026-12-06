@@ -203,6 +203,11 @@ struct ShareComposer: View {
         return c
     }
 
+    /// Obsessed already paints the card chilli red, so don't offer the same red twice.
+    private var swatches: [CardPaint] {
+        CardPaint.allCases.filter { !($0 == .chilli && (content.rating == nil || content.rating == .obsessed)) }
+    }
+
     private var message: String {
         let link = ShareLinks.download(session).absoluteString
         let verdict = content.rating.map { " \($0.word)." } ?? ""
@@ -223,7 +228,7 @@ struct ShareComposer: View {
                         .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
 
                     HStack(spacing: 12) {
-                        ForEach(CardPaint.allCases) { p in
+                        ForEach(swatches) { p in
                             Button { withAnimation(.snappy) { paint = p } } label: {
                                 Circle().fill(p.fill(for: content.rating))
                                     .frame(width: 36, height: 36)

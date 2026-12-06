@@ -38,8 +38,8 @@ struct LogVisitView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     header.staggerIn(0)
-                    scoreCard.staggerIn(1)
-                    field("Who came along?") { withRow }.staggerIn(2)
+                    field("Who came along?") { withRow }.staggerIn(1)
+                    scoreCard.staggerIn(2)
                     field("When'd you go?") {
                         HStack {
                             // The day is enough; the meal below says when in the day.

@@ -132,19 +132,22 @@ struct SearchAddView: View {
         .padding(.top, 8)
     }
 
+    /// Everything fits on one line, nothing cut off at the edge. "Near me" is the pin at the end.
     private var filters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
-                ForEach(Experience.allCases) { e in
-                    Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
-                }
-                Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: { TagChip(text: "Near me") }
+        HStack(spacing: 8) {
+            Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
+            ForEach(Experience.allCases) { e in
+                Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
             }
-            .buttonStyle(.pressable)
-            .padding(.horizontal, 16)
+            Spacer(minLength: 0)
+            Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
+                Image(systemName: "location.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primary)
+                    .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
+            }
+            .accessibilityLabel("Near me")
         }
-        .padding(.horizontal, -16)
+        .buttonStyle(.pressable)
+        .lineLimit(1)
     }
 
     private var indexMatches: [Place] {

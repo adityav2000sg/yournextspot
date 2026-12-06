@@ -23,6 +23,9 @@ final class CalendarWatch: ObservableObject {
 
     /// Past bookings you haven't logged yet.
     @Published private(set) var unlogged: [Booking] = []
+    /// Calendar never asked yet: Home explains what we'd do with it before iOS asks.
+    @Published private(set) var canAsk = false
+    @AppStorage("calendar-ask-dismissed") var askDismissed = false
 
     private let events = EKEventStore()
     private var running = false
@@ -38,9 +41,8 @@ final class CalendarWatch: ObservableObject {
         running = true
         defer { running = false }
         let status = EKEventStore.authorizationStatus(for: .event)
-        if status == .notDetermined {
-            guard (try? await events.requestFullAccessToEvents()) == true else { return }
-        } else if status != .fullAccess { return }
+        canAsk = status == .notDetermined
+        guard status == .fullAccess else { return }
 
         var seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
         let cal = Calendar.current
@@ -67,6 +69,13 @@ final class CalendarWatch: ObservableObject {
         unlogged = (newPast + unlogged).sorted { $0.date > $1.date }
         save()
         await notify(newPast)
+    }
+
+    /// After the explainer card: now let iOS ask, then look.
+    func connect(store: Store) async {
+        canAsk = false
+        guard (try? await events.requestFullAccessToEvents()) == true else { return }
+        await scan(store: store)
     }
 
     func done(_ b: Booking) {
@@ -109,11 +118,33 @@ final class CalendarWatch: ObservableObject {
 
 /// Home: the meals your calendar remembers and you haven't logged.
 struct FromCalendarCard: View {
+    @EnvironmentObject var store: Store
     @ObservedObject private var watch = CalendarWatch.shared
     @State private var logging: CalendarWatch.Booking?
 
     var body: some View {
-        if !watch.unlogged.isEmpty {
+        if watch.canAsk && !watch.askDismissed {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "calendar.badge.clock").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Never forget a booking").font(Typo.headline)
+                    Text("Chili can spot restaurant and bar bookings in your calendar, then remind you to log them. It all stays on your phone.")
+                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        Button("Connect calendar") { Task { await watch.connect(store: store) } }
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
+                        Button("Not now") { withAnimation(.snappy) { watch.askDismissed = true } }
+                            .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        } else if !watch.unlogged.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 SectionHeader(title: "From your calendar", action: watch.unlogged.count > 1 ? "\(watch.unlogged.count) to log" : nil)
                 VStack(spacing: 0) {

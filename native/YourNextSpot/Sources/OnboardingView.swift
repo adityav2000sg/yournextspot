@@ -8,28 +8,16 @@ import UserNotifications
 // Chili clicks (your own spots on your own map) inside a minute, then asks for the two things that
 // bring you back: a nudge after you eat, and an account so the map is safe.
 //
-//   welcome → what you're into → how you keep track now → camera roll → spots found (or add by hand)
+//   welcome → what you're into → how you keep track now → name the places you love
 //   → rate your favourite → your map → nudges → save
 //
 // Every step past the first two can be skipped. Sign-in comes last, once there is something to keep.
 // Screenshots: -demo -onboarding -step <name>, names as in Step below.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, into, habit, photos, finds, manual, rate, reveal, nudges, save
-    /// Rough position for the progress bar (finds and manual are two routes through the same step).
-    var progress: Double {
-        switch self {
-        case .welcome: 0
-        case .into: 1
-        case .habit: 2
-        case .photos: 3
-        case .finds, .manual: 4
-        case .rate: 5
-        case .reveal: 6
-        case .nudges: 7
-        case .save: 8
-        }
-    }
+    case welcome, into, habit, manual, rate, reveal, nudges, save
+    /// Position for the progress bar.
+    var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
 }
 
 /// How people keep track today. Asked once; it makes the payoff personal ("Goodbye, Notes app").
@@ -69,14 +57,12 @@ struct OnboardingView: View {
     var onFinish: () -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
-    @ObservedObject private var importer = PhotoImporter.shared
     @StateObject private var search = PlaceSearch()
 
     @State private var step: OnboardStep = OnboardStep(rawValue: Launch.value("-step") ?? "") ?? .welcome
     @State private var history: [OnboardStep] = []
     @AppStorage("interests") private var interestsRaw = "restaurant,coffee,bar"
     @AppStorage("trackHabit") private var habitRaw = ""
-    @State private var skipped: Set<String> = []     // finds you unticked
     @State private var manual: [Place] = []
     @State private var favouriteID: String?
     @State private var rating: Rating = .obsessed
@@ -87,11 +73,10 @@ struct OnboardingView: View {
         Set(interestsRaw.split(separator: ",").compactMap { Experience(rawValue: String($0)) })
     }
     private var habit: TrackHabit? { TrackHabit(rawValue: habitRaw) }
-    private var keptFinds: [PhotoFind] { importer.finds.filter { !skipped.contains($0.id) } }
     /// Everything you've said you've been to so far in this flow.
     private var candidates: [Place] {
         var seen = Set<String>(), out: [Place] = []
-        for p in keptFinds.map(\.place) + manual where seen.insert(p.id).inserted { out.append(p) }
+        for p in manual where seen.insert(p.id).inserted { out.append(p) }
         return out
     }
     private var favourite: Place? { candidates.first { $0.id == favouriteID } ?? candidates.first }
@@ -119,9 +104,9 @@ struct OnboardingView: View {
 
     private var background: Color {
         switch step {
-        case .welcome: Color(uiColor: UIColor(hex: 0xE5432D))
+        case .welcome: Color(uiColor: UIColor(hex: 0xC21E2B))
         case .reveal: Color(uiColor: UIColor(hex: 0x1E1A16))
-        case .photos, .nudges: Theme.peach.opacity(0.55)
+        case .nudges: Theme.peach.opacity(0.55)
         default: Theme.ground
         }
     }
@@ -141,7 +126,7 @@ struct OnboardingView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(onDark ? Color.white.opacity(0.18) : Theme.ink.opacity(0.1))
                     Capsule().fill(onDark ? Color.white : Theme.primary)
-                        .frame(width: max(10, g.size.width * step.progress / 8))
+                        .frame(width: max(10, g.size.width * step.progress / Double(OnboardStep.allCases.count - 1)))
                 }
             }
             .frame(height: 6)
@@ -159,12 +144,8 @@ struct OnboardingView: View {
                              next: { go(.habit) })
         case .habit: HabitStep(selected: habit) { h in
                 habitRaw = h.rawValue
-                Task { try? await Task.sleep(for: .milliseconds(320)); go(.photos) }
+                Task { try? await Task.sleep(for: .milliseconds(320)); go(.manual) }
             }
-        case .photos: PhotosPrimerStep(scan: { importer.start(store: store); go(.finds) }, byHand: { go(.manual) })
-        case .finds: FindsStep(importer: importer, skipped: $skipped,
-                               next: { go(candidates.isEmpty ? .manual : .rate) },
-                               byHand: { go(.manual) })
         case .manual: ManualStep(search: search, added: $manual,
                                  next: { go(candidates.isEmpty ? .nudges : .rate) })
         case .rate: RateStep(candidates: candidates, favouriteID: Binding(get: { favourite?.id }, set: { favouriteID = $0 }),
@@ -195,22 +176,12 @@ struct OnboardingView: View {
     private func commit() async {
         guard mapped.isEmpty else { return }
         let fav = favourite
-        for f in importer.finds {
-            if skipped.contains(f.id) {
-                importer.dismiss(f)
-            } else {
-                let r: Rating = f.place.id == fav?.id ? rating : (f.rating ?? .solid)
-                if f.rating != r { importer.rate(f, r) }
-            }
-        }
-        let fromPhotos = keptFinds.map(\.place)
-        _ = await importer.importChosen(into: store)
-        for p in manual where !fromPhotos.contains(p) {
-            let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: .now, moment: "",
+        for p in manual {
+            let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
                           rating: p.id == fav?.id ? rating : .goBack, rank: nil, vibes: [], answers: [:], note: "", with: [])
             store.log(v, rankPosition: nil)
         }
-        mapped = Self.unique(fromPhotos + manual)
+        mapped = Self.unique(manual)
         let busiest = Dictionary(grouping: mapped.filter { !$0.city.isEmpty }, by: \.city).max { $0.value.count < $1.value.count }?.key
         if let busiest { store.cityID = busiest }
     }
@@ -227,15 +198,12 @@ struct OnboardingView: View {
 
     /// For `-demo -onboarding -step X`: fill in what the earlier steps would have produced.
     private func prepareForScreenshot() {
-        guard AppConfig.demo, step.progress >= 4 else { return }
+        guard AppConfig.demo else { return }
         if step == .manual { search.query = "candlenut"; return }
-        importer.start(store: store)
-        guard step.progress >= 5 else { return }
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            habitRaw = TrackHabit.notes.rawValue
-            if step.progress >= 6 { mapped = Self.unique(importer.finds.map(\.place)) }
-        }
+        guard step.progress > OnboardStep.manual.progress else { return }
+        habitRaw = TrackHabit.notes.rawValue
+        manual = Array(Self.unique(store.visits.map(\.place)).filter { $0.city == "Singapore" }.prefix(5))
+        if step.progress > OnboardStep.rate.progress { mapped = manual }
     }
 }
 
@@ -271,7 +239,7 @@ private struct WelcomeStep: View {
                 Button(action: start) {
                     Text("Build my map").font(Typo.headline)
                         .frame(maxWidth: .infinity, minHeight: 56)
-                        .foregroundStyle(Color(uiColor: UIColor(hex: 0xE5432D)))
+                        .foregroundStyle(Color(uiColor: UIColor(hex: 0xC21E2B)))
                         .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.pressable)
@@ -423,164 +391,7 @@ private struct HabitStep: View {
     }
 }
 
-// MARK: - 4. Camera roll primer
-
-private struct PhotosPrimerStep: View {
-    var scan: () -> Void
-    var byHand: () -> Void
-    @State private var shown = 0
-    private let samples: [(Place, String, Int)] = [
-        (Place(id: "ob-kiln", name: "Kiln", experience: .restaurant, cuisine: "Thai", area: "Soho", lat: 51.5118, lng: -0.1357, city: "London", country: "GB"), "12 Oct", 14),
-        (Place(id: "ob-termini", name: "Bar Termini", experience: .bar, cuisine: "", area: "Soho", lat: 51.5136, lng: -0.1320, city: "London", country: "GB"), "3 Sep", 6),
-        (Place(id: "ob-prufrock", name: "Prufrock Coffee", experience: .coffee, cuisine: "", area: "Farringdon", lat: 51.5197, lng: -0.1093, city: "London", country: "GB"), "21 Aug", 3),
-    ]
-    var body: some View {
-        StepScaffold(title: "Your camera roll already knows where you've eaten.",
-                     text: "Chili looks at where your food photos were taken and finds the spot. It all happens on this phone. Nothing is uploaded.") {
-            VStack(spacing: 10) {
-                ForEach(Array(samples.enumerated()), id: \.offset) { i, s in
-                    HStack(spacing: 12) {
-                        ExperienceIcon(experience: s.0.experience, color: .white)
-                            .frame(width: 24, height: 24)
-                            .frame(width: 56, height: 56)
-                            .background(s.0.experience.color, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(s.0.name).font(Typo.display(19)).foregroundStyle(Theme.ink)
-                            Text("\(s.0.area), \(s.0.city) · \(s.1) · \(s.2) photos").font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.6))
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(s.0.experience.color)
-                    }
-                    .padding(12)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
-                    .opacity(i < shown ? 1 : 0)
-                    .offset(y: i < shown ? 0 : 18)
-                }
-            }
-            .task {
-                for i in 1...samples.count {
-                    try? await Task.sleep(for: .milliseconds(Launch.has("-instant") || AppConfig.demo ? 60 : 380))
-                    withAnimation(.spring(duration: 0.5, bounce: 0.3)) { shown = i }
-                }
-            }
-        } footer: {
-            PrimaryButton(title: "Find my spots", icon: "photo.stack", action: scan)
-            Button("I'd rather add them myself", action: byHand)
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7)).frame(height: 44)
-        }
-    }
-}
-
-// MARK: - 5a. Spots found
-
-private struct FindsStep: View {
-    @ObservedObject var importer: PhotoImporter
-    @Binding var skipped: Set<String>
-    var next: () -> Void
-    var byHand: () -> Void
-
-    private var scanning: Bool { if case .scanning = importer.stage { return true }; return importer.stage == .asking }
-    private var kept: Int { importer.finds.filter { !skipped.contains($0.id) }.count }
-
-    var body: some View {
-        if importer.stage == .denied {
-            StepScaffold(title: "No photos, no problem.", text: "Add a few spots by hand instead. You can let Chili look through your photos later from Home.") {
-                EmptyView()
-            } footer: { PrimaryButton(title: "Add spots by hand", action: byHand) }
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                header.padding(.horizontal, Theme.margin + 4).padding(.top, 20).padding(.bottom, 14)
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(Array(importer.finds.enumerated()), id: \.element.id) { i, f in
-                            row(f).modifier(StaggerIn(index: i, step: 0.03))
-                        }
-                        if scanning {
-                            HStack(spacing: 10) {
-                                ProgressView()
-                                Text("Still looking…").font(Typo.secondary).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 60)
-                        } else if importer.finds.isEmpty {
-                            Text("Nothing in your recent photos looked like a meal out. Add a few spots by hand instead.")
-                                .font(Typo.body).foregroundStyle(.secondary).padding(.vertical, 20)
-                        }
-                    }
-                    .padding(.horizontal, Theme.margin)
-                    .padding(.bottom, 12)
-                }
-                .scrollIndicators(.hidden)
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88),
-                                             .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                VStack(spacing: 4) {
-                    if importer.finds.isEmpty && !scanning {
-                        PrimaryButton(title: "Add spots by hand", action: byHand)
-                    } else {
-                        PrimaryButton(title: kept == 0 ? "Pick at least one" : "Put \(kept) on my map", action: next)
-                            .disabled(kept == 0).opacity(kept == 0 ? 0.4 : 1)
-                        Button("Add others by hand", action: byHand)
-                            .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7)).frame(height: 44)
-                    }
-                }
-                .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 8)
-            }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(importer.finds.count)").font(Typo.display(64)).foregroundStyle(Theme.primary)
-                    .contentTransition(.numericText(value: Double(importer.finds.count)))
-                Text(importer.finds.count == 1 ? "spot found" : "spots found").font(Typo.display(26)).foregroundStyle(Theme.ink)
-            }
-            .animation(.snappy, value: importer.finds.count)
-            Group {
-                if case let .scanning(done, of) = importer.stage, of > 0 {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ProgressView(value: Double(done), total: Double(of)).tint(Theme.primary)
-                        Text("Looked through \(importer.photosLooked.formatted()) photos. Checking the places in them.")
-                    }
-                } else if importer.stage == .asking {
-                    Text("Opening your photos…")
-                } else {
-                    Text("From \(importer.photosLooked.formatted()) photos. Untick anything that wasn't a meal out.")
-                }
-            }
-            .font(Typo.secondary).foregroundStyle(Theme.ink.opacity(0.65))
-        }
-    }
-
-    private func row(_ f: PhotoFind) -> some View {
-        let on = !skipped.contains(f.id)
-        return Button {
-            withAnimation(.snappy) { if on { skipped.insert(f.id) } else { skipped.remove(f.id) } }
-        } label: {
-            HStack(spacing: 12) {
-                LibraryPhoto(id: f.coverID ?? f.assetIDs.first, place: f.place)
-                    .frame(width: 60, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(f.place.name).font(Typo.display(19)).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text([f.place.area.isEmpty ? f.place.city : f.place.area, f.date.formatted(.dateTime.day().month(.abbreviated).year())]
-                        .filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.6)).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 24)).foregroundStyle(on ? f.place.experience.color : Theme.ink.opacity(0.25))
-            }
-            .padding(10)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .opacity(on ? 1 : 0.55)
-        }
-        .buttonStyle(.pressable)
-        .sensoryFeedback(.selection, trigger: on)
-    }
-}
-
-// MARK: - 5b. Add by hand
+// MARK: - 4. Add the places you love
 
 private struct ManualStep: View {
     @ObservedObject var search: PlaceSearch

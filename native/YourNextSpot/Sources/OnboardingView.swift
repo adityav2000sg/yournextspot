@@ -119,7 +119,7 @@ struct OnboardingView: View {
 
     private var background: Color {
         switch step {
-        case .welcome: Theme.primary
+        case .welcome: Color(uiColor: UIColor(hex: 0xE5432D))
         case .reveal: Color(uiColor: UIColor(hex: 0x1E1A16))
         case .photos, .nudges: Theme.peach.opacity(0.55)
         default: Theme.ground
@@ -210,9 +210,14 @@ struct OnboardingView: View {
                           rating: p.id == fav?.id ? rating : .goBack, rank: nil, vibes: [], answers: [:], note: "", with: [])
             store.log(v, rankPosition: nil)
         }
-        mapped = fromPhotos + manual.filter { !fromPhotos.contains($0) }
+        mapped = Self.unique(fromPhotos + manual)
         let busiest = Dictionary(grouping: mapped.filter { !$0.city.isEmpty }, by: \.city).max { $0.value.count < $1.value.count }?.key
         if let busiest { store.cityID = busiest }
+    }
+
+    private static func unique(_ places: [Place]) -> [Place] {
+        var seen = Set<String>()
+        return places.filter { seen.insert($0.id).inserted }
     }
 
     private func finish() {
@@ -223,13 +228,13 @@ struct OnboardingView: View {
     /// For `-demo -onboarding -step X`: fill in what the earlier steps would have produced.
     private func prepareForScreenshot() {
         guard AppConfig.demo, step.progress >= 4 else { return }
-        if step == .manual { search.query = "dishoom"; return }
+        if step == .manual { search.query = "candlenut"; return }
         importer.start(store: store)
         guard step.progress >= 5 else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             habitRaw = TrackHabit.notes.rawValue
-            if step.progress >= 6 { mapped = importer.finds.map(\.place) }
+            if step.progress >= 6 { mapped = Self.unique(importer.finds.map(\.place)) }
         }
     }
 }
@@ -266,7 +271,7 @@ private struct WelcomeStep: View {
                 Button(action: start) {
                     Text("Build my map").font(Typo.headline)
                         .frame(maxWidth: .infinity, minHeight: 56)
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(Color(uiColor: UIColor(hex: 0xE5432D)))
                         .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.pressable)
@@ -323,8 +328,8 @@ private struct Ticket: View {
                 .frame(width: 32, height: 32)
                 .background(experience.color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             Text(name).font(Typo.display(17)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
-            Text(area).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.55)).lineLimit(1)
-            Text(rating.word).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+            Text(area.components(separatedBy: ",").first ?? area).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.55)).lineLimit(1)
+            Text(rating.short).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 .padding(.horizontal, 9).padding(.vertical, 4)
                 .background(rating.color, in: Capsule())
         }
@@ -435,9 +440,10 @@ private struct PhotosPrimerStep: View {
             VStack(spacing: 10) {
                 ForEach(Array(samples.enumerated()), id: \.offset) { i, s in
                     HStack(spacing: 12) {
-                        PlaceThumb(place: s.0, size: CGSize(width: 120, height: 120), corner: 12)
+                        ExperienceIcon(experience: s.0.experience, color: .white)
+                            .frame(width: 24, height: 24)
                             .frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(s.0.experience.color, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.0.name).font(Typo.display(19)).foregroundStyle(Theme.ink)
                             Text("\(s.0.area), \(s.0.city) · \(s.1) · \(s.2) photos").font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.6))
@@ -505,6 +511,8 @@ private struct FindsStep: View {
                     .padding(.bottom, 12)
                 }
                 .scrollIndicators(.hidden)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88),
+                                             .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                 VStack(spacing: 4) {
                     if importer.finds.isEmpty && !scanning {
                         PrimaryButton(title: "Add spots by hand", action: byHand)
@@ -516,7 +524,6 @@ private struct FindsStep: View {
                     }
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 8)
-                .background(Theme.ground)
             }
         }
     }
@@ -698,7 +705,7 @@ private struct RateStep: View {
                     }
                     .scrollIndicators(.hidden)
                 }
-                if let fav {
+                if let fav, candidates.count == 1 {
                     HStack(spacing: 6) {
                         ExperienceIcon(experience: fav.experience, color: fav.experience.color).frame(width: 16, height: 16)
                         Text(fav.name).font(Typo.display(22)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -737,6 +744,15 @@ private struct RevealStep: View {
             .environment(\.colorScheme, .dark)
             .allowsHitTesting(false)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(alignment: .topLeading) {
+                if let city = Self.mainCity(places) {
+                    Text(city).font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(.white, in: Capsule())
+                        .environment(\.colorScheme, .light)
+                        .padding(14)
+                }
+            }
             .padding(.horizontal, 14).padding(.top, 14)
             .frame(maxHeight: .infinity)
 
@@ -780,6 +796,10 @@ private struct RevealStep: View {
             Text("\(n)").font(Typo.display(26))
             Text(label).font(Typo.secondary).opacity(0.7)
         }
+    }
+
+    static func mainCity(_ places: [Place]) -> String? {
+        Dictionary(grouping: places.filter { !$0.city.isEmpty }, by: \.city).max { $0.value.count < $1.value.count }?.key
     }
 
     /// Frames the busiest city, so one trip abroad doesn't zoom the map out to the whole planet.
@@ -859,6 +879,7 @@ private struct SaveStep: View {
                 perk("person.2", "See where your friends love")
             }
             .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         } footer: {
             SignInButtons()

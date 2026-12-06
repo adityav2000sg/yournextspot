@@ -10,6 +10,8 @@ struct HomeView: View {
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
     @State private var showSurprise = Launch.has("-surprise")
+    @State private var showImport = Launch.has("-import")
+    @State private var showRate = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -19,7 +21,7 @@ struct HomeView: View {
                         .padding(.horizontal, Theme.margin)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
-                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }).padding(.horizontal, 16)
+                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, 16)
                     } else {
                     // 1. Your city at a glance.
                     NavigationLink(value: Route.map) { HomeHero() }
@@ -29,6 +31,9 @@ struct HomeView: View {
 
                     // 2. One pick for right now.
                     TonightCard().padding(.horizontal, 16).staggerIn(1)
+
+                    // Bring your history in, or finish rating what you brought.
+                    ImportHomeCard(onImport: { showImport = true }, onRate: { showRate = true }).padding(.horizontal, 16)
 
                     // Bookings your calendar remembers and you haven't logged.
                     FromCalendarCard().padding(.horizontal, 16)
@@ -100,6 +105,8 @@ struct HomeView: View {
             .sheet(isPresented: $showSurprise) {
                 SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
             }
+            .sheet(isPresented: $showImport) { ImportHistoryView() }
+            .fullScreenCover(isPresented: $showRate) { QuickRateView() }
             .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
         }
     }
@@ -217,6 +224,7 @@ struct UpNextCard: View {
 /// First launch: nothing logged, nothing saved. A map waiting for its first pins.
 struct HomeEmpty: View {
     var onSearch: (Experience?) -> Void
+    var onImport: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             EmptyMapHero().frame(height: 220).staggerIn(0)
@@ -234,6 +242,12 @@ struct HomeEmpty: View {
             .fixedSize(horizontal: false, vertical: true)
             .staggerIn(2)
             PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
+            Button(action: onImport) {
+                Label("Or bring your list from Notes or Google Maps", systemImage: "square.and.arrow.down.on.square")
+                    .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .tint(Theme.primaryText)
+            .staggerIn(4)
         }
         .padding(18)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))

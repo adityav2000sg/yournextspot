@@ -107,7 +107,7 @@ const pick = z.object({ key: z.string().min(1).max(200), rank: z.number().int().
 
 /**
  * Save a cover choice for everyone. "skip": a phone found this one was a logo or a menu, so move on to the next
- * (never past a cover someone chose by hand). "pick": someone chose it in Change cover; an admin's pick is locked.
+ * (never past a cover someone chose by hand). "pick": an editor (ADMIN_EMAILS) chose it in Change cover, which locks it for everyone.
  */
 placePhotosRouter.post("/place-photo/cover", requireAuth, async (req: Request, res) => {
   const b = pick.safeParse(req.body);
@@ -121,16 +121,17 @@ placePhotosRouter.post("/place-photo/cover", requireAuth, async (req: Request, r
     await prisma.googlePlaceRef.update({ where: { key }, data: { coverRank: next } });
     return res.json({ rank: next });
   }
-  if (saved.coverLocked && !isAdmin(req)) return res.json({ rank: saved.coverRank ?? 0, locked: true });
-  await prisma.googlePlaceRef.update({ where: { key }, data: { coverRank: rank, coverLocked: isAdmin(req) } });
-  res.json({ rank, locked: isAdmin(req) });
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can change a cover." });
+  await prisma.googlePlaceRef.update({ where: { key }, data: { coverRank: rank, coverLocked: true } });
+  res.json({ rank, locked: true });
 });
 
 /**
- * Up to four candidates for Change cover. Each one is a paid download, so they come out of the same daily cap,
+ * Up to four candidates for Change cover (editors only). Each one is a paid download, so they come out of the same daily cap,
  * and we stop early if the cap runs out.
  */
 placePhotosRouter.get("/place-photo/candidates", requireAuth, async (req: Request, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can change a cover." });
   if (!env.googlePlacesKey) return res.status(503).json({ error: "Venue photos aren't switched on yet.", code: "photos_off" });
   const q = query.safeParse(req.query);
   if (!q.success) return res.status(400).json({ error: "Check the place details." });

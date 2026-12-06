@@ -51,6 +51,8 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     shareVisits: user.shareVisits,
     homeCity: user.homeCity,
     memberSince: user.createdAt,
+    // Editors can hand-pick venue cover photos for everyone (see placePhotos.ts).
+    admin: env.adminEmails.includes(user.email.toLowerCase()),
   };
 }
 

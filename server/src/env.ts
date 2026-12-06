@@ -24,6 +24,11 @@ export const env = {
   publicMediaBase: (process.env.PUBLIC_MEDIA_BASE ?? "").replace(/\/$/, ""),
 
   // Native sign-in: audiences the identity tokens must be issued for.
+  // Sign in with Apple key (Developer account > Keys, "Sign in with Apple" ticked). Used to revoke Apple's link
+  // to Chili when someone deletes their account (App Store rule 5.1.1(v)).
+  appleSigninKeyId: process.env.APPLE_SIGNIN_KEY_ID ?? "",
+  appleSigninPrivateKey: (process.env.APPLE_SIGNIN_PRIVATE_KEY ?? "").replace(/\\n/g, "\n"),
+  appleTeamId: process.env.APPLE_TEAM_ID ?? "6KVBPSZ3WS",
   appleBundleIds: (process.env.APPLE_BUNDLE_IDS ?? "com.yournextspot.app").split(",").map((s) => s.trim()).filter(Boolean),
   googleClientIds: (process.env.GOOGLE_IOS_CLIENT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   // Cloudflare R2 (S3-compatible) for visit photos tied to the account.

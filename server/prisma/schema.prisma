@@ -77,6 +77,8 @@ model User {
   // sha256 of the E.164 phone number, set once it's been confirmed by text. The number itself isn't kept.
   phoneHash              String?         @unique
   phoneVerifiedAt        DateTime?
+  // Sign in with Apple refresh token, encrypted (lib/appleRevoke.ts). Revoked when the account is deleted.
+  appleRefreshToken      String?
   shareVisits            Boolean         @default(true)
   homeCity               String?
   avatarAt               DateTime?

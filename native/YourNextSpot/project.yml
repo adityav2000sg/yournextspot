@@ -8,6 +8,10 @@ packages:
   Vortex:
     url: https://github.com/twostraws/Vortex
     from: 1.0.6
+  # Only to check phone numbers by text (Firebase Phone Auth), not for sign-in.
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 12.0.0
 targets:
   YourNextSpot:
     type: application
@@ -15,6 +19,8 @@ targets:
     sources: [Sources, Resources, Shared]
     dependencies:
       - package: Vortex
+      - package: Firebase
+        product: FirebaseAuth
       - target: ChiliWidgets
       - target: ChiliMessages
     entitlements:

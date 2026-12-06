@@ -21,6 +21,8 @@ struct PhoneContact: Identifiable, Hashable {
     let name: String
     let phone: String?
     let emailHashes: [String]
+    var phoneHashes: [String] = []
+    var hashes: [String] { emailHashes + phoneHashes }
 }
 
 @MainActor
@@ -43,6 +45,7 @@ final class FindFriendsModel: ObservableObject {
             if !ok { state = .denied; return }
         }
         state = .loading
+        let cc = PhoneNumbers.homeCode
         let contacts = await Task.detached(priority: .userInitiated) { () -> [PhoneContact] in
             let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactEmailAddressesKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
             var out: [PhoneContact] = []
@@ -51,19 +54,20 @@ final class FindFriendsModel: ObservableObject {
                 guard !name.isEmpty else { return }
                 out.append(PhoneContact(id: c.identifier, name: name,
                                         phone: c.phoneNumbers.first?.value.stringValue,
-                                        emailHashes: c.emailAddresses.map { FindFriendsModel.hash($0.value as String) }))
+                                        emailHashes: c.emailAddresses.map { FindFriendsModel.hash($0.value as String) },
+                                        phoneHashes: c.phoneNumbers.compactMap { PhoneNumbers.e164($0.value.stringValue, defaultCode: cc).map(PhoneNumbers.hash) }))
             }
             return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }.value
 
-        let hashes = Array(Set(contacts.flatMap(\.emailHashes)).prefix(3000))
+        let hashes = Array(Set(contacts.flatMap(\.hashes)).prefix(3000))
         struct Body: Encodable { let hashes: [String] }
         struct R: Decodable { let people: [ContactMatch] }
         let r: R? = hashes.isEmpty ? nil : try? await API.call("POST", "/friends/match", body: Body(hashes: hashes))
         let people = r?.people ?? []
         var matched = Set<String>()
         onChili = people.compactMap { m in
-            guard let c = contacts.first(where: { $0.emailHashes.contains(m.emailHash ?? "") }) else { return (m.name, m) }
+            guard let c = contacts.first(where: { $0.hashes.contains(m.emailHash ?? "") }) else { return (m.name, m) }
             matched.insert(c.id)
             return (c.name, m)
         }
@@ -155,7 +159,7 @@ struct FindFriendsView: View {
             } header: {
                 Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").textCase(nil)
             } footer: {
-                Text("Found by email address. People who signed in with Apple and hid their email won't show up, so send them your code instead.")
+                Text("Found by phone number (for people who turned on \"Let friends find me by phone\") and email address. Not here? Send them your code.")
             }
 
             if !model.others.isEmpty {

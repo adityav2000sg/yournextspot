@@ -64,6 +64,7 @@ extension Experience {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        PhoneCheck.configure()
         MainActor.assumeIsolated { Trips.shared.setUp() }
         return true
     }

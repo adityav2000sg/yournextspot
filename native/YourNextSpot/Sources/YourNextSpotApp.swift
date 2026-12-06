@@ -122,6 +122,7 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        if PhoneCheck.handle(url) { return }
         let parts = url.pathComponents.filter { $0 != "/" }
         let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)
         if let game {

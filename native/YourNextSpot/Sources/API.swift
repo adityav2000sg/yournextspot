@@ -156,6 +156,8 @@ struct MeUser: Codable, Equatable {
     var inviteCode: String?
     var inviteUrl: String?
     var shareVisits: Bool
+    /// Friends can find you by your (text-checked) phone number.
+    var phoneVerified: Bool?
     var homeCity: String?
     var avatarVersion: Int64?
     /// Editors can hand-pick venue cover photos for everyone.

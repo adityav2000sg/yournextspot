@@ -65,6 +65,7 @@ struct ProfileView: View {
                             get: { session.user?.shareVisits ?? true },
                             set: { v in Task { await session.update(shareVisits: v) } }))
                             .tint(Theme.primary)
+                        PhoneFindRow()
                     }
                     Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)

@@ -94,15 +94,32 @@ struct TonightCard: View {
     private var pick: (Place, String)? {
         let all = candidates
         if let chosen, let hit = all.first(where: { $0.0 == chosen }) { return hit }
-        return all.first
+        return all.first { fitsNow($0.0) } ?? all.first
     }
 
-    private func choose() async {
-        let all = candidates
-        for (p, _) in all.prefix(5) {
-            _ = await PlaceImages.shared.image(for: p, size: Self.size)
-            if let src = PlaceImages.shared.source(p, size: Self.size), src != .map { chosen = p; return }
+    /// Bars only once it's evening; coffee only in the day.
+    private func fitsNow(_ p: Place) -> Bool {
+        let h = Calendar.current.component(.hour, from: .now)
+        switch p.experience {
+        case .bar: return h >= 17 || h < 3
+        case .coffee: return (6..<18).contains(h)
+        case .restaurant: return true
         }
+    }
+
+    /// Prefer the venue's own photo (website or Wikimedia), then a street view, never a bare map.
+    private func choose() async {
+        let all = candidates.filter { fitsNow($0.0) }.prefix(6)
+        var street: Place?
+        for (p, _) in all {
+            _ = await PlaceImages.shared.image(for: p, size: Self.size)
+            switch PlaceImages.shared.source(p, size: Self.size) {
+            case .website?, .wikimedia?: chosen = p; return
+            case .street?: if street == nil { street = p }
+            default: break
+            }
+        }
+        if let street { chosen = street }
     }
 
     var body: some View {

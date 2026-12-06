@@ -149,10 +149,20 @@ struct SearchAddView: View {
     private var groups: [OutletGroup] {
         let items = apple.items.filter { filter == nil || Place(item: $0).experience == filter }
         var order: [String] = [], byKey: [String: [MKMapItem]] = [:]
-        for i in items {
-            let k = (i.name ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces)
+        // "Saddle Cafe - Grove Mall", "Saddle Al Wasl" and "Saddle" are one brand: group on the name before
+        // any branch suffix, then fold "Saddle <something>" into "Saddle" when that plain name is in the results.
+        func base(_ name: String) -> String {
+            var n = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
+            return n.trimmingCharacters(in: .whitespaces)
+        }
+        let keys = items.map { base($0.name ?? "") }
+        let plain = Set(keys)
+        for (i, item) in items.enumerated() {
+            var k = keys[i]
+            if let root = plain.filter({ $0 != k && k.hasPrefix($0 + " ") && $0.count >= 3 }).min(by: { $0.count < $1.count }) { k = root }
             if byKey[k] == nil { order.append(k) }
-            byKey[k, default: []].append(i)
+            byKey[k, default: []].append(item)
         }
         return order.map { k in
             var list = byKey[k]!
@@ -220,7 +230,7 @@ struct SearchAddView: View {
             .transition(.opacity)
         }
         let others = apple.completions.filter { c in !groups.contains { $0.id == c.title.lowercased() } }
-        if !others.isEmpty && !apple.loading {
+        if !others.isEmpty && !apple.loading && groups.count < 3 {
             ResultGroup(title: "Did you mean") {
                 ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
                     Button {
@@ -337,6 +347,14 @@ enum LinkParser {
 }
 
 extension Place {
+    /// Apple sometimes names a district "Sector" or "Zone 3"; that tells nobody anything, so fall back to the street.
+    static func cleanArea(_ s: String?) -> String? {
+        guard let s, !s.isEmpty else { return nil }
+        let generic = ["sector", "zone", "block", "district", "area", "ward", "unnamed"]
+        let first = s.lowercased().split(separator: " ").first.map(String.init) ?? ""
+        return generic.contains(first) ? nil : s
+    }
+
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {
         let exp: Experience
@@ -349,7 +367,7 @@ extension Place {
         let pm = item.placemark
         self.init(id: item.identifier?.rawValue ?? "\(item.name ?? "place")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))",
                   name: item.name ?? "Place",
-                  experience: exp, cuisine: exp.single, area: pm.subLocality ?? pm.thoroughfare ?? "",
+                  experience: exp, cuisine: exp.single, area: Place.cleanArea(pm.subLocality) ?? pm.thoroughfare ?? "",
                   lat: c.latitude, lng: c.longitude,
                   city: pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "", country: pm.isoCountryCode ?? "")
     }
@@ -411,7 +429,11 @@ struct BadgePill: View {
 struct OutletGroup: Identifiable {
     let id: String
     let items: [MKMapItem]
-    var name: String { items.first?.name ?? "" }
+    var name: String {
+        let n = items.first?.name ?? ""
+        for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { return String(n[..<r.lowerBound]) } }
+        return items.count > 1 ? (items.map { $0.name ?? "" }.min { $0.count < $1.count } ?? n) : n
+    }
     var cities: String {
         var seen = Set<String>(), out: [String] = []
         for i in items { if let c = i.placemark.locality ?? i.placemark.administrativeArea, seen.insert(c).inserted { out.append(c) } }

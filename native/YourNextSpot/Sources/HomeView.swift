@@ -13,7 +13,7 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: store.cities.first?.id.isEmpty == false, showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: store.cities.first?.id.isEmpty == false, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {

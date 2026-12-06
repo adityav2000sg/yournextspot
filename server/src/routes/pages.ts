@@ -13,7 +13,7 @@ function page(title: string, body: string) {
   body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
   main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
   h1{font-size:34px;line-height:1.1;margin:0 0 8px} h2{font-size:21px;margin:32px 0 6px}
-  a{color:#E5432D} .muted{color:#6b625a} .btn{display:inline-block;background:#E5432D;color:#fff;
+  a{color:#C21E2B} .muted{color:#6b625a} .btn{display:inline-block;background:#C21E2B;color:#fff;
   padding:15px 22px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:18px}
 </style></head><body><main>${body}</main></body></html>`;
 }

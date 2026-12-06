@@ -10,7 +10,13 @@ import CoreLocation
 /// Then we pick from the top few so it still feels like a surprise.
 @MainActor
 enum Surprise {
-    struct Pick { let place: Place; let reason: String }
+    struct Pick {
+        let place: Place
+        let reason: String
+        var rating: Double? = nil
+        var ratingCount: Int? = nil
+        var tags: SmartPicks.Tags? = nil
+    }
 
     private static let junk = ["mart", "minimart", "mini mart", "supermarket", "grocer", "provision", "convenience", "7-eleven", "7 eleven",
                                "cheers", "fairprice", "giant", "cold storage", "sheng siong", "petrol", "shell ", "esso", "caltex", "spc ",
@@ -45,7 +51,7 @@ enum Surprise {
     }
 
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
-                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil) async -> Pick? {
+                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false) async -> Pick? {
         // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
         if favourite {
             let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && (filter == nil || $0.place.experience == filter) }
@@ -65,7 +71,8 @@ enum Surprise {
         // Hit list first: you already said you want to go.
         let saved = store.wantToGo.filter { !store.visited($0) && (filter == nil || $0.experience == filter) }
             .filter { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: here) < min(radius, 2500) }
-        if let p = saved.randomElement() { return Pick(place: p, reason: "It's on your hit list, and it's close") }
+        let rejected = TastePrefs.shared.rejected
+        if !skipHitList, let p = saved.filter({ !rejected.contains($0.id) }).randomElement() { return Pick(place: p, reason: "It's on your hit list, and it's close") }
 
         // Candidates: a wider net than "next door", one request per kind so restaurants don't crowd out bars.
         var items: [MKMapItem] = []
@@ -102,8 +109,20 @@ enum Surprise {
             if friendIDs.contains(place.id) { score += 3; reason = "A friend would go back" }
             scored.append((item, place, score, reason))
         }
+        scored.removeAll { rejected.contains($0.place.id) }
         guard !scored.isEmpty else { return nil }
         scored.sort { $0.score > $1.score }
+
+        // The smart way: our server knows what each place really is (food court, mall unit, aesthetic café...),
+        // weighs it against your taste and people like you, and checks Google's rating on the final few.
+        if let smart = await SmartPicks.rank(scored.prefix(30).map { ($0.place, $0.item.url != nil) }, store: store) {
+            let byID = Dictionary(scored.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
+            for r in smart {
+                guard let c = byID[r.key] else { continue }
+                if let limit, let m = await minutes(from: here, to: c.place, by: limit.transport), m > limit.minutes { continue }
+                return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags)
+            }
+        }
 
         // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
         if let limit {
@@ -136,7 +155,7 @@ enum Surprise {
     }
 
     /// What you like, from your own verdicts: positive for things you rate well, negative for things you don't.
-    private struct Taste {
+    struct Taste {
         var experience: [Experience: Double] = [:]
         var cuisine: [String: Double] = [:]
         @MainActor init(_ store: Store) {
@@ -173,6 +192,9 @@ struct SurpriseSheet: View {
     @State private var familiar = false
     @State private var working = false
     @State private var note: String?
+    @State private var pick: Surprise.Pick?
+    @State private var askWhy = false
+    @ObservedObject private var taste = TastePrefs.shared
 
     var body: some View {
         NavigationStack {
@@ -195,6 +217,24 @@ struct SurpriseSheet: View {
                         option("Somewhere new", "A spot you haven't tried", "sparkles", on: !familiar) { familiar = false }
                         option("An old favourite", "One you said you'd go back to", "heart.fill", on: familiar) { familiar = true }
                     }
+                    if !familiar {
+                        group("Your taste") {
+                            HStack(spacing: 8) {
+                                ForEach(TastePrefs.Budget.allCases, id: \.self) { b in chip(b.title, on: taste.budget == b) { taste.budget = b } }
+                            }
+                            HStack(spacing: 8) {
+                                ForEach(TastePrefs.Style.allCases, id: \.self) { st in chip(st.title, on: taste.style == st) { taste.style = st } }
+                            }
+                            Toggle(isOn: $taste.newcomer) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("New in town").font(Typo.headline)
+                                    Text("Places worth travelling for first").font(Typo.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .tint(Theme.primary)
+                            .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                    }
                     if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
                 }
                 .padding(Theme.margin)
@@ -208,7 +248,49 @@ struct SurpriseSheet: View {
                     .disabled(working)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
+            .overlay { if let pick { reveal(pick).transition(.opacity.combined(with: .scale(scale: 0.96))) } }
+            .animation(.spring(duration: 0.4), value: pick?.place.id)
         }
+    }
+
+    /// The pick, with why we chose it, and a one-tap way to say it's wrong (which teaches the next pick).
+    private func reveal(_ p: Surprise.Pick) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(p.place.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+                Text(p.place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                if let r = p.rating {
+                    Label("\(String(format: "%.1f", r)) on Google\(p.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
+                        .font(Typo.secondary).foregroundStyle(Theme.ink)
+                }
+                if let tags = p.tags {
+                    Text(([String(repeating: "$", count: tags.priceTier)] + tags.vibes.map { $0.replacingOccurrences(of: "-", with: " ").capitalized }).joined(separator: " · "))
+                        .font(Typo.caption).foregroundStyle(.secondary)
+                }
+                Text(p.reason).font(Typo.body).foregroundStyle(Theme.ink).padding(.top, 4)
+            }
+            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            if askWhy {
+                Text("What was off?").font(Typo.headline)
+                FlowChips(items: TastePrefs.NotForMe.allCases.map { ($0.id, $0.title) }) { id in
+                    guard let why = TastePrefs.NotForMe(rawValue: id) else { return }
+                    taste.notForMe(p.place, because: why)
+                    if why == .far, let r = Reach(rawValue: reach.rawValue), r != .walk { reach = r == .trip ? .ride : .walk }
+                    askWhy = false; pick = nil; go()
+                }
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 10) {
+                PrimaryButton(title: "Let's go", icon: "arrow.right") { dismiss(); onPick(p.place) }
+                Button(askWhy ? "Never mind" : "Not for me") { withAnimation(.snappy) { askWhy.toggle() } }
+                    .font(Typo.headline).foregroundStyle(Theme.primaryText).frame(height: 44)
+            }
+        }
+        .padding(Theme.margin)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ground)
     }
 
     private func go() {
@@ -220,9 +302,9 @@ struct SurpriseSheet: View {
                 note = "Turn on location in Settings so we know where you're starting from."; return
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-            if let pick = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar, within: reach.limit) {
-                dismiss()
-                onPick(pick.place)
+            if let found = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar,
+                                               within: reach.limit, skipHitList: !taste.rejected.isEmpty) {
+                pick = found
             } else {
                 note = familiar ? "None of your favourites are that close. Try a longer reach." : "Nothing new worth it in that range. Try a longer reach."
             }
@@ -261,3 +343,23 @@ struct SurpriseSheet: View {
         .buttonStyle(.pressable)
     }
 }
+
+/// Reason chips that wrap onto as many lines as they need.
+struct FlowChips: View {
+    let items: [(id: String, title: String)]
+    var tap: (String) -> Void
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(items, id: \.id) { it in
+                Button { tap(it.id) } label: {
+                    Text(it.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Theme.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.12)))
+                }
+                .buttonStyle(.pressable)
+            }
+        }
+    }
+}
+

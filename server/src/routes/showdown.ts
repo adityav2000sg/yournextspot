@@ -1,0 +1,89 @@
+import { Router, type Request, type Response } from "express";
+import {
+  ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, playAgain, publicRoom,
+  secretToId, startRoom, submitSwipes, vote, waitForChange,
+} from "../lib/showdown.js";
+
+/**
+ * Chili Showdown rooms. No sign-in needed: a room code plus a per-player secret is enough
+ * for a game that lasts two minutes. Phones long-poll GET /:code?v=<version> for changes.
+ */
+export const showdownRouter = Router();
+
+// A light per-IP limit on room creation so nobody can fill memory.
+const created = new Map<string, number[]>();
+function limitCreate(ip: string) {
+  const now = Date.now();
+  const recent = (created.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
+  if (recent.length >= 30) throw new ShowdownError(429, "Easy there. Try again in a few minutes.");
+  recent.push(now);
+  created.set(ip, recent);
+}
+setInterval(() => created.clear(), 60 * 60_000).unref();
+
+function send(res: Response, fn: () => unknown) {
+  try {
+    res.set("Cache-Control", "no-store").json(fn());
+  } catch (e) {
+    if (e instanceof ShowdownError) return res.status(e.status).json({ error: e.message });
+    console.error("showdown", e);
+    res.status(500).json({ error: "Something went wrong. Try again." });
+  }
+}
+
+const secretOf = (req: Request): unknown => req.header("x-showdown-secret") ?? req.body?.secret;
+
+showdownRouter.post("/", (req, res) =>
+  send(res, () => {
+    limitCreate(req.ip || "unknown");
+    const { room, me } = createRoom(req.body?.name, req.body?.vibe);
+    return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
+  })
+);
+
+showdownRouter.post("/:code/join", (req, res) =>
+  send(res, () => {
+    const { room, me } = joinRoom(req.params.code, req.body?.name);
+    return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
+  })
+);
+
+showdownRouter.get("/:code", async (req, res) => {
+  try {
+    const room = getRoom(req.params.code);
+    const since = Number(req.query.v);
+    if (Number.isFinite(since)) {
+      let closed = false;
+      req.on("close", () => (closed = true));
+      await waitForChange(room, since, 25_000);
+      if (closed) return;
+    }
+    const r = getRoom(req.params.code);
+    res.set("Cache-Control", "no-store").json({ room: publicRoom(r, secretToId(r, secretOf(req))) });
+  } catch (e) {
+    if (e instanceof ShowdownError) return res.status(e.status).json({ error: e.message });
+    res.status(500).json({ error: "Something went wrong. Try again." });
+  }
+});
+
+const act = (fn: (code: string, secret: unknown, body: Record<string, unknown>) => void) =>
+  (req: Request, res: Response) =>
+    send(res, () => {
+      const secret = secretOf(req);
+      fn(req.params.code, secret, req.body ?? {});
+      const r = getRoom(req.params.code);
+      return { room: publicRoom(r, secretToId(r, secret)) };
+    });
+
+showdownRouter.post("/:code/cards", act((code, s, b) =>
+  offerCards(code, s, b.cards as never[], b.nearby as never[] | undefined, b.vibe as string | undefined)));
+showdownRouter.post("/:code/start", act((code, s) => startRoom(code, s)));
+showdownRouter.post("/:code/swipes", act((code, s, b) => submitSwipes(code, s, b.likes)));
+showdownRouter.post("/:code/vote", act((code, s, b) => vote(code, s, Number(b.match), b.pick)));
+showdownRouter.post("/:code/again", act((code, s) => playAgain(code, s)));
+showdownRouter.post("/:code/leave", (req, res) =>
+  send(res, () => {
+    leaveRoom(req.params.code, secretOf(req));
+    return { ok: true };
+  })
+);

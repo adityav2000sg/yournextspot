@@ -57,3 +57,12 @@ pagesRouter.get("/invite/:code", (req, res) => {
 <a class="btn" href="yournextspot://invite/${code}">Open in the app</a>
 <p class="muted" style="margin-top:22px">Don't have it yet? Get Chili from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`));
 });
+
+pagesRouter.get("/showdown/:code", (req, res) => {
+  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
+  res.type("html").send(page("Showdown", `
+<h1>Where are we eating?</h1>
+<p>You've been pulled into a Chili Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
+<a class="btn" href="yournextspot://showdown/${code}">Join the game</a>
+<p class="muted" style="margin-top:22px">Don't have Chili yet? Get it from the App Store, then tap this link again. Your game code is <b>${code}</b>.</p>`));
+});

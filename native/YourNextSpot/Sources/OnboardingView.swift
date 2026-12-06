@@ -508,7 +508,7 @@ private struct RateStep: View {
                                     Text(p.name).font(Typo.secondary.weight(.semibold)).lineLimit(1)
                                         .foregroundStyle(on ? .white : Theme.ink)
                                         .padding(.horizontal, 14).frame(height: 38)
-                                        .background(on ? Theme.ink : Theme.card, in: Capsule())
+                                        .background(on ? Theme.primary : Theme.card, in: Capsule())
                                 }
                                 .buttonStyle(.pressable)
                             }
@@ -568,7 +568,7 @@ private struct RevealStep: View {
             .frame(maxHeight: .infinity)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(goodbye).font(Typo.body.weight(.medium)).foregroundStyle(Theme.peach)
+                Text(goodbye).font(Typo.body.weight(.medium)).foregroundStyle(Color(uiColor: UIColor(hex: 0xF6D5D1)))
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(count)").font(Typo.display(84)).contentTransition(.numericText(value: Double(count)))
                     Text(places.count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2)
@@ -586,7 +586,7 @@ private struct RevealStep: View {
             Button(action: next) {
                 Text("Keep it growing").font(Typo.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
                     .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.pressable)

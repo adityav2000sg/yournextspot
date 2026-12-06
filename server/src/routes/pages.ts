@@ -1,14 +1,22 @@
 import { Router } from "express";
+import { prisma } from "../prisma.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
 
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 
-function page(title: string, body: string) {
+const APP_STORE_ID = "6843389615";
+const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+
+function esc(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+function page(title: string, body: string, head = "") {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Chili</title>
+<title>${title} · Chili</title>${head}
 <style>
   body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
   main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
@@ -53,13 +61,53 @@ pagesRouter.get("/support", (_req, res) => {
 <p><a href="/privacy">Privacy policy</a></p>`));
 });
 
-pagesRouter.get("/invite/:code", (req, res) => {
+/** Invite links get a rich preview in WhatsApp, iMessage and Instagram: the inviter's name, how many spots
+ * they've logged, and a branded picture. Opening it on an iPhone offers the app through Apple's banner. */
+pagesRouter.get("/invite/:code", async (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 12).toUpperCase();
-  res.type("html").send(page("You're invited", `
-<h1>You're invited to Chili</h1>
-<p>A friend wants to swap spots with you: where they've eaten, what they'd go back for, and what's on their hit list.</p>
-<a class="btn" href="yournextspot://invite/${code}">Open in the app</a>
-<p class="muted" style="margin-top:22px">Don't have it yet? Get Chili from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`));
+  let name: string | null = null;
+  let spots = 0;
+  let cities = 0;
+  try {
+    const u = await prisma.user.findUnique({ where: { inviteCode: code }, select: { id: true, displayName: true } });
+    if (u) {
+      name = u.displayName?.trim().split(/\s+/)[0] || null;
+      const vs = await prisma.visitEntry.findMany({
+        where: { userId: u.id },
+        select: { googlePlaceId: true, applePlaceId: true, clientKey: true, spotId: true, city: true },
+      });
+      spots = new Set(vs.map((v) => v.googlePlaceId ?? v.applePlaceId ?? v.spotId ?? v.clientKey)).size;
+      cities = new Set(vs.map((v) => v.city).filter(Boolean)).size;
+    }
+  } catch {
+    // A preview without the name is still a preview.
+  }
+  const who = name ? esc(name) : "A friend";
+  const title = name ? `${who} invited you to Chili` : "You're invited to Chili";
+  const tally = spots >= 3
+    ? `${who} has rated ${spots} spots${cities > 1 ? ` across ${cities} cities` : ""}. `
+    : "";
+  const desc = `${tally}Rate every restaurant, café and bar you go to, and swap favourites with friends.`;
+  const base = `${req.protocol}://${req.get("host")}`;
+  const url = `${base}/invite/${code}`;
+  const head = `
+<meta name="description" content="${desc}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chili">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${base}/invite-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://invite/${code}">`;
+  res.type("html").send(page(title, `
+<h1>${title}</h1>
+<p>${tally}${name ? "They want" : "Someone wants"} to swap spots with you: where they've eaten, what they'd go back for, and what's on their hit list.</p>
+<a class="btn" href="yournextspot://invite/${code}">Open in Chili</a>
+<a class="btn" style="background:#1E1A16;margin-left:8px" href="${APP_STORE_URL}">Get the app</a>
+<p class="muted" style="margin-top:22px">Already got it? Tap Open in Chili and you're friends. New to Chili? Get it, then tap this link again. Your invite code is <b>${code}</b>.</p>`, head));
 });
 
 pagesRouter.get("/showdown/:code", (req, res) => {

@@ -101,8 +101,13 @@ struct ListCard: View {
             ZStack(alignment: .bottomLeading) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
                     ForEach(0..<4, id: \.self) { i in
-                        Rectangle().fill(i < places.count ? places[i].experience.color.opacity(0.35 + Double(i) * 0.12) : Theme.fill)
-                            .frame(height: 52)
+                        if i < places.count {
+                            Color.clear.frame(height: 52)
+                                .overlay(PlaceThumb(place: places[i], size: CGSize(width: 150, height: 104), corner: 0))
+                                .clipped()
+                        } else {
+                            Rectangle().fill(Theme.fill).frame(height: 52)
+                        }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

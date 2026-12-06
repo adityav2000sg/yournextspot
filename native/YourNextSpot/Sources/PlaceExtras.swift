@@ -310,7 +310,7 @@ final class PlaceImages {
     }
 
     private func key(_ p: Place, _ size: CGSize) -> String {
-        let raw = "v2|\(p.id)|\(Int(size.width))x\(Int(size.height))"
+        let raw = "v3|\(p.id)|\(Int(size.width))x\(Int(size.height))"
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -406,10 +406,30 @@ final class PlaceImages {
             guard let (bytes, r) = try? await URLSession.shared.data(for: ireq), (r as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: bytes) else { continue }
             let w = image.size.width * image.scale, h = image.size.height * image.scale
-            guard w >= 400, h >= 250, (0.55...2.4).contains(w / h) else { continue }
+            guard w >= 400, h >= 250, (0.55...2.4).contains(w / h), looksLikePhoto(image) else { continue }
             return image
         }
         return nil
+    }
+
+    /// Sites love to use their logo as the preview image. A logo is mostly one flat background colour with few
+    /// distinct colours; a photo of food or a room isn't. Judged on a tiny 24×24 copy, so it's instant.
+    nonisolated static func looksLikePhoto(_ image: UIImage) -> Bool {
+        guard let cg = image.cgImage else { return false }
+        let n = 24
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        guard let ctx = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return true }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var bins: [Int: Int] = [:]
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let key = (Int(px[i]) >> 4) << 8 | (Int(px[i + 1]) >> 4) << 4 | Int(px[i + 2]) >> 4
+            bins[key, default: 0] += 1
+        }
+        let top = bins.values.max() ?? 0
+        let dominant = Double(top) / Double(n * n)
+        return dominant < 0.35 && bins.count >= 60
     }
 
     /// Image URLs worth trying, best first: declared preview images, then big-looking <img> photos. Logos and icons left out.

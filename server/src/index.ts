@@ -22,6 +22,7 @@ import { phoneRouter } from "./routes/phone.js";
 import { walletPassRouter } from "./routes/walletPass.js";
 import { recsRouter } from "./routes/recs.js";
 import { friendMatchesRouter } from "./routes/friendMatches.js";
+import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
 
@@ -93,6 +94,8 @@ if (fs.existsSync(clientDist)) {
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }
+
+ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 
 app.listen(env.port, () => {
   console.log(`\n  YourNextSpot API ready on http://localhost:${env.port}`);

@@ -153,7 +153,7 @@ struct PlacePage: View {
             .overlay(alignment: .topTrailing) {
                 if scene != nil {
                     Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
-                        Label(showStreet ? "Photo" : "Street view", systemImage: showStreet ? "photo" : "binoculars.fill")
+                        Label(showStreet ? "Back" : "See the street", systemImage: showStreet ? "photo" : "binoculars.fill")
                             .font(Typo.caption.weight(.semibold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.regularMaterial, in: Capsule())
@@ -163,7 +163,7 @@ struct PlacePage: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src != .map {
+                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src == .website || src == .wikimedia {
                     Text(src == .website ? "Their website" : src == .wikimedia ? "Wikimedia" : "Look Around")
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                         .padding(12)
@@ -342,9 +342,7 @@ struct PlacePage: View {
             let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
             out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
         }
-        if let c = enriched.realCuisine {
-            out.append(("Kind", c, Theme.ink))
-        }
+
         if out.count < 4, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
             out.append(("Pay", pay.text, Theme.ink))
         }

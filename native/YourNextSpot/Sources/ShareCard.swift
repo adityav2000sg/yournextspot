@@ -276,7 +276,7 @@ struct ShareComposer: View {
                     .sensoryFeedback(.selection, trigger: paint)
 
                     HStack(spacing: 8) {
-                        ToggleChip(title: "Photo", on: $usePhoto)
+                        if content.photo != nil || streetPhoto != nil { ToggleChip(title: "Photo", on: $usePhoto) }
                         if content.order != nil { ToggleChip(title: "What I had", on: $showOrder) }
                     }
                     .buttonStyle(.pressable)

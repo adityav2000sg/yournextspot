@@ -605,12 +605,12 @@ struct HeroArt: View {
     let experience: Experience
     var body: some View {
         ZStack {
-            LinearGradient(colors: [experience.color.opacity(0.92), experience.color], startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [.white.opacity(0.22), .clear], center: .topLeading, startRadius: 10, endRadius: 360)
+            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x2A231E)), Color(uiColor: UIColor(hex: 0x1E1A16))], startPoint: .topLeading, endPoint: .bottomTrailing)
+            RadialGradient(colors: [experience.color.opacity(0.45), .clear], center: .topTrailing, startRadius: 10, endRadius: 380)
             GeometryReader { g in
-                ExperienceIcon(experience: experience, color: .white.opacity(0.16))
-                    .frame(width: g.size.height * 0.9, height: g.size.height * 0.9)
-                    .position(x: g.size.width * 0.78, y: g.size.height * 0.42)
+                ExperienceIcon(experience: experience, color: experience.color.opacity(0.55))
+                    .frame(width: g.size.height * 0.62, height: g.size.height * 0.62)
+                    .position(x: g.size.width * 0.76, y: g.size.height * 0.40)
             }
         }
     }

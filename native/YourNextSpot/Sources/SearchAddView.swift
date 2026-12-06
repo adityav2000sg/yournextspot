@@ -16,6 +16,7 @@ struct SearchAddView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var showCalendar = false
     @State private var surprise = false
+    @State private var surprising = false
     @State private var note: String?
     @State private var nearTitle = "Near you"
     @State private var expanded: Set<String> = []
@@ -38,7 +39,7 @@ struct SearchAddView: View {
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
-                        if apple.loading && apple.nearbyItems.isEmpty { SearchingPulse(city: nil) }
+                        if surprising || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
                             ResultGroup(title: nearTitle) {
@@ -73,11 +74,10 @@ struct SearchAddView: View {
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
-            .onChange(of: apple.nearbyItems) { _, items in
+            .onChange(of: apple.nearbyItems) { _, _ in
                 guard surprise else { return }
                 surprise = false
-                let fresh = items.map(Place.init(item:)).filter { !store.visited($0) }
-                if let pick = fresh.randomElement() { path.append(.place(pick)) } else { note = "You've been everywhere near here. Impressive." }
+                runSurprise()
             }
             .sheet(isPresented: $showCalendar) {
                 CalendarPicks { name, coord in
@@ -93,6 +93,17 @@ struct SearchAddView: View {
                 apple.setRegion(center: store.city.center, span: store.city.span)
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
             }
+        }
+    }
+
+    private func runSurprise() {
+        guard let here = apple.here, !surprising else { return }
+        surprising = true
+        Task {
+            let pick = await Surprise.pick(near: here, store: store, filter: filter)
+            surprising = false
+            if let pick { note = pick.reason + "."; path.append(.place(pick.place)) }
+            else { note = "Nothing new worth the walk around here. Try another area." }
         }
     }
 
@@ -145,9 +156,33 @@ struct SearchAddView: View {
         }
     }
 
-    /// Apple's results, with every outlet of a chain gathered under one name.
-    private var groups: [OutletGroup] {
+    /// Apple's results, sorted into places you can actually get to first: near you, then the city
+    /// you're browsing, then every other city Apple found (each with its outlets grouped).
+    private var sections: [(title: String, groups: [OutletGroup])] {
         let items = apple.items.filter { filter == nil || Place(item: $0).experience == filter }
+        var near: [MKMapItem] = [], byCity: [String: [MKMapItem]] = [:], cityOrder: [String] = []
+        for i in items {
+            if let here = apple.here, let loc = i.placemark.location, loc.distance(from: here) < 30_000 { near.append(i); continue }
+            let c = Place(item: i).city
+            let key = c.isEmpty ? "Elsewhere" : c
+            if byCity[key] == nil { cityOrder.append(key) }
+            byCity[key, default: []].append(i)
+        }
+        let browsing = store.city.id
+        cityOrder.sort { a, b in
+            if (a == browsing) != (b == browsing) { return a == browsing }
+            return (byCity[a]?.count ?? 0) > (byCity[b]?.count ?? 0)
+        }
+        var out: [(String, [OutletGroup])] = []
+        if !near.isEmpty { out.append(("Near you", groups(near))) }
+        for c in cityOrder { out.append(("In \(c)", groups(byCity[c]!))) }
+        return out
+    }
+
+    private var groups: [OutletGroup] { sections.flatMap(\.groups) }
+
+    /// Every outlet of a chain gathered under one name.
+    private func groups(_ items: [MKMapItem]) -> [OutletGroup] {
         var order: [String] = [], byKey: [String: [MKMapItem]] = [:]
         // "Saddle Cafe - Grove Mall", "Saddle Al Wasl" and "Saddle" are one brand: group on the name before
         // any branch suffix, then fold "Saddle <something>" into "Saddle" when that plain name is in the results.
@@ -187,12 +222,14 @@ struct SearchAddView: View {
                 }
             }
         }
-        let groups = self.groups
+        let sections = self.sections
+        let groups = sections.flatMap(\.groups)
         if apple.loading && groups.isEmpty {
             SearchingPulse(city: store.city.id.isEmpty ? nil : store.city.name)
         } else if !groups.isEmpty {
-            ResultGroup(title: "Everywhere") {
-                ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
+          ForEach(sections, id: \.title) { section in
+            ResultGroup(title: section.title) {
+                ForEach(Array(section.groups.enumerated()), id: \.element.id) { i, g in
                     if g.items.count == 1 {
                         NavigationLink(value: Route.place(Place(item: g.items[0]))) {
                             PlaceResultRow(item: g.items[0], here: apple.here, badge: badge(Place(item: g.items[0])))
@@ -221,6 +258,9 @@ struct SearchAddView: View {
                     }
                 }
             }
+          }
+            Text("Apple Maps shows the closest matches to you and the city you're browsing. For somewhere else, add the city, like \u{201C}\(apple.query) Sydney\u{201D}.")
+                .font(Typo.caption).foregroundStyle(.secondary)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Nothing called that. Yet.").font(Typo.title)
@@ -274,7 +314,7 @@ struct SearchAddView: View {
                     Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "From Apple or Google Maps") }.staggerIn(0)
                     PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll work out where it was") }.staggerIn(1)
                     Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "From calendar", sub: "Your recent bookings") }.staggerIn(2)
-                    Button { note = nil; surprise = true; nearTitle = "Near you"; apple.findNearby() } label: { WayTile(icon: "dice", title: "Surprise me", sub: "Somewhere new, nearby") }.staggerIn(3)
+                    Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: { WayTile(icon: "dice", title: "Surprise me", sub: "Somewhere new, nearby") }.staggerIn(3)
                 }
             }
             .buttonStyle(.pressable)

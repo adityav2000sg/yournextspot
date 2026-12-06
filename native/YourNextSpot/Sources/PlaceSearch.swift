@@ -26,6 +26,11 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         .restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket,
     ])
 
+    /// For "near me" lists: no grocers or markets (those are what turn up mini marts).
+    static let nearFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife])
+
+    private static func clean(_ items: [MKMapItem]) -> [MKMapItem] { items.filter { !Surprise.isJunk($0.name ?? "") } }
+
     func setRegion(center: CLLocationCoordinate2D, span: Double) {
         region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span * 4, longitudeDelta: span * 5))
         completer.region = region
@@ -101,8 +106,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     func nearby(_ c: CLLocationCoordinate2D, radius: Double = 150) async {
         loading = true
         let request = MKLocalPointsOfInterestRequest(center: c, radius: radius)
-        request.pointOfInterestFilter = Self.foodFilter
-        nearbyItems = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+        request.pointOfInterestFilter = Self.nearFilter
+        nearbyItems = Self.clean((try? await MKLocalSearch(request: request).start().mapItems) ?? [])
         loading = false
     }
 
@@ -143,8 +148,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         guard let here = locations.last?.coordinate else { return }
         Task { @MainActor in
             let request = MKLocalPointsOfInterestRequest(center: here, radius: 800)
-            request.pointOfInterestFilter = Self.foodFilter
-            self.nearbyItems = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+            request.pointOfInterestFilter = Self.nearFilter
+            self.nearbyItems = Self.clean((try? await MKLocalSearch(request: request).start().mapItems) ?? [])
             self.loading = false
         }
     }

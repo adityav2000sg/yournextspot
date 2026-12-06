@@ -1,0 +1,702 @@
+import SwiftUI
+import MapKit
+import PhotosUI
+import Vision
+import UniformTypeIdentifiers
+
+// MARK: - Bring your history: paste a Notes list, drop in screenshots, or a Google Takeout file, and every
+// place is matched on Apple Maps. All on the phone, free: Vision reads screenshots, MapKit does the matching.
+
+/// One line someone gave us, before it's matched to a real place.
+struct ImportCandidate: Identifiable, Hashable {
+    let id = UUID()
+    var query: String
+    var near: CLLocationCoordinate2D?
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    func hash(into h: inout Hasher) { h.combine(id) }
+}
+
+enum HistoryImport {
+    static let maxLines = 200
+
+    // MARK: Reading text
+
+    /// Words from app screens (Notes, Google Maps, Instagram) that are never a place.
+    private static let noise: Set<String> = [
+        "saved", "share", "directions", "open", "closed", "opens", "closes", "open now", "add note", "note", "notes",
+        "reviews", "edit", "follow", "following", "places", "place", "search", "list", "lists", "want to go", "favourites",
+        "favorites", "starred places", "labeled", "visited", "done", "back", "more", "menu", "call", "website", "start",
+        "save", "today", "yesterday", "restaurants", "cafes", "cafés", "bars", "food", "coffee", "drinks", "to try",
+        "been", "map", "maps", "google maps", "explore", "go", "you", "contribute", "updates", "new list", "sort",
+    ]
+
+    /// Turns pasted text or text read off screenshots into place names: one per line, without bullets, ticks,
+    /// numbering, ratings, prices and opening hours.
+    static func candidates(fromText text: String) -> [ImportCandidate] {
+        var out: [ImportCandidate] = [], seen = Set<String>()
+        for raw in text.components(separatedBy: .newlines) {
+            for piece in raw.components(separatedBy: CharacterSet(charactersIn: ";|")) {
+                guard let c = clean(piece) else { continue }
+                let key = c.lowercased()
+                if seen.insert(key).inserted { out.append(ImportCandidate(query: c)) }
+                if out.count >= maxLines { return out }
+            }
+        }
+        return out
+    }
+
+    static func clean(_ line: String) -> String? {
+        var s = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A Google Maps link carries the name.
+        if let name = nameFromMapsURL(s) { return name }
+        if s.lowercased().hasPrefix("http") || s.contains("www.") { return nil }
+        // Emoji and symbols out.
+        s = String(String.UnicodeScalarView(s.unicodeScalars.filter { u in
+            !(u.properties.isEmojiPresentation || (u.properties.isEmoji && u.value > 0x2000)) && u.value != 0xFE0F
+        }))
+        // Bullets, ticks, checkboxes and numbering at the start: "- ", "• ", "1. ", "12) ", "[x] ".
+        s = s.replacingOccurrences(of: #"^\s*(\[[ xX✓]?\]|[-–—*•·▪◦○●☐☑✓✔>]+|\d{1,3}[.)\]:]|\(\d{1,3}\))\s*"#, with: "", options: .regularExpression)
+        s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A section header ("Cafés in London:") isn't a place.
+        if s.hasSuffix(":") { return nil }
+        // Keep the name, drop what follows a dash or bracket when that's a note ("Burnt Ends - get the sanger").
+        for sep in [" - ", " – ", " — ", " (", ": ", " // ", " | "] {
+            if let r = s.range(of: sep) {
+                let head = String(s[..<r.lowerBound]), tail = String(s[r.upperBound...])
+                let tailWords = tail.split(separator: " ").count
+                // A short tail is usually an area ("Burnt Ends - Dempsey"), which helps the match.
+                s = tailWords <= 2 && !tail.contains(where: \.isNumber) ? head + " " + tail.trimmingCharacters(in: CharacterSet(charactersIn: ")")) : head
+                break
+            }
+        }
+        s = s.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters).subtracting(CharacterSet(charactersIn: "&'")))
+        let lower = s.lowercased()
+        guard s.count >= 3, s.count <= 60, s.contains(where: \.isLetter) else { return nil }
+        if noise.contains(lower) { return nil }
+        // Google Maps list rows: ratings, review counts, price, hours, distance, "Restaurant · Tiong Bahru".
+        if lower.range(of: #"^\d|★|\(\d[\d,.]*\)|\$\$|·|\d+\s?(km|mi|m|min)\b|\b\d{1,2}(:\d{2})?\s?(am|pm)\b|^(open|closed|opens|closes)\b"#, options: .regularExpression) != nil { return nil }
+        // Phone status bar, times, percentages.
+        if lower.range(of: #"^\d{1,2}:\d{2}$|%$"#, options: .regularExpression) != nil { return nil }
+        // Sentences are notes, not names.
+        if s.split(separator: " ").count > 7 { return nil }
+        return s
+    }
+
+    /// google.com/maps/place/Burnt+Ends/... → "Burnt Ends"
+    static func nameFromMapsURL(_ s: String) -> String? {
+        guard s.contains("google."), s.contains("/maps/"),
+              let r = s.range(of: #"/maps/(place|search)/([^/@?]+)"#, options: .regularExpression) else { return nil }
+        let part = String(s[r]).components(separatedBy: "/").last ?? ""
+        let name = part.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? part
+        return name.count >= 2 ? name : nil
+    }
+
+    /// "@1.2834,103.8607" or "!3d1.2834!4d103.8607" in a Google Maps link.
+    static func coordinate(inMapsURL s: String) -> CLLocationCoordinate2D? {
+        for pattern in [#"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)"#, #"@(-?\d+\.\d+),(-?\d+\.\d+)"#] {
+            guard let r = s.range(of: pattern, options: .regularExpression) else { continue }
+            let nums = String(s[r]).components(separatedBy: CharacterSet(charactersIn: "!@,d34").union(.letters)).compactMap(Double.init)
+            if nums.count >= 2 { return .init(latitude: nums[0], longitude: nums[1]) }
+        }
+        return nil
+    }
+
+    // MARK: Google Takeout
+
+    /// A Google Takeout export: a saved list (CSV: Title, Note, URL…) or starred places (GeoJSON).
+    static func candidates(fromFile data: Data, name: String) -> [ImportCandidate] {
+        if name.lowercased().hasSuffix(".json") || name.lowercased().hasSuffix(".geojson"),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let features = obj["features"] as? [[String: Any]] {
+            return features.prefix(maxLines).compactMap { f in
+                let props = f["properties"] as? [String: Any] ?? [:]
+                let loc = props["location"] as? [String: Any] ?? [:]
+                let title = (loc["name"] as? String) ?? (props["Title"] as? String) ?? (props["name"] as? String)
+                    ?? (props["google_maps_url"] as? String).flatMap(nameFromMapsURL)
+                guard let title, !title.isEmpty else { return nil }
+                var near: CLLocationCoordinate2D?
+                if let c = (f["geometry"] as? [String: Any])?["coordinates"] as? [Double], c.count >= 2, c[0] != 0 || c[1] != 0 {
+                    near = .init(latitude: c[1], longitude: c[0])
+                }
+                return ImportCandidate(query: title, near: near)
+            }
+        }
+        let text = String(decoding: data, as: UTF8.self)
+        let rows = csvRows(text)
+        guard let header = rows.first?.map({ $0.lowercased() }), header.contains("title") || header.contains("url") else {
+            return candidates(fromText: text)
+        }
+        let ti = header.firstIndex(of: "title"), ui = header.firstIndex(of: "url")
+        var out: [ImportCandidate] = [], seen = Set<String>()
+        for r in rows.dropFirst() {
+            let url = ui.flatMap { $0 < r.count ? r[$0] : nil } ?? ""
+            let title = ti.flatMap { $0 < r.count ? r[$0] : nil }?.trimmingCharacters(in: .whitespaces)
+            guard let name = (title?.isEmpty == false ? title : nil) ?? nameFromMapsURL(url) else { continue }
+            if seen.insert(name.lowercased()).inserted { out.append(ImportCandidate(query: name, near: coordinate(inMapsURL: url))) }
+            if out.count >= maxLines { break }
+        }
+        return out
+    }
+
+    private static func csvRows(_ text: String) -> [[String]] {
+        var rows: [[String]] = [], row: [String] = [], field = "", quoted = false
+        var it = Array(text).makeIterator(), pending: Character? = nil
+        while let ch = pending ?? it.next() {
+            pending = nil
+            if quoted {
+                if ch == "\"" {
+                    if let n = it.next() { if n == "\"" { field.append("\"") } else { quoted = false; pending = n } } else { quoted = false }
+                } else { field.append(ch) }
+            } else if ch == "\"" { quoted = true }
+            else if ch == "," { row.append(field); field = "" }
+            else if ch == "\n" || ch == "\r\n" || ch == "\r" { row.append(field); field = ""; if row.contains(where: { !$0.isEmpty }) { rows.append(row) }; row = [] }
+            else { field.append(ch) }
+        }
+        row.append(field)
+        if row.contains(where: { !$0.isEmpty }) { rows.append(row) }
+        return rows
+    }
+
+    // MARK: Screenshots
+
+    /// Reads every screenshot on the phone with Vision, top to bottom.
+    static func read(_ images: [UIImage]) async -> String {
+        await Task.detached(priority: .userInitiated) {
+            var lines: [String] = []
+            for img in images {
+                guard let cg = img.cgImage else { continue }
+                let req = VNRecognizeTextRequest()
+                req.recognitionLevel = .accurate
+                req.usesLanguageCorrection = true
+                try? VNImageRequestHandler(cgImage: cg, orientation: .up).perform([req])
+                let obs = (req.results ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }
+                // Small grey text (addresses, ratings) is usually under the name; keep the bigger lines.
+                let heights = obs.map(\.boundingBox.height).sorted()
+                let median = heights.isEmpty ? 0 : heights[heights.count / 2]
+                for o in obs where o.boundingBox.height >= median * 0.8 {
+                    if let s = o.topCandidates(1).first?.string { lines.append(s) }
+                }
+            }
+            return lines.joined(separator: "\n")
+        }.value
+    }
+
+    // MARK: Matching
+
+    /// The best Apple Maps match for a line, and a few others to pick from.
+    static func match(_ c: ImportCandidate, around region: MKCoordinateRegion?) async -> [MKMapItem] {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = c.query
+        request.resultTypes = .pointOfInterest
+        if let near = c.near { request.region = MKCoordinateRegion(center: near, latitudinalMeters: 600, longitudinalMeters: 600) }
+        else if let region { request.region = region }
+        for attempt in 0..<3 {
+            do {
+                let items = try await MKLocalSearch(request: request).start().mapItems
+                return rank(items, for: c.query)
+            } catch let e as MKError where e.code == .loadingThrottled {
+                try? await Task.sleep(for: .seconds(2 * (attempt + 1)))
+            } catch { return [] }
+        }
+        return []
+    }
+
+    private static func rank(_ items: [MKMapItem], for q: String) -> [MKMapItem] {
+        let food: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket]
+        return items.sorted { a, b in
+            let fa = a.pointOfInterestCategory.map(food.contains) ?? false, fb = b.pointOfInterestCategory.map(food.contains) ?? false
+            let sa = similarity(q, a.name ?? "") + (fa ? 0.15 : 0), sb = similarity(q, b.name ?? "") + (fb ? 0.15 : 0)
+            return sa > sb
+        }.prefix(5).map { $0 }
+    }
+
+    /// 0…1: how much of the typed name the match covers.
+    static func similarity(_ q: String, _ name: String) -> Double {
+        func words(_ s: String) -> Set<String> {
+            Set(s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 1 && !["the", "and", "cafe", "bar", "restaurant"].contains($0) })
+        }
+        let a = words(q), b = words(name)
+        guard !a.isEmpty, !b.isEmpty else { return 0 }
+        return Double(a.intersection(b).count) / Double(min(a.count, b.count))
+    }
+}
+
+// MARK: - Spots you've been to and haven't rated yet
+
+@MainActor
+final class RateQueue: ObservableObject {
+    static let shared = RateQueue()
+    @Published private(set) var places: [Place] = [] { didSet { save() } }
+    private static let key = "rateQueue.v1"
+
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: Self.key), let p = try? JSONDecoder().decode([Place].self, from: d) { places = p }
+    }
+    private func save() { if let d = try? JSONEncoder().encode(places) { UserDefaults.standard.set(d, forKey: Self.key) } }
+
+    func add(_ ps: [Place]) {
+        let have = Set(places.map(\.id))
+        places += ps.filter { !have.contains($0.id) }
+    }
+    func remove(_ p: Place) { places.removeAll { $0.id == p.id } }
+}
+
+// MARK: - The import screen
+
+struct ImportHistoryView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var queue = RateQueue.shared
+
+    enum Step { case source, matching, review, done }
+    enum Kind: String, CaseIterable { case been = "Been", want = "Want to try" }
+
+    struct Row: Identifiable {
+        let id = UUID()
+        let candidate: ImportCandidate
+        var options: [MKMapItem]
+        var pick: Int
+        var on: Bool
+        var kind: Kind
+        var place: Place? { options.indices.contains(pick) ? Place(item: options[pick]) : nil }
+    }
+
+    @State private var step: Step = .source
+    @State private var text = ""
+    @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var importingFile = false
+    @State private var reading = false
+    @State private var kind: Kind = .been
+    @State private var rows: [Row] = []
+    @State private var missed: [String] = []
+    @State private var progress = 0
+    @State private var total = 0
+    @State private var added = (been: 0, want: 0)
+    @State private var rating = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch step {
+                case .source: source
+                case .matching: matching
+                case .review: review
+                case .done: done
+                }
+            }
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationTitle("Bring your history")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(step == .done ? "Done" : "Cancel") { dismiss() } } }
+            .fileImporter(isPresented: $importingFile, allowedContentTypes: [.commaSeparatedText, .json, .plainText, UTType(filenameExtension: "geojson") ?? .json]) { r in
+                guard case .success(let url) = r else { return }
+                let ok = url.startAccessingSecurityScopedResource()
+                defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url) else { return }
+                start(HistoryImport.candidates(fromFile: data, name: url.lastPathComponent))
+            }
+            .onChange(of: pickerItems) { _, items in
+                guard !items.isEmpty else { return }
+                reading = true
+                Task {
+                    var imgs: [UIImage] = []
+                    for i in items { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { imgs.append(img) } }
+                    let t = await HistoryImport.read(imgs)
+                    reading = false
+                    pickerItems = []
+                    start(HistoryImport.candidates(fromText: t))
+                }
+            }
+            .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
+        }
+    }
+
+    // MARK: 1. Where from
+
+    private var source: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Your whole map, on day one.").font(Typo.display(30)).foregroundStyle(Theme.ink)
+                    Text("Paste the list you keep in Notes, or screenshot your Google Maps lists. We find every place on the map, you tick the right ones.")
+                        .font(Typo.body).foregroundStyle(.secondary)
+                }
+
+                Picker("These are", selection: $kind) {
+                    Text("Places I've been").tag(Kind.been)
+                    Text("Places I want to try").tag(Kind.want)
+                }
+                .pickerStyle(.segmented)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    ZStack(alignment: .topLeading) {
+                        TextEditor(text: $text)
+                            .focused($typing)
+                            .frame(minHeight: 150)
+                            .scrollContentBackground(.hidden)
+                            .font(Typo.body)
+                        if text.isEmpty {
+                            Text("Burnt Ends\nTiong Bahru Bakery – get the croissant\nThe Library, Keong Saik\n…")
+                                .font(Typo.body).foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                        }
+                    }
+                    .padding(10)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    HStack {
+                        PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
+                            .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Theme.primary)
+                        Spacer()
+                        if !text.isEmpty {
+                            let n = HistoryImport.candidates(fromText: text).count
+                            Text(n == 1 ? "1 place" : "\(n) places").font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    PrimaryButton(title: "Find these places", icon: "sparkle.magnifyingglass") {
+                        typing = false
+                        start(HistoryImport.candidates(fromText: text))
+                    }
+                    .disabled(HistoryImport.candidates(fromText: text).isEmpty)
+                    .opacity(HistoryImport.candidates(fromText: text).isEmpty ? 0.5 : 1)
+                }
+
+                Text("Or").font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
+                    SourceTile(icon: "camera.viewfinder", title: reading ? "Reading your screenshots…" : "Screenshots",
+                               sub: "Of a Notes list, a Google Maps list, an Instagram save…", busy: reading)
+                }
+                .buttonStyle(.pressable)
+                .disabled(reading)
+
+                Button { importingFile = true } label: {
+                    SourceTile(icon: "doc.badge.arrow.up", title: "Google Maps export", sub: "A saved list or starred places from Google Takeout")
+                }
+                .buttonStyle(.pressable)
+
+                DisclosureGroup {
+                    Text("Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here.")
+                        .font(Typo.caption).foregroundStyle(.secondary).padding(.top, 6)
+                } label: {
+                    Text("How do I get my Google Maps lists?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+                }
+                .tint(Theme.primaryText)
+
+                Label("Everything is read and matched on your phone. Nothing is uploaded.", systemImage: "lock.fill")
+                    .font(Typo.caption).foregroundStyle(.secondary)
+            }
+            .padding(Theme.margin)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    // MARK: 2. Matching
+
+    private var matching: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            ProgressView(value: Double(progress), total: Double(max(total, 1))).tint(Theme.primary).frame(maxWidth: 260)
+            Text("Finding \(progress) of \(total)").font(Typo.headline).foregroundStyle(Theme.ink).contentTransition(.numericText())
+            Text("Matching each one on Apple Maps").font(Typo.caption).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func start(_ candidates: [ImportCandidate]) {
+        guard !candidates.isEmpty else { return }
+        total = candidates.count; progress = 0; rows = []; missed = []
+        withAnimation { step = .matching }
+        let city = store.city
+        let region: MKCoordinateRegion? = city.id.isEmpty ? nil
+            : MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: max(city.span * 6, 0.4), longitudeDelta: max(city.span * 6, 0.4)))
+        let known = Set(store.visits.map(\.place.id) + store.wantToGo.map(\.id))
+        let defaultKind = kind
+        Task {
+            var found: [(Int, Row)] = [], misses: [(Int, String)] = []
+            // A few at a time: fast, and kind to Apple's rate limit.
+            for chunkStart in stride(from: 0, to: candidates.count, by: 4) {
+                let chunk = Array(candidates[chunkStart..<min(chunkStart + 4, candidates.count)].enumerated())
+                await withTaskGroup(of: (Int, ImportCandidate, [MKMapItem]).self) { g in
+                    for (i, c) in chunk { g.addTask { (chunkStart + i, c, await HistoryImport.match(c, around: region)) } }
+                    for await (i, c, items) in g {
+                        progress += 1
+                        guard let best = items.first else { misses.append((i, c.query)); continue }
+                        let sure = HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
+                        let row = Row(candidate: c, options: items, pick: 0, on: sure && !known.contains(Place(item: best).id), kind: defaultKind)
+                        found.append((i, row))
+                    }
+                }
+            }
+            // One row per real place, in the order they were given.
+            var seen = Set<String>()
+            rows = found.sorted { $0.0 < $1.0 }.map(\.1).filter { r in r.place.map { seen.insert($0.id).inserted } ?? false }
+            missed = misses.sorted { $0.0 < $1.0 }.map(\.1)
+            withAnimation { step = .review }
+        }
+    }
+
+    // MARK: 3. Are these the places?
+
+    private var review: some View {
+        let chosen = rows.filter(\.on)
+        let known = Set(store.visits.map(\.place.id) + store.wantToGo.map(\.id))
+        return List {
+            Section {
+                ForEach($rows) { $row in
+                    ImportRowView(row: $row, already: row.place.map { known.contains($0.id) } ?? false)
+                }
+            } header: {
+                Text("Are these the places? Tap one to swap the match.").textCase(nil)
+            }
+            if !missed.isEmpty {
+                Section {
+                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary) }
+                } header: { Text("Couldn't find \(missed.count)").textCase(nil) } footer: {
+                    Text("Add these from Search with the name as it shows on Maps.")
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                PrimaryButton(title: chosen.isEmpty ? "Tick the places to add" : "Add \(chosen.count) \(chosen.count == 1 ? "place" : "places")", icon: "checkmark") { commit() }
+                    .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
+                HStack {
+                    Button(rows.allSatisfy(\.on) ? "Untick all" : "Tick all") {
+                        let all = !rows.allSatisfy(\.on)
+                        for i in rows.indices { rows[i].on = all }
+                    }
+                    Spacer()
+                    Button("Start again") { withAnimation { step = .source } }
+                }
+                .font(Typo.caption).tint(Theme.primaryText)
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 6)
+            .background(.bar)
+        }
+    }
+
+    private func commit() {
+        var been: [Place] = [], want: [Place] = []
+        for r in rows where r.on { if let p = r.place { r.kind == .been ? been.append(p) : want.append(p) } }
+        for p in want.reversed() where !store.visited(p) { store.setHitList(p, on: true) }
+        let newBeen = been.filter { !store.visited($0) }
+        queue.add(newBeen)
+        if let busiest = Dictionary(grouping: (been + want).filter { !$0.city.isEmpty }, by: \.city).max(by: { $0.value.count < $1.value.count })?.key,
+           store.visits.isEmpty { store.cityID = busiest }
+        added = (newBeen.count, want.count)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation { step = .done }
+    }
+
+    // MARK: 4. Rate now or later
+
+    private var done: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Spacer()
+            Text("🌶️").font(.system(size: 56))
+            Text(added.been + added.want == 0 ? "All already on your map." : "In. \(added.been + added.want) \(added.been + added.want == 1 ? "place" : "places") added.")
+                .font(Typo.display(32)).foregroundStyle(Theme.ink)
+            if added.want > 0 { Label("\(added.want) on your hit list", systemImage: "bookmark.fill").font(Typo.body).foregroundStyle(Theme.ink) }
+            if added.been > 0 {
+                Text("Give the \(added.been) you've been to a verdict and they land on your map, ranked. One tap each.")
+                    .font(Typo.body).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if added.been > 0 {
+                PrimaryButton(title: "Rate them now", icon: "hand.tap") { rating = true }
+                Button("Rate later from Home") { dismiss() }
+                    .font(Typo.headline).tint(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44)
+            } else {
+                PrimaryButton(title: "Done", icon: "checkmark") { dismiss() }
+            }
+        }
+        .padding(Theme.margin)
+    }
+}
+
+private struct SourceTile: View {
+    let icon: String, title: String, sub: String
+    var busy = false
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if busy { ProgressView().tint(.white) } else { Image(systemName: icon).font(.system(size: 17, weight: .semibold)) }
+            }
+            .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+                Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(12)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}
+
+private struct ImportRowView: View {
+    @Binding var row: ImportHistoryView.Row
+    let already: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { row.on.toggle() } label: {
+                Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22)).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            if let p = row.place {
+                Menu {
+                    ForEach(row.options.indices, id: \.self) { i in
+                        let o = row.options[i]
+                        Button { row.pick = i; row.on = true } label: {
+                            Label("\(o.name ?? "Place") · \(Place.cleanArea(o.placemark.subLocality) ?? o.placemark.locality ?? "")",
+                                  systemImage: i == row.pick ? "checkmark" : "mappin")
+                        }
+                    }
+                    Divider()
+                    Button("Not this place", role: .destructive) { row.on = false }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        if already {
+                            Text("Already on your map").font(Typo.caption).foregroundStyle(Theme.primaryText)
+                        } else if HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
+                            Text("You wrote “\(row.candidate.query)”").font(Typo.caption).foregroundStyle(.orange).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+            }
+            Button {
+                row.kind = row.kind == .been ? .want : .been
+            } label: {
+                Text(row.kind == .been ? "Been" : "To try")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(row.kind == .been ? Theme.onPrimary : Theme.ink)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(row.kind == .been ? Theme.primary : Theme.ink.opacity(0.08), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .opacity(row.on ? 1 : 0.55)
+        .listRowBackground(Theme.card)
+    }
+}
+
+// MARK: - One tap per spot
+
+/// Rate the places you brought in, one card at a time: tap a verdict and the next one slides in.
+struct QuickRateView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var queue = RateQueue.shared
+    @State private var doneCount = 0
+    @State private var startCount = RateQueue.shared.places.count
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                if let p = queue.places.first {
+                    Text("\(doneCount + 1) of \(max(startCount, doneCount + queue.places.count))")
+                        .font(Typo.caption).foregroundStyle(.secondary).contentTransition(.numericText())
+                    VStack(alignment: .leading, spacing: 10) {
+                        PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 22)
+                            .frame(maxWidth: .infinity).frame(height: 240).clipped()
+                        Text(p.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2)
+                        Text(p.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                    }
+                    .id(p.id)
+                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                    Spacer(minLength: 0)
+                    Text("How was it?").font(Typo.headline).foregroundStyle(Theme.ink)
+                    HStack(spacing: 8) {
+                        ForEach(Rating.allCases.reversed()) { r in
+                            Button { rate(p, r) } label: {
+                                VStack(spacing: 4) {
+                                    Text(r.emoji).font(.system(size: 30))
+                                    Text(r.short).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 74)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                    }
+                    HStack {
+                        Button("Never been") { withAnimation(.snappy) { queue.remove(p) } }
+                        Spacer()
+                        Button("Skip for now") { withAnimation(.snappy) { queue.remove(p); queue.add([p]) } }
+                    }
+                    .font(Typo.caption).tint(Theme.primaryText)
+                } else {
+                    Spacer()
+                    Text("🌶️").font(.system(size: 56))
+                    Text(doneCount == 0 ? "Nothing to rate." : "\(doneCount) \(doneCount == 1 ? "spot" : "spots") on your map.")
+                        .font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                    Spacer()
+                    PrimaryButton(title: "See your map", icon: "map") { dismiss() }
+                }
+            }
+            .padding(Theme.margin)
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationTitle("Rate your spots")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
+        }
+    }
+
+    private func rate(_ p: Place, _ r: Rating) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
+                      rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
+        store.log(v, rankPosition: nil)
+        withAnimation(.snappy) { queue.remove(p); doneCount += 1 }
+    }
+}
+
+/// Home's way in: bring your history, or finish rating what you brought.
+struct ImportHomeCard: View {
+    @ObservedObject private var queue = RateQueue.shared
+    var onImport: () -> Void
+    var onRate: () -> Void
+    var body: some View {
+        if !queue.places.isEmpty {
+            Button(action: onRate) {
+                HStack(spacing: 12) {
+                    Text("🤤").font(.system(size: 24)).frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(queue.places.count) \(queue.places.count == 1 ? "spot" : "spots") to rate").font(Typo.headline).foregroundStyle(Theme.ink)
+                        Text("One tap each and they're on your map").font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+        } else {
+            Button(action: onImport) {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                        .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
+                        Text("Paste a Notes list or screenshot your Google Maps lists").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+        }
+    }
+}

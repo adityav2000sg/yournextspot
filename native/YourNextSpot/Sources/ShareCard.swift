@@ -26,7 +26,7 @@ struct ShareCardContent: Identifiable {
     @MainActor
     static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
         let ranked = store.ranked(place.experience)
-        let pos = ranked.firstIndex(of: place)
+        let pos = ranked.firstIndex { $0.id == place.id }
         let rank = pos.map { "#\($0 + 1) of my \(ranked.count) \(place.experience.name.lowercased())" }
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
                                 rankLine: ranked.count > 1 ? rank : nil,
@@ -75,81 +75,104 @@ struct ShareCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Image("Logo").resizable().scaledToFill().frame(width: 30, height: 30)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text("chili").font(Typo.display(22))
-                Spacer()
-                if let d = content.dateLine { Text(d).font(.system(size: 13, weight: .medium)).opacity(0.75) }
-            }
-            .padding(.bottom, 18)
-
-            ZStack {
+            // 1. The photo, edge to edge, like an album cover.
+            ZStack(alignment: .bottomLeading) {
                 if let photo = content.photo {
                     Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
                 } else {
                     ZStack {
                         ink.opacity(0.10)
-                        content.place.experience.glyph(color: ink.opacity(0.85)).frame(width: 74, height: 74)
+                        content.place.experience.glyph(color: ink.opacity(0.85)).frame(width: 84, height: 84)
                     }
                 }
+                LinearGradient(colors: [.black.opacity(0.35), .clear, .clear], startPoint: .top, endPoint: .bottom)
             }
-            .frame(height: 270)
+            .frame(height: 360)
             .frame(maxWidth: .infinity)
-            .overlay(alignment: .topLeading) {
+            .clipped()
+            .overlay(alignment: .top) {
+                HStack(spacing: 8) {
+                    Image("Logo").resizable().scaledToFill().frame(width: 28, height: 28)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    Text("chili").font(Typo.display(20))
+                    Spacer()
+                    if let d = content.dateLine { Text(d).font(.system(size: 13, weight: .semibold)) }
+                }
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.3), radius: 6)
+                .padding(20)
+            }
+            .overlay(alignment: .bottomLeading) {
                 if let r = content.rating {
-                    HStack(spacing: 6) {
-                        Circle().fill(r.color).frame(width: 9, height: 9)
-                        Text(r.word).font(.system(size: 14, weight: .semibold))
+                    HStack(spacing: 7) {
+                        Circle().fill(r.color).frame(width: 10, height: 10)
+                        Text(r.word).font(.system(size: 15, weight: .bold))
                     }
                     .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.white, in: Capsule())
-                    .padding(12)
+                    .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
+                    .padding(.leading, 22)
+                    .offset(y: 18)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+            .zIndex(1)
 
-            Text(content.kicker).font(.system(size: 16, weight: .semibold)).opacity(0.85).padding(.top, 22)
-            Text(content.place.name).font(Typo.display(content.place.name.count > 18 ? 34 : 42))
-                .lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-            Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
-                .font(.system(size: 16)).opacity(0.8).lineLimit(1)
+            // 2. The verdict.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(content.kicker).font(.system(size: 15, weight: .semibold)).opacity(0.85)
+                Text(content.place.name).font(Typo.display(content.place.name.count > 18 ? 32 : 40))
+                    .lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+                Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
+                    .font(.system(size: 15)).opacity(0.8).lineLimit(1)
 
-            VStack(alignment: .leading, spacing: 8) {
-                if showOrder, let o = content.order { CardFact(icon: content.place.experience == .restaurant ? "fork.knife" : "cup.and.saucer", text: "Get the \(o.prefix(1).lowercased() + o.dropFirst())") }
-                if let r = content.rankLine { CardFact(icon: "trophy", text: r) }
-            }
-            .padding(.top, 14)
-
-            Spacer(minLength: 12)
-
-            HStack(spacing: 12) {
-                QRCode(text: link.absoluteString).frame(width: 58, height: 58)
-                    .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep score of every spot").font(.system(size: 15, weight: .semibold))
-                    Text("Get Chili on the App Store").font(.system(size: 13)).opacity(0.8)
+                // 3. Two facts side by side, like a ticket stub.
+                let facts = cardFacts
+                if !facts.isEmpty {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
+                            if i > 0 { Rectangle().fill(ink.opacity(0.2)).frame(width: 1).padding(.horizontal, 14) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(f.0).font(.system(size: 12, weight: .medium)).opacity(0.7)
+                                Text(f.1).font(.system(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
                 }
-                Spacer(minLength: 0)
+
+                Spacer(minLength: 10)
+
+                // 4. The way in for whoever sees it.
+                HStack(spacing: 12) {
+                    QRCode(text: link.absoluteString).frame(width: 44, height: 44)
+                        .padding(5).background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Keep score of every spot").font(.system(size: 14, weight: .semibold))
+                        Text("Chili on the App Store").font(.system(size: 12)).opacity(0.8)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 10)
+                .overlay(alignment: .top) { Rectangle().fill(ink.opacity(0.18)).frame(height: 1) }
             }
-            .padding(12)
-            .background(ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 20)
         }
         .foregroundStyle(ink)
-        .padding(24)
         .frame(width: 360, height: 640)
-        .background {
-            ZStack {
-                bg
-                Circle().fill(.white.opacity(paint.lightPaper ? 0.35 : 0.10)).frame(width: 420).offset(x: 170, y: -260).blur(radius: 6)
-                Circle().fill(.black.opacity(paint.lightPaper ? 0.03 : 0.10)).frame(width: 360).offset(x: -190, y: 300)
-            }
-        }
+        .background(bg)
         .clipped()
         .environment(\.colorScheme, .light)
+    }
+
+    private var cardFacts: [(String, String)] {
+        var out: [(String, String)] = []
+        if showOrder, let o = content.order { out.append(("Get the", o.prefix(1).uppercased() + o.dropFirst())) }
+        if let r = content.rankLine { out.append(("Ranked", r.replacingOccurrences(of: " of my ", with: " of "))) }
+        return out
     }
 }
 
@@ -227,22 +250,49 @@ struct ShareComposer: View {
                         .opacity(appear ? 1 : 0)
                         .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
 
-                    HStack(spacing: 12) {
+                    // Colour and what's on it, as one quiet row of controls.
+                    HStack(spacing: 8) {
                         ForEach(swatches) { p in
                             Button { withAnimation(.snappy) { paint = p } } label: {
                                 Circle().fill(p.fill(for: content.rating))
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 26, height: 26)
                                     .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
-                                    .padding(4)
-                                    .overlay(Circle().strokeBorder(paint == p ? Theme.primary : .clear, lineWidth: 2.5))
+                                    .padding(3)
+                                    .overlay(Circle().strokeBorder(paint == p ? Theme.ink : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.pressable)
                             .accessibilityLabel(p == .rating ? "Match the rating" : p.rawValue.capitalized)
                         }
                     }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Theme.card, in: Capsule())
                     .sensoryFeedback(.selection, trigger: paint)
 
+                    HStack(spacing: 8) {
+                        Button { withAnimation(.snappy) { usePhoto.toggle() } } label: { TagChip(text: "Photo", selected: usePhoto) }
+                        if content.order != nil {
+                            Button { withAnimation(.snappy) { showOrder.toggle() } } label: { TagChip(text: "What I had", selected: showOrder) }
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                .padding(.horizontal, Theme.margin)
+                .padding(.vertical, 12)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Show it off")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 10) {
                     if let rendered {
+                        ShareLink(item: Image(uiImage: rendered), message: Text(message),
+                                  preview: SharePreview(content.place.name, image: Image(uiImage: rendered))) {
+                            Label("Share to your story", systemImage: "square.and.arrow.up")
+                                .font(Typo.headline).foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 52)
+                                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
                         HStack(spacing: 10) {
                             QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? "Saved" : "Save image") {
                                 UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
@@ -254,44 +304,15 @@ struct ShareComposer: View {
                             }
                         }
                         .sensoryFeedback(.success, trigger: saved || copied)
-                    }
-
-                    VStack(spacing: 0) {
-                        Toggle("Show the picture", isOn: $usePhoto.animation(.snappy))
-                            .padding(.horizontal, 16).padding(.vertical, 12)
-                        if content.order != nil {
-                            Divider().padding(.leading, 16)
-                            Toggle("Show what I ordered", isOn: $showOrder.animation(.snappy))
-                                .padding(.horizontal, 16).padding(.vertical, 12)
-                        }
-                    }
-                    .tint(Theme.primary)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                }
-                .padding(.horizontal, Theme.margin)
-                .padding(.vertical, 12)
-            }
-            .background(Theme.ground)
-            .navigationTitle("Show it off")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
-                Group {
-                    if let rendered {
-                        ShareLink(item: Image(uiImage: rendered), message: Text(message),
-                                  preview: SharePreview(content.place.name, image: Image(uiImage: rendered))) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                                .font(Typo.headline).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 52)
-                                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(.pressable)
                     } else {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 52)
                     }
                 }
-                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                .background(.bar)
+                .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 6)
+                .background {
+                    LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -20).ignoresSafeArea()
+                }
             }
             .task {
                 withAnimation { appear = true }

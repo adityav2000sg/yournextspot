@@ -407,17 +407,22 @@ struct MomentView: View {
         }
         .foregroundStyle(.white)
         .background {
+            // The visit's own photo, blown up and blurred, washed in the rating's colour: every
+            // celebration looks like the place you were at, not like a template.
             ZStack {
-                LinearGradient(colors: [bg, bg.opacity(0.88)], startPoint: .top, endPoint: .bottom)
-                Circle().fill(.white.opacity(0.10)).frame(width: 520).offset(x: 160, y: -330)
-                    .scaleEffect(breathe ? 1.08 : 0.94)
-                Circle().fill(.black.opacity(0.07)).frame(width: 460).offset(x: -200, y: 380)
-                    .scaleEffect(breathe ? 0.94 : 1.06)
+                bg
+                Color.clear
+                    .overlay(VisitPhoto(visit: visit, corner: 0))
+                    .scaleEffect(breathe ? 1.5 : 1.35)
+                    .blur(radius: 50)
+                    .opacity(0.55)
+                    .clipped()
+                LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
             }
             .ignoresSafeArea()
-            .animation(.easeInOut(duration: 3).repeatForever(), value: breathe)
+            .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
         }
-        .sheet(isPresented: $sharing) { ShareComposer(content: ShareCardContent.make(place: place, visit: visit, store: store)) }
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: ShareCardContent.make(place: place, visit: visit, store: store)) }
         .task { await play() }
         .sensoryFeedback(.impact(weight: .heavy), trigger: stage) { _, s in s == 1 }
         .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
@@ -462,7 +467,7 @@ struct MomentView: View {
         let kind = e.name.lowercased()
         let ranked = store.ranked(e)
         var out: [Tile] = []
-        if let pos = ranked.firstIndex(of: place) {
+        if let pos = ranked.firstIndex(where: { $0.id == place.id }) {
             out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
         } else if let rank {
             out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))

@@ -10,6 +10,7 @@ struct ProfileView: View {
     @State private var confirmDelete = false
     @State private var confirmSignOut = false
     @State private var deleting = false
+    @State private var copied = false
 
     private var initial: String { String((session.user?.displayName ?? "").prefix(1)).uppercased() }
 
@@ -53,7 +54,7 @@ struct ProfileView: View {
                             get: { session.user?.shareVisits ?? true },
                             set: { v in Task { await session.update(shareVisits: v) } }))
                     }
-                    Label("Your pics are for your eyes only. They never leave this phone.", systemImage: "lock.fill")
+                    Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                     if !store.blocked.isEmpty {
                         NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() }
@@ -65,6 +66,23 @@ struct ProfileView: View {
                         Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
                     }
                     .pickerStyle(.segmented)
+                    .tint(nil)
+                }
+
+                if let code = session.user?.inviteCode {
+                    Section {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Your friend code").font(Typo.secondary).foregroundStyle(.secondary)
+                                Text(code).font(Typo.display(26)).monospaced()
+                            }
+                            Spacer()
+                            Button { UIPasteboard.general.string = code; copied = true } label: {
+                                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                            }
+                            .buttonStyle(.bordered).tint(Theme.ink)
+                        }
+                    } footer: { Text("Friends add you on Chili with this code. It's different from a Showdown game code.") }
                 }
 
                 Section {
@@ -97,6 +115,9 @@ struct ProfileView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
+            // Everything reads in plain ink (white in dark mode); only Delete account is red, so it stands out.
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.ink)
             .navigationTitle("You")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

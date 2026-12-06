@@ -6,6 +6,8 @@ import ContactsUI
 struct LogVisitView: View {
     let place: Place
     var editing: Visit? = nil
+    /// When it happened, if we already know (a booking from your calendar).
+    var date: Date? = nil
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
@@ -36,9 +38,11 @@ struct LogVisitView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     header.staggerIn(0)
                     scoreCard.staggerIn(1)
+                    field("Who came along?") { withRow }.staggerIn(2)
                     field("When'd you go?") {
                         HStack {
-                            DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
+                            // The day is enough; the meal below says when in the day.
+                            DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
                                 .labelsHidden().tint(tint)
                             Spacer(minLength: 0)
                         }
@@ -75,7 +79,6 @@ struct LogVisitView: View {
                                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                     }
-                    field("Who came along?") { withRow }
                     field("Pics or it didn't happen") { photoRow }
                     field("Notes to future you") {
                         TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
@@ -139,6 +142,10 @@ struct LogVisitView: View {
     private func prefill() {
         guard !loaded else { return }
         loaded = true
+        if editing == nil, let date {
+            visitDate = date
+            moment = place.experience.moment(at: date)
+        }
         if let v = editing {
             visitDate = v.visitDate
             rating = v.rating
@@ -203,7 +210,39 @@ struct LogVisitView: View {
         }
     }
 
+    /// Friends already on Chili come first (one tap), then anyone from Contacts, with a way to invite them over.
     private var withRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            let onChili = store.friends.filter { !with.contains($0.name) }
+            if !onChili.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(onChili) { f in
+                            Button { withAnimation(.snappy) { with.append(f.name) } } label: {
+                                VStack(spacing: 6) {
+                                    Avatar(friend: f, size: 48)
+                                    Text(f.name.components(separatedBy: " ").first ?? f.name).font(Typo.caption).foregroundStyle(Theme.ink).lineLimit(1)
+                                }
+                                .frame(width: 60)
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                    }
+                }
+            }
+            withChips
+            let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
+            if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
+                ShareLink(item: "I just logged \(place.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
+                    Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
+                          systemImage: "paperplane.fill")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                }
+            }
+        }
+    }
+
+    private var withChips: some View {
         FlowLayout(spacing: 8) {
             ForEach(with, id: \.self) { name in
                 Button { withAnimation(.snappy) { with.removeAll { $0 == name } } } label: {
@@ -219,7 +258,7 @@ struct LogVisitView: View {
                 .transition(.scale.combined(with: .opacity))
             }
             Button { picking = true } label: {
-                Label("Add from Contacts", systemImage: "person.crop.circle.badge.plus")
+                Label(store.friends.isEmpty ? "Add from Contacts" : "Someone else", systemImage: "person.crop.circle.badge.plus")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.primary)
                     .padding(.horizontal, 14).padding(.vertical, 9)

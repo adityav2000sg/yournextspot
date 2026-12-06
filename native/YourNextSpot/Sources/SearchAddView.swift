@@ -14,7 +14,6 @@ struct SearchAddView: View {
     @State private var path: [Route] = []
     @AppStorage("recentSearches") private var recentRaw = ""
     @State private var photoItem: PhotosPickerItem?
-    @State private var showCalendar = false
     @State private var surprise = false
     @State private var surprising = false
     @State private var note: String?
@@ -87,15 +86,6 @@ struct SearchAddView: View {
                 guard surprise else { return }
                 surprise = false
                 runSurprise()
-            }
-            .sheet(isPresented: $showCalendar) {
-                CalendarPicks { name, coord in
-                    showCalendar = false
-                    Task {
-                        if let coord, let hit = await apple.search(name, near: coord).first { path.append(.place(Place(item: hit))) }
-                        else { apple.query = name }
-                    }
-                }
             }
             .onAppear {
                 if filter == nil { filter = startFilter }
@@ -350,21 +340,32 @@ struct SearchAddView: View {
         }
     }
 
-    /// Other ways to find a spot, as one swipeable row that sits above the keyboard.
+    /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        VStack(spacing: 10) {
+            Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: surprising ? "hourglass" : "dice.fill").font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.primary)
+                        .frame(width: 46, height: 46).background(.white, in: Circle())
+                        .symbolEffect(.bounce, value: surprising)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(surprising ? "Finding you somewhere…" : "Surprise me").font(Typo.display(22)).foregroundStyle(.white)
+                        Text("A spot near you that's worth the trip").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                }
+                .padding(16)
+                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
+            .staggerIn(0)
             HStack(spacing: 10) {
-                Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
-                    WayTile(icon: "dice.fill", title: "Surprise me", sub: "Somewhere new", hero: true)
-                }.staggerIn(0)
                 Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "Maps, Google") }.staggerIn(1)
                 PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll find it") }.staggerIn(2)
-                Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "Calendar", sub: "Your bookings") }.staggerIn(3)
             }
-            .padding(.horizontal, 16)
-            .buttonStyle(.pressable)
         }
-        .padding(.horizontal, -16)
+        .buttonStyle(.pressable)
     }
 
     // MARK: Ways in
@@ -688,7 +689,7 @@ struct WayTile: View {
             }
         }
         .padding(14)
-        .frame(width: 128, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(hero ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

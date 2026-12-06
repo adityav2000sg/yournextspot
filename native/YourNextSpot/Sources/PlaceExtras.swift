@@ -379,7 +379,7 @@ final class PlaceImages {
         var picked = false
         if hero { picked = UserDefaults.standard.bool(forKey: "img-gfirst-" + p.id) }
         if hero, !picked { picked = await Self.editorPicked(p) }
-        if !picked, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
+        if !picked, size.width >= 400, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
            !hero || w.size.width * w.scale >= 900 { img = Self.fill(w, size); src = .website }
         // Big hero spots then get a real Google photo (paid per photo, capped per day on our server). One download
         // per place per phone, shared by every size, so the place page, Right now, poster and celebration cost 1, not 4.
@@ -683,6 +683,8 @@ struct PlaceThumb: View {
     /// For big hero spots: a street view of parked cars or a map never leads. Show designed art instead.
     var hero = false
     @State private var image: UIImage?
+    /// After a moment, stop shimmering (it reads as "still loading") and show the calm category tile instead.
+    @State private var settled = false
 
     var body: some View {
         ZStack {
@@ -690,12 +692,20 @@ struct PlaceThumb: View {
                 HeroArt(experience: place.experience)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
+            } else if settled {
+                place.experience.color.opacity(0.14)
+                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.7)).padding(size.width > 120 ? 40 : 16))
+                    .transition(.opacity)
             } else {
                 Shimmer(tint: place.experience.color)
                     .overlay(place.experience.glyph(color: place.experience.color.opacity(0.5)).padding(size.width > 120 ? 40 : 16))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .task(id: place.id) {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation(.easeOut(duration: 0.3)) { settled = true }
+        }
         .task(id: place.id) {
             if let c = PlaceImages.shared.cached(place, size: size) { image = c; return }
             let img = await PlaceImages.shared.image(for: place, item: item, size: size)

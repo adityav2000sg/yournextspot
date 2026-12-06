@@ -5,13 +5,15 @@ import UserNotifications
 
 // MARK: - Bookings from your calendar, picked up on their own
 //
-// No "Calendar" button to press: whenever the app opens, Chili reads the last 12 months and the next month of
-// every calendar on this iPhone (Apple Calendar, plus Google, Outlook or iCloud accounts added in Settings), on
-// the phone, nothing uploaded. It looks at each event's Location (or "Dinner at X" in the title), and only keeps
-// it when that names a restaurant, café or bar Apple Maps knows:
+// No "Calendar" button to press: whenever the app opens, Chili reads back as far as you chose (1 year unless you
+// change it) and a month ahead, in every calendar on this iPhone (Apple Calendar, plus Google, Outlook or iCloud
+// accounts added in Settings). All on the phone, nothing uploaded. An event counts only when its title ("Dinner at
+// X", "Reservation: X", "X reservation") or its Location names a restaurant, café or bar on Apple Maps, by name:
 // - past ones you haven't logged show on Home as "From your calendar", with one notification to say they're there,
 // - upcoming ones go on your hit list, and you get a "how was it?" nudge an hour after the booking ends.
 // Each event is looked at once. Ones you hide stay in "Hidden" and can be brought back.
+// Apple Maps allows about 50 searches a minute, so the scan paces itself, remembers each search, and keeps going
+// in the background of the app (not tied to any screen). A throttled search is retried later, never counted as "no".
 
 @MainActor
 final class CalendarWatch: ObservableObject {
@@ -31,12 +33,35 @@ final class CalendarWatch: ObservableObject {
     /// Calendar never asked yet: Home explains what we'd do with it before iOS asks.
     @Published private(set) var canAsk = false
     @Published private(set) var scanning = false
+    /// Progress through the chosen range: events checked of all the candidate events in it.
+    @Published private(set) var checked = 0
+    @Published private(set) var total = 0
+    /// Apple Maps searches still to do (each distinct place text once).
+    @Published private(set) var searchesLeft = 0
+
+    /// How far back to look, chosen in the calendar sheet. Widening it scans the newly added stretch.
+    @Published var monthsBack: Int = UserDefaults.standard.object(forKey: "calendar-months-back") as? Int ?? 12 {
+        didSet {
+            UserDefaults.standard.set(monthsBack, forKey: "calendar-months-back")
+            if let store = lastStore { start(store: store) }
+        }
+    }
+    static let ranges: [(months: Int, label: String)] = [(3, "3 months"), (6, "6 months"), (12, "1 year"), (24, "2 years"), (36, "3 years"), (60, "5 years")]
+    var rangeLabel: String { Self.ranges.first { $0.months == monthsBack }?.label ?? "1 year" }
+
+    /// Minutes left at about 45 searches a minute.
+    var minutesLeft: Int { searchesLeft == 0 ? 0 : max(1, Int((Double(searchesLeft) / 45).rounded(.up))) }
+
     @AppStorage("calendar-ask-dismissed") var askDismissed = false
 
     private let events = EKEventStore()
-    private static let seenKey = "calendar-seen", pendingKey = "calendar-unlogged", hiddenKey = "calendar-hidden"
+    private var task: Task<Void, Never>?
+    private var runID = UUID()
+    private weak var lastStore: Store?
+    private static let seenKey = "calendar-seen", pendingKey = "calendar-unlogged", hiddenKey = "calendar-hidden", cacheKey = "calendar-search-cache"
     private static let allowed: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife]
-    static let monthsBack = 12
+    /// Search text → the place it named (nil: searched, not a food or drink place).
+    private var cache: [String: Place?] = [:]
 
     init() {
         let d = UserDefaults.standard
@@ -46,50 +71,236 @@ final class CalendarWatch: ObservableObject {
         }
         if let x = d.data(forKey: Self.pendingKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { unlogged = b }
         if let x = d.data(forKey: Self.hiddenKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { hidden = b }
+        if let x = d.data(forKey: Self.cacheKey), let c = try? JSONDecoder().decode([String: Place?].self, from: x) { cache = c }
     }
 
+    /// Starts (or restarts, after the range changes) the scan. It belongs to the app, not to a screen.
+    func start(store: Store) {
+        lastStore = store
+        task?.cancel()
+        task = Task { await run(store: store) }
+    }
+
+    /// Kept for callers that just want "look now".
     func scan(store: Store) async {
-        guard !AppConfig.demo, !scanning else { return }
-        scanning = true
-        defer { scanning = false }
+        if task == nil || !scanning { start(store: store) }
+    }
+
+    // MARK: Which events
+
+    private struct Candidate {
+        let event: EKEvent
+        let queries: [(text: String, name: String, region: MKCoordinateRegion?)]
+    }
+
+    private func candidates() -> [Candidate] {
+        let cal = Calendar.current
+        let end = cal.date(byAdding: .month, value: 1, to: .now)!
+        var from = cal.date(byAdding: .month, value: -monthsBack, to: .now)!
+        var all: [EKEvent] = []
+        // EventKit only searches up to 4 years per query: go a year at a time.
+        while from < end {
+            let to = min(cal.date(byAdding: .year, value: 1, to: from)!, end)
+            all += events.events(matching: events.predicateForEvents(withStart: from, end: to, calendars: nil))
+            from = to
+        }
+        var ids = Set<String>()
+        return all
+            .filter { ids.insert($0.eventIdentifier).inserted && Self.worthChecking($0) }
+            .sorted { $0.startDate > $1.startDate }
+            .compactMap { e in
+                let q = Self.queries(for: e)
+                return q.isEmpty ? nil : Candidate(event: e, queries: q)
+            }
+    }
+
+    private static let onlineHints = ["zoom.us", "zoom", "meet.google", "google meet", "teams.microsoft", "microsoft teams", "webex", "http://", "https://", "facetime", "skype", "whereby"]
+
+    private static func worthChecking(_ e: EKEvent) -> Bool {
+        if e.isAllDay || e.status == .canceled { return false }
+        if e.calendar?.type == .birthday { return false }
+        if let me = e.attendees?.first(where: \.isCurrentUser), me.participantStatus == .declined { return false }
+        let loc = (e.location ?? "").lowercased()
+        if onlineHints.contains(where: { loc.contains($0) }) { return false }
+        return true
+    }
+
+    /// What to look up for an event, most specific first. Each must match the Apple Maps result by `name`.
+    private static func queries(for e: EKEvent) -> [(text: String, name: String, region: MKCoordinateRegion?)] {
+        let region = e.structuredLocation?.geoLocation.map { MKCoordinateRegion(center: $0.coordinate, latitudinalMeters: 800, longitudinalMeters: 800) }
+        let loc = ((e.structuredLocation?.title ?? e.location ?? "").components(separatedBy: "\n").first ?? "")
+            .trimmingCharacters(in: .whitespaces)
+        var out: [(String, String, MKCoordinateRegion?)] = []
+        if let name = placeInTitle(e.title) {
+            // "Dinner at X" with an address in Location: the address narrows the search.
+            if !loc.isEmpty, similarity(name, loc) < 0.6, region == nil { out.append(("\(name), \(loc)", name, nil)) }
+            out.append((name, name, region))
+        }
+        if !loc.isEmpty, !out.contains(where: { $0.1 == loc }) { out.append((loc, loc, region)) }
+        return out
+    }
+
+    /// "Dinner at Burnt Ends", "Drinks @ Atlas", "Reservation at X", "Reservation: X", "X reservation" → the place.
+    static func placeInTitle(_ title: String?) -> String? {
+        guard var t = title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        func clean(_ s: Substring) -> String? {
+            let n = s.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            return n.count >= 3 ? n : nil
+        }
+        for prefix in ["reservation:", "reservation -", "booking:", "booking -", "table at", "table:"] {
+            if t.lowercased().hasPrefix(prefix) { return clean(t.dropFirst(prefix.count)).flatMap { placeInTitle("at " + $0) ?? $0 } }
+        }
+        for suffix in [" reservation", " booking", " table"] {
+            if t.lowercased().hasSuffix(suffix) { t = String(t.dropLast(suffix.count)); if !t.lowercased().contains(" at ") && !t.contains("@") { return clean(Substring(t)) } }
+        }
+        for sep in [" @ ", "@", " at "] {
+            if let r = t.range(of: sep, options: [.caseInsensitive, .backwards]) {
+                // "Dinner at 8" isn't a place.
+                if let n = clean(t[r.upperBound...]), n.rangeOfCharacter(from: .letters) != nil, !n.lowercased().hasSuffix("pm"), !n.lowercased().hasSuffix("am") { return n }
+            }
+        }
+        return nil
+    }
+
+    private static func similarity(_ a: String, _ b: String) -> Double {
+        max(HistoryImport.similarity(a, b), HistoryImport.similarity(b, a))
+    }
+
+    // MARK: The scan
+
+    private enum Lookup { case place(Place), none, retryLater }
+
+    private func run(store: Store) async {
+        guard !AppConfig.demo else { return }
         let status = EKEventStore.authorizationStatus(for: .event)
         canAsk = status == .notDetermined
         guard status == .fullAccess else { return }
+        let me = UUID()
+        runID = me
+        scanning = true
+        defer { if runID == me { scanning = false } }
 
         var seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
-        let cal = Calendar.current
-        let pred = events.predicateForEvents(withStart: cal.date(byAdding: .month, value: -Self.monthsBack, to: .now)!,
-                                             end: cal.date(byAdding: .month, value: 1, to: .now)!, calendars: nil)
-        // Newest first; Apple Maps lets us look up about 50 places a minute, so a big calendar is read over a few opens.
-        let found = events.events(matching: pred)
-            .filter { !$0.isAllDay && !seen.contains($0.eventIdentifier) && (!($0.location ?? "").isEmpty || Self.placeInTitle($0.title) != nil) }
-            .sorted { $0.startDate > $1.startDate }
+        let all = candidates()
+        total = all.count
+        var todo = all.filter { !seen.contains($0.event.eventIdentifier) }
+        checked = total - todo.count
+        updateSearchesLeft(todo)
+
         var newPast: [Booking] = []
-        for e in found.prefix(45) {
-            seen.insert(e.eventIdentifier)
-            guard let place = await resolve(e) else { continue }
-            if e.endDate < .now {
-                let logged = store.visits.contains { $0.place.id == place.id && abs($0.visitDate.timeIntervalSince(e.startDate)) < 36 * 3600 }
-                if !logged { newPast.append(Booking(id: e.eventIdentifier, place: place, date: e.startDate, title: e.title)) }
-            } else {
-                if !store.visited(place) { store.setHitList(place, on: true) }
-                if let json = try? JSONEncoder().encode(place) {
-                    TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: e.endDate.timeIntervalSinceNow + 3600)
+        var lastSearch = Date.distantPast
+        while !todo.isEmpty, !Task.isCancelled {
+            let c = todo.removeFirst()
+            var found: Place?
+            var retry = false
+            for q in c.queries {
+                let key = Self.cacheKey(q.text, q.region)
+                if let hit = cache[key] {
+                    if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { found = p; break }
+                    continue
                 }
+                // Pace: about 45 searches a minute.
+                let wait = 1.35 - Date.now.timeIntervalSince(lastSearch)
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                lastSearch = .now
+                switch await lookup(q.text, name: q.name, region: q.region) {
+                case .place(let p): cache[key] = .some(p); found = p
+                case .none: cache[key] = .some(nil)
+                case .retryLater: retry = true
+                }
+                if found != nil || retry { break }
+            }
+            if retry {
+                // Throttled or offline: don't count this event as checked. Wait a minute, then carry on.
+                todo.insert(c, at: 0)
+                persist(seen: seen)
+                try? await Task.sleep(for: .seconds(60))
+                continue
+            }
+            seen.insert(c.event.eventIdentifier)
+            checked += 1
+            updateSearchesLeft(todo)
+            if let place = found { handle(c.event, place, store: store, newPast: &newPast) }
+            if checked % 20 == 0 { persist(seen: seen); flush(&newPast) }
+        }
+        persist(seen: seen)
+        flush(&newPast, notifyNow: true)
+    }
+
+    private func handle(_ e: EKEvent, _ place: Place, store: Store, newPast: inout [Booking]) {
+        if e.endDate < .now {
+            let logged = store.visits.contains { $0.place.id == place.id && abs($0.visitDate.timeIntervalSince(e.startDate)) < 36 * 3600 }
+            let known = unlogged.contains { $0.id == e.eventIdentifier } || hidden.contains { $0.id == e.eventIdentifier }
+            if !logged && !known { newPast.append(Booking(id: e.eventIdentifier, place: place, date: e.startDate, title: e.title)) }
+        } else {
+            if !store.visited(place) { store.setHitList(place, on: true) }
+            if let json = try? JSONEncoder().encode(place) {
+                TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: e.endDate.timeIntervalSinceNow + 3600)
             }
         }
+    }
+
+    private var foundThisRun: [Booking] = []
+
+    /// Show finds as they come; one notification at the end of a run.
+    private func flush(_ newPast: inout [Booking], notifyNow: Bool = false) {
+        if !newPast.isEmpty {
+            unlogged = (newPast + unlogged).sorted { $0.date > $1.date }
+            foundThisRun += newPast
+            newPast = []
+            save()
+        }
+        if notifyNow, !foundThisRun.isEmpty {
+            let b = foundThisRun
+            foundThisRun = []
+            Task { await notify(b) }
+        }
+    }
+
+    private func updateSearchesLeft(_ todo: [Candidate]) {
+        var keys = Set<String>()
+        for c in todo {
+            // Count the first search each event would need that isn't remembered yet.
+            if let q = c.queries.first(where: { cache[Self.cacheKey($0.text, $0.region)] == nil }) { keys.insert(Self.cacheKey(q.text, q.region)) }
+        }
+        searchesLeft = keys.count
+    }
+
+    private static func cacheKey(_ text: String, _ region: MKCoordinateRegion?) -> String {
+        let t = text.lowercased().trimmingCharacters(in: .whitespaces)
+        guard let r = region else { return t }
+        return "\(t)|\((r.center.latitude * 100).rounded() / 100),\((r.center.longitude * 100).rounded() / 100)"
+    }
+
+    private func lookup(_ text: String, name: String, region: MKCoordinateRegion?) async -> Lookup {
+        let req = MKLocalSearch.Request()
+        req.naturalLanguageQuery = text
+        req.resultTypes = .pointOfInterest
+        if let region { req.region = region }
+        do {
+            let items = try await MKLocalSearch(request: req).start().mapItems
+            for item in items.prefix(5) {
+                guard let n = item.name, let cat = item.pointOfInterestCategory, Self.allowed.contains(cat), !Surprise.isJunk(n) else { continue }
+                if Self.similarity(name, n) >= 0.6 { return .place(Place(item: item)) }
+            }
+            return .none
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            return .none
+        } catch {
+            return .retryLater   // throttled (loadingThrottled), offline, server trouble
+        }
+    }
+
+    private func persist(seen: Set<String>) {
         UserDefaults.standard.set(Array(seen), forKey: Self.seenKey)
-        guard !newPast.isEmpty else { return }
-        unlogged = (newPast + unlogged).sorted { $0.date > $1.date }
-        save()
-        await notify(newPast)
+        if let x = try? JSONEncoder().encode(cache) { UserDefaults.standard.set(x, forKey: Self.cacheKey) }
     }
 
     /// After the explainer card: now let iOS ask, then look.
     func connect(store: Store) async {
         canAsk = false
         guard (try? await events.requestFullAccessToEvents()) == true else { return }
-        await scan(store: store)
+        start(store: store)
     }
 
     /// Logged: gone for good.
@@ -110,41 +321,6 @@ final class CalendarWatch: ObservableObject {
         hidden.removeAll { $0.id == b.id }
         unlogged = (unlogged + [b]).sorted { $0.date > $1.date }
         save()
-    }
-
-    /// "Dinner at Burnt Ends", "Drinks @ Atlas" → the place's name.
-    static func placeInTitle(_ title: String?) -> String? {
-        guard let t = title else { return nil }
-        for sep in [" @ ", "@", " at "] {
-            if let r = t.range(of: sep, options: [.caseInsensitive, .backwards]) {
-                let name = t[r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
-                if name.count >= 3 { return name }
-            }
-        }
-        return nil
-    }
-
-    /// The event's place, if it names somewhere to eat or drink. The match has to share the name: an address alone
-    /// isn't enough (a building can hold a karaoke bar, a gym and a dentist).
-    private func resolve(_ e: EKEvent) async -> Place? {
-        let loc = (e.structuredLocation?.title ?? e.location ?? "").components(separatedBy: "\n").first?
-            .trimmingCharacters(in: .whitespaces) ?? ""
-        let fromTitle = Self.placeInTitle(e.title)
-        for query in [loc, fromTitle ?? ""] where !query.isEmpty {
-            let req = MKLocalSearch.Request()
-            req.naturalLanguageQuery = query
-            req.resultTypes = .pointOfInterest
-            if let c = e.structuredLocation?.geoLocation?.coordinate {
-                req.region = MKCoordinateRegion(center: c, latitudinalMeters: 800, longitudinalMeters: 800)
-            }
-            guard let items = try? await MKLocalSearch(request: req).start().mapItems else { continue }
-            for item in items.prefix(5) {
-                guard let name = item.name, let cat = item.pointOfInterestCategory, Self.allowed.contains(cat), !Surprise.isJunk(name) else { continue }
-                let sim = max(HistoryImport.similarity(query, name), HistoryImport.similarity(name, query))
-                if sim >= 0.6 { return Place(item: item) }
-            }
-        }
-        return nil
     }
 
     private func notify(_ b: [Booking]) async {
@@ -294,8 +470,21 @@ struct CalendarFindsView: View {
                     } header: { Text("Hidden").textCase(nil) }
                 }
 
-                Section {} footer: {
-                    Text("Chili reads the last \(CalendarWatch.monthsBack) months of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts. It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. Big calendars are read a bit more each time you open Chili.")
+                Section {
+                    Picker("Look back", selection: $watch.monthsBack) {
+                        ForEach(CalendarWatch.ranges, id: \.months) { Text($0.label).tag($0.months) }
+                    }
+                    .tint(Theme.primaryText)
+                    if watch.scanning && watch.total > 0 {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Theme.primary)
+                            Text("Checked \(watch.checked) of \(watch.total) events" + (watch.minutesLeft > 0 ? " · about \(watch.minutesLeft) min left" : ""))
+                                .font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } footer: {
+                    Text("Chili reads the last \(CalendarWatch.ranges.first { $0.months == watch.monthsBack }?.label ?? "year") of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts. It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. It skips cancelled events, invites you declined, birthdays and video calls. Apple Maps allows about 45 searches a minute, so a big calendar takes a few minutes; it keeps going while Chili is open.")
                 }
             }
             .scrollContentBackground(.hidden)

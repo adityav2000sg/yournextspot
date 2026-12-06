@@ -440,6 +440,16 @@ final class Store: ObservableObject {
                 return                    // offline or signed out: try again later
             }
         }
+        Task { await PhotoSync.shared.run() }
+    }
+
+    /// Photos that came back from the account backup (a new phone or a reinstall).
+    func attachPhotos(_ byVisit: [String: [String]]) {
+        for (id, files) in byVisit {
+            guard let i = visits.firstIndex(where: { $0.id == id }) else { continue }
+            visits[i].photoFiles += files.filter { !visits[i].photoFiles.contains($0) }
+        }
+        save()
     }
 
     private func listBody(_ id: String) -> ListDTO? {
@@ -472,6 +482,7 @@ final class Store: ObservableObject {
             await pullFriends()
             rebuildRankings()
             save()
+            await PhotoSync.shared.run(download: true)
         } catch APIError.unauthorized {
             Session.shared.signOut()
         } catch {}

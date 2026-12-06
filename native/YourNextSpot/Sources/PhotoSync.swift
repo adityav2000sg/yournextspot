@@ -1,0 +1,126 @@
+import Foundation
+
+/// Backs visit photos up to the account (Cloudflare R2 via our server) and brings them back on a new phone.
+/// Local files stay the source of truth for display; this only mirrors them.
+/// - Upload: any photo file on a visit that has no cloud id yet.
+/// - Delete: cloud ids queued when a photo file is removed.
+/// - Download: cloud photos this phone doesn't have yet (new phone, reinstall).
+@MainActor
+final class PhotoSync {
+    static let shared = PhotoSync()
+
+    private struct State: Codable {
+        var cloudID: [String: String] = [:]   // local file name → cloud photo id
+        var deletes: [String] = []            // cloud ids to remove
+    }
+    private var state: State
+    private var running = false
+    private var again = false
+    /// The server answers 503 until the storage keys are set; stay quiet until then.
+    private var switchedOff = false
+
+    private static var file: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("photo-cloud.json")
+    }
+
+    private init() {
+        state = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(state) {
+            try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+
+    /// After account deletion: the server has already removed everything.
+    func reset() {
+        state = State()
+        try? FileManager.default.removeItem(at: Self.file)
+    }
+
+    /// Called when photo files are removed locally (edited out, or the visit deleted).
+    func forget(_ files: [String]) {
+        let ids = files.compactMap { state.cloudID.removeValue(forKey: $0) }
+        guard !ids.isEmpty else { return }
+        state.deletes.append(contentsOf: ids)
+        persist()
+    }
+
+    /// Push new photos and pending deletes; with `download`, also fetch photos this phone is missing.
+    func run(download: Bool = false) async {
+        guard !AppConfig.demo, API.token != nil, !switchedOff || download else { return }
+        if running { again = true; return }
+        running = true
+        defer { running = false; persist() }
+        switchedOff = false
+        do {
+            try await pushDeletes()
+            try await pushUploads()
+            if download { try await pullMissing() }
+        } catch APIError.server(let m) where m.contains("switched on") {
+            switchedOff = true
+        } catch {}
+        if again { again = false; running = false; await run() }
+    }
+
+    private func pushDeletes() async throws {
+        while let id = state.deletes.first {
+            let _: API.Empty = try await API.call("DELETE", "/photos/\(id)")
+            state.deletes.removeFirst()
+        }
+    }
+
+    private func pushUploads() async throws {
+        for visit in Store.shared.visits {
+            for (position, name) in visit.photoFiles.enumerated() where state.cloudID[name] == nil {
+                guard let data = Photos.data(name) else { continue }
+                let id = try await upload(data, visit: visit.id, position: position)
+                // The file may have been removed while it was uploading.
+                if Store.shared.visits.contains(where: { $0.photoFiles.contains(name) }) {
+                    state.cloudID[name] = id
+                } else {
+                    state.deletes.append(id)
+                }
+                persist()
+            }
+        }
+    }
+
+    private func upload(_ data: Data, visit: String, position: Int) async throws -> String {
+        struct Body: Encodable { let contentType: String; let bytes: Int; let position: Int }
+        struct Start: Decodable {
+            struct Photo: Decodable { let id: String }
+            struct Upload: Decodable { let url: URL; let headers: [String: String] }
+            let photo: Photo; let upload: Upload
+        }
+        let start: Start = try await API.call("POST", "/visits/\(visit)/photos",
+                                              body: Body(contentType: "image/jpeg", bytes: data.count, position: position))
+        var req = URLRequest(url: start.upload.url, timeoutInterval: 60)
+        req.httpMethod = "PUT"
+        start.upload.headers.forEach { req.setValue($0.value, forHTTPHeaderField: $0.key) }
+        let (_, resp): (Data, URLResponse)
+        do { (_, resp) = try await URLSession.shared.upload(for: req, from: data) } catch { throw APIError.offline }
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw APIError.offline }
+        let _: API.Empty = try await API.call("POST", "/photos/\(start.photo.id)/done")
+        return start.photo.id
+    }
+
+    private func pullMissing() async throws {
+        struct R: Decodable { let photos: [Remote] }
+        struct Remote: Decodable { let id: String; let clientKey: String; let position: Int; let url: URL }
+        let r: R = try await API.call("GET", "/photos")
+        let known = Set(state.cloudID.values)
+        let visitIDs = Set(Store.shared.visits.map(\.id))
+        var fetched: [String: [(Int, String)]] = [:]
+        for p in r.photos where !known.contains(p.id) && visitIDs.contains(p.clientKey) && !state.deletes.contains(p.id) {
+            guard let (data, resp) = try? await URLSession.shared.data(from: p.url),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let name = Photos.write(data) else { continue }
+            state.cloudID[name] = p.id
+            fetched[p.clientKey, default: []].append((p.position, name))
+        }
+        guard !fetched.isEmpty else { return }
+        Store.shared.attachPhotos(fetched.mapValues { $0.sorted { $0.0 < $1.0 }.map(\.1) })
+    }
+}

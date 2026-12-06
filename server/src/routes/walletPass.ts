@@ -1,0 +1,176 @@
+import { Router, type Request } from "express";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import forge from "node-forge";
+import { env } from "../env.js";
+import { prisma } from "../prisma.js";
+import { requireAuth, type AuthPayload } from "../lib/auth.js";
+
+/**
+ * The Chili card for Apple Wallet: burgundy, your name, spots and cities, your best spot, and a QR of your invite
+ * link (friend code underneath) so a friend can scan it at the table. Never your photo.
+ * The app re-downloads it when your numbers change and swaps it in place (same serial), so no pass web service.
+ * Signing needs a Pass Type ID certificate: PASS_CERT_P12 (base64) and PASS_CERT_PASSWORD. Mounted under /native.
+ */
+export const walletPassRouter = Router();
+
+const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
+const assets = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/pass");
+const IMAGES = ["icon", "logo", "strip"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
+const VERDICT = ["", "Never again", "Meh", "Solid", "Would go back", "Obsessed"];
+
+let wwdr: forge.pki.Certificate | null = null;
+async function appleWWDR() {
+  if (wwdr) return wwdr;
+  const r = await fetch("https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer");
+  if (!r.ok) throw new Error("Couldn't load Apple's WWDR certificate");
+  const der = Buffer.from(await r.arrayBuffer()).toString("binary");
+  wwdr = forge.pki.certificateFromAsn1(forge.asn1.fromDer(der));
+  return wwdr;
+}
+
+function signer() {
+  const p12 = forge.pkcs12.pkcs12FromAsn1(
+    forge.asn1.fromDer(Buffer.from(env.passCertP12, "base64").toString("binary")),
+    env.passCertPassword,
+  );
+  const cert = p12.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag]?.[0]?.cert;
+  const key = (p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[forge.pki.oids.pkcs8ShroudedKeyBag]?.[0]
+    ?? p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag]?.[0])?.key;
+  if (!cert || !key) throw new Error("Pass certificate is missing its certificate or key");
+  return { cert, key };
+}
+
+export async function sign(manifest: Buffer) {
+  const { cert, key } = signer();
+  const p7 = forge.pkcs7.createSignedData();
+  p7.content = forge.util.createBuffer(manifest.toString("binary"));
+  p7.addCertificate(cert);
+  p7.addCertificate(await appleWWDR());
+  p7.addSigner({
+    key: key as forge.pki.rsa.PrivateKey,
+    certificate: cert,
+    digestAlgorithm: forge.pki.oids.sha256,
+    authenticatedAttributes: [
+      { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+      { type: forge.pki.oids.messageDigest },
+      { type: forge.pki.oids.signingTime, value: new Date() as unknown as string },
+    ],
+  });
+  p7.sign({ detached: true });
+  return Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), "binary");
+}
+
+// ---- A tiny zip writer (stored, no compression): a .pkpass is a zip of a few small files.
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(b: Buffer) {
+  let c = 0xffffffff;
+  for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+export function zip(files: [string, Buffer][]) {
+  const parts: Buffer[] = [], central: Buffer[] = [];
+  let offset = 0;
+  for (const [name, data] of files) {
+    const n = Buffer.from(name), crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0, 6); local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(0, 10); local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(n.length, 26); local.writeUInt16LE(0, 28);
+    parts.push(local, n, data);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0, 8); c.writeUInt16LE(0, 10);
+    c.writeUInt32LE(0, 12); c.writeUInt32LE(crc, 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24);
+    c.writeUInt16LE(n.length, 28); c.writeUInt32LE(offset, 42);
+    central.push(c, n);
+    offset += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, cd, end]);
+}
+
+walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
+  if (!env.passCertP12) return res.status(503).json({ error: "The Chili card isn't switched on yet." });
+  const user = await prisma.user.findUnique({ where: { id: me(req).userId } });
+  if (!user) return res.status(401).json({ error: "Account not found." });
+  const visits = await prisma.visitEntry.findMany({
+    where: { userId: user.id },
+    select: { googlePlaceId: true, applePlaceId: true, spotId: true, clientKey: true, city: true, verdict: true, visitDate: true, customName: true, spot: { select: { name: true } } },
+    orderBy: { visitDate: "desc" },
+  });
+  const key = (v: (typeof visits)[number]) => v.googlePlaceId ?? v.applePlaceId ?? v.spotId ?? v.clientKey ?? "";
+  const spots = new Set(visits.map(key)).size;
+  const cities = new Set(visits.map((v) => v.city).filter(Boolean)).size;
+  const best: { name: string; verdict: number }[] = [];
+  const seen = new Set<string>();
+  for (const v of [...visits].sort((a, b) => (b.verdict ?? 0) - (a.verdict ?? 0))) {
+    const name = v.customName ?? v.spot?.name;
+    if (!name || seen.has(key(v)) || (v.verdict ?? 0) < 4) continue;
+    seen.add(key(v));
+    best.push({ name, verdict: v.verdict ?? 0 });
+    if (best.length === 3) break;
+  }
+  const code = user.friendCode ?? user.inviteCode ?? "";
+  const link = code ? `${env.publicWebBase}/invite/${code}` : env.publicWebBase;
+  const name = user.displayName?.trim() || "Chili";
+  const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+
+  const pass = {
+    formatVersion: 1,
+    passTypeIdentifier: env.passTypeId,
+    teamIdentifier: env.passTeamId,
+    serialNumber: user.id,
+    organizationName: "Chili",
+    description: "Chili card",
+    backgroundColor: "rgb(142, 15, 30)",
+    foregroundColor: "rgb(255, 245, 234)",
+    labelColor: "rgb(246, 213, 209)",
+    storeCard: {
+      headerFields: [{ key: "cities", label: cities === 1 ? "City" : "Cities", value: cities }],
+      primaryFields: [{ key: "spots", label: spots === 1 ? "Spot rated" : "Spots rated", value: spots }],
+      secondaryFields: [
+        { key: "name", label: "Name", value: name },
+        ...(code ? [{ key: "code", label: "Friend code", value: code, textAlignment: "PKTextAlignmentRight" }] : []),
+      ],
+      auxiliaryFields: [
+        ...(best[0] ? [{ key: "best", label: "Go-to spot", value: best[0].name }] : []),
+        { key: "since", label: "On Chili since", value: since, textAlignment: best[0] ? "PKTextAlignmentRight" : "PKTextAlignmentLeft" },
+      ],
+      backFields: [
+        ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
+        { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
+        { key: "update", label: "Keeping it fresh", value: "Your numbers update when you open Chili." },
+      ],
+    },
+    barcodes: [{ format: "PKBarcodeFormatQR", message: link, messageEncoding: "iso-8859-1", altText: code || undefined }],
+    sharingProhibited: false,
+  };
+
+  try {
+    const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
+    for (const f of IMAGES) {
+      const p = path.join(assets, f);
+      if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
+    }
+    const manifest: Record<string, string> = {};
+    for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
+    const manifestBuf = Buffer.from(JSON.stringify(manifest));
+    files.push(["manifest.json", manifestBuf], ["signature", await sign(manifestBuf)]);
+    res.set("Content-Type", "application/vnd.apple.pkpass");
+    res.set("Content-Disposition", 'attachment; filename="chili.pkpass"');
+    res.set("Cache-Control", "no-store");
+    res.send(zip(files));
+  } catch (e) {
+    console.error("wallet pass", e instanceof Error ? e.message : e);
+    res.status(500).json({ error: "Couldn't make your Chili card right now." });
+  }
+});

@@ -85,6 +85,8 @@ struct ProfileView: View {
                     .tint(nil)
                 }
 
+                WalletCardSection()
+
                 if let code = session.user?.inviteCode {
                     Section {
                         HStack {

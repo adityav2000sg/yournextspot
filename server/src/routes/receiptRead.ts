@@ -36,31 +36,37 @@ async function spend(userId: string): Promise<boolean> {
 }
 
 const PROMPT = `This is a photo of a restaurant, cafe or bar receipt. It may be curled, folded, faded or have flash glare.
-List only food and drink lines, with each line's price for all units together. Leave out subtotal, tax, GST, VAT,
-service charge, tips, discounts, rounding and payment lines. Use title case names a person would say, without codes.
+"items": every food and drink line, with each line's price for all units together. Use title case names a person
+would say, without codes.
+"charges": every line the bill adds or takes off after the food and drink, each on its own, with the receipt's own
+wording and rate, like "Service charge 10%", "GST 9%", "VAT 20%", "Sales tax", "Tip", "Cover charge", "Discount",
+"Rounding". Discounts and negative rounding are negative numbers. Leave out lines that only say tax is already
+included in the prices (like "incl. GST"), and leave out subtotal, total and payment lines (cash, card, change).
 Set "unsure" true for any line whose name or price you can't read with confidence. Never invent a number: if the
 total or subtotal can't be read, use 0. Currency is the symbol or code printed (like S$, $, £, €, SGD), else empty.`;
+
+const line = {
+  type: "OBJECT",
+  properties: { name: { type: "STRING" }, price: { type: "NUMBER" }, unsure: { type: "BOOLEAN" } },
+  required: ["name", "price", "unsure"],
+};
 
 const schema = {
   type: "OBJECT",
   properties: {
-    items: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        properties: { name: { type: "STRING" }, price: { type: "NUMBER" }, unsure: { type: "BOOLEAN" } },
-        required: ["name", "price", "unsure"],
-      },
-    },
+    items: { type: "ARRAY", items: line },
+    charges: { type: "ARRAY", items: line },
     subtotal: { type: "NUMBER" },
     total: { type: "NUMBER" },
     currency: { type: "STRING" },
   },
-  required: ["items", "subtotal", "total", "currency"],
+  required: ["items", "charges", "subtotal", "total", "currency"],
 };
 
+const lineResult = z.object({ name: z.string(), price: z.number(), unsure: z.boolean().default(false) });
 const result = z.object({
-  items: z.array(z.object({ name: z.string(), price: z.number(), unsure: z.boolean().default(false) })).max(60),
+  items: z.array(lineResult).max(60),
+  charges: z.array(lineResult).max(12).default([]),
   subtotal: z.number().default(0),
   total: z.number().default(0),
   currency: z.string().max(8).default(""),
@@ -90,6 +96,8 @@ receiptReadRouter.post("/receipt/read", requireAuth, async (req, res) => {
     const p = parsed.data;
     res.json({
       items: p.items.filter((i) => i.name.trim() && i.price > 0).map((i) => ({ name: i.name.trim().slice(0, 80), price: i.price, unsure: i.unsure })),
+      // Service charge, GST, VAT, tips, discounts (negative) and rounding, each on its own line.
+      charges: p.charges.filter((c) => c.name.trim() && c.price !== 0).map((c) => ({ name: c.name.trim().slice(0, 40), price: c.price, unsure: c.unsure })),
       subtotal: p.subtotal > 0 ? p.subtotal : null,
       total: p.total > 0 ? p.total : null,
       currency: p.currency,

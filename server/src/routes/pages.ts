@@ -36,6 +36,8 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>When you snap a receipt, your phone reads it on the device. Only if it can't read it clearly do we send that one photo to Google's Gemini service to read the items and total. Google processes it under its paid terms, which don't use it to train its models, and we don't keep the photo. Just the items and amounts you save are stored with your visit.</p>
 <h2>What never leaves your phone</h2>
 <p>Your precise location is used on your device to find places near you and is not stored by us. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
+<h2>Finding friends from your contacts</h2>
+<p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, phone numbers and the addresses themselves never leave your phone, and we don't keep the codes. Nobody is added or messaged without you choosing to.</p>
 <h2>Who can see your visits</h2>
 <p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
 <h2>Services we use</h2>
@@ -67,9 +69,9 @@ pagesRouter.get("/og/invite.png", (_req, res) => {
 });
 
 pagesRouter.get("/invite/:code", async (req, res) => {
-  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 12).toUpperCase();
+  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();
   // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
-  const inviter = await prisma.user.findUnique({ where: { inviteCode: code }, select: { id: true, displayName: true } }).catch(() => null);
+  const inviter = await prisma.user.findFirst({ where: { OR: [{ friendCode: code }, { inviteCode: code }] }, select: { id: true, displayName: true } }).catch(() => null);
   const first = inviter?.displayName?.trim().split(/\s+/)[0];
   const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";

@@ -22,32 +22,78 @@ function me(req: Request) {
 }
 
 function newInviteCode() {
-  // 8 characters, no lookalikes (0/O, 1/I/L).
+  // 8 characters, no lookalikes (0/O, 1/I/L). Kept for links already sent; new links use the friend code.
   const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
   const bytes = crypto.randomBytes(8);
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
-async function ensureInviteCode(userId: string) {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  if (user.inviteCode) return user;
-  for (let i = 0; i < 5; i++) {
-    try {
-      return await prisma.user.update({ where: { id: userId }, data: { inviteCode: newInviteCode() } });
-    } catch (e) {
-      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
-    }
-  }
-  throw new Error("Could not create an invite code.");
+/** The part of a name that makes a good code: the first name in plain capitals, if it looks like a name. */
+function codeStem(name: string | null | undefined) {
+  const first = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  const plain = first.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z]/g, "");
+  // Relay emails turned into names ("x7h2kq9") aren't names.
+  if (plain.length < 2 || /\d/.test(first)) return "CHILI";
+  return plain.slice(0, 8);
 }
 
-function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; shareVisits: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date }) {
+/** First name plus two digits (ADITYA42), three if the two-digit ones are taken. Easy to say over a table. */
+function friendCodeFor(name: string | null | undefined, attempt: number) {
+  const digits = attempt < 6 ? 2 : attempt < 12 ? 3 : 4;
+  const n = crypto.randomInt(10 ** (digits - 1), 10 ** digits);
+  return `${codeStem(name)}${n}`;
+}
+
+export const emailHash = (email: string) => crypto.createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+const isRealEmail = (email: string) => !email.endsWith("@users.yournextspot.app");
+
+/** Turns whatever someone typed ("aditya 42", "Aditya-42", a whole link) into a code to look up. */
+export function normaliseCode(raw: string) {
+  const last = raw.trim().split("/").filter(Boolean).pop() ?? "";
+  return last.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 14);
+}
+
+/** Finds whoever owns a friend code or an older invite code. */
+export function findByCode(code: string) {
+  return prisma.user.findFirst({ where: { OR: [{ friendCode: code }, { inviteCode: code }] } });
+}
+
+async function ensureInviteCode(userId: string, rename = false) {
+  let user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!user.inviteCode) {
+    for (let i = 0; i < 5 && !user.inviteCode; i++) {
+      try {
+        user = await prisma.user.update({ where: { id: userId }, data: { inviteCode: newInviteCode() } });
+      } catch (e) {
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      }
+    }
+  }
+  if (!user.emailHash && isRealEmail(user.email)) {
+    user = await prisma.user.update({ where: { id: userId }, data: { emailHash: emailHash(user.email) } });
+  }
+  // A placeholder CHILI code gets a real one once we know your name.
+  const wantsNew = !user.friendCode || (rename && user.friendCode.startsWith("CHILI") && codeStem(user.displayName) !== "CHILI");
+  if (wantsNew) {
+    for (let i = 0; i < 20; i++) {
+      try {
+        user = await prisma.user.update({ where: { id: userId }, data: { friendCode: friendCodeFor(user.displayName, i) } });
+        break;
+      } catch (e) {
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      }
+    }
+  }
+  return user;
+}
+
+function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date }) {
   return {
     id: user.id,
     email: user.email.endsWith("@users.yournextspot.app") ? null : user.email,
     displayName: user.displayName,
-    inviteCode: user.inviteCode,
-    inviteUrl: user.inviteCode ? `${env.publicWebBase}/invite/${user.inviteCode}` : null,
+    inviteCode: user.friendCode ?? user.inviteCode,
+    inviteUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/invite/${user.friendCode ?? user.inviteCode}` : null,
     shareVisits: user.shareVisits,
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -140,7 +186,7 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
   const user = await prisma.user.update({ where: { id: me(req).userId }, data: body.data });
-  res.json({ user: serializeMe(user) });
+  res.json({ user: serializeMe(body.data.displayName ? await ensureInviteCode(user.id, true) : user) });
 });
 
 // ---------- Profile photo ----------
@@ -381,24 +427,70 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
   res.json({ friends, incoming, outgoing });
 });
 
-/** Opening someone's invite link makes you friends straight away: the link itself is their consent. */
+/** Opening someone's invite link, or typing their friend code, makes you friends straight away: sharing it is their consent. */
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
-  const code = z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z0-9]{6,12}$/)).safeParse(req.body?.code);
-  if (!code.success) return res.status(400).json({ error: "That invite code doesn't look right." });
+  const code = normaliseCode(String(req.body?.code ?? ""));
+  if (code.length < 4) return res.status(400).json({ error: "That code doesn't look right. It's a name and a number, like MAYA42." });
   const userId = me(req).userId;
-  const inviter = await prisma.user.findUnique({ where: { inviteCode: code.data } });
-  if (!inviter) return res.status(404).json({ error: "That invite has expired or doesn't exist." });
-  if (inviter.id === userId) return res.status(400).json({ error: "That's your own invite. Send it to a friend." });
-  if ((await blockedIds(userId)).has(inviter.id)) return res.status(404).json({ error: "That invite has expired or doesn't exist." });
-  const existing = await prisma.friendship.findFirst({
-    where: { OR: [{ requesterId: inviter.id, addresseeId: userId }, { requesterId: userId, addresseeId: inviter.id }] },
-  });
-  if (existing) {
-    await prisma.friendship.update({ where: { id: existing.id }, data: { status: "accepted" } });
-  } else {
-    await prisma.friendship.create({ data: { requesterId: inviter.id, addresseeId: userId, status: "accepted" } });
-  }
+  const inviter = await findByCode(code);
+  if (!inviter) return res.status(404).json({ error: "No one has that code. Check the spelling and the number." });
+  if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
+  if ((await blockedIds(userId)).has(inviter.id)) return res.status(404).json({ error: "No one has that code. Check the spelling and the number." });
+  await befriend(inviter.id, userId);
   res.json({ friend: person(inviter) });
+});
+
+async function befriend(a: string, b: string) {
+  const existing = await prisma.friendship.findFirst({
+    where: { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] },
+  });
+  if (existing) await prisma.friendship.update({ where: { id: existing.id }, data: { status: "accepted" } });
+  else await prisma.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
+}
+
+/**
+ * Find friends from your contacts. The phone sends sha256 hashes of the email addresses in your contacts,
+ * never the addresses or names, and we only answer with people already on Chili. Hashes aren't stored.
+ */
+nativeRouter.post("/friends/match", requireAuth, async (req, res) => {
+  const body = z.object({ hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(3000) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Couldn't read your contacts." });
+  const userId = me(req).userId;
+  const hashes = [...new Set(body.data.hashes)];
+  if (hashes.length === 0) return res.json({ people: [] });
+  const blocked = await blockedIds(userId);
+  const found = await prisma.user.findMany({
+    where: { emailHash: { in: hashes }, id: { not: userId } },
+    select: { id: true, displayName: true, avatarAt: true, emailHash: true },
+    take: 300,
+  });
+  const ids = found.map((u) => u.id).filter((id) => !blocked.has(id));
+  const links = await prisma.friendship.findMany({
+    where: { OR: [{ requesterId: userId, addresseeId: { in: ids } }, { addresseeId: userId, requesterId: { in: ids } }] },
+  });
+  const people = found.filter((u) => !blocked.has(u.id)).map((u) => {
+    const l = links.find((x) => x.requesterId === u.id || x.addresseeId === u.id);
+    const status = !l ? "none" : l.status === "accepted" ? "friends" : l.requesterId === userId ? "requested" : "incoming";
+    return { ...person(u), emailHash: u.emailHash, status };
+  });
+  res.json({ people });
+});
+
+/** Ask someone to be friends. If they already asked you, you're friends. */
+nativeRouter.post("/friends/:userId/request", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const other = req.params.userId;
+  if (other === userId) return res.status(400).json({ error: "That's you." });
+  const target = await prisma.user.findUnique({ where: { id: other }, select: { id: true } });
+  if (!target || (await blockedIds(userId)).has(other)) return res.status(404).json({ error: "That person isn't on Chili any more." });
+  const theirs = await prisma.friendship.findFirst({ where: { requesterId: other, addresseeId: userId } });
+  if (theirs) {
+    await prisma.friendship.update({ where: { id: theirs.id }, data: { status: "accepted" } });
+    return res.json({ status: "friends" });
+  }
+  const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
+  if (!mine) await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+  res.json({ status: mine?.status === "accepted" ? "friends" : "requested" });
 });
 
 nativeRouter.post("/friends/:userId/accept", requireAuth, async (req, res) => {

@@ -5,7 +5,7 @@ struct ProfileView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("appearance") private var appearance = 0
+    @AppStorage("appearance") private var appearance = 2
     @State private var name = ""
     @State private var confirmDelete = false
     @State private var confirmSignOut = false

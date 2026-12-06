@@ -118,7 +118,7 @@ struct TonightCard: View {
         for (p, _) in all {
             _ = await PlaceImages.shared.image(for: p, size: Self.size)
             switch PlaceImages.shared.source(p, size: Self.size) {
-            case .website?, .wikimedia?: chosen = p; return
+            case .google?, .website?, .wikimedia?: chosen = p; return
             case .street?: if street == nil { street = p }
             default: break
             }
@@ -139,7 +139,7 @@ struct TonightCard: View {
                                     ExperienceIcon(experience: place.experience, color: .white.opacity(0.18)).frame(width: 150, height: 150).offset(x: 24, y: -10)
                                 }
                         } else {
-                            Color.clear.overlay(PlaceThumb(place: place, size: Self.size, corner: 0))
+                            Color.clear.overlay(PlaceThumb(place: place, size: Self.size, corner: 0, hero: true))
                         }
                         // A solid scrim from the middle down, so the name reads even over a logo or a busy photo.
                         LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0), .init(color: .black.opacity(0.25), location: 0.4),

@@ -338,7 +338,7 @@ struct MomentView: View {
                 .offset(y: stage >= 2 ? 0 : 16)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Array(tiles.enumerated()), id: \.offset) { i, t in
+                    ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
                         MomentTile(value: t.value, label: t.label, icon: t.icon)
                             .opacity(stage >= 3 ? 1 : 0)
                             .offset(y: stage >= 3 ? 0 : 18)
@@ -370,7 +370,7 @@ struct MomentView: View {
             VStack(spacing: 10) {
                 Button { sharing = true } label: {
                     HStack(spacing: 12) {
-                        ShareCardView(content: ShareCardContent.make(place: place, visit: visit, store: store), link: ShareLinks.download(session))
+                        ShareCardView(content: posterContent, link: ShareLinks.download(session))
                             .scaleEffect(36.0 / 360.0)
                             .frame(width: 36, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -407,17 +407,22 @@ struct MomentView: View {
         }
         .foregroundStyle(.white)
         .background {
+            // The visit's own photo, blown up and blurred, washed in the rating's colour: every
+            // celebration looks like the place you were at, not like a template.
             ZStack {
-                LinearGradient(colors: [bg, bg.opacity(0.88)], startPoint: .top, endPoint: .bottom)
-                Circle().fill(.white.opacity(0.10)).frame(width: 520).offset(x: 160, y: -330)
-                    .scaleEffect(breathe ? 1.08 : 0.94)
-                Circle().fill(.black.opacity(0.07)).frame(width: 460).offset(x: -200, y: 380)
-                    .scaleEffect(breathe ? 0.94 : 1.06)
+                bg
+                Color.clear
+                    .overlay(VisitPhoto(visit: visit, corner: 0))
+                    .scaleEffect(breathe ? 1.5 : 1.35)
+                    .blur(radius: 50)
+                    .opacity(0.55)
+                    .clipped()
+                LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
             }
             .ignoresSafeArea()
-            .animation(.easeInOut(duration: 3).repeatForever(), value: breathe)
+            .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
         }
-        .sheet(isPresented: $sharing) { ShareComposer(content: ShareCardContent.make(place: place, visit: visit, store: store)) }
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
         .task { await play() }
         .sensoryFeedback(.impact(weight: .heavy), trigger: stage) { _, s in s == 1 }
         .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
@@ -454,7 +459,17 @@ struct MomentView: View {
             }
     }
 
+    /// The poster says exactly what the scoreboard says.
+    private var posterContent: ShareCardContent {
+        var c = ShareCardContent.make(place: place, visit: visit, store: store)
+        if let t = shownTiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
+        return c
+    }
+
     private struct Tile { let value: String; let label: String; let icon: String }
+    /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
+    @State private var frozen: [Tile] = []
+    private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
 
     /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
     private var tiles: [Tile] {
@@ -462,22 +477,19 @@ struct MomentView: View {
         let kind = e.name.lowercased()
         let ranked = store.ranked(e)
         var out: [Tile] = []
-        if let pos = ranked.firstIndex(of: place) {
+        if let pos = ranked.firstIndex(where: { $0.id == place.id }) {
             out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
         } else if let rank {
             out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))
         }
-        let here = store.visits(at: place).count
+        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
         out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
                             : Tile(value: "New", label: "first time here", icon: "sparkles"))
         let month = result.visitsThisMonth
         out.append(Tile(value: "\(month)", label: month == 1 ? "visit this \(Date.now.formatted(.dateTime.month(.wide)))" : "visits this \(Date.now.formatted(.dateTime.month(.wide)))", icon: "calendar"))
         let c = store.city(for: place)
         let spots = store.spots(in: c)
-        if let idx = store.indexes[c.id]?.count(e), idx > 0 {
-            let share = Double(Set(store.visits.filter { $0.place.city == c.id && $0.place.experience == e }.map(\.place.id)).count) / Double(idx)
-            out.append(Tile(value: share.formatted(.percent.precision(.fractionLength(share < 0.01 ? 2 : 1))), label: "of \(c.name)'s \(kind)", icon: "map.fill"))
-        } else if result.newArea && !place.area.isEmpty {
+        if result.newArea && !place.area.isEmpty {
             out.append(Tile(value: place.area, label: "new area unlocked", icon: "map.fill"))
         } else {
             out.append(Tile(value: "\(spots)", label: spots == 1 ? "spot in \(c.name.ifEmpty("this city"))" : "spots in \(c.name.ifEmpty("this city"))", icon: "map.fill"))
@@ -496,6 +508,7 @@ struct MomentView: View {
 
     private func play() async {
         count = max(0, result.spotNumber - 1)
+        frozen = tiles
         breathe = true
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(.spring(duration: 0.55, bounce: 0.4)) { stage = 1 }
@@ -535,7 +548,7 @@ struct VisitHeroCard: View {
             if let f = visit.photoFiles.first, let img = Photos.load(f) {
                 Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
             } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0)
+                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
             }
         }
         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))

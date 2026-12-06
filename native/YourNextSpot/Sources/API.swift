@@ -148,6 +148,8 @@ struct MeUser: Codable, Equatable {
     var inviteUrl: String?
     var shareVisits: Bool
     var homeCity: String?
+    /// Editors can hand-pick venue cover photos for everyone.
+    var admin: Bool?
 }
 
 struct AuthResponse: Decodable { let token: String; let user: MeUser }

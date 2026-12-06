@@ -4,7 +4,7 @@ import ActivityKit
 @main
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @AppStorage("appearance") private var appearance = 0
+    @AppStorage("appearance") private var appearance = 2   // dark first
     init() { BrandFonts.register() }
     var body: some Scene {
         WindowGroup {

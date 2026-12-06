@@ -6,16 +6,22 @@ import MapKit
 enum Theme {
     // Colour roles
     // Brand: Chilli
-    static let primary = dynamic(light: 0xE5432D, dark: 0xFF6A52)      // chilli red
-    static let peach = dynamic(light: 0xFFC9A8, dark: 0x5A2E22)        // partner colour
+    static let primary = dynamic(light: 0xC21E2B, dark: 0xE0353D)      // chilli red: deep and cool, never carrot
+    static let green = dynamic(light: 0x2F7D32, dark: 0x449A4C)        // chilli stem green, the partner colour
+    /// The deep green for big panels, the same in light and dark (the bright dark-mode green is for small marks only).
+    static let deepGreen = Color(uiColor: UIColor(hex: 0x2F7D32))
+    /// Avatar colours: the brand's reds, greens and browns, never a random hue.
+    static let avatars: [UInt32] = [0xC21E2B, 0x2F7D32, 0x7A4A2E, 0x7C9A2E, 0x8E1B22, 0x5E554D, 0x3F6B4A, 0xA8452F]
+    static func avatar(_ seed: Double) -> Color { Color(uiColor: UIColor(hex: avatars[min(avatars.count - 1, Int(seed * Double(avatars.count)))])) }
+    static let peach = dynamic(light: 0xF6D5D1, dark: 0x3A1A1C)        // soft blush for quiet fills
     static let ink = dynamic(light: 0x1E1A16, dark: 0xF6EEE6)
-    static let restaurant = dynamic(light: 0xE5432D, dark: 0xFF6A52)   // chilli, the brand's home turf
-    static let coffee = dynamic(light: 0xB8742A, dark: 0xE3A25A)       // caramel
-    static let bar = dynamic(light: 0x5B3A8E, dark: 0xA88BE0)          // aubergine
+    static let restaurant = dynamic(light: 0xC21E2B, dark: 0xE0353D)   // chilli, the brand's home turf
+    static let coffee = dynamic(light: 0x7A4A2E, dark: 0x7E4B31)       // dark roast
+    static let bar = dynamic(light: 0x2F7D32, dark: 0x449A4C)          // lime and jalapeño green
     static let onPrimary = Color.white
 
-    static let ground = dynamic(light: 0xFFF5EA, dark: 0x15110E)     // cream
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x231C18)
+    static let ground = dynamic(light: 0xFFF5EA, dark: 0x0F0C0B)     // cream / charred black
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x1D1716)
     static let fill = Color(uiColor: .tertiarySystemFill)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {

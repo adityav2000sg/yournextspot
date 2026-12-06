@@ -86,7 +86,7 @@ struct HomeView: View {
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
-            .sheet(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
+            .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .sheet(isPresented: $showImport) { PhotoImportView() }
             .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }

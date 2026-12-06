@@ -4,7 +4,10 @@ import MapKit
 /// One place: everything about it, and your history with it.
 struct PlacePage: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     let place: Place
+    @State private var pickingCover = false
+    @State private var coverVersion = 0
 
     @State private var item: MKMapItem?
     @State private var scene: MKLookAroundScene?
@@ -43,15 +46,30 @@ struct PlacePage: View {
                 friendsSection
                 goodToKnow
                 infoCard
-                smallMap
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 110)
+            .padding(.bottom, 24)
         }
         .background(Theme.ground)
+        .overlay(alignment: .top) {
+            // A soft fade under the status bar, so scrolled content slips away instead of hitting a hard edge.
+            GeometryReader { g in
+                LinearGradient(stops: [.init(color: Theme.ground, location: 0), .init(color: Theme.ground, location: 0.55),
+                                       .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: g.safeAreaInsets.top + 28)
+                    .ignoresSafeArea(edges: .top)
+            }
+            .allowsHitTesting(false)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
+            if session.user?.admin == true, ownPhoto == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { pickingCover = true } label: { Image(systemName: "photo.on.rectangle.angled") }
+                        .accessibilityLabel("Change cover photo")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share")
@@ -70,7 +88,10 @@ struct PlacePage: View {
                 .accessibilityLabel("Save to a list")
             }
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
-            .background(.bar)
+            .background {
+                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -18).ignoresSafeArea()
+            }
         }
         .mapItemDetailSheet(item: $placeCard)
         .confirmationDialog("Open in", isPresented: $chooseMaps) {
@@ -78,8 +99,11 @@ struct PlacePage: View {
             Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
         }
         .sheet(isPresented: $logging) { LogVisitView(place: enriched) }
+        .sheet(isPresented: $pickingCover) {
+            CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationCornerRadius(28)
+        }
         .sheet(item: $editingVisit) { v in LogVisitView(place: v.place, editing: v) }
-        .sheet(item: $sharing) { c in ShareComposer(content: c) }
+        .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         .sheet(isPresented: $showLists) {
             SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
         }
@@ -101,17 +125,47 @@ struct PlacePage: View {
         }
     }
 
+    /// Your own photo from a visit beats anything we can find online.
+    private var ownPhoto: UIImage? {
+        history.lazy.compactMap { $0.photoFiles.first }.compactMap(Photos.load).first
+    }
+
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
-                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0).id(item?.identifier?.rawValue ?? place.id) }
+                else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0, hero: true).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
             }
-            .frame(height: 280)
+            .frame(height: 340)
+            .overlay {
+                if !showStreet {
+                    LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if !showStreet {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            place.experience.glyph(color: .white).frame(width: 14, height: 14)
+                            Text(place.experience.single)
+                        }
+                        .font(Typo.caption.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(place.experience.color, in: Capsule())
+                        Text(place.name).font(Typo.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                        Text([enriched.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(Typo.secondary).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
+                    }
+                    .padding(18)
+                    .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if scene != nil {
                     Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
-                        Label(showStreet ? "Photo" : "Street view", systemImage: showStreet ? "photo" : "binoculars.fill")
+                        Label(showStreet ? "Back" : "See the street", systemImage: showStreet ? "photo" : "binoculars.fill")
                             .font(Typo.caption.weight(.semibold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.regularMaterial, in: Capsule())
@@ -121,49 +175,36 @@ struct PlacePage: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !showStreet, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src != .map {
-                    Text(src == .website ? "Photo from their website" : src == .wikimedia ? "Photo: Wikimedia Commons" : "Apple Look Around")
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(.black.opacity(0.35), in: Capsule())
-                        .padding(10)
+                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), PlaceImages.isReal(src) {
+                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 600)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                        .padding(12)
                 }
             }
             if history.contains(where: { $0.photos > 0 }) {
-                Label("\(history.reduce(0) { $0 + $1.photos }) of your photos, only on this phone", systemImage: "lock.fill")
+                Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
                     .font(Typo.caption.weight(.semibold))
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(.regularMaterial, in: Capsule())
                     .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.top, 34)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                place.experience.glyph().frame(width: 16, height: 16)
-                Text(place.experience.single)
-            }
-            .font(Typo.caption.weight(.semibold))
-            .foregroundStyle(place.experience.color)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(place.experience.color.opacity(0.14), in: Capsule())
-
-            Text(place.name).font(Typo.display(30))
-            Text([enriched.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(Typo.secondary).foregroundStyle(.secondary)
+        HStack(spacing: 8) {
             if let st = hours?.status(in: item?.timeZone) {
-                HStack(spacing: 6) {
-                    Circle().fill(st.open ? Color.green : Theme.primary).frame(width: 8, height: 8)
-                    Text(st.text).font(Typo.secondary.weight(.medium))
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                Circle().fill(st.open ? Color.green : Theme.primary).frame(width: 8, height: 8)
+                Text(st.text).font(Typo.secondary.weight(.medium))
+                Text("·").foregroundStyle(.secondary)
             }
-            Text(history.isEmpty ? "Not been yet. Go on." : "Been \(history.count == 1 ? "once" : "\(history.count) times") · last on \(history[0].date)")
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.primary)
+            Text(history.isEmpty ? "Not been yet" : "Been \(history.count == 1 ? "once" : "\(history.count) times"), last \(history[0].date)")
+                .font(Typo.secondary.weight(.medium)).foregroundStyle(history.isEmpty ? .secondary : Theme.primary).lineLimit(1)
         }
+        .padding(.top, -8)
     }
 
     private var actions: some View {
@@ -172,11 +213,19 @@ struct PlacePage: View {
             ActionTile(icon: "phone.fill", title: "Call", disabled: item?.phoneNumber == nil) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
-            ActionTile(icon: "safari.fill", title: "Website", disabled: item?.url == nil) { if let url = item?.url { UIApplication.shared.open(url) } }
+            ActionTile(icon: "safari.fill", title: siteLabel, disabled: item?.url == nil) { if let url = item?.url { UIApplication.shared.open(url) } }
             ActionTile(icon: "clock.fill", title: "Hours", disabled: item == nil && hours == nil) {
                 if hours != nil { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() } } else { placeCard = item }
             }
         }
+    }
+
+    /// Many venues list only a social page as their "website": say which.
+    private var siteLabel: String {
+        let host = item?.url?.host()?.lowercased() ?? ""
+        if host.contains("facebook") { return "Facebook" }
+        if host.contains("instagram") { return "Instagram" }
+        return "Website"
     }
 
     private var historySection: some View {
@@ -256,32 +305,24 @@ struct PlacePage: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "Details")
             VStack(spacing: 0) {
-                hoursRow
-                Divider().padding(.leading, 52)
+                Button { chooseMaps = true } label: { smallMap }.buttonStyle(.plain)
                 InfoRow(icon: "mappin.and.ellipse", label: "Address", value: address, chevron: true) { chooseMaps = true }
-                if let phone = item?.phoneNumber {
-                    Divider().padding(.leading, 52)
-                    InfoRow(icon: "phone", label: "Phone", value: phone) {
-                        if let url = URL(string: "tel:\(phone.filter { "+0123456789".contains($0) })") { UIApplication.shared.open(url) }
-                    }
-                }
+                Divider().padding(.leading, 52)
+                hoursRow
                 if let ig = info?.instagram {
                     Divider().padding(.leading, 52)
                     InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? "Open" : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
                 }
-                if let url = item?.url {
-                    Divider().padding(.leading, 52)
-                    InfoRow(icon: "safari", label: "Website", value: url.host() ?? url.absoluteString) { UIApplication.shared.open(url) }
-                }
             }
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 
     /// The at-a-glance strip: hours, distance, your verdict (or the cuisine), how to pay. Only what we know.
     @ViewBuilder private var glance: some View {
         let stats = glanceStats
-        if !stats.isEmpty {
+        if stats.count >= 2 {
             HStack(spacing: 0) {
                 ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
                     if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
@@ -313,11 +354,7 @@ struct PlacePage: View {
             let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
             out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
         }
-        if let v = history.first {
-            out.append(("Your verdict", v.rating.short, v.rating.color))
-        } else if let c = enriched.realCuisine {
-            out.append(("Kind", c, Theme.ink))
-        }
+
         if out.count < 4, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
             out.append(("Pay", pay.text, Theme.ink))
         }
@@ -390,9 +427,8 @@ struct PlacePage: View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))) {
             Annotation(place.name, coordinate: place.coordinate, anchor: .center) { Pin(experience: place.experience) }
         }
-        .mapStyle(.standard(emphasis: .muted))
-        .frame(height: 180)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .frame(height: 150)
         .allowsHitTesting(false)
     }
 
@@ -475,11 +511,105 @@ struct Avatar: View {
     var body: some View {
         Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Color(hue: friend.hue, saturation: 0.45, brightness: 0.7), in: Circle())
+            .background(Theme.avatar(friend.hue), in: Circle())
     }
 }
 
 struct IdentifiedImage: Identifiable {
     let image: UIImage
     var id: ObjectIdentifier { ObjectIdentifier(image) }
+}
+
+
+/// Editors only: choose which of Google's photos is this place's cover, for everyone.
+/// Loading the choices uses a few of the day's photo allowance, so it's kept to four.
+struct CoverPicker: View {
+    let place: Place
+    var onPicked: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var options: PlaceImages.CoverCandidates?
+    @State private var images: [Int: UIImage] = [:]
+    @State private var error: String?
+    @State private var saving: Int?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Pick the photo everyone sees at the top of \(place.name).")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                    if let error {
+                        Text(error).font(Typo.secondary).foregroundStyle(Theme.primary)
+                    } else if let options {
+                        ForEach(options.candidates) { c in
+                            Button { Task { await choose(c) } } label: { tile(c, current: c.rank == options.current) }
+                                .buttonStyle(.plain)
+                                .disabled(images[c.rank] == nil || saving != nil)
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Cover photo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+        .task { await load() }
+    }
+
+    private func tile(_ c: PlaceImages.CoverCandidate, current: Bool) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let img = images[c.rank] { Image(uiImage: img).resizable().scaledToFill() }
+                else { Theme.card.overlay(ProgressView()) }
+            }
+            .frame(height: 220).frame(maxWidth: .infinity).clipped()
+            HStack(spacing: 8) {
+                if current { Label("Cover now", systemImage: "checkmark.circle.fill").font(Typo.caption.weight(.semibold)) }
+                Spacer()
+                if let a = c.attribution { Text(a).font(Typo.caption).lineLimit(1) }
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+            .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+            if saving == c.rank { Color.black.opacity(0.35).overlay(ProgressView().tint(.white)) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(current ? Theme.primary : .clear, lineWidth: 3))
+    }
+
+    private func load() async {
+        do {
+            let o = try await PlaceImages.shared.coverCandidates(place)
+            options = o
+            if o.candidates.isEmpty { error = "Google has no photos of this place." }
+            await withTaskGroup(of: (Int, UIImage?).self) { group in
+                for c in o.candidates {
+                    group.addTask {
+                        let data = try? await URLSession.shared.data(from: c.url).0
+                        return (c.rank, data.flatMap(UIImage.init(data:)))
+                    }
+                }
+                for await (rank, img) in group { if let img { images[rank] = img } }
+            }
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't load the photos. Try again later."
+        }
+    }
+
+    private func choose(_ c: PlaceImages.CoverCandidate) async {
+        guard let img = images[c.rank] else { return }
+        saving = c.rank
+        defer { saving = nil }
+        do {
+            try await PlaceImages.shared.setCover(place, to: c, image: img)
+            onPicked()
+            dismiss()
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't save the cover. Try again."
+        }
+    }
 }

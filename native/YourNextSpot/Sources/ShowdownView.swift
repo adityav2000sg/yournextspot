@@ -215,7 +215,7 @@ struct SDFace: View {
         let p = SDPlayer(id: name, name: name, swiped: false, offered: 0)
         Text(p.initial).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Color(hue: p.hue, saturation: 0.5, brightness: 0.72), in: Circle())
+            .background(Theme.avatar(p.hue), in: Circle())
             .overlay { if let ring { Circle().strokeBorder(ring, lineWidth: 3).padding(-5) } }
     }
 }
@@ -837,7 +837,7 @@ struct SDWinnerScreen: View {
                 try? await Task.sleep(for: .milliseconds(200))
                 fire = true
             }
-            .sheet(item: $sharing) { ShareComposer(content: $0) }
+            .fullScreenCover(item: $sharing) { ShareComposer(content: $0) }
         }
     }
 

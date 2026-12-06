@@ -262,6 +262,7 @@ final class Session: NSObject, ObservableObject {
         do {
             let _: API.Empty = try await API.call("DELETE", "/me")
             Photos.deleteAll()
+            PhotoSync.shared.reset()
             signOut()
             return true
         } catch { self.error = error.localizedDescription; return false }
@@ -309,6 +310,23 @@ enum Photos {
     }
 
     static func load(_ name: String) -> UIImage? { UIImage(contentsOfFile: root.appendingPathComponent(name).path) }
-    static func delete(_ names: [String]) { names.forEach { try? FileManager.default.removeItem(at: root.appendingPathComponent($0)) } }
+    static func data(_ name: String) -> Data? { try? Data(contentsOf: root.appendingPathComponent(name)) }
+
+    /// Stores already-encoded JPEG bytes (a photo coming back from the account) and returns its file name.
+    static func write(_ data: Data) -> String? {
+        guard UIImage(data: data) != nil else { return nil }
+        let name = UUID().uuidString + ".jpg"
+        do {
+            try data.write(to: root.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return name
+        } catch { return nil }
+    }
+
+    /// Removes the files here and from the account backup.
+    @MainActor
+    static func delete(_ names: [String]) {
+        names.forEach { try? FileManager.default.removeItem(at: root.appendingPathComponent($0)) }
+        PhotoSync.shared.forget(names)
+    }
     static func deleteAll() { try? FileManager.default.removeItem(at: root) }
 }

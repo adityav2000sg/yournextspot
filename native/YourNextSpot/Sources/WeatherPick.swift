@@ -89,7 +89,8 @@ struct WeatherPickCard: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Group {
+        // A VStack, not a Group: an empty Group collapses and its .task never runs.
+        VStack(spacing: 0) {
             if let w = weather.now, let pick = weather.pick(store: store) {
                 let place = pick.0, line = pick.1
                 VStack(alignment: .leading, spacing: 12) {

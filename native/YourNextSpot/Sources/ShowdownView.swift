@@ -881,7 +881,7 @@ struct SDWinnerScreen: View {
         Button(action: action) {
             Label(title, systemImage: icon).font(Typo.headline)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(filled ? Theme.ink : .white)
+                .foregroundStyle(filled ? Color(uiColor: UIColor(hex: 0x1E1A16)) : .white)
                 .background(filled ? Color.white : Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.pressable)

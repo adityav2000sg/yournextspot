@@ -3,6 +3,7 @@ import { z } from "zod";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth } from "../lib/auth.js";
+import { rankPhotos, type GPhoto } from "../lib/photoPick.js";
 
 /**
  * A real photo of a venue from Google Places (New), for the app's big hero spots.
@@ -21,7 +22,10 @@ const query = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
   w: z.coerce.number().int().min(200).max(1600).default(900),
+  // 0 = our best pick; 1 = the runner-up (the app asks once more when the first one turns out to be a logo).
+  rank: z.coerce.number().int().min(0).max(1).default(0),
 });
+
 
 const BASE = "https://places.googleapis.com/v1";
 
@@ -61,8 +65,8 @@ placePhotosRouter.get("/place-photo", requireAuth, async (req: Request, res) => 
     headers: { "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": "photos" },
   });
   if (!d.ok) return res.status(502).json({ error: "Couldn't reach Google." });
-  const details = (await d.json()) as { photos?: { name: string; authorAttributions?: { displayName?: string; uri?: string }[] }[] };
-  const photo = details.photos?.[0];
+  const details = (await d.json()) as { photos?: GPhoto[] };
+  const photo = rankPhotos(details.photos ?? [])[q.data.rank];
   if (!photo) return res.status(404).json({ error: "No photo for this place." });
 
   if (!(await spend())) return res.status(429).json({ error: "Today's photo allowance is used up.", code: "cap" });

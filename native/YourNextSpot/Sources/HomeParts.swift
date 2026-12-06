@@ -233,11 +233,10 @@ struct HomeTools: View {
     @EnvironmentObject var sd: Showdown
     var onPhotos: () -> Void
     var body: some View {
-        HStack(spacing: 12) {
-            ToolTile(icon: "flag.checkered", title: "Showdown", sub: "Settle where to eat", color: Theme.primary) { sd.open() }
-            ToolTile(icon: "photo.stack.fill", title: "From photos", sub: "Fill in your map", color: Theme.coffee, action: onPhotos)
+        VStack(spacing: 10) {
+            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.primary) { sd.open() }
+            ToolTile(icon: "photo.stack.fill", title: "Fill your map from photos", sub: "Finds the spots in your camera roll", color: Theme.coffee, action: onPhotos)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -254,8 +253,8 @@ private struct ToolTile: View {
                     Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }

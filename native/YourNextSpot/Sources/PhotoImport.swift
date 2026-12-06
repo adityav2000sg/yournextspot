@@ -360,7 +360,7 @@ struct PhotoImportView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(f.place.name).font(Typo.headline).lineLimit(1)
                     Text([f.date.formatted(.dateTime.day().month(.abbreviated).year()), f.place.subtitle].joined(separator: " · "))
-                        .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
                     if f.assetIDs.count > 1 { Text("\(f.assetIDs.count) photos").font(Typo.caption).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)

@@ -394,7 +394,7 @@ struct WrappedEntryCard: View {
             }
             .padding(20)
             .background(
-                LinearGradient(colors: [Color(uiColor: UIColor(hex: 0xC21E2B)), Color(uiColor: UIColor(hex: 0x2F7D32))],
+                LinearGradient(colors: [Color(uiColor: UIColor(hex: 0xC21E2B)), Color(uiColor: UIColor(hex: 0x5A0E14))],
                                startPoint: .leading, endPoint: .trailing),
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }

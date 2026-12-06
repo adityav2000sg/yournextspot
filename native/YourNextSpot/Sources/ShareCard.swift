@@ -186,7 +186,7 @@ struct ToggleChip: View {
                 Text(title).font(.system(size: 14, weight: .semibold))
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .foregroundStyle(on ? .white : Theme.ink)
+            .foregroundStyle(on ? Theme.ground : Theme.ink)
             .background(on ? Theme.ink : Theme.card, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.ink.opacity(on ? 0 : 0.15)))
         }

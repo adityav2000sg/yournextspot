@@ -91,6 +91,13 @@ struct OnboardingView: View {
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                             removal: .move(edge: .leading).combined(with: .opacity)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 24)
+                            .onEnded { v in
+                                // Swipe right from the left edge to go back, like everywhere else in iOS.
+                                if v.startLocation.x < 40 && v.translation.width > 80 && abs(v.translation.height) < 80 { back() }
+                            }
+                    )
             }
         }
         .animation(.easeInOut(duration: 0.35), value: step)
@@ -121,7 +128,6 @@ struct OnboardingView: View {
                     .background(onDark ? Color.white.opacity(0.12) : Theme.card, in: Circle())
             }
             .accessibilityLabel("Back")
-            .opacity(history.isEmpty ? 0 : 1)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(onDark ? Color.white.opacity(0.18) : Theme.ink.opacity(0.1))
@@ -167,21 +173,22 @@ struct OnboardingView: View {
     }
 
     private func back() {
-        guard let prev = history.popLast() else { return }
+        let all = OnboardStep.allCases
+        guard let prev = history.popLast() ?? all.firstIndex(of: step).flatMap({ $0 > 0 ? all[$0 - 1] : nil }) else { return }
         withAnimation(.spring(duration: 0.45)) { step = prev }
     }
 
     /// Puts the spots you kept on your map. Your favourite gets the verdict you slid to; the rest start at Solid
     /// (photographed it, went, liked it enough), and you can change any of them later.
     private func commit() async {
-        guard mapped.isEmpty else { return }
+        // Safe to run again after going back and adding more: only new places are logged.
         let fav = favourite
-        for p in manual {
+        for p in manual where !mapped.contains(p) {
             let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
                           rating: p.id == fav?.id ? rating : .goBack, rank: nil, vibes: [], answers: [:], note: "", with: [])
             store.log(v, rankPosition: nil)
         }
-        mapped = Self.unique(manual)
+        mapped = Self.unique(mapped + manual)
         let busiest = Dictionary(grouping: mapped.filter { !$0.city.isEmpty }, by: \.city).max { $0.value.count < $1.value.count }?.key
         if let busiest { store.cityID = busiest }
     }
@@ -345,8 +352,7 @@ private struct IntoStep: View {
                 }
             }
         } footer: {
-            PrimaryButton(title: "Continue", action: next)
-                .disabled(selected.isEmpty).opacity(selected.isEmpty ? 0.4 : 1)
+            StepButton(title: "Continue", enabled: !selected.isEmpty, action: next)
         }
     }
 }
@@ -476,8 +482,7 @@ private struct ManualStep: View {
             .scrollDismissesKeyboard(.interactively)
 
             VStack(spacing: 4) {
-                PrimaryButton(title: added.isEmpty ? "Continue" : "Put \(added.count) on my map", action: next)
-                    .disabled(added.isEmpty).opacity(added.isEmpty ? 0.4 : 1)
+                StepButton(title: added.isEmpty ? "Add at least one" : "Put \(added.count) on my map", enabled: !added.isEmpty, action: next)
                 Button("Skip for now", action: next)
                     .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7)).frame(height: 44)
             }
@@ -750,6 +755,26 @@ private struct StepScaffold<Content: View, Footer: View>: View {
             VStack(spacing: 4) { footer }
                 .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 8)
+        }
+    }
+}
+
+/// The main button on a step. When it can't be used yet it turns into a quiet, readable placeholder
+/// (ink on a card) instead of fading white text on faded red.
+private struct StepButton: View {
+    let title: String
+    let enabled: Bool
+    var action: () -> Void
+    var body: some View {
+        if enabled {
+            PrimaryButton(title: title, action: action)
+        } else {
+            Text(title).font(Typo.headline)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .foregroundStyle(Theme.ink.opacity(0.55))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Pick something first")
         }
     }
 }

@@ -190,10 +190,10 @@ struct FriendsEmpty: View {
         .foregroundStyle(.white)
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.green, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(Theme.deepGreen, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
     private func label(_ t: String) -> some View {
-        Text(t).font(Typo.headline).foregroundStyle(Theme.green)
+        Text(t).font(Typo.headline).foregroundStyle(Theme.deepGreen)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -207,14 +207,14 @@ struct FriendsCluster: View {
             ForEach(Array(Experience.allCases.enumerated()), id: \.offset) { i, e in
                 e.glyph(color: .white).frame(width: 26, height: 26)
                     .frame(width: 64, height: 64)
-                    .background(e == .bar ? Theme.primary : e.color, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.green, lineWidth: 4))
+                    .background(Color(uiColor: UIColor(hex: e == .restaurant ? 0xC21E2B : e == .coffee ? 0x6B3F26 : 0x4FA857)), in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.deepGreen, lineWidth: 4))
                     .offset(y: bob ? (i % 2 == 0 ? -6 : 6) : (i % 2 == 0 ? 6 : -6))
                     .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.2), value: bob)
             }
-            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.green)
+            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.deepGreen)
                 .frame(width: 64, height: 64).background(.white, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.green, lineWidth: 4))
+                .overlay(Circle().strokeBorder(Theme.deepGreen, lineWidth: 4))
                 .scaleEffect(bob ? 1.06 : 0.94)
                 .animation(.easeInOut(duration: 1.6).repeatForever(), value: bob)
         }

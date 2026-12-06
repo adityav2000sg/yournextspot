@@ -511,7 +511,7 @@ struct Avatar: View {
     var body: some View {
         Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Color(hue: friend.hue, saturation: 0.45, brightness: 0.7), in: Circle())
+            .background(Theme.avatar(friend.hue), in: Circle())
     }
 }
 

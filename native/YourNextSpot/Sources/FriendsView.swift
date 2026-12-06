@@ -190,10 +190,10 @@ struct FriendsEmpty: View {
         .foregroundStyle(.white)
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.bar, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(Theme.green, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
     private func label(_ t: String) -> some View {
-        Text(t).font(Typo.headline).foregroundStyle(Theme.bar)
+        Text(t).font(Typo.headline).foregroundStyle(Theme.green)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -208,13 +208,13 @@ struct FriendsCluster: View {
                 e.glyph(color: .white).frame(width: 26, height: 26)
                     .frame(width: 64, height: 64)
                     .background(e == .bar ? Theme.primary : e.color, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.bar, lineWidth: 4))
+                    .overlay(Circle().strokeBorder(Theme.green, lineWidth: 4))
                     .offset(y: bob ? (i % 2 == 0 ? -6 : 6) : (i % 2 == 0 ? 6 : -6))
                     .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.2), value: bob)
             }
-            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.bar)
+            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.green)
                 .frame(width: 64, height: 64).background(.white, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.bar, lineWidth: 4))
+                .overlay(Circle().strokeBorder(Theme.green, lineWidth: 4))
                 .scaleEffect(bob ? 1.06 : 0.94)
                 .animation(.easeInOut(duration: 1.6).repeatForever(), value: bob)
         }

@@ -103,6 +103,14 @@ placePhotosRouter.get("/place-photo", requireAuth, async (req: Request, res) => 
   res.json({ ...out, rank });
 });
 
+/** Free (our own database only): has an editor locked a cover here? Then the app skips the website photo. */
+placePhotosRouter.get("/place-photo/status", requireAuth, async (req: Request, res) => {
+  const key = z.string().min(1).max(200).safeParse(req.query.key);
+  if (!key.success) return res.status(400).json({ error: "Check the place details." });
+  const saved = await prisma.googlePlaceRef.findUnique({ where: { key: key.data } });
+  res.json({ locked: saved?.coverLocked ?? false });
+});
+
 const pick = z.object({ key: z.string().min(1).max(200), rank: z.number().int().min(0).max(7), reason: z.enum(["skip", "pick"]) });
 
 /**

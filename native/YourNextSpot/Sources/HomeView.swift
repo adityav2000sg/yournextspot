@@ -217,10 +217,11 @@ struct HomeEmpty: View {
             }
             .staggerIn(1)
             HStack(spacing: 10) {
-                QuickStart(experience: .restaurant, title: "Last meal") { onSearch(.restaurant) }
-                QuickStart(experience: .coffee, title: "Last coffee") { onSearch(.coffee) }
-                QuickStart(experience: .bar, title: "Last drink") { onSearch(.bar) }
+                QuickStart(experience: .restaurant, title: "Last meal", sub: "Restaurants") { onSearch(.restaurant) }
+                QuickStart(experience: .coffee, title: "Last coffee", sub: "Cafés") { onSearch(.coffee) }
+                QuickStart(experience: .bar, title: "Last drink", sub: "Bars") { onSearch(.bar) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .staggerIn(2)
             PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
         }
@@ -229,20 +230,27 @@ struct HomeEmpty: View {
     }
 }
 
+/// Three identical tiles: same size, same rhythm, whatever the label length.
 struct QuickStart: View {
     let experience: Experience
     let title: String
+    let sub: String
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
                 experience.glyph(color: .white).frame(width: 18, height: 18)
-                    .frame(width: 38, height: 38).background(experience.color, in: Circle())
-                Text(title).font(Typo.headline).foregroundStyle(.primary)
+                    .frame(width: 40, height: 40).background(experience.color, in: Circle())
+                Spacer(minLength: 14)
+                Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.primary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minHeight: 118)
             .padding(14)
-            .background(experience.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(experience.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(experience.color.opacity(0.15), lineWidth: 1))
         }
         .buttonStyle(.pressable)
     }

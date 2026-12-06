@@ -8,18 +8,18 @@ struct HomeView: View {
     @State private var showProfile = Launch.has("-profile")
     @State private var showAll = false
     @State private var searchFilter: Experience? = nil
-    @State private var showImport = Launch.has("-import")
     @ObservedObject private var router = AppRouter.shared
+    @State private var showSurprise = Launch.has("-surprise")
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: store.cities.first?.id.isEmpty == false, showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
-                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onPhotos: { showImport = true }).padding(.horizontal, 16)
+                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }).padding(.horizontal, 16)
                     } else {
                     // 1. Your city at a glance.
                     NavigationLink(value: Route.map) { HomeHero() }
@@ -29,6 +29,14 @@ struct HomeView: View {
 
                     // 2. One pick for right now.
                     TonightCard().padding(.horizontal, 16).staggerIn(1)
+
+                    // Bookings your calendar remembers and you haven't logged.
+                    FromCalendarCard().padding(.horizontal, 16)
+
+                    // Surprise me, up top once you've logged enough for us to know your taste.
+                    if store.spotCount >= 10 {
+                        SurpriseBanner { showSurprise = true }.padding(.horizontal, 16)
+                    }
 
                     // 3. Where you've been lately, as pictures.
                     if !store.cityVisits.isEmpty {
@@ -76,7 +84,7 @@ struct HomeView: View {
                     }
                     }
 
-                    HomeTools(onPhotos: { showImport = true }).padding(.horizontal, 16).scrollReveal()
+                    HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal()
                     }
                 }
                 .padding(.top, 8)
@@ -88,7 +96,10 @@ struct HomeView: View {
             .appDestinations()
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
-            .sheet(isPresented: $showImport) { PhotoImportView() }
+            .task { await CalendarWatch.shared.scan(store: store) }
+            .sheet(isPresented: $showSurprise) {
+                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
+            }
             .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
         }
     }
@@ -186,7 +197,7 @@ struct UpNextCard: View {
                     Image(systemName: "bookmark.fill").font(.system(size: 13, weight: .semibold))
                     Text("Top of your hit list").font(Typo.caption)
                 }
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.primaryText)
                 Text(place.name).font(Typo.title)
                 Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
             }
@@ -206,7 +217,6 @@ struct UpNextCard: View {
 /// First launch: nothing logged, nothing saved. A map waiting for its first pins.
 struct HomeEmpty: View {
     var onSearch: (Experience?) -> Void
-    var onPhotos: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             EmptyMapHero().frame(height: 220).staggerIn(0)
@@ -224,7 +234,6 @@ struct HomeEmpty: View {
             .fixedSize(horizontal: false, vertical: true)
             .staggerIn(2)
             PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
-            SecondaryButton(title: "Find spots in my photos", icon: "photo.stack") { onPhotos() }.staggerIn(4)
         }
         .padding(18)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
@@ -259,50 +268,72 @@ struct QuickStart: View {
 }
 
 /// A little city of blocks; pins drop in one by one and the first one keeps pulsing.
+/// First launch: the planet, spinning slowly, then a flight down to wherever you are right now, landing on a
+/// glowing pin. Apple's satellite globe (free, no assets to ship), so it's real imagery of your own city.
 struct EmptyMapHero: View {
-    @State private var dropped = 0
+    var body: some View { GlobeHero(height: 220) }
+}
+
+struct GlobeHero: View {
+    var height: CGFloat = 220
+    @State private var camera: MapCameraPosition = .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 10, longitude: 60), distance: 28_000_000))
+    @State private var landed = false
     @State private var pulse = false
-    private let pins: [(x: CGFloat, y: CGFloat, e: Experience)] = [(0.30, 0.42, .restaurant), (0.62, 0.30, .coffee), (0.74, 0.66, .bar), (0.44, 0.74, .coffee)]
+
+    /// Where you are now; if location is off, the city your phone's time zone points at.
+    private var here: CLLocationCoordinate2D {
+        if let l = CLLocationManager().location?.coordinate { return l }
+        return Self.zoneCentres[TimeZone.current.identifier] ?? CLLocationCoordinate2D(latitude: 1.2903, longitude: 103.8519)
+    }
+    private static let zoneCentres: [String: CLLocationCoordinate2D] = [
+        "Asia/Singapore": .init(latitude: 1.2903, longitude: 103.8519), "Europe/London": .init(latitude: 51.5072, longitude: -0.1276),
+        "America/New_York": .init(latitude: 40.7128, longitude: -74.0060), "America/Los_Angeles": .init(latitude: 34.0522, longitude: -118.2437),
+        "Asia/Tokyo": .init(latitude: 35.6762, longitude: 139.6503), "Australia/Sydney": .init(latitude: -33.8688, longitude: 151.2093),
+        "Asia/Kolkata": .init(latitude: 19.0760, longitude: 72.8777), "Asia/Dubai": .init(latitude: 25.2048, longitude: 55.2708),
+        "Asia/Hong_Kong": .init(latitude: 22.3193, longitude: 114.1694), "Europe/Paris": .init(latitude: 48.8566, longitude: 2.3522),
+    ]
+
     var body: some View {
-        GeometryReader { g in
-            ZStack {
-                Canvas { ctx, size in
-                    let cols = 6, rows = 4
-                    let gap: CGFloat = 10
-                    let w = (size.width - gap * CGFloat(cols + 1)) / CGFloat(cols)
-                    let h = (size.height - gap * CGFloat(rows + 1)) / CGFloat(rows)
-                    for r in 0..<rows {
-                        for c in 0..<cols {
-                            let rect = CGRect(x: gap + CGFloat(c) * (w + gap), y: gap + CGFloat(r) * (h + gap), width: w, height: h)
-                            let park = (r == 1 && c == 4) || (r == 3 && c == 1)
-                            ctx.fill(Path(roundedRect: rect, cornerRadius: 8), with: .color(park ? Color.green.opacity(0.12) : Theme.peach.opacity(0.45)))
-                        }
-                    }
-                }
-                ForEach(pins.indices, id: \.self) { i in
-                    let p = pins[i]
+        Map(position: $camera, interactionModes: []) {
+            if landed {
+                Annotation("", coordinate: here, anchor: .center) {
                     ZStack {
-                        if i == 0 {
-                            Circle().stroke(p.e.color.opacity(0.5), lineWidth: 2)
-                                .frame(width: 30, height: 30)
-                                .scaleEffect(pulse ? 2.4 : 1).opacity(pulse ? 0 : 1)
-                        }
-                        Pin(experience: p.e, hollow: i != 0)
+                        Circle().stroke(Theme.primary.opacity(0.6), lineWidth: 2).frame(width: 26, height: 26)
+                            .scaleEffect(pulse ? 3 : 1).opacity(pulse ? 0 : 1)
+                        Circle().fill(Theme.primary).frame(width: 16, height: 16).overlay(Circle().stroke(.white, lineWidth: 3))
                     }
-                    .position(x: g.size.width * p.x, y: g.size.height * p.y)
-                    .offset(y: dropped > i ? 0 : -g.size.height)
-                    .opacity(dropped > i ? 1 : 0)
+                    .transition(.scale.combined(with: .opacity))
                 }
             }
         }
-        .background(Theme.ground)
+        .mapStyle(.imagery(elevation: .realistic))
+        .mapControlVisibility(.hidden)
+        .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .allowsHitTesting(false)
         .task {
-            for i in 1...pins.count {
-                try? await Task.sleep(for: .milliseconds(i == 1 ? 250 : 220))
-                withAnimation(.spring(duration: 0.55, bounce: 0.45)) { dropped = i }
+            let target = here
+            // A slow turn of the globe towards you, then the dive.
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation(.easeInOut(duration: 2.2)) {
+                camera = .camera(MapCamera(centerCoordinate: target, distance: 18_000_000))
             }
-            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
+            try? await Task.sleep(for: .seconds(2.3))
+            withAnimation(.easeInOut(duration: 3.2)) {
+                camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: 28, pitch: 58))
+            }
+            try? await Task.sleep(for: .seconds(3.2))
+            withAnimation(.spring(duration: 0.5, bounce: 0.4)) { landed = true }
+            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
+            // Then a gentle orbit, so it never sits still.
+            var heading = 28.0
+            while !Task.isCancelled {
+                heading += 40
+                withAnimation(.linear(duration: 20)) {
+                    camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: heading, pitch: 58))
+                }
+                try? await Task.sleep(for: .seconds(20))
+            }
         }
     }
 }

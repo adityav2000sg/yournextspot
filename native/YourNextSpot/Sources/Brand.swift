@@ -252,11 +252,12 @@ struct BrandBoardView: View {
 extension Rating {
     var color: Color {
         switch self {
-        case .never: Color(uiColor: UIColor(hex: 0x5E554D))     // stone
-        case .meh: Color(uiColor: UIColor(hex: 0x9A8C7C))       // sand
-        case .solid: Color(uiColor: UIColor(hex: 0x7C9A2E))     // young green chilli
-        case .goBack: Color(uiColor: UIColor(hex: 0x2F7D32))    // jalapeño green
-        case .obsessed: Color(uiColor: UIColor(hex: 0xC21E2B))  // ripe red chilli
+        // Rising heat: no spice, a green chilli, a golden one, a hot red, a scorching deep red.
+        case .never: Color(uiColor: UIColor(hex: 0x6B645C))     // no heat at all
+        case .meh: Color(uiColor: UIColor(hex: 0x557D27))       // mild green chilli
+        case .solid: Color(uiColor: UIColor(hex: 0x9A7412))     // medium, golden chilli
+        case .goBack: Color(uiColor: UIColor(hex: 0xC8332A))    // hot red chilli
+        case .obsessed: Color(uiColor: UIColor(hex: 0x8E0F1E))  // the hottest, deep scorching red
         }
     }
 }
@@ -274,7 +275,20 @@ struct RatingSlider: View {
             let step = (w - thumb) / 4
             let x = drag ?? CGFloat(rating.rawValue - 1) * step
             VStack(alignment: .leading, spacing: 0) {
-                Text("So, how was it?").font(.system(size: 15, weight: .medium)).opacity(0.8)
+                HStack {
+                    Text("So, how was it?").font(.system(size: 15, weight: .medium)).opacity(0.8)
+                    Spacer()
+                    // The heat meter: one more flame per level.
+                    HStack(spacing: 3) {
+                        ForEach(1..<5, id: \.self) { i in
+                            Image(systemName: "flame.fill").font(.system(size: 14, weight: .semibold))
+                                .opacity(rating.rawValue > i ? 1 : 0.28)
+                                .scaleEffect(rating.rawValue == i + 1 ? 1.15 : 1)
+                        }
+                    }
+                    .animation(.spring(duration: 0.3, bounce: 0.5), value: rating)
+                    .accessibilityHidden(true)
+                }
                 Spacer(minLength: 12)
                 Text(rating.word)
                     .font(Typo.display(48))
@@ -347,12 +361,12 @@ struct RankCompare: View {
         VStack(alignment: .leading, spacing: 12) {
             if let rank {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primary)
+                    Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
                     Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
                 if !rivals.isEmpty {
                     Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = rivals.count } }
-                        .font(Typo.secondary).foregroundStyle(Theme.primary)
+                        .font(Typo.secondary).foregroundStyle(Theme.primaryText)
                 }
             } else if rivals.isEmpty {
                 Text("Your first \(place.experience.single.lowercased()). Straight in at #1.").font(Typo.display(22))

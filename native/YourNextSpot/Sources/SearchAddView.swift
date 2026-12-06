@@ -14,7 +14,6 @@ struct SearchAddView: View {
     @State private var path: [Route] = []
     @AppStorage("recentSearches") private var recentRaw = ""
     @State private var photoItem: PhotosPickerItem?
-    @State private var showCalendar = false
     @State private var surprise = false
     @State private var surprising = false
     @State private var note: String?
@@ -88,15 +87,6 @@ struct SearchAddView: View {
                 surprise = false
                 runSurprise()
             }
-            .sheet(isPresented: $showCalendar) {
-                CalendarPicks { name, coord in
-                    showCalendar = false
-                    Task {
-                        if let coord, let hit = await apple.search(name, near: coord).first { path.append(.place(Place(item: hit))) }
-                        else { apple.query = name }
-                    }
-                }
-            }
             .onAppear {
                 if filter == nil { filter = startFilter }
                 apple.setRegion(center: store.city.center, span: store.city.span)
@@ -142,19 +132,22 @@ struct SearchAddView: View {
         .padding(.top, 8)
     }
 
+    /// Everything fits on one line, nothing cut off at the edge. "Near me" is the pin at the end.
     private var filters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
-                ForEach(Experience.allCases) { e in
-                    Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
-                }
-                Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: { TagChip(text: "Near me") }
+        HStack(spacing: 8) {
+            Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
+            ForEach(Experience.allCases) { e in
+                Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
             }
-            .buttonStyle(.pressable)
-            .padding(.horizontal, 16)
+            Spacer(minLength: 0)
+            Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
+                Image(systemName: "location.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                    .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
+            }
+            .accessibilityLabel("Near me")
         }
-        .padding(.horizontal, -16)
+        .buttonStyle(.pressable)
+        .lineLimit(1)
     }
 
     private var indexMatches: [Place] {
@@ -350,21 +343,32 @@ struct SearchAddView: View {
         }
     }
 
-    /// Other ways to find a spot, as one swipeable row that sits above the keyboard.
+    /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        VStack(spacing: 10) {
+            Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: surprising ? "hourglass" : "dice.fill").font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.primaryText)
+                        .frame(width: 46, height: 46).background(.white, in: Circle())
+                        .symbolEffect(.bounce, value: surprising)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(surprising ? "Finding you somewhere…" : "Surprise me").font(Typo.display(22)).foregroundStyle(.white)
+                        Text("A spot near you that's worth the trip").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                }
+                .padding(16)
+                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
+            .staggerIn(0)
             HStack(spacing: 10) {
-                Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
-                    WayTile(icon: "dice.fill", title: "Surprise me", sub: "Somewhere new", hero: true)
-                }.staggerIn(0)
                 Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "Maps, Google") }.staggerIn(1)
                 PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll find it") }.staggerIn(2)
-                Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "Calendar", sub: "Your bookings") }.staggerIn(3)
             }
-            .padding(.horizontal, 16)
-            .buttonStyle(.pressable)
         }
-        .padding(.horizontal, -16)
+        .buttonStyle(.pressable)
     }
 
     // MARK: Ways in
@@ -507,7 +511,7 @@ struct ResultRow: View {
 struct BadgePill: View {
     let text: String
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primary)
+        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primaryText)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(Theme.primary.opacity(0.12), in: Capsule())
     }
@@ -555,7 +559,10 @@ struct PlaceResultRow: View {
     private var distance: String? {
         guard let here else { return nil }
         let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
-        return Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+        // Straight-line distance from where you are, to the nearest 10 m (no road-style rounding that makes
+        // a whole street read "30 m").
+        if m < 1000 { return "\(max(10, Int((m / 10).rounded()) * 10)) m" }
+        return String(format: "%.1f km", m / 1000)
     }
 
     var body: some View {
@@ -606,7 +613,7 @@ struct OutletGroupRow: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
                         Text(["\(group.items.count) spots", group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primary)
+                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
@@ -679,7 +686,7 @@ struct WayTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon).font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(hero ? Theme.primary : .white)
+                .foregroundStyle(hero ? Theme.primaryOnWhite : .white)
                 .frame(width: 34, height: 34)
                 .background(hero ? Color.white : Theme.primary, in: Circle())
             VStack(alignment: .leading, spacing: 1) {
@@ -688,7 +695,7 @@ struct WayTile: View {
             }
         }
         .padding(14)
-        .frame(width: 128, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(hero ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

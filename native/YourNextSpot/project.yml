@@ -3,12 +3,18 @@ options:
   bundleIdPrefix: com.yournextspot
   deploymentTarget:
     iOS: "18.0"
+packages:
+  # Particle effects for the celebration (MIT, Paul Hudson).
+  Vortex:
+    url: https://github.com/twostraws/Vortex
+    from: 1.0.6
 targets:
   YourNextSpot:
     type: application
     platform: iOS
     sources: [Sources, Resources, Shared]
     dependencies:
+      - package: Vortex
       - target: ChiliWidgets
       - target: ChiliMessages
     entitlements:
@@ -23,6 +29,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.yournextspot.app
             CFBundleURLSchemes: [yournextspot]
+          - CFBundleURLName: google
+            CFBundleURLSchemes: [com.googleusercontent.apps.592380280028-hpph48buifrsj7k92iu0hdknbocu1vaq]
         ITSAppUsesNonExemptEncryption: false
         NSSupportsGroupActivities: true
         NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp]

@@ -111,7 +111,7 @@ struct OnboardingView: View {
 
     private var background: Color {
         switch step {
-        case .welcome: Color(uiColor: UIColor(hex: 0xC21E2B))
+        case .welcome: Theme.primary
         case .reveal: Color(uiColor: UIColor(hex: 0x1E1A16))
         case .nudges: Theme.peach.opacity(0.55)
         default: Theme.ground
@@ -246,7 +246,7 @@ private struct WelcomeStep: View {
                 Button(action: start) {
                     Text("Build my map").font(Typo.headline)
                         .frame(maxWidth: .infinity, minHeight: 56)
-                        .foregroundStyle(Color(uiColor: UIColor(hex: 0xC21E2B)))
+                        .foregroundStyle(Theme.primaryOnWhite)
                         .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.pressable)
@@ -380,7 +380,7 @@ private struct HabitStep: View {
                     Button { pick(h) } label: {
                         HStack(spacing: 14) {
                             Image(systemName: h.icon).font(.system(size: 18, weight: .medium))
-                                .frame(width: 28).foregroundStyle(on ? .white : Theme.primary)
+                                .frame(width: 28).foregroundStyle(on ? .white : Theme.primaryText)
                             Text(h.label).font(Typo.body.weight(.medium))
                             Spacer()
                         }
@@ -416,7 +416,7 @@ private struct ManualStep: View {
             .padding(.horizontal, Theme.margin + 4).padding(.top, 20)
 
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.primary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.primaryText)
                 TextField("Search restaurants, cafés, bars", text: $search.query)
                     .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
                 if search.loading { ProgressView().controlSize(.small) }
@@ -467,7 +467,7 @@ private struct ManualStep: View {
                                 }
                                 Spacer(minLength: 0)
                                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
-                                    .font(.system(size: 24)).foregroundStyle(on ? p.experience.color : Theme.primary)
+                                    .font(.system(size: 24)).foregroundStyle(on ? p.experience.color : Theme.primaryText)
                             }
                             .padding(10)
                             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -591,7 +591,7 @@ private struct RevealStep: View {
             Button(action: next) {
                 Text("Keep it growing").font(Typo.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
+                    .foregroundStyle(Theme.onWhite)
                     .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.pressable)
@@ -706,7 +706,7 @@ private struct SaveStep: View {
 
     private func perk(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.primary).frame(width: 28)
+            Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.primaryText).frame(width: 28)
             Text(text).font(Typo.body).foregroundStyle(Theme.ink)
         }
     }

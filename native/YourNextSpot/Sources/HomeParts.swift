@@ -209,13 +209,22 @@ struct LatelyCarousel: View {
 
 struct PosterCard: View {
     let visit: Visit
+    /// What's worth remembering: what you had, who with, then when. Never a generic tagline.
+    private var subline: String {
+        var bits: [String] = []
+        if let o = visit.order, !o.isEmpty { bits.append(o.count > 22 ? String(o.prefix(21)) + "…" : o) }
+        else if !visit.with.isEmpty { bits.append("With " + (visit.with.first?.components(separatedBy: " ").first ?? "") + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
+        else if let c = visit.place.realCuisine { bits.append(c) }
+        bits.append(visit.visitDate.formatted(.dateTime.day().month(.abbreviated)))
+        return bits.joined(separator: " · ")
+    }
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Color.clear.overlay(VisitPhoto(visit: visit, corner: 0)).frame(width: 168, height: 220).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(visit.place.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
-                Text(visit.visitDate.formatted(.dateTime.day().month(.abbreviated))).font(Typo.caption).foregroundStyle(.white.opacity(0.85))
+                Text(subline).font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 30)   // clear of Apple's Maps mark on street views
         }
@@ -281,11 +290,12 @@ struct BestOfCard: View {
 /// The extras, as two equal tiles at the bottom instead of a stack of banners at the top.
 struct HomeTools: View {
     @EnvironmentObject var sd: Showdown
-    var onPhotos: () -> Void
+    @EnvironmentObject var store: Store
+    var onSurprise: () -> Void = {}
     var body: some View {
         VStack(spacing: 10) {
-            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.primary) { sd.open() }
-            ToolTile(icon: "photo.stack.fill", title: "Fill your map from photos", sub: "Finds the spots in your camera roll", color: Theme.coffee, action: onPhotos)
+            // Surprise me earns its place on Home once we know your taste (10 spots).
+            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.green) { sd.open() }
         }
     }
 }
@@ -307,6 +317,29 @@ private struct ToolTile: View {
             }
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+
+/// Home's Surprise me, in the brand red: unlocked at 10 spots.
+struct SurpriseBanner: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: "dice.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primaryOnWhite)
+                    .frame(width: 46, height: 46).background(.white, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Surprise me").font(Typo.display(22)).foregroundStyle(.white)
+                    Text("Say how far you'll go. We'll pick where.").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+            }
+            .padding(16)
+            .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

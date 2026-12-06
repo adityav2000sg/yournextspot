@@ -13,8 +13,8 @@ struct PlacePage: View {
     @State private var scene: MKLookAroundScene?
     @State private var placeCard: MKMapItem?
     @State private var chooseMaps = false
-    @State private var logging = Launch.has("-log")
-    @State private var showLists = Launch.has("-lists")
+    @State private var logging = Launch.once("-log")
+    @State private var showLists = Launch.once("-lists")
     @State private var saved = false
     @State private var deleting: Visit?
     @State private var viewing: UIImage?
@@ -41,11 +41,12 @@ struct PlacePage: View {
                 hero
                 header
                 actions
+                usualCard
                 glance
-                if !history.isEmpty { historySection }
                 friendsSection
                 goodToKnow
                 infoCard
+                if !history.isEmpty { historySection }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -74,18 +75,14 @@ struct PlacePage: View {
                 Button { sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showLists = true } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
+                    .accessibilityLabel("Save to a list")
+            }
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Back again? Log it", icon: "plus") { logging = true }
-                Button { showLists = true } label: {
-                    Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
-                        .frame(width: 52, height: 52)
-                        .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .accessibilityLabel("Save to a list")
+                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : "arrow.trianglehead.counterclockwise") { logging = true }
             }
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
             .background {
@@ -147,13 +144,18 @@ struct PlacePage: View {
             .overlay(alignment: .bottomLeading) {
                 if !showStreet {
                     VStack(alignment: .leading, spacing: 6) {
+                        // One row of badges: what it is, how often you've been, and your verdict.
                         HStack(spacing: 6) {
-                            place.experience.glyph(color: .white).frame(width: 14, height: 14)
-                            Text(place.experience.single)
+                            HStack(spacing: 6) {
+                                place.experience.glyph(color: .white).frame(width: 14, height: 14)
+                                Text(place.experience.single)
+                            }
+                            .heroBadge(place.experience.color)
+                            if !history.isEmpty {
+                                Text(history.count == 1 ? "Been once" : "Been \(history.count)×").heroBadge(.black.opacity(0.45))
+                                Text(history[0].rating.word).heroBadge(history[0].rating.color)
+                            }
                         }
-                        .font(Typo.caption.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(place.experience.color, in: Capsule())
                         Text(place.name).font(Typo.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
                         Text([enriched.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(Typo.secondary).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
@@ -201,8 +203,8 @@ struct PlacePage: View {
                 Text(st.text).font(Typo.secondary.weight(.medium))
                 Text("·").foregroundStyle(.secondary)
             }
-            Text(history.isEmpty ? "Not been yet" : "Been \(history.count == 1 ? "once" : "\(history.count) times"), last \(history[0].date)")
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(history.isEmpty ? .secondary : Theme.primary).lineLimit(1)
+            Text(history.isEmpty ? "Not been yet" : "Last went \(history[0].date)")
+                .font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(.top, -8)
     }
@@ -214,9 +216,31 @@ struct PlacePage: View {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
             ActionTile(icon: "safari.fill", title: siteLabel, disabled: item?.url == nil) { if let url = item?.url { UIApplication.shared.open(url) } }
-            ActionTile(icon: "clock.fill", title: "Hours", disabled: item == nil && hours == nil) {
-                if hours != nil { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() } } else { placeCard = item }
+        }
+    }
+
+    /// What you usually get here and what it costs you, from your own visits.
+    @ViewBuilder private var usualCard: some View {
+        let u = Usual(history)
+        if !u.isEmpty {
+            HStack(spacing: 0) {
+                if let o = u.topOrder {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(u.orderCount > 1 ? "Your usual" : "You had").font(Typo.caption).foregroundStyle(.secondary)
+                        Text(o).font(Typo.headline).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if u.topOrder != nil, u.spend != nil { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 36).padding(.horizontal, 12) }
+                if let sp = u.spend {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(history.count > 1 ? "You spend about" : "You spent").font(Typo.caption).foregroundStyle(.secondary)
+                        Text(sp).font(Typo.display(22))
+                    }
+                }
             }
+            .padding(16)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 
@@ -471,7 +495,7 @@ struct ActionTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 18)).frame(height: 22).foregroundStyle(Theme.primary)
+                Image(systemName: icon).font(.system(size: 18)).frame(height: 22).foregroundStyle(Theme.primaryText)
                 Text(title).font(Typo.caption.weight(.medium)).foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, minHeight: 66)
@@ -490,7 +514,7 @@ struct InfoRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 17)).frame(width: 22).foregroundStyle(Theme.primary)
+                Image(systemName: icon).font(.system(size: 17)).frame(width: 22).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).font(Typo.caption).foregroundStyle(.secondary)
                     Text(value).font(Typo.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
@@ -508,10 +532,18 @@ struct InfoRow: View {
 struct Avatar: View {
     let friend: Friend
     var size: CGFloat = 40
+    @ObservedObject private var avatars = AvatarStore.shared
     var body: some View {
-        Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.avatar(friend.hue), in: Circle())
+        Group {
+            if let photo = avatars.image(for: friend.id, version: friend.avatarVersion) {
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+            } else {
+                Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(Theme.avatar(friend.hue), in: Circle())
+            }
+        }
+        .task(id: friend.avatarVersion) { await avatars.load(friend.id, version: friend.avatarVersion) }
     }
 }
 
@@ -539,7 +571,7 @@ struct CoverPicker: View {
                     Text("Pick the photo everyone sees at the top of \(place.name).")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                     if let error {
-                        Text(error).font(Typo.secondary).foregroundStyle(Theme.primary)
+                        Text(error).font(Typo.secondary).foregroundStyle(Theme.primaryText)
                     } else if let options {
                         ForEach(options.candidates) { c in
                             Button { Task { await choose(c) } } label: { tile(c, current: c.rank == options.current) }
@@ -611,5 +643,15 @@ struct CoverPicker: View {
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't save the cover. Try again."
         }
+    }
+}
+
+
+private extension View {
+    /// The pill style for the badges on a place's photo: white text on a solid colour, always readable.
+    func heroBadge(_ fill: Color) -> some View {
+        self.font(Typo.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(fill, in: Capsule())
     }
 }

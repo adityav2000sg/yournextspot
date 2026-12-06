@@ -160,10 +160,10 @@ struct FaceButton: View {
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: icon).font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.primaryText)
                 .frame(width: 60, height: 60)
                 .background(Theme.primary.opacity(0.12), in: Circle())
-            Text(label).font(Typo.caption).foregroundStyle(Theme.primary)
+            Text(label).font(Typo.caption).foregroundStyle(Theme.primaryText)
         }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 import ActivityKit
 
 @main
@@ -13,7 +14,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
-                .tint(Theme.primary)
+                .tint(Theme.primaryText)
                 .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
         }
     }
@@ -22,6 +23,13 @@ struct YourNextSpotApp: App {
 enum Launch {
     static let args = ProcessInfo.processInfo.arguments
     static func has(_ flag: String) -> Bool { args.contains(flag) }
+    /// Screenshot flags that open a screen: only the first time, so browsing afterwards behaves normally.
+    nonisolated(unsafe) private static var used: Set<String> = []
+    static func once(_ flag: String) -> Bool {
+        guard args.contains(flag), !used.contains(flag) else { return false }
+        used.insert(flag)
+        return true
+    }
     static func value(_ flag: String) -> String? {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
         return args[i + 1]
@@ -78,7 +86,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()
                 .environmentObject(store).environmentObject(session).environmentObject(showdown)
-                .tint(Theme.primary)
+                .tint(Theme.primaryText)
         }
         .task { await showdown.listenForSharePlay() }
         .sheet(item: $trips.logPlace) { p in LogVisitView(place: p).environmentObject(store).environmentObject(session) }
@@ -144,7 +152,7 @@ struct Toast: View {
     let text: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Theme.primary)
+            Image(systemName: icon).foregroundStyle(Theme.primaryText)
             Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -164,6 +172,19 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
+    @State private var located: String?
+
+    /// Name the city you're standing in, and switch Home to it if you've logged spots there.
+    private func locate() async {
+        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
+        guard let city = marks?.first?.locality else { return }
+        located = city
+        if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
+            withAnimation(.snappy) { store.cityID = match.id }
+        }
+    }
+
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
@@ -171,24 +192,12 @@ struct TopBar: View {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
                 }
                 if cityMenu {
-                    Menu {
-                        ForEach(store.cities.filter { !$0.id.isEmpty }) { c in
-                            Button { withAnimation(.snappy) { store.cityID = c.id } } label: {
-                                if c.id == store.cityID {
-                                    Label("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces), systemImage: "checkmark")
-                                } else {
-                                    Text("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces))
-                                }
-                            }
-                        }
-                        Divider()
-                        Button { showSearch = true } label: { Label("Somewhere new? Just search it", systemImage: "airplane") }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(title).font(Typo.largeTitle).foregroundStyle(.primary)
-                            Image(systemName: "chevron.down").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.primary)
-                        }
+                    // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
+                    HStack(spacing: 8) {
+                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                        Text(located ?? title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
+                    .task { await locate() }
                 } else {
                     Text(title).font(Typo.largeTitle)
                 }
@@ -196,13 +205,17 @@ struct TopBar: View {
             Spacer()
             RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }
             Button { showProfile = true } label: {
-                Group {
-                    if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
-                }
-                .font(.system(size: 16, weight: .semibold))
+                if let u = session.user, u.avatarVersion != nil {
+                    Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
+                } else {
+                    Group {
+                        if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
+                    }
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .background(Theme.primary, in: Circle())
+                }
             }
             .accessibilityLabel("Profile")
         }

@@ -19,6 +19,7 @@ import { cloudPhotosRouter } from "./routes/cloudPhotos.js";
 import { placePhotosRouter } from "./routes/placePhotos.js";
 import { receiptReadRouter } from "./routes/receiptRead.js";
 import { recsRouter } from "./routes/recs.js";
+import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
 
@@ -64,6 +65,7 @@ api.get("/places", async (req, res) => {
   res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
 });
 api.use("/native/showdown", showdownRouter);
+api.use("/native", friendMatchesRouter);
 api.use("/native", nativeRouter);
 api.use("/native", cloudPhotosRouter);
 api.use("/native", placePhotosRouter);

@@ -24,6 +24,11 @@ enum Surprise {
                                  "pret a manger", "greggs", "caffe nero", "itsu", "wagamama", "hardee", "baskin", "krispy kreme"]
     private static let allowed: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife]
 
+    static func isChain(_ name: String) -> Bool {
+        let n = name.lowercased()
+        return chains.contains { n.contains($0) }
+    }
+
     static func isJunk(_ name: String) -> Bool {
         let n = " " + name.lowercased() + " "
         return junk.contains { n.contains($0) }

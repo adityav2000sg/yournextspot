@@ -177,9 +177,10 @@ struct SDFaceOffArt: View {
         let picks = Array((store.wantToGo + store.visits.map(\.place)).prefix(2))
         HStack(spacing: -14) {
             card(picks.first, fallback: .restaurant).offset(y: bob ? -6 : 6)
-            Text("VS").font(Typo.display(22)).foregroundStyle(.white)
-                .frame(width: 60, height: 60).background(Theme.primary, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 5))
+            Image(systemName: "bolt.fill").font(.system(size: 26, weight: .black)).foregroundStyle(.white)
+                .frame(width: 60, height: 60).background(Theme.primary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
+                .accessibilityLabel("versus")
                 .zIndex(2)
                 .scaleEffect(bob ? 1.06 : 0.96)
             card(picks.dropFirst().first, fallback: .bar).offset(y: bob ? 6 : -6)
@@ -191,7 +192,7 @@ struct SDFaceOffArt: View {
     @ViewBuilder private func card(_ p: Place?, fallback: Experience) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let p {
-                PlaceThumb(place: p, size: CGSize(width: 150, height: 130), corner: 0).frame(height: 130).clipped()
+                PlaceThumb(place: p, size: CGSize(width: 300, height: 260), corner: 0, hero: true).frame(height: 130).clipped()
                 Text(p.name).font(.system(size: 15, weight: .semibold)).lineLimit(1).padding(10)
             } else {
                 fallback.color.opacity(0.85).frame(height: 130)
@@ -245,7 +246,10 @@ struct SDLobbyScreen: View {
 
     private func codeCard(_ room: SDRoom) -> some View {
         VStack(spacing: 16) {
-            Text("Get everyone in").font(Typo.headline).foregroundStyle(Theme.primary)
+            VStack(spacing: 4) {
+                Text("Game code").font(Typo.headline).foregroundStyle(Theme.primary)
+                Text("Friends type this to join this game. It's not your friend code.").font(Typo.caption).foregroundStyle(.secondary)
+            }
             HStack(spacing: 8) {
                 ForEach(Array(room.code.enumerated()), id: \.offset) { i, ch in
                     Text(String(ch)).font(Typo.display(44)).foregroundStyle(Theme.ink)
@@ -530,7 +534,8 @@ struct SDSwipeCard: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottomLeading) {
-                PlaceThumb(place: card.place, size: CGSize(width: g.size.width, height: g.size.height), corner: 0)
+                // A real photo, or the designed art: never a map or a car park. Kept under the paid-photo size.
+                PlaceThumb(place: card.place, size: CGSize(width: min(560, g.size.width * 2), height: min(560, g.size.width * 2) * g.size.height / max(1, g.size.width)), corner: 0, hero: true)
                 LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 8) {
                     if !card.from.isEmpty {
@@ -543,6 +548,9 @@ struct SDSwipeCard: View {
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     Text(card.name).font(Typo.display(32)).lineLimit(2).minimumScaleFactor(0.7)
+                    if let had = card.had {
+                        Label(had, systemImage: "fork.knife").font(Typo.secondary).lineLimit(2)
+                    }
                     HStack(spacing: 8) {
                         Text(card.line).font(Typo.secondary.weight(.medium)).lineLimit(1)
                         if let r = card.verdict {
@@ -556,6 +564,18 @@ struct SDSwipeCard: View {
                 }
                 .foregroundStyle(.white)
                 .padding(20)
+            }
+            .overlay(alignment: .top) {
+                // What it is, always: the kind of spot and its cuisine, so nobody swipes blind.
+                HStack(spacing: 6) {
+                    card.experience.glyph(color: .white).frame(width: 14, height: 14)
+                    Text([card.experience.single, card.cuisine].compactMap { $0 }.joined(separator: " · "))
+                }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(card.experience.color, in: Capsule())
+                .padding(.top, 16)
+                .opacity(hint == 0 ? 1 : 0)
             }
             .overlay(alignment: .topLeading) { stamp("YES", Theme.primary).opacity(Double(max(0, hint))) }
             .overlay(alignment: .topTrailing) { stamp("NAH", Color(uiColor: UIColor(hex: 0x5E554D))).opacity(Double(max(0, -hint))) }

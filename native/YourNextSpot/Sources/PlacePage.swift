@@ -123,7 +123,7 @@ struct PlacePage: View {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
                 else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
-                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0).id(item?.identifier?.rawValue ?? place.id) }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0, hero: true).id(item?.identifier?.rawValue ?? place.id) }
             }
             .frame(height: 340)
             .overlay {
@@ -342,9 +342,7 @@ struct PlacePage: View {
             let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
             out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
         }
-        if let v = history.first {
-            out.append(("Your verdict", v.rating.short, v.rating.color))
-        } else if let c = enriched.realCuisine {
+        if let c = enriched.realCuisine {
             out.append(("Kind", c, Theme.ink))
         }
         if out.count < 4, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
@@ -419,7 +417,7 @@ struct PlacePage: View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))) {
             Annotation(place.name, coordinate: place.coordinate, anchor: .center) { Pin(experience: place.experience) }
         }
-        .mapStyle(.standard(emphasis: .muted))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .frame(height: 150)
         .allowsHitTesting(false)
     }

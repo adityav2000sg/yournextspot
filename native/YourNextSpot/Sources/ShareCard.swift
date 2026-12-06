@@ -80,10 +80,7 @@ struct ShareCardView: View {
                 if let photo = content.photo {
                     Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
                 } else {
-                    ZStack {
-                        ink.opacity(0.10)
-                        content.place.experience.glyph(color: ink.opacity(0.85)).frame(width: 84, height: 84)
-                    }
+                    HeroArt(experience: content.place.experience)
                 }
                 LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
             }
@@ -176,6 +173,25 @@ struct ShareCardView: View {
     }
 }
 
+/// An on/off chip that reads clearly either way: a tick and solid ink when on, an outline when off.
+struct ToggleChip: View {
+    let title: String
+    @Binding var on: Bool
+    var body: some View {
+        Button { withAnimation(.snappy) { on.toggle() } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: on ? "checkmark" : "plus").font(.system(size: 12, weight: .bold))
+                Text(title).font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .foregroundStyle(on ? .white : Theme.ink)
+            .background(on ? Theme.ink : Theme.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.ink.opacity(on ? 0 : 0.15)))
+        }
+        .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
 struct CardFact: View {
     let icon: String, text: String
     var body: some View {
@@ -260,15 +276,13 @@ struct ShareComposer: View {
                     .sensoryFeedback(.selection, trigger: paint)
 
                     HStack(spacing: 8) {
-                        Button { withAnimation(.snappy) { usePhoto.toggle() } } label: { TagChip(text: "Photo", selected: usePhoto) }
-                        if content.order != nil {
-                            Button { withAnimation(.snappy) { showOrder.toggle() } } label: { TagChip(text: "What I had", selected: showOrder) }
-                        }
+                        ToggleChip(title: "Photo", on: $usePhoto)
+                        if content.order != nil { ToggleChip(title: "What I had", on: $showOrder) }
                     }
                     .buttonStyle(.pressable)
                     ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session))
-                        .scaleEffect(0.8)
-                        .frame(width: 360 * 0.8, height: 640 * 0.8)
+                        .scaleEffect(0.74)
+                        .frame(width: 360 * 0.74, height: 640 * 0.74)
                         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                         .shadow(color: .black.opacity(0.15), radius: 22, y: 12)
                         .scaleEffect(appear ? 1 : 0.9)
@@ -319,7 +333,10 @@ struct ShareComposer: View {
             .task {
                 withAnimation { appear = true }
                 if content.photo == nil {
-                    streetPhoto = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
+                    // Only the venue's own photo makes the poster; a street view of parked cars doesn't.
+                    let size = CGSize(width: 900, height: 810)
+                    let img = await PlaceImages.shared.image(for: content.place, size: size)
+                    if let src = PlaceImages.shared.source(content.place, size: size), src == .website || src == .wikimedia { streetPhoto = img }
                 }
                 render()
             }

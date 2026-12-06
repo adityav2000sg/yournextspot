@@ -420,20 +420,30 @@ struct StampsBlock: View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         Block(fill: Theme.peach.opacity(0.55)) {
             HStack(alignment: .firstTextBaseline) {
-                Kicker(text: "New areas unlocked")
+                Kicker(text: "Areas you've eaten in")
                 Spacer()
                 Text("\(stamps.count)").font(Typo.display(24))
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(stamps) { st in
-                        StampView(area: st.area, cityName: store.cities.first { $0.id == st.city }?.name ?? "",
-                                  date: st.date, experience: st.experience, size: 104)
+            // A tidy two-column grid that always fits the card: the newest six, then a count of the rest.
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(stamps.prefix(6)) { st in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Circle().fill(st.experience.color).frame(width: 8, height: 8)
+                        Text(st.area).font(Typo.headline).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                        // City and month on their own lines so neither gets cut off in a half-width cell.
+                        if let city = store.cities.first(where: { $0.id == st.city })?.name, !city.isEmpty {
+                            Text(city).font(Typo.caption).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        Text(st.date).font(Typo.caption).opacity(0.7).lineLimit(1)
                     }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .padding(.vertical, 6).padding(.horizontal, 2)
             }
-            .scrollClipDisabled()
+            if stamps.count > 6 {
+                Text("And \(stamps.count - 6) more").font(Typo.secondary).opacity(0.7)
+            }
         }
     }
 }
@@ -473,6 +483,7 @@ struct CrewBlock: View {
                     else {
                         Text("A").font(.system(size: 22, weight: .semibold)).foregroundStyle(accent)
                             .frame(width: 56, height: 56).background(.white, in: Circle())
+                            .environment(\.colorScheme, .light) // the accent's light shade reads on white
                     }
                 }
                 .overlay(Circle().strokeBorder(.white, lineWidth: 2))
@@ -504,6 +515,7 @@ struct EmptyPassport: View {
                     Text("Log your first \(noun)").font(Typo.headline).foregroundStyle(accent)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .environment(\.colorScheme, .light) // the accent's light shade reads on white
                 }
                 .buttonStyle(.pressable)
                 .padding(.top, 6)
@@ -656,7 +668,7 @@ struct AllDishesView: View {
                             Text(d.places > 1 ? "At \(d.places) spots" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primary)
+                        Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primaryText)
                     }
                 }
             }

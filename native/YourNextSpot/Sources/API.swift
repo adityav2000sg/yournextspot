@@ -14,7 +14,7 @@ enum AppConfig {
         return URL(string: "https://server-production-86e3bd3e.up.railway.app")!
     }
     /// Google iOS OAuth client ID (from Google Cloud Console). Empty hides the Google button.
-    static let googleClientID = ""
+    static let googleClientID = "592380280028-hpph48buifrsj7k92iu0hdknbocu1vaq.apps.googleusercontent.com"
     /// Demo mode: sample data, no network. Used for screenshots and for browsing before sign-in.
     static var demo: Bool { Launch.has("-demo") }
 }
@@ -106,6 +106,15 @@ struct API {
     }
 
     struct Empty: Decodable {}
+
+    /// Raw bytes from an authorised GET, e.g. a profile photo.
+    static func data(_ path: String) async throws -> Data {
+        var req = URLRequest(url: AppConfig.apiBase.appendingPathComponent("api/native" + path), timeoutInterval: 20)
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw APIError.server("Not found") }
+        return data
+    }
 }
 
 struct AnyEncodable: Encodable {
@@ -148,6 +157,9 @@ struct MeUser: Codable, Equatable {
     var inviteUrl: String?
     var shareVisits: Bool
     var homeCity: String?
+    var avatarVersion: Int64?
+    /// Editors can hand-pick venue cover photos for everyone.
+    var admin: Bool?
 }
 
 struct AuthResponse: Decodable { let token: String; let user: MeUser }
@@ -250,6 +262,22 @@ final class Session: NSObject, ObservableObject {
         struct Body: Encodable { let displayName: String?; let shareVisits: Bool? }
         struct R: Decodable { let user: MeUser }
         if let r: R = try? await API.call("PATCH", "/me", body: Body(displayName: displayName, shareVisits: shareVisits)) { save(r.user) }
+    }
+
+    /// Shrinks the photo to a 400 px square JPEG and saves it to the account.
+    func setAvatar(_ image: UIImage?) async {
+        struct Body: Encodable { let jpeg: String }
+        struct R: Decodable { let user: MeUser }
+        do {
+            if let image, let jpeg = AvatarStore.squareJPEG(image) {
+                let r: R = try await API.call("PUT", "/me/avatar", body: Body(jpeg: jpeg.base64EncodedString()))
+                if let id = user?.id { AvatarStore.shared.put(jpeg, for: id, version: r.user.avatarVersion) }
+                save(r.user)
+            } else {
+                let r: R = try await API.call("DELETE", "/me/avatar")
+                save(r.user)
+            }
+        } catch { self.error = error.localizedDescription }
     }
 
     func signOut() {

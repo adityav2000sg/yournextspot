@@ -54,7 +54,7 @@ struct SDStartScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primary)
+                    Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text("Can't decide where to eat?").font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
                     Text("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.")
                         .font(Typo.body).foregroundStyle(.secondary)
@@ -65,7 +65,7 @@ struct SDStartScreen: View {
 
                 VStack(spacing: 0) {
                     SDStep(n: 1, title: "Drop in your spots", text: "Your hit list goes in, plus places nearby that fit the mood.")
-                    SDStep(n: 2, title: "Swipe for 30 seconds", text: "Everyone at once. Right if you'd go, left if not.")
+                    SDStep(n: 2, title: "Swipe for 15 seconds", text: "Everyone at once. Right if you'd go, left if not.")
                     SDStep(n: 3, title: "Vote in the face-offs", text: "Top four, head to head, live. Ties go to a coin flip.")
                 }
                 .padding(.vertical, 6)
@@ -157,7 +157,7 @@ struct SDStep: View {
     let n: Int, title: String, text: String
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Text("\(n)").font(Typo.display(18)).foregroundStyle(Theme.primary)
+            Text("\(n)").font(Typo.display(18)).foregroundStyle(Theme.primaryText)
                 .frame(width: 34, height: 34).background(Theme.primary.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline)
@@ -177,9 +177,10 @@ struct SDFaceOffArt: View {
         let picks = Array((store.wantToGo + store.visits.map(\.place)).prefix(2))
         HStack(spacing: -14) {
             card(picks.first, fallback: .restaurant).offset(y: bob ? -6 : 6)
-            Text("VS").font(Typo.display(22)).foregroundStyle(.white)
-                .frame(width: 60, height: 60).background(Theme.primary, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 5))
+            Image(systemName: "bolt.fill").font(.system(size: 26, weight: .black)).foregroundStyle(.white)
+                .frame(width: 60, height: 60).background(Theme.primary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
+                .accessibilityLabel("versus")
                 .zIndex(2)
                 .scaleEffect(bob ? 1.06 : 0.96)
             card(picks.dropFirst().first, fallback: .bar).offset(y: bob ? 6 : -6)
@@ -191,7 +192,7 @@ struct SDFaceOffArt: View {
     @ViewBuilder private func card(_ p: Place?, fallback: Experience) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let p {
-                PlaceThumb(place: p, size: CGSize(width: 150, height: 130), corner: 0).frame(height: 130).clipped()
+                PlaceThumb(place: p, size: CGSize(width: 300, height: 260), corner: 0, hero: true).frame(height: 130).clipped()
                 Text(p.name).font(.system(size: 15, weight: .semibold)).lineLimit(1).padding(10)
             } else {
                 fallback.color.opacity(0.85).frame(height: 130)
@@ -215,7 +216,7 @@ struct SDFace: View {
         let p = SDPlayer(id: name, name: name, swiped: false, offered: 0)
         Text(p.initial).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Color(hue: p.hue, saturation: 0.5, brightness: 0.72), in: Circle())
+            .background(Theme.avatar(p.hue), in: Circle())
             .overlay { if let ring { Circle().strokeBorder(ring, lineWidth: 3).padding(-5) } }
     }
 }
@@ -240,12 +241,17 @@ struct SDLobbyScreen: View {
                 .padding(.bottom, 130)
             }
             .safeAreaInset(edge: .bottom) { bottom(room) }
+        } else {
+            SDLoading(text: "Setting the table…")
         }
     }
 
     private func codeCard(_ room: SDRoom) -> some View {
         VStack(spacing: 16) {
-            Text("Get everyone in").font(Typo.headline).foregroundStyle(Theme.primary)
+            VStack(spacing: 4) {
+                Text("Game code").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                Text("Friends type this to join this game. It's not your friend code.").font(Typo.caption).foregroundStyle(.secondary)
+            }
             HStack(spacing: 8) {
                 ForEach(Array(room.code.enumerated()), id: \.offset) { i, ch in
                     Text(String(ch)).font(Typo.display(44)).foregroundStyle(Theme.ink)
@@ -268,14 +274,14 @@ struct SDLobbyScreen: View {
                     ShareLink(item: url, message: Text("Where are we eating? Join my Chili Showdown, code \(room.code)")) {
                         Label("Send link", systemImage: "paperplane.fill").font(Typo.headline)
                             .frame(maxWidth: .infinity, minHeight: 48)
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.primaryText)
                             .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     if faceTime.isEligibleForGroupSession {
                         Button { Task { await sd.shareOnFaceTime() } } label: {
                             Label("SharePlay", systemImage: "shareplay").font(Typo.headline)
                                 .frame(maxWidth: .infinity, minHeight: 48)
-                                .foregroundStyle(Theme.primary)
+                                .foregroundStyle(Theme.primaryText)
                                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.pressable)
@@ -309,7 +315,7 @@ struct SDLobbyScreen: View {
                     VStack(spacing: 6) {
                         Circle().strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                             .frame(width: 56, height: 56)
-                            .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primary))
+                            .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText))
                         Text("Waiting").font(Typo.caption).foregroundStyle(.secondary)
                     }
                     .frame(width: 68)
@@ -427,7 +433,7 @@ struct SDDots: View {
     }
 }
 
-// MARK: - Swipe round: 30 seconds, everyone at once
+// MARK: - Swipe round: 15 seconds, everyone at once
 
 struct SDSwipeScreen: View {
     @EnvironmentObject var sd: Showdown
@@ -441,7 +447,7 @@ struct SDSwipeScreen: View {
                 header(room)
                 ZStack {
                     ForEach(Array(left.prefix(3).enumerated().reversed()), id: \.element.id) { i, c in
-                        SDSwipeCard(card: c, hint: i == 0 ? hint : 0)
+                        SDSwipeCard(card: c, hint: i == 0 ? hint : 0, top: i == 0)
                             .scaleEffect(i == 0 ? 1 : 1 - CGFloat(i) * 0.05)
                             .offset(y: CGFloat(i) * 16)
                             .offset(i == 0 ? drag : .zero)
@@ -526,14 +532,18 @@ struct SDSwipeCard: View {
     let card: SDCard
     /// -1 (leaning nah) to 1 (leaning yes), while dragging.
     var hint: CGFloat = 0
+    /// Cards waiting underneath show only their picture, so nothing peeks through or stacks up.
+    var top = true
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottomLeading) {
-                PlaceThumb(place: card.place, size: CGSize(width: g.size.width, height: g.size.height), corner: 0)
+                Color(uiColor: UIColor(hex: 0x1E1A16))   // solid, so the card underneath never shows through
+                // A real photo, or the designed art: never a map or a car park. Kept under the paid-photo size.
+                PlaceThumb(place: card.place, size: CGSize(width: min(560, g.size.width * 2), height: min(560, g.size.width * 2) * g.size.height / max(1, g.size.width)), corner: 0, hero: true)
                 LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 8) {
-                    if !card.from.isEmpty {
+                    if !top { EmptyView() } else if !card.from.isEmpty {
                         Label(fromLine, systemImage: "bookmark.fill").font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
@@ -543,6 +553,9 @@ struct SDSwipeCard: View {
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     Text(card.name).font(Typo.display(32)).lineLimit(2).minimumScaleFactor(0.7)
+                    if let had = card.had {
+                        Label(had, systemImage: "fork.knife").font(Typo.secondary).lineLimit(2)
+                    }
                     HStack(spacing: 8) {
                         Text(card.line).font(Typo.secondary.weight(.medium)).lineLimit(1)
                         if let r = card.verdict {
@@ -556,6 +569,19 @@ struct SDSwipeCard: View {
                 }
                 .foregroundStyle(.white)
                 .padding(20)
+                .opacity(top ? 1 : 0)
+            }
+            .overlay(alignment: .top) {
+                // What it is, always: the kind of spot and its cuisine, so nobody swipes blind.
+                HStack(spacing: 6) {
+                    card.experience.glyph(color: .white).frame(width: 14, height: 14)
+                    Text([card.experience.single, card.cuisine].compactMap { $0 }.joined(separator: " · "))
+                }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(card.experience.color, in: Capsule())
+                .padding(.top, 16)
+                .opacity(top && hint == 0 ? 1 : 0)
             }
             .overlay(alignment: .topLeading) { stamp("YES", Theme.primary).opacity(Double(max(0, hint))) }
             .overlay(alignment: .topTrailing) { stamp("NAH", Color(uiColor: UIColor(hex: 0x5E554D))).opacity(Double(max(0, -hint))) }
@@ -671,7 +697,7 @@ struct SDLeaderboard: View {
             ForEach(Array(room.finalists.enumerated()), id: \.element) { i, id in
                 if let c = room.card(id) {
                     HStack(spacing: 14) {
-                        Text("\(i + 1)").font(Typo.display(22)).foregroundStyle(Theme.primary).frame(width: 26)
+                        Text("\(i + 1)").font(Typo.display(22)).foregroundStyle(Theme.primaryText).frame(width: 26)
                         PlaceThumb(place: c.place, size: CGSize(width: 56, height: 56), corner: 14).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.name).font(Typo.headline).lineLimit(1)
@@ -703,7 +729,7 @@ struct SDMatchResult: View {
         VStack(spacing: 16) {
             Spacer()
             if let w = room.card(match.winner) {
-                PlaceThumb(place: w.place, size: CGSize(width: 220, height: 220), corner: 30)
+                PlaceThumb(place: w.place, size: CGSize(width: 220, height: 220), corner: 30, hero: true)
                     .frame(width: 220, height: 220)
                     .shadow(color: .black.opacity(0.15), radius: 18, y: 10)
                 Text(w.name).font(Typo.display(30)).multilineTextAlignment(.center)
@@ -734,9 +760,10 @@ struct SDFaceOff: View {
                     .overlay(alignment: .leading) {
                         GeometryReader { g in Capsule().fill(Theme.primary).frame(width: g.size.width * left / total) }
                     }
-                Text("VS").font(Typo.display(20)).foregroundStyle(.white)
-                    .frame(width: 54, height: 54).background(Theme.primary, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 5))
+                Image(systemName: "bolt.fill").font(.system(size: 22, weight: .black)).foregroundStyle(.white)
+                    .frame(width: 54, height: 54).background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
+                    .accessibilityLabel("versus")
             }
             .padding(.vertical, -10)
             .zIndex(2)
@@ -751,7 +778,7 @@ struct SDFaceOff: View {
         let won = match.winner == c.id
         return Button { vote(c.id) } label: {
             ZStack(alignment: .bottomLeading) {
-                PlaceThumb(place: c.place, size: CGSize(width: 360, height: 240), corner: 0)
+                PlaceThumb(place: c.place, size: CGSize(width: 360, height: 240), corner: 0, hero: true)
                 LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -812,8 +839,8 @@ struct SDWinnerScreen: View {
                     Text("Tonight, you're going to").font(Typo.headline).foregroundStyle(.white.opacity(0.85))
                         .opacity(shown ? 1 : 0)
                     ZStack {
-                        ConfettiBurst(fire: fire)
-                        PlaceThumb(place: place, size: CGSize(width: 260, height: 300), corner: 30)
+                        Celebration(on: fire)
+                        PlaceThumb(place: place, size: CGSize(width: 260, height: 300), corner: 30, hero: true)
                             .frame(width: 250, height: 290)
                             .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 5))
                             .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
@@ -917,18 +944,36 @@ struct ShowdownEntryCard: View {
     var body: some View {
         Button { sd.open() } label: {
             HStack(spacing: 14) {
-                Text("VS").font(Typo.display(18)).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).background(Theme.primary, in: Circle())
+                Image(systemName: "bolt.fill").font(.system(size: 20, weight: .black)).foregroundStyle(.white)
+                    .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Where are we eating?").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primary)
+                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
             }
             .padding(14)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.pressable)
+    }
+}
+
+
+/// While a game is being set up or joined: the bolt, breathing, and a line saying what's happening.
+struct SDLoading: View {
+    var text: String
+    @State private var on = false
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "bolt.fill").font(.system(size: 34, weight: .black)).foregroundStyle(.white)
+                .frame(width: 84, height: 84).background(Theme.primary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .scaleEffect(on ? 1.06 : 0.94)
+                .animation(.easeInOut(duration: 0.9).repeatForever(), value: on)
+            Text(text).font(Typo.headline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { on = true }
     }
 }

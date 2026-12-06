@@ -48,19 +48,18 @@ struct ShareCardContent: Identifiable {
 
 /// Backgrounds to choose from. The default follows the rating.
 enum CardPaint: String, CaseIterable, Identifiable {
-    case rating, chilli, ink, peach, cream, aubergine
+    // Only colours that sit well under the photo's dark fade: the rating's own, chilli red and burgundy.
+    case rating, chilli, burgundy
     var id: String { rawValue }
     func fill(for r: Rating?) -> Color {
         switch self {
-        case .rating: r?.color ?? Color(uiColor: UIColor(hex: 0xE5432D))
-        case .chilli: Color(uiColor: UIColor(hex: 0xE5432D))
-        case .ink: Color(uiColor: UIColor(hex: 0x1E1A16))
-        case .peach: Color(uiColor: UIColor(hex: 0xFFC9A8))
-        case .cream: Color(uiColor: UIColor(hex: 0xFFF5EA))
-        case .aubergine: Color(uiColor: UIColor(hex: 0x5B3A8E))
+        // The hot ratings keep their own red; cooler verdicts (grey, green, gold) clash with the fade, so use chilli.
+        case .rating: (r.map { $0.rawValue >= Rating.goBack.rawValue } ?? false) ? r!.color : Color(uiColor: UIColor(hex: 0xC21E2B))
+        case .chilli: Color(uiColor: UIColor(hex: 0xC21E2B))
+        case .burgundy: Color(uiColor: UIColor(hex: 0x8E0F1E))
         }
     }
-    var lightPaper: Bool { self == .peach || self == .cream }
+    var lightPaper: Bool { false }
 }
 
 /// The poster itself: 360 × 640 points, rendered at 3x (1080 × 1920) for Stories.
@@ -186,7 +185,7 @@ struct ToggleChip: View {
                 Text(title).font(.system(size: 14, weight: .semibold))
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .foregroundStyle(on ? .white : Theme.ink)
+            .foregroundStyle(on ? Theme.ground : Theme.ink)
             .background(on ? Theme.ink : Theme.card, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.ink.opacity(on ? 0 : 0.15)))
         }
@@ -246,7 +245,7 @@ struct ShareComposer: View {
 
     /// Obsessed already paints the card chilli red, so don't offer the same red twice.
     private var swatches: [CardPaint] {
-        CardPaint.allCases.filter { !($0 == .chilli && (content.rating == nil || content.rating == .obsessed)) }
+        CardPaint.allCases.filter { !($0 == .burgundy && content.rating == .obsessed) }
     }
 
     private var message: String {

@@ -24,12 +24,15 @@ struct SDCard: Codable, Identifiable, Hashable {
     var lng: Double
     var from: [String]
     var rating: Int?
+    /// What someone in the group had there, from their own log ("Priya had the laksa").
+    var had: String?
 
-    init(place: Place, from: [String] = [], rating: Rating? = nil) {
+    @MainActor init(place: Place, from: [String] = [], rating: Rating? = nil) {
         id = place.id; name = place.name; experience = place.experience; cuisine = place.realCuisine
         area = place.area.isEmpty ? nil : place.area; city = place.city.isEmpty ? nil : place.city
         country = place.country.isEmpty ? nil : place.country
         lat = place.lat; lng = place.lng; self.from = from; self.rating = rating?.rawValue
+        if let o = Usual(Store.shared.visits(at: place)).topOrder { had = (from.first.map { "\($0) had " } ?? "Had ") + o.lowercased() }
     }
 
     var place: Place {
@@ -253,12 +256,22 @@ final class Showdown: ObservableObject {
         req.naturalLanguageQuery = vibe.query
         req.resultTypes = .pointOfInterest
         req.region = MKCoordinateRegion(center: centre, latitudinalMeters: 3000, longitudinalMeters: 3000)
-        let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .nightlife, .brewery, .winery, .foodMarket]
+        let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .nightlife, .brewery, .winery]
         req.pointOfInterestFilter = MKPointOfInterestFilter(including: food)
         guard let items = try? await MKLocalSearch(request: req).start().mapItems else { return }
         let here = CLLocation(latitude: centre.latitude, longitude: centre.longitude)
+        // Real, characterful venues first: their own website and phone, no chains, no mini marts or food courts,
+        // a pleasant distance (not the shop downstairs, not across town).
+        func score(_ i: MKMapItem) -> Double {
+            let d = i.placemark.location?.distance(from: here) ?? 3000
+            var s = (i.url != nil ? 2 : 0) + (i.phoneNumber != nil ? 0.5 : 0)
+            if Surprise.isChain(i.name ?? "") { s -= 4 }
+            s += d < 120 ? -0.5 : (d < 1800 ? 1 : 0)
+            return s
+        }
         nearbyPicks = items
-            .sorted { ($0.placemark.location?.distance(from: here) ?? 9e9) < ($1.placemark.location?.distance(from: here) ?? 9e9) }
+            .filter { !Surprise.isJunk($0.name ?? "") }
+            .sorted { score($0) > score($1) }
             .prefix(10)
             .map { item in
                 var p = Place(item: item)
@@ -537,7 +550,7 @@ final class Showdown: ObservableObject {
         if let i = deck.firstIndex(where: { $0.id == "cicheti" }) { deck.swapAt(0, i) }
         myLikes = []; swipedIDs = []
         mutate { r in
-            r.deck = deck; r.phase = .swipe; r.swipeEndsAt = now + 30_000
+            r.deck = deck; r.phase = .swipe; r.swipeEndsAt = now + 15_000
             r.finalists = []; r.matches = []; r.winner = nil; r.tally = [:]
             for i in r.players.indices { r.players[i].swiped = false }
         }

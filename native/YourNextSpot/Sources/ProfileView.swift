@@ -5,11 +5,19 @@ struct ProfileView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("appearance") private var appearance = 0
+    @AppStorage("appearance") private var appearance = 2
     @State private var name = ""
     @State private var confirmDelete = false
     @State private var confirmSignOut = false
     @State private var deleting = false
+    @State private var copied = false
+    @FocusState private var editingName: Bool
+
+    private func saveName() {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty, n != session.user?.displayName else { return }
+        Task { await session.update(displayName: n) }
+    }
 
     private var initial: String { String((session.user?.displayName ?? "").prefix(1)).uppercased() }
 
@@ -18,17 +26,18 @@ struct ProfileView: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Group {
-                            if initial.isEmpty { Image(systemName: "person.fill") } else { Text(initial) }
-                        }
-                        .font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 64, height: 64).background(Theme.primary, in: Circle())
+                        ProfilePhotoButton(size: 64)
                         VStack(alignment: .leading, spacing: 3) {
                             if session.user != nil {
-                                TextField("Your name", text: $name)
-                                    .font(Typo.title)
-                                    .submitLabel(.done)
-                                    .onSubmit { Task { await session.update(displayName: name) } }
+                                HStack(spacing: 6) {
+                                    TextField("Your name", text: $name)
+                                        .font(Typo.title)
+                                        .submitLabel(.done)
+                                        .focused($editingName)
+                                        .onSubmit { saveName() }
+                                    Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                                        .onTapGesture { editingName = true }
+                                }
                             } else {
                                 Text("Not signed in").font(Typo.title)
                             }
@@ -37,13 +46,16 @@ struct ProfileView: View {
                         }
                     }
                     .padding(.vertical, 6)
+                    .onChange(of: editingName) { _, on in if !on { saveName() } }
+                } footer: {
+                    if session.user != nil { Text("Tap your photo or name to change them. Friends see both.") }
                 }
 
                 if session.user == nil && !AppConfig.demo {
                     Section {
                         SignInButtons()
                     } header: { Text("Back up and add friends") } footer: {
-                        Text("Everything you've logged so far comes with you. Photos always stay on this phone.")
+                        Text("Everything you've logged so far comes with you, photos included.")
                     }
                 }
 
@@ -53,7 +65,7 @@ struct ProfileView: View {
                             get: { session.user?.shareVisits ?? true },
                             set: { v in Task { await session.update(shareVisits: v) } }))
                     }
-                    Label("Your pics are for your eyes only. They never leave this phone.", systemImage: "lock.fill")
+                    Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                     if !store.blocked.isEmpty {
                         NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() }
@@ -65,6 +77,23 @@ struct ProfileView: View {
                         Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
                     }
                     .pickerStyle(.segmented)
+                    .tint(nil)
+                }
+
+                if let code = session.user?.inviteCode {
+                    Section {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Your friend code").font(Typo.secondary).foregroundStyle(.secondary)
+                                Text(code).font(Typo.display(26)).monospaced()
+                            }
+                            Spacer()
+                            Button { UIPasteboard.general.string = code; copied = true } label: {
+                                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                            }
+                            .buttonStyle(.bordered).tint(Theme.ink)
+                        }
+                    } footer: { Text("Friends add you on Chili with this code. It's different from a Showdown game code.") }
                 }
 
                 Section {
@@ -97,7 +126,12 @@ struct ProfileView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
+            // Everything reads in plain ink (white in dark mode); only Delete account is red, so it stands out.
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.ink)
             .navigationTitle("You")
+            // Sheets keep the look they opened with; follow the picker straight away.
+            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
@@ -128,7 +162,7 @@ struct BlockedView: View {
                     Avatar(friend: f, size: 32)
                     Text(f.name)
                     Spacer()
-                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primary)
+                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
                 }
             }
         }

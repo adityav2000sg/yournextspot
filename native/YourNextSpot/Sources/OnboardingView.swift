@@ -77,7 +77,8 @@ struct OnboardingView: View {
                         Button { withAnimation(.spring(duration: 0.45)) { page += 1 } } label: {
                             Text(page == 0 ? "Let's go" : "Next").font(Typo.headline)
                                 .frame(maxWidth: .infinity, minHeight: 52)
-                                .foregroundStyle(onDark ? (page == 0 ? Theme.primary : Theme.ink) : .white)
+                                // Fixed colours on the white button: Theme.ink turns near-white in dark mode.
+                                .foregroundStyle(onDark ? (page == 0 ? Theme.primaryOnWhite : Theme.onWhite) : .white)
                                 .background(onDark ? Color.white : Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.pressable)
@@ -91,6 +92,22 @@ struct OnboardingView: View {
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 12)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if page > 0 {
+                Button { withAnimation(.spring(duration: 0.45)) { page -= 1 } } label: {
+                    Label("Back", systemImage: "chevron.left")
+                        .font(Typo.headline)
+                        .foregroundStyle(ink)
+                        .padding(.horizontal, 14).frame(height: 44)
+                        .background(ink.opacity(0.1), in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .padding(.leading, Theme.margin - 6)
+                .padding(.top, 4)
+                .transition(.opacity)
+                .accessibilityLabel("Back to the previous page")
             }
         }
         .animation(.easeInOut(duration: 0.4), value: page)

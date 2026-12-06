@@ -1,4 +1,5 @@
 import SwiftUI
+import Vortex
 import PhotosUI
 import ContactsUI
 
@@ -6,6 +7,8 @@ import ContactsUI
 struct LogVisitView: View {
     let place: Place
     var editing: Visit? = nil
+    /// When it happened, if we already know (a booking from your calendar).
+    var date: Date? = nil
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
@@ -26,6 +29,20 @@ struct LogVisitView: View {
     @State private var saving = false
     @State private var loaded = false
     @State private var confirmDelete = false
+    @State private var costIsTable = false
+    @State private var pickingDate = false
+    @State private var tableSize = 2
+    /// Set when a receipt has already worked out your share, so saving doesn't split it again.
+    @State private var receiptTable: String?
+
+    private var dayWord: String {
+        let cal = Calendar.current
+        if cal.isDateInToday(visitDate) { return "Today" }
+        if cal.isDateInYesterday(visitDate) { return "Yesterday" }
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: visitDate), to: cal.startOfDay(for: .now)).day ?? 0
+        return days < 7 ? "\(days) days ago" : visitDate.formatted(.dateTime.year())
+    }
+    private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
 
     private var tint: Color { place.experience.color }
     private var isEdit: Bool { editing != nil }
@@ -35,12 +52,33 @@ struct LogVisitView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     header.staggerIn(0)
-                    scoreCard.staggerIn(1)
+                    field("Who came along?") { withRow }.staggerIn(1)
+                    scoreCard.staggerIn(2)
                     field("When'd you go?") {
-                        HStack {
-                            DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
-                                .labelsHidden().tint(tint)
-                            Spacer(minLength: 0)
+                        // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
+                        Button { withAnimation(.spring(duration: 0.35, bounce: 0.15)) { pickingDate.toggle() } } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "calendar").font(.system(size: 17, weight: .semibold)).foregroundStyle(tint)
+                                    .frame(width: 36, height: 36).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(dayWord).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(pickingDate ? 180 : 0))
+                            }
+                            .padding(12)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
+                        if pickingDate {
+                            DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
+                                .datePickerStyle(.graphical).tint(tint)
+                                .padding(8)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
                         }
                         FlowLayout(spacing: 8) {
                             ForEach(place.experience.moments, id: \.self) { m in
@@ -61,10 +99,25 @@ struct LogVisitView: View {
                         }
                     }
                     .staggerIn(3)
-                    ReceiptButton(tint: tint) { r in
-                        withAnimation(.snappy) {
-                            if !r.items.isEmpty && answers[0].isEmpty { answers[0] = r.items.prefix(3).joined(separator: ", ") }
-                            if let t = r.total, answers.count > 1 { answers[1] = t }
+                    field("The bill") {
+                        // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
+                        HStack(spacing: 10) {
+                            billOption("Just mine", "person.fill", on: !costIsTable) { costIsTable = false }
+                            billOption("Whole table", "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
+                        }
+                        if costIsTable {
+                            Stepper(value: $tableSize, in: max(2, with.count + 1)...20) {
+                                Text("Split between \(people) people").font(Typo.body)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
+                            withAnimation(.snappy) {
+                                if !r.items.isEmpty { answers[0] = r.items.prefix(4).joined(separator: ", ") }
+                                if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
+                                receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
+                            }
                         }
                     }
                     ForEach(Array(place.experience.questions.enumerated()), id: \.offset) { i, q in
@@ -73,9 +126,13 @@ struct LogVisitView: View {
                                 .font(Typo.body)
                                 .padding(14)
                                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            // Typed a whole-table total by hand: show the split it'll save.
+                            if q.key == "cost", costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
+                                Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
+                                    .font(Typo.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
-                    field("Who came along?") { withRow }
                     field("Pics or it didn't happen") { photoRow }
                     field("Notes to future you") {
                         TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
@@ -139,6 +196,10 @@ struct LogVisitView: View {
     private func prefill() {
         guard !loaded else { return }
         loaded = true
+        if editing == nil, let date {
+            visitDate = date
+            moment = place.experience.moment(at: date)
+        }
         if let v = editing {
             visitDate = v.visitDate
             rating = v.rating
@@ -172,6 +233,13 @@ struct LogVisitView: View {
         }
         for (i, q) in place.experience.questions.enumerated() where !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
             a[q.key] = answers[i].trimmingCharacters(in: .whitespaces)
+            // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
+            if q.key == "cost", let t = receiptTable {
+                a["costTable"] = t          // the receipt sheet already worked out your share
+            } else if q.key == "cost", costIsTable, let m = Money.parse(answers[i]) {
+                a["costTable"] = answers[i].trimmingCharacters(in: .whitespaces)
+                a["cost"] = Money.format(m.symbol, m.value / Double(people))
+            }
         }
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: place, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
@@ -203,72 +271,141 @@ struct LogVisitView: View {
         }
     }
 
+    /// Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove; they stay put with a
+    /// tick), then people from Contacts, then the + to add more. Avatars are ready for profile photos and Memoji.
     private var withRow: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(with, id: \.self) { name in
-                Button { withAnimation(.snappy) { with.removeAll { $0 == name } } } label: {
-                    HStack(spacing: 6) {
-                        Text(name)
-                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(store.friends) { f in
+                        let on = with.contains(f.name)
+                        Button { withAnimation(.snappy) { if on { with.removeAll { $0 == f.name } } else { with.append(f.name) } } } label: {
+                            face(Avatar(friend: f, size: 52), name: f.name, on: on)
+                        }
+                        .buttonStyle(.pressable)
                     }
-                    .font(.system(size: 15, weight: .medium))
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(Theme.fill, in: Capsule())
+                    ForEach(with.filter { n in !store.friends.contains { $0.name == n } }, id: \.self) { name in
+                        Button { withAnimation(.snappy) { with.removeAll { $0 == name } } } label: {
+                            face(Avatar(friend: Friend(id: "contact-" + name, name: name), size: 52), name: name, on: true)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                    Button { picking = true } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+                                .frame(width: 52, height: 52)
+                                .background(tint.opacity(0.12), in: Circle())
+                            Text("Contacts").font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(width: 62)
+                    }
+                    .buttonStyle(.pressable)
                 }
-                .buttonStyle(.pressable)
-                .transition(.scale.combined(with: .opacity))
+                .padding(.vertical, 4)
             }
-            Button { picking = true } label: {
-                Label("Add from Contacts", systemImage: "person.crop.circle.badge.plus")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.primary)
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(Theme.primary.opacity(0.12), in: Capsule())
+            let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
+            if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
+                ShareLink(item: "I just logged \(place.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
+                    Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
+                          systemImage: "paperplane.fill")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                }
             }
-            .buttonStyle(.pressable)
         }
     }
 
+    private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
+        VStack(spacing: 6) {
+            avatar
+                .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
+                .overlay(alignment: .bottomTrailing) {
+                    if on {
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 20, height: 20).background(tint, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
+                            .offset(x: 3, y: 3)
+                            .transition(.scale)
+                    }
+                }
+                .opacity(on ? 1 : 0.55)
+            Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
+                .foregroundStyle(on ? Theme.ink : .secondary).lineLimit(1)
+        }
+        .frame(width: 62)
+    }
+
+    private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { tap(); receiptTable = nil } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+                Text(title).font(Typo.headline)
+            }
+            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(on ? tint : Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: on)
+    }
+
     private var photoRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            if photos.isEmpty && keptPhotos.isEmpty {
+                // Nothing yet: one big, full-width place to drop them.
                 PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
-                    VStack(spacing: 6) {
-                        Image(systemName: "photo.badge.plus").font(.system(size: 22))
-                        Text("Add").font(Typo.caption)
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium))
+                        Text("Add photos").font(Typo.headline)
+                        Text("The food, the table, the view").font(Typo.caption).foregroundStyle(.secondary)
                     }
-                    .foregroundStyle(Theme.primary)
-                    .frame(width: 88, height: 88)
-                    .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .foregroundStyle(tint)
+                    .frame(maxWidth: .infinity, minHeight: 150)
+                    .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
                 }
-                ForEach(keptPhotos, id: \.self) { f in
-                    if let img = Photos.load(f) {
-                        Image(uiImage: img).resizable().scaledToFill()
-                            .frame(width: 88, height: 88)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(alignment: .topTrailing) {
-                                Button { withAnimation(.snappy) { keptPhotos.removeAll { $0 == f } } } label: {
-                                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                                        .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
-                                }
-                                .padding(5)
-                                .accessibilityLabel("Remove photo")
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(keptPhotos, id: \.self) { f in
+                            if let img = Photos.load(f) {
+                                Image(uiImage: img).resizable().scaledToFill()
+                                    .frame(width: 130, height: 150)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { keptPhotos.removeAll { $0 == f } } } label: {
+                                            Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                                .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                                        }
+                                        .padding(6)
+                                        .accessibilityLabel("Remove photo")
+                                    }
+                                    .transition(.scale.combined(with: .opacity))
                             }
-                            .transition(.scale.combined(with: .opacity))
+                        }
+                        ForEach(photos.indices, id: \.self) { i in
+                            Image(uiImage: photos[i]).resizable().scaledToFill()
+                                .frame(width: 130, height: 150)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                        PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
+                            VStack(spacing: 6) {
+                                Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                                Text("More").font(Typo.caption)
+                            }
+                            .foregroundStyle(tint)
+                            .frame(width: 100, height: 150)
+                            .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
                     }
-                }
-                ForEach(photos.indices, id: \.self) { i in
-                    Image(uiImage: photos[i]).resizable().scaledToFill()
-                        .frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .transition(.scale.combined(with: .opacity))
-                }
-                if photos.isEmpty && keptPhotos.isEmpty {
-                    Label("Your pics stay private. Always.", systemImage: "lock.fill")
-                        .font(Typo.caption).foregroundStyle(.secondary)
-                        .padding(.leading, 4)
                 }
             }
+            Label {
+                Text("Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you choose to share one. We don't sell them or use them for ads, and you can delete them at any time.")
+            } icon: { Image(systemName: "lock.fill") }
+                .font(Typo.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -314,7 +451,7 @@ struct MomentView: View {
                 .opacity(stage >= 1 ? 1 : 0)
 
                 ZStack {
-                    ConfettiBurst(fire: stage >= 1)
+                    Celebration(on: stage >= 1)
                     hero
                         .scaleEffect(stage >= 1 ? 1 : 0.6)
                         .opacity(stage >= 1 ? 1 : 0)
@@ -440,22 +577,14 @@ struct MomentView: View {
                     }
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.white, in: Capsule())
-                    .foregroundStyle(Theme.ink)
+                    // Always dark text on the white pill: Theme.ink turns white in dark mode.
+                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
                     Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
                     Text([place.realCuisine, place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 15)).opacity(0.85).lineLimit(1)
                 }
                 .padding(18)
-            }
-            .overlay(alignment: .topTrailing) {
-                if result.newArea && !place.area.isEmpty {
-                    StampView(area: place.area, cityName: store.city(for: place).name,
-                              date: visit.visitDate.formatted(.dateTime.month(.abbreviated).year()), experience: place.experience, size: 84)
-                        .padding(14)
-                        .scaleEffect(stage >= 2 ? 1 : 2.2)
-                        .opacity(stage >= 2 ? 1 : 0)
-                }
             }
     }
 
@@ -518,7 +647,7 @@ struct MomentView: View {
         withAnimation(.spring(duration: 0.6, bounce: 0.25)) { count = result.spotNumber }
         try? await Task.sleep(for: .milliseconds(200))
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 3 }
-        if Launch.has("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true }
+        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true }
     }
 }
 
@@ -557,42 +686,6 @@ struct VisitHeroCard: View {
     }
 }
 
-/// Dots and pills that burst out from the middle and drift down. Round shapes only, nothing tilted.
-struct ConfettiBurst: View {
-    var fire: Bool
-    private struct Bit { let angle: Double; let dist: Double; let size: Double; let pill: Bool; let shade: Int }
-    /// Fixed scatter (not random per render), so the burst doesn't jump when the screen updates.
-    private static func r(_ i: Int, _ k: Double) -> Double { let x = sin(Double(i) * 12.9898 + k) * 43758.5453; return x - floor(x) }
-    private let bits: [Bit] = (0..<34).map { i in
-        Bit(angle: Double(i) / 34 * 2 * .pi + (ConfettiBurst.r(i, 1) - 0.5) * 0.24,
-            dist: 120 + ConfettiBurst.r(i, 2) * 90, size: 7 + ConfettiBurst.r(i, 3) * 7, pill: i % 3 == 0, shade: i % 3)
-    }
-    @State private var fall = false
-    var body: some View {
-        ZStack {
-            ForEach(bits.indices, id: \.self) { i in
-                let b = bits[i]
-                let color: Color = b.shade == 0 ? .white : b.shade == 1 ? Theme.peach : Color(uiColor: UIColor(hex: 0xFFE7A8))
-                Group {
-                    if b.pill { Capsule().fill(color).frame(width: b.size, height: b.size * 2.2) }
-                    else { Circle().fill(color).frame(width: b.size, height: b.size) }
-                }
-                .offset(x: fire ? cos(b.angle) * b.dist : 0, y: fire ? sin(b.angle) * b.dist + (fall ? 90 : 0) : 0)
-                .opacity(fire ? (fall ? 0 : 1) : 0)
-                .scaleEffect(fire ? 1 : 0.2)
-            }
-        }
-        .allowsHitTesting(false)
-        .onChange(of: fire) { _, f in
-            guard f else { return }
-            Task {
-                try? await Task.sleep(for: .milliseconds(700))
-                withAnimation(.easeIn(duration: 1.2)) { fall = true }
-            }
-        }
-    }
-}
-
 struct MomentLine: View {
     let icon: String
     let text: String
@@ -624,6 +717,34 @@ struct ContactPicker: UIViewControllerRepresentable {
         init(onPick: @escaping ([String]) -> Void) { self.onPick = onPick }
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {
             onPick(contacts.map { $0.givenName.isEmpty ? $0.familyName : $0.givenName })
+        }
+    }
+}
+
+
+/// The moment you log: a few seconds of fireworks behind the card, in white light that picks up the
+/// screen's colour, then gone. Real particle physics (Vortex), not drawn shapes.
+struct Celebration: View {
+    var on: Bool
+    @State private var visible = false
+    var body: some View {
+        ZStack {
+            if visible {
+                VortexView(.fireworks) {
+                    Circle().fill(.white).blendMode(.plusLighter).frame(width: 32).tag("circle")
+                }
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(height: 420)
+        .onChange(of: on, initial: true) { _, now in
+            guard now else { return }
+            withAnimation(.easeIn(duration: 0.3)) { visible = true }
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                withAnimation(.easeOut(duration: 1.2)) { visible = false }
+            }
         }
     }
 }

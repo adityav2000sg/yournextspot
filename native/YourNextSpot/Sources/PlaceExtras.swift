@@ -310,8 +310,23 @@ final class PlaceImages {
         return d
     }
 
+    /// Maps are drawn to match the app: dark unless you picked Light (or System while your phone is in light mode).
+    static var darkUI: Bool {
+        switch UserDefaults.standard.object(forKey: "appearance") as? Int ?? 2 {
+        case 1: return false
+        case 2: return true
+        default: return UIScreen.main.traitCollection.userInterfaceStyle == .dark
+        }
+    }
+
+    /// The Google cover file for a place, shared by every size.
+    private static func gKey(_ p: Place) -> String {
+        SHA256.hash(data: Data("g|\(p.id)".utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
     private func key(_ p: Place, _ size: CGSize) -> String {
-        let raw = "v4|\(p.id)|\(Int(size.width))x\(Int(size.height))"
+        let ver = UserDefaults.standard.integer(forKey: "img-ver-" + p.id)   // bumped when the cover changes
+        let raw = "v4|\(p.id)|\(Int(size.width))x\(Int(size.height))" + (ver > 0 ? "|\(ver)" : "") + (Self.darkUI ? "|d" : "")
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -369,7 +384,11 @@ final class PlaceImages {
                       "quandoo.", "thefork.", "chope.", "google.", "bit.ly", "square.site", "toasttab."]
         // Free first: the venue's own website photo, when it's a real, big photo (not a logo).
         let hero = size.width >= 600
-        if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
+        // An editor's hand-picked cover beats the website photo (a free check against our own server).
+        var picked = false
+        if hero { picked = UserDefaults.standard.bool(forKey: "img-gfirst-" + p.id) }
+        if hero, !picked { picked = await Self.editorPicked(p) }
+        if !picked, size.width >= 400, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
            !hero || w.size.width * w.scale >= 900 { img = Self.fill(w, size); src = .website }
         // Big hero spots then get a real Google photo (paid per photo, capped per day on our server). One download
         // per place per phone, shared by every size, so the place page, Right now, poster and celebration cost 1, not 4.
@@ -405,6 +424,28 @@ final class PlaceImages {
         return img
     }
 
+    struct CoverCandidate: Decodable, Identifiable { let rank: Int; let url: URL; let attribution: String?; var id: Int { rank } }
+    struct CoverCandidates: Decodable { let candidates: [CoverCandidate]; let current: Int }
+
+    /// Editors only: Google's best few photos for a place, to choose a cover from.
+    func coverCandidates(_ p: Place) async throws -> CoverCandidates {
+        try await API.call("GET", "/place-photo/candidates", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)"])
+    }
+
+    /// Editors only: make this the cover for everyone, and show it here straight away.
+    func setCover(_ p: Place, to c: CoverCandidate, image: UIImage) async throws {
+        struct Pick: Encodable { let key: String; let rank: Int; let reason = "pick" }
+        struct Saved: Decodable { let rank: Int }
+        let _: Saved = try await API.call("POST", "/place-photo/cover", body: Pick(key: p.id, rank: c.rank))
+        let k = Self.gKey(p)
+        if let data = image.jpegData(compressionQuality: 0.9) { try? data.write(to: Self.dir.appendingPathComponent("g-" + k + ".jpg")) }
+        UserDefaults.standard.set(c.attribution.map { "Google · \($0)" } ?? "Google", forKey: "img-gcredit-" + k)
+        UserDefaults.standard.removeObject(forKey: "img-gnone-" + k)
+        // Every size is cut again from the new cover; the website photo no longer gets first go for this place.
+        UserDefaults.standard.set(true, forKey: "img-gfirst-" + p.id)
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: "img-ver-" + p.id) + 1, forKey: "img-ver-" + p.id)
+    }
+
     /// Who took a Google photo, which Google asks us to show with it.
     func credit(_ p: Place, size: CGSize) -> String? { UserDefaults.standard.string(forKey: "img-attr-" + key(p, size)) }
 
@@ -413,24 +454,31 @@ final class PlaceImages {
     /// or a screenshot, we ask once for the runner-up. A place with no Google photo isn't asked again for a week.
     private func googleCover(_ p: Place) async -> (image: UIImage, credit: String)? {
         guard !AppConfig.demo || Launch.has("-google"), API.token != nil || Launch.has("-google") else { return nil }
-        let k = key(p, CGSize(width: 0, height: 0))
+        let k = Self.gKey(p)
         let file = Self.dir.appendingPathComponent("g-" + k + ".jpg")
         let creditKey = "img-gcredit-" + k, noneKey = "img-gnone-" + k
         if let img = UIImage(contentsOfFile: file.path) { return (img, UserDefaults.standard.string(forKey: creditKey) ?? "Google") }
         if let t = UserDefaults.standard.object(forKey: noneKey) as? Date, t.timeIntervalSinceNow > -7 * 86_400 { return nil }
-        struct R: Decodable { let url: URL; let attribution: String? }
-        for rank in 0...1 {
+        struct R: Decodable { let url: URL; let attribution: String?; let rank: Int? }
+        struct Skip: Encodable { let key: String; let rank: Int; let reason = "skip" }
+        struct Saved: Decodable { let rank: Int }
+        // The server hands out the cover it remembers for this place. If this phone finds it's a logo or a menu,
+        // we tell the server (so nobody else pays for it again) and try the next one, once.
+        for attempt in 0...1 {
             let r: R
             do {
-                r = try await API.call("GET", "/place-photo", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)", "w": "1600", "rank": "\(rank)"])
+                r = try await API.call("GET", "/place-photo", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)", "w": "1600"])
             } catch {
-                // 404: Google has nothing usable here. Anything else (cap reached, offline) is worth trying again later.
+                // "No photo": Google has nothing usable here. Anything else (cap reached, offline) is worth trying again later.
                 if case APIError.server(let m) = error, m.hasPrefix("No photo") { UserDefaults.standard.set(Date(), forKey: noneKey) }
                 return nil
             }
             guard let (data, resp) = try? await URLSession.shared.data(from: r.url), (resp as? HTTPURLResponse)?.statusCode == 200,
                   let img = UIImage(data: data) else { return nil }
-            guard await Self.goodCover(img) else { continue }
+            if attempt == 0, !(await Self.goodCover(img)) {
+                let _: Saved? = try? await API.call("POST", "/place-photo/cover", body: Skip(key: p.id, rank: r.rank ?? 0))
+                continue
+            }
             let credit = r.attribution.map { "Google · \($0)" } ?? "Google"
             try? data.write(to: file)
             UserDefaults.standard.set(credit, forKey: creditKey)
@@ -438,6 +486,13 @@ final class PlaceImages {
         }
         UserDefaults.standard.set(Date(), forKey: noneKey)
         return nil
+    }
+
+    private static func editorPicked(_ p: Place) async -> Bool {
+        guard API.token != nil, !AppConfig.demo else { return false }
+        struct R: Decodable { let locked: Bool }
+        let r: R? = try? await API.call("GET", "/place-photo/status", query: ["key": p.id])
+        return r?.locked ?? false
     }
 
     /// A photo worth putting on a banner: not a logo or flat graphic, and not what Apple's on-device aesthetics model
@@ -601,10 +656,10 @@ final class PlaceImages {
         opts.size = size
         opts.preferredConfiguration = MKStandardMapConfiguration(emphasisStyle: .muted)
         opts.pointOfInterestFilter = .excludingAll
-        opts.traitCollection = UITraitCollection(userInterfaceStyle: .light)
+        opts.traitCollection = UITraitCollection(userInterfaceStyle: Self.darkUI ? .dark : .light)
         guard let shot = try? await MKMapSnapshotter(options: opts).start() else { return nil }
         let pt = shot.point(for: p.coordinate)
-        let color = UIColor(hex: p.experience == .coffee ? 0xB8742A : p.experience == .bar ? 0x5B3A8E : 0xE5432D)
+        let color = UIColor(hex: p.experience == .coffee ? 0x7A4A2E : p.experience == .bar ? 0x2F7D32 : 0xC21E2B)
         return UIGraphicsImageRenderer(size: size).image { _ in
             shot.image.draw(at: .zero)
             let r: CGFloat = 13
@@ -637,6 +692,8 @@ struct PlaceThumb: View {
     /// For big hero spots: a street view of parked cars or a map never leads. Show designed art instead.
     var hero = false
     @State private var image: UIImage?
+    /// After a moment, stop shimmering (it reads as "still loading") and show the calm category tile instead.
+    @State private var settled = false
 
     var body: some View {
         ZStack {
@@ -644,12 +701,20 @@ struct PlaceThumb: View {
                 HeroArt(experience: place.experience)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
+            } else if settled {
+                place.experience.color.opacity(0.14)
+                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.7)).padding(size.width > 120 ? 40 : 16))
+                    .transition(.opacity)
             } else {
                 Shimmer(tint: place.experience.color)
                     .overlay(place.experience.glyph(color: place.experience.color.opacity(0.5)).padding(size.width > 120 ? 40 : 16))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .task(id: place.id) {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation(.easeOut(duration: 0.3)) { settled = true }
+        }
         .task(id: place.id) {
             if let c = PlaceImages.shared.cached(place, size: size) { image = c; return }
             let img = await PlaceImages.shared.image(for: place, item: item, size: size)

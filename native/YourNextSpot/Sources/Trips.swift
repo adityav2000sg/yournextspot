@@ -24,6 +24,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.
+            guard Notify.enabled(.howWasIt) else { return }
             TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
                                attachment: NotificationArt.howWasItArt(place))
         }
@@ -39,6 +40,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     /// Logged it: no need to ask, and the trip is over.
     func logged(_ place: Place) {
         TripNudge.cancel(placeID: place.id)
+        NotificationArt.cancelDwell(place.id)
         for a in Activity<TripAttributes>.activities where a.attributes.placeID == place.id {
             Task { await a.end(nil, dismissalPolicy: .after(.now + 5)) }
         }
@@ -53,13 +55,22 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         let info = response.notification.request.content.userInfo
         let kind = info["kind"] as? String
         let action = response.actionIdentifier
-        if kind == "trip" {
+        if kind == "trip" || kind == "arrival" {
+            let city = info["city"] as? String
             Task { @MainActor in
-                Social.shared.showTrip = true
                 await Social.shared.checkCity(CLLocationManager().location, notify: false)
+                let store = Store.shared
+                if Social.shared.trip != nil {
+                    Social.shared.showTrip = true
+                } else if let city, store.cities.contains(where: { $0.id == city }) {
+                    store.cityID = city
+                } else {
+                    AppRouter.shared.openSearch = true
+                }
             }
             return
         }
+        if kind == "recap" || kind == "friends" { return }
         guard let b64 = info["place"] as? String, let data = Data(base64Encoded: b64),
               let place = try? JSONDecoder().decode(Place.self, from: data) else { return }
         if kind == "walk" {
@@ -98,6 +109,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Trips.shared.setUp()
             NotificationArt.registerCategories()
             WalkPast.shared.wake()
+            FriendWatch.register()
         }
         return true
     }

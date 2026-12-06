@@ -99,7 +99,7 @@ final class CalendarWatch: ObservableObject {
     }
 
     private func notify(_ b: [Booking]) async {
-        guard let first = b.first else { return }
+        guard let first = b.first, Notify.enabled(.howWasIt) else { return }
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         let c = UNMutableNotificationContent()
         c.title = b.count == 1 ? "You went to \(first.place.name)" : "\(b.count) spots from your calendar"

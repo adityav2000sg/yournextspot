@@ -1,0 +1,244 @@
+import SwiftUI
+import BackgroundTasks
+import UserNotifications
+
+// MARK: - House rules for every notification Chili sends
+
+/// Every kind of notification, each with its own switch in Profile > Notifications.
+enum NotifyKind: String, CaseIterable, Identifiable {
+    case arrival, walkPast, favourites, howWasIt, friends, recap, comeback
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .arrival: "Landing somewhere new"
+        case .walkPast: "Walking past your hit list"
+        case .favourites: "Old favourites when you're away"
+        case .howWasIt: "How was it?"
+        case .friends: "Friends"
+        case .recap: "Your month, rated"
+        case .comeback: "Gone-quiet reminders"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .arrival: "Your spots and your friends' picks when you land in another city."
+        case .walkPast: "A heads-up when you're steps from a spot you saved."
+        case .favourites: "Places you loved, when you're back in their city after a while."
+        case .howWasIt: "A nudge to rate a spot after you've been."
+        case .friends: "New friends, requests, and when you both want the same place."
+        case .recap: "On the 1st: last month in numbers."
+        case .comeback: "If you haven't logged anything for a few days."
+        }
+    }
+}
+
+enum Notify {
+    private static let d = UserDefaults.standard
+
+    static func enabled(_ k: NotifyKind) -> Bool { d.object(forKey: "notify-" + k.rawValue) as? Bool ?? true }
+    static func set(_ k: NotifyKind, _ on: Bool) { d.set(on, forKey: "notify-" + k.rawValue) }
+
+    /// Quiet from 10pm to 8am.
+    static func quiet(_ date: Date = .now) -> Bool {
+        let h = Calendar.current.component(.hour, from: date)
+        return h >= 22 || h < 8
+    }
+
+    /// One a day at most, never at night, and only kinds you've left on. "How was it?" is exempt from the daily
+    /// limit and the quiet hours (it follows something you just did).
+    static func mayPost(_ k: NotifyKind, at date: Date = .now) -> Bool {
+        guard enabled(k) else { return false }
+        if k == .howWasIt { return true }
+        if quiet(date) { return false }
+        if let last = d.object(forKey: "notify-last") as? Date, Calendar.current.isDate(last, inSameDayAs: date) { return false }
+        return true
+    }
+
+    static func didPost(_ k: NotifyKind, at date: Date = .now) {
+        if k != .howWasIt { d.set(date, forKey: "notify-last") }
+    }
+
+    /// The next 8am, for things that happen in the middle of the night (landing at 5am, say).
+    static func nextMorning(after date: Date = .now) -> Date {
+        let cal = Calendar.current
+        let today8 = cal.date(bySettingHour: 8, minute: 5, second: 0, of: date) ?? date
+        return today8 > date ? today8 : cal.date(byAdding: .day, value: 1, to: today8) ?? date
+    }
+
+    static var allowed: Bool {
+        get async {
+            let s = await UNUserNotificationCenter.current().notificationSettings()
+            return s.authorizationStatus == .authorized || s.authorizationStatus == .provisional
+        }
+    }
+}
+
+// MARK: - Milestones (shown on the moment after you log, not as a notification: you're already in the app)
+
+enum Milestone {
+    static func line(_ spots: Int) -> String? {
+        switch spots {
+        case 10: "Double digits. You're getting good at this."
+        case 25: "25 spots. Friends should be asking you by now."
+        case 50: "50 spots. You're officially the friend people ask."
+        case 100: "100 spots. Certified local legend."
+        case 250: "250 spots. Should we be paying you?"
+        default: nil
+        }
+    }
+}
+
+// MARK: - Your month, rated (local, scheduled for the 1st at 10am)
+
+enum MonthRecap {
+    private static let id = "chili-recap"
+
+    /// Rescheduled every time you leave the app, so it always carries this month's final numbers.
+    static func schedule(visits: [Visit]) {
+        guard !AppConfig.demo else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard Notify.enabled(.recap) else { return }
+        let cal = Calendar.current
+        guard let month = cal.dateInterval(of: .month, for: .now) else { return }
+        let this = visits.filter { month.contains($0.visitDate) }
+        guard !this.isEmpty else { return }
+        let before = visits.filter { $0.visitDate < month.start }
+        let spots = Set(this.map(\.place.id)).count
+        let newPlaces = Set(this.map(\.place.id)).subtracting(before.map(\.place.id)).count
+        let oldAreas = Set(before.map { $0.place.city + "|" + $0.place.area })
+        let newAreas = Set(this.filter { !$0.place.area.isEmpty }.map { $0.place.city + "|" + $0.place.area }).subtracting(oldAreas).count
+        let obsessed = this.filter { $0.rating == .obsessed }.count
+        let never = this.filter { $0.rating == .never }.count
+
+        var parts = ["\(spots) \(spots == 1 ? "spot" : "spots")"]
+        if newAreas > 0 { parts.append("\(newAreas) new \(newAreas == 1 ? "area" : "areas")") }
+        else if newPlaces > 0 { parts.append("\(newPlaces) new") }
+        if never > 0 { parts.append(never == 1 ? "one Never again" : "\(never) Never agains") }
+        else if obsessed > 0 { parts.append(obsessed == 1 ? "one Obsessed" : "\(obsessed) Obsesseds") }
+        let name = month.start.formatted(.dateTime.month(.wide))
+
+        let c = UNMutableNotificationContent()
+        c.title = "\(name), rated."
+        c.body = parts.joined(separator: ", ") + ". See your month."
+        c.sound = .default
+        c.threadIdentifier = "recap"
+        c.userInfo = ["kind": "recap"]
+        guard let first = cal.date(byAdding: .month, value: 1, to: month.start),
+              let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: first) else { return }
+        let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
+        center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+    }
+}
+
+// MARK: - Friends, checked in the background a few times a day
+
+/// iOS wakes Chili now and then (more often the more you use it). We look for new friends, requests,
+/// shared saves and friends rating your hit list, and send at most one notification. Things you've already
+/// seen in the app never come back as a notification.
+@MainActor
+enum FriendWatch {
+    static let taskID = "com.adityavaidya.chili.refresh"
+    private static let d = UserDefaults.standard
+
+    static func register() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: nil) { task in
+            guard let task = task as? BGAppRefreshTask else { return }
+            let work = Task { @MainActor in
+                await FriendWatch.check()
+                task.setTaskCompleted(success: true)
+            }
+            task.expirationHandler = { work.cancel() }
+            Task { @MainActor in FriendWatch.schedule() }
+        }
+    }
+
+    static func schedule() {
+        let r = BGAppRefreshTaskRequest(identifier: taskID)
+        r.earliestBeginDate = Date.now.addingTimeInterval(3 * 3600)
+        try? BGTaskScheduler.shared.submit(r)
+    }
+
+    private struct Seen: Codable {
+        var friends: Set<String> = []
+        var incoming: Set<String> = []
+        var matches: Set<String> = []
+        var feed: Set<String> = []
+        var primed = false
+    }
+
+    private static var seen: Seen {
+        get { d.data(forKey: "friend-watch").flatMap { try? JSONDecoder().decode(Seen.self, from: $0) } ?? Seen() }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "friend-watch") }
+    }
+
+    /// While the app is open, everything on screen counts as seen.
+    static func markSeen(store: Store, social: Social) {
+        var s = seen
+        s.friends = Set(store.friends.map(\.id))
+        s.incoming = Set(store.incoming.map(\.id))
+        s.matches = Set(social.bothWant.map(\.id))
+        s.feed = Set(store.friendVisits.map(\.id))
+        s.primed = true
+        seen = s
+    }
+
+    static func check() async {
+        guard !AppConfig.demo, API.token != nil else { return }
+        let store = Store.shared, social = Social.shared
+        await store.pullFriends()
+        await social.refresh()
+        let s = seen
+        defer { markSeen(store: store, social: social) }
+        guard s.primed, Notify.mayPost(.friends), await Notify.allowed else { return }
+
+        let c = UNMutableNotificationContent()
+        c.sound = .default
+        c.threadIdentifier = "friends"
+        c.userInfo = ["kind": "friends"]
+        let hitList = Set(store.wantToGo.map(\.id))
+        if let r = store.incoming.first(where: { !s.incoming.contains($0.id) }) {
+            c.title = "\(first(r.name)) wants to swap spots"
+            c.body = "Accept and you'll see each other's favourites."
+        } else if let v = store.friendVisits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
+            c.title = "\(first(v.friend.name)) went to \(v.place.name)"
+            c.body = "And called it \(v.rating.word). It's on your hit list. Your move."
+            c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
+        } else if let m = social.bothWant.first(where: { !s.matches.contains($0.id) }) {
+            c.title = "You and \(m.friends.first?.first ?? "a friend") both want to try \(m.place.name)"
+            c.body = "That's not a coincidence, that's a reservation."
+            c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(m.place.place))?.base64EncodedString() ?? ""]
+        } else if let f = store.friends.first(where: { !s.friends.contains($0.id) }) {
+            c.title = "\(first(f.name))'s in"
+            c.body = "Your maps are officially an item. Go and see where they've been."
+        } else {
+            return
+        }
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friends-\(UUID().uuidString.prefix(6))", content: c, trigger: nil))
+        Notify.didPost(.friends)
+    }
+
+    private static func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+}
+
+// MARK: - Profile > Notifications
+
+struct NotificationSettings: View {
+    @State private var on: [NotifyKind: Bool] = Dictionary(uniqueKeysWithValues: NotifyKind.allCases.map { ($0, Notify.enabled($0)) })
+    var body: some View {
+        Section {
+            ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
+                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(k.title)
+                        Text(k.detail).font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .tint(Theme.primary)
+            }
+        } header: { Text("Notifications") } footer: {
+            Text("At most one a day, and never between 10pm and 8am (except How was it?).")
+        }
+    }
+}

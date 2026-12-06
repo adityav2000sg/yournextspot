@@ -66,39 +66,49 @@ final class Social: ObservableObject {
 
     // MARK: Travel mode
 
-    /// The city you log most in. Landing anywhere else counts as travelling.
-    private var homeCity: String? {
-        let counts = Dictionary(grouping: Store.shared.visits.filter { !$0.place.city.isEmpty }, by: \.place.city).mapValues(\.count)
-        return counts.max { $0.value < $1.value }?.key
+    /// Your home city: the one you've logged most in.
+    static func home(_ store: Store) -> City? {
+        guard let c = store.cities.first, !c.id.isEmpty else { return nil }
+        return c
     }
 
     private var lastCheck: Date = .distantPast
     private var lastCity: String?
 
-    /// Called when the app opens and when the phone moves a long way. Looks up the city on the phone, then asks
-    /// the server for friends' favourites there by the city's name only.
+    /// Called when the app opens and when the phone moves a long way (switching on after a flight). Looks the
+    /// city up on the phone, then asks the server for friends' favourites there by the city's name only.
+    /// More than 50 km from home and a different city counts as travelling.
     func checkCity(_ location: CLLocation?, notify: Bool) async {
-        guard !AppConfig.demo, API.token != nil, let location, let home = homeCity else { return }
+        guard !AppConfig.demo, let location else { return }
+        let store = Store.shared
+        guard let home = Self.home(store) else { return }
         if Date.now.timeIntervalSince(lastCheck) < 15 * 60, lastCity != nil, !notify { return }
         lastCheck = .now
         guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first, let city = mark.locality else { return }
         lastCity = city
-        if city.caseInsensitiveCompare(home) == .orderedSame {
+        let away = location.distance(from: CLLocation(latitude: home.lat, longitude: home.lng)) > 50_000
+        guard away, city.caseInsensitiveCompare(home.id) != .orderedSame else {
             if trip != nil { withAnimation(.snappy) { trip = nil } }
             return
         }
-        var q = ["city": city]
-        if let c = mark.isoCountryCode { q["country"] = c }
-        guard let t: Trip = try? await API.call("GET", "/friends/city", query: q), !t.places.isEmpty else {
-            withAnimation(.snappy) { trip = nil }
-            return
+        var found: Trip?
+        if API.token != nil {
+            var q = ["city": city]
+            if let c = mark.isoCountryCode { q["country"] = c }
+            if let t: Trip = try? await API.call("GET", "/friends/city", query: q), !t.places.isEmpty { found = t }
         }
-        withAnimation(.snappy) { trip = t }
-        guard notify else { return }
+        withAnimation(.snappy) { trip = found }
+
+        guard notify, await Notify.allowed else { return }
         let key = "trip-notified-" + city.lowercased()
         if let last = UserDefaults.standard.object(forKey: key) as? Date, Date.now.timeIntervalSince(last) < 10 * 86400 { return }
+        // Landed at 5am? Say hello at 8.
+        let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
+        guard Notify.mayPost(.arrival, at: when ?? .now) else { return }
         UserDefaults.standard.set(Date.now, forKey: key)
-        await NotificationArt.postTrip(t)
+        let mine = store.visits.filter { $0.place.city.caseInsensitiveCompare(city) == .orderedSame }
+        await NotificationArt.postArrival(city: city, trip: found, mine: mine, here: location, at: when)
+        Notify.didPost(.arrival, at: when ?? .now)
     }
 
     /// Keeps the whole trip as one of your lists: "London, from friends".
@@ -133,14 +143,21 @@ struct SocialHooks: ViewModifier {
                 try? await Task.sleep(for: .seconds(2))   // after the first sync
                 WalkPast.shared.sync(store)
                 await social.refresh()
+                FriendWatch.markSeen(store: store, social: social)
                 await social.checkCity(CLLocationManager().location, notify: false)
             }
             .onChange(of: store.wantToGo) { _, _ in WalkPast.shared.sync(store) }
             .onChange(of: store.visits.count) { _, _ in WalkPast.shared.sync(store) }
             .onChange(of: phase) { _, p in
+                if p == .background {
+                    FriendWatch.markSeen(store: store, social: social)
+                    FriendWatch.schedule()
+                    MonthRecap.schedule(visits: store.visits)
+                }
                 guard p == .active else { return }
                 Task {
                     await social.refresh()
+                    FriendWatch.markSeen(store: store, social: social)
                     await social.checkCity(CLLocationManager().location, notify: false)
                 }
             }

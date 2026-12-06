@@ -79,9 +79,19 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         return list
     }
 
-    /// Keeps what we watch in step with your hit list and lists (minus anywhere you've already been).
+    /// Keeps what we watch in step with your hit list and lists (minus anywhere you've already been), plus your
+    /// old favourites in other cities, which only matter when you're back there.
     func sync(_ store: Store) {
-        let places = store.places.filter { store.isSaved($0) && !store.visited($0) && ($0.lat != 0 || $0.lng != 0) }
+        let saved = store.places.filter { store.isSaved($0) && !store.visited($0) }
+        var favourites: [Place] = []
+        if let home = Social.home(store) {
+            let centre = CLLocation(latitude: home.lat, longitude: home.lng)
+            var seen = Set<String>()
+            for v in store.visits where seen.insert(v.place.id).inserted && v.rating.rawValue >= Rating.goBack.rawValue {
+                if CLLocation(latitude: v.place.lat, longitude: v.place.lng).distance(from: centre) > 50_000 { favourites.append(v.place) }
+            }
+        }
+        let places = (saved + favourites).filter { $0.lat != 0 || $0.lng != 0 }
         cache = places
         if let data = try? JSONEncoder().encode(places) { try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
         refreshRegions(around: manager.location)
@@ -100,11 +110,12 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         for r in manager.monitoredRegions where r.identifier.hasPrefix(Self.prefix) && !want.contains(r.identifier) {
             manager.stopMonitoring(for: r)
         }
-        let have = Set(manager.monitoredRegions.map(\.identifier))
+        // Regions from older builds didn't watch for leaving: set those up again.
+        let have = Set(manager.monitoredRegions.filter { $0.notifyOnExit }.map(\.identifier))
         for p in chosen where !have.contains(Self.prefix + p.id) {
             let r = CLCircularRegion(center: p.coordinate, radius: Self.radius, identifier: Self.prefix + p.id)
             r.notifyOnEntry = true
-            r.notifyOnExit = false
+            r.notifyOnExit = true
             manager.startMonitoring(for: r)
         }
     }
@@ -123,18 +134,47 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func entered(_ id: String) async {
         guard enabled, id.hasPrefix(Self.prefix) else { return }
         let pid = String(id.dropFirst(Self.prefix.count))
-        guard let p = saved().first(where: { $0.id == pid }), !Store.shared.visited(p) else { return }
+        guard let p = saved().first(where: { $0.id == pid }) else { return }
+        let store = Store.shared
         let d = UserDefaults.standard, now = Date.now
-        if let until = d.object(forKey: "walk-snooze-" + pid) as? Date, until > now { return }
-        if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 14 * 86400 { return }
-        if let any = d.object(forKey: "walk-last") as? Date, now.timeIntervalSince(any) < 3 * 3600 { return }
-        guard Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: now)) else { return }
-        d.set(now, forKey: "walk-last-" + pid)
-        d.set(now, forKey: "walk-last")
-        let metres = manager.location.map { $0.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) }
+        let goodHour = Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: now))
         let bg = UIApplication.shared.beginBackgroundTask(withName: "walk-past")
-        await NotificationArt.postWalkPast(p, metres: metres, savedOn: nil)
-        UIApplication.shared.endBackgroundTask(bg)
+        defer { UIApplication.shared.endBackgroundTask(bg) }
+
+        // Still here in 45 minutes? Then you went in: ask how it was (once a fortnight per place).
+        if goodHour, Notify.enabled(.howWasIt) {
+            let lastDwell = d.object(forKey: "dwell-last-" + pid) as? Date
+            if lastDwell.map({ now.timeIntervalSince($0) > 14 * 86400 }) ?? true {
+                d.set(now, forKey: "dwell-last-" + pid)
+                NotificationArt.scheduleDwell(p)
+            }
+        }
+
+        if let until = d.object(forKey: "walk-snooze-" + pid) as? Date, until > now { return }
+        if let any = d.object(forKey: "walk-last") as? Date, now.timeIntervalSince(any) < 3 * 3600 { return }
+        guard goodHour else { return }
+        let metres = manager.location.map { $0.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) }
+
+        let history = store.visits(at: p)
+        if let latest = history.first {
+            // An old favourite: only away from home, only if it's been 60+ days, once a month.
+            guard Notify.mayPost(.favourites), latest.rating.rawValue >= Rating.goBack.rawValue,
+                  now.timeIntervalSince(latest.visitDate) > 60 * 86400 else { return }
+            if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
+            if let home = Social.home(store), let here = manager.location,
+               here.distance(from: CLLocation(latitude: home.lat, longitude: home.lng)) < 50_000 { return }
+            d.set(now, forKey: "walk-last-" + pid)
+            d.set(now, forKey: "walk-last")
+            await NotificationArt.postFavourite(p, rating: latest.rating, lastVisit: latest.visitDate, metres: metres)
+            Notify.didPost(.favourites)
+        } else {
+            guard Notify.mayPost(.walkPast) else { return }
+            if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 14 * 86400 { return }
+            d.set(now, forKey: "walk-last-" + pid)
+            d.set(now, forKey: "walk-last")
+            await NotificationArt.postWalkPast(p, metres: metres, savedOn: nil)
+            Notify.didPost(.walkPast)
+        }
     }
 
     // MARK: CLLocationManagerDelegate
@@ -166,6 +206,12 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task { @MainActor in await self.entered(id) }
     }
 
+    nonisolated func locationManager(_ m: CLLocationManager, didExitRegion region: CLRegion) {
+        let id = region.identifier
+        guard id.hasPrefix("walk:") else { return }
+        Task { @MainActor in NotificationArt.cancelDwell(String(id.dropFirst(5))) }
+    }
+
     nonisolated func locationManager(_ m: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {}
     nonisolated func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {}
 }
@@ -185,7 +231,7 @@ struct WalkPastSettings: View {
                 .foregroundStyle(Theme.primaryText)
             }
         } header: { Text("Nudges") } footer: {
-            Text("A heads-up when you're near a spot on your hit list, and your friends' favourites when you land in a new city. At most one every few hours. Your phone does the watching; where you are never leaves it.")
+            Text("A heads-up when you're steps from a spot on your hit list or an old favourite in another city, and a hello when you land somewhere new. Your phone does the watching; where you are never leaves it.")
         }
     }
 }

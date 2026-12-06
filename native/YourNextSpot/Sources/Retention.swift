@@ -12,6 +12,10 @@ enum Retention {
 
     static func schedule(spots: Int) {
         guard !AppConfig.demo else { return }
+        guard Notify.enabled(.comeback) else {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+            return
+        }
         let center = UNUserNotificationCenter.current()
         Task {
             let settings = await center.notificationSettings()

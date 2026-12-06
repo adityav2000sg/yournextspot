@@ -69,7 +69,11 @@ struct TonightCard: View {
     @Environment(\.colorScheme) private var scheme
 
     private var timeLine: String {
-        switch Calendar.current.component(.hour, from: .now) {
+        if let w = weather.now {
+            if w.raining { return "Raining out. Stay dry somewhere good." }
+            if w.cold { return "Cold out. Something warm, then." }
+        }
+        return switch Calendar.current.component(.hour, from: .now) {
         case 5..<11: "Good morning. Coffee first."
         case 11..<15: "Lunch plans?"
         case 15..<18: "Afternoon slump? Fix it."

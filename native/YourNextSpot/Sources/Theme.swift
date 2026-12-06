@@ -104,7 +104,7 @@ struct PrimaryButton: View {
                 .foregroundStyle(Theme.onPrimary)
                 .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -120,7 +120,7 @@ struct SecondaryButton: View {
                 .foregroundStyle(Theme.primary)
                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -135,6 +135,8 @@ struct TagChip: View {
             .foregroundStyle(selected ? color : .primary)
             .background(selected ? color.opacity(0.15) : Theme.fill, in: Capsule())
             .overlay(Capsule().strokeBorder(selected ? color.opacity(0.5) : .clear, lineWidth: 1))
+            .animation(.snappy(duration: 0.2), value: selected)
+            .sensoryFeedback(.selection, trigger: selected) { _, new in new }
     }
 }
 
@@ -236,5 +238,63 @@ extension View {
         safeAreaInset(edge: .top, spacing: 0) {
             Color.clear.frame(height: 0).background(Theme.ground)
         }
+    }
+}
+
+// MARK: - Motion
+
+/// Buttons and cards give a little under your thumb.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == PressableStyle {
+    static var pressable: PressableStyle { PressableStyle() }
+}
+
+/// Rows and cards rise into place one after another.
+struct StaggerIn: ViewModifier {
+    let index: Int
+    var step: Double = 0.05
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 14)
+            .onAppear {
+                guard !shown else { return }
+                withAnimation(.spring(duration: 0.5, bounce: 0.25).delay(Double(min(index, 10)) * step)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func staggerIn(_ index: Int, step: Double = 0.05) -> some View { modifier(StaggerIn(index: index, step: step)) }
+
+    /// Cards ease in and settle as they scroll into view.
+    func scrollReveal() -> some View {
+        scrollTransition(.interactive, axis: .vertical) { c, phase in
+            c.opacity(phase.isIdentity ? 1 : 0.55)
+                .scaleEffect(phase.isIdentity ? 1 : 0.95)
+                .offset(y: phase.value > 0 ? 18 * phase.value : 0)
+        }
+    }
+}
+
+/// A number that rolls up from zero the first time it shows.
+struct CountUp: View {
+    let value: Int
+    var font: Font
+    @State private var shown = 0
+    var body: some View {
+        Text("\(shown)").font(font)
+            .contentTransition(.numericText(value: Double(shown)))
+            .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.1)) { shown = value } }
+            .onChange(of: value) { _, v in withAnimation(.snappy) { shown = v } }
     }
 }

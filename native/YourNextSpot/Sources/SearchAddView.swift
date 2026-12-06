@@ -18,6 +18,8 @@ struct SearchAddView: View {
     @State private var surprise = false
     @State private var note: String?
     @State private var nearTitle = "Near you"
+    @State private var expanded: Set<String> = []
+    var startFilter: Experience? = nil
     private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
     private func remember(_ q: String) {
         let q = q.trimmingCharacters(in: .whitespaces)
@@ -33,28 +35,35 @@ struct SearchAddView: View {
                     filters
                     if let note {
                         Label(note, systemImage: "info.circle").font(Typo.secondary).foregroundStyle(.secondary)
+                            .transition(.opacity)
                     }
-                    if apple.loading { ProgressView().frame(maxWidth: .infinity) }
-                    if !apple.items.isEmpty && apple.query.isEmpty {
-                        ResultGroup(title: nearTitle) {
-                            ForEach(apple.items.filter { filter == nil || Place(item: $0).experience == filter }, id: \.self) { item in
-                                let p = Place(item: item)
-                                NavigationLink(value: Route.place(p)) {
-                                    ResultRow(experience: p.experience, title: item.name ?? "", subtitle: item.placemark.thoroughfare ?? p.area,
-                                              badge: store.visited(p) ? "Been" : nil)
+                    if apple.query.isEmpty {
+                        if apple.loading && apple.nearbyItems.isEmpty { SearchingPulse(city: nil) }
+                        let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
+                        if !near.isEmpty {
+                            ResultGroup(title: nearTitle) {
+                                ForEach(Array(near.enumerated()), id: \.element) { i, item in
+                                    NavigationLink(value: Route.place(Place(item: item))) {
+                                        PlaceResultRow(item: item, here: apple.here, badge: badge(Place(item: item)))
+                                    }
+                                    .buttonStyle(.pressable)
+                                    .staggerIn(i)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
+                        if apple.locationDenied {
+                            Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
+                                .font(Typo.secondary).foregroundStyle(.secondary)
+                        }
+                        emptyState
+                    } else {
+                        results
                     }
-                    if apple.locationDenied {
-                        Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
-                            .font(Typo.secondary).foregroundStyle(.secondary)
-                    }
-                    if apple.query.isEmpty { emptyState } else { results }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
+                .animation(.snappy, value: apple.loading)
+                .animation(.snappy, value: filter)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.ground)
@@ -62,9 +71,9 @@ struct SearchAddView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .appDestinations()
-            .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query) } }
+            .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
-            .onChange(of: apple.items) { _, items in
+            .onChange(of: apple.nearbyItems) { _, items in
                 guard surprise else { return }
                 surprise = false
                 let fresh = items.map(Place.init(item:)).filter { !store.visited($0) }
@@ -80,26 +89,36 @@ struct SearchAddView: View {
                 }
             }
             .onAppear {
+                if filter == nil { filter = startFilter }
                 apple.setRegion(center: store.city.center, span: store.city.span)
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
             }
         }
     }
 
+    private func badge(_ p: Place) -> String? {
+        store.visited(p) ? "Been" : (store.wantToGo.contains(p) ? "Hit list" : nil)
+    }
+
     private var field: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(.secondary)
-            TextField("Any spot, any city, that one dish…", text: $apple.query)
+            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
+                .foregroundStyle(focused ? Theme.primary : .secondary)
+                .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
+            TextField("Any spot, any city", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
-                Button { apple.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                Button { withAnimation(.snappy) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
                     .accessibilityLabel("Clear search")
+                    .transition(.scale.combined(with: .opacity))
             }
         }
         .padding(.horizontal, 16)
-        .frame(height: 52)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(focused ? Theme.primary : .clear, lineWidth: 1.5))
+        .frame(height: 54)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Theme.primary : .clear, lineWidth: 1.5))
+        .shadow(color: Theme.primary.opacity(focused ? 0.18 : 0), radius: 14, y: 4)
+        .animation(.easeOut(duration: 0.25), value: focused)
         .padding(.top, 8)
     }
 
@@ -110,57 +129,118 @@ struct SearchAddView: View {
                 ForEach(Experience.allCases) { e in
                     Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
                 }
-                Button { apple.findNearby() } label: { TagChip(text: "Near me") }
+                Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: { TagChip(text: "Near me") }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .padding(.horizontal, 16)
         }
         .padding(.horizontal, -16)
     }
 
     private var indexMatches: [Place] {
-        let q = apple.query.lowercased()
+        let q = apple.query.lowercased().trimmingCharacters(in: .whitespaces)
         return store.places.filter {
             (filter == nil || $0.experience == filter) &&
-            ($0.name.lowercased().contains(q) || $0.cuisine.lowercased().contains(q) || $0.area.lowercased().contains(q))
+            ($0.name.lowercased().contains(q) || $0.cuisine.lowercased().contains(q) || $0.area.lowercased().contains(q) || $0.city.lowercased().contains(q))
+        }
+    }
+
+    /// Apple's results, with every outlet of a chain gathered under one name.
+    private var groups: [OutletGroup] {
+        let items = apple.items.filter { filter == nil || Place(item: $0).experience == filter }
+        var order: [String] = [], byKey: [String: [MKMapItem]] = [:]
+        // "Saddle Cafe - Grove Mall", "Saddle Al Wasl" and "Saddle" are one brand: group on the name before
+        // any branch suffix, then fold "Saddle <something>" into "Saddle" when that plain name is in the results.
+        func base(_ name: String) -> String {
+            var n = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
+            return n.trimmingCharacters(in: .whitespaces)
+        }
+        let keys = items.map { base($0.name ?? "") }
+        let plain = Set(keys)
+        for (i, item) in items.enumerated() {
+            var k = keys[i]
+            if let root = plain.filter({ $0 != k && k.hasPrefix($0 + " ") && $0.count >= 3 }).min(by: { $0.count < $1.count }) { k = root }
+            if byKey[k] == nil { order.append(k) }
+            byKey[k, default: []].append(item)
+        }
+        return order.map { k in
+            var list = byKey[k]!
+            if let here = apple.here {
+                list.sort { CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude).distance(from: here)
+                    < CLLocation(latitude: $1.placemark.coordinate.latitude, longitude: $1.placemark.coordinate.longitude).distance(from: here) }
+            }
+            return OutletGroup(id: k, items: list)
         }
     }
 
     @ViewBuilder private var results: some View {
-        if !indexMatches.isEmpty {
-            ResultGroup(title: "Spots we know") {
-                ForEach(indexMatches) { p in
+        let known = indexMatches
+        if !known.isEmpty {
+            ResultGroup(title: "Your spots") {
+                ForEach(Array(known.enumerated()), id: \.element.id) { i, p in
                     NavigationLink(value: Route.place(p)) {
-                        ResultRow(experience: p.experience, title: p.name,
-                                  subtitle: "\(p.cuisine) · \(p.area)",
-                                  badge: store.visited(p) ? "Been" : (store.wantToGo.contains(p) ? "Hit list" : nil))
+                        PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
+                    .staggerIn(i)
                 }
             }
         }
-        if !apple.items.isEmpty && !apple.loading {
-            ResultGroup(title: "Results") {
-                ForEach(apple.items.filter { filter == nil || Place(item: $0).experience == filter }, id: \.self) { item in
-                    let p = Place(item: item)
-                    NavigationLink(value: Route.place(p)) {
-                        ResultRow(experience: p.experience, title: p.name, subtitle: p.subtitle, badge: store.visited(p) ? "Been" : nil)
+        let groups = self.groups
+        if apple.loading && groups.isEmpty {
+            SearchingPulse(city: store.city.id.isEmpty ? nil : store.city.name)
+        } else if !groups.isEmpty {
+            ResultGroup(title: "Everywhere") {
+                ForEach(Array(groups.enumerated()), id: \.element.id) { i, g in
+                    if g.items.count == 1 {
+                        NavigationLink(value: Route.place(Place(item: g.items[0]))) {
+                            PlaceResultRow(item: g.items[0], here: apple.here, badge: badge(Place(item: g.items[0])))
+                        }
+                        .buttonStyle(.pressable)
+                        .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
+                        .staggerIn(i)
+                    } else {
+                        OutletGroupRow(group: g, here: apple.here, open: expanded.contains(g.id)) {
+                            withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                                if expanded.contains(g.id) { expanded.remove(g.id) } else { expanded.insert(g.id) }
+                            }
+                        }
+                        .staggerIn(i)
+                        if expanded.contains(g.id) {
+                            ForEach(Array(g.items.enumerated()), id: \.element) { j, item in
+                                NavigationLink(value: Route.place(Place(item: item))) {
+                                    PlaceResultRow(item: item, here: apple.here, badge: badge(Place(item: item)), outlet: true)
+                                }
+                                .buttonStyle(.pressable)
+                                .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                                .staggerIn(j, step: 0.03)
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
                 }
             }
+        } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Nothing called that. Yet.").font(Typo.title)
+                Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(.secondary)
+            }
+            .padding(.top, 8)
+            .transition(.opacity)
         }
-        if !apple.completions.isEmpty {
-            ResultGroup(title: "Everywhere else") {
-                ForEach(apple.completions, id: \.self) { c in
+        let others = apple.completions.filter { c in !groups.contains { $0.id == c.title.lowercased() } }
+        if !others.isEmpty && !apple.loading && apple.items.count < 3 {
+            ResultGroup(title: "Did you mean") {
+                ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
                     Button {
                         Task {
                             remember(c.title)
                             if let item = await apple.resolve(c) { path.append(.place(Place(item: item))) }
                         }
                     } label: { ResultRow(experience: .restaurant, title: c.title, subtitle: c.subtitle, badge: nil, neutral: true) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
+                    .staggerIn(i)
                 }
             }
         }
@@ -169,29 +249,35 @@ struct SearchAddView: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 24) {
             if !recent.isEmpty {
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                HStack {
-                    Text("You were after").font(Typo.headline)
-                    Spacer()
-                    Button("Clear") { recentRaw = "" }.font(Typo.secondary).foregroundStyle(.secondary)
-                }
-                ForEach(recent, id: \.self) { r in
-                    Button { apple.query = r } label: {
-                        Label(r, systemImage: "clock.arrow.circlepath").font(Typo.body).foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: Theme.inside) {
+                    HStack {
+                        Text("You were after").font(Typo.headline)
+                        Spacer()
+                        Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(.secondary)
+                    }
+                    FlowLayout(spacing: 8) {
+                        ForEach(recent, id: \.self) { r in
+                            Button { apple.query = r } label: {
+                                Label(r, systemImage: "arrow.counterclockwise")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .padding(.horizontal, 14).padding(.vertical, 9)
+                                    .background(Theme.card, in: Capsule())
+                            }
+                            .buttonStyle(.pressable)
+                        }
                     }
                 }
             }
-            }
             VStack(alignment: .leading, spacing: Theme.inside) {
-                Text("Or try").font(Typo.headline)
+                Text("Other ways in").font(Typo.headline)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "Apple or Google Maps link") }
-                    PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll work out where") }
-                    Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "From calendar", sub: "We'll find your bookings") }
-                    Button { note = nil; surprise = true; nearTitle = "Near you"; apple.findNearby() } label: { WayTile(icon: "dice", title: "Surprise me", sub: "Somewhere new, nearby") }
+                    Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "From Apple or Google Maps") }.staggerIn(0)
+                    PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll work out where it was") }.staggerIn(1)
+                    Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "From calendar", sub: "Your recent bookings") }.staggerIn(2)
+                    Button { note = nil; surprise = true; nearTitle = "Near you"; apple.findNearby() } label: { WayTile(icon: "dice", title: "Surprise me", sub: "Somewhere new, nearby") }.staggerIn(3)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -230,7 +316,7 @@ struct SearchAddView: View {
         if (gps[kCGImagePropertyGPSLongitudeRef] as? String) == "W" { lng = -lng }
         nearTitle = "Where that photo was taken"
         await apple.nearby(CLLocationCoordinate2D(latitude: lat, longitude: lng))
-        if apple.items.isEmpty { note = "Nothing to eat or drink right where that was taken." }
+        if apple.nearbyItems.isEmpty { note = "Nothing to eat or drink right where that was taken." }
     }
 }
 
@@ -261,6 +347,14 @@ enum LinkParser {
 }
 
 extension Place {
+    /// Apple sometimes names a district "Sector" or "Zone 3"; that tells nobody anything, so fall back to the street.
+    static func cleanArea(_ s: String?) -> String? {
+        guard let s, !s.isEmpty else { return nil }
+        let generic = ["sector", "zone", "block", "district", "area", "ward", "unnamed"]
+        let first = s.lowercased().split(separator: " ").first.map(String.init) ?? ""
+        return generic.contains(first) ? nil : s
+    }
+
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {
         let exp: Experience
@@ -273,7 +367,7 @@ extension Place {
         let pm = item.placemark
         self.init(id: item.identifier?.rawValue ?? "\(item.name ?? "place")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))",
                   name: item.name ?? "Place",
-                  experience: exp, cuisine: exp.single, area: pm.subLocality ?? pm.thoroughfare ?? "",
+                  experience: exp, cuisine: exp.single, area: Place.cleanArea(pm.subLocality) ?? pm.thoroughfare ?? "",
                   lat: c.latitude, lng: c.longitude,
                   city: pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "", country: pm.isoCountryCode ?? "")
     }
@@ -301,28 +395,194 @@ struct ResultRow: View {
             HStack(spacing: 14) {
                 Group {
                     if neutral {
-                        Image(systemName: "mappin").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.secondary)
+                        Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.secondary)
                     } else {
-                        experience.glyph(paper: .clear).frame(width: 20, height: 20)
+                        experience.glyph().frame(width: 18, height: 18)
                     }
                 }
                 .frame(width: 38, height: 38)
-                    .background((neutral ? Color.gray : experience.color).opacity(0.14), in: Circle())
+                .background((neutral ? Color.gray : experience.color).opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
                     Text(subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if let badge {
-                    Text(badge).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primary)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Theme.primary.opacity(0.12), in: Capsule())
-                }
+                if let badge { BadgePill(text: badge) }
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             Divider().padding(.leading, 66)
         }
         .contentShape(Rectangle())
+    }
+}
+
+struct BadgePill: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primary)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Theme.primary.opacity(0.12), in: Capsule())
+    }
+}
+
+/// Every outlet of one name, e.g. five Saddles across Dubai.
+struct OutletGroup: Identifiable {
+    let id: String
+    let items: [MKMapItem]
+    var name: String {
+        let n = items.first?.name ?? ""
+        for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { return String(n[..<r.lowerBound]) } }
+        return items.count > 1 ? (items.map { $0.name ?? "" }.min { $0.count < $1.count } ?? n) : n
+    }
+    var cities: String {
+        var seen = Set<String>(), out: [String] = []
+        for i in items { if let c = i.placemark.locality ?? i.placemark.administrativeArea, seen.insert(c).inserted { out.append(c) } }
+        return out.prefix(3).joined(separator: ", ")
+    }
+}
+
+/// A search result with a real picture: Apple's street view where it exists, a map where it doesn't.
+struct PlaceResultRow: View {
+    let place: Place
+    var item: MKMapItem? = nil
+    var here: CLLocation? = nil
+    var badge: String? = nil
+    var outlet = false
+
+    init(item: MKMapItem, here: CLLocation?, badge: String?, outlet: Bool = false) {
+        self.place = Place(item: item); self.item = item; self.here = here; self.badge = badge; self.outlet = outlet
+    }
+    init(place: Place, here: CLLocation?, badge: String?) {
+        self.place = place; self.here = here; self.badge = badge
+    }
+
+    private var line: String {
+        let pm = item?.placemark
+        let street = [pm?.subThoroughfare, pm?.thoroughfare].compactMap { $0 }.joined(separator: " ")
+        let bits = outlet ? [place.area, street.isEmpty ? nil : street] : [place.area.isEmpty ? nil : place.area, place.city]
+        var seen = Set<String>()
+        return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: " · ")
+    }
+
+    private var distance: String? {
+        guard let here else { return nil }
+        let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
+        return Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12)
+                    .frame(width: 56, height: 56)
+                    .overlay(alignment: .bottomTrailing) {
+                        place.experience.glyph(color: .white).frame(width: 11, height: 11)
+                            .frame(width: 22, height: 22).background(place.experience.color, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
+                            .offset(x: 5, y: 5)
+                    }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                    Text(line.ifEmpty(place.experience.single)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.color) }
+                }
+                Spacer(minLength: 0)
+                if let badge { BadgePill(text: badge) }
+            }
+            .padding(.leading, outlet ? 28 : 14).padding(.trailing, 14).padding(.vertical, 10)
+            Divider().padding(.leading, outlet ? 98 : 84)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct OutletGroupRow: View {
+    let group: OutletGroup
+    var here: CLLocation?
+    var open: Bool
+    var onTap: () -> Void
+    var body: some View {
+        Button(action: onTap) {
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        if group.items.count > 1 {
+                            PlaceThumb(place: Place(item: group.items[1]), item: group.items[1], size: CGSize(width: 120, height: 120), corner: 12)
+                                .frame(width: 50, height: 50).offset(x: 5, y: -5).opacity(0.6)
+                        }
+                        PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
+                            .frame(width: 56, height: 56)
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
+                    }
+                    .frame(width: 62, height: 62)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                        Text("\(group.items.count) spots · \(group.cities)").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                Divider().padding(.leading, 90)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+/// The searching state: rings that breathe in and out while Apple Maps looks.
+struct SearchingPulse: View {
+    let city: String?
+    @State private var breathe = false
+    private var lines: [String] {
+        ["Checking every street…", city.map { "Asking around \($0)…" } ?? "Asking around…", "Peeking into kitchens…", "Reading the menus…"]
+    }
+    var body: some View {
+        VStack(spacing: 18) {
+            ZStack {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle()
+                        .strokeBorder(Theme.primary.opacity(0.32 - Double(i) * 0.09), lineWidth: 2)
+                        .frame(width: 64 + CGFloat(i) * 38, height: 64 + CGFloat(i) * 38)
+                        .scaleEffect(breathe ? 1.1 : 0.86)
+                        .animation(.easeInOut(duration: 1.3).repeatForever().delay(Double(i) * 0.16), value: breathe)
+                }
+                Circle().fill(Theme.primary).frame(width: 56, height: 56)
+                    .overlay(Image(systemName: "magnifyingglass").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white))
+                    .scaleEffect(breathe ? 1.05 : 0.95)
+                    .animation(.easeInOut(duration: 1.3).repeatForever(), value: breathe)
+            }
+            .frame(height: 150)
+            TimelineView(.periodic(from: .now, by: 1.5)) { t in
+                let i = Int(t.date.timeIntervalSinceReferenceDate / 1.5) % lines.count
+                Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
+                    .id(i).transition(.push(from: .bottom))
+                    .animation(.snappy, value: i)
+            }
+            .frame(height: 22)
+            .clipped()
+            VStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { i in
+                    HStack(spacing: 14) {
+                        Shimmer().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        VStack(alignment: .leading, spacing: 8) {
+                            Shimmer().frame(width: 150 - CGFloat(i) * 20, height: 12).clipShape(Capsule())
+                            Shimmer().frame(width: 100, height: 10).clipShape(Capsule())
+                        }
+                        Spacer()
+                    }
+                    .opacity(1 - Double(i) * 0.25)
+                }
+            }
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .frame(maxWidth: .infinity)
+        .onAppear { breathe = true }
+        .transition(.opacity)
     }
 }
 

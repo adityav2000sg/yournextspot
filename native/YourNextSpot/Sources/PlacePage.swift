@@ -15,6 +15,20 @@ struct PlacePage: View {
     @State private var saved = false
     @State private var deleting: Visit?
     @State private var viewing: UIImage?
+    @State private var editingVisit: Visit?
+    @State private var sharing: ShareCardContent?
+    @State private var info: PlaceInfo?
+    @State private var showWeek = false
+    @State private var showStreet = false
+    @State private var loadingInfo = true
+
+    /// The place, with a cuisine filled in from OpenStreetMap when Apple Maps only gave a category.
+    private var enriched: Place {
+        var p = place
+        if p.realCuisine == nil, let c = info?.cuisineName { p.cuisine = c }
+        return p
+    }
+    private var hours: OpeningHours? { info?.hours.flatMap(OpeningHours.init) }
 
     private var history: [Visit] { store.visits(at: place) }
 
@@ -24,8 +38,10 @@ struct PlacePage: View {
                 hero
                 header
                 actions
+                glance
                 if !history.isEmpty { historySection }
                 friendsSection
+                goodToKnow
                 infoCard
                 smallMap
             }
@@ -37,7 +53,8 @@ struct PlacePage: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: "\(place.name), \(place.subtitle). Found it on Chili.") { Image(systemName: "square.and.arrow.up") }
+                Button { sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store) } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Share")
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -60,7 +77,9 @@ struct PlacePage: View {
             Button("Apple Maps") { item?.openInMaps() }
             Button("Google Maps") { openGoogleMaps() }
         }
-        .sheet(isPresented: $logging) { LogVisitView(place: place) }
+        .sheet(isPresented: $logging) { LogVisitView(place: enriched) }
+        .sheet(item: $editingVisit) { v in LogVisitView(place: v.place, editing: v) }
+        .sheet(item: $sharing) { c in ShareComposer(content: c) }
         .sheet(isPresented: $showLists) {
             SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
         }
@@ -85,10 +104,31 @@ struct PlacePage: View {
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             Group {
-                if let scene { LookAroundPreview(initialScene: scene) }
-                else { PhotoTile(experience: place.experience, corner: 0) }
+                if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0).id(item?.identifier?.rawValue ?? place.id) }
             }
-            .frame(height: 260)
+            .frame(height: 280)
+            .overlay(alignment: .topTrailing) {
+                if scene != nil {
+                    Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
+                        Label(showStreet ? "Photo" : "Street view", systemImage: showStreet ? "photo" : "binoculars.fill")
+                            .font(Typo.caption.weight(.semibold))
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(.regularMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(12)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !showStreet, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src != .map {
+                    Text(src == .website ? "Photo from their website" : src == .wikimedia ? "Photo: Wikimedia Commons" : "Apple Look Around")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .padding(10)
+                }
+            }
             if history.contains(where: { $0.photos > 0 }) {
                 Label("\(history.reduce(0) { $0 + $1.photos }) of your photos, only on this phone", systemImage: "lock.fill")
                     .font(Typo.caption.weight(.semibold))
@@ -112,8 +152,15 @@ struct PlacePage: View {
             .background(place.experience.color.opacity(0.14), in: Capsule())
 
             Text(place.name).font(Typo.display(30))
-            Text([place.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
+            Text([enriched.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(Typo.secondary).foregroundStyle(.secondary)
+            if let st = hours?.status(in: item?.timeZone) {
+                HStack(spacing: 6) {
+                    Circle().fill(st.open ? Color.green : Theme.primary).frame(width: 8, height: 8)
+                    Text(st.text).font(Typo.secondary.weight(.medium))
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
             Text(history.isEmpty ? "Not been yet. Go on." : "Been \(history.count == 1 ? "once" : "\(history.count) times") · last on \(history[0].date)")
                 .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.primary)
         }
@@ -126,7 +173,9 @@ struct PlacePage: View {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
             ActionTile(icon: "safari.fill", title: "Website", disabled: item?.url == nil) { if let url = item?.url { UIApplication.shared.open(url) } }
-            ActionTile(icon: "clock.fill", title: "Hours", disabled: item == nil) { placeCard = item }
+            ActionTile(icon: "clock.fill", title: "Hours", disabled: item == nil && hours == nil) {
+                if hours != nil { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() } } else { placeCard = item }
+            }
         }
     }
 
@@ -140,9 +189,18 @@ struct PlacePage: View {
                             Text("\(v.date) · \(v.moment)").font(Typo.secondary).foregroundStyle(.secondary)
                             Spacer()
                             ScoreBadge(rating: v.rating)
+                            Menu {
+                                Button("Edit", systemImage: "pencil") { editingVisit = v }
+                                Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
+                            } label: {
+                                Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+                                    .frame(width: 32, height: 32).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Visit options")
                         }
-                        ForEach(v.answers.sorted(by: { $0.key < $1.key }), id: \.key) { q, a in
-                            (Text(q + ": ").foregroundStyle(.secondary) + Text(a)).font(Typo.secondary)
+                        ForEach(v.answers.sorted(by: { $0.key > $1.key }), id: \.key) { q, a in
+                            (Text(Experience.answerLabel(q) + ": ").foregroundStyle(.secondary) + Text(a)).font(Typo.secondary)
                         }
                         if !v.note.isEmpty { Text(v.note).font(Typo.body) }
                         if !v.photoFiles.isEmpty {
@@ -163,7 +221,11 @@ struct PlacePage: View {
                         }
                     }
                 }
+                .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .onTapGesture { editingVisit = v }
                 .contextMenu {
+                    Button("Edit this visit", systemImage: "pencil") { editingVisit = v }
+                    Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
                     Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }
                 }
             }
@@ -194,7 +256,7 @@ struct PlacePage: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "Details")
             VStack(spacing: 0) {
-                InfoRow(icon: "clock", label: "Opening hours", value: "See today's hours on Apple Maps", chevron: true) { placeCard = item }
+                hoursRow
                 Divider().padding(.leading, 52)
                 InfoRow(icon: "mappin.and.ellipse", label: "Address", value: address, chevron: true) { chooseMaps = true }
                 if let phone = item?.phoneNumber {
@@ -203,12 +265,124 @@ struct PlacePage: View {
                         if let url = URL(string: "tel:\(phone.filter { "+0123456789".contains($0) })") { UIApplication.shared.open(url) }
                     }
                 }
+                if let ig = info?.instagram {
+                    Divider().padding(.leading, 52)
+                    InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? "Open" : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
+                }
                 if let url = item?.url {
                     Divider().padding(.leading, 52)
                     InfoRow(icon: "safari", label: "Website", value: url.host() ?? url.absoluteString) { UIApplication.shared.open(url) }
                 }
             }
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+    }
+
+    /// The at-a-glance strip: hours, distance, your verdict (or the cuisine), how to pay. Only what we know.
+    @ViewBuilder private var glance: some View {
+        let stats = glanceStats
+        if !stats.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
+                    if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(st.label).font(Typo.caption).foregroundStyle(.secondary)
+                        Text(st.value).font(.system(size: 17, weight: .semibold)).foregroundStyle(st.color)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, i > 0 ? 12 : 0)
+                    .staggerIn(i, step: 0.06)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .transition(.opacity)
+        }
+    }
+
+    private var glanceStats: [(label: String, value: String, color: Color)] {
+        var out: [(String, String, Color)] = []
+        if let st = hours?.status(in: item?.timeZone) {
+            let short = st.text.replacingOccurrences(of: "Open · closes ", with: "Till ")
+                .replacingOccurrences(of: "Closed · opens ", with: "Opens ")
+                .replacingOccurrences(of: "Open 24 hours", with: "24 hours")
+            out.append(("Hours", short, st.open ? Color.green : Theme.primary))
+        }
+        if let here = CLLocationManager().location {
+            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
+            out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
+        }
+        if let v = history.first {
+            out.append(("Your verdict", v.rating.short, v.rating.color))
+        } else if let c = enriched.realCuisine {
+            out.append(("Kind", c, Theme.ink))
+        }
+        if out.count < 4, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
+            out.append(("Pay", pay.text, Theme.ink))
+        }
+        return out.map { (label: $0.0, value: $0.1, color: $0.2) }
+    }
+
+    /// Good to know: outdoor seats, Wi-Fi, diets, bookings, access. Mapped by people on OpenStreetMap.
+    @ViewBuilder private var goodToKnow: some View {
+        let facts = info?.facts ?? []
+        if !facts.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.inside) {
+                SectionHeader(title: "Good to know")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 14) {
+                    ForEach(Array(facts.enumerated()), id: \.element) { i, f in
+                        HStack(spacing: 10) {
+                            Image(systemName: f.icon).font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(place.experience.color)
+                                .frame(width: 32, height: 32)
+                                .background(place.experience.color.opacity(0.12), in: Circle())
+                            Text(f.text).font(Typo.secondary).lineLimit(2)
+                        }
+                        .staggerIn(i, step: 0.04)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+            .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder private var hoursRow: some View {
+        if let h = hours {
+            VStack(spacing: 0) {
+                InfoRow(icon: "clock", label: "Opening hours", value: h.status(in: item?.timeZone)?.text ?? "See the week", chevron: false) {
+                    withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() }
+                }
+                .overlay(alignment: .trailing) {
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(showWeek ? 180 : 0)).padding(.trailing, 16).allowsHitTesting(false)
+                }
+                if showWeek {
+                    let today = (Calendar.current.component(.weekday, from: .now) + 5) % 7
+                    VStack(spacing: 8) {
+                        ForEach(Array(h.rows.enumerated()), id: \.offset) { i, row in
+                            HStack {
+                                Text(row.day).frame(width: 48, alignment: .leading)
+                                Text(row.hours).foregroundStyle(row.hours == "Closed" ? .secondary : .primary)
+                                Spacer()
+                            }
+                            .font(i == today ? Typo.secondary.weight(.semibold) : Typo.secondary)
+                            .foregroundStyle(i == today ? Theme.primary : .primary)
+                        }
+                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").font(Typo.caption).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
+                    }
+                    .padding(.leading, 52).padding(.trailing, 16).padding(.bottom, 14)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+        } else if let raw = info?.hours {
+            InfoRow(icon: "clock", label: "Opening hours", value: raw.replacingOccurrences(of: "; ", with: "\n")) {}
+        } else {
+            InfoRow(icon: "clock", label: "Opening hours", value: info == nil && loadingInfo ? "Checking…" : "Not listed. Tap for Apple Maps", chevron: true) { placeCard = item }
         }
     }
 
@@ -229,12 +403,23 @@ struct PlacePage: View {
     }
 
     private func load() async {
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = place.name
-        request.region = MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500)
-        request.resultTypes = .pointOfInterest
-        item = try? await MKLocalSearch(request: request).start().mapItems.first
-        if let item { scene = try? await MKLookAroundSceneRequest(mapItem: item).scene }
+        async let details: PlaceInfo? = PlaceInfoStore.shared.info(for: place)
+        // Exact match by Apple's ID when we have one, so a chain's other outlets never get mixed up.
+        if let id = MKMapItem.Identifier(rawValue: place.id), let exact = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem {
+            item = exact
+        } else {
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = place.name
+            request.region = MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500)
+            request.resultTypes = .pointOfInterest
+            let here = CLLocation(latitude: place.lat, longitude: place.lng)
+            item = (try? await MKLocalSearch(request: request).start().mapItems)?
+                .min { CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude).distance(from: here)
+                     < CLLocation(latitude: $1.placemark.coordinate.latitude, longitude: $1.placemark.coordinate.longitude).distance(from: here) }
+        }
+        if let item, let s = try? await MKLookAroundSceneRequest(mapItem: item).scene { withAnimation { scene = s } }
+        let found = await details
+        withAnimation(.snappy) { info = found; loadingInfo = false }
     }
 
     private func openGoogleMaps() {

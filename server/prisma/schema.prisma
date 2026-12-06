@@ -370,3 +370,21 @@ model AiUsage {
 
   @@id([day, kind])
 }
+
+/// Our own description of a venue, written once by Gemini from its name, area and kind and shared by everyone:
+/// what setting it is (hawker, food court, mall unit, standalone...), price tier, vibe, cuisine, who goes, how
+/// well known it is. No Google Places content is stored here.
+model PlaceTag {
+  key        String   @id // the app's place id (Apple Maps identifier)
+  name       String
+  city       String   @default("")
+  setting    String // hawker | food_court | mall | standalone | hotel | destination | kiosk
+  priceTier  Int // 1 to 4
+  vibes      String[] @default([])
+  cuisine    String   @default("")
+  crowd      String   @default("") // locals | mixed | visitors
+  chain      Boolean  @default(false)
+  reputation Int      @default(0) // 0 unknown, 1 known locally, 2 well regarded, 3 acclaimed
+  blurb      String   @default("")
+  taggedAt   DateTime @default(now())
+}

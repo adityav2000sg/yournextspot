@@ -21,42 +21,32 @@ struct HomeView: View {
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onPhotos: { showImport = true }).padding(.horizontal, 16)
                     } else {
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        NavigationLink(value: Route.map) { MiniMap(city: store.city, visits: store.cityVisits, wants: store.cityWants) }
-                            .buttonStyle(.pressable)
-                            .staggerIn(0)
-                        if !store.visits.isEmpty { MonthLine() }
-                        WeatherPickCard()
-                        ShowdownEntryCard().staggerIn(1)
-                        if store.visits.count < 40 { PhotoImportCard { showImport = true }.staggerIn(2) }
-                    }
-                    .padding(.horizontal, 16)
+                    // 1. Your city at a glance.
+                    NavigationLink(value: Route.map) { HomeHero() }
+                        .buttonStyle(.pressable)
+                        .padding(.horizontal, 16)
+                        .staggerIn(0)
 
-                    if let next = store.cityWants.first {
+                    // 2. One pick for right now.
+                    TonightCard().padding(.horizontal, 16).staggerIn(1)
+
+                    // 3. Where you've been lately, as pictures.
+                    if !store.cityVisits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
-                            SectionHeader(title: "Coming up")
-                            NavigationLink(value: Route.place(next)) { UpNextCard(place: next) }
-                                .buttonStyle(.pressable)
-                                .staggerIn(1)
+                            SectionHeader(title: "Lately", action: store.cityVisits.count > 12 ? "\(store.cityVisits.count) visits" : nil)
+                                .padding(.horizontal, 16)
+                            LatelyCarousel()
+                        }
+                    }
+
+                    // 4. Your best here.
+                    if !store.visits.isEmpty {
+                        VStack(alignment: .leading, spacing: Theme.inside) {
+                            SectionHeader(title: "Your best")
+                            BestOfCard()
                         }
                         .padding(.horizontal, 16)
-                    }
-
-                    if !store.cityVisits.isEmpty {
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Lately", action: store.cityVisits.count > 4 ? "\(store.cityVisits.count) visits" : nil)
-                        ForEach(Array(store.cityVisits.prefix(showAll ? 200 : 4).enumerated()), id: \.element.id) { i, v in
-                            NavigationLink(value: Route.place(v.place)) { VisitCard(visit: v) }
-                                .buttonStyle(.pressable)
-                                .staggerIn(i)
-                                .scrollReveal()
-                        }
-                        if store.cityVisits.count > 4 {
-                            Button(showAll ? "Show fewer" : "Show all \(store.cityVisits.count)") { withAnimation(.snappy) { showAll.toggle() } }
-                                .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primary).frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                    }
-                    .padding(.horizontal, 16)
+                        .scrollReveal()
                     }
 
                     if !store.cityWants.isEmpty {
@@ -85,6 +75,8 @@ struct HomeView: View {
                         }
                     }
                     }
+
+                    HomeTools(onPhotos: { showImport = true }).padding(.horizontal, 16).scrollReveal()
                     }
                 }
                 .padding(.top, 8)

@@ -1,0 +1,260 @@
+import SwiftUI
+import MapKit
+
+// MARK: - Home, structured: your city at a glance, one pick for right now, then your spots as pictures.
+
+/// The map with a scoreboard across the bottom: spots here, this month, and how much of the city you've covered.
+struct HomeHero: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let city = store.city
+        let spots = Set(store.cityVisits.map(\.place.id)).count
+        let month = store.cityVisits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count
+        let index = store.indexes[city.id]?.total ?? 0
+        let share = index > 0 ? Double(spots) / Double(index) * 100 : nil
+        VStack(spacing: 0) {
+            Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
+                ForEach(store.cityVisits) { v in
+                    Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
+                        .annotationTitles(.hidden)
+                }
+                ForEach(store.cityWants) { p in
+                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
+                        .annotationTitles(.hidden)
+                }
+            }
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .allowsHitTesting(false)
+            .id(city.id)
+            .frame(height: 230)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
+            }
+
+            HStack(spacing: 0) {
+                HeroStat(value: Double(spots), label: spots == 1 ? "spot here" : "spots here")
+                Divider().frame(height: 34)
+                HeroStat(value: Double(month), label: "this month")
+                Divider().frame(height: 34)
+                if let share { HeroStat(value: share, label: "of the city", percent: true) }
+                else { HeroStat(value: Double(store.wantToGo.count), label: "to try") }
+            }
+            .padding(.vertical, 14)
+            .background(Theme.card)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.ink.opacity(0.06), lineWidth: 1))
+    }
+}
+
+private struct HeroStat: View {
+    let value: Double, label: String
+    var percent = false
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(percent ? value.formatted(.number.precision(.fractionLength(value < 10 ? 1 : 0))) + "%" : Int(value).formatted())
+                .font(Typo.display(26)).foregroundStyle(Theme.ink).contentTransition(.numericText())
+            Text(label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// One pick for right now, as a big picture: the weather if we have it, otherwise the time of day.
+struct TonightCard: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var weather = WeatherPicks.shared
+    @Environment(\.colorScheme) private var scheme
+
+    private var timeLine: String {
+        switch Calendar.current.component(.hour, from: .now) {
+        case 5..<11: "Good morning. Coffee first."
+        case 11..<15: "Lunch plans?"
+        case 15..<18: "Afternoon slump? Fix it."
+        case 18..<23: "Where's dinner tonight?"
+        default: "Still up? So are they."
+        }
+    }
+
+    private var pick: (Place, String)? {
+        if let p = weather.pick(store: store) { return p }
+        if let p = store.cityWants.first { return (p, timeLine) }
+        if let p = Experience.allCases.compactMap({ store.ranked($0).first }).first { return (p, timeLine) }
+        return nil
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let pick {
+                let place = pick.0, line = pick.1
+                NavigationLink(value: Route.place(place)) {
+                    ZStack(alignment: .bottomLeading) {
+                        PlaceThumb(place: place, size: CGSize(width: 720, height: 420), corner: 0)
+                            .frame(height: 210).frame(maxWidth: .infinity).clipped()
+                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+                            Text(place.name).font(Typo.display(28)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
+                                .font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        }
+                        .padding(18)
+                    }
+                    .overlay(alignment: .topLeading) {
+                        HStack(spacing: 6) {
+                            if let w = weather.now {
+                                Image(systemName: w.symbol).symbolRenderingMode(.multicolor)
+                                Text("\(w.temp)\(w.unit)")
+                            } else {
+                                Image(systemName: "sparkles")
+                            }
+                            Text("Right now")
+                        }
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(14)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+                if let w = weather.now, let legal = w.legal {
+                    // Apple requires its Weather mark and a link to the data sources wherever WeatherKit data shows.
+                    Link(destination: legal) {
+                        AsyncImage(url: scheme == .dark ? w.markDark : w.markLight) { $0.resizable().scaledToFit() } placeholder: { Text(" Weather").font(Typo.caption) }
+                            .frame(height: 11)
+                    }
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 6)
+                }
+            }
+        }
+        .task(id: store.city.id) { await weather.refresh(city: store.city) }
+    }
+}
+
+/// Recent visits as tall picture cards you swipe through, not a list of rows.
+struct LatelyCarousel: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(Array(store.cityVisits.prefix(12).enumerated()), id: \.element.id) { i, v in
+                    NavigationLink(value: Route.place(v.place)) { PosterCard(visit: v) }
+                        .buttonStyle(.pressable)
+                        .staggerIn(i)
+                }
+            }
+            .padding(.horizontal, 16)
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+    }
+}
+
+struct PosterCard: View {
+    let visit: Visit
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            VisitPhoto(visit: visit, corner: 0).frame(width: 168, height: 220).clipped()
+            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(visit.place.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
+                Text(visit.visitDate.formatted(.dateTime.day().month(.abbreviated))).font(Typo.caption).foregroundStyle(.white.opacity(0.85))
+            }
+            .padding(12)
+        }
+        .frame(width: 168, height: 220)
+        .overlay(alignment: .topLeading) {
+            HStack(spacing: 5) {
+                Circle().fill(visit.rating.color).frame(width: 8, height: 8)
+                Text(visit.rating.word).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+            }
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(.regularMaterial, in: Capsule())
+            .padding(10)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// Your top three, per kind of spot.
+struct BestOfCard: View {
+    @EnvironmentObject var store: Store
+    @State private var kind: Experience = .restaurant
+    var body: some View {
+        let kinds = Experience.allCases.filter { !store.ranked($0).filter { $0.city == store.city.id || store.city.id.isEmpty }.isEmpty }
+        if !kinds.isEmpty {
+            let current = kinds.contains(kind) ? kind : kinds[0]
+            let top = Array(store.ranked(current).filter { $0.city == store.city.id || store.city.id.isEmpty }.prefix(3))
+            VStack(alignment: .leading, spacing: 12) {
+                if kinds.count > 1 {
+                    HStack(spacing: 8) {
+                        ForEach(kinds) { e in
+                            Button { withAnimation(.snappy) { kind = e } } label: { TagChip(text: e.name, color: e.color, selected: e == current) }
+                                .buttonStyle(.pressable)
+                        }
+                    }
+                }
+                VStack(spacing: 0) {
+                    ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
+                        NavigationLink(value: Route.place(p)) {
+                            HStack(spacing: 14) {
+                                Text("\(i + 1)").font(Typo.display(26)).foregroundStyle(i == 0 ? current.color : Theme.ink.opacity(0.35))
+                                    .frame(width: 26)
+                                PlaceThumb(place: p, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text([p.cuisine, p.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 10)
+                        }
+                        .buttonStyle(.pressable)
+                        if i < top.count - 1 { Divider().padding(.leading, 92) }
+                    }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 4)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+        }
+    }
+}
+
+/// The extras, as two equal tiles at the bottom instead of a stack of banners at the top.
+struct HomeTools: View {
+    @EnvironmentObject var sd: Showdown
+    var onPhotos: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            ToolTile(icon: "flag.checkered", title: "Showdown", sub: "Settle where to eat", color: Theme.primary) { sd.open() }
+            ToolTile(icon: "photo.stack.fill", title: "From photos", sub: "Fill in your map", color: Theme.coffee, action: onPhotos)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct ToolTile: View {
+    let icon: String, title: String, sub: String, color: Color
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40).background(color, in: Circle())
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(minHeight: 118)
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}

@@ -33,7 +33,7 @@ export const env = {
   r2Bucket: process.env.R2_BUCKET ?? "chili-photos",
   // Google Places (New) for venue photos. Only the photo itself is billed; the daily cap keeps it predictable.
   googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
-  googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 30),
+  googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 60),
   // Public web page that opens invite links (and hosts privacy/support pages).
   publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };

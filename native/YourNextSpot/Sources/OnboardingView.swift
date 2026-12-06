@@ -308,7 +308,7 @@ private struct TicketWall: View {
                 }
             }
             .padding(.horizontal, 14)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
         }
     }

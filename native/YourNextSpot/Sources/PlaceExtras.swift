@@ -1,7 +1,6 @@
 import SwiftUI
 import MapKit
 import CryptoKit
-import LinkPresentation
 
 // MARK: - Opening hours, cuisine and contact details from OpenStreetMap
 //
@@ -82,7 +81,7 @@ final class PlaceInfoStore {
     private var inflight: [String: Task<PlaceInfo?, Never>] = [:]
 
     private static var file: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("place-info.json")
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("place-info-v3.json")
     }
 
     private init() {
@@ -94,16 +93,21 @@ final class PlaceInfoStore {
     func info(for p: Place) async -> PlaceInfo? {
         if let c = cache[p.id] {
             let age = Date.now.timeIntervalSince(c.fetched)
-            let empty = c.hours == nil && c.cuisine == nil
+            let empty = c.hours == nil && c.cuisine == nil && c.tags?.isEmpty != false
             if age < (empty ? 3 : 14) * 86_400 { return empty ? nil : c }
         }
-        if let t = inflight[p.id] { return await t.value }
-        let t = Task { await Self.fetch(p) }
+        if let t = inflight[p.id] { let v = await t.value; return v?.hours == nil && v?.cuisine == nil && v?.tags?.isEmpty != false ? nil : v }
+        let t = Task { () -> PlaceInfo? in
+            guard let r = await Self.fetch(p) else { return nil }
+            return r ?? PlaceInfo(fetched: .now)            // reached OSM, no match: remember that for a few days
+        }
         inflight[p.id] = t
-        let found = await t.value
+        let got = await t.value
         inflight[p.id] = nil
-        guard !Task.isCancelled else { return found }
-        cache[p.id] = found ?? PlaceInfo(fetched: .now)
+        let found = (got?.hours == nil && got?.cuisine == nil && got?.tags?.isEmpty != false) ? nil : got
+        // No server answered: don't cache anything, so the next visit tries again.
+        guard !Task.isCancelled, let got else { return found }
+        cache[p.id] = got
         if let data = try? JSONEncoder().encode(cache) { try? data.write(to: Self.file, options: .atomic) }
         return found
     }
@@ -118,27 +122,40 @@ final class PlaceInfoStore {
         let elements: [Element]
     }
 
-    private nonisolated static func fetch(_ p: Place) async -> PlaceInfo? {
+    /// Public Overpass servers, most reliable first (checked Dec 2026: overpass-api.de often answers 406 or hangs,
+    /// kumi and private.coffee were returning database errors). Each gets 7 s.
+    private nonisolated static let servers = [
+        "https://overpass.openstreetmap.fr/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+    ]
+
+    /// nil when no server answered; .some(nil) when OSM answered but has no matching place.
+    private nonisolated static func fetch(_ p: Place) async -> PlaceInfo?? {
         let around = "(around:110,\(p.lat),\(p.lng))"
         let query = """
         [out:json][timeout:12];
         (nwr\(around)["name"]["amenity"~"^(restaurant|cafe|bar|pub|fast_food|food_court|biergarten|ice_cream|nightclub)$"];
          nwr\(around)["name"]["shop"~"^(bakery|coffee|pastry|confectionery)$"];);
-        out tags center 40;
+        out tags center 80;
         """
-        for host in ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"] {
+        for host in servers {
             guard let url = URL(string: host) else { continue }
-            var req = URLRequest(url: url, timeoutInterval: 14)
+            var req = URLRequest(url: url, timeoutInterval: 7)
             req.httpMethod = "POST"
             req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            req.setValue("Chili-iOS/1.0", forHTTPHeaderField: "User-Agent")
+            req.setValue("Chili-iOS/1.0 (+https://server-production-86e3bd3e.up.railway.app)", forHTTPHeaderField: "User-Agent")
+            req.setValue("*/*", forHTTPHeaderField: "Accept")
             var comps = URLComponents()
             comps.queryItems = [URLQueryItem(name: "data", value: query)]
             req.httpBody = comps.percentEncodedQuery?.data(using: .utf8)
+            // Overpass reports its own failures as a 200 HTML page, so only trust a body that is JSON.
             guard let (data, resp) = try? await URLSession.shared.data(for: req),
                   (resp as? HTTPURLResponse)?.statusCode == 200,
+                  data.first(where: { !($0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09) }) == UInt8(ascii: "{"),
                   let r = try? JSONDecoder().decode(Response.self, from: data) else { continue }
-            return best(r.elements, for: p)
+            return .some(best(r.elements, for: p))
         }
         return nil
     }
@@ -329,10 +346,24 @@ final class PlaceImages {
         if mapItem == nil, let id = MKMapItem.Identifier(rawValue: p.id) {
             mapItem = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem
         }
+        if mapItem == nil {
+            // Places saved before we kept Apple's ID (and the demo data): find the same name right there.
+            let req = MKLocalSearch.Request()
+            req.naturalLanguageQuery = p.name
+            req.region = MKCoordinateRegion(center: p.coordinate, latitudinalMeters: 600, longitudinalMeters: 600)
+            req.resultTypes = .pointOfInterest
+            let here = CLLocation(latitude: p.lat, longitude: p.lng)
+            mapItem = (try? await MKLocalSearch(request: req).start().mapItems)?
+                .filter { $0.placemark.location.map { $0.distance(from: here) < 250 } ?? false }
+                .min { ($0.placemark.location?.distance(from: here) ?? 1e9) < ($1.placemark.location?.distance(from: here) ?? 1e9) }
+        }
         var img: UIImage?
         var src: Source = .map
         let site = mapItem?.url ?? PlaceInfoStore.shared.cached(p)?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
-        let social = ["instagram.", "facebook.", "linktr.ee", "tiktok.", "wa.me", "x.com", "twitter."]
+        // Social profiles and ordering/booking platforms show their own branding, not the venue.
+        let social = ["instagram.", "facebook.", "linktr.ee", "tiktok.", "wa.me", "x.com", "twitter.", "oddle.me", "ubereats.", "deliveroo.",
+                      "talabat.", "grab.com", "zomato.", "swiggy.", "doordash.", "opentable.", "sevenrooms.", "resy.", "exploretock.",
+                      "quandoo.", "thefork.", "chope.", "google.", "bit.ly", "square.site", "toasttab."]
         if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) { img = Self.fill(w, size); src = .website }
         if img == nil, let w = await Self.commonsImage(p, width: Int(size.width)) { img = Self.fill(w, size); src = .wikimedia }
         if img == nil {
@@ -356,22 +387,79 @@ final class PlaceImages {
         return img
     }
 
-    /// The preview image a venue's website declares for itself (og:image). Skips tiny images and obvious logos.
-    private static func websiteImage(_ url: URL) async -> UIImage? {
-        let provider = LPMetadataProvider()
-        provider.timeout = 8
-        guard let meta = try? await provider.startFetchingMetadata(for: url), let ip = meta.imageProvider else { return nil }
-        let image: UIImage? = await withCheckedContinuation { c in
-            ip.loadObject(ofClass: UIImage.self) { obj, _ in c.resume(returning: obj as? UIImage) }
+    /// The venue's own picture from its website: the preview image it declares (og:image / twitter:image), or failing
+    /// that, the first big photo on the page. Skips logos, icons and anything small. We read the HTML ourselves:
+    /// LinkPresentation often returned no image at all, and many restaurant sites use their logo as the preview.
+    private nonisolated static func websiteImage(_ url: URL) async -> UIImage? {
+        let safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        var req = URLRequest(url: url, timeoutInterval: 7)
+        req.setValue(safari, forHTTPHeaderField: "User-Agent")
+        req.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let base = resp.url ?? url
+        let html = String(decoding: data.prefix(1_500_000), as: UTF8.self)
+        for candidate in imageCandidates(in: html, base: base).prefix(5) {
+            var ireq = URLRequest(url: candidate, timeoutInterval: 6)
+            ireq.setValue(safari, forHTTPHeaderField: "User-Agent")
+            ireq.setValue("image/jpeg,image/png,image/webp,image/*;q=0.8", forHTTPHeaderField: "Accept")
+            ireq.setValue(base.absoluteString, forHTTPHeaderField: "Referer")
+            guard let (bytes, r) = try? await URLSession.shared.data(for: ireq), (r as? HTTPURLResponse)?.statusCode == 200,
+                  let image = UIImage(data: bytes) else { continue }
+            let w = image.size.width * image.scale, h = image.size.height * image.scale
+            guard w >= 400, h >= 250, (0.55...2.4).contains(w / h) else { continue }
+            return image
         }
-        guard let image else { return nil }
-        let w = image.size.width * image.scale, h = image.size.height * image.scale
-        guard w >= 400, h >= 250, (0.55...2.4).contains(w / h) else { return nil }
-        if let icon = meta.iconProvider, icon.hasItemConformingToTypeIdentifier("public.image") {
-            // Sites often reuse their logo as the preview; a logo is usually square-ish and mostly flat colour.
-            if abs(w - h) < 10 && w < 700 { return nil }
+        return nil
+    }
+
+    /// Image URLs worth trying, best first: declared preview images, then big-looking <img> photos. Logos and icons left out.
+    private nonisolated static func imageCandidates(in html: String, base: URL) -> [URL] {
+        func attr(_ name: String, in tag: String) -> String? {
+            let pattern = "\\b\(name)\\s*=\\s*([\"'])(.*?)\\1"
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]),
+                  let m = re.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)),
+                  let r = Range(m.range(at: 2), in: tag) else { return nil }
+            return String(tag[r]).replacingOccurrences(of: "&amp;", with: "&").trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        return image
+        func tags(_ name: String) -> [String] {
+            guard let re = try? NSRegularExpression(pattern: "<\(name)\\b[^>]*>", options: [.caseInsensitive]) else { return [] }
+            return re.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { Range($0.range, in: html).map { String(html[$0]) } }
+        }
+        let junk = ["logo", "icon", "favicon", "sprite", "avatar", "badge", "placeholder", "loader", "spinner", "flag", "payment",
+                    "visa", "mastercard", "appstore", "app-store", "google-play", "tripadvisor", "pixel", "blank", "1x1", ".svg", ".gif", "data:"]
+        func ok(_ s: String) -> URL? {
+            let l = s.lowercased()
+            guard !s.isEmpty, !junk.contains(where: { l.contains($0) }) else { return nil }
+            return URL(string: s, relativeTo: base)?.absoluteURL
+        }
+        var declared: [URL] = []
+        for t in tags("meta") {
+            let key = (attr("property", in: t) ?? attr("name", in: t) ?? "").lowercased()
+            if ["og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src"].contains(key),
+               let c = attr("content", in: t), let u = ok(c) { declared.append(u) }
+        }
+        for t in tags("link") where (attr("rel", in: t) ?? "").lowercased() == "image_src" {
+            if let h = attr("href", in: t), let u = ok(h) { declared.append(u) }
+        }
+        var photos: [URL] = []
+        for t in tags("img") {
+            // Prefer the largest srcset entry, then lazy-load attributes, then src.
+            var src: String?
+            if let set = attr("srcset", in: t) ?? attr("data-srcset", in: t) {
+                src = set.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).split(separator: " ") }
+                    .max { (Int($0.last?.dropLast() ?? "") ?? 0) < (Int($1.last?.dropLast() ?? "") ?? 0) }?.first.map(String.init)
+            }
+            src = src ?? attr("data-src", in: t) ?? attr("data-lazy-src", in: t) ?? attr("src", in: t)
+            guard let s = src else { continue }
+            let alt = (attr("alt", in: t) ?? "").lowercased() + " " + (attr("class", in: t) ?? "").lowercased()
+            if junk.contains(where: { alt.contains($0) }) { continue }
+            if let w = attr("width", in: t).flatMap({ Int($0) }), w < 300 { continue }
+            let l = s.lowercased()
+            guard [".jpg", ".jpeg", ".webp", ".png", ".avif", "format=", "/images/", "/uploads/"].contains(where: { l.contains($0) }) else { continue }
+            if let u = ok(s) { photos.append(u) }
+        }
+        var seen = Set<String>()
+        return (declared + photos.prefix(6)).filter { seen.insert($0.absoluteString).inserted }
     }
 
     /// A photo on Wikimedia Commons taken within 60 m whose title mentions the place.

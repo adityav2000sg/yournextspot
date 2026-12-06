@@ -145,6 +145,7 @@ struct SocialHooks: ViewModifier {
                 await social.refresh()
                 FriendWatch.markSeen(store: store, social: social)
                 await social.checkCity(CLLocationManager().location, notify: false)
+                await AreaRepair.run(store)
             }
             .onChange(of: store.wantToGo) { _, _ in WalkPast.shared.sync(store) }
             .onChange(of: store.visits.count) { _, _ in WalkPast.shared.sync(store) }

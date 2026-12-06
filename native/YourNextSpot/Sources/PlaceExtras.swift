@@ -310,7 +310,7 @@ final class PlaceImages {
     }
 
     private func key(_ p: Place, _ size: CGSize) -> String {
-        let raw = "v3|\(p.id)|\(Int(size.width))x\(Int(size.height))"
+        let raw = "v4|\(p.id)|\(Int(size.width))x\(Int(size.height))"
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -375,6 +375,8 @@ final class PlaceImages {
                 opts.size = size
                 opts.pointOfInterestFilter = .excludingAll
                 img = try? await MKLookAroundSnapshotter(scene: scene, options: opts).snapshot.image
+                // Look Around sometimes leaves big black holes where imagery is missing: skip those.
+                if let i = img, Self.blackShare(i) > 0.06 { img = nil }
                 if img != nil { src = .street }
             }
         }
@@ -414,6 +416,18 @@ final class PlaceImages {
 
     /// Sites love to use their logo as the preview image. A logo is mostly one flat background colour with few
     /// distinct colours; a photo of food or a room isn't. Judged on a tiny 24×24 copy, so it's instant.
+    nonisolated static func blackShare(_ image: UIImage) -> Double {
+        guard let cg = image.cgImage else { return 0 }
+        let n = 32
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        guard let ctx = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var black = 0
+        for i in stride(from: 0, to: px.count, by: 4) where px[i] < 12 && px[i + 1] < 12 && px[i + 2] < 12 { black += 1 }
+        return Double(black) / Double(n * n)
+    }
+
     nonisolated static func looksLikePhoto(_ image: UIImage) -> Bool {
         guard let cg = image.cgImage else { return false }
         let n = 24

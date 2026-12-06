@@ -79,7 +79,7 @@ enum Surprise {
         await withTaskGroup(of: (Int, Bool).self) { g in
             for (i, c) in top.enumerated() {
                 g.addTask { @MainActor in
-                    let size = CGSize(width: 600, height: 400)
+                    let size = CGSize(width: 560, height: 380)   // under the Google threshold: no paid photos just to choose
                     _ = await PlaceImages.shared.image(for: c.place, item: c.item, size: size)
                     let s = PlaceImages.shared.source(c.place, size: size)
                     return (i, s == .website || s == .wikimedia)

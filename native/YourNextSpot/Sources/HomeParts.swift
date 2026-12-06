@@ -118,7 +118,7 @@ struct TonightCard: View {
         for (p, _) in all {
             _ = await PlaceImages.shared.image(for: p, size: Self.size)
             switch PlaceImages.shared.source(p, size: Self.size) {
-            case .website?, .wikimedia?: chosen = p; return
+            case .google?, .website?, .wikimedia?: chosen = p; return
             case .street?: if street == nil { street = p }
             default: break
             }

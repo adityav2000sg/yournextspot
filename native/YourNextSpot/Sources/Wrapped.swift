@@ -163,9 +163,9 @@ struct WrappedView: View {
     // MARK: Slides
 
     private func makeSlides() -> [WrappedSlide] {
-        let chilli = Color(uiColor: UIColor(hex: 0xE5432D)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))
-        let cream = Color(uiColor: UIColor(hex: 0xFFF5EA)), peach = Color(uiColor: UIColor(hex: 0xFFC9A8))
-        let aubergine = Color(uiColor: UIColor(hex: 0x5B3A8E)), caramel = Color(uiColor: UIColor(hex: 0xB8742A))
+        let chilli = Color(uiColor: UIColor(hex: 0xC21E2B)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))
+        let cream = Color(uiColor: UIColor(hex: 0xFFF5EA)), peach = Color(uiColor: UIColor(hex: 0xF6D5D1))
+        let green = Color(uiColor: UIColor(hex: 0x2F7D32)), caramel = Color(uiColor: UIColor(hex: 0x7A4A2E))
         var out: [WrappedSlide] = []
         func add<V: View>(_ paper: Color, _ inkc: Color, @ViewBuilder _ v: () -> V) {
             out.append(WrappedSlide(id: out.count, paper: paper, ink: inkc, content: AnyView(v())))
@@ -225,7 +225,7 @@ struct WrappedView: View {
         }
 
         if !d.cities.isEmpty {
-            add(aubergine, .white) {
+            add(green, .white) {
                 VStack(alignment: .leading, spacing: 14) {
                     Spacer()
                     Text(d.cities.count == 1 ? "One city, thoroughly eaten" : "You ate your way through \(d.cities.count) cities").font(Typo.display(32))
@@ -339,7 +339,7 @@ struct WrappedSplit: View {
 struct WrappedSummaryCard: View {
     let d: WrappedData
     var body: some View {
-        let chilli = Color(uiColor: UIColor(hex: 0xE5432D)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))
+        let chilli = Color(uiColor: UIColor(hex: 0xC21E2B)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Image("Logo").resizable().scaledToFit().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -394,7 +394,7 @@ struct WrappedEntryCard: View {
             }
             .padding(20)
             .background(
-                LinearGradient(colors: [Color(uiColor: UIColor(hex: 0xE5432D)), Color(uiColor: UIColor(hex: 0x5B3A8E))],
+                LinearGradient(colors: [Color(uiColor: UIColor(hex: 0xC21E2B)), Color(uiColor: UIColor(hex: 0x2F7D32))],
                                startPoint: .leading, endPoint: .trailing),
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }

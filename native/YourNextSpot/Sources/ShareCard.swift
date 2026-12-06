@@ -48,16 +48,16 @@ struct ShareCardContent: Identifiable {
 
 /// Backgrounds to choose from. The default follows the rating.
 enum CardPaint: String, CaseIterable, Identifiable {
-    case rating, chilli, ink, peach, cream, aubergine
+    case rating, chilli, ink, peach, cream, green
     var id: String { rawValue }
     func fill(for r: Rating?) -> Color {
         switch self {
-        case .rating: r?.color ?? Color(uiColor: UIColor(hex: 0xE5432D))
-        case .chilli: Color(uiColor: UIColor(hex: 0xE5432D))
+        case .rating: r?.color ?? Color(uiColor: UIColor(hex: 0xC21E2B))
+        case .chilli: Color(uiColor: UIColor(hex: 0xC21E2B))
         case .ink: Color(uiColor: UIColor(hex: 0x1E1A16))
-        case .peach: Color(uiColor: UIColor(hex: 0xFFC9A8))
+        case .peach: Color(uiColor: UIColor(hex: 0xF6D5D1))
         case .cream: Color(uiColor: UIColor(hex: 0xFFF5EA))
-        case .aubergine: Color(uiColor: UIColor(hex: 0x5B3A8E))
+        case .green: Color(uiColor: UIColor(hex: 0x2F7D32))
         }
     }
     var lightPaper: Bool { self == .peach || self == .cream }
@@ -83,6 +83,8 @@ struct ShareCardView: View {
                     HeroArt(experience: content.place.experience)
                 }
                 LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
+                // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
+                LinearGradient(colors: [.clear, bg], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
             }
             .frame(height: 360)
             .frame(maxWidth: .infinity)
@@ -336,7 +338,7 @@ struct ShareComposer: View {
                     // Only the venue's own photo makes the poster; a street view of parked cars doesn't.
                     let size = CGSize(width: 900, height: 810)
                     let img = await PlaceImages.shared.image(for: content.place, size: size)
-                    if let src = PlaceImages.shared.source(content.place, size: size), src == .website || src == .wikimedia { streetPhoto = img }
+                    if PlaceImages.isReal(PlaceImages.shared.source(content.place, size: size)) { streetPhoto = img }
                 }
                 render()
             }

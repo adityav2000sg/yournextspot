@@ -34,7 +34,7 @@ struct BrandDirection: Identifiable {
 
     static let all: [BrandDirection] = [
         BrandDirection(id: "chilli", name: "Chilli", font: "BricolageDisplay-SemiBold",
-                       primary: Color(uiColor: UIColor(hex: 0xE5432D)), partner: Color(uiColor: UIColor(hex: 0xFFC9A8)),
+                       primary: Color(uiColor: UIColor(hex: 0xC21E2B)), partner: Color(uiColor: UIColor(hex: 0xF6D5D1)),
                        ink: Color(uiColor: UIColor(hex: 0x1E1A16)), paper: Color(uiColor: UIColor(hex: 0xFFF5EA)),
                        onPrimary: .white, mark: .bite,
                        tagline: "Every spot, logged.",
@@ -254,9 +254,9 @@ extension Rating {
         switch self {
         case .never: Color(uiColor: UIColor(hex: 0x5E554D))     // stone
         case .meh: Color(uiColor: UIColor(hex: 0x9A8C7C))       // sand
-        case .solid: Color(uiColor: UIColor(hex: 0xD38E22))     // amber
-        case .goBack: Color(uiColor: UIColor(hex: 0xE8672E))    // tangerine
-        case .obsessed: Color(uiColor: UIColor(hex: 0xE5432D))  // chilli
+        case .solid: Color(uiColor: UIColor(hex: 0x7C9A2E))     // young green chilli
+        case .goBack: Color(uiColor: UIColor(hex: 0x2F7D32))    // jalapeño green
+        case .obsessed: Color(uiColor: UIColor(hex: 0xC21E2B))  // ripe red chilli
         }
     }
 }

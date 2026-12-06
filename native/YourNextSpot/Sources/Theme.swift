@@ -6,16 +6,17 @@ import MapKit
 enum Theme {
     // Colour roles
     // Brand: Chilli
-    static let primary = dynamic(light: 0xE5432D, dark: 0xFF6A52)      // chilli red
-    static let peach = dynamic(light: 0xFFC9A8, dark: 0x5A2E22)        // partner colour
+    static let primary = dynamic(light: 0xC21E2B, dark: 0xEF3B42)      // chilli red: deep and cool, never carrot
+    static let green = dynamic(light: 0x2F7D32, dark: 0x5CBF63)        // chilli stem green, the partner colour
+    static let peach = dynamic(light: 0xF6D5D1, dark: 0x3A1A1C)        // soft blush for quiet fills
     static let ink = dynamic(light: 0x1E1A16, dark: 0xF6EEE6)
-    static let restaurant = dynamic(light: 0xE5432D, dark: 0xFF6A52)   // chilli, the brand's home turf
-    static let coffee = dynamic(light: 0xB8742A, dark: 0xE3A25A)       // caramel
-    static let bar = dynamic(light: 0x5B3A8E, dark: 0xA88BE0)          // aubergine
+    static let restaurant = dynamic(light: 0xC21E2B, dark: 0xEF3B42)   // chilli, the brand's home turf
+    static let coffee = dynamic(light: 0x7A4A2E, dark: 0xC98D62)       // dark roast
+    static let bar = dynamic(light: 0x2F7D32, dark: 0x5CBF63)          // lime and jalapeño green
     static let onPrimary = Color.white
 
-    static let ground = dynamic(light: 0xFFF5EA, dark: 0x15110E)     // cream
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x231C18)
+    static let ground = dynamic(light: 0xFFF5EA, dark: 0x0F0C0B)     // cream / charred black
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x1D1716)
     static let fill = Color(uiColor: .tertiarySystemFill)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {

@@ -4,7 +4,10 @@ import MapKit
 /// One place: everything about it, and your history with it.
 struct PlacePage: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     let place: Place
+    @State private var pickingCover = false
+    @State private var coverVersion = 0
 
     @State private var item: MKMapItem?
     @State private var scene: MKLookAroundScene?
@@ -61,6 +64,12 @@ struct PlacePage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
+            if session.user?.admin == true, ownPhoto == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { pickingCover = true } label: { Image(systemName: "photo.on.rectangle.angled") }
+                        .accessibilityLabel("Change cover photo")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share")
@@ -90,6 +99,9 @@ struct PlacePage: View {
             Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
         }
         .sheet(isPresented: $logging) { LogVisitView(place: enriched) }
+        .sheet(isPresented: $pickingCover) {
+            CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationCornerRadius(28)
+        }
         .sheet(item: $editingVisit) { v in LogVisitView(place: v.place, editing: v) }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         .sheet(isPresented: $showLists) {
@@ -123,7 +135,7 @@ struct PlacePage: View {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
                 else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
-                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0, hero: true).id(item?.identifier?.rawValue ?? place.id) }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0, hero: true).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
             }
             .frame(height: 340)
             .overlay {
@@ -163,8 +175,8 @@ struct PlacePage: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src == .website || src == .wikimedia {
-                    Text(src == .website ? "Their website" : src == .wikimedia ? "Wikimedia" : "Look Around")
+                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), PlaceImages.isReal(src) {
+                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 600)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                         .padding(12)
                 }
@@ -506,4 +518,98 @@ struct Avatar: View {
 struct IdentifiedImage: Identifiable {
     let image: UIImage
     var id: ObjectIdentifier { ObjectIdentifier(image) }
+}
+
+
+/// Editors only: choose which of Google's photos is this place's cover, for everyone.
+/// Loading the choices uses a few of the day's photo allowance, so it's kept to four.
+struct CoverPicker: View {
+    let place: Place
+    var onPicked: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var options: PlaceImages.CoverCandidates?
+    @State private var images: [Int: UIImage] = [:]
+    @State private var error: String?
+    @State private var saving: Int?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Pick the photo everyone sees at the top of \(place.name).")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                    if let error {
+                        Text(error).font(Typo.secondary).foregroundStyle(Theme.primary)
+                    } else if let options {
+                        ForEach(options.candidates) { c in
+                            Button { Task { await choose(c) } } label: { tile(c, current: c.rank == options.current) }
+                                .buttonStyle(.plain)
+                                .disabled(images[c.rank] == nil || saving != nil)
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Cover photo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+        .task { await load() }
+    }
+
+    private func tile(_ c: PlaceImages.CoverCandidate, current: Bool) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let img = images[c.rank] { Image(uiImage: img).resizable().scaledToFill() }
+                else { Theme.card.overlay(ProgressView()) }
+            }
+            .frame(height: 220).frame(maxWidth: .infinity).clipped()
+            HStack(spacing: 8) {
+                if current { Label("Cover now", systemImage: "checkmark.circle.fill").font(Typo.caption.weight(.semibold)) }
+                Spacer()
+                if let a = c.attribution { Text(a).font(Typo.caption).lineLimit(1) }
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+            .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+            if saving == c.rank { Color.black.opacity(0.35).overlay(ProgressView().tint(.white)) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(current ? Theme.primary : .clear, lineWidth: 3))
+    }
+
+    private func load() async {
+        do {
+            let o = try await PlaceImages.shared.coverCandidates(place)
+            options = o
+            if o.candidates.isEmpty { error = "Google has no photos of this place." }
+            await withTaskGroup(of: (Int, UIImage?).self) { group in
+                for c in o.candidates {
+                    group.addTask {
+                        let data = try? await URLSession.shared.data(from: c.url).0
+                        return (c.rank, data.flatMap(UIImage.init(data:)))
+                    }
+                }
+                for await (rank, img) in group { if let img { images[rank] = img } }
+            }
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't load the photos. Try again later."
+        }
+    }
+
+    private func choose(_ c: PlaceImages.CoverCandidate) async {
+        guard let img = images[c.rank] else { return }
+        saving = c.rank
+        defer { saving = nil }
+        do {
+            try await PlaceImages.shared.setCover(place, to: c, image: img)
+            onPicked()
+            dismiss()
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't save the cover. Try again."
+        }
+    }
 }

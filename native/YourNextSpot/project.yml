@@ -15,6 +15,7 @@ targets:
       properties:
         com.apple.developer.applesignin: [Default]
         com.apple.developer.group-session: true
+        com.apple.developer.weatherkit: true
     info:
       path: Info.plist
       properties:
@@ -42,6 +43,7 @@ targets:
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along. Only their first name is saved with your visit."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Snap a receipt and Chili fills in what you ordered and what it cost. The photo is read on this phone and not kept."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near you. It is never stored or shared."
   ChiliWidgets:

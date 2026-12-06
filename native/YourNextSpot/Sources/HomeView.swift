@@ -25,6 +25,7 @@ struct HomeView: View {
                             .buttonStyle(.pressable)
                             .staggerIn(0)
                         if !store.visits.isEmpty { MonthLine() }
+                        WeatherPickCard()
                         ShowdownEntryCard().staggerIn(1)
                         if store.visits.count < 40 { PhotoImportCard { showImport = true }.staggerIn(2) }
                     }

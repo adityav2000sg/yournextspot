@@ -61,6 +61,12 @@ struct LogVisitView: View {
                         }
                     }
                     .staggerIn(3)
+                    ReceiptButton(tint: tint) { r in
+                        withAnimation(.snappy) {
+                            if !r.items.isEmpty && answers[0].isEmpty { answers[0] = r.items.prefix(3).joined(separator: ", ") }
+                            if let t = r.total, answers.count > 1 { answers[1] = t }
+                        }
+                    }
                     ForEach(Array(place.experience.questions.enumerated()), id: \.offset) { i, q in
                         field(q.label) {
                             TextField(q.placeholder, text: $answers[i])

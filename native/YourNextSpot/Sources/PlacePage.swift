@@ -48,7 +48,16 @@ struct PlacePage: View {
             .padding(.bottom, 24)
         }
         .background(Theme.ground)
-        .statusBarScrim()
+        .overlay(alignment: .top) {
+            // A soft fade under the status bar, so scrolled content slips away instead of hitting a hard edge.
+            GeometryReader { g in
+                LinearGradient(stops: [.init(color: Theme.ground, location: 0), .init(color: Theme.ground, location: 0.55),
+                                       .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: g.safeAreaInsets.top + 28)
+                    .ignoresSafeArea(edges: .top)
+            }
+            .allowsHitTesting(false)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
@@ -104,10 +113,16 @@ struct PlacePage: View {
         }
     }
 
+    /// Your own photo from a visit beats anything we can find online.
+    private var ownPhoto: UIImage? {
+        history.lazy.compactMap { $0.photoFiles.first }.compactMap(Photos.load).first
+    }
+
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
+                else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
                 else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0).id(item?.identifier?.rawValue ?? place.id) }
             }
             .frame(height: 340)
@@ -147,13 +162,11 @@ struct PlacePage: View {
                     .padding(12)
                 }
             }
-            .overlay(alignment: .topLeading) {
-                if !showStreet, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src != .map {
-                    Text(src == .website ? "Photo from their website" : src == .wikimedia ? "Photo: Wikimedia Commons" : "Apple Look Around")
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(.black.opacity(0.35), in: Capsule())
-                        .padding(10)
+            .overlay(alignment: .bottomTrailing) {
+                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src != .map {
+                    Text(src == .website ? "Their website" : src == .wikimedia ? "Wikimedia" : "Look Around")
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                        .padding(12)
                 }
             }
             if history.contains(where: { $0.photos > 0 }) {
@@ -170,17 +183,14 @@ struct PlacePage: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 8) {
             if let st = hours?.status(in: item?.timeZone) {
-                HStack(spacing: 6) {
-                    Circle().fill(st.open ? Color.green : Theme.primary).frame(width: 8, height: 8)
-                    Text(st.text).font(Typo.secondary.weight(.medium))
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                Circle().fill(st.open ? Color.green : Theme.primary).frame(width: 8, height: 8)
+                Text(st.text).font(Typo.secondary.weight(.medium))
+                Text("·").foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
-            Text(history.isEmpty ? "Not been yet" : "Been \(history.count == 1 ? "once" : "\(history.count)×") · \(history[0].date)")
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.primary).lineLimit(1)
+            Text(history.isEmpty ? "Not been yet" : "Been \(history.count == 1 ? "once" : "\(history.count) times"), last \(history[0].date)")
+                .font(Typo.secondary.weight(.medium)).foregroundStyle(history.isEmpty ? .secondary : Theme.primary).lineLimit(1)
         }
         .padding(.top, -8)
     }

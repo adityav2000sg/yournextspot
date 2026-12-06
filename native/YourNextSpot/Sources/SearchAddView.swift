@@ -53,6 +53,14 @@ struct SearchAddView: View {
                                 }
                             }
                         }
+                        if !store.cityWants.isEmpty && near.isEmpty {
+                            ResultGroup(title: "On your hit list") {
+                                ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in
+                                    NavigationLink(value: Route.place(p)) { PlaceResultRow(place: p, here: apple.here, badge: nil) }
+                                        .buttonStyle(.pressable).staggerIn(i)
+                                }
+                            }
+                        }
                         if apple.locationDenied {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
                                 .font(Typo.secondary).foregroundStyle(.secondary)
@@ -276,8 +284,15 @@ struct SearchAddView: View {
             let hidden = apple.items.filter { Place(item: $0).experience != filter }
             let strong = hidden.filter { ($0.name ?? "").lowercased().contains(q) }
             let show = groups.isEmpty ? hidden : strong
-            if !show.isEmpty {
+            let mine = store.places.filter { $0.experience != filter && $0.name.lowercased().contains(q) }
+            if !show.isEmpty || !mine.isEmpty {
                 ResultGroup(title: "Not \(filter.name.lowercased()), but did you mean") {
+                    ForEach(mine) { p in
+                        NavigationLink(value: Route.place(p)) {
+                            PlaceResultRow(place: p, here: apple.here, badge: badge(p) ?? p.experience.single)
+                        }
+                        .buttonStyle(.pressable)
+                    }
                     ForEach(Array(show.prefix(5).enumerated()), id: \.element) { i, item in
                         NavigationLink(value: Route.place(Place(item: item))) {
                             PlaceResultRow(item: item, here: apple.here, badge: Place(item: item).experience.single)
@@ -290,6 +305,8 @@ struct SearchAddView: View {
         }
         let others = apple.completions.filter { c in
             !groups.contains { $0.id == c.title.lowercased() } && !known.contains { $0.name.caseInsensitiveCompare(c.title) == .orderedSame }
+                && !apple.items.contains { ($0.name ?? "").caseInsensitiveCompare(c.title) == .orderedSame }
+                && !store.places.contains { $0.name.caseInsensitiveCompare(c.title) == .orderedSame }
         }
         if !others.isEmpty && !apple.loading && apple.items.count < 3 {
             ResultGroup(title: "Did you mean") {
@@ -449,7 +466,9 @@ struct ResultGroup<Content: View>: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             Text(title).font(Typo.headline)
             VStack(spacing: 0) { content }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .padding(.bottom, -1)   // hide the last row's divider under the card's edge
+                .background(Theme.card)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 }

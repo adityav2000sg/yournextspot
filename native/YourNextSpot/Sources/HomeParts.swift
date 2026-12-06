@@ -213,7 +213,7 @@ struct PosterCard: View {
     private var subline: String {
         var bits: [String] = []
         if let o = visit.order, !o.isEmpty { bits.append(o.count > 22 ? String(o.prefix(21)) + "…" : o) }
-        else if !visit.with.isEmpty { bits.append("With " + (visit.with.first?.components(separatedBy: " ").first ?? "")) + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
+        else if !visit.with.isEmpty { bits.append("With " + (visit.with.first?.components(separatedBy: " ").first ?? "") + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
         else if let c = visit.place.realCuisine { bits.append(c) }
         bits.append(visit.visitDate.formatted(.dateTime.day().month(.abbreviated)))
         return bits.joined(separator: " · ")

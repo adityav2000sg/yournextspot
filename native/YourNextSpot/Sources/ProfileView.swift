@@ -69,6 +69,7 @@ struct ProfileView: View {
                     }
                     Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)
+                    CalendarFindsRow()
                     if !store.blocked.isEmpty {
                         NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() }
                     }

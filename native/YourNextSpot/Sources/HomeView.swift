@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var showAll = false
     @State private var searchFilter: Experience? = nil
     @State private var showImport = Launch.has("-import")
+    @ObservedObject private var router = AppRouter.shared
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -96,6 +97,7 @@ struct HomeView: View {
             .sheet(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .sheet(isPresented: $showImport) { PhotoImportView() }
+            .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
         }
     }
 }

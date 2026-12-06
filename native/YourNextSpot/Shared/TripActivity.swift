@@ -62,3 +62,16 @@ struct ArrivedIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+/// A Showdown on the Lock Screen and Dynamic Island: the swipe clock, then the face-offs, then the winner.
+struct ShowdownAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        /// "Swipe round", "Semi-final 1", "The final", "Winner"
+        var stage: String
+        /// When the current clock runs out.
+        var endsAt: Date?
+        var winner: String?
+        var players: Int
+    }
+    let code: String
+}

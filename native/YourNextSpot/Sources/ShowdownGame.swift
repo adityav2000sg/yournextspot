@@ -3,6 +3,7 @@ import MapKit
 import CoreLocation
 import MultipeerConnectivity
 import GroupActivities
+import ActivityKit
 
 // MARK: - Chili Showdown: the group picks where to eat in about two minutes
 //
@@ -165,6 +166,7 @@ final class Showdown: ObservableObject {
         myLikes = []; swipedIDs = []; myPicks = []; nearbyPicks = []
         groupSession?.leave(); groupSession = nil
         Nearby.shared.stop()
+        endActivity()
     }
 
     // MARK: Actions
@@ -352,6 +354,48 @@ final class Showdown: ObservableObject {
             next.matches[i].myVote = mine
         }
         withAnimation(.snappy) { room = next }
+        updateActivity(next)
+    }
+
+    // MARK: Live Activity: the clock on the Lock Screen, so nobody misses their turn
+
+    private var activity: Activity<ShowdownAttributes>?
+
+    private func updateActivity(_ r: SDRoom) {
+        guard !demo, ActivityAuthorizationInfo().areActivitiesEnabled, r.phase != .lobby else { return }
+        let toDate = { (ms: Double?) in ms.map { Date(timeIntervalSince1970: ($0 - self.clockOffset) / 1000) } }
+        var state = ShowdownAttributes.ContentState(stage: "Swipe round", endsAt: toDate(r.swipeEndsAt), winner: nil, players: r.players.count)
+        if r.phase == .finals, let i = r.currentMatchIndex {
+            state.stage = (r.matches.count == 1 || i == 2) ? "The final" : "Semi-final \(i + 1)"
+            state.endsAt = toDate(r.matches[i].endsAt)
+        }
+        if r.phase == .done { state.winner = r.card(r.winner)?.name; state.endsAt = nil }
+        let content = ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(15 * 60))
+        if let activity, activity.attributes.code == r.code {
+            Task { if r.phase == .done { await activity.end(content, dismissalPolicy: .after(.now + 15 * 60)) } else { await activity.update(content) } }
+        } else if r.phase == .swipe {
+            activity = try? Activity.request(attributes: ShowdownAttributes(code: r.code), content: content, pushType: nil)
+        }
+    }
+
+    private func endActivity() {
+        guard let a = activity else { return }
+        activity = nil
+        Task { await a.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    /// From iMessage: the extension made the room, so take over as its host.
+    func adoptHost(code: String, id: String, secret: String) async {
+        reset()
+        presented = true
+        meID = id; self.secret = secret
+        do {
+            let r: Wrapped = try await Self.get(code: code, since: -1, secret: secret)
+            apply(r.room)
+            poll()
+            Nearby.shared.advertise(code: code, host: myName)
+            await preparePicks()
+        } catch { self.error = error.localizedDescription }
     }
 
     private func poll() {

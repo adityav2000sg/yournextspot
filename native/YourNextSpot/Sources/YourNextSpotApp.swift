@@ -109,7 +109,13 @@ struct RootView: View {
     private func handle(_ url: URL) {
         let parts = url.pathComponents.filter { $0 != "/" }
         let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)
-        if let game { showdown.open(code: game); return }
+        if let game {
+            let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if let id = q.first(where: { $0.name == "id" })?.value, let s = q.first(where: { $0.name == "s" })?.value {
+                Task { await showdown.adoptHost(code: game, id: id, secret: s) }
+            } else { showdown.open(code: game) }
+            return
+        }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
             trips.showPlace = store.place(id) ?? Activity<TripAttributes>.activities.first { $0.attributes.placeID == id }
                 .flatMap { try? JSONDecoder().decode(Place.self, from: $0.attributes.placeJSON) }

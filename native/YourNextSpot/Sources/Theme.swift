@@ -24,6 +24,9 @@ enum Theme {
     static let coffee = dynamic(light: 0x7A4A2E, dark: 0x7E4B31)       // dark roast
     static let bar = dynamic(light: 0x2F7D32, dark: 0x35803D)          // lime and jalapeño green
     static let onPrimary = Color.white
+    /// Warnings ("Check this"): a warm amber that reads in both modes.
+    static let amber = Color(uiColor: UIColor(hex: 0xD99A1E))
+    static let amberText = dynamic(light: 0x8A5A00, dark: 0xF2B544)
     /// Dark text for surfaces that stay light in both modes (white pills, white buttons). Theme.ink turns white in dark mode.
     static let inkOnLight = Color(uiColor: UIColor(hex: 0x1E1A16))
     static var onWhite: Color { inkOnLight }

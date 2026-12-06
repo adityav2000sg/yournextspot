@@ -10,20 +10,31 @@ import FoundationModels
 // 1. Apple's on-device text recognition reads every line (free, private, nothing uploaded).
 // 2. On phones with Apple Intelligence, Apple's on-device language model (also free and offline) turns those lines
 //    into a clean list of items and prices. Elsewhere, our own line parser does it.
-// 3. You check the list in a sheet, add anything it missed, and (for a shared bill) split it evenly or pick
-//    what you had.
+// 3. The receipt checks itself: items should add up to the subtotal, and the subtotal plus tax and service to the
+//    total. Anything we couldn't read clearly is marked "Check this" instead of being guessed silently.
+// 4. You check the list in a sheet, fix or add anything, and (for a shared bill) split it evenly or pick what you had.
 
 struct ReceiptItem: Identifiable, Hashable {
     var id = UUID()
     var name: String
     var price: Double
+    /// The text on this line was faint, glared or bent, so we ask the person to look at it.
+    var unsure = false
 }
 
-struct ReceiptRead: Equatable {
+struct ReceiptRead: Hashable {
     var items: [ReceiptItem]
     var total: Double?
     var currency: String
+    var subtotal: Double? = nil
+
+    static let empty = ReceiptRead(items: [], total: nil, currency: "")
+    /// Almost nothing came through: no total and hardly any items.
+    var unreadable: Bool { total == nil && items.count < 2 }
 }
+
+/// One recognised row of the receipt, with how sure Vision was about it (0 to 1).
+struct ReceiptLine { let text: String; let confidence: Float }
 
 /// What the receipt sheet hands back to the log screen.
 struct ReceiptResult {
@@ -34,51 +45,102 @@ struct ReceiptResult {
 }
 
 enum ReceiptReader {
-    static func read(_ image: UIImage) async -> ReceiptRead {
-        guard let cg = image.cgImage else { return ReceiptRead(items: [], total: nil, currency: "") }
-        let orientation = CGImagePropertyOrientation(image.imageOrientation)
-        let lines: [String] = await Task.detached(priority: .userInitiated) {
-            let req = VNRecognizeTextRequest()
-            req.recognitionLevel = .accurate
-            req.usesLanguageCorrection = false
-            let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation)
-            guard (try? handler.perform([req])) != nil else { return [] }
-            return rows(req.results ?? [])
-        }.value
+    /// Reads one or more photos of the same receipt (long receipts can be scanned in parts, top to bottom).
+    static func read(_ images: [UIImage]) async -> ReceiptRead {
+        var lines: [ReceiptLine] = []
+        for image in images {
+            guard let cg = image.cgImage else { continue }
+            let orientation = CGImagePropertyOrientation(image.imageOrientation)
+            lines += await Task.detached(priority: .userInitiated) {
+                let req = VNRecognizeTextRequest()
+                req.recognitionLevel = .accurate
+                req.usesLanguageCorrection = false
+                let handler = VNImageRequestHandler(cgImage: cg, orientation: orientation)
+                guard (try? handler.perform([req])) != nil else { return [ReceiptLine]() }
+                return rows(req.results ?? [])
+            }.value
+        }
+        let local = await readOnPhone(lines)
+        // Phones without Apple's on-device model (before iPhone 15 Pro) go straight to the backup reader, which reads
+        // messy receipts far better than our rules. If it's off, capped or offline, the phone's own read stands.
+        guard needsBackup(local) || !hasOnPhoneModel, let cloud = await CloudReceipt.read(images) else { return local }
+        // Keep whichever read is more complete.
+        return (cloud.total != nil && local.total == nil) || cloud.items.count >= local.items.count ? cloud : local
+    }
+
+    /// Apple Intelligence phones (iPhone 15 Pro and newer, on iOS 26) can tidy receipts on the phone.
+    static var hasOnPhoneModel: Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
+        #endif
+        return false
+    }
+
+    /// The phone's own read failed its checks: nothing usable, no total, items that don't add up, or lots of guesses.
+    static func needsBackup(_ r: ReceiptRead) -> Bool {
+        if r.unreadable || r.total == nil { return true }
+        let sum = r.items.map(\.price).reduce(0, +)
+        if let sub = r.subtotal, abs(sum - sub) > 0.05 { return true }
+        if let t = r.total, sum > t + 0.05 || sum < t / 1.32 { return true }
+        return r.items.filter(\.unsure).count >= 2
+    }
+
+    private static func readOnPhone(_ lines: [ReceiptLine]) async -> ReceiptRead {
+        guard !lines.isEmpty else { return .empty }
         let basic = parse(lines)
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), let smart = await SmartReceipt.read(lines), !smart.items.isEmpty { return smart }
+        if #available(iOS 26.0, *), var smart = await SmartReceipt.read(lines.map(\.text)), !smart.items.isEmpty {
+            // The model tidies names; Vision still knows which lines were hard to read, and the rules find the subtotal.
+            for i in smart.items.indices {
+                let price = String(format: "%.2f", smart.items[i].price)
+                let source = lines.first { $0.text.contains(price) || $0.text.contains(price.replacingOccurrences(of: ".", with: ",")) }
+                smart.items[i].unsure = source == nil || (source?.confidence ?? 1) < sureEnough
+            }
+            smart.subtotal = basic.subtotal
+            if smart.total == nil { smart.total = basic.total }
+            return smart
+        }
         #endif
         return basic
     }
 
+    static func read(_ image: UIImage) async -> ReceiptRead { await read([image]) }
+
+    /// Below this, Vision is guessing: we show the line as "Check this".
+    static let sureEnough: Float = 0.5
+
     /// Receipts put the name and price far apart on one line; stitch pieces at the same height back together.
-    private static func rows(_ obs: [VNRecognizedTextObservation]) -> [String] {
-        let pieces = obs.compactMap { o -> (y: CGFloat, x: CGFloat, h: CGFloat, s: String)? in
-            guard let s = o.topCandidates(1).first?.string else { return nil }
-            return (o.boundingBox.midY, o.boundingBox.minX, o.boundingBox.height, s)
+    private static func rows(_ obs: [VNRecognizedTextObservation]) -> [ReceiptLine] {
+        let pieces = obs.compactMap { o -> (y: CGFloat, x: CGFloat, h: CGFloat, s: String, c: Float)? in
+            guard let top = o.topCandidates(1).first else { return nil }
+            return (o.boundingBox.midY, o.boundingBox.minX, o.boundingBox.height, top.string, top.confidence)
         }
         .sorted { $0.y > $1.y }
-        var rows: [[(y: CGFloat, x: CGFloat, h: CGFloat, s: String)]] = []
+        var rows: [[(y: CGFloat, x: CGFloat, h: CGFloat, s: String, c: Float)]] = []
         for p in pieces {
             if let last = rows.last, let first = last.first, abs(first.y - p.y) < max(first.h, p.h) * 0.6 {
                 rows[rows.count - 1].append(p)
             } else { rows.append([p]) }
         }
-        return rows.map { $0.sorted { $0.x < $1.x }.map(\.s).joined(separator: "  ") }
+        return rows.map { r in
+            ReceiptLine(text: r.sorted { $0.x < $1.x }.map(\.s).joined(separator: "  "), confidence: r.map(\.c).min() ?? 1)
+        }
     }
 
     private static let skip = ["subtotal", "sub total", "sub-total", "tax", "gst", "vat", "service", "svc", "tip", "gratuity", "change",
                                "cash", "card", "visa", "mastercard", "amex", "balance", "rounding", "discount", "table", "guest",
                                "receipt", "invoice", "tel", "phone", "date", "time", "total", "amount", "due", "paid", "payment", "thank"]
 
-    static func parse(_ lines: [String]) -> ReceiptRead {
+    static func parse(_ lines: [String]) -> ReceiptRead { parse(lines.map { ReceiptLine(text: $0, confidence: 1) }) }
+
+    static func parse(_ lines: [ReceiptLine]) -> ReceiptRead {
         let priceRe = try! NSRegularExpression(pattern: #"([£$€₹¥]|S\$|RM|AED|HK\$)?\s?(\d{1,5}[.,]\d{2})\s*$"#)
         var items: [ReceiptItem] = []
         var total: Double?
+        var subtotal: Double?
         var currency = ""
         for raw in lines {
-            let line = raw.trimmingCharacters(in: .whitespaces)
+            let line = raw.text.trimmingCharacters(in: .whitespaces)
             let ns = line as NSString
             guard let m = priceRe.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { continue }
             let sym = m.range(at: 1).location != NSNotFound ? ns.substring(with: m.range(at: 1)) : ""
@@ -86,6 +148,10 @@ enum ReceiptReader {
             let amount = Double(ns.substring(with: m.range(at: 2)).replacingOccurrences(of: ",", with: ".")) ?? 0
             let label = ns.substring(to: m.range.location).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             let lower = label.lowercased()
+            if lower.contains("subtotal") || lower.contains("sub total") || lower.contains("sub-total") {
+                subtotal = amount
+                continue
+            }
             if lower.contains("total") && !lower.contains("sub") || lower.contains("amount due") || lower.contains("grand") {
                 total = amount     // the last total wins (it's usually the grand total)
                 continue
@@ -94,9 +160,10 @@ enum ReceiptReader {
             let name = label.replacingOccurrences(of: #"^\d+\s*[xX@]?\s+"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespaces)
             guard name.rangeOfCharacter(from: .letters) != nil else { continue }
-            items.append(ReceiptItem(name: name == name.uppercased() ? name.capitalized : name, price: amount))
+            items.append(ReceiptItem(name: name == name.uppercased() ? name.capitalized : name, price: amount,
+                                     unsure: raw.confidence < sureEnough))
         }
-        return ReceiptRead(items: Array(items.prefix(40)), total: total, currency: currency)
+        return ReceiptRead(items: Array(items.prefix(40)), total: total, currency: currency, subtotal: subtotal)
     }
 }
 
@@ -141,9 +208,45 @@ extension CGImagePropertyOrientation {
     }
 }
 
+/// Backup reader on our server (Gemini Flash-Lite, capped per day). Only called when the phone's read failed its
+/// checks, and only when signed in. Returns nil if it's off, capped, offline or no better.
+enum CloudReceipt {
+    private struct Out: Decodable {
+        struct Item: Decodable { let name: String; let price: Double; let unsure: Bool? }
+        let items: [Item]; let subtotal: Double?; let total: Double?; let currency: String?
+    }
+
+    static func read(_ images: [UIImage]) async -> ReceiptRead? {
+        guard API.token != nil, !AppConfig.demo, let jpeg = stitched(images) else { return nil }
+        struct Body: Encodable { let jpeg: String }
+        guard let o: Out = try? await API.call("POST", "/receipt/read", body: Body(jpeg: jpeg.base64EncodedString())) else { return nil }
+        let items = o.items.map { ReceiptItem(name: $0.name, price: $0.price, unsure: $0.unsure ?? false) }
+        guard !items.isEmpty || o.total != nil else { return nil }
+        return ReceiptRead(items: items, total: o.total, currency: o.currency ?? "", subtotal: o.subtotal)
+    }
+
+    /// The parts of a long receipt, one under the other, shrunk to keep the upload small (about 300 KB).
+    private static func stitched(_ images: [UIImage]) -> Data? {
+        guard !images.isEmpty else { return nil }
+        let width: CGFloat = 1100
+        let sized = images.map { CGSize(width: width, height: $0.size.height * width / max($0.size.width, 1)) }
+        var height = sized.map(\.height).reduce(0, +)
+        let scale = min(1, 3600 / max(height, 1))
+        height *= scale
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        let out = UIGraphicsImageRenderer(size: CGSize(width: width * scale, height: height), format: fmt).image { _ in
+            var y: CGFloat = 0
+            for (img, sz) in zip(images, sized) {
+                img.draw(in: CGRect(x: 0, y: y, width: sz.width * scale, height: sz.height * scale)); y += sz.height * scale
+            }
+        }
+        return out.jpegData(compressionQuality: 0.7)
+    }
+}
+
 /// The document camera, which finds the receipt's edges and flattens it.
 struct ReceiptCamera: UIViewControllerRepresentable {
-    var onScan: (UIImage?) -> Void
+    var onScan: ([UIImage]) -> Void
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let vc = VNDocumentCameraViewController()
         vc.delegate = context.coordinator
@@ -153,13 +256,13 @@ struct ReceiptCamera: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onScan: onScan) }
 
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
-        let onScan: (UIImage?) -> Void
-        init(onScan: @escaping (UIImage?) -> Void) { self.onScan = onScan }
+        let onScan: ([UIImage]) -> Void
+        init(onScan: @escaping ([UIImage]) -> Void) { self.onScan = onScan }
         func documentCameraViewController(_ c: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            onScan(scan.pageCount > 0 ? scan.imageOfPage(at: 0) : nil)
+            onScan((0..<min(scan.pageCount, 4)).map { scan.imageOfPage(at: $0) })   // long receipts: up to four parts
         }
-        func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { onScan(nil) }
-        func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { onScan(nil) }
+        func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { onScan([]) }
+        func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { onScan([]) }
     }
 }
 
@@ -174,15 +277,16 @@ struct ReceiptButton: View {
     @State private var reading = false
     @State private var read: ReceiptRead?
     @State private var result: String?
+    @State private var failed = false
 
     var body: some View {
-        Button { if AppConfig.demo { read = ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26), ReceiptItem(name: "Negroni", price: 24), ReceiptItem(name: "Tiramisu", price: 16)], total: 115.5, currency: "S$") } else { scanning = true } } label: {
+        Button { if AppConfig.demo { read = ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26), ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)], total: 124.18, currency: "S$", subtotal: 104) } else { scanning = true } } label: {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text.viewfinder").font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
                     .frame(width: 40, height: 40).background(tint.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
-                    Text(result ?? (shared ? "We'll list it all and split it for you" : "We'll fill in what you had and what it cost"))
+                    Text(result ?? "Lay it flat, flash off. Long receipt? Scan it in parts.")
                         .font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -194,18 +298,24 @@ struct ReceiptButton: View {
         .buttonStyle(.pressable)
         .disabled(!VNDocumentCameraViewController.isSupported && !AppConfig.demo)
         .fullScreenCover(isPresented: $scanning) {
-            ReceiptCamera { img in
+            ReceiptCamera { imgs in
                 scanning = false
-                guard let img else { return }
+                guard !imgs.isEmpty else { return }
                 reading = true
                 Task {
-                    let r = await ReceiptReader.read(img)
+                    let r = await ReceiptReader.read(imgs)
                     reading = false
-                    if r.items.isEmpty && r.total == nil { result = "Couldn't make that one out. Try flatter, with more light." }
-                    else { read = r }
+                    if r.unreadable { failed = true } else { read = r }
                 }
             }
             .ignoresSafeArea()
+        }
+        .confirmationDialog("We couldn't read that one", isPresented: $failed, titleVisibility: .visible) {
+            Button("Try again") { scanning = true }
+            Button("Just enter the total") { read = .empty }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame.")
         }
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, people: people, shared: shared, tint: tint) { res in
@@ -218,7 +328,7 @@ struct ReceiptButton: View {
         .sensoryFeedback(.success, trigger: result)
     }
 
-    private struct ReadBox: Identifiable { let read: ReceiptRead; var id: Int { read.items.count &+ Int(read.total ?? 0) } }
+    private struct ReadBox: Identifiable { let read: ReceiptRead; var id: Int { read.hashValue } }
 }
 
 /// The receipt, checked: every item and price, a way to add what it missed, the total, then (for a shared bill)
@@ -236,12 +346,34 @@ struct ReceiptSheet: View {
     @State private var pickMine = false
     @State private var mine: Set<UUID> = []
     @State private var loaded = false
+    @State private var totalText = ""
 
     private var cur: String { read.currency }
     private var itemsTotal: Double { items.map(\.price).reduce(0, +) }
+    private var total: Double? { Self.number(totalText) }
     /// Tax and service, spread over items in proportion, so picked items carry their fair share of the extras.
-    private var extrasFactor: Double { (read.total ?? 0) > itemsTotal && itemsTotal > 0 ? (read.total ?? 0) / itemsTotal : 1 }
-    private var billTotal: Double { max(itemsTotal, read.total ?? 0) }
+    private var extrasFactor: Double { (total ?? 0) > itemsTotal && itemsTotal > 0 ? (total ?? 0) / itemsTotal : 1 }
+    private var billTotal: Double { max(itemsTotal, total ?? 0) }
+    private var unsureCount: Int { items.filter(\.unsure).count }
+
+    static func number(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) }
+    static func plain(_ v: Double) -> String { String(format: "%.2f", v) }
+
+    /// The receipt checking itself. Items should match the printed subtotal; without one, they can't be more than the total.
+    private enum Check { case good, short(Double, Double), over(Double, Double), none }
+    private var check: Check {
+        guard !items.isEmpty else { return .none }
+        if let sub = read.subtotal {
+            return abs(itemsTotal - sub) < 0.05 ? .good : itemsTotal < sub ? .short(itemsTotal, sub) : .over(itemsTotal, sub)
+        }
+        if let t = total {
+            if itemsTotal > t + 0.05 { return .over(itemsTotal, t) }
+            // Tax and service rarely add more than about 30%; a bigger gap usually means a line was missed.
+            if itemsTotal < t / 1.32 { return .short(itemsTotal, t) }
+            return .good
+        }
+        return .none
+    }
     private var myShare: Double {
         pickMine ? items.filter { mine.contains($0.id) }.map(\.price).reduce(0, +) * extrasFactor : billTotal / Double(max(1, people))
     }
@@ -250,23 +382,43 @@ struct ReceiptSheet: View {
         NavigationStack {
             List {
                 if step == 0 {
+                    checkSection
                     Section {
                         ForEach($items) { $it in
-                            HStack {
-                                TextField("Item", text: $it.name).font(Typo.body)
-                                Spacer()
-                                Text(Money.format(cur, it.price)).font(Typo.body.monospacedDigit()).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    TextField("Item", text: $it.name).font(Typo.body)
+                                    Spacer()
+                                    PriceField(value: $it.price, currency: cur)
+                                }
+                                if it.unsure {
+                                    Text("Hard to read. Check the name and price.")
+                                        .font(Typo.caption).foregroundStyle(Theme.amberText)
+                                }
                             }
+                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : nil)
+                            .onChange(of: it.name) { _, _ in it.unsure = false }
+                            .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
                         .onDelete { items.remove(atOffsets: $0) }
                         Button { adding = true } label: {
                             Label("Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
                         }
-                    } header: { Text("What's on the receipt") } footer: { Text("Swipe left to remove a line. Tap a name to fix it.") }
+                    } header: { Text("What's on the receipt") } footer: { Text("Swipe left to remove a line. Tap a name or price to fix it.") }
                     Section {
                         row("Items", itemsTotal)
-                        if let t = read.total, t > itemsTotal + 0.01 { row("Tax and service", t - itemsTotal) }
-                        row("Total", billTotal, bold: true)
+                        if let t = total, t > itemsTotal + 0.01, !items.isEmpty { row("Tax and service", t - itemsTotal) }
+                        HStack {
+                            Text("Total").font(Typo.headline)
+                            Spacer()
+                            Text(cur).foregroundStyle(.secondary)
+                            TextField("0.00", text: $totalText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                                .font(Typo.headline.monospacedDigit()).frame(maxWidth: 110)
+                        }
+                    } footer: {
+                        if read.total == nil {
+                            Text("Couldn't read the total. Check the bottom of the receipt and type it in.").foregroundStyle(Theme.amberText)
+                        }
                     }
                 } else {
                     Section {
@@ -308,14 +460,52 @@ struct ReceiptSheet: View {
                 PrimaryButton(title: shared && step == 0 ? "Next: your share" : "Save") {
                     if shared && step == 0 { withAnimation { step = 1 } } else { save() }
                 }
-                .disabled(items.isEmpty || (step == 1 && pickMine && mine.isEmpty))
+                .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .sheet(isPresented: $adding) {
                 AddReceiptItem(currency: cur, tint: tint) { items.append($0) }
                     .presentationDetents([.height(320)]).presentationCornerRadius(28)
             }
-            .onAppear { if !loaded { loaded = true; items = read.items } }
+            .onAppear {
+                if !loaded { loaded = true; items = read.items; totalText = read.total.map(Self.plain) ?? "" }
+            }
+        }
+    }
+
+    /// What the self-check found, in plain words, with a way to fix it right there.
+    @ViewBuilder private var checkSection: some View {
+        switch check {
+        case .good where unsureCount == 0:
+            Section { Label("Adds up. Nice clean receipt.", systemImage: "checkmark.seal.fill").font(Typo.secondary).foregroundStyle(Theme.green) }
+        case .short(let have, let want):
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Something's missing", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
+                    Text("Items add up to \(Money.format(cur, have)), the receipt says \(Money.format(cur, want)). A line may be bent out of view or faded.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                    Button("Add what's missing") { adding = true }.font(Typo.headline).foregroundStyle(tint)
+                }
+                .padding(.vertical, 4)
+            }
+        case .over(let have, let want):
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Doesn't add up", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
+                    Text("Items come to \(Money.format(cur, have)), more than the \(Money.format(cur, want)) printed. A price was probably misread. Check the highlighted ones.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+        default:
+            if unsureCount > 0 {
+                Section {
+                    Label("\(unsureCount) \(unsureCount == 1 ? "line was" : "lines were") hard to read. Give \(unsureCount == 1 ? "it" : "them") a quick look.",
+                          systemImage: "eye.fill").font(Typo.secondary).foregroundStyle(Theme.amberText)
+                }
+            } else if items.isEmpty {
+                Section { Text("Type the total below, and add items if you want them in your stats.").font(Typo.secondary).foregroundStyle(.secondary) }
+            }
         }
     }
 
@@ -342,6 +532,23 @@ struct ReceiptSheet: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// A price you can tap to fix.
+private struct PriceField: View {
+    @Binding var value: Double
+    let currency: String
+    @State private var text = ""
+    var body: some View {
+        HStack(spacing: 2) {
+            if !currency.isEmpty { Text(currency).foregroundStyle(.secondary) }
+            TextField("0.00", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                .frame(width: 72)
+        }
+        .font(Typo.body.monospacedDigit())
+        .onAppear { text = ReceiptSheet.plain(value) }
+        .onChange(of: text) { _, t in if let v = ReceiptSheet.number(t), abs(v - value) > 0.001 { value = v } }
     }
 }
 

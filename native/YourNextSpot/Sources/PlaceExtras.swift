@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import CryptoKit
+import Vision
 
 // MARK: - Opening hours, cuisine and contact details from OpenStreetMap
 //
@@ -310,7 +311,7 @@ final class PlaceImages {
     }
 
     private func key(_ p: Place, _ size: CGSize) -> String {
-        let raw = "v2|\(p.id)|\(Int(size.width))x\(Int(size.height))"
+        let raw = "v4|\(p.id)|\(Int(size.width))x\(Int(size.height))"
         return SHA256.hash(data: Data(raw.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -325,7 +326,9 @@ final class PlaceImages {
     }
 
     /// Street view if Apple has it there, otherwise a map. Never more than three requests at once.
-    enum Source: String { case website, wikimedia, street, map }
+    enum Source: String { case google, website, wikimedia, street, map }
+    /// Real photos of the venue (as opposed to a street view or a map).
+    static func isReal(_ s: Source?) -> Bool { s == .google || s == .website || s == .wikimedia }
 
     /// Where the cached picture for a place came from, for the little credit line.
     func source(_ p: Place, size: CGSize) -> Source? {
@@ -364,7 +367,20 @@ final class PlaceImages {
         let social = ["instagram.", "facebook.", "linktr.ee", "tiktok.", "wa.me", "x.com", "twitter.", "oddle.me", "ubereats.", "deliveroo.",
                       "talabat.", "grab.com", "zomato.", "swiggy.", "doordash.", "opentable.", "sevenrooms.", "resy.", "exploretock.",
                       "quandoo.", "thefork.", "chope.", "google.", "bit.ly", "square.site", "toasttab."]
-        if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) { img = Self.fill(w, size); src = .website }
+        // Free first: the venue's own website photo, when it's a real, big photo (not a logo).
+        let hero = size.width >= 600
+        if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
+           !hero || w.size.width * w.scale >= 900 { img = Self.fill(w, size); src = .website }
+        // Big hero spots then get a real Google photo (paid per photo, capped per day on our server). One download
+        // per place per phone, shared by every size, so the place page, Right now, poster and celebration cost 1, not 4.
+        if img == nil, hero, let g = await googleCover(p) {
+            img = Self.fill(g.image, size); src = .google
+            UserDefaults.standard.set(g.credit, forKey: "img-attr-" + key(p, size))
+        }
+        // A small website image is still better than nothing when Google had none.
+        if img == nil, hero, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) {
+            img = Self.fill(w, size); src = .website
+        }
         if img == nil, let w = await Self.commonsImage(p, width: Int(size.width)) { img = Self.fill(w, size); src = .wikimedia }
         if img == nil {
             let scene: MKLookAroundScene?
@@ -375,6 +391,8 @@ final class PlaceImages {
                 opts.size = size
                 opts.pointOfInterestFilter = .excludingAll
                 img = try? await MKLookAroundSnapshotter(scene: scene, options: opts).snapshot.image
+                // Look Around sometimes leaves big black holes where imagery is missing: skip those.
+                if let i = img, Self.blackShare(i) > 0.06 { img = nil }
                 if img != nil { src = .street }
             }
         }
@@ -385,6 +403,49 @@ final class PlaceImages {
         UserDefaults.standard.set(src.rawValue, forKey: "img-src-" + k)
         if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
         return img
+    }
+
+    /// Who took a Google photo, which Google asks us to show with it.
+    func credit(_ p: Place, size: CGSize) -> String? { UserDefaults.standard.string(forKey: "img-attr-" + key(p, size)) }
+
+    /// The Google cover for a place: downloaded once at full width and kept on the phone, then cropped for each size.
+    /// The server picks a big landscape shot from Google's list for free; if it still turns out to be a logo, a menu
+    /// or a screenshot, we ask once for the runner-up. A place with no Google photo isn't asked again for a week.
+    private func googleCover(_ p: Place) async -> (image: UIImage, credit: String)? {
+        guard !AppConfig.demo || Launch.has("-google"), API.token != nil || Launch.has("-google") else { return nil }
+        let k = key(p, CGSize(width: 0, height: 0))
+        let file = Self.dir.appendingPathComponent("g-" + k + ".jpg")
+        let creditKey = "img-gcredit-" + k, noneKey = "img-gnone-" + k
+        if let img = UIImage(contentsOfFile: file.path) { return (img, UserDefaults.standard.string(forKey: creditKey) ?? "Google") }
+        if let t = UserDefaults.standard.object(forKey: noneKey) as? Date, t.timeIntervalSinceNow > -7 * 86_400 { return nil }
+        struct R: Decodable { let url: URL; let attribution: String? }
+        for rank in 0...1 {
+            let r: R
+            do {
+                r = try await API.call("GET", "/place-photo", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)", "w": "1600", "rank": "\(rank)"])
+            } catch {
+                // 404: Google has nothing usable here. Anything else (cap reached, offline) is worth trying again later.
+                if case APIError.server(let m) = error, m.hasPrefix("No photo") { UserDefaults.standard.set(Date(), forKey: noneKey) }
+                return nil
+            }
+            guard let (data, resp) = try? await URLSession.shared.data(from: r.url), (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let img = UIImage(data: data) else { return nil }
+            guard await Self.goodCover(img) else { continue }
+            let credit = r.attribution.map { "Google · \($0)" } ?? "Google"
+            try? data.write(to: file)
+            UserDefaults.standard.set(credit, forKey: creditKey)
+            return (img, credit)
+        }
+        UserDefaults.standard.set(Date(), forKey: noneKey)
+        return nil
+    }
+
+    /// A photo worth putting on a banner: not a logo or flat graphic, and not what Apple's on-device aesthetics model
+    /// calls a "utility" image (menus, receipts, screenshots, signs). Nothing leaves the phone.
+    private nonisolated static func goodCover(_ img: UIImage) async -> Bool {
+        guard looksLikePhoto(img) else { return false }
+        guard let cg = img.cgImage, let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: cg) else { return true }
+        return !obs.isUtility && obs.overallScore > -0.3
     }
 
     /// The venue's own picture from its website: the preview image it declares (og:image / twitter:image), or failing
@@ -406,10 +467,42 @@ final class PlaceImages {
             guard let (bytes, r) = try? await URLSession.shared.data(for: ireq), (r as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: bytes) else { continue }
             let w = image.size.width * image.scale, h = image.size.height * image.scale
-            guard w >= 400, h >= 250, (0.55...2.4).contains(w / h) else { continue }
+            guard w >= 400, h >= 250, (0.55...2.4).contains(w / h), looksLikePhoto(image) else { continue }
             return image
         }
         return nil
+    }
+
+    /// Sites love to use their logo as the preview image. A logo is mostly one flat background colour with few
+    /// distinct colours; a photo of food or a room isn't. Judged on a tiny 24×24 copy, so it's instant.
+    nonisolated static func blackShare(_ image: UIImage) -> Double {
+        guard let cg = image.cgImage else { return 0 }
+        let n = 32
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        guard let ctx = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var black = 0
+        for i in stride(from: 0, to: px.count, by: 4) where px[i] < 12 && px[i + 1] < 12 && px[i + 2] < 12 { black += 1 }
+        return Double(black) / Double(n * n)
+    }
+
+    nonisolated static func looksLikePhoto(_ image: UIImage) -> Bool {
+        guard let cg = image.cgImage else { return false }
+        let n = 24
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        guard let ctx = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return true }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var bins: [Int: Int] = [:]
+        for i in stride(from: 0, to: px.count, by: 4) {
+            let key = (Int(px[i]) >> 4) << 8 | (Int(px[i + 1]) >> 4) << 4 | Int(px[i + 2]) >> 4
+            bins[key, default: 0] += 1
+        }
+        let top = bins.values.max() ?? 0
+        let dominant = Double(top) / Double(n * n)
+        return dominant < 0.35 && bins.count >= 60
     }
 
     /// Image URLs worth trying, best first: declared preview images, then big-looking <img> photos. Logos and icons left out.
@@ -541,11 +634,15 @@ struct PlaceThumb: View {
     var item: MKMapItem? = nil
     var size = CGSize(width: 160, height: 160)
     var corner: CGFloat = 14
+    /// For big hero spots: a street view of parked cars or a map never leads. Show designed art instead.
+    var hero = false
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
-            if let image {
+            if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), !PlaceImages.isReal(src) {
+                HeroArt(experience: place.experience)
+            } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else {
                 Shimmer(tint: place.experience.color)
@@ -557,6 +654,23 @@ struct PlaceThumb: View {
             if let c = PlaceImages.shared.cached(place, size: size) { image = c; return }
             let img = await PlaceImages.shared.image(for: place, item: item, size: size)
             withAnimation(.easeOut(duration: 0.35)) { image = img }
+        }
+    }
+}
+
+/// What a hero shows when the only picture we have is a street view or a map: the spot's colour, its icon
+/// large and quiet, and a soft light. Calm and on-brand, never a car park.
+struct HeroArt: View {
+    let experience: Experience
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x2A231E)), Color(uiColor: UIColor(hex: 0x1E1A16))], startPoint: .topLeading, endPoint: .bottomTrailing)
+            RadialGradient(colors: [experience.color.opacity(0.45), .clear], center: .topTrailing, startRadius: 10, endRadius: 380)
+            GeometryReader { g in
+                ExperienceIcon(experience: experience, color: experience.color.opacity(0.55))
+                    .frame(width: g.size.height * 0.62, height: g.size.height * 0.62)
+                    .position(x: g.size.width * 0.76, y: g.size.height * 0.40)
+            }
         }
     }
 }

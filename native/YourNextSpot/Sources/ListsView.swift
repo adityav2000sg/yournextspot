@@ -98,18 +98,23 @@ struct ListCard: View {
     var body: some View {
         let places = Array(list.places.prefix(4))
         VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .bottomLeading) {
+            ZStack(alignment: .topTrailing) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
                     ForEach(0..<4, id: \.self) { i in
-                        Rectangle().fill(i < places.count ? places[i].experience.color.opacity(0.35 + Double(i) * 0.12) : Theme.fill)
-                            .frame(height: 52)
+                        if !places.isEmpty {
+                            Color.clear.frame(height: 52)
+                                .overlay(PlaceThumb(place: places[i % places.count], size: CGSize(width: 150, height: 104), corner: 0))
+                                .clipped()
+                        } else {
+                            Rectangle().fill(Theme.fill).frame(height: 52)
+                        }
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                Text(list.emoji).font(.system(size: 26))
-                    .frame(width: 44, height: 44)
+                Text(list.emoji).font(.system(size: 18))
+                    .frame(width: 32, height: 32)
                     .background(Theme.card, in: Circle())
-                    .padding(8)
+                    .padding(6)
             }
             Text(list.name).font(Typo.headline).lineLimit(1)
             Text("\(list.placeIDs.count) spots").font(Typo.secondary).foregroundStyle(.secondary)

@@ -285,7 +285,9 @@ final class Store: ObservableObject {
         for v in mine where best[v.place.id] == nil || best[v.place.id]!.1.rawValue < v.rating.rawValue { best[v.place.id] = (v.place, v.rating) }
         let order = rankings[e.rawValue] ?? []
         let ranked = order.compactMap { best[$0]?.0 }
-        let rest = best.values.filter { !order.contains($0.0.id) }.sorted { $0.1.rawValue > $1.1.rawValue }.map(\.0)
+        // Same verdict? Then by name, so the order is the same every time (a dictionary has no order of its own).
+        let rest = best.values.filter { !order.contains($0.0.id) }
+            .sorted { $0.1.rawValue != $1.1.rawValue ? $0.1.rawValue > $1.1.rawValue : $0.0.name < $1.0.name }.map(\.0)
         return ranked + rest
     }
 

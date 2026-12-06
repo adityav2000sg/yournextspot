@@ -7,7 +7,7 @@ enum Theme {
     // Colour roles
     // Brand: Chilli
     static let primary = dynamic(light: 0xC21E2B, dark: 0xE0353D)      // chilli red: deep and cool, never carrot
-    static let green = dynamic(light: 0x2F7D32, dark: 0x5CBF63)        // chilli stem green, the partner colour
+    static let green = dynamic(light: 0x2F7D32, dark: 0x449A4C)        // chilli stem green, the partner colour
     /// The deep green for big panels, the same in light and dark (the bright dark-mode green is for small marks only).
     static let deepGreen = Color(uiColor: UIColor(hex: 0x2F7D32))
     /// Avatar colours: the brand's reds, greens and browns, never a random hue.
@@ -16,8 +16,8 @@ enum Theme {
     static let peach = dynamic(light: 0xF6D5D1, dark: 0x3A1A1C)        // soft blush for quiet fills
     static let ink = dynamic(light: 0x1E1A16, dark: 0xF6EEE6)
     static let restaurant = dynamic(light: 0xC21E2B, dark: 0xE0353D)   // chilli, the brand's home turf
-    static let coffee = dynamic(light: 0x7A4A2E, dark: 0x9A6446)       // dark roast
-    static let bar = dynamic(light: 0x2F7D32, dark: 0x5CBF63)          // lime and jalapeño green
+    static let coffee = dynamic(light: 0x7A4A2E, dark: 0x7E4B31)       // dark roast
+    static let bar = dynamic(light: 0x2F7D32, dark: 0x449A4C)          // lime and jalapeño green
     static let onPrimary = Color.white
 
     static let ground = dynamic(light: 0xFFF5EA, dark: 0x0F0C0B)     // cream / charred black

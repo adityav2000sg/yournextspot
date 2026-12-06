@@ -1,14 +1,20 @@
 import { Router } from "express";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { prisma } from "../prisma.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
 
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 
-function page(title: string, body: string) {
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function page(title: string, body: string, meta = "") {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Chili</title>
+<title>${title} · Chili</title>${meta}
 <style>
   body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
   main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
@@ -53,13 +59,38 @@ pagesRouter.get("/support", (_req, res) => {
 <p><a href="/privacy">Privacy policy</a></p>`));
 });
 
-pagesRouter.get("/invite/:code", (req, res) => {
+// The picture WhatsApp, iMessage and others show under an invite link.
+const ogInvite = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/og-invite.png");
+pagesRouter.get("/og/invite.png", (_req, res) => {
+  if (!fs.existsSync(ogInvite)) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=86400").sendFile(ogInvite);
+});
+
+pagesRouter.get("/invite/:code", async (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 12).toUpperCase();
-  res.type("html").send(page("You're invited", `
-<h1>You're invited to Chili</h1>
-<p>A friend wants to swap spots with you: where they've eaten, what they'd go back for, and what's on their hit list.</p>
+  // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
+  const inviter = await prisma.user.findUnique({ where: { inviteCode: code }, select: { id: true, displayName: true } }).catch(() => null);
+  const first = inviter?.displayName?.trim().split(/\s+/)[0];
+  const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id } }).catch(() => 0) : 0;
+  const who = first ? esc(first) : "A friend";
+  const title = first ? `${who} invited you to Chili` : "You're invited to Chili";
+  const desc = spots > 1
+    ? `${who} has logged ${spots} spots. Swap restaurants, cafés and bars, and see where they'd go back.`
+    : "Log every restaurant, café and bar you love, and swap spots with friends.";
+  const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
+  const meta = `
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${base}/og/invite.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-itunes-app" content="app-argument=yournextspot://invite/${code}">`;
+  res.type("html").send(page(title, `
+<h1>${title}</h1>
+<p>${desc}</p>
 <a class="btn" href="yournextspot://invite/${code}">Open in the app</a>
-<p class="muted" style="margin-top:22px">Don't have it yet? Get Chili from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`));
+<p class="muted" style="margin-top:22px">Don't have it yet? Get Chili from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`, meta));
 });
 
 pagesRouter.get("/showdown/:code", (req, res) => {

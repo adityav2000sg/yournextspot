@@ -18,6 +18,7 @@ import { nativeRouter } from "./routes/native.js";
 import { cloudPhotosRouter } from "./routes/cloudPhotos.js";
 import { placePhotosRouter } from "./routes/placePhotos.js";
 import { receiptReadRouter } from "./routes/receiptRead.js";
+import { recsRouter } from "./routes/recs.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
 
@@ -67,6 +68,7 @@ api.use("/native", nativeRouter);
 api.use("/native", cloudPhotosRouter);
 api.use("/native", placePhotosRouter);
 api.use("/native", receiptReadRouter);
+api.use("/native", recsRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);

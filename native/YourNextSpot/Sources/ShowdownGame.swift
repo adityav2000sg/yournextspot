@@ -388,7 +388,7 @@ final class Showdown: ObservableObject {
         return try await send(req)
     }
 
-    static func post<T: Decodable>(code: String, _ action: String, body: some Encodable, secret: String) async throws -> T {
+    static func post<T: Decodable>(code: String, _ action: String, body: some Encodable, secret: String? = nil) async throws -> T {
         try await post(path: "/\(code)/\(action)", body: body, secret: secret)
     }
 

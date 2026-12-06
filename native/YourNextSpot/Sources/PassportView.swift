@@ -6,6 +6,7 @@ struct PassportView: View {
     @State private var filter: Experience? = Launch.value("-filter").flatMap(Experience.init(rawValue:))
     @State private var showSearch = false
     @State private var showProfile = false
+    @State private var showWrapped = Launch.has("-wrapped")
 
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
@@ -30,6 +31,10 @@ struct PassportView: View {
                     }
                     .scrollClipDisabled()
                     .padding(.bottom, 6)
+
+                    if WrappedData.season && !store.visits.isEmpty {
+                        WrappedEntryCard(year: WrappedData.wrappedYear) { showWrapped = true }.padding(.bottom, 6)
+                    }
 
                     let d = PassportData.make(filter, store: store)
                     if d.visits == 0 {
@@ -59,6 +64,7 @@ struct PassportView: View {
             .appDestinations()
             .sheet(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
+            .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)) }
         }
     }
 }

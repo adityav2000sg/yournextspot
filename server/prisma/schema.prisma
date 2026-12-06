@@ -338,8 +338,12 @@ model CloudPhoto {
 /// Our place key → Google place ID (Google allows keeping place IDs indefinitely). null = Google has no match.
 model GooglePlaceRef {
   key       String   @id
-  googleId  String?
-  checkedAt DateTime @default(now())
+  googleId    String?
+  checkedAt   DateTime @default(now())
+  /// Which of Google's photos (in our ranked order) is the cover: learned when phones reject logos, or picked by hand.
+  coverRank   Int?
+  /// Picked by an admin: phones' automatic skips can't move it.
+  coverLocked Boolean  @default(false)
 }
 
 /// Google photo loads per UTC day, so a hard daily cap keeps the bill predictable.

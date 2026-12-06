@@ -262,13 +262,31 @@ struct SearchAddView: View {
           }
             Text("Apple Maps shows the closest matches to you and the city you're browsing. For somewhere else, add the city, like \u{201C}\(apple.query) Sydney\u{201D}.")
                 .font(Typo.caption).foregroundStyle(.secondary)
-        } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty {
+        } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Nothing called that. Yet.").font(Typo.title)
                 Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(.secondary)
             }
             .padding(.top, 8)
             .transition(.opacity)
+        }
+        // A filter shouldn't make a spot vanish: "Dishoom" with Coffee on still finds it, just flagged as not a café.
+        if let filter, !apple.loading {
+            let q = apple.query.lowercased().trimmingCharacters(in: .whitespaces)
+            let hidden = apple.items.filter { Place(item: $0).experience != filter }
+            let strong = hidden.filter { ($0.name ?? "").lowercased().contains(q) }
+            let show = groups.isEmpty ? hidden : strong
+            if !show.isEmpty {
+                ResultGroup(title: "Not \(filter.name.lowercased()), but did you mean") {
+                    ForEach(Array(show.prefix(5).enumerated()), id: \.element) { i, item in
+                        NavigationLink(value: Route.place(Place(item: item))) {
+                            PlaceResultRow(item: item, here: apple.here, badge: Place(item: item).experience.single)
+                        }
+                        .buttonStyle(.pressable)
+                        .staggerIn(i)
+                    }
+                }
+            }
         }
         let others = apple.completions.filter { c in !groups.contains { $0.id == c.title.lowercased() } }
         if !others.isEmpty && !apple.loading && apple.items.count < 3 {

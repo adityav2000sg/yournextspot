@@ -351,28 +351,8 @@ struct FromCalendarCard: View {
     @State private var showAll = false
 
     var body: some View {
-        if watch.canAsk && !watch.askDismissed {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "calendar.badge.clock").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Never forget a booking").font(Typo.headline)
-                    Text("Chili can spot restaurant and bar bookings in your calendar, then remind you to log them. It all stays on your phone.")
-                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 10) {
-                        Button("Connect calendar") { Task { await watch.connect(store: store) } }
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
-                        Button("Not now") { withAnimation(.snappy) { watch.askDismissed = true } }
-                            .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 4)
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        } else if !watch.unlogged.isEmpty {
+        // Asking for the calendar is a step in Home's "Get set up" card.
+        if !watch.unlogged.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 Button { showAll = true } label: {
                     SectionHeader(title: "From your calendar", action: watch.unlogged.count > 1 ? "\(watch.unlogged.count) to log ›" : "See all ›")

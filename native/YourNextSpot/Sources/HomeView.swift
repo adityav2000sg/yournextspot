@@ -22,6 +22,7 @@ struct HomeView: View {
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, 16)
+                        SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
                     } else {
                     // 1. Your city at a glance.
                     NavigationLink(value: Route.map) { HomeHero() }
@@ -31,6 +32,9 @@ struct HomeView: View {
 
                     // 2. One pick for right now.
                     TonightCard().padding(.horizontal, 16).staggerIn(1)
+
+                    // A new account's checklist: sign in, calendar, lists, phone.
+                    SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
 
                     // Bring your history in, or finish rating what you brought.
                     ImportHomeCard(onImport: { showImport = true }, onRate: { showRate = true }).padding(.horizontal, 16)

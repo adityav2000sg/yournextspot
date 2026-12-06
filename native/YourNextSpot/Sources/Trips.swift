@@ -1,0 +1,70 @@
+import SwiftUI
+import ActivityKit
+import UserNotifications
+
+// MARK: - Trips: Directions starts a Live Activity; afterwards Chili asks how it was
+
+@MainActor
+final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+    static let shared = Trips()
+
+    /// A place to log, from tapping a "how was it?" nudge.
+    @Published var logPlace: Place?
+    /// A place to show, from tapping the Live Activity.
+    @Published var showPlace: Place?
+
+    func setUp() {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    /// Called when you tap Directions. Starts the Live Activity and sets a fallback nudge.
+    func start(_ place: Place) {
+        guard !AppConfig.demo, let json = try? JSONEncoder().encode(place) else { return }
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            // If you never tap "I'm here", ask anyway a couple of hours after you set off.
+            TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600)
+        }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        for a in Activity<TripAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        let attrs = TripAttributes(placeID: place.id, name: place.name, area: place.area, experience: place.experience.rawValue,
+                                   colour: place.experience.hex, placeJSON: json)
+        _ = try? Activity.request(attributes: attrs,
+                                  content: ActivityContent(state: .init(arrived: nil), staleDate: Date.now.addingTimeInterval(4 * 3600)),
+                                  pushType: nil)
+    }
+
+    /// Logged it: no need to ask, and the trip is over.
+    func logged(_ place: Place) {
+        TripNudge.cancel(placeID: place.id)
+        for a in Activity<TripAttributes>.activities where a.attributes.placeID == place.id {
+            Task { await a.end(nil, dismissalPolicy: .after(.now + 5)) }
+        }
+    }
+
+    // Show nudges even with the app open, and open the log screen when tapped.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        guard let b64 = info["place"] as? String, let data = Data(base64Encoded: b64),
+              let place = try? JSONDecoder().decode(Place.self, from: data) else { return }
+        await MainActor.run { self.logPlace = place }
+    }
+}
+
+extension Experience {
+    /// Light-mode experience colour as 0xRRGGBB, for the Live Activity.
+    var hex: UInt32 {
+        switch self { case .restaurant: 0xE5432D; case .coffee: 0xB8742A; case .bar: 0x5B3A8E }
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        MainActor.assumeIsolated { Trips.shared.setUp() }
+        return true
+    }
+}

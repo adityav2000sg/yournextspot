@@ -307,6 +307,7 @@ final class Store: ObservableObject {
         if wantToGo.contains(visit.place) { setHitList(visit.place, on: false) }
         if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.city }
         enqueue(.putVisit(visit.id))
+        Trips.shared.logged(visit.place)
         let month = Calendar.current.dateComponents([.year, .month], from: .now)
         let thisMonth = visits.filter { Calendar.current.dateComponents([.year, .month], from: $0.visitDate) == month }.count
         return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth)

@@ -8,6 +8,8 @@ struct HomeView: View {
     @State private var showProfile = Launch.has("-profile")
     @State private var showAll = false
     @State private var searchFilter: Experience? = nil
+    @State private var showImport = Launch.has("-import")
+    @ObservedObject private var router = AppRouter.shared
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -17,13 +19,16 @@ struct HomeView: View {
                         .padding(.horizontal, Theme.margin)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
-                        HomeEmpty { e in searchFilter = e; showSearch = true }.padding(.horizontal, 16)
+                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onPhotos: { showImport = true }).padding(.horizontal, 16)
                     } else {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         NavigationLink(value: Route.map) { MiniMap(city: store.city, visits: store.cityVisits, wants: store.cityWants) }
                             .buttonStyle(.pressable)
                             .staggerIn(0)
                         if !store.visits.isEmpty { MonthLine() }
+                        WeatherPickCard()
+                        ShowdownEntryCard().staggerIn(1)
+                        if store.visits.count < 40 { PhotoImportCard { showImport = true }.staggerIn(2) }
                     }
                     .padding(.horizontal, 16)
 
@@ -91,6 +96,8 @@ struct HomeView: View {
             .appDestinations()
             .sheet(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
+            .sheet(isPresented: $showImport) { PhotoImportView() }
+            .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
         }
     }
 }
@@ -207,6 +214,7 @@ struct UpNextCard: View {
 /// First launch: nothing logged, nothing saved. A map waiting for its first pins.
 struct HomeEmpty: View {
     var onSearch: (Experience?) -> Void
+    var onPhotos: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             EmptyMapHero().frame(height: 220).staggerIn(0)
@@ -224,6 +232,7 @@ struct HomeEmpty: View {
             .fixedSize(horizontal: false, vertical: true)
             .staggerIn(2)
             PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
+            SecondaryButton(title: "Find spots in my photos", icon: "photo.stack") { onPhotos() }.staggerIn(4)
         }
         .padding(18)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))

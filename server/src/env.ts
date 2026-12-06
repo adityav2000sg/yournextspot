@@ -31,6 +31,9 @@ export const env = {
   r2AccessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
   r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
   r2Bucket: process.env.R2_BUCKET ?? "chili-photos",
+  // Google Places (New) for venue photos. Only the photo itself is billed; the daily cap keeps it predictable.
+  googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
+  googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 30),
   // Public web page that opens invite links (and hosts privacy/support pages).
   publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };

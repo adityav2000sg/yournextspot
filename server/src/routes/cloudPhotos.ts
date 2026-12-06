@@ -21,7 +21,8 @@ function me(req: Request) {
   return (req as Request & { auth: AuthPayload }).auth;
 }
 
-cloudPhotosRouter.use((_req, res, next) => {
+// Only for this router's own paths: a bare use() would also catch every other /native request that falls through.
+cloudPhotosRouter.use(["/visits/:clientKey/photos", "/photos"], (_req, res, next) => {
   if (!hasR2) return res.status(503).json({ error: "Photo backup isn't switched on yet.", code: "photos_off" });
   next();
 });

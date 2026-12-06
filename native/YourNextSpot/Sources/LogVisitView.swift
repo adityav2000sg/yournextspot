@@ -482,7 +482,7 @@ struct MomentView: View {
         } else if let rank {
             out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))
         }
-        let here = store.visits(at: place).count
+        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
         out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
                             : Tile(value: "New", label: "first time here", icon: "sparkles"))
         let month = result.visitsThisMonth

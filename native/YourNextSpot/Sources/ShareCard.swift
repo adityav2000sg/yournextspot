@@ -83,6 +83,8 @@ struct ShareCardView: View {
                     HeroArt(experience: content.place.experience)
                 }
                 LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
+                // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
+                LinearGradient(colors: [.clear, bg], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
             }
             .frame(height: 360)
             .frame(maxWidth: .infinity)

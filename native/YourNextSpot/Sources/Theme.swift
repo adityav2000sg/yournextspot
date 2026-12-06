@@ -200,43 +200,6 @@ struct FlowLayout: Layout {
 
 // MARK: - Stamps (the identity, used sparingly: earned moments and the stamp book)
 
-/// An area stamp, earned with your first spot in a neighbourhood. Quiet on purpose:
-/// a tinted tile, a dashed frame and a faint postmark ring. No perforations, no guilloche.
-struct StampView: View {
-    let area: String
-    let cityName: String
-    let date: String
-    let experience: Experience
-    var size: CGFloat = 104
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            experience.glyph(paper: .clear).frame(width: size * 0.22, height: size * 0.22)
-            Spacer(minLength: 0)
-            Text(area).font(.system(size: max(15, size * 0.14), weight: .semibold))
-                .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-            Text(cityName).font(.system(size: max(13, size * 0.085)))
-                .opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
-            Text(date).font(.system(size: max(13, size * 0.085)))
-                .opacity(0.6).lineLimit(1)
-        }
-        .foregroundStyle(experience.color)
-        .padding(size * 0.11)
-        .frame(width: size, height: size * 1.2, alignment: .leading)
-        .background {
-            ZStack {
-                RoundedRectangle(cornerRadius: size * 0.12, style: .continuous).fill(Theme.card)
-                RoundedRectangle(cornerRadius: size * 0.12, style: .continuous).fill(experience.color.opacity(0.10))
-                RoundedRectangle(cornerRadius: size * 0.08, style: .continuous)
-                    .strokeBorder(experience.color.opacity(0.4), style: StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
-                    .padding(size * 0.045)
-            }
-        }
-        .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 extension View {
     /// Paints the status bar area so scrolled content never sits under the clock.
     func statusBarScrim() -> some View {

@@ -18,6 +18,8 @@ struct PhotoFind: Identifiable, Hashable, Codable {
     var coverID: String?
     /// Other spots right next to it, in case we guessed wrong.
     var alternatives: [Place] = []
+    /// False when several spots share the spot: we ask instead of guessing.
+    var confirmed: Bool = true
     var rating: Rating? = nil
     static func == (a: PhotoFind, b: PhotoFind) -> Bool { a.id == b.id && a.rating == b.rating && a.place == b.place }
     func hash(into h: inout Hasher) { h.combine(id) }
@@ -87,6 +89,13 @@ final class PhotoImporter: ObservableObject {
         persist()
     }
 
+    func confirm(_ f: PhotoFind, as p: Place) {
+        guard let i = finds.firstIndex(of: f) else { return }
+        if p != finds[i].place { finds[i].alternatives = [finds[i].place] + finds[i].alternatives.filter { $0 != p }; finds[i].place = p }
+        finds[i].confirmed = true
+        persist()
+    }
+
     func swap(_ f: PhotoFind, to p: Place) {
         guard let i = finds.firstIndex(of: f) else { return }
         let old = finds[i].place
@@ -146,7 +155,7 @@ final class PhotoImporter: ObservableObject {
                 let id = place.id + "@\(Int(c.day.timeIntervalSince1970))"
                 if !saved.dismissed.contains(id) && !finds.contains(where: { $0.id == id }) {
                     withAnimation(.snappy) {
-                        finds.append(PhotoFind(id: id, place: place, date: c.first, assetIDs: c.ids, coverID: cover, alternatives: others))
+                        finds.append(PhotoFind(id: id, place: place, date: c.first, assetIDs: c.ids, coverID: cover, alternatives: others, confirmed: others.isEmpty))
                     }
                 }
             }
@@ -358,7 +367,7 @@ struct PhotoImportView: View {
                     .frame(width: 64, height: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(f.place.name).font(Typo.headline).lineLimit(1)
+                    Text(f.confirmed ? f.place.name : "Somewhere around here").font(Typo.headline).lineLimit(1)
                     Text([f.date.formatted(.dateTime.day().month(.abbreviated).year()), f.place.subtitle].joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
                     if f.assetIDs.count > 1 { Text("\(f.assetIDs.count) photos").font(Typo.caption).foregroundStyle(.secondary) }
@@ -377,12 +386,28 @@ struct PhotoImportView: View {
                 }
                 .accessibilityLabel("Wrong spot")
             }
-            if let alt = f.alternatives.first {
-                Button { withAnimation(.snappy) { importer.swap(f, to: alt) } } label: {
-                    Text("Or was it \(alt.name)?").font(Typo.caption).foregroundStyle(Theme.primary).lineLimit(1)
+            if !f.confirmed {
+                // Several spots share this address (a mall, a hotel, a food street): ask, don't guess.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("A few spots are right there. Which one?").font(Typo.secondary.weight(.medium))
+                    FlowLayout(spacing: 8) {
+                        ForEach([f.place] + f.alternatives) { p in
+                            Button { withAnimation(.snappy) { importer.confirm(f, as: p) } } label: {
+                                Text(p.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(Theme.fill, in: Capsule()).foregroundStyle(Theme.ink)
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                        Button { importer.dismiss(f) } label: {
+                            Text("None, not a food visit").font(.system(size: 14, weight: .medium))
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.15))).foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.pressable)
+                    }
                 }
-                .buttonStyle(.plain)
-            }
+            } else {
             HStack(spacing: 6) {
                 ForEach(Rating.allCases) { r in
                     let on = f.rating == r
@@ -396,6 +421,7 @@ struct PhotoImportView: View {
                     .buttonStyle(.pressable)
                     .sensoryFeedback(.selection, trigger: on)
                 }
+            }
             }
         }
         .padding(14)

@@ -63,10 +63,17 @@ struct RootView: View {
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
         .overlay(alignment: .top) { banners }
-        .fullScreenCover(isPresented: $onboarding) { OnboardingView { onboarded = true; onboarding = false } }
+        .fullScreenCover(isPresented: $onboarding) {
+            OnboardingView { onboarded = true; onboarding = false }
+                .environmentObject(store).environmentObject(session)
+                .tint(Theme.primary)
+        }
         .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
         .task { await session.refresh(); await store.pullEverything() }
-        .onChange(of: phase) { _, p in if p == .active { Task { await store.flush(); await store.pullFriends() } } }
+        .onChange(of: phase) { _, p in
+            if p == .active { Task { await store.flush(); await store.pullFriends() } }
+            if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
+        }
         .onOpenURL { url in handle(url) }
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()

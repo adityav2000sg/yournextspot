@@ -48,7 +48,7 @@ struct FriendsView: View {
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
-            .sheet(isPresented: $showSearch) { SearchAddView() }
+            .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .alert("Got an invite code?", isPresented: $enteringCode) {
                 TextField("ABC123", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()

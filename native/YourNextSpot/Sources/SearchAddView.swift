@@ -39,6 +39,7 @@ struct SearchAddView: View {
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
+                        emptyState
                         if surprising || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
@@ -56,7 +57,6 @@ struct SearchAddView: View {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
                                 .font(Typo.secondary).foregroundStyle(.secondary)
                         }
-                        emptyState
                     } else {
                         results
                     }
@@ -288,7 +288,9 @@ struct SearchAddView: View {
                 }
             }
         }
-        let others = apple.completions.filter { c in !groups.contains { $0.id == c.title.lowercased() } }
+        let others = apple.completions.filter { c in
+            !groups.contains { $0.id == c.title.lowercased() } && !known.contains { $0.name.caseInsensitiveCompare(c.title) == .orderedSame }
+        }
         if !others.isEmpty && !apple.loading && apple.items.count < 3 {
             ResultGroup(title: "Did you mean") {
                 ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
@@ -307,6 +309,7 @@ struct SearchAddView: View {
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 24) {
+            waysIn
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.inside) {
                     HStack {
@@ -327,17 +330,24 @@ struct SearchAddView: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                Text("Other ways in").font(Typo.headline)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "From Apple or Google Maps") }.staggerIn(0)
-                    PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll work out where it was") }.staggerIn(1)
-                    Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "From calendar", sub: "Your recent bookings") }.staggerIn(2)
-                    Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: { WayTile(icon: "dice", title: "Surprise me", sub: "Somewhere new, nearby") }.staggerIn(3)
-                }
+        }
+    }
+
+    /// Other ways to find a spot, as one swipeable row that sits above the keyboard.
+    private var waysIn: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
+                    WayTile(icon: "dice.fill", title: "Surprise me", sub: "Somewhere new", hero: true)
+                }.staggerIn(0)
+                Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "Maps, Google") }.staggerIn(1)
+                PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll find it") }.staggerIn(2)
+                Button { showCalendar = true } label: { WayTile(icon: "calendar", title: "Calendar", sub: "Your bookings") }.staggerIn(3)
             }
+            .padding(.horizontal, 16)
             .buttonStyle(.pressable)
         }
+        .padding(.horizontal, -16)
     }
 
     // MARK: Ways in
@@ -646,15 +656,21 @@ struct SearchingPulse: View {
 
 struct WayTile: View {
     let icon: String, title: String, sub: String
+    var hero = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primary)
-            Text(title).font(Typo.headline)
-            Text(sub).font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(hero ? Theme.primary : .white)
+                .frame(width: 34, height: 34)
+                .background(hero ? Color.white : Theme.primary, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
+                Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
+            }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(14)
+        .frame(width: 128, alignment: .leading)
+        .background(hero ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

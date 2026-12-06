@@ -422,7 +422,7 @@ struct MomentView: View {
             .ignoresSafeArea()
             .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
         }
-        .sheet(isPresented: $sharing) { ShareComposer(content: ShareCardContent.make(place: place, visit: visit, store: store)) }
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: ShareCardContent.make(place: place, visit: visit, store: store)) }
         .task { await play() }
         .sensoryFeedback(.impact(weight: .heavy), trigger: stage) { _, s in s == 1 }
         .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
@@ -467,7 +467,7 @@ struct MomentView: View {
         let kind = e.name.lowercased()
         let ranked = store.ranked(e)
         var out: [Tile] = []
-        if let pos = ranked.firstIndex(of: place) {
+        if let pos = ranked.firstIndex(where: { $0.id == place.id }) {
             out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
         } else if let rank {
             out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))

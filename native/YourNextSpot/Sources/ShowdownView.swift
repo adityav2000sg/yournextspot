@@ -837,7 +837,7 @@ struct SDWinnerScreen: View {
                 try? await Task.sleep(for: .milliseconds(200))
                 fire = true
             }
-            .sheet(item: $sharing) { ShareComposer(content: $0) }
+            .fullScreenCover(item: $sharing) { ShareComposer(content: $0) }
         }
     }
 

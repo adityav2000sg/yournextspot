@@ -168,7 +168,7 @@ struct ShareCardView: View {
 
     private var cardFacts: [(String, String)] {
         var out: [(String, String)] = []
-        if showOrder, let o = content.order { out.append(("Get the", o.prefix(1).uppercased() + o.dropFirst())) }
+        if showOrder, let o = OrderText.summary(content.order) { out.append(("Get the", o.prefix(1).uppercased() + o.dropFirst())) }
         if let r = content.rankLine { out.append(("Ranked", r.replacingOccurrences(of: " of my ", with: " of "))) }
         return out
     }
@@ -284,6 +284,9 @@ struct ShareComposer: View {
                     ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session))
                         .scaleEffect(0.74)
                         .frame(width: 360 * 0.74, height: 640 * 0.74)
+                        // Scaling doesn't shrink what a view catches: the full-size card sat over the colour dots and
+                        // chips above it and swallowed their taps. The preview is only a picture.
+                        .allowsHitTesting(false)
                         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                         .shadow(color: .black.opacity(0.15), radius: 22, y: 12)
                         .scaleEffect(appear ? 1 : 0.9)

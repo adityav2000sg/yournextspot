@@ -1,0 +1,124 @@
+import SwiftUI
+import EventKit
+
+// MARK: - Getting set up
+// A short checklist on Home for a new (or freshly reset) account: the few things that make Chili fill itself in.
+// Each step disappears once it's done, or when you say "not now", and the card goes when nothing's left.
+
+struct SetupCard: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @ObservedObject private var watch = CalendarWatch.shared
+    var onImport: () -> Void
+    var onSignIn: () -> Void
+    @AppStorage("setup.skipped") private var skippedRaw = ""
+    @State private var verifying = false
+
+    enum Step: String, CaseIterable { case signIn, calendar, lists, phone }
+
+    private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
+    private func skip(_ s: Step) { withAnimation(.snappy) { skippedRaw = (skipped.union([s.rawValue])).sorted().joined(separator: ",") } }
+
+    private var steps: [Step] {
+        Step.allCases.filter { s in
+            guard !skipped.contains(s.rawValue) else { return false }
+            switch s {
+            case .signIn: return !session.signedIn
+            case .calendar: return watch.canAsk
+            case .lists: return store.visits.count + store.wantToGo.count < 5 && RateQueue.shared.places.isEmpty
+            case .phone: return session.signedIn && PhoneCheck.available && session.user?.phoneVerified != true
+            }
+        }
+    }
+
+    var body: some View {
+        if !steps.isEmpty, !AppConfig.demo {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Get set up").font(Typo.headline)
+                    Spacer()
+                    Text(steps.count == 1 ? "1 thing left" : "\(steps.count) quick things").font(Typo.caption).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+                ForEach(steps, id: \.self) { s in
+                    row(s)
+                    if s != steps.last { Divider().padding(.leading, 70) }
+                }
+            }
+            .padding(.bottom, 6)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .sheet(isPresented: $verifying) { PhoneVerifyView() }
+        }
+    }
+
+    private func row(_ s: Step) -> some View {
+        let (icon, title, sub): (String, String, String) = switch s {
+        case .signIn: ("person.crop.circle.fill", "Sign in", "Back up your map and photos, and add friends")
+        case .calendar: ("calendar.badge.clock", "Connect your calendar", "We spot your bookings and remind you to log them. It stays on your phone.")
+        case .lists: ("square.and.arrow.down.on.square", "Bring your lists", "Paste a Notes list or screenshot your Google Maps lists")
+        case .phone: ("phone.fill", "Let friends find you", "Confirm your number so friends see you in their contacts")
+        }
+        return HStack(spacing: 12) {
+            Button { act(s) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                        .frame(width: 42, height: 42).background(Theme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+                        Text(sub).font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            Button { skip(s) } label: {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28).background(Theme.fill, in: Circle())
+            }
+            .accessibilityLabel("Not now")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private func act(_ s: Step) {
+        switch s {
+        case .signIn: onSignIn()
+        case .calendar: Task { await watch.connect(store: store) }
+        case .lists: onImport()
+        case .phone: verifying = true
+        }
+    }
+}
+
+/// Friends: the one setup step that belongs here, as a card rather than a switch buried in Profile.
+struct PhoneFindCard: View {
+    @EnvironmentObject var session: Session
+    @AppStorage("friends.phoneCardHidden") private var hidden = false
+    @State private var verifying = false
+    var body: some View {
+        if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                    .frame(width: 44, height: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Let friends find you").font(Typo.headline)
+                    Text("Confirm your number with a one-time code. Friends who have you in their contacts can then add you in one tap. We store a one-way hash of your number, never the number itself.")
+                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        Button("Add my number") { verifying = true }
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
+                        Button("Not now") { withAnimation(.snappy) { hidden = true } }
+                            .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .sheet(isPresented: $verifying) { PhoneVerifyView() }
+        }
+    }
+}

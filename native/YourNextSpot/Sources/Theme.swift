@@ -194,16 +194,22 @@ struct FlowLayout: Layout {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, maxX: CGFloat = 0
         for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
+            let size = Self.size(s, width)
             if x + size.width > width, x > 0 { x = 0; y += rowH + spacing; rowH = 0 }
             x += size.width + spacing; rowH = max(rowH, size.height); maxX = max(maxX, x)
         }
         return CGSize(width: proposal.width ?? maxX, height: y + rowH)
     }
+    /// A chip's natural size, unless it's wider than the row: then it wraps its own text inside the row.
+    private static func size(_ s: LayoutSubview, _ width: CGFloat) -> CGSize {
+        let natural = s.sizeThatFits(.unspecified)
+        guard width.isFinite, natural.width > width else { return natural }
+        return s.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
         for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
+            let size = Self.size(s, bounds.width)
             if x + size.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += rowH + spacing; rowH = 0 }
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing; rowH = max(rowH, size.height)

@@ -2,6 +2,7 @@ import SwiftUI
 import Vortex
 import PhotosUI
 import ContactsUI
+import ImageIO
 
 /// Log a visit, or edit one you've logged: score, when, vibes, what you had, who with, photos, a note.
 struct LogVisitView: View {
@@ -24,6 +25,8 @@ struct LogVisitView: View {
     @State private var picking = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var photos: [UIImage] = []
+    /// Photos picked but still coming in from the library: shown as placeholders so nothing seems stuck.
+    @State private var loadingPhotos = 0
     @State private var keptPhotos: [String] = []
     @State private var savedVisit: Visit? = nil
     @State private var saving = false
@@ -45,6 +48,8 @@ struct LogVisitView: View {
     private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
 
     private var tint: Color { place.experience.color }
+    /// Ten photos a visit.
+    private var photoRoom: Int { max(0, 10 - photos.count - keptPhotos.count - loadingPhotos) }
     private var isEdit: Bool { editing != nil }
 
     var body: some View {
@@ -114,7 +119,7 @@ struct LogVisitView: View {
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(.snappy) {
-                                if !r.items.isEmpty { answers[0] = r.items.prefix(4).joined(separator: ", ") }
+                                if !r.items.isEmpty { answers[0] = r.items.joined(separator: ", ") }
                                 if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
                                 receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
                             }
@@ -178,12 +183,20 @@ struct LogVisitView: View {
                 }
             }
             .onChange(of: photoItems) { _, items in
+                // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
+                // re-adds or reshuffles earlier picks. Photos come in one by one, shrunk off the main thread.
+                guard !items.isEmpty else { return }
+                photoItems = []
+                let picked = Array(items.prefix(photoRoom))
+                withAnimation(.snappy) { loadingPhotos += picked.count }
                 Task {
-                    var loaded: [UIImage] = []
-                    for item in items {
-                        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { loaded.append(img) }
+                    for item in picked {
+                        let img = await PhotoLoad.image(item)
+                        withAnimation(.snappy) {
+                            loadingPhotos = max(0, loadingPhotos - 1)
+                            if let img { photos.append(img) }
+                        }
                     }
-                    withAnimation(.snappy) { photos = loaded }
                 }
             }
             .onChange(of: visitDate) { _, d in
@@ -351,9 +364,9 @@ struct LogVisitView: View {
 
     private var photoRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if photos.isEmpty && keptPhotos.isEmpty {
+            if photos.isEmpty && keptPhotos.isEmpty && loadingPhotos == 0 {
                 // Nothing yet: one big, full-width place to drop them.
-                PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
+                PhotosPicker(selection: $photoItems, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
                     VStack(spacing: 8) {
                         Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium))
                         Text("Add photos").font(Typo.headline)
@@ -383,22 +396,42 @@ struct LogVisitView: View {
                                     .transition(.scale.combined(with: .opacity))
                             }
                         }
-                        ForEach(photos.indices, id: \.self) { i in
-                            Image(uiImage: photos[i]).resizable().scaledToFill()
+                        ForEach(Array(photos.enumerated()), id: \.offset) { i, img in
+                            Image(uiImage: img).resizable().scaledToFill()
                                 .frame(width: 130, height: 150)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    Button { withAnimation(.snappy) { if photos.indices.contains(i) { photos.remove(at: i) } } } label: {
+                                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                            .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                                    }
+                                    .padding(6)
+                                    .accessibilityLabel("Remove photo")
+                                }
                                 .transition(.scale.combined(with: .opacity))
                         }
-                        PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
-                            VStack(spacing: 6) {
-                                Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
-                                Text("More").font(Typo.caption)
+                        ForEach(0..<loadingPhotos, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.08))
+                                .frame(width: 130, height: 150)
+                                .overlay(ProgressView().tint(tint))
+                                .transition(.opacity)
+                        }
+                        if photoRoom > 0 {
+                            PhotosPicker(selection: $photoItems, maxSelectionCount: photoRoom, selectionBehavior: .ordered, matching: .images) {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                                    Text("More").font(Typo.caption)
+                                }
+                                .foregroundStyle(tint)
+                                .frame(width: 100, height: 150)
+                                .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             }
-                            .foregroundStyle(tint)
-                            .frame(width: 100, height: 150)
-                            .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
+                }
+                if photos.count + keptPhotos.count > 1 {
+                    Text("The first photo is the cover. Swipe the photo after you save to pick another.")
+                        .font(Typo.caption).foregroundStyle(.secondary)
                 }
             }
             Label {
@@ -435,6 +468,13 @@ struct MomentView: View {
 
     private var place: Place { visit.place }
     private var bg: Color { visit.rating.color }
+    /// The photo you've swiped to: it becomes the cover, on the card and the poster.
+    @State private var cover: String?
+    private var shown: Visit {
+        var v = visit
+        if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
+        return v
+    }
 
     var body: some View {
         ScrollView {
@@ -450,13 +490,12 @@ struct MomentView: View {
                 }
                 .opacity(stage >= 1 ? 1 : 0)
 
-                ZStack {
-                    Celebration(on: stage >= 1)
-                    hero
-                        .scaleEffect(stage >= 1 ? 1 : 0.6)
-                        .opacity(stage >= 1 ? 1 : 0)
-                }
-                .padding(.top, 14)
+                // The fireworks sit behind the card without taking up room of their own (they used to add 170pt of gap).
+                hero
+                    .scaleEffect(stage >= 1 ? 1 : 0.6)
+                    .opacity(stage >= 1 ? 1 : 0)
+                    .background { Celebration(on: stage >= 1).allowsHitTesting(false) }
+                    .padding(.top, 14)
 
                 VStack(spacing: 4) {
                     if result.firstTime {
@@ -494,6 +533,7 @@ struct MomentView: View {
                     FlowLayout(spacing: 8) {
                         ForEach(details, id: \.self) { d in
                             Text(d).font(.system(size: 15, weight: .medium))
+                                .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(.white.opacity(0.14), in: Capsule())
                         }
@@ -573,7 +613,36 @@ struct MomentView: View {
 
     /// The photo, with the name laid over it like a magazine cover.
     private var hero: some View {
-        VisitHeroCard(visit: visit, corner: 30)
+        Group {
+            if visit.photoFiles.count > 1 {
+                // Several photos: swipe to choose the cover.
+                TabView(selection: Binding(get: { cover ?? visit.photoFiles[0] }, set: { f in
+                    cover = f
+                    store.setCover(f, of: visit.id)
+                })) {
+                    ForEach(visit.photoFiles, id: \.self) { f in
+                        VisitHeroCard(visit: { var v = visit; v.photoFiles = [f]; return v }(), corner: 30).tag(f)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .overlay(alignment: .top) {
+                    HStack(spacing: 5) {
+                        ForEach(visit.photoFiles, id: \.self) { f in
+                            Circle().fill(.white.opacity(f == (cover ?? visit.photoFiles[0]) ? 1 : 0.45)).frame(width: 6, height: 6)
+                        }
+                        Text("Swipe for the cover").font(.system(size: 12, weight: .semibold)).padding(.leading, 4)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.black.opacity(0.35), in: Capsule())
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+                }
+                .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
+            } else {
+                VisitHeroCard(visit: visit, corner: 30)
+            }
+        }
             .frame(height: 250)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -591,12 +660,13 @@ struct MomentView: View {
                         .font(.system(size: 15)).opacity(0.85).lineLimit(1)
                 }
                 .padding(18)
+                .allowsHitTesting(false)
             }
     }
 
     /// The poster says exactly what the scoreboard says.
     private var posterContent: ShareCardContent {
-        var c = ShareCardContent.make(place: place, visit: visit, store: store)
+        var c = ShareCardContent.make(place: place, visit: shown, store: store)
         if let t = shownTiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
         return c
     }
@@ -635,7 +705,7 @@ struct MomentView: View {
     /// What you had, who with, the vibe: the bits you just typed, played back.
     private var details: [String] {
         var d: [String] = []
-        if let o = visit.order { d.append("Had the " + o.prefix(1).lowercased() + o.dropFirst()) }
+        if let o = OrderText.summary(visit.order) { d.append("Had the " + o.prefix(1).lowercased() + o.dropFirst()) }
         if !visit.with.isEmpty { d.append("With " + visit.with.joined(separator: ", ")) }
         d += visit.vibes.prefix(3)
         return d
@@ -752,5 +822,35 @@ struct Celebration: View {
                 withAnimation(.easeOut(duration: 1.2)) { visible = false }
             }
         }
+    }
+}
+
+/// What you ordered, said briefly: the first couple of dishes and how many more, so a 20-dish table never runs off
+/// the screen and a single dish never stands in for the whole meal.
+enum OrderText {
+    static func items(_ order: String?) -> [String] {
+        (order ?? "").split(whereSeparator: { ",;\n".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    static func summary(_ order: String?, show n: Int = 2) -> String? {
+        let all = items(order)
+        guard !all.isEmpty else { return nil }
+        if all.count <= n + 1 { return all.count == 1 ? all[0] : all.dropLast().joined(separator: ", ") + " and " + all.last! }
+        return all.prefix(n).joined(separator: ", ") + " and \(all.count - n) more"
+    }
+}
+
+/// Brings a picked library photo in quickly: decoded straight to at most 2048px off the main thread, the right way up.
+enum PhotoLoad {
+    static func image(_ item: PhotosPickerItem, maxSide: Int = 2048) async -> UIImage? {
+        guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
+        return await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return UIImage(data: data) }
+            let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                         kCGImageSourceCreateThumbnailWithTransform: true,
+                                         kCGImageSourceThumbnailMaxPixelSize: maxSide]
+            guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return UIImage(data: data) }
+            return UIImage(cgImage: cg)
+        }.value
     }
 }

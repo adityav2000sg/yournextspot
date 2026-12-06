@@ -332,7 +332,8 @@ enum Photos {
         let maxSide: CGFloat = 2048
         let scale = min(1, maxSide / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1   // pixels, not points: at 3x this wrote 6000px files
+        let resized = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
         guard let data = resized.jpegData(compressionQuality: 0.82) else { return nil }
         let name = UUID().uuidString + ".jpg"
         do {
@@ -362,3 +363,4 @@ enum Photos {
     }
     static func deleteAll() { try? FileManager.default.removeItem(at: root) }
 }
+

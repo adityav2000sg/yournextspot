@@ -268,6 +268,8 @@ struct ImportHistoryView: View {
     @State private var importingFile = false
     @State private var reading = false
     @State private var kind: Kind = .been
+    /// The list has both: you sort each place in the review.
+    @State private var mixed = false
     @State private var rows: [Row] = []
     @State private var missed: [String] = []
     @State private var progress = 0
@@ -324,11 +326,20 @@ struct ImportHistoryView: View {
                         .font(Typo.body).foregroundStyle(.secondary)
                 }
 
-                Picker("These are", selection: $kind) {
-                    Text("Places I've been").tag(Kind.been)
-                    Text("Places I want to try").tag(Kind.want)
+                // Ask once, up front, what the list is. A mixed list gets sorted place by place in the review.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What's on this list?").font(Typo.headline).foregroundStyle(Theme.ink)
+                    HStack(spacing: 8) {
+                        kindChoice("Been there", "fork.knife", on: !mixed && kind == .been) { kind = .been; mixed = false }
+                        kindChoice("Want to try", "bookmark.fill", on: !mixed && kind == .want) { kind = .want; mixed = false }
+                        kindChoice("A mix", "arrow.left.arrow.right", on: mixed) { kind = .been; mixed = true }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Text(mixed ? "You'll mark each place Been or To try before adding."
+                               : kind == .been ? "They'll go on your map, ready for a quick verdict each."
+                                               : "They'll go on your hit list. You can still switch any of them.")
+                        .font(Typo.caption).foregroundStyle(.secondary)
                 }
-                .pickerStyle(.segmented)
 
                 VStack(alignment: .leading, spacing: 10) {
                     ZStack(alignment: .topLeading) {
@@ -391,6 +402,21 @@ struct ImportHistoryView: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
+    private func kindChoice(_ title: String, _ icon: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { pick() } } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                Text(title).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
+            .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(on ? 0 : 0.1)))
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: on)
+    }
+
     // MARK: 2. Matching
 
     private var matching: some View {
@@ -448,7 +474,8 @@ struct ImportHistoryView: View {
                     ImportRowView(row: $row, already: row.place.map { known.contains($0.id) } ?? false)
                 }
             } header: {
-                Text("Are these the places? Tap one to swap the match.").textCase(nil)
+                Text(mixed ? "Are these the places? Mark each one Been or To try, and tap a name to swap the match."
+                           : "Are these the places? Tap one to swap the match.").textCase(nil)
             }
             if !missed.isEmpty {
                 Section {
@@ -467,6 +494,11 @@ struct ImportHistoryView: View {
                     Button(rows.allSatisfy(\.on) ? "Untick all" : "Tick all") {
                         let all = !rows.allSatisfy(\.on)
                         for i in rows.indices { rows[i].on = all }
+                    }
+                    Spacer()
+                    Menu("Mark all") {
+                        Button("All been", systemImage: "fork.knife") { for i in rows.indices { rows[i].kind = .been } }
+                        Button("All to try", systemImage: "bookmark") { for i in rows.indices { rows[i].kind = .want } }
                     }
                     Spacer()
                     Button("Start again") { withAnimation { step = .source } }
@@ -573,16 +605,22 @@ private struct ImportRowView: View {
                     .contentShape(Rectangle())
                 }
             }
-            Button {
-                row.kind = row.kind == .been ? .want : .been
-            } label: {
-                Text(row.kind == .been ? "Been" : "To try")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(row.kind == .been ? Theme.onPrimary : Theme.ink)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(row.kind == .been ? Theme.primary : Theme.ink.opacity(0.08), in: Capsule())
+            // Both choices in view, the chosen one filled: no guessing what a tap will do.
+            HStack(spacing: 0) {
+                ForEach([ImportHistoryView.Kind.been, .want], id: \.self) { k in
+                    Button { withAnimation(.snappy) { row.kind = k } } label: {
+                        Text(k == .been ? "Been" : "To try")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(row.kind == k ? Theme.onPrimary : Theme.ink.opacity(0.7))
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(row.kind == k ? Theme.primary : .clear, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .buttonStyle(.plain)
+            .padding(2)
+            .background(Theme.ink.opacity(0.07), in: Capsule())
+            .sensoryFeedback(.selection, trigger: row.kind)
         }
         .opacity(row.on ? 1 : 0.55)
         .listRowBackground(Theme.card)
@@ -663,6 +701,7 @@ struct QuickRateView: View {
 /// Home's way in: bring your history, or finish rating what you brought.
 struct ImportHomeCard: View {
     @ObservedObject private var queue = RateQueue.shared
+    @EnvironmentObject var store: Store
     var onImport: () -> Void
     var onRate: () -> Void
     var body: some View {
@@ -681,7 +720,8 @@ struct ImportHomeCard: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .buttonStyle(.pressable)
-        } else {
+        } else if store.visits.count + store.wantToGo.count >= 5 {
+            // Newer accounts get this as a step in "Get set up" instead.
             Button(action: onImport) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.onPrimary)

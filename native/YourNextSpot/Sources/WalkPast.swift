@@ -1,0 +1,222 @@
+import SwiftUI
+import CoreLocation
+import UserNotifications
+
+// MARK: - Walk-past nudges
+
+/// "Burnt Ends is right here": a heads-up when you walk near a spot on your hit list.
+///
+/// The phone does all the watching. iOS lets an app watch 20 places at a time, so we watch the 19 saved spots
+/// nearest to you and swap them as you move (significant location changes wake us for that, and also tell
+/// travel mode when you've landed somewhere new). Nothing about where you are is sent to our server.
+///
+/// Manners: at most one nudge every 3 hours, the same place at most once a fortnight, only at sensible hours for
+/// the kind of place, and "Not today" quiets that place for a week.
+@MainActor
+final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = WalkPast()
+
+    private let manager = CLLocationManager()
+    @Published private(set) var enabled = UserDefaults.standard.bool(forKey: "walkPast")
+    @Published private(set) var status: CLAuthorizationStatus = .notDetermined
+    private var wantsAlways = false
+
+    private static let prefix = "walk:"
+    private static let radius: CLLocationDistance = 150
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        status = manager.authorizationStatus
+    }
+
+    /// At launch (including when iOS relaunches us in the background for a region or a big move).
+    func wake() {
+        if enabled, manager.authorizationStatus == .authorizedAlways { manager.startMonitoringSignificantLocationChanges() }
+    }
+
+    var needsSettings: Bool { enabled && (status == .denied || status == .restricted || status == .authorizedWhenInUse) }
+
+    func setEnabled(_ on: Bool) {
+        enabled = on
+        UserDefaults.standard.set(on, forKey: "walkPast")
+        if on {
+            Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+            switch manager.authorizationStatus {
+            case .notDetermined: wantsAlways = true; manager.requestWhenInUseAuthorization()
+            case .authorizedWhenInUse: wantsAlways = true; manager.requestAlwaysAuthorization()
+            case .authorizedAlways: start()
+            default: break
+            }
+        } else {
+            manager.stopMonitoringSignificantLocationChanges()
+            for r in manager.monitoredRegions where r.identifier.hasPrefix(Self.prefix) { manager.stopMonitoring(for: r) }
+        }
+    }
+
+    private func start() {
+        manager.startMonitoringSignificantLocationChanges()
+        refreshRegions(around: manager.location)
+    }
+
+    func snooze(_ placeID: String) {
+        UserDefaults.standard.set(Date.now.addingTimeInterval(7 * 86400), forKey: "walk-snooze-" + placeID)
+    }
+
+    // MARK: What to watch
+
+    private static var file: URL {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d.appendingPathComponent("walk-places.json")
+    }
+
+    private var cache: [Place]?
+    private func saved() -> [Place] {
+        if let cache { return cache }
+        let list = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([Place].self, from: $0) } ?? []
+        cache = list
+        return list
+    }
+
+    /// Keeps what we watch in step with your hit list and lists (minus anywhere you've already been).
+    func sync(_ store: Store) {
+        let places = store.places.filter { store.isSaved($0) && !store.visited($0) && ($0.lat != 0 || $0.lng != 0) }
+        cache = places
+        if let data = try? JSONEncoder().encode(places) { try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+        refreshRegions(around: manager.location)
+    }
+
+    private func refreshRegions(around here: CLLocation?) {
+        guard enabled, manager.authorizationStatus == .authorizedAlways,
+              CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
+        var all = saved()
+        if let here {
+            all = all.map { ($0, here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng))) }
+                .filter { $0.1 < 40_000 }.sorted { $0.1 < $1.1 }.map(\.0)
+        }
+        let chosen = Array(all.prefix(19))
+        let want = Set(chosen.map { Self.prefix + $0.id })
+        for r in manager.monitoredRegions where r.identifier.hasPrefix(Self.prefix) && !want.contains(r.identifier) {
+            manager.stopMonitoring(for: r)
+        }
+        let have = Set(manager.monitoredRegions.map(\.identifier))
+        for p in chosen where !have.contains(Self.prefix + p.id) {
+            let r = CLCircularRegion(center: p.coordinate, radius: Self.radius, identifier: Self.prefix + p.id)
+            r.notifyOnEntry = true
+            r.notifyOnExit = false
+            manager.startMonitoring(for: r)
+        }
+    }
+
+    // MARK: When you walk past
+
+    /// Hours that make sense for each kind of place.
+    private static func sensibleHour(_ e: Experience, _ h: Int) -> Bool {
+        switch e {
+        case .coffee: h >= 7 && h < 17
+        case .restaurant: h >= 10 && h < 22
+        case .bar: h >= 16 && h < 24
+        }
+    }
+
+    private func entered(_ id: String) async {
+        guard enabled, id.hasPrefix(Self.prefix) else { return }
+        let pid = String(id.dropFirst(Self.prefix.count))
+        guard let p = saved().first(where: { $0.id == pid }), !Store.shared.visited(p) else { return }
+        let d = UserDefaults.standard, now = Date.now
+        if let until = d.object(forKey: "walk-snooze-" + pid) as? Date, until > now { return }
+        if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 14 * 86400 { return }
+        if let any = d.object(forKey: "walk-last") as? Date, now.timeIntervalSince(any) < 3 * 3600 { return }
+        guard Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: now)) else { return }
+        d.set(now, forKey: "walk-last-" + pid)
+        d.set(now, forKey: "walk-last")
+        let metres = manager.location.map { $0.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) }
+        let bg = UIApplication.shared.beginBackgroundTask(withName: "walk-past")
+        await NotificationArt.postWalkPast(p, metres: metres, savedOn: nil)
+        UIApplication.shared.endBackgroundTask(bg)
+    }
+
+    // MARK: CLLocationManagerDelegate
+
+    nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        let s = m.authorizationStatus
+        Task { @MainActor in
+            self.status = s
+            guard self.enabled else { return }
+            if s == .authorizedWhenInUse, self.wantsAlways {
+                self.wantsAlways = false
+                self.manager.requestAlwaysAuthorization()
+            } else if s == .authorizedAlways {
+                self.start()
+            }
+        }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let l = locations.last else { return }
+        Task { @MainActor in
+            self.refreshRegions(around: l)
+            await Social.shared.checkCity(l, notify: true)
+        }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didEnterRegion region: CLRegion) {
+        let id = region.identifier
+        Task { @MainActor in await self.entered(id) }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {}
+    nonisolated func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {}
+}
+
+// MARK: - Settings row and Home primer
+
+struct WalkPastSettings: View {
+    @ObservedObject private var walk = WalkPast.shared
+    var body: some View {
+        Section {
+            Toggle("Walk-past nudges", isOn: Binding(get: { walk.enabled }, set: { walk.setEnabled($0) }))
+                .tint(Theme.primary)
+            if walk.needsSettings {
+                Button("Allow location “Always” in Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .foregroundStyle(Theme.primaryText)
+            }
+        } header: { Text("Nudges") } footer: {
+            Text("A heads-up when you're near a spot on your hit list, and your friends' favourites when you land in a new city. At most one every few hours. Your phone does the watching; where you are never leaves it.")
+        }
+    }
+}
+
+/// A one-time invitation on Home, once you have a few saved spots.
+struct WalkPastPrimer: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var walk = WalkPast.shared
+    @AppStorage("walkPastPrimerDismissed") private var dismissed = false
+    var body: some View {
+        if !walk.enabled && !dismissed && store.wantToGo.count >= 3 && !AppConfig.demo {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "location.north.circle.fill").font(.system(size: 26)).foregroundStyle(Theme.primaryText)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Never walk past a hit-list spot again").font(Typo.headline)
+                    Text("Get a nudge when you're a couple of minutes from one. Your location stays on your phone.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Button { walk.setEnabled(true) } label: {
+                            Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
+                                .padding(.horizontal, 16).frame(height: 34).background(Theme.primary, in: Capsule())
+                        }
+                        Button("Not now") { withAnimation(.snappy) { dismissed = true } }
+                            .font(Typo.secondary).foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 4)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+    }
+}

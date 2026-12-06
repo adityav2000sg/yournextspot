@@ -1,6 +1,7 @@
 import SwiftUI
 import ActivityKit
 import UserNotifications
+import MapKit
 
 // MARK: - Trips: Directions starts a Live Activity; afterwards Chili asks how it was
 
@@ -23,7 +24,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.
-            TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600)
+            TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
+                               attachment: NotificationArt.howWasItArt(place))
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         for a in Activity<TripAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
@@ -49,9 +51,36 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        let kind = info["kind"] as? String
+        let action = response.actionIdentifier
+        if kind == "trip" {
+            Task { @MainActor in
+                Social.shared.showTrip = true
+                await Social.shared.checkCity(CLLocationManager().location, notify: false)
+            }
+            return
+        }
         guard let b64 = info["place"] as? String, let data = Data(base64Encoded: b64),
               let place = try? JSONDecoder().decode(Place.self, from: data) else { return }
+        if kind == "walk" {
+            await MainActor.run {
+                switch action {
+                case "snooze": WalkPast.shared.snooze(place.id)
+                case "go": self.walk(to: place)
+                default: self.showPlace = place
+                }
+            }
+            return
+        }
         await MainActor.run { self.logPlace = place }
+    }
+
+    /// "Take me there" from a walk-past nudge: walking directions in Maps, and the trip on the Lock Screen.
+    func walk(to place: Place) {
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
+        item.name = place.name
+        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+        start(place)
     }
 }
 
@@ -65,7 +94,11 @@ extension Experience {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         PhoneCheck.configure()
-        MainActor.assumeIsolated { Trips.shared.setUp() }
+        MainActor.assumeIsolated {
+            Trips.shared.setUp()
+            NotificationArt.registerCategories()
+            WalkPast.shared.wake()
+        }
         return true
     }
 }

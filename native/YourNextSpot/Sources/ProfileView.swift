@@ -74,6 +74,8 @@ struct ProfileView: View {
                     }
                 }
 
+                WalkPastSettings()
+
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {
                         Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)

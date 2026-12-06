@@ -25,7 +25,7 @@ enum TripNudge {
     static let category = "how-was-it"
 
     /// "How was it?" a while after you get there (or a while after you set off, if you never say you've arrived).
-    static func schedule(name: String, placeID: String, placeJSON: Data, after seconds: TimeInterval) {
+    static func schedule(name: String, placeID: String, placeJSON: Data, after seconds: TimeInterval, attachment: URL? = nil) {
         let c = UNMutableNotificationContent()
         c.title = "How was \(name)?"
         c.body = "Give it a verdict while it's fresh. Takes 20 seconds."
@@ -34,6 +34,7 @@ enum TripNudge {
         c.threadIdentifier = "nudges"
         c.userInfo = ["placeID": placeID, "place": placeJSON.base64EncodedString()]
         c.interruptionLevel = .active
+        if let attachment, let a = try? UNNotificationAttachment(identifier: "art", url: attachment, options: nil) { c.attachments = [a] }
         let req = UNNotificationRequest(identifier: "nudge-" + placeID, content: c,
                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, seconds), repeats: false))
         UNUserNotificationCenter.current().add(req)

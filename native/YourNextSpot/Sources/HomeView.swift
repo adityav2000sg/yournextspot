@@ -35,6 +35,10 @@ struct HomeView: View {
                     // Bring your history in, or finish rating what you brought.
                     ImportHomeCard(onImport: { showImport = true }, onRate: { showRate = true }).padding(.horizontal, 16)
 
+                    // Landed somewhere new, or you and a friend both want the same spot.
+                    SocialHomeCards().padding(.horizontal, 16)
+                    WalkPastPrimer().padding(.horizontal, 16)
+
                     // Bookings your calendar remembers and you haven't logged.
                     FromCalendarCard().padding(.horizontal, 16)
 

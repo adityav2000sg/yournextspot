@@ -46,7 +46,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -61,7 +61,8 @@ targets:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Snap a receipt and Chili fills in what you ordered and what it cost. The photo is read on this phone and not kept."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near you. It is never stored or shared."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near you. Your exact location never leaves your phone."
+        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Turn on walk-past nudges and Chili gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location never leaves it."
   ChiliWidgets:
     type: app-extension
     platform: iOS
@@ -78,7 +79,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -100,7 +101,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "6"
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"

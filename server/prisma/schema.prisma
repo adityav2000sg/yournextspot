@@ -334,3 +334,16 @@ model CloudPhoto {
 
   @@index([userId, visitClientKey])
 }
+
+/// Our place key → Google place ID (Google allows keeping place IDs indefinitely). null = Google has no match.
+model GooglePlaceRef {
+  key       String   @id
+  googleId  String?
+  checkedAt DateTime @default(now())
+}
+
+/// Google photo loads per UTC day, so a hard daily cap keeps the bill predictable.
+model GooglePhotoUsage {
+  day   String @id
+  count Int    @default(0)
+}

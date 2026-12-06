@@ -31,7 +31,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>Who can see your visits</h2>
 <p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
 <h2>Services we use</h2>
-<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
+<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places, and Google Places for photos of venues (we send Google the place name and location, never anything about you). OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
 <h2>What we don't do</h2>
 <p>We don't sell your data, show ads, or track you across other apps or websites.</p>
 <h2>Deleting your data</h2>

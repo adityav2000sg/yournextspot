@@ -13,8 +13,8 @@ struct PlacePage: View {
     @State private var scene: MKLookAroundScene?
     @State private var placeCard: MKMapItem?
     @State private var chooseMaps = false
-    @State private var logging = Launch.has("-log")
-    @State private var showLists = Launch.has("-lists")
+    @State private var logging = Launch.once("-log")
+    @State private var showLists = Launch.once("-lists")
     @State private var saved = false
     @State private var deleting: Visit?
     @State private var viewing: UIImage?

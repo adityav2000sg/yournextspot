@@ -559,7 +559,10 @@ struct PlaceResultRow: View {
     private var distance: String? {
         guard let here else { return nil }
         let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
-        return Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+        // Straight-line distance from where you are, to the nearest 10 m (no road-style rounding that makes
+        // a whole street read "30 m").
+        if m < 1000 { return "\(max(10, Int((m / 10).rounded()) * 10)) m" }
+        return String(format: "%.1f km", m / 1000)
     }
 
     var body: some View {

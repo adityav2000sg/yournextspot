@@ -6,7 +6,7 @@ import MapKit
 enum Theme {
     // Colour roles
     // Brand: Chilli
-    static let primary = dynamic(light: 0xC21E2B, dark: 0xE0353D)      // chilli red: deep and cool, never carrot
+    static let primary = dynamic(light: 0x8E0F1E, dark: 0xA3172B)      // burgundy chilli: buttons, links, the brand
     static let green = dynamic(light: 0x2F7D32, dark: 0x449A4C)        // chilli stem green, the partner colour
     /// The deep green for big panels, the same in light and dark (the bright dark-mode green is for small marks only).
     static let deepGreen = Color(uiColor: UIColor(hex: 0x2F7D32))

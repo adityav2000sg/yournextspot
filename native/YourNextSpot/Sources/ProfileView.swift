@@ -119,6 +119,8 @@ struct ProfileView: View {
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .navigationTitle("You")
+            // Sheets keep the look they opened with; follow the picker straight away.
+            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }

@@ -34,14 +34,30 @@ enum Surprise {
         return junk.contains { n.contains($0) }
     }
 
-    static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false) async -> Pick? {
+    /// Real travel time from Apple Maps (walking or driving), for "a short walk" or "a quick ride" to mean what it says.
+    static func minutes(from here: CLLocation, to p: Place, by transport: MKDirectionsTransportType) async -> Double? {
+        let req = MKDirections.Request()
+        req.source = MKMapItem(placemark: MKPlacemark(coordinate: here.coordinate))
+        req.destination = MKMapItem(placemark: MKPlacemark(coordinate: p.coordinate))
+        req.transportType = transport
+        guard let eta = try? await MKDirections(request: req).calculateETA() else { return nil }
+        return eta.expectedTravelTime / 60
+    }
+
+    static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
+                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil) async -> Pick? {
         // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
         if favourite {
             let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && (filter == nil || $0.place.experience == filter) }
                 .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) < radius }
             var latest: [String: Visit] = [:]
             for v in mine where (latest[v.place.id]?.visitDate ?? .distantPast) < v.visitDate { latest[v.place.id] = v }
-            let pool = latest.values.sorted { $0.visitDate < $1.visitDate }.prefix(4)
+            var pool: [Visit] = []
+            for v in latest.values.sorted(by: { $0.visitDate < $1.visitDate }).prefix(8) {
+                if let limit, let m = await minutes(from: here, to: v.place, by: limit.transport), m > limit.minutes { continue }
+                pool.append(v)
+                if pool.count == 4 { break }
+            }
             guard let v = pool.randomElement() else { return nil }
             let weeks = max(1, Int(Date.now.timeIntervalSince(v.visitDate) / 604_800))
             return Pick(place: v.place, reason: weeks > 3 ? "You loved it, and it's been \(weeks) weeks" : "One of your favourites, close by")
@@ -89,6 +105,17 @@ enum Surprise {
         guard !scored.isEmpty else { return nil }
         scored.sort { $0.score > $1.score }
 
+        // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
+        if let limit {
+            var kept: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
+            for c in scored.prefix(10) {
+                if let m = await minutes(from: here, to: c.place, by: limit.transport), m > limit.minutes { continue }
+                kept.append(c)
+                if kept.count == 6 { break }
+            }
+            scored = kept
+            guard !scored.isEmpty else { return nil }
+        }
         // Of the best few, prefer one we can show a real photo of (its website or Wikimedia), not just a street view.
         let top = Array(scored.prefix(6))
         var withPhoto: [Int] = []
@@ -132,9 +159,13 @@ struct SurpriseSheet: View {
     @Environment(\.dismiss) private var dismiss
     var onPick: (Place) -> Void
 
-    enum Reach: Double, CaseIterable { case walk = 1200, ride = 4000, trip = 10000
+    enum Reach: Double, CaseIterable { case walk = 1500, ride = 6000, trip = 15000
         var title: String { switch self { case .walk: "A short walk"; case .ride: "A quick ride"; case .trip: "Worth the trip" } }
-        var sub: String { switch self { case .walk: "About 15 minutes on foot"; case .ride: "Up to 4 km"; case .trip: "Up to 10 km" } }
+        var sub: String { switch self { case .walk: "Up to 15 minutes on foot"; case .ride: "Up to 15 minutes by car"; case .trip: "Up to 35 minutes by car" } }
+        /// Checked against Apple Maps travel times from where you are, not a straight line.
+        var limit: (minutes: Double, transport: MKDirectionsTransportType) {
+            switch self { case .walk: (15, .walking); case .ride: (15, .automobile); case .trip: (35, .automobile) }
+        }
         var icon: String { switch self { case .walk: "figure.walk"; case .ride: "car.fill"; case .trip: "map.fill" } }
     }
     @State private var reach: Reach = .walk
@@ -158,6 +189,7 @@ struct SurpriseSheet: View {
                             chip("Anything", on: kind == nil) { kind = nil }
                             ForEach(Experience.allCases, id: \.self) { e in chip(e.name, on: kind == e) { kind = e } }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                     group("New or familiar?") {
                         option("Somewhere new", "A spot you haven't tried", "sparkles", on: !familiar) { familiar = false }
@@ -183,9 +215,12 @@ struct SurpriseSheet: View {
         working = true; note = nil
         Task {
             defer { working = false }
-            guard let c = await Here.shared.coordinate() else { note = "Turn on location so we know where you're starting from."; return }
+            // Demo builds have no real location (on a phone this is live GPS), so they start from the city centre.
+            guard let c = await Here.shared.coordinate() ?? (AppConfig.demo ? store.city.center : nil) else {
+                note = "Turn on location in Settings so we know where you're starting from."; return
+            }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-            if let pick = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar) {
+            if let pick = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar, within: reach.limit) {
                 dismiss()
                 onPick(pick.place)
             } else {
@@ -218,9 +253,10 @@ struct SurpriseSheet: View {
     private func chip(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
             Text(t).font(.system(size: 15, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(on ? Theme.primary : Theme.card, in: Capsule())
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

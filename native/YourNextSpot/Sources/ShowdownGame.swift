@@ -550,7 +550,7 @@ final class Showdown: ObservableObject {
         if let i = deck.firstIndex(where: { $0.id == "cicheti" }) { deck.swapAt(0, i) }
         myLikes = []; swipedIDs = []
         mutate { r in
-            r.deck = deck; r.phase = .swipe; r.swipeEndsAt = now + 30_000
+            r.deck = deck; r.phase = .swipe; r.swipeEndsAt = now + 15_000
             r.finalists = []; r.matches = []; r.winner = nil; r.tally = [:]
             for i in r.players.indices { r.players[i].swiped = false }
         }

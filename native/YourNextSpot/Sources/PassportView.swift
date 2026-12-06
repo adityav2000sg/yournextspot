@@ -424,24 +424,23 @@ struct StampsBlock: View {
                 Spacer()
                 Text("\(stamps.count)").font(Typo.display(24))
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    // Plain, quiet cards: the area, where, and when you first ate there. No stamps.
-                    ForEach(stamps) { st in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Circle().fill(st.experience.color).frame(width: 8, height: 8)
-                            Text(st.area).font(Typo.headline).lineLimit(1)
-                            Text([store.cities.first { $0.id == st.city }?.name ?? "", st.date].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(Typo.caption).opacity(0.7).lineLimit(1)
-                        }
-                        .padding(12)
-                        .frame(width: 140, alignment: .leading)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            // A tidy two-column grid that always fits the card: the newest six, then a count of the rest.
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(stamps.prefix(6)) { st in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Circle().fill(st.experience.color).frame(width: 8, height: 8)
+                        Text(st.area).font(Typo.headline).lineLimit(1).minimumScaleFactor(0.8)
+                        Text([store.cities.first { $0.id == st.city }?.name ?? "", st.date].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(Typo.caption).opacity(0.7).lineLimit(1)
                     }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .padding(.vertical, 6).padding(.horizontal, 2)
             }
-            .scrollClipDisabled()
+            if stamps.count > 6 {
+                Text("And \(stamps.count - 6) more").font(Typo.secondary).opacity(0.7)
+            }
         }
     }
 }

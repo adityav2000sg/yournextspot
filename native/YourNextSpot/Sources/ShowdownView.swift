@@ -65,7 +65,7 @@ struct SDStartScreen: View {
 
                 VStack(spacing: 0) {
                     SDStep(n: 1, title: "Drop in your spots", text: "Your hit list goes in, plus places nearby that fit the mood.")
-                    SDStep(n: 2, title: "Swipe for 30 seconds", text: "Everyone at once. Right if you'd go, left if not.")
+                    SDStep(n: 2, title: "Swipe for 15 seconds", text: "Everyone at once. Right if you'd go, left if not.")
                     SDStep(n: 3, title: "Vote in the face-offs", text: "Top four, head to head, live. Ties go to a coin flip.")
                 }
                 .padding(.vertical, 6)
@@ -433,7 +433,7 @@ struct SDDots: View {
     }
 }
 
-// MARK: - Swipe round: 30 seconds, everyone at once
+// MARK: - Swipe round: 15 seconds, everyone at once
 
 struct SDSwipeScreen: View {
     @EnvironmentObject var sd: Showdown
@@ -447,7 +447,7 @@ struct SDSwipeScreen: View {
                 header(room)
                 ZStack {
                     ForEach(Array(left.prefix(3).enumerated().reversed()), id: \.element.id) { i, c in
-                        SDSwipeCard(card: c, hint: i == 0 ? hint : 0)
+                        SDSwipeCard(card: c, hint: i == 0 ? hint : 0, top: i == 0)
                             .scaleEffect(i == 0 ? 1 : 1 - CGFloat(i) * 0.05)
                             .offset(y: CGFloat(i) * 16)
                             .offset(i == 0 ? drag : .zero)
@@ -532,15 +532,18 @@ struct SDSwipeCard: View {
     let card: SDCard
     /// -1 (leaning nah) to 1 (leaning yes), while dragging.
     var hint: CGFloat = 0
+    /// Cards waiting underneath show only their picture, so nothing peeks through or stacks up.
+    var top = true
 
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .bottomLeading) {
+                Color(uiColor: UIColor(hex: 0x1E1A16))   // solid, so the card underneath never shows through
                 // A real photo, or the designed art: never a map or a car park. Kept under the paid-photo size.
                 PlaceThumb(place: card.place, size: CGSize(width: min(560, g.size.width * 2), height: min(560, g.size.width * 2) * g.size.height / max(1, g.size.width)), corner: 0, hero: true)
                 LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 8) {
-                    if !card.from.isEmpty {
+                    if !top { EmptyView() } else if !card.from.isEmpty {
                         Label(fromLine, systemImage: "bookmark.fill").font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
@@ -566,6 +569,7 @@ struct SDSwipeCard: View {
                 }
                 .foregroundStyle(.white)
                 .padding(20)
+                .opacity(top ? 1 : 0)
             }
             .overlay(alignment: .top) {
                 // What it is, always: the kind of spot and its cuisine, so nobody swipes blind.
@@ -577,7 +581,7 @@ struct SDSwipeCard: View {
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(card.experience.color, in: Capsule())
                 .padding(.top, 16)
-                .opacity(hint == 0 ? 1 : 0)
+                .opacity(top && hint == 0 ? 1 : 0)
             }
             .overlay(alignment: .topLeading) { stamp("YES", Theme.primary).opacity(Double(max(0, hint))) }
             .overlay(alignment: .topTrailing) { stamp("NAH", Color(uiColor: UIColor(hex: 0x5E554D))).opacity(Double(max(0, -hint))) }
@@ -835,7 +839,7 @@ struct SDWinnerScreen: View {
                     Text("Tonight, you're going to").font(Typo.headline).foregroundStyle(.white.opacity(0.85))
                         .opacity(shown ? 1 : 0)
                     ZStack {
-                        ConfettiBurst(fire: fire)
+                        Celebration(on: fire)
                         PlaceThumb(place: place, size: CGSize(width: 260, height: 300), corner: 30, hero: true)
                             .frame(width: 250, height: 290)
                             .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 5))

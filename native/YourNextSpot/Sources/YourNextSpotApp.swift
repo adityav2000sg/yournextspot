@@ -23,6 +23,13 @@ struct YourNextSpotApp: App {
 enum Launch {
     static let args = ProcessInfo.processInfo.arguments
     static func has(_ flag: String) -> Bool { args.contains(flag) }
+    /// Screenshot flags that open a screen: only the first time, so browsing afterwards behaves normally.
+    nonisolated(unsafe) private static var used: Set<String> = []
+    static func once(_ flag: String) -> Bool {
+        guard args.contains(flag), !used.contains(flag) else { return false }
+        used.insert(flag)
+        return true
+    }
     static func value(_ flag: String) -> String? {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
         return args[i + 1]

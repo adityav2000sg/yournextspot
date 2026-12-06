@@ -109,7 +109,7 @@ struct FriendsView: View {
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
                     }
                 }
-                ShareLink(item: inviteText) { FaceButton(icon: "plus", label: "Invite") }
+                InviteShareLink { FaceButton(icon: "plus", label: "Invite") }
                 Button { enteringCode = true } label: { FaceButton(icon: "number", label: "Add code") }.buttonStyle(.plain)
             }
             .padding(.horizontal, Theme.margin)
@@ -179,8 +179,8 @@ struct FriendsEmpty: View {
             Text(title).font(Typo.display(30)).fixedSize(horizontal: false, vertical: true)
             Text(text).font(Typo.body).opacity(0.9)
             Group {
-                if let share {
-                    ShareLink(item: share) { label("Send your invite") }.buttonStyle(.pressable)
+                if share != nil {
+                    InviteShareLink { label("Send your invite") }.buttonStyle(.pressable)
                 } else if let button {
                     Button(action: action) { label(button) }.buttonStyle(.pressable)
                 }

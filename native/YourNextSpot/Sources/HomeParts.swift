@@ -28,6 +28,7 @@ struct HomeHero: View {
             .allowsHitTesting(false)
             .id(city.id)
             .frame(height: 230)
+            .contentShape(Rectangle())   // the map ignores touches, so make the whole picture open the full map
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)

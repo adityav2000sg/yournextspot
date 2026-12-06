@@ -489,10 +489,7 @@ struct MomentView: View {
         out.append(Tile(value: "\(month)", label: month == 1 ? "visit this \(Date.now.formatted(.dateTime.month(.wide)))" : "visits this \(Date.now.formatted(.dateTime.month(.wide)))", icon: "calendar"))
         let c = store.city(for: place)
         let spots = store.spots(in: c)
-        if let idx = store.indexes[c.id]?.count(e), idx > 0 {
-            let share = Double(Set(store.visits.filter { $0.place.city == c.id && $0.place.experience == e }.map(\.place.id)).count) / Double(idx)
-            out.append(Tile(value: share.formatted(.percent.precision(.fractionLength(share < 0.01 ? 2 : 1))), label: "of \(c.name)'s \(kind)", icon: "map.fill"))
-        } else if result.newArea && !place.area.isEmpty {
+        if result.newArea && !place.area.isEmpty {
             out.append(Tile(value: place.area, label: "new area unlocked", icon: "map.fill"))
         } else {
             out.append(Tile(value: "\(spots)", label: spots == 1 ? "spot in \(c.name.ifEmpty("this city"))" : "spots in \(c.name.ifEmpty("this city"))", icon: "map.fill"))

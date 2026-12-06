@@ -78,11 +78,31 @@ struct TonightCard: View {
         }
     }
 
+    @State private var chosen: Place?
+    private static let size = CGSize(width: 720, height: 460)
+
+    /// Everything worth suggesting, best first: the weather pick, your hit list, then your favourites here.
+    private var candidates: [(Place, String)] {
+        var out: [(Place, String)] = []
+        if let p = weather.pick(store: store) { out.append(p) }
+        for p in store.cityWants.prefix(6) where !out.contains(where: { $0.0 == p }) { out.append((p, timeLine)) }
+        for e in Experience.allCases { for p in store.ranked(e).prefix(2) where p.city == store.city.id && !out.contains(where: { $0.0 == p }) { out.append((p, timeLine)) } }
+        return out
+    }
+
+    /// The first candidate we have a real picture of (not just a map); a big hero is only as good as its photo.
     private var pick: (Place, String)? {
-        if let p = weather.pick(store: store) { return p }
-        if let p = store.cityWants.first { return (p, timeLine) }
-        if let p = Experience.allCases.compactMap({ store.ranked($0).first }).first { return (p, timeLine) }
-        return nil
+        let all = candidates
+        if let chosen, let hit = all.first(where: { $0.0 == chosen }) { return hit }
+        return all.first
+    }
+
+    private func choose() async {
+        let all = candidates
+        for (p, _) in all.prefix(5) {
+            _ = await PlaceImages.shared.image(for: p, size: Self.size)
+            if let src = PlaceImages.shared.source(p, size: Self.size), src != .map { chosen = p; return }
+        }
     }
 
     var body: some View {
@@ -91,7 +111,15 @@ struct TonightCard: View {
                 let place = pick.0, line = pick.1
                 NavigationLink(value: Route.place(place)) {
                     ZStack(alignment: .bottomLeading) {
-                        Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 720, height: 460), corner: 0))
+                        if PlaceImages.shared.source(place, size: Self.size) == .map {
+                            // No real photo anywhere: a branded card beats a pale map.
+                            LinearGradient(colors: [place.experience.color, place.experience.color.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                .overlay(alignment: .topTrailing) {
+                                    ExperienceIcon(experience: place.experience, color: .white.opacity(0.18)).frame(width: 150, height: 150).offset(x: 24, y: -10)
+                                }
+                        } else {
+                            Color.clear.overlay(PlaceThumb(place: place, size: Self.size, corner: 0))
+                        }
                         // A solid scrim from the middle down, so the name reads even over a logo or a busy photo.
                         LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0), .init(color: .black.opacity(0.25), location: 0.4),
                                                .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -134,7 +162,8 @@ struct TonightCard: View {
                 }
             }
         }
-        .task(id: store.city.id) { await weather.refresh(city: store.city) }
+        .task(id: store.city.id) { await weather.refresh(city: store.city); await choose() }
+        .animation(.snappy, value: chosen)
     }
 }
 

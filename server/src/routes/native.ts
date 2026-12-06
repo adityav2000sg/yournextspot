@@ -6,10 +6,11 @@ import { Prisma } from "@prisma/client";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
+import { deleteCloudPhotos } from "./cloudPhotos.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
- * Photos never leave the phone: nothing here stores images.
+ * Visit photos live in Cloudflare R2 (see cloudPhotos.ts), tied to the account.
  */
 export const nativeRouter = Router();
 
@@ -142,6 +143,7 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
 /** Permanently deletes the account and everything attached to it. */
 nativeRouter.delete("/me", requireAuth, async (req, res) => {
   const userId = me(req).userId;
+  await deleteCloudPhotos({ userId });
   await prisma.$transaction([
     prisma.review.deleteMany({ where: { userId } }),
     prisma.spotPhoto.deleteMany({ where: { userId } }),
@@ -251,6 +253,7 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
 
 nativeRouter.delete("/visits/:clientKey", requireAuth, async (req, res) => {
   await prisma.visitEntry.deleteMany({ where: { userId: me(req).userId, clientKey: req.params.clientKey } });
+  await deleteCloudPhotos({ userId: me(req).userId, visitClientKey: req.params.clientKey });
   res.status(204).end();
 });
 

@@ -26,9 +26,15 @@ export const env = {
   // Native sign-in: audiences the identity tokens must be issued for.
   appleBundleIds: (process.env.APPLE_BUNDLE_IDS ?? "com.yournextspot.app").split(",").map((s) => s.trim()).filter(Boolean),
   googleClientIds: (process.env.GOOGLE_IOS_CLIENT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  // Cloudflare R2 (S3-compatible) for visit photos tied to the account.
+  r2AccountId: process.env.R2_ACCOUNT_ID ?? "",
+  r2AccessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
+  r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
+  r2Bucket: process.env.R2_BUCKET ?? "chili-photos",
   // Public web page that opens invite links (and hosts privacy/support pages).
   publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };
 
 export const hasEmail = Boolean(env.resendApiKey);
 export const hasClaude = Boolean(env.anthropicApiKey);
+export const hasR2 = Boolean(env.r2AccountId && env.r2AccessKeyId && env.r2SecretAccessKey);

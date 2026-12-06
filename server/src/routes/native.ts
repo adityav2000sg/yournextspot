@@ -7,6 +7,7 @@ import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
+import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -131,7 +132,11 @@ async function signInWith(provider: "apple" | "google", sub: string, email: stri
 // ---------- Auth ----------
 
 nativeRouter.post("/auth/apple", async (req, res) => {
-  const body = z.object({ identityToken: z.string().min(20), fullName: z.string().max(80).optional() }).safeParse(req.body);
+  const body = z.object({
+    identityToken: z.string().min(20),
+    fullName: z.string().max(80).optional(),
+    authorizationCode: z.string().min(10).max(2000).optional(),
+  }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Missing Apple sign-in token." });
   try {
     const { payload } = await jwtVerify(body.data.identityToken, appleJwks, {
@@ -140,7 +145,16 @@ nativeRouter.post("/auth/apple", async (req, res) => {
     });
     if (!payload.sub) throw new Error("no sub");
     const email = typeof payload.email === "string" ? payload.email : undefined;
-    res.json(await signInWith("apple", payload.sub, email, body.data.fullName));
+    const result = await signInWith("apple", payload.sub, email, body.data.fullName);
+    // Keep Apple's refresh token (encrypted) so Delete account can revoke it.
+    const clientId = typeof payload.aud === "string" ? payload.aud : env.appleBundleIds[0];
+    if (body.data.authorizationCode && clientId) {
+      const refresh = await exchangeCode(body.data.authorizationCode, clientId);
+      if (refresh) {
+        await prisma.user.update({ where: { id: result.user.id }, data: { appleRefreshToken: sealToken(`${clientId}|${refresh}`) } });
+      }
+    }
+    res.json(result);
   } catch {
     res.status(401).json({ error: "Apple sign-in could not be verified. Try again." });
   }
@@ -231,6 +245,16 @@ nativeRouter.get("/avatar/:userId", requireAuth, async (req, res) => {
 /** Permanently deletes the account and everything attached to it. */
 nativeRouter.delete("/me", requireAuth, async (req, res) => {
   const userId = me(req).userId;
+  // Unlink Sign in with Apple first (App Store rule 5.1.1(v)). Best effort: deletion goes ahead regardless.
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { appleRefreshToken: true } });
+  if (u?.appleRefreshToken) {
+    try {
+      const [clientId, token] = openToken(u.appleRefreshToken).split("|");
+      if (clientId && token) await revokeToken(token, clientId);
+    } catch (e) {
+      console.warn("Couldn't read the Apple token to revoke:", e);
+    }
+  }
   await deleteCloudPhotos({ userId });
   await prisma.$transaction([
     prisma.review.deleteMany({ where: { userId } }),

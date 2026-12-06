@@ -36,6 +36,8 @@ struct FriendsView: View {
                                          share: inviteText)
                                 .padding(.horizontal, 16)
                         } else {
+                            BothWantSection()
+                            BothBeenSection().padding(.horizontal, 16)
                             feed.padding(.horizontal, 16)
                             league.padding(.horizontal, 16)
                         }
@@ -44,7 +46,7 @@ struct FriendsView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 40)
             }
-            .refreshable { await store.pullFriends() }
+            .refreshable { await store.pullFriends(); await Social.shared.refresh() }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)

@@ -1,0 +1,395 @@
+import SwiftUI
+import CoreLocation
+import UserNotifications
+
+// MARK: - Friend matches and travel lists
+
+/// "You and Priya both want to try Burnt Ends", "You've both been to Candlenut", and friends' favourites in the
+/// city you've just landed in. All from the server, which only uses friends who share their visits.
+@MainActor
+final class Social: ObservableObject {
+    static let shared = Social()
+
+    struct Person: Decodable, Hashable {
+        let id: String
+        let name: String
+        let avatarVersion: Int64?
+        var verdict: Int?
+        var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
+        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
+    }
+    struct Want: Decodable, Identifiable {
+        let place: PlaceDTO
+        let friends: [Person]
+        let list: String
+        var id: String { place.applePlaceId ?? place.key }
+    }
+    struct Been: Decodable, Identifiable {
+        let place: PlaceDTO
+        let mine: Int
+        let friends: [Person]
+        var id: String { place.applePlaceId ?? place.key }
+        var bothLoved: Bool { mine >= 4 && friends.contains { ($0.verdict ?? 0) >= 4 } }
+    }
+    struct CityPlace: Decodable, Identifiable {
+        let place: PlaceDTO
+        let friends: [Person]
+        let best: Int
+        let note: String?
+        var id: String { place.applePlaceId ?? place.key }
+    }
+    struct Trip: Decodable {
+        let city: String
+        let friends: Int
+        let places: [CityPlace]
+    }
+
+    @Published private(set) var bothWant: [Want] = []
+    @Published private(set) var bothBeen: [Been] = []
+    /// Friends' favourites where you are right now, when that isn't your home city.
+    @Published private(set) var trip: Trip?
+    @Published var showTrip = false
+
+    func refresh() async {
+        guard !AppConfig.demo, API.token != nil else { return }
+        struct R: Decodable { let bothWant: [Want]; let bothBeen: [Been] }
+        if let r: R = try? await API.call("GET", "/friends/matches") {
+            withAnimation(.snappy) { bothWant = r.bothWant; bothBeen = r.bothBeen }
+        }
+    }
+
+    /// "Plan it" message for a match.
+    static func planMessage(_ m: Want) -> String {
+        "We both want to try \(m.place.name). When are you free?"
+    }
+
+    // MARK: Travel mode
+
+    /// The city you log most in. Landing anywhere else counts as travelling.
+    private var homeCity: String? {
+        let counts = Dictionary(grouping: Store.shared.visits.filter { !$0.place.city.isEmpty }, by: \.place.city).mapValues(\.count)
+        return counts.max { $0.value < $1.value }?.key
+    }
+
+    private var lastCheck: Date = .distantPast
+    private var lastCity: String?
+
+    /// Called when the app opens and when the phone moves a long way. Looks up the city on the phone, then asks
+    /// the server for friends' favourites there by the city's name only.
+    func checkCity(_ location: CLLocation?, notify: Bool) async {
+        guard !AppConfig.demo, API.token != nil, let location, let home = homeCity else { return }
+        if Date.now.timeIntervalSince(lastCheck) < 15 * 60, lastCity != nil, !notify { return }
+        lastCheck = .now
+        guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first, let city = mark.locality else { return }
+        lastCity = city
+        if city.caseInsensitiveCompare(home) == .orderedSame {
+            if trip != nil { withAnimation(.snappy) { trip = nil } }
+            return
+        }
+        var q = ["city": city]
+        if let c = mark.isoCountryCode { q["country"] = c }
+        guard let t: Trip = try? await API.call("GET", "/friends/city", query: q), !t.places.isEmpty else {
+            withAnimation(.snappy) { trip = nil }
+            return
+        }
+        withAnimation(.snappy) { trip = t }
+        guard notify else { return }
+        let key = "trip-notified-" + city.lowercased()
+        if let last = UserDefaults.standard.object(forKey: key) as? Date, Date.now.timeIntervalSince(last) < 10 * 86400 { return }
+        UserDefaults.standard.set(Date.now, forKey: key)
+        await NotificationArt.postTrip(t)
+    }
+
+    /// Keeps the whole trip as one of your lists: "London, from friends".
+    func saveTrip(_ t: Trip, into store: Store) {
+        let places = t.places.map(\.place.place)
+        guard let first = places.first else { return }
+        let name = "\(t.city), from friends"
+        if let existing = store.lists.first(where: { $0.name == name }) {
+            for p in places where !existing.places.contains(p) { store.toggle(p, in: existing) }
+        } else {
+            store.addList(name, emoji: "✨", with: first)
+            if let l = store.lists.first(where: { $0.name == name }) {
+                for p in places.dropFirst() { store.toggle(p, in: l) }
+            }
+        }
+        store.banner = "Saved \(places.count) spots to \(name)"
+    }
+}
+
+// MARK: - Hooks on the root view
+
+/// Keeps matches fresh, the walk-past watch list in step with your saves, and checks for travel when the app opens.
+struct SocialHooks: ViewModifier {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @ObservedObject private var social = Social.shared
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content
+            .task {
+                try? await Task.sleep(for: .seconds(2))   // after the first sync
+                WalkPast.shared.sync(store)
+                await social.refresh()
+                await social.checkCity(CLLocationManager().location, notify: false)
+            }
+            .onChange(of: store.wantToGo) { _, _ in WalkPast.shared.sync(store) }
+            .onChange(of: store.visits.count) { _, _ in WalkPast.shared.sync(store) }
+            .onChange(of: phase) { _, p in
+                guard p == .active else { return }
+                Task {
+                    await social.refresh()
+                    await social.checkCity(CLLocationManager().location, notify: false)
+                }
+            }
+            .sheet(isPresented: Binding(get: { social.showTrip && social.trip != nil }, set: { social.showTrip = $0 })) {
+                if let t = social.trip { TripListView(trip: t).environmentObject(store).environmentObject(session) }
+            }
+    }
+}
+
+// MARK: - Cards
+
+/// Little stack of friend faces.
+struct FaceStack: View {
+    let people: [Friend]
+    var size: CGFloat = 28
+    var body: some View {
+        HStack(spacing: -size * 0.32) {
+            ForEach(people.prefix(3), id: \.id) { f in
+                Avatar(friend: f, size: size).overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
+            }
+        }
+    }
+}
+
+/// "You and Priya both want to try": a row of picture cards with a Plan it button.
+struct BothWantSection: View {
+    @ObservedObject private var social = Social.shared
+    var body: some View {
+        if !social.bothWant.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.inside) {
+                SectionHeader(title: "You both want to try").padding(.horizontal, 16)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(social.bothWant) { m in BothWantCard(match: m) }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+        }
+    }
+}
+
+struct BothWantCard: View {
+    let match: Social.Want
+    private var who: String {
+        let names = match.friends.map(\.first)
+        switch names.count {
+        case 0: return "You"
+        case 1: return "You and \(names[0])"
+        case 2: return "You, \(names[0]) and \(names[1])"
+        default: return "You, \(names[0]) and \(names.count - 1) others"
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NavigationLink(value: Route.place(match.place.place)) {
+                VStack(alignment: .leading, spacing: 0) {
+                    PlaceThumb(place: match.place.place, size: CGSize(width: 300, height: 200), corner: 0)
+                        .frame(width: 260, height: 140).clipped()
+                        .overlay(alignment: .bottomLeading) { FaceStack(people: match.friends.map(\.friend)).padding(10) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(who) both want to try").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
+                        Text(match.place.name).font(Typo.display(20)).foregroundStyle(.primary).lineLimit(1)
+                        Text(match.place.place.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .padding(.horizontal, 14).padding(.top, 12)
+                }
+            }
+            .buttonStyle(.plain)
+            ShareLink(item: Social.planMessage(match)) {
+                Label("Plan it", systemImage: "paperplane.fill")
+                    .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(Theme.primary, in: Capsule())
+            }
+            .padding(14)
+        }
+        .frame(width: 260)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}
+
+/// "You've both been": the places you and friends have both logged, with both verdicts side by side.
+struct BothBeenSection: View {
+    @ObservedObject private var social = Social.shared
+    var body: some View {
+        if !social.bothBeen.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.inside) {
+                SectionHeader(title: "You've both been", action: social.bothBeen.filter(\.bothLoved).count > 1 ? "\(social.bothBeen.filter(\.bothLoved).count) shared loves" : nil)
+                VStack(spacing: 0) {
+                    ForEach(Array(social.bothBeen.prefix(6).enumerated()), id: \.element.id) { i, m in
+                        if i > 0 { Divider().padding(.leading, 66) }
+                        NavigationLink(value: Route.place(m.place.place)) { row(m) }.buttonStyle(.plain)
+                    }
+                }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+        }
+    }
+
+    private func row(_ m: Social.Been) -> some View {
+        HStack(spacing: 12) {
+            PlaceThumb(place: m.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(m.place.name).font(Typo.headline).lineLimit(1)
+                Text(verdicts(m)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            FaceStack(people: m.friends.map(\.friend), size: 24)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+
+    private func verdicts(_ m: Social.Been) -> String {
+        let mine = Rating(rawValue: m.mine)?.word ?? ""
+        let theirs = m.friends.prefix(2).map { "\($0.first): \($0.rating?.word ?? "")" }.joined(separator: " · ")
+        return "You: \(mine) · \(theirs)"
+    }
+}
+
+/// On Home: the best match, and the travel list when you're away.
+struct SocialHomeCards: View {
+    @ObservedObject private var social = Social.shared
+    var body: some View {
+        VStack(spacing: 12) {
+            if let t = social.trip { TripBanner(trip: t) }
+            if let m = social.bothWant.first { MatchBanner(match: m) }
+        }
+    }
+}
+
+struct MatchBanner: View {
+    let match: Social.Want
+    var body: some View {
+        NavigationLink(value: Route.place(match.place.place)) {
+            HStack(spacing: 14) {
+                ZStack(alignment: .bottomTrailing) {
+                    PlaceThumb(place: match.place.place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
+                    if let f = match.friends.first { Avatar(friend: f.friend, size: 24).overlay(Circle().strokeBorder(Theme.card, lineWidth: 2)).offset(x: 6, y: 6) }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("You and \(match.friends.first?.first ?? "a friend") both want to try").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
+                    Text(match.place.name).font(Typo.display(19)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                ShareLink(item: Social.planMessage(match)) {
+                    Text("Plan it").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
+                        .padding(.horizontal, 14).frame(height: 34).background(Theme.primary, in: Capsule())
+                }
+            }
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+struct TripBanner: View {
+    let trip: Social.Trip
+    var body: some View {
+        Button { Social.shared.showTrip = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "airplane.arrival").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
+                    Text("\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") your friends love here").font(Typo.secondary).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+/// The ready-made list for a city: friends' favourites, most-loved first, with who loved it.
+struct TripListView: View {
+    let trip: Social.Trip
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var path: [Route] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Your friends' \(trip.city)").font(Typo.display(32))
+                        Text("\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") \(trip.friends == 1 ? "a friend" : "\(trip.friends) friends") would go back to. Already sorted, best first.")
+                            .font(Typo.secondary).foregroundStyle(.secondary)
+                    }
+                    Button { Social.shared.saveTrip(trip, into: store); dismiss() } label: {
+                        Label("Save them all as a list", systemImage: "bookmark.fill")
+                            .font(Typo.headline).foregroundStyle(Theme.onPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Theme.primary, in: Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    VStack(spacing: 12) {
+                        ForEach(trip.places) { p in
+                            NavigationLink(value: Route.place(p.place.place)) { row(p) }.buttonStyle(.pressable)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(Theme.ground)
+            .appDestinations()
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private func row(_ p: Social.CityPlace) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            PlaceThumb(place: p.place.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 64, height: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if store.visited(p.place.place) {
+                        Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                }
+                Text(p.place.place.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 6) {
+                    FaceStack(people: p.friends.map(\.friend), size: 20)
+                    Text(lovedBy(p)).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
+                }
+                if let n = p.note { Text("“\(n)”").font(Typo.caption).foregroundStyle(.secondary).lineLimit(2) }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func lovedBy(_ p: Social.CityPlace) -> String {
+        let names = p.friends.map(\.first)
+        let word = Rating(rawValue: p.best)?.word ?? ""
+        switch names.count {
+        case 0: return word
+        case 1: return "\(names[0]): \(word)"
+        case 2: return "\(names[0]) and \(names[1])"
+        default: return "\(names[0]) and \(names.count - 1) more"
+        }
+    }
+}

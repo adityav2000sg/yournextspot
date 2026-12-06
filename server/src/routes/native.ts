@@ -41,7 +41,7 @@ async function ensureInviteCode(userId: string) {
   throw new Error("Could not create an invite code.");
 }
 
-function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; shareVisits: boolean; homeCity: string | null; createdAt: Date }) {
+function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; shareVisits: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date }) {
   return {
     id: user.id,
     email: user.email.endsWith("@users.yournextspot.app") ? null : user.email,
@@ -50,7 +50,10 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     inviteUrl: user.inviteCode ? `${env.publicWebBase}/invite/${user.inviteCode}` : null,
     shareVisits: user.shareVisits,
     homeCity: user.homeCity,
+    avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
     memberSince: user.createdAt,
+    // Editors can hand-pick venue cover photos for everyone (see placePhotos.ts).
+    admin: env.adminEmails.includes(user.email.toLowerCase()),
   };
 }
 
@@ -138,6 +141,44 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
   const user = await prisma.user.update({ where: { id: me(req).userId }, data: body.data });
   res.json({ user: serializeMe(user) });
+});
+
+// ---------- Profile photo ----------
+// A square JPEG the phone has already shrunk (about 400 px). Only you and your friends can load it.
+
+const MAX_AVATAR = 300_000;
+
+nativeRouter.put("/me/avatar", requireAuth, async (req, res) => {
+  const b64 = z.string().min(100).max(MAX_AVATAR * 2).safeParse(req.body?.jpeg);
+  if (!b64.success) return res.status(400).json({ error: "That photo is too big. Try another." });
+  const data = Buffer.from(b64.data, "base64");
+  if (data.length > MAX_AVATAR || data[0] !== 0xff || data[1] !== 0xd8) return res.status(400).json({ error: "That photo didn't come through. Try another." });
+  const userId = me(req).userId;
+  await prisma.avatar.upsert({ where: { userId }, create: { userId, data }, update: { data } });
+  const user = await prisma.user.update({ where: { id: userId }, data: { avatarAt: new Date() } });
+  res.json({ user: serializeMe(user) });
+});
+
+nativeRouter.delete("/me/avatar", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  await prisma.avatar.deleteMany({ where: { userId } });
+  const user = await prisma.user.update({ where: { id: userId }, data: { avatarAt: null } });
+  res.json({ user: serializeMe(user) });
+});
+
+nativeRouter.get("/avatar/:userId", requireAuth, async (req, res) => {
+  const viewer = me(req).userId;
+  const owner = String(req.params.userId);
+  if (owner !== viewer) {
+    if ((await blockedIds(viewer)).has(owner)) return res.status(404).end();
+    const friends = await prisma.friendship.findFirst({
+      where: { status: "accepted", OR: [{ requesterId: viewer, addresseeId: owner }, { requesterId: owner, addresseeId: viewer }] },
+    });
+    if (!friends) return res.status(404).end();
+  }
+  const row = await prisma.avatar.findUnique({ where: { userId: owner } });
+  if (!row) return res.status(404).end();
+  res.set("Content-Type", "image/jpeg").set("Cache-Control", "private, max-age=86400").send(Buffer.from(row.data));
 });
 
 /** Permanently deletes the account and everything attached to it. */
@@ -316,8 +357,8 @@ async function blockedIds(userId: string) {
   return new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)));
 }
 
-function person(u: { id: string; displayName: string | null }) {
-  return { id: u.id, name: u.displayName ?? "Friend" };
+function person(u: { id: string; displayName: string | null; avatarAt?: Date | null }) {
+  return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null };
 }
 
 nativeRouter.get("/friends", requireAuth, async (req, res) => {
@@ -395,7 +436,7 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
       verdict: { not: null },
       ...(before && Number.isFinite(before.getTime()) ? { createdAt: { lt: before } } : {}),
     },
-    include: { user: { select: { id: true, displayName: true } } },
+    include: { user: { select: { id: true, displayName: true, avatarAt: true } } },
     orderBy: { createdAt: "desc" },
     take: 40,
   });
@@ -439,7 +480,7 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
 nativeRouter.get("/blocks", requireAuth, async (req, res) => {
   const rows = await prisma.blockedUser.findMany({
     where: { blockerId: me(req).userId },
-    include: { blocked: { select: { id: true, displayName: true } } },
+    include: { blocked: { select: { id: true, displayName: true, avatarAt: true } } },
   });
   res.json({ blocked: rows.map((r) => person(r.blocked)) });
 });

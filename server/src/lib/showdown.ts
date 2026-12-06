@@ -9,7 +9,7 @@ import crypto from "node:crypto";
  * Ties are settled by a coin flip on the server so every phone sees the same result.
  */
 
-export const SWIPE_MS = 30_000;
+export const SWIPE_MS = 15_000;   // short on purpose: quick, gut calls
 export const MATCH_MS = 10_000;
 export const REVEAL_MS = 2_600; // pause between matches so everyone sees who went through
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;

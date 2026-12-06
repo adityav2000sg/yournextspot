@@ -34,6 +34,8 @@ export const env = {
   // Google Places (New) for venue photos. Only the photo itself is billed; the daily cap keeps it predictable.
   googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
   googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 60),
+  // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
+  adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Public web page that opens invite links (and hosts privacy/support pages).
   publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };

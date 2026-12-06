@@ -72,6 +72,8 @@ model User {
   inviteCode             String?         @unique
   shareVisits            Boolean         @default(true)
   homeCity               String?
+  avatarAt               DateTime?
+  avatar                 Avatar?
   defaultLockersCreated  Boolean         @default(false)
   createdAt              DateTime        @default(now())
   reviews                Review[]
@@ -338,12 +340,24 @@ model CloudPhoto {
 /// Our place key → Google place ID (Google allows keeping place IDs indefinitely). null = Google has no match.
 model GooglePlaceRef {
   key       String   @id
-  googleId  String?
-  checkedAt DateTime @default(now())
+  googleId    String?
+  checkedAt   DateTime @default(now())
+  /// Which of Google's photos (in our ranked order) is the cover: learned when phones reject logos, or picked by hand.
+  coverRank   Int?
+  /// Picked by an admin: phones' automatic skips can't move it.
+  coverLocked Boolean  @default(false)
 }
 
 /// Google photo loads per UTC day, so a hard daily cap keeps the bill predictable.
 model GooglePhotoUsage {
   day   String @id
   count Int    @default(0)
+}
+
+/// A small square profile photo (JPEG, a few tens of KB). Kept apart from User so lists don't load the bytes.
+model Avatar {
+  userId    String   @id
+  data      Bytes
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

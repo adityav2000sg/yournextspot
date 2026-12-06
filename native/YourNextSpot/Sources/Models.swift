@@ -271,10 +271,12 @@ final class Store: ObservableObject {
 
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
-        let groups = Dictionary(grouping: visits.filter { !$0.place.area.isEmpty }, by: { $0.place.city + "|" + $0.place.area })
-        return groups.values.compactMap { vs -> AreaStamp? in
-            guard let first = vs.min(by: { $0.visitDate < $1.visitDate }) else { return nil }
-            return AreaStamp(area: first.place.area, city: first.place.city,
+        let named = visits.compactMap { v in v.place.areaName.map { (visit: v, area: $0) } }
+        let groups = Dictionary(grouping: named, by: { $0.visit.place.city + "|" + $0.area })
+        return groups.values.compactMap { rows -> AreaStamp? in
+            let vs = rows.map(\.visit)
+            guard let first = vs.min(by: { $0.visitDate < $1.visitDate }), let area = rows.first?.area else { return nil }
+            return AreaStamp(area: area, city: first.place.city,
                              date: first.visitDate.formatted(.dateTime.month(.abbreviated).year()), earned: first.visitDate,
                              spots: Set(vs.map(\.place.id)).count, experience: first.place.experience)
         }
@@ -299,7 +301,8 @@ final class Store: ObservableObject {
     /// Saves a visit. Returns facts for the celebration screen.
     @discardableResult
     func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
-        let newArea = !visit.place.area.isEmpty && !visits.contains { $0.place.city == visit.place.city && $0.place.area == visit.place.area && $0.id != visit.id }
+        let area = visit.place.areaName
+        let newArea = area != nil && !visits.contains { $0.place.city == visit.place.city && $0.place.areaName == area && $0.id != visit.id }
         let firstTime = !visits.contains { $0.place.id == visit.place.id && $0.id != visit.id }
         visits.removeAll { $0.id == visit.id }
         visits.append(visit)
@@ -322,6 +325,23 @@ final class Store: ObservableObject {
         visits.removeAll { $0.id == v.id }
         Photos.delete(v.photoFiles)
         enqueue(.deleteVisit(v.id))
+    }
+
+    /// Gives a place a better neighbourhood name everywhere it's saved, and syncs what changed.
+    func setArea(_ area: String, forPlace id: String) {
+        for i in visits.indices where visits[i].place.id == id && visits[i].place.area != area {
+            visits[i].place.area = area
+            enqueue(.putVisit(visits[i].id))
+        }
+        if let i = wantToGo.firstIndex(where: { $0.id == id }), wantToGo[i].area != area {
+            wantToGo[i].area = area
+            enqueue(.putList(Self.hitListKey))
+        }
+        for i in lists.indices {
+            guard let j = lists[i].places.firstIndex(where: { $0.id == id }), lists[i].places[j].area != area else { continue }
+            lists[i].places[j].area = area
+            enqueue(.putList(lists[i].id))
+        }
     }
 
     func setHitList(_ p: Place, on: Bool) {

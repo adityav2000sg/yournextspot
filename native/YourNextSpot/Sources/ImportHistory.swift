@@ -553,7 +553,7 @@ private struct ImportRowView: View {
                     ForEach(row.options.indices, id: \.self) { i in
                         let o = row.options[i]
                         Button { row.pick = i; row.on = true } label: {
-                            Label("\(o.name ?? "Place") · \(Place.cleanArea(o.placemark.subLocality) ?? o.placemark.locality ?? "")",
+                            Label("\(o.name ?? "Place") · \(Place.area(from: o.placemark, name: o.name).ifEmpty(o.placemark.locality ?? ""))",
                                   systemImage: i == row.pick ? "checkmark" : "mappin")
                         }
                     }

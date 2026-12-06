@@ -437,13 +437,44 @@ enum LinkParser {
 }
 
 extension Place {
-    /// Apple sometimes names a district "Sector" or "Zone 3"; that tells nobody anything, so fall back to the street.
-    static func cleanArea(_ s: String?) -> String? {
-        guard let s, !s.isEmpty else { return nil }
-        let generic = ["sector", "zone", "block", "district", "area", "ward", "unnamed"]
-        let first = s.lowercased().split(separator: " ").first.map(String.init) ?? ""
-        return generic.contains(first) ? nil : s
+    private static let notAName: Set<String> = ["sector", "zone", "block", "district", "area", "ward", "phase", "plot", "community",
+                                                "unnamed", "section", "subdistrict", "street", "st", "road", "rd", "lane", "ln",
+                                                "avenue", "ave", "way", "drive", "dr", "no", "number"]
+
+    /// A neighbourhood name people would actually say, or nil. Apple's map data sometimes calls a district
+    /// "Sector", "Zone 3" or just "15", and Dubai splits one area into "Al Barsha 1", "Al Barsha 2".
+    /// India is the exception: "Sector 29" is a real place there (Gurugram, Noida, Chandigarh).
+    static func cleanArea(_ raw: String?, country: String = "") -> String? {
+        guard let s = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
+        let words = s.split(whereSeparator: \.isWhitespace).map(String.init)
+        func isName(_ w: String) -> Bool {
+            let l = w.lowercased().trimmingCharacters(in: .punctuationCharacters)
+            return l.count >= 2 && !l.contains(where: \.isNumber) && !notAName.contains(l)
+        }
+        if country.uppercased() == "IN", words.count == 2, ["sector", "phase", "block"].contains(words[0].lowercased()),
+           words[1].first?.isNumber == true { return s }
+        guard words.contains(where: isName) else { return nil }
+        // "Al Barsha 1" is Al Barsha; "DLF Phase 2" stays as it is.
+        if words.count >= 2, let last = words.last, last.allSatisfy(\.isNumber), isName(words[words.count - 2]) {
+            return words.dropLast().joined(separator: " ")
+        }
+        return s
     }
+
+    /// The best neighbourhood for a spot on the map: its district, then a named area it sits in, then its street.
+    /// Empty when Apple has nothing better than a number.
+    static func area(from pm: CLPlacemark, name: String? = nil) -> String {
+        let country = pm.isoCountryCode ?? ""
+        let skip = Set([pm.locality, name].compactMap { $0?.lowercased() })
+        let options: [String?] = [pm.subLocality] + (pm.areasOfInterest ?? []).map { Optional($0) } + [pm.thoroughfare, pm.subAdministrativeArea]
+        for o in options {
+            if let a = cleanArea(o, country: country), !skip.contains(a.lowercased()) { return a }
+        }
+        return ""
+    }
+
+    /// This spot's neighbourhood, tidied (also fixes names saved before the rules above).
+    var areaName: String? { Place.cleanArea(area, country: country) }
 
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {
@@ -457,7 +488,7 @@ extension Place {
         let pm = item.placemark
         self.init(id: item.identifier?.rawValue ?? "\(item.name ?? "place")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))",
                   name: item.name ?? "Place",
-                  experience: exp, cuisine: exp.single, area: Place.cleanArea(pm.subLocality) ?? pm.thoroughfare ?? "",
+                  experience: exp, cuisine: exp.single, area: Place.area(from: pm, name: item.name),
                   lat: c.latitude, lng: c.longitude,
                   city: pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "", country: pm.isoCountryCode ?? "")
     }

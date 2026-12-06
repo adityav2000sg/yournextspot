@@ -212,8 +212,10 @@ final class Session: NSObject, ObservableObject {
             return
         }
         let name = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
-        struct Body: Encodable { let identityToken: String; let fullName: String? }
-        await run { try await API.call("POST", "/auth/apple", body: Body(identityToken: token, fullName: name.isEmpty ? nil : name)) }
+        // Apple's one-time code lets the server unlink Sign in with Apple if you ever delete your account.
+        let code = cred.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+        struct Body: Encodable { let identityToken: String; let fullName: String?; let authorizationCode: String? }
+        await run { try await API.call("POST", "/auth/apple", body: Body(identityToken: token, fullName: name.isEmpty ? nil : name, authorizationCode: code)) }
     }
 
     // Google, via the system web sheet with PKCE (no SDK needed)

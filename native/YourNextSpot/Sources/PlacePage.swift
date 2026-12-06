@@ -37,8 +37,10 @@ struct PlacePage: View {
                 hero
                 header
                 actions
+                glance
                 if !history.isEmpty { historySection }
                 friendsSection
+                goodToKnow
                 infoCard
                 smallMap
             }
@@ -241,12 +243,88 @@ struct PlacePage: View {
                         if let url = URL(string: "tel:\(phone.filter { "+0123456789".contains($0) })") { UIApplication.shared.open(url) }
                     }
                 }
+                if let ig = info?.instagram {
+                    Divider().padding(.leading, 52)
+                    InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? "Open" : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
+                }
                 if let url = item?.url {
                     Divider().padding(.leading, 52)
                     InfoRow(icon: "safari", label: "Website", value: url.host() ?? url.absoluteString) { UIApplication.shared.open(url) }
                 }
             }
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+    }
+
+    /// The at-a-glance strip: hours, distance, your verdict (or the cuisine), how to pay. Only what we know.
+    @ViewBuilder private var glance: some View {
+        let stats = glanceStats
+        if !stats.isEmpty {
+            HStack(spacing: 0) {
+                ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
+                    if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(st.label).font(Typo.caption).foregroundStyle(.secondary)
+                        Text(st.value).font(.system(size: 17, weight: .semibold)).foregroundStyle(st.color)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, i > 0 ? 12 : 0)
+                    .staggerIn(i, step: 0.06)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .transition(.opacity)
+        }
+    }
+
+    private var glanceStats: [(label: String, value: String, color: Color)] {
+        var out: [(String, String, Color)] = []
+        if let st = hours?.status(in: item?.timeZone) {
+            let short = st.text.replacingOccurrences(of: "Open · closes ", with: "Till ")
+                .replacingOccurrences(of: "Closed · opens ", with: "Opens ")
+                .replacingOccurrences(of: "Open 24 hours", with: "24 hours")
+            out.append(("Hours", short, st.open ? Color.green : Theme.primary))
+        }
+        if let here = CLLocationManager().location {
+            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
+            out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
+        }
+        if let v = history.first {
+            out.append(("Your verdict", v.rating.short, v.rating.color))
+        } else if let c = enriched.realCuisine {
+            out.append(("Kind", c, Theme.ink))
+        }
+        if out.count < 4, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
+            out.append(("Pay", pay.text, Theme.ink))
+        }
+        return out.map { (label: $0.0, value: $0.1, color: $0.2) }
+    }
+
+    /// Good to know: outdoor seats, Wi-Fi, diets, bookings, access. Mapped by people on OpenStreetMap.
+    @ViewBuilder private var goodToKnow: some View {
+        let facts = info?.facts ?? []
+        if !facts.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.inside) {
+                SectionHeader(title: "Good to know")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 14) {
+                    ForEach(Array(facts.enumerated()), id: \.element) { i, f in
+                        HStack(spacing: 10) {
+                            Image(systemName: f.icon).font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(place.experience.color)
+                                .frame(width: 32, height: 32)
+                                .background(place.experience.color.opacity(0.12), in: Circle())
+                            Text(f.text).font(Typo.secondary).lineLimit(2)
+                        }
+                        .staggerIn(i, step: 0.04)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+            .transition(.opacity)
         }
     }
 

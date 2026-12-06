@@ -13,6 +13,57 @@ struct PlaceInfo: Codable, Equatable {
     var website: String?
     var phone: String?
     var fetched: Date
+    /// Everything else OpenStreetMap knows (outdoor seating, Wi-Fi, payment, diets…). Older caches don't have it.
+    var tags: [String: String]? = nil
+
+    struct Fact: Hashable { let icon: String; let text: String }
+
+    /// "Good to know", in our words. Only facts someone has actually mapped; nothing guessed.
+    var facts: [Fact] {
+        guard let t = tags else { return [] }
+        func yes(_ k: String) -> Bool { ["yes", "only", "limited", "designated"].contains(t[k] ?? "") }
+        var out: [Fact] = []
+        if yes("outdoor_seating") { out.append(.init(icon: "sun.max", text: "Outdoor seating")) }
+        if let w = t["internet_access"], ["wlan", "yes", "wifi"].contains(w) {
+            out.append(.init(icon: "wifi", text: t["internet_access:fee"] == "yes" ? "Paid Wi-Fi" : "Free Wi-Fi"))
+        }
+        if t["drive_through"] == "yes" { out.append(.init(icon: "car", text: "Drive-thru")) }
+        if t["takeaway"] == "only" { out.append(.init(icon: "bag", text: "Takeaway only")) }
+        else if yes("takeaway") { out.append(.init(icon: "bag", text: "Takeaway")) }
+        if yes("delivery") { out.append(.init(icon: "scooter", text: "Delivery")) }
+        switch t["reservation"] {
+        case "required": out.append(.init(icon: "calendar.badge.exclamationmark", text: "Booking required"))
+        case "yes", "recommended": out.append(.init(icon: "calendar", text: "Takes bookings"))
+        case "no": out.append(.init(icon: "figure.walk", text: "Walk-ins only"))
+        default: break
+        }
+        if t["diet:vegan"] == "only" { out.append(.init(icon: "leaf", text: "All vegan")) }
+        else if t["diet:vegetarian"] == "only" { out.append(.init(icon: "leaf", text: "All vegetarian")) }
+        else {
+            if yes("diet:vegetarian") { out.append(.init(icon: "leaf", text: "Vegetarian options")) }
+            if yes("diet:vegan") { out.append(.init(icon: "leaf.fill", text: "Vegan options")) }
+        }
+        if yes("diet:halal") { out.append(.init(icon: "checkmark.seal", text: "Halal")) }
+        if yes("diet:kosher") { out.append(.init(icon: "checkmark.seal", text: "Kosher")) }
+        if yes("diet:gluten_free") { out.append(.init(icon: "checkmark.seal", text: "Gluten-free options")) }
+        if t["wheelchair"] == "yes" { out.append(.init(icon: "figure.roll", text: "Step-free access")) }
+        if t["air_conditioning"] == "yes" { out.append(.init(icon: "snowflake", text: "Air-conditioned")) }
+        if t["smoking"] == "no" { out.append(.init(icon: "nosign", text: "Smoke-free")) }
+        else if t["smoking"] == "outside" { out.append(.init(icon: "smoke", text: "Smoking outside")) }
+        if t["dog"] == "yes" { out.append(.init(icon: "pawprint", text: "Dogs welcome")) }
+        if t["payment:cash"] == "no" { out.append(.init(icon: "creditcard", text: "Card only")) }
+        else if t["payment:cards"] == "no" && t["payment:credit_cards"] == "no" { out.append(.init(icon: "banknote", text: "Cash only")) }
+        if t["payment:apple_pay"] == "yes" { out.append(.init(icon: "applelogo", text: "Apple Pay")) }
+        else if t["payment:contactless"] == "yes" { out.append(.init(icon: "wave.3.right", text: "Contactless")) }
+        return out
+    }
+
+    var instagram: URL? {
+        guard var h = tags?["contact:instagram"] ?? tags?["instagram"] else { return nil }
+        if h.hasPrefix("http") { return URL(string: h) }
+        h = h.replacingOccurrences(of: "@", with: "")
+        return URL(string: "https://instagram.com/\(h)")
+    }
 
     /// OSM cuisine tags look like "indian;vegetarian" or "coffee_shop". Make the first one readable.
     var cuisineName: String? {
@@ -108,7 +159,7 @@ final class PlaceInfoStore {
         }
         guard let t = pick?.tags, pick!.score >= 0.5 else { return nil }
         return PlaceInfo(hours: t["opening_hours"], cuisine: t["cuisine"], website: t["website"] ?? t["contact:website"],
-                         phone: t["phone"] ?? t["contact:phone"], fetched: .now)
+                         phone: t["phone"] ?? t["contact:phone"], fetched: .now, tags: t)
     }
 
     private nonisolated static func tokens(_ s: String) -> Set<String> {

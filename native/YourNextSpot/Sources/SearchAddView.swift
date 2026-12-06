@@ -230,7 +230,7 @@ struct SearchAddView: View {
             .transition(.opacity)
         }
         let others = apple.completions.filter { c in !groups.contains { $0.id == c.title.lowercased() } }
-        if !others.isEmpty && !apple.loading && groups.count < 3 {
+        if !others.isEmpty && !apple.loading && apple.items.count < 3 {
             ResultGroup(title: "Did you mean") {
                 ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
                     Button {

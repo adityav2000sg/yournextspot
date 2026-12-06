@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 import UserNotifications
 
 // MARK: - Notifications that look like Chili
@@ -75,12 +76,50 @@ enum NotificationArt {
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "walk-" + p.id, content: c, trigger: nil))
     }
 
-    // MARK: Travel
+    /// An old favourite, when you're back in its city after a long while.
+    static func postFavourite(_ p: Place, rating: Rating, lastVisit: Date, metres: Double?) async {
+        let mins = metres.map { max(1, Int(($0 / 80).rounded())) }
+        let sameYear = Calendar.current.isDate(lastVisit, equalTo: .now, toGranularity: .year)
+        let since = lastVisit.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+        let c = UNMutableNotificationContent()
+        c.title = "Long time no see"
+        c.body = "You called \(p.name) \(rating.word) and haven't been back since \(since)."
+        c.subtitle = [p.area.isEmpty ? nil : p.area, mins.map { "\($0) min walk" }].compactMap { $0 }.joined(separator: " · ")
+        c.sound = .default
+        c.categoryIdentifier = walkCategory
+        c.threadIdentifier = "walk-past"
+        c.relevanceScore = 0.7
+        c.userInfo = ["kind": "walk", "placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
+        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: nil, badge: "You said \(rating.word)")
+        c.attachments = attachment(file(art, name: "fav"))
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "walk-" + p.id, content: c, trigger: nil))
+    }
 
-    static func postTrip(_ t: Social.Trip) async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-        let names = Array(Set(t.places.flatMap { $0.friends.map(\.first) })).sorted()
+    /// Still there 45 minutes later: you probably went in. Cancelled if you leave sooner or log it.
+    static func scheduleDwell(_ p: Place) {
+        let c = UNMutableNotificationContent()
+        c.title = "So... how was \(p.name)?"
+        c.body = "Rate it before the food coma wins."
+        c.sound = .default
+        c.categoryIdentifier = TripNudge.category
+        c.threadIdentifier = "nudges"
+        c.userInfo = ["placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
+        c.attachments = attachment(howWasItArt(p))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "dwell-" + p.id, content: c,
+                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: 45 * 60, repeats: false)))
+    }
+
+    static func cancelDwell(_ placeID: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["dwell-" + placeID])
+    }
+
+    // MARK: Landing somewhere new
+
+    /// Three versions: you've been before, friends have picks, or a blank map.
+    static func postArrival(city: String, trip: Social.Trip?, mine: [Visit], here: CLLocation, at when: Date?) async {
+        let c = UNMutableNotificationContent()
+        let spots = Set(mine.map(\.place.id)).count
+        let names = Array(Set((trip?.places ?? []).flatMap { $0.friends.map(\.first) })).sorted()
         let who: String
         switch names.count {
         case 0: who = "Your friends"
@@ -88,16 +127,41 @@ enum NotificationArt {
         case 2: who = "\(names[0]) and \(names[1])"
         default: who = "\(names[0]) and \(names.count - 1) friends"
         }
-        let c = UNMutableNotificationContent()
-        c.title = "Welcome to \(t.city)"
-        c.body = "\(who) left you \(t.places.count) \(t.places.count == 1 ? "spot" : "spots") worth eating at. Your list is ready."
+        var lines: [(String, Color, String)] = []
+        if spots > 0 {
+            let loved = mine.filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
+            let best = (loved.isEmpty ? mine.map(\.place) : loved)
+                .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
+            c.title = "\(city), round two."
+            var body = "Your \(spots) \(spots == 1 ? "spot is" : "spots are") still here."
+            if let best {
+                let mins = Int((here.distance(from: CLLocation(latitude: best.lat, longitude: best.lng)) / 80).rounded())
+                body += mins <= 30 ? " \(best.name) is \(max(1, mins)) minutes away." : " \(best.name) still has your name on it."
+            }
+            if let trip { body += " Plus \(trip.places.count) from \(who)." }
+            c.body = body
+            var seen = Set<String>()
+            for v in mine where seen.insert(v.place.id).inserted && lines.count < 3 { lines.append((v.place.name, v.place.experience.color, v.rating.word)) }
+        } else if let trip {
+            c.title = "Welcome to \(city)."
+            c.body = "\(who) left you \(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") worth eating at. Your list is ready."
+            for p in trip.places.prefix(3) { lines.append((p.place.name, p.place.experience.color, p.friends.first?.first ?? "")) }
+        } else {
+            c.title = "Landed in \(city)."
+            c.body = "Your map here is blank. Let's fix that."
+        }
         c.sound = .default
         c.categoryIdentifier = tripCategory
         c.threadIdentifier = "trip"
         c.relevanceScore = 0.9
-        c.userInfo = ["kind": "trip", "city": t.city]
-        c.attachments = attachment(file(TripCard(trip: t), name: "trip"))
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "trip-" + t.city, content: c, trigger: nil))
+        c.userInfo = ["kind": "arrival", "city": city]
+        let pill = spots > 0 ? "\(spots) of your spots" : trip.map { "\($0.places.count) \($0.places.count == 1 ? "spot" : "spots") from friends" } ?? "New city"
+        c.attachments = attachment(file(ArrivalCard(city: city, pill: pill, lines: lines), name: "arrival"))
+        var trigger: UNNotificationTrigger?
+        if let when {
+            trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
+        }
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "arrival-" + city, content: c, trigger: trigger))
     }
 
     // MARK: How was it
@@ -159,12 +223,13 @@ struct WalkPastCard: View {
     let photo: UIImage?
     let minutes: Int?
     let savedOn: Date?
+    var badge = "On your hit list"
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             CardBackdrop(experience: place.experience, photo: photo)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
-                    Pill(text: "On your hit list")
+                    Pill(text: badge)
                     if let minutes { Pill(text: "\(minutes) min walk", fill: .white.opacity(0.22)) }
                 }
                 Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6)
@@ -208,25 +273,30 @@ struct HowWasItCard: View {
     }
 }
 
-struct TripCard: View {
-    let trip: Social.Trip
+/// Landing card: the city large, a pill, and up to three spots.
+struct ArrivalCard: View {
+    let city: String
+    let pill: String
+    let lines: [(String, Color, String)]
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             ZStack(alignment: .topTrailing) {
-                night
-                Circle().fill(chili.opacity(0.55)).frame(width: 300).blur(radius: 80).offset(x: 110, y: -120)
+                Color(uiColor: UIColor(hex: 0x5E0A14))
+                Circle().fill(chili.opacity(0.55)).frame(width: 320).blur(radius: 80).offset(x: 110, y: -120)
                 Image(systemName: "airplane").font(.system(size: 120, weight: .bold)).foregroundStyle(.white.opacity(0.06))
                     .offset(x: -20, y: 30)
             }
             VStack(alignment: .leading, spacing: 10) {
-                Pill(text: "\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") from friends")
-                Text(trip.city).font(Typo.display(44)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(trip.places.prefix(3)) { p in
-                        HStack(spacing: 8) {
-                            Circle().fill(p.place.experience.color).frame(width: 6, height: 6)
-                            Text(p.place.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(cream).lineLimit(1)
-                            Text(p.friends.first.map { "· \($0.first)" } ?? "").font(.system(size: 13)).foregroundStyle(cream.opacity(0.6)).lineLimit(1)
+                Pill(text: pill, fill: .white.opacity(0.2))
+                Text(city).font(Typo.display(44)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
+                if !lines.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
+                            HStack(spacing: 8) {
+                                Circle().fill(l.1).frame(width: 6, height: 6)
+                                Text(l.0).font(.system(size: 14, weight: .semibold)).foregroundStyle(cream).lineLimit(1)
+                                if !l.2.isEmpty { Text("· \(l.2)").font(.system(size: 13)).foregroundStyle(cream.opacity(0.65)).lineLimit(1) }
+                            }
                         }
                     }
                 }

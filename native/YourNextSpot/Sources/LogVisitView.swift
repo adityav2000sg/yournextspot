@@ -469,6 +469,12 @@ struct MomentView: View {
                         Text("Back again").font(Typo.display(48))
                     }
                     Text(visit.rating.line).font(.system(size: 17, weight: .medium)).opacity(0.9)
+                    if result.firstTime, let m = Milestone.line(result.spotNumber) {
+                        Text(m).font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .background(.white.opacity(0.16), in: Capsule())
+                            .padding(.top, 8)
+                    }
                 }
                 .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)

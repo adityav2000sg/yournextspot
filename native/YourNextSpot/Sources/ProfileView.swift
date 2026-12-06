@@ -75,6 +75,7 @@ struct ProfileView: View {
                 }
 
                 WalkPastSettings()
+                NotificationSettings()
 
                 Section("Appearance") {
                     Picker("Appearance", selection: $appearance) {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Bring a friend", done properly: a picture card (your face, your numbers, your best spot, a scan code) plus the
+/// "Bring a friend", done properly: a picture card (your numbers, your best spot, a scan code; never your photo) plus the
 /// link, so it lands in WhatsApp or iMessage as something worth opening rather than a bare URL.
 struct InviteShareLink<Label: View>: View {
     @EnvironmentObject var session: Session
@@ -25,14 +25,13 @@ struct InviteShareLink<Label: View>: View {
                 ShareLink(item: message, label: label)
             }
         }
-        .task(id: "\(store.spotCount)-\(session.user?.avatarVersion ?? 0)-\(first)") { render() }
+        .task(id: "\(store.spotCount)-\(first)") { render() }
     }
 
     @MainActor private func render() {
         guard !link.isEmpty else { return }
         let best = store.visits.sorted { $0.rating.rawValue > $1.rating.rawValue || ($0.rating == $1.rating && $0.visitDate > $1.visitDate) }.first
-        let photo = session.user.flatMap { AvatarStore.shared.image(for: $0.id, version: $0.avatarVersion) }
-        let view = InviteCard(name: first, photo: photo, spots: store.spotCount,
+        let view = InviteCard(name: first, spots: store.spotCount,
                               cities: store.cities.filter { !$0.id.isEmpty }.count,
                               best: best.map { ($0.place.name, $0.rating.word) },
                               code: session.user?.inviteCode ?? "", link: link)
@@ -45,7 +44,6 @@ struct InviteShareLink<Label: View>: View {
 /// The picture itself: 1080 × 1350 at 3x, dark like the app, chili red accents.
 struct InviteCard: View {
     let name: String
-    let photo: UIImage?
     let spots: Int
     let cities: Int
     let best: (String, String)?
@@ -66,16 +64,6 @@ struct InviteCard: View {
                 Spacer()
             }
             Spacer(minLength: 0)
-            Group {
-                if let photo {
-                    Image(uiImage: photo).resizable().scaledToFill()
-                } else {
-                    Text(String(name.prefix(1)).uppercased()).font(Typo.display(40)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(red)
-                }
-            }
-            .frame(width: 84, height: 84).clipShape(Circle())
-            .overlay(Circle().strokeBorder(red, lineWidth: 3))
             VStack(alignment: .leading, spacing: 6) {
                 Text(name.isEmpty ? "Come eat with me" : "\(name) wants you on Chili")
                     .font(Typo.display(40)).foregroundStyle(ink).lineLimit(2).minimumScaleFactor(0.6)

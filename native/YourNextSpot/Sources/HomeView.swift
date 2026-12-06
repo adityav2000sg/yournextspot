@@ -383,16 +383,36 @@ struct WantCard: View {
 struct FullMapView: View {
     @EnvironmentObject var store: Store
     @State private var filter: Experience? = nil
+    @State private var position: MapCameraPosition = .automatic
+    @State private var selected: Place?
+
+    private var visits: [Visit] { store.cityVisits.filter { filter == nil || $0.place.experience == filter } }
+    private var wants: [Place] { store.cityWants.filter { filter == nil || $0.experience == filter } }
+
     var body: some View {
-        Map(initialPosition: .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))) {
-            ForEach(store.cityVisits.filter { filter == nil || $0.place.experience == filter }) { v in
-                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
+        Map(position: $position) {
+            ForEach(visits) { v in
+                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) {
+                    Pin(experience: v.place.experience)
+                        .scaleEffect(selected?.id == v.place.id ? 1.5 : 1)
+                        .onTapGesture { focus(v.place) }
+                }
+                .annotationTitles(selected?.id == v.place.id ? .visible : .hidden)
             }
-            ForEach(store.cityWants.filter { filter == nil || $0.experience == filter }) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
+            ForEach(wants) { p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    Pin(experience: p.experience, hollow: true)
+                        .scaleEffect(selected?.id == p.id ? 1.5 : 1)
+                        .onTapGesture { focus(p) }
+                }
+                .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapControls { MapUserLocationButton(); MapCompass() }
+        .onAppear {
+            position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+        }
         .safeAreaInset(edge: .top) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -406,9 +426,55 @@ struct FullMapView: View {
             }
             .background(.bar)
         }
+        .safeAreaInset(edge: .bottom) {
+            if let p = selected { card(p).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.spring(duration: 0.35), value: selected?.id)
         .navigationTitle(store.city.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+    }
+
+    /// Like Apple Maps: fly in to the pin you tapped and show what it is.
+    private func focus(_ p: Place) {
+        withAnimation(.smooth(duration: 0.8)) {
+            selected = p
+            position = .camera(MapCamera(centerCoordinate: p.coordinate, distance: 1200))
+        }
+    }
+
+    private func card(_ p: Place) -> some View {
+        let last = store.visits.filter { $0.place.id == p.id }.max { $0.visitDate < $1.visitDate }
+        return NavigationLink(value: Route.place(p)) {
+            HStack(spacing: 12) {
+                PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if let last {
+                        HStack(spacing: 5) {
+                            Circle().fill(last.rating.color).frame(width: 8, height: 8)
+                            Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("On your hit list").font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Button { withAnimation { selected = nil } } label: {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                        .frame(width: 26, height: 26).background(Theme.fill, in: Circle())
+                }
+                .padding(8)
+            }
+            .padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        .buttonStyle(.plain)
     }
 }
 

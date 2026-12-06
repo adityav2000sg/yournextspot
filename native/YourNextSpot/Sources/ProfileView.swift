@@ -64,6 +64,7 @@ struct ProfileView: View {
                         Toggle("Let friends see my visits", isOn: Binding(
                             get: { session.user?.shareVisits ?? true },
                             set: { v in Task { await session.update(shareVisits: v) } }))
+                            .tint(Theme.primary)
                     }
                     Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                         .font(Typo.secondary).foregroundStyle(.secondary)
@@ -97,10 +98,8 @@ struct ProfileView: View {
                 }
 
                 Section {
-                    if let invite = session.user?.inviteUrl {
-                        ShareLink(item: "I'm keeping score of every spot I eat and drink at on Chili. Add me: \(invite)") {
-                            Label("Bring a friend", systemImage: "person.badge.plus")
-                        }
+                    if session.user?.inviteUrl != nil {
+                        InviteShareLink { Label("Bring a friend", systemImage: "person.badge.plus") }
                     }
                     if let url = store.exportFile() {
                         ShareLink(item: url) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
@@ -130,8 +129,10 @@ struct ProfileView: View {
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .navigationTitle("You")
-            // Sheets keep the look they opened with; follow the picker straight away.
-            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
+            // Sheets keep the look they opened with, and "nil" doesn't reset them, so System is resolved to the
+            // phone's actual setting (the screen's trait isn't affected by the app's own override).
+            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
+                                  : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }

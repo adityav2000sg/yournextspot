@@ -287,7 +287,7 @@ struct MomentView: View {
     @EnvironmentObject var session: Session
     @State private var stage = 0
     @State private var count = 0
-    @State private var sharing = Launch.has("-share")
+    @State private var sharing = false
     @State private var breathe = false
 
     private var place: Place { visit.place }
@@ -321,13 +321,13 @@ struct MomentView: View {
                             Text("Spot ")
                             Text("\(count)").contentTransition(.numericText(value: Double(count)))
                         }
-                        .font(Typo.display(54))
+                        .font(Typo.display(48))
                     } else {
-                        Text("Back again").font(Typo.display(54))
+                        Text("Back again").font(Typo.display(48))
                     }
                     Text(visit.rating.line).font(.system(size: 17, weight: .medium)).opacity(0.9)
                 }
-                .padding(.top, 18)
+                .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)
                 .offset(y: stage >= 2 ? 0 : 16)
 
@@ -339,7 +339,7 @@ struct MomentView: View {
                             .animation(.spring(duration: 0.5, bounce: 0.3).delay(Double(i) * 0.07), value: stage)
                     }
                 }
-                .padding(.top, 20)
+                .padding(.top, 16)
 
                 if !details.isEmpty {
                     FlowLayout(spacing: 8) {
@@ -389,8 +389,14 @@ struct MomentView: View {
                 .buttonStyle(.pressable)
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.top, 10)
+            .padding(.top, 12)
             .padding(.bottom, 8)
+            .background {
+                // Solid behind the buttons so scrolled content never shows through them.
+                LinearGradient(colors: [bg.opacity(0), bg, bg], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -24)
+                    .ignoresSafeArea()
+            }
             .opacity(stage >= 3 ? 1 : 0)
         }
         .foregroundStyle(.white)
@@ -414,7 +420,7 @@ struct MomentView: View {
     /// The photo, with the name laid over it like a magazine cover.
     private var hero: some View {
         VisitHeroCard(visit: visit, corner: 30)
-            .frame(height: 300)
+            .frame(height: 250)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -493,19 +499,23 @@ struct MomentView: View {
         withAnimation(.spring(duration: 0.6, bounce: 0.25)) { count = result.spotNumber }
         try? await Task.sleep(for: .milliseconds(200))
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 3 }
+        if Launch.has("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true }
     }
 }
 
 struct MomentTile: View {
     let value: String, label: String, icon: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).opacity(0.8)
-            Text(value).font(Typo.display(28)).lineLimit(1).minimumScaleFactor(0.5)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(value).font(Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
+                Spacer(minLength: 4)
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.7)
+            }
             Text(label).font(.system(size: 14)).opacity(0.8).lineLimit(2, reservesSpace: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(.horizontal, 14).padding(.vertical, 12)
         .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

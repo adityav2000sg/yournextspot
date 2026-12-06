@@ -243,7 +243,7 @@ struct QuickStart: View {
                     .frame(width: 40, height: 40).background(experience.color, in: Circle())
                 Spacer(minLength: 14)
                 Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.primary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

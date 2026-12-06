@@ -27,6 +27,7 @@ struct FriendsView: View {
                                      button: "Sign in") { showProfile = true }
                             .padding(.horizontal, 16)
                     } else {
+                        ShowdownEntryCard().padding(.horizontal, 16)
                         if !store.incoming.isEmpty { requests.padding(.horizontal, 16) }
                         faces
                         if store.friends.isEmpty {

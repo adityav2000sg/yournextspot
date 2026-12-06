@@ -24,6 +24,7 @@ struct HomeView: View {
                             .buttonStyle(.pressable)
                             .staggerIn(0)
                         if !store.visits.isEmpty { MonthLine() }
+                        ShowdownEntryCard().staggerIn(1)
                     }
                     .padding(.horizontal, 16)
 

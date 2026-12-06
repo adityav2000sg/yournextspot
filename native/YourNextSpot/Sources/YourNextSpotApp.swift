@@ -10,6 +10,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Store.shared)
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
+                .environmentObject(Showdown.shared)
                 .tint(Theme.primary)
                 .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
         }
@@ -36,6 +37,7 @@ struct RootView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @EnvironmentObject var net: Connectivity
+    @EnvironmentObject var showdown: Showdown
     @Environment(\.scenePhase) private var phase
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
@@ -63,6 +65,18 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .onChange(of: phase) { _, p in if p == .active { Task { await store.flush(); await store.pullFriends() } } }
         .onOpenURL { url in handle(url) }
+        .fullScreenCover(isPresented: $showdown.presented) {
+            ShowdownView()
+                .environmentObject(store).environmentObject(session).environmentObject(showdown)
+                .tint(Theme.primary)
+        }
+        .task { await showdown.listenForSharePlay() }
+        .task {
+            if Launch.value("-showdown") != nil {
+                showdown.presented = true
+                if Launch.value("-showdown") != "start" { await showdown.create() }
+            }
+        }
         .alert("Sign-in", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
@@ -84,9 +98,11 @@ struct RootView: View {
         .animation(.snappy, value: store.banner)
     }
 
-    /// yournextspot://invite/CODE or https://…/invite/CODE
+    /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
         let parts = url.pathComponents.filter { $0 != "/" }
+        let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)
+        if let game { showdown.open(code: game); return }
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
         guard let code else { return }
         tab = "friends"

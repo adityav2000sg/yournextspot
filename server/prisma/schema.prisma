@@ -74,6 +74,9 @@ model User {
   friendCode             String?         @unique
   // sha256 of the lowercased email, so friends can find you from their contacts without sending emails.
   emailHash              String?
+  // sha256 of the E.164 phone number, set once it's been confirmed by text. The number itself isn't kept.
+  phoneHash              String?         @unique
+  phoneVerifiedAt        DateTime?
   shareVisits            Boolean         @default(true)
   homeCity               String?
   avatarAt               DateTime?

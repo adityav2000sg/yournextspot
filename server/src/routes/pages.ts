@@ -37,7 +37,9 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>What never leaves your phone</h2>
 <p>Your precise location is used on your device to find places near you and is not stored by us. If you turn on walk-past nudges, your phone watches for the places on your hit list itself; your location isn't sent to us. When you arrive in a new city, only the city's name is sent, to find your friends' favourites there. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
 <h2>Finding friends from your contacts</h2>
-<p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, phone numbers and the addresses themselves never leave your phone, and we don't keep the codes. Nobody is added or messaged without you choosing to.</p>
+<p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, numbers and addresses themselves never leave your phone, and we don't keep the codes. Nobody is added or messaged without you choosing to.</p>
+<h2>Your phone number</h2>
+<p>Optional. If you turn on "Let friends find me by phone", we text your number a code through Google Firebase to check it's yours. We then keep only a one-way code (SHA-256 hash) of the number, never the number itself, so friends who have you in their contacts can find you. Turn it off in your profile at any time and the code is deleted.</p>
 <h2>Who can see your visits</h2>
 <p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
 <p>With that setting on, Chili can also tell a friend when you've both saved the same place or both been there, and show your favourites in a city when a friend travels there. Turning it off stops all of this.</p>

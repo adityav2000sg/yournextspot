@@ -77,7 +77,7 @@ struct OnboardingView: View {
                         Button { withAnimation(.spring(duration: 0.45)) { page += 1 } } label: {
                             Text(page == 0 ? "Let's go" : "Next").font(Typo.headline)
                                 .frame(maxWidth: .infinity, minHeight: 52)
-                                .foregroundStyle(onDark ? (page == 0 ? Theme.primary : Theme.ink) : .white)
+                                .foregroundStyle(onDark ? (page == 0 ? Theme.primary : Theme.inkOnLight) : .white)
                                 .background(onDark ? Color.white : Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.pressable)

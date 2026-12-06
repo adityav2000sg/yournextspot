@@ -11,6 +11,13 @@ struct ProfileView: View {
     @State private var confirmSignOut = false
     @State private var deleting = false
     @State private var copied = false
+    @FocusState private var editingName: Bool
+
+    private func saveName() {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty, n != session.user?.displayName else { return }
+        Task { await session.update(displayName: n) }
+    }
 
     private var initial: String { String((session.user?.displayName ?? "").prefix(1)).uppercased() }
 
@@ -19,17 +26,18 @@ struct ProfileView: View {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        Group {
-                            if initial.isEmpty { Image(systemName: "person.fill") } else { Text(initial) }
-                        }
-                        .font(.system(size: 26, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 64, height: 64).background(Theme.primary, in: Circle())
+                        ProfilePhotoButton(size: 64)
                         VStack(alignment: .leading, spacing: 3) {
                             if session.user != nil {
-                                TextField("Your name", text: $name)
-                                    .font(Typo.title)
-                                    .submitLabel(.done)
-                                    .onSubmit { Task { await session.update(displayName: name) } }
+                                HStack(spacing: 6) {
+                                    TextField("Your name", text: $name)
+                                        .font(Typo.title)
+                                        .submitLabel(.done)
+                                        .focused($editingName)
+                                        .onSubmit { saveName() }
+                                    Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                                        .onTapGesture { editingName = true }
+                                }
                             } else {
                                 Text("Not signed in").font(Typo.title)
                             }
@@ -38,13 +46,16 @@ struct ProfileView: View {
                         }
                     }
                     .padding(.vertical, 6)
+                    .onChange(of: editingName) { _, on in if !on { saveName() } }
+                } footer: {
+                    if session.user != nil { Text("Tap your photo or name to change them. Friends see both.") }
                 }
 
                 if session.user == nil && !AppConfig.demo {
                     Section {
                         SignInButtons()
                     } header: { Text("Back up and add friends") } footer: {
-                        Text("Everything you've logged so far comes with you. Photos always stay on this phone.")
+                        Text("Everything you've logged so far comes with you, photos included.")
                     }
                 }
 

@@ -254,8 +254,8 @@ extension Rating {
         switch self {
         // Rising heat: no spice, a green chilli, a golden one, a hot red, a scorching deep red.
         case .never: Color(uiColor: UIColor(hex: 0x6B645C))     // no heat at all
-        case .meh: Color(uiColor: UIColor(hex: 0x5F8A2C))       // mild green chilli
-        case .solid: Color(uiColor: UIColor(hex: 0xB8901C))     // medium, golden chilli
+        case .meh: Color(uiColor: UIColor(hex: 0x557D27))       // mild green chilli
+        case .solid: Color(uiColor: UIColor(hex: 0x9A7412))     // medium, golden chilli
         case .goBack: Color(uiColor: UIColor(hex: 0xC8332A))    // hot red chilli
         case .obsessed: Color(uiColor: UIColor(hex: 0x8E0F1E))  // the hottest, deep scorching red
         }

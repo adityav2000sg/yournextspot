@@ -198,13 +198,17 @@ struct TopBar: View {
             Spacer()
             RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }
             Button { showProfile = true } label: {
-                Group {
-                    if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
-                }
-                .font(.system(size: 16, weight: .semibold))
+                if let u = session.user, u.avatarVersion != nil {
+                    Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
+                } else {
+                    Group {
+                        if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
+                    }
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .background(Theme.primary, in: Circle())
+                }
             }
             .accessibilityLabel("Profile")
         }

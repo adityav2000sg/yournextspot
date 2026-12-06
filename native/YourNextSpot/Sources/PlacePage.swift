@@ -532,10 +532,18 @@ struct InfoRow: View {
 struct Avatar: View {
     let friend: Friend
     var size: CGFloat = 40
+    @ObservedObject private var avatars = AvatarStore.shared
     var body: some View {
-        Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.avatar(friend.hue), in: Circle())
+        Group {
+            if let photo = avatars.image(for: friend.id, version: friend.avatarVersion) {
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+            } else {
+                Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(Theme.avatar(friend.hue), in: Circle())
+            }
+        }
+        .task(id: friend.avatarVersion) { await avatars.load(friend.id, version: friend.avatarVersion) }
     }
 }
 

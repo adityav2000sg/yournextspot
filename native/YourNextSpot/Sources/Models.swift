@@ -133,6 +133,8 @@ struct Visit: Identifiable, Hashable, Codable {
 struct Friend: Identifiable, Hashable, Codable {
     let id: String
     let name: String
+    /// Set when they've added a profile photo; changes whenever they change it.
+    var avatarVersion: Int64? = nil
     var initials: String { String(name.prefix(1)).uppercased() }
     var hue: Double { Double(abs(id.hashValue % 1000)) / 1000 }
 }

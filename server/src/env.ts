@@ -22,31 +22,7 @@ export const env = {
 
   uploadDir: process.env.UPLOAD_DIR ?? path.resolve(__dirname, "../../uploads"),
   publicMediaBase: (process.env.PUBLIC_MEDIA_BASE ?? "").replace(/\/$/, ""),
-
-  // Native sign-in: audiences the identity tokens must be issued for.
-  appleBundleIds: (process.env.APPLE_BUNDLE_IDS ?? "com.yournextspot.app").split(",").map((s) => s.trim()).filter(Boolean),
-  googleClientIds: (process.env.GOOGLE_IOS_CLIENT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-  // Cloudflare R2 (S3-compatible) for visit photos tied to the account.
-  r2AccountId: process.env.R2_ACCOUNT_ID ?? "",
-  r2AccessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
-  r2SecretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
-  r2Bucket: process.env.R2_BUCKET ?? "chili-photos",
-  // Google Places (New) for venue photos. Only the photo itself is billed; the daily cap keeps it predictable.
-  googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
-  googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 60),
-  // Backup receipt reader (Gemini, paid tier). Only used when the phone's own read fails its checks.
-  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-  receiptAiModel: process.env.RECEIPT_AI_MODEL ?? "gemini-2.5-flash-lite",
-  receiptAiDailyCap: Number(process.env.RECEIPT_AI_DAILY_CAP ?? 100),
-  // Smart picks: Gemini tagging calls a day, and Google rating checks a day (Text Search Enterprise; ~1,000 free a month).
-  recsAiDailyCap: Number(process.env.RECS_AI_DAILY_CAP ?? 300),
-  googleRatingsDailyCap: Number(process.env.GOOGLE_RATINGS_DAILY_CAP ?? 30),
-  // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
-  adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
-  // Public web page that opens invite links (and hosts privacy/support pages).
-  publicWebBase: (process.env.PUBLIC_WEB_BASE || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };
 
 export const hasEmail = Boolean(env.resendApiKey);
 export const hasClaude = Boolean(env.anthropicApiKey);
-export const hasR2 = Boolean(env.r2AccountId && env.r2AccessKeyId && env.r2SecretAccessKey);

@@ -1,0 +1,236 @@
+import SwiftUI
+import MapKit
+import ActivityKit
+
+@main
+struct YourNextSpotApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @AppStorage("appearance") private var appearance = 2   // dark first
+    init() { BrandFonts.register() }
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(Store.shared)
+                .environmentObject(Session.shared)
+                .environmentObject(Connectivity.shared)
+                .environmentObject(Showdown.shared)
+                .tint(Theme.primaryText)
+                .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
+        }
+    }
+}
+
+enum Launch {
+    static let args = ProcessInfo.processInfo.arguments
+    static func has(_ flag: String) -> Bool { args.contains(flag) }
+    /// Screenshot flags that open a screen: only the first time, so browsing afterwards behaves normally.
+    nonisolated(unsafe) private static var used: Set<String> = []
+    static func once(_ flag: String) -> Bool {
+        guard args.contains(flag), !used.contains(flag) else { return false }
+        used.insert(flag)
+        return true
+    }
+    static func value(_ flag: String) -> String? {
+        guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+}
+
+/// Where a navigation push can go.
+enum Route: Hashable {
+    case place(Place)
+    case map
+    case list(String)
+}
+
+struct RootView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @EnvironmentObject var net: Connectivity
+    @EnvironmentObject var showdown: Showdown
+    @ObservedObject private var trips = Trips.shared
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("onboarded") private var onboarded = false
+    @State private var tab = Launch.value("-tab") ?? "home"
+    @State private var onboarding = Launch.has("-onboarding")
+
+    var body: some View {
+        if Launch.has("-logos") {
+            LogoBoardView()
+        } else if let id = Launch.value("-board"), let d = BrandDirection.all.first(where: { $0.id == id }) {
+            BrandBoardView(direction: d)
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "map", value: "home") { HomeView() }
+            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
+            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
+        }
+        .overlay(alignment: .top) { banners }
+        .fullScreenCover(isPresented: $onboarding) {
+            OnboardingView { onboarded = true; onboarding = false }
+                .environmentObject(store).environmentObject(session)
+                .tint(Theme.primary)
+        }
+        .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
+        .task { await session.refresh(); await store.pullEverything() }
+        .onChange(of: phase) { _, p in
+            if p == .active { Task { await store.flush(); await store.pullFriends() } }
+            if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
+        }
+        .onOpenURL { url in handle(url) }
+        .fullScreenCover(isPresented: $showdown.presented) {
+            ShowdownView()
+                .environmentObject(store).environmentObject(session).environmentObject(showdown)
+                .tint(Theme.primaryText)
+        }
+        .task { await showdown.listenForSharePlay() }
+        .sheet(item: $trips.logPlace) { p in LogVisitView(place: p).environmentObject(store).environmentObject(session) }
+        .sheet(item: $trips.showPlace) { p in
+            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
+        }
+        .task {
+            if Launch.value("-showdown") != nil {
+                showdown.presented = true
+                if Launch.value("-showdown") != "start" { await showdown.create() }
+            }
+        }
+        .alert("Sign-in", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(session.error ?? "") }
+    }
+
+    @ViewBuilder private var banners: some View {
+        VStack(spacing: 8) {
+            if !net.online {
+                Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
+            }
+            if let b = store.banner {
+                Toast(icon: "checkmark.circle.fill", text: b)
+                    .task { try? await Task.sleep(for: .seconds(3.5)); withAnimation { store.banner = nil } }
+                    .onTapGesture { withAnimation { store.banner = nil } }
+            }
+        }
+        .padding(.horizontal, 16)
+        .animation(.snappy, value: net.online)
+        .animation(.snappy, value: store.banner)
+    }
+
+    /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
+    private func handle(_ url: URL) {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)
+        if let game {
+            let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if let id = q.first(where: { $0.name == "id" })?.value, let s = q.first(where: { $0.name == "s" })?.value {
+                Task { await showdown.adoptHost(code: game, id: id, secret: s) }
+            } else { showdown.open(code: game) }
+            return
+        }
+        if url.host() == "place", let id = parts.first?.removingPercentEncoding {
+            trips.showPlace = store.place(id) ?? Activity<TripAttributes>.activities.first { $0.attributes.placeID == id }
+                .flatMap { try? JSONDecoder().decode(Place.self, from: $0.attributes.placeJSON) }
+            return
+        }
+        let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
+        guard let code else { return }
+        tab = "friends"
+        Task {
+            if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
+            store.banner = await store.acceptInvite(code)
+        }
+    }
+}
+
+/// A small floating notice at the top of the screen.
+struct Toast: View {
+    let icon: String
+    let text: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(Theme.primaryText)
+            Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+/// Shared top bar: title on the left, search and profile on the right.
+struct TopBar: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    let title: String
+    var subtitle: String? = nil
+    var cityMenu = false
+    @Binding var showSearch: Bool
+    @Binding var showProfile: Bool
+    @State private var located: String?
+
+    /// Name the city you're standing in, and switch Home to it if you've logged spots there.
+    private func locate() async {
+        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
+        guard let city = marks?.first?.locality else { return }
+        located = city
+        if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
+            withAnimation(.snappy) { store.cityID = match.id }
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
+                }
+                if cityMenu {
+                    // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
+                    HStack(spacing: 8) {
+                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                        Text(located ?? title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .task { await locate() }
+                } else {
+                    Text(title).font(Typo.largeTitle)
+                }
+            }
+            Spacer()
+            RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }
+            Button { showProfile = true } label: {
+                if let u = session.user, u.avatarVersion != nil {
+                    Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
+                } else {
+                    Group {
+                        if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
+                    }
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.primary, in: Circle())
+                }
+            }
+            .accessibilityLabel("Profile")
+        }
+    }
+}
+
+extension View {
+    /// Destinations every tab can push to.
+    func appDestinations() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .place(let p): PlacePage(place: p)
+            case .map: FullMapView()
+            case .list(let id): ListDetailView(listID: id)
+            }
+        }
+    }
+}

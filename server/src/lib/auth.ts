@@ -6,12 +6,8 @@ const COOKIE_NAME = "yns_token";
 
 export type AuthPayload = { userId: string; email: string };
 
-export function signToken(payload: AuthPayload, expiresIn: `${number}d` = "30d") {
-  return jwt.sign(payload, env.jwtSecret, { expiresIn });
-}
-
 export function issueToken(res: Response, payload: AuthPayload) {
-  const token = signToken(payload);
+  const token = jwt.sign(payload, env.jwtSecret, { expiresIn: "30d" });
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     secure: env.isProd,
@@ -32,10 +28,7 @@ export function clearToken(res: Response) {
 }
 
 export function readToken(req: Request): AuthPayload | null {
-  // The native iOS app sends "Authorization: Bearer <token>"; the web app uses the cookie.
-  const header = req.headers.authorization;
-  const bearer = header?.startsWith("Bearer ") ? header.slice(7).trim() : undefined;
-  const raw = bearer || req.cookies?.[COOKIE_NAME];
+  const raw = req.cookies?.[COOKIE_NAME];
   if (!raw) return null;
   try {
     return jwt.verify(raw, env.jwtSecret) as AuthPayload;

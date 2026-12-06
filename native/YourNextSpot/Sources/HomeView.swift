@@ -1,0 +1,427 @@
+import SwiftUI
+import MapKit
+
+struct HomeView: View {
+    @EnvironmentObject var store: Store
+    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place("cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : [])
+    @State private var showSearch = Launch.has("-search")
+    @State private var showProfile = Launch.has("-profile")
+    @State private var showAll = false
+    @State private var searchFilter: Experience? = nil
+    @ObservedObject private var router = AppRouter.shared
+    @State private var showSurprise = Launch.has("-surprise")
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.section) {
+                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                        .padding(.horizontal, Theme.margin)
+
+                    if store.visits.isEmpty && store.wantToGo.isEmpty {
+                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }).padding(.horizontal, 16)
+                    } else {
+                    // 1. Your city at a glance.
+                    NavigationLink(value: Route.map) { HomeHero() }
+                        .buttonStyle(.pressable)
+                        .padding(.horizontal, 16)
+                        .staggerIn(0)
+
+                    // 2. One pick for right now.
+                    TonightCard().padding(.horizontal, 16).staggerIn(1)
+
+                    // Bookings your calendar remembers and you haven't logged.
+                    FromCalendarCard().padding(.horizontal, 16)
+
+                    // Surprise me, up top once you've logged enough for us to know your taste.
+                    if store.spotCount >= 10 {
+                        SurpriseBanner { showSurprise = true }.padding(.horizontal, 16)
+                    }
+
+                    // 3. Where you've been lately, as pictures.
+                    if !store.cityVisits.isEmpty {
+                        VStack(alignment: .leading, spacing: Theme.inside) {
+                            SectionHeader(title: "Lately", action: store.cityVisits.count > 12 ? "\(store.cityVisits.count) visits" : nil)
+                                .padding(.horizontal, 16)
+                            LatelyCarousel()
+                        }
+                    }
+
+                    // 4. Your best here.
+                    if !store.visits.isEmpty {
+                        VStack(alignment: .leading, spacing: Theme.inside) {
+                            SectionHeader(title: "Your best")
+                            BestOfCard()
+                        }
+                        .padding(.horizontal, 16)
+                        .scrollReveal()
+                    }
+
+                    if !store.cityWants.isEmpty {
+                    VStack(alignment: .leading, spacing: Theme.inside) {
+                        SectionHeader(title: "Hit list", action: "\(store.cityWants.count) to try").padding(.horizontal, 16)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(store.cityWants) { p in
+                                    NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
+
+                    }
+
+                    if !store.lists.isEmpty {
+                    VStack(alignment: .leading, spacing: Theme.inside) {
+                        SectionHeader(title: "Your lists", action: "\(store.lists.count) lists").padding(.horizontal, 16)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 12) {
+                                ForEach(store.lists) { l in NavigationLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    }
+                    }
+
+                    HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal()
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 40)
+            }
+            .background(Theme.ground)
+            .statusBarScrim()
+            .toolbar(.hidden, for: .navigationBar)
+            .appDestinations()
+            .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
+            .sheet(isPresented: $showProfile) { ProfileView() }
+            .task { await CalendarWatch.shared.scan(store: store) }
+            .sheet(isPresented: $showSurprise) {
+                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
+            }
+            .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
+        }
+    }
+}
+
+struct MiniMap: View {
+    let city: City
+    let visits: [Visit]
+    let wants: [Place]
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
+                ForEach(visits) { v in
+                    Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
+                        .annotationTitles(.hidden)
+                }
+                ForEach(wants) { p in
+                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
+                        .annotationTitles(.hidden)
+                }
+            }
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .allowsHitTesting(false)
+            .id(city.id)
+
+            HStack(spacing: 14) {
+                ForEach(Experience.allCases) { e in
+                    HStack(spacing: 5) {
+                        Circle().fill(e.color).frame(width: 9, height: 9)
+                        Text(e.name).font(Typo.caption)
+                    }
+                }
+                Spacer()
+                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(.regularMaterial)
+        }
+        .frame(height: 300)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// A map marker: the category icon in a solid colour disc with a white rim. Hollow = on your hit list.
+struct Pin: View {
+    let experience: Experience
+    var hollow = false
+    var body: some View {
+        ExperienceIcon(experience: experience, color: hollow ? experience.color : .white)
+            .frame(width: 14, height: 14)
+            .frame(width: 30, height: 30)
+            .background(hollow ? Theme.card : experience.color, in: Circle())
+            .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
+    }
+}
+
+struct MonthLine: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let cal = Calendar.current
+        let month = store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
+        let firsts = Set(month.map(\.place.id)).filter { id in !store.visits.contains { $0.place.id == id && !cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) } }
+        let stamps = store.stamps.filter { cal.isDate($0.earned, equalTo: .now, toGranularity: .month) }.count
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(.secondary)
+            HStack(spacing: 0) {
+                MonthStat(value: month.count, label: month.count == 1 ? "visit" : "visits")
+                MonthStat(value: firsts.count, label: firsts.count == 1 ? "first-timer" : "first-timers")
+                MonthStat(value: stamps, label: stamps == 1 ? "new area" : "new areas")
+            }
+        }
+        .padding(16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}
+
+struct MonthStat: View {
+    let value: Int, label: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            CountUp(value: value, font: Typo.stat)
+            Text(label).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct UpNextCard: View {
+    let place: Place
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "bookmark.fill").font(.system(size: 13, weight: .semibold))
+                    Text("Top of your hit list").font(Typo.caption)
+                }
+                .foregroundStyle(Theme.primaryText)
+                Text(place.name).font(Typo.title)
+                Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(18)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            place.experience.glyph(color: .white, paper: place.experience.color)
+                .frame(width: 22, height: 22)
+                .frame(width: 38, height: 38).background(place.experience.color, in: Circle())
+                .padding(16)
+        }
+    }
+}
+
+/// First launch: nothing logged, nothing saved. A map waiting for its first pins.
+struct HomeEmpty: View {
+    var onSearch: (Experience?) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            EmptyMapHero().frame(height: 220).staggerIn(0)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Your map's looking hungry.").font(Typo.display(32)).fixedSize(horizontal: false, vertical: true)
+                Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
+                    .font(Typo.body).foregroundStyle(.secondary)
+            }
+            .staggerIn(1)
+            HStack(spacing: 10) {
+                QuickStart(experience: .restaurant, title: "Last meal", sub: "Restaurants") { onSearch(.restaurant) }
+                QuickStart(experience: .coffee, title: "Last coffee", sub: "Cafés") { onSearch(.coffee) }
+                QuickStart(experience: .bar, title: "Last drink", sub: "Bars") { onSearch(.bar) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .staggerIn(2)
+            PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
+        }
+        .padding(18)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+    }
+}
+
+/// Three identical tiles: same size, same rhythm, whatever the label length.
+struct QuickStart: View {
+    let experience: Experience
+    let title: String
+    let sub: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                experience.glyph(color: .white).frame(width: 18, height: 18)
+                    .frame(width: 40, height: 40).background(experience.color, in: Circle())
+                Spacer(minLength: 14)
+                // One fixed size for all three so their baselines line up (no per-tile shrinking).
+                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+                    .lineLimit(1).fixedSize()
+                Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minHeight: 118)
+            .padding(14)
+            .background(experience.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(experience.color.opacity(0.15), lineWidth: 1))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+/// A little city of blocks; pins drop in one by one and the first one keeps pulsing.
+/// First launch: the planet, spinning slowly, then a flight down to wherever you are right now, landing on a
+/// glowing pin. Apple's satellite globe (free, no assets to ship), so it's real imagery of your own city.
+struct EmptyMapHero: View {
+    var body: some View { GlobeHero(height: 220) }
+}
+
+struct GlobeHero: View {
+    var height: CGFloat = 220
+    @State private var camera: MapCameraPosition = .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: 10, longitude: 60), distance: 28_000_000))
+    @State private var landed = false
+    @State private var pulse = false
+
+    /// Where you are now; if location is off, the city your phone's time zone points at.
+    private var here: CLLocationCoordinate2D {
+        if let l = CLLocationManager().location?.coordinate { return l }
+        return Self.zoneCentres[TimeZone.current.identifier] ?? CLLocationCoordinate2D(latitude: 1.2903, longitude: 103.8519)
+    }
+    private static let zoneCentres: [String: CLLocationCoordinate2D] = [
+        "Asia/Singapore": .init(latitude: 1.2903, longitude: 103.8519), "Europe/London": .init(latitude: 51.5072, longitude: -0.1276),
+        "America/New_York": .init(latitude: 40.7128, longitude: -74.0060), "America/Los_Angeles": .init(latitude: 34.0522, longitude: -118.2437),
+        "Asia/Tokyo": .init(latitude: 35.6762, longitude: 139.6503), "Australia/Sydney": .init(latitude: -33.8688, longitude: 151.2093),
+        "Asia/Kolkata": .init(latitude: 19.0760, longitude: 72.8777), "Asia/Dubai": .init(latitude: 25.2048, longitude: 55.2708),
+        "Asia/Hong_Kong": .init(latitude: 22.3193, longitude: 114.1694), "Europe/Paris": .init(latitude: 48.8566, longitude: 2.3522),
+    ]
+
+    var body: some View {
+        Map(position: $camera, interactionModes: []) {
+            if landed {
+                Annotation("", coordinate: here, anchor: .center) {
+                    ZStack {
+                        Circle().stroke(Theme.primary.opacity(0.6), lineWidth: 2).frame(width: 26, height: 26)
+                            .scaleEffect(pulse ? 3 : 1).opacity(pulse ? 0 : 1)
+                        Circle().fill(Theme.primary).frame(width: 16, height: 16).overlay(Circle().stroke(.white, lineWidth: 3))
+                    }
+                    .transition(.scale.combined(with: .opacity))
+                }
+            }
+        }
+        .mapStyle(.imagery(elevation: .realistic))
+        .mapControlVisibility(.hidden)
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .allowsHitTesting(false)
+        .task {
+            let target = here
+            // A slow turn of the globe towards you, then the dive.
+            try? await Task.sleep(for: .milliseconds(300))
+            withAnimation(.easeInOut(duration: 2.2)) {
+                camera = .camera(MapCamera(centerCoordinate: target, distance: 18_000_000))
+            }
+            try? await Task.sleep(for: .seconds(2.3))
+            withAnimation(.easeInOut(duration: 3.2)) {
+                camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: 28, pitch: 58))
+            }
+            try? await Task.sleep(for: .seconds(3.2))
+            withAnimation(.spring(duration: 0.5, bounce: 0.4)) { landed = true }
+            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
+            // Then a gentle orbit, so it never sits still.
+            var heading = 28.0
+            while !Task.isCancelled {
+                heading += 40
+                withAnimation(.linear(duration: 20)) {
+                    camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: heading, pitch: 58))
+                }
+                try? await Task.sleep(for: .seconds(20))
+            }
+        }
+    }
+}
+
+struct VisitCard: View {
+    let visit: Visit
+    var body: some View {
+        HStack(spacing: 14) {
+            VisitPhoto(visit: visit)
+                .frame(width: 76, height: 76)
+                .overlay(alignment: .bottomTrailing) {
+                    if visit.photos > 1 {
+                        Text("\(visit.photos)").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.black.opacity(0.35), in: Capsule()).padding(5)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(visit.place.name).font(Typo.headline).lineLimit(1)
+                Text([visit.date, visit.moment, visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                ScoreBadge(rating: visit.rating)
+                if let v = visit.vibes.first {
+                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.color).lineLimit(1)
+                        .accessibilityLabel("Vibe: \(v)")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}
+
+struct WantCard: View {
+    let place: Place
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
+            Text(place.name).font(Typo.headline).lineLimit(1)
+            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary)
+        }
+        .frame(width: 150, alignment: .leading)
+    }
+}
+
+/// Full-screen map with experience filters.
+struct FullMapView: View {
+    @EnvironmentObject var store: Store
+    @State private var filter: Experience? = nil
+    var body: some View {
+        Map(initialPosition: .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))) {
+            ForEach(store.cityVisits.filter { filter == nil || $0.place.experience == filter }) { v in
+                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
+            }
+            ForEach(store.cityWants.filter { filter == nil || $0.experience == filter }) { p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
+            }
+        }
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .safeAreaInset(edge: .top) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
+                    ForEach(Experience.allCases) { e in
+                        Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            }
+            .background(.bar)
+        }
+        .navigationTitle(store.city.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+    }
+}
+
+/// Your own photo for a visit if you added one, otherwise the experience tile.
+struct VisitPhoto: View {
+    let visit: Visit
+    var corner: CGFloat = 16
+    var body: some View {
+        if let f = visit.photoFiles.first, let img = Photos.load(f) {
+            Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        } else {
+            PlaceThumb(place: visit.place, size: CGSize(width: 200, height: 200), corner: corner)
+        }
+    }
+}

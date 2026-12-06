@@ -1,0 +1,750 @@
+import SwiftUI
+import Vortex
+import PhotosUI
+import ContactsUI
+
+/// Log a visit, or edit one you've logged: score, when, vibes, what you had, who with, photos, a note.
+struct LogVisitView: View {
+    let place: Place
+    var editing: Visit? = nil
+    /// When it happened, if we already know (a booking from your calendar).
+    var date: Date? = nil
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var store: Store
+    @State private var visitDate = Date.now
+    @State private var result: LogResult?
+    @State private var rating: Rating = .goBack
+    @State private var rank: Int? = nil
+    @State private var moment: String = ""
+    @State private var momentTouched = false
+    @State private var vibes: Set<String> = []
+    @State private var answers: [String] = ["", ""]
+    @State private var note = ""
+    @State private var with: [String] = []
+    @State private var picking = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var photos: [UIImage] = []
+    @State private var keptPhotos: [String] = []
+    @State private var savedVisit: Visit? = nil
+    @State private var saving = false
+    @State private var loaded = false
+    @State private var confirmDelete = false
+    @State private var costIsTable = false
+    @State private var pickingDate = false
+    @State private var tableSize = 2
+    /// Set when a receipt has already worked out your share, so saving doesn't split it again.
+    @State private var receiptTable: String?
+
+    private var dayWord: String {
+        let cal = Calendar.current
+        if cal.isDateInToday(visitDate) { return "Today" }
+        if cal.isDateInYesterday(visitDate) { return "Yesterday" }
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: visitDate), to: cal.startOfDay(for: .now)).day ?? 0
+        return days < 7 ? "\(days) days ago" : visitDate.formatted(.dateTime.year())
+    }
+    private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
+
+    private var tint: Color { place.experience.color }
+    private var isEdit: Bool { editing != nil }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    header.staggerIn(0)
+                    field("Who came along?") { withRow }.staggerIn(1)
+                    scoreCard.staggerIn(2)
+                    field("When'd you go?") {
+                        // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
+                        Button { withAnimation(.spring(duration: 0.35, bounce: 0.15)) { pickingDate.toggle() } } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "calendar").font(.system(size: 17, weight: .semibold)).foregroundStyle(tint)
+                                    .frame(width: 36, height: 36).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(dayWord).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
+                                    .rotationEffect(.degrees(pickingDate ? 180 : 0))
+                            }
+                            .padding(12)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
+                        if pickingDate {
+                            DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
+                                .datePickerStyle(.graphical).tint(tint)
+                                .padding(8)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
+                        }
+                        FlowLayout(spacing: 8) {
+                            ForEach(place.experience.moments, id: \.self) { m in
+                                Button { momentTouched = true; moment = m } label: { TagChip(text: m, color: tint, selected: moment == m) }
+                                    .buttonStyle(.pressable)
+                            }
+                        }
+                    }
+                    .staggerIn(2)
+                    field("The vibe") {
+                        FlowLayout(spacing: 8) {
+                            ForEach(place.experience.vibes, id: \.self) { v in
+                                Button { if vibes.contains(v) { vibes.remove(v) } else { vibes.insert(v) } } label: {
+                                    TagChip(text: v, color: tint, selected: vibes.contains(v))
+                                }
+                                .buttonStyle(.pressable)
+                            }
+                        }
+                    }
+                    .staggerIn(3)
+                    field("The bill") {
+                        // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
+                        HStack(spacing: 10) {
+                            billOption("Just mine", "person.fill", on: !costIsTable) { costIsTable = false }
+                            billOption("Whole table", "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
+                        }
+                        if costIsTable {
+                            Stepper(value: $tableSize, in: max(2, with.count + 1)...20) {
+                                Text("Split between \(people) people").font(Typo.body)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
+                            withAnimation(.snappy) {
+                                if !r.items.isEmpty { answers[0] = r.items.prefix(4).joined(separator: ", ") }
+                                if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
+                                receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
+                            }
+                        }
+                    }
+                    ForEach(Array(place.experience.questions.enumerated()), id: \.offset) { i, q in
+                        field(q.label) {
+                            TextField(q.placeholder, text: $answers[i])
+                                .font(Typo.body)
+                                .padding(14)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            // Typed a whole-table total by hand: show the split it'll save.
+                            if q.key == "cost", costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
+                                Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
+                                    .font(Typo.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    field("Pics or it didn't happen") { photoRow }
+                    field("Notes to future you") {
+                        TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
+                            .lineLimit(3...6)
+                            .font(Typo.body)
+                            .padding(14)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    if isEdit {
+                        Button("Delete this visit", role: .destructive) { confirmDelete = true }
+                            .font(Typo.body).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.top, 8)
+                .padding(.bottom, 200)
+            }
+            .background(Theme.ground)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom) {
+                PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                    .background(.bar)
+            }
+            .sheet(isPresented: $picking) {
+                ContactPicker { names in with.append(contentsOf: names.filter { !with.contains($0) }) }
+                    .ignoresSafeArea()
+            }
+            .fullScreenCover(item: $savedVisit) { v in
+                MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
+                    savedVisit = nil; dismiss()
+                }
+            }
+            .confirmationDialog("Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    if let editing { withAnimation { store.deleteVisit(editing) } }
+                    dismiss()
+                }
+            }
+            .onChange(of: photoItems) { _, items in
+                Task {
+                    var loaded: [UIImage] = []
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { loaded.append(img) }
+                    }
+                    withAnimation(.snappy) { photos = loaded }
+                }
+            }
+            .onChange(of: visitDate) { _, d in
+                if !momentTouched { withAnimation(.snappy) { moment = place.experience.moment(at: d) } }
+            }
+            .onAppear(perform: prefill)
+        }
+    }
+
+    private func prefill() {
+        guard !loaded else { return }
+        loaded = true
+        if editing == nil, let date {
+            visitDate = date
+            moment = place.experience.moment(at: date)
+        }
+        if let v = editing {
+            visitDate = v.visitDate
+            rating = v.rating
+            moment = v.moment
+            momentTouched = true
+            vibes = Set(v.vibes)
+            answers = place.experience.questions.map { v.answer($0.key) ?? "" }
+            note = v.note
+            with = v.with
+            keptPhotos = v.photoFiles
+            rank = store.ranked(place.experience).firstIndex(of: place)
+        } else {
+            moment = place.experience.defaultMoment
+            if Launch.has("-moment") {
+                savedVisit = Visit(id: "demo-moment", place: place, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
+                                   vibes: ["Date night", "Worth the wait"], answers: ["order": "Crab spaghettini"], note: "", with: ["Priya"])
+            }
+        }
+    }
+
+    private func save() {
+        guard !saving else { return }
+        saving = true
+        let files = keptPhotos + photos.compactMap(Photos.save)
+        if let editing { Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) }) }
+        var a: [String: String] = [:]
+        // Keep answers to questions older builds asked, so editing never loses anything.
+        if let editing {
+            let current = Set(place.experience.questions.flatMap { [$0.key] + $0.legacy })
+            for (k, v) in editing.answers where !current.contains(k) { a[k] = v }
+        }
+        for (i, q) in place.experience.questions.enumerated() where !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
+            a[q.key] = answers[i].trimmingCharacters(in: .whitespaces)
+            // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
+            if q.key == "cost", let t = receiptTable {
+                a["costTable"] = t          // the receipt sheet already worked out your share
+            } else if q.key == "cost", costIsTable, let m = Money.parse(answers[i]) {
+                a["costTable"] = answers[i].trimmingCharacters(in: .whitespaces)
+                a["cost"] = Money.format(m.symbol, m.value / Double(people))
+            }
+        }
+        let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: place, visitDate: visitDate, moment: moment, rating: rating,
+                          rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
+                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
+        result = store.log(visit, rankPosition: rank)
+        saving = false
+        if isEdit {
+            store.banner = "Updated \(place.name)."
+            dismiss()
+        } else {
+            savedVisit = visit
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            PlaceThumb(place: place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(place.name).font(Typo.title)
+                Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var scoreCard: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            RatingSlider(rating: $rating)
+            CardBox(padding: 18) { RankCompare(place: place, rank: $rank) }
+        }
+    }
+
+    /// Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove; they stay put with a
+    /// tick), then people from Contacts, then the + to add more. Avatars are ready for profile photos and Memoji.
+    private var withRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(store.friends) { f in
+                        let on = with.contains(f.name)
+                        Button { withAnimation(.snappy) { if on { with.removeAll { $0 == f.name } } else { with.append(f.name) } } } label: {
+                            face(Avatar(friend: f, size: 52), name: f.name, on: on)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                    ForEach(with.filter { n in !store.friends.contains { $0.name == n } }, id: \.self) { name in
+                        Button { withAnimation(.snappy) { with.removeAll { $0 == name } } } label: {
+                            face(Avatar(friend: Friend(id: "contact-" + name, name: name), size: 52), name: name, on: true)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                    Button { picking = true } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+                                .frame(width: 52, height: 52)
+                                .background(tint.opacity(0.12), in: Circle())
+                            Text("Contacts").font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(width: 62)
+                    }
+                    .buttonStyle(.pressable)
+                }
+                .padding(.vertical, 4)
+            }
+            let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
+            if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
+                ShareLink(item: "I just logged \(place.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
+                    Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
+                          systemImage: "paperplane.fill")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                }
+            }
+        }
+    }
+
+    private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
+        VStack(spacing: 6) {
+            avatar
+                .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
+                .overlay(alignment: .bottomTrailing) {
+                    if on {
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 20, height: 20).background(tint, in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
+                            .offset(x: 3, y: 3)
+                            .transition(.scale)
+                    }
+                }
+                .opacity(on ? 1 : 0.55)
+            Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
+                .foregroundStyle(on ? Theme.ink : .secondary).lineLimit(1)
+        }
+        .frame(width: 62)
+    }
+
+    private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { tap(); receiptTable = nil } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+                Text(title).font(Typo.headline)
+            }
+            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(on ? tint : Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: on)
+    }
+
+    private var photoRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if photos.isEmpty && keptPhotos.isEmpty {
+                // Nothing yet: one big, full-width place to drop them.
+                PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
+                    VStack(spacing: 8) {
+                        Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium))
+                        Text("Add photos").font(Typo.headline)
+                        Text("The food, the table, the view").font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                    .foregroundStyle(tint)
+                    .frame(maxWidth: .infinity, minHeight: 150)
+                    .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(keptPhotos, id: \.self) { f in
+                            if let img = Photos.load(f) {
+                                Image(uiImage: img).resizable().scaledToFill()
+                                    .frame(width: 130, height: 150)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { keptPhotos.removeAll { $0 == f } } } label: {
+                                            Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                                .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                                        }
+                                        .padding(6)
+                                        .accessibilityLabel("Remove photo")
+                                    }
+                                    .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                        ForEach(photos.indices, id: \.self) { i in
+                            Image(uiImage: photos[i]).resizable().scaledToFill()
+                                .frame(width: 130, height: 150)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                        PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
+                            VStack(spacing: 6) {
+                                Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                                Text("More").font(Typo.caption)
+                            }
+                            .foregroundStyle(tint)
+                            .frame(width: 100, height: 150)
+                            .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                    }
+                }
+            }
+            Label {
+                Text("Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you choose to share one. We don't sell them or use them for ads, and you can delete them at any time.")
+            } icon: { Image(systemName: "lock.fill") }
+                .font(Typo.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(Typo.headline)
+            content()
+        }
+    }
+}
+
+// MARK: - The moment (after saving)
+
+/// The celebration: the screen fills with the rating's colour, the picture lands, the count rolls over,
+/// and a little scoreboard explains what this visit did to your stats.
+struct MomentView: View {
+    let visit: Visit
+    var rank: Int? = nil
+    var result: LogResult
+    var onDone: () -> Void
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @State private var stage = 0
+    @State private var count = 0
+    @State private var sharing = false
+    @State private var breathe = false
+
+    private var place: Place { visit.place }
+    private var bg: Color { visit.rating.color }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                HStack {
+                    Label("Logged", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.white.opacity(0.18), in: Capsule())
+                    Spacer()
+                    Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + visit.moment)
+                        .font(.system(size: 15, weight: .medium)).opacity(0.85)
+                }
+                .opacity(stage >= 1 ? 1 : 0)
+
+                ZStack {
+                    Celebration(on: stage >= 1)
+                    hero
+                        .scaleEffect(stage >= 1 ? 1 : 0.6)
+                        .opacity(stage >= 1 ? 1 : 0)
+                }
+                .padding(.top, 14)
+
+                VStack(spacing: 4) {
+                    if result.firstTime {
+                        HStack(spacing: 0) {
+                            Text("Spot ")
+                            Text("\(count)").contentTransition(.numericText(value: Double(count)))
+                        }
+                        .font(Typo.display(48))
+                    } else {
+                        Text("Back again").font(Typo.display(48))
+                    }
+                    Text(visit.rating.line).font(.system(size: 17, weight: .medium)).opacity(0.9)
+                }
+                .padding(.top, 14)
+                .opacity(stage >= 2 ? 1 : 0)
+                .offset(y: stage >= 2 ? 0 : 16)
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
+                        MomentTile(value: t.value, label: t.label, icon: t.icon)
+                            .opacity(stage >= 3 ? 1 : 0)
+                            .offset(y: stage >= 3 ? 0 : 18)
+                            .animation(.spring(duration: 0.5, bounce: 0.3).delay(Double(i) * 0.07), value: stage)
+                    }
+                }
+                .padding(.top, 16)
+
+                if !details.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(details, id: \.self) { d in
+                            Text(d).font(.system(size: 15, weight: .medium))
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(.white.opacity(0.14), in: Capsule())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
+                    .opacity(stage >= 3 ? 1 : 0)
+                    .animation(.easeOut(duration: 0.4).delay(0.3), value: stage)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
+                Button { sharing = true } label: {
+                    HStack(spacing: 12) {
+                        ShareCardView(content: posterContent, link: ShareLinks.download(session))
+                            .scaleEffect(36.0 / 360.0)
+                            .frame(width: 36, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Show it off").font(Typo.headline)
+                            Text("Make a poster for your story").font(.system(size: 13)).opacity(0.7)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .bold))
+                    }
+                    .foregroundStyle(bg)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+                Button(action: onDone) {
+                    Text("Done").font(Typo.headline).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+            }
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .background {
+                // Solid behind the buttons so scrolled content never shows through them.
+                LinearGradient(colors: [bg.opacity(0), bg, bg], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -24)
+                    .ignoresSafeArea()
+            }
+            .opacity(stage >= 3 ? 1 : 0)
+        }
+        .foregroundStyle(.white)
+        .background {
+            // The visit's own photo, blown up and blurred, washed in the rating's colour: every
+            // celebration looks like the place you were at, not like a template.
+            ZStack {
+                bg
+                Color.clear
+                    .overlay(VisitPhoto(visit: visit, corner: 0))
+                    .scaleEffect(breathe ? 1.5 : 1.35)
+                    .blur(radius: 50)
+                    .opacity(0.55)
+                    .clipped()
+                LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
+        }
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
+        .task { await play() }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: stage) { _, s in s == 1 }
+        .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
+    }
+
+    /// The photo, with the name laid over it like a magazine cover.
+    private var hero: some View {
+        VisitHeroCard(visit: visit, corner: 30)
+            .frame(height: 250)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Circle().fill(bg).frame(width: 9, height: 9)
+                        Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.white, in: Capsule())
+                    // Always dark text on the white pill: Theme.ink turns white in dark mode.
+                    .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
+                    Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text([place.realCuisine, place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 15)).opacity(0.85).lineLimit(1)
+                }
+                .padding(18)
+            }
+    }
+
+    /// The poster says exactly what the scoreboard says.
+    private var posterContent: ShareCardContent {
+        var c = ShareCardContent.make(place: place, visit: visit, store: store)
+        if let t = shownTiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
+        return c
+    }
+
+    private struct Tile { let value: String; let label: String; let icon: String }
+    /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
+    @State private var frozen: [Tile] = []
+    private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
+
+    /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
+    private var tiles: [Tile] {
+        let e = place.experience
+        let kind = e.name.lowercased()
+        let ranked = store.ranked(e)
+        var out: [Tile] = []
+        if let pos = ranked.firstIndex(where: { $0.id == place.id }) {
+            out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
+        } else if let rank {
+            out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))
+        }
+        let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
+        out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
+                            : Tile(value: "New", label: "first time here", icon: "sparkles"))
+        let month = result.visitsThisMonth
+        out.append(Tile(value: "\(month)", label: month == 1 ? "visit this \(Date.now.formatted(.dateTime.month(.wide)))" : "visits this \(Date.now.formatted(.dateTime.month(.wide)))", icon: "calendar"))
+        let c = store.city(for: place)
+        let spots = store.spots(in: c)
+        if result.newArea && !place.area.isEmpty {
+            out.append(Tile(value: place.area, label: "new area unlocked", icon: "map.fill"))
+        } else {
+            out.append(Tile(value: "\(spots)", label: spots == 1 ? "spot in \(c.name.ifEmpty("this city"))" : "spots in \(c.name.ifEmpty("this city"))", icon: "map.fill"))
+        }
+        return Array(out.prefix(4))
+    }
+
+    /// What you had, who with, the vibe: the bits you just typed, played back.
+    private var details: [String] {
+        var d: [String] = []
+        if let o = visit.order { d.append("Had the " + o.prefix(1).lowercased() + o.dropFirst()) }
+        if !visit.with.isEmpty { d.append("With " + visit.with.joined(separator: ", ")) }
+        d += visit.vibes.prefix(3)
+        return d
+    }
+
+    private func play() async {
+        count = max(0, result.spotNumber - 1)
+        frozen = tiles
+        breathe = true
+        try? await Task.sleep(for: .milliseconds(120))
+        withAnimation(.spring(duration: 0.55, bounce: 0.4)) { stage = 1 }
+        try? await Task.sleep(for: .milliseconds(380))
+        withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 2 }
+        try? await Task.sleep(for: .milliseconds(250))
+        withAnimation(.spring(duration: 0.6, bounce: 0.25)) { count = result.spotNumber }
+        try? await Task.sleep(for: .milliseconds(200))
+        withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 3 }
+        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true }
+    }
+}
+
+struct MomentTile: View {
+    let value: String, label: String, icon: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(value).font(Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
+                Spacer(minLength: 4)
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.7)
+            }
+            Text(label).font(.system(size: 14)).opacity(0.8).lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+/// The visit's picture as a card: your photo, or the venue's own photo, or the street view.
+struct VisitHeroCard: View {
+    let visit: Visit
+    var corner: CGFloat = 28
+    var body: some View {
+        Group {
+            if let f = visit.photoFiles.first, let img = Photos.load(f) {
+                Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
+            } else {
+                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
+            }
+        }
+        .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
+    }
+}
+
+struct MomentLine: View {
+    let icon: String
+    let text: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 22)
+            Text(text).font(Typo.body)
+            Spacer()
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+// MARK: - Contacts (no permission needed for the system picker)
+
+struct ContactPicker: UIViewControllerRepresentable {
+    var onPick: ([String]) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+    func makeUIViewController(context: Context) -> CNContactPickerViewController {
+        let vc = CNContactPickerViewController()
+        vc.delegate = context.coordinator
+        return vc
+    }
+    func updateUIViewController(_ vc: CNContactPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, CNContactPickerDelegate {
+        let onPick: ([String]) -> Void
+        init(onPick: @escaping ([String]) -> Void) { self.onPick = onPick }
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {
+            onPick(contacts.map { $0.givenName.isEmpty ? $0.familyName : $0.givenName })
+        }
+    }
+}
+
+
+/// The moment you log: a few seconds of fireworks behind the card, in white light that picks up the
+/// screen's colour, then gone. Real particle physics (Vortex), not drawn shapes.
+struct Celebration: View {
+    var on: Bool
+    @State private var visible = false
+    var body: some View {
+        ZStack {
+            if visible {
+                VortexView(.fireworks) {
+                    Circle().fill(.white).blendMode(.plusLighter).frame(width: 32).tag("circle")
+                }
+                .transition(.opacity)
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(height: 420)
+        .onChange(of: on, initial: true) { _, now in
+            guard now else { return }
+            withAnimation(.easeIn(duration: 0.3)) { visible = true }
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                withAnimation(.easeOut(duration: 1.2)) { visible = false }
+            }
+        }
+    }
+}

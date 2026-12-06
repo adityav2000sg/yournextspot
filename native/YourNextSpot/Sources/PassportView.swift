@@ -429,9 +429,12 @@ struct StampsBlock: View {
                 ForEach(stamps.prefix(6)) { st in
                     VStack(alignment: .leading, spacing: 4) {
                         Circle().fill(st.experience.color).frame(width: 8, height: 8)
-                        Text(st.area).font(Typo.headline).lineLimit(1).minimumScaleFactor(0.8)
-                        Text([store.cities.first { $0.id == st.city }?.name ?? "", st.date].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(Typo.caption).opacity(0.7).lineLimit(1)
+                        Text(st.area).font(Typo.headline).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                        // City and month on their own lines so neither gets cut off in a half-width cell.
+                        if let city = store.cities.first(where: { $0.id == st.city })?.name, !city.isEmpty {
+                            Text(city).font(Typo.caption).opacity(0.7).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        Text(st.date).font(Typo.caption).opacity(0.7).lineLimit(1)
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -275,6 +275,7 @@ struct ShareComposer: View {
                         }
                     }
                     .buttonStyle(.pressable)
+                }
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 12)
             }

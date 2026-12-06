@@ -24,6 +24,9 @@ struct PlacePage: View {
     @State private var showWeek = false
     @State private var showStreet = false
     @State private var loadingInfo = true
+    @State private var booking = false
+    @State private var bookLink: BookingLink?
+    @State private var browsing: WebPage?
 
     /// The place, with a cuisine filled in from OpenStreetMap when Apple Maps only gave a category.
     private var enriched: Place {
@@ -52,6 +55,17 @@ struct PlacePage: View {
             .padding(.bottom, 24)
         }
         .background(Theme.ground)
+        .confirmationDialog("Book \(place.name)", isPresented: $booking, titleVisibility: .visible) {
+            if let l = bookLink { Button("Book on \(l.platform)") { browsing = WebPage(url: l.url) } }
+            if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") {
+                Button("Call to book") { UIApplication.shared.open(url) }
+            }
+            if let site = item?.url, site != bookLink?.url { Button("Their \(siteLabel.lowercased())") { browsing = WebPage(url: site) } }
+            if let g = TableBooking.google(place, near: item?.placemark.locality ?? place.area) { Button("Find a table on Google") { UIApplication.shared.open(g) } }
+        } message: {
+            Text(bookLink == nil ? "They don't list an online booking page we can find." : "Opens their booking page. Chili never charges for this.")
+        }
+        .sheet(item: $browsing) { page in SafariView(url: page.url).ignoresSafeArea() }
         .overlay(alignment: .top) {
             // A soft fade under the status bar, so scrolled content slips away instead of hitting a hard edge.
             GeometryReader { g in
@@ -212,6 +226,9 @@ struct PlacePage: View {
     private var actions: some View {
         HStack(spacing: 10) {
             ActionTile(icon: "arrow.triangle.turn.up.right.diamond.fill", title: "Directions") { chooseMaps = true }
+            if place.experience != .coffee {
+                ActionTile(icon: "calendar.badge.plus", title: "Book") { if let l = bookLink, l.platform != "their website" { browsing = WebPage(url: l.url) } else { booking = true } }
+            }
             ActionTile(icon: "phone.fill", title: "Call", disabled: item?.phoneNumber == nil) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
@@ -479,6 +496,10 @@ struct PlacePage: View {
         }
         if let item, let s = try? await MKLookAroundSceneRequest(mapItem: item).scene { withAnimation { scene = s } }
         let found = await details
+        if place.experience != .coffee {
+            let site = item?.url ?? found?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
+            bookLink = await TableBooking.find(place, site: site)
+        }
         withAnimation(.snappy) { info = found; loadingInfo = false }
     }
 

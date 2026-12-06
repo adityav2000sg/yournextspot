@@ -78,6 +78,7 @@ struct RootView: View {
         }
         .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
         .task { await session.refresh(); await store.pullEverything() }
+        .modifier(SocialHooks())
         .onChange(of: phase) { _, p in
             if p == .active { Task { await store.flush(); await store.pullFriends() } }
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }

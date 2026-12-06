@@ -268,7 +268,7 @@ struct SearchAddView: View {
                 }
             }
           }
-            Text("Apple Maps shows the closest matches to you and the city you're browsing. For somewhere else, add the city, like \u{201C}\(apple.query) Sydney\u{201D}.")
+            Text("Somewhere else? Add the city: \u{201C}\(apple.query) London\u{201D}.")
                 .font(Typo.caption).foregroundStyle(.secondary)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
@@ -289,13 +289,13 @@ struct SearchAddView: View {
                 ResultGroup(title: "Not \(filter.name.lowercased()), but did you mean") {
                     ForEach(mine) { p in
                         NavigationLink(value: Route.place(p)) {
-                            PlaceResultRow(place: p, here: apple.here, badge: badge(p) ?? p.experience.single)
+                            PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                         }
                         .buttonStyle(.pressable)
                     }
                     ForEach(Array(show.prefix(5).enumerated()), id: \.element) { i, item in
                         NavigationLink(value: Route.place(Place(item: item))) {
-                            PlaceResultRow(item: item, here: apple.here, badge: Place(item: item).experience.single)
+                            PlaceResultRow(item: item, here: apple.here, badge: nil)
                         }
                         .buttonStyle(.pressable)
                         .staggerIn(i)

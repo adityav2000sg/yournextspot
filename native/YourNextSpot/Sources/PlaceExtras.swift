@@ -575,11 +575,15 @@ struct PlaceThumb: View {
     var item: MKMapItem? = nil
     var size = CGSize(width: 160, height: 160)
     var corner: CGFloat = 14
+    /// For big hero spots: a street view of parked cars or a map never leads. Show designed art instead.
+    var hero = false
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
-            if let image {
+            if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), src == .street || src == .map {
+                HeroArt(experience: place.experience)
+            } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else {
                 Shimmer(tint: place.experience.color)
@@ -591,6 +595,23 @@ struct PlaceThumb: View {
             if let c = PlaceImages.shared.cached(place, size: size) { image = c; return }
             let img = await PlaceImages.shared.image(for: place, item: item, size: size)
             withAnimation(.easeOut(duration: 0.35)) { image = img }
+        }
+    }
+}
+
+/// What a hero shows when the only picture we have is a street view or a map: the spot's colour, its icon
+/// large and quiet, and a soft light. Calm and on-brand, never a car park.
+struct HeroArt: View {
+    let experience: Experience
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [experience.color.opacity(0.92), experience.color], startPoint: .topLeading, endPoint: .bottomTrailing)
+            RadialGradient(colors: [.white.opacity(0.22), .clear], center: .topLeading, startRadius: 10, endRadius: 360)
+            GeometryReader { g in
+                ExperienceIcon(experience: experience, color: .white.opacity(0.16))
+                    .frame(width: g.size.height * 0.9, height: g.size.height * 0.9)
+                    .position(x: g.size.width * 0.78, y: g.size.height * 0.42)
+            }
         }
     }
 }

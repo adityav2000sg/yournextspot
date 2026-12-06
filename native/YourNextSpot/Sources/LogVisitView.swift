@@ -338,7 +338,7 @@ struct MomentView: View {
                 .offset(y: stage >= 2 ? 0 : 16)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Array(tiles.enumerated()), id: \.offset) { i, t in
+                    ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
                         MomentTile(value: t.value, label: t.label, icon: t.icon)
                             .opacity(stage >= 3 ? 1 : 0)
                             .offset(y: stage >= 3 ? 0 : 18)
@@ -462,11 +462,14 @@ struct MomentView: View {
     /// The poster says exactly what the scoreboard says.
     private var posterContent: ShareCardContent {
         var c = ShareCardContent.make(place: place, visit: visit, store: store)
-        if let t = tiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
+        if let t = shownTiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
         return c
     }
 
     private struct Tile { let value: String; let label: String; let icon: String }
+    /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
+    @State private var frozen: [Tile] = []
+    private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
 
     /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
     private var tiles: [Tile] {
@@ -508,6 +511,7 @@ struct MomentView: View {
 
     private func play() async {
         count = max(0, result.spotNumber - 1)
+        frozen = tiles
         breathe = true
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(.spring(duration: 0.55, bounce: 0.4)) { stage = 1 }
@@ -547,7 +551,7 @@ struct VisitHeroCard: View {
             if let f = visit.photoFiles.first, let img = Photos.load(f) {
                 Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
             } else {
-                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0)
+                PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
             }
         }
         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))

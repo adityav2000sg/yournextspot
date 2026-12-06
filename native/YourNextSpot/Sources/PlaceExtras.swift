@@ -325,7 +325,9 @@ final class PlaceImages {
     }
 
     /// Street view if Apple has it there, otherwise a map. Never more than three requests at once.
-    enum Source: String { case website, wikimedia, street, map }
+    enum Source: String { case google, website, wikimedia, street, map }
+    /// Real photos of the venue (as opposed to a street view or a map).
+    static func isReal(_ s: Source?) -> Bool { s == .google || s == .website || s == .wikimedia }
 
     /// Where the cached picture for a place came from, for the little credit line.
     func source(_ p: Place, size: CGSize) -> Source? {
@@ -364,7 +366,12 @@ final class PlaceImages {
         let social = ["instagram.", "facebook.", "linktr.ee", "tiktok.", "wa.me", "x.com", "twitter.", "oddle.me", "ubereats.", "deliveroo.",
                       "talabat.", "grab.com", "zomato.", "swiggy.", "doordash.", "opentable.", "sevenrooms.", "resy.", "exploretock.",
                       "quandoo.", "thefork.", "chope.", "google.", "bit.ly", "square.site", "toasttab."]
-        if let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) { img = Self.fill(w, size); src = .website }
+        // Big hero spots get a real Google photo first (paid per photo, capped per day on our server).
+        if size.width >= 600, let g = await Self.googlePhoto(p, width: Int(size.width)) {
+            img = Self.fill(g.image, size); src = .google
+            UserDefaults.standard.set(g.credit, forKey: "img-attr-" + key(p, size))
+        }
+        if img == nil, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) { img = Self.fill(w, size); src = .website }
         if img == nil, let w = await Self.commonsImage(p, width: Int(size.width)) { img = Self.fill(w, size); src = .wikimedia }
         if img == nil {
             let scene: MKLookAroundScene?
@@ -387,6 +394,18 @@ final class PlaceImages {
         UserDefaults.standard.set(src.rawValue, forKey: "img-src-" + k)
         if let data = img.jpegData(compressionQuality: 0.82) { try? data.write(to: Self.dir.appendingPathComponent(k + ".jpg")) }
         return img
+    }
+
+    /// Who took a Google photo, which Google asks us to show with it.
+    func credit(_ p: Place, size: CGSize) -> String? { UserDefaults.standard.string(forKey: "img-attr-" + key(p, size)) }
+
+    private static func googlePhoto(_ p: Place, width: Int) async -> (image: UIImage, credit: String)? {
+        guard !AppConfig.demo || Launch.has("-google"), API.token != nil || Launch.has("-google") else { return nil }
+        struct R: Decodable { let url: URL; let attribution: String? }
+        guard let r: R = try? await API.call("GET", "/place-photo", query: ["key": p.id, "name": p.name, "lat": "\(p.lat)", "lng": "\(p.lng)", "w": "\(min(1600, width))"]),
+              let (data, resp) = try? await URLSession.shared.data(from: r.url), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let img = UIImage(data: data) else { return nil }
+        return (img, r.attribution.map { "Google · \($0)" } ?? "Google")
     }
 
     /// The venue's own picture from its website: the preview image it declares (og:image / twitter:image), or failing
@@ -581,7 +600,7 @@ struct PlaceThumb: View {
 
     var body: some View {
         ZStack {
-            if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), src == .street || src == .map {
+            if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), !PlaceImages.isReal(src) {
                 HeroArt(experience: place.experience)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)

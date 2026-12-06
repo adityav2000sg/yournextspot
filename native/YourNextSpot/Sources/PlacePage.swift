@@ -163,8 +163,8 @@ struct PlacePage: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), src == .website || src == .wikimedia {
-                    Text(src == .website ? "Their website" : src == .wikimedia ? "Wikimedia" : "Look Around")
+                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), PlaceImages.isReal(src) {
+                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 600)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
                         .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                         .padding(12)
                 }

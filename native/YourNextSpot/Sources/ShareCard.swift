@@ -338,7 +338,7 @@ struct ShareComposer: View {
                     // Only the venue's own photo makes the poster; a street view of parked cars doesn't.
                     let size = CGSize(width: 900, height: 810)
                     let img = await PlaceImages.shared.image(for: content.place, size: size)
-                    if let src = PlaceImages.shared.source(content.place, size: size), src == .website || src == .wikimedia { streetPhoto = img }
+                    if PlaceImages.isReal(PlaceImages.shared.source(content.place, size: size)) { streetPhoto = img }
                 }
                 render()
             }

@@ -310,6 +310,8 @@ struct TonightCard: View {
     @State private var pool: [Place] = []
     /// Set when the shuffle has run out of new places nearby.
     @State private var outOfIdeas = false
+    /// The first pick has been worked out, so an empty card means there's really nothing, not "still looking".
+    @State private var chosen = false
 
     /// Your hit list here, then your favourites here, with the weather's own pick at the front.
     private func makePool() -> [Place] {
@@ -355,6 +357,7 @@ struct TonightCard: View {
     /// Check opening hours for the front-runners (OpenStreetMap, cached for two weeks) while their pictures load,
     /// then settle on the best: right kind of place first, open second, photo third.
     private func choose() async {
+        defer { chosen = true }
         pool = makePool()
         let front = ranked(photos: false)
         async let hours: Void = warmHours(Array(front.prefix(4)))
@@ -516,6 +519,26 @@ struct TonightCard: View {
                 }
             } else if !pool.isEmpty {
                 closedCard
+            } else if chosen {
+                // Nothing of yours suits the hour here: offer somewhere new instead of showing nothing.
+                Button { Task { await shuffle() } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "sparkles").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Find somewhere for right now").font(Typo.headline).foregroundStyle(Theme.ink)
+                            Text(outOfIdeas ? "That's everywhere new nearby for now." : "Open now, near you, picked for your taste")
+                                .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        if shuffling { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary) }
+                    }
+                    .padding(12)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+                .disabled(shuffling)
             }
         }
         .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") {

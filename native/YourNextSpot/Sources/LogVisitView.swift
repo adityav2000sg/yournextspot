@@ -235,6 +235,7 @@ struct LogVisitView: View {
             }
             .onAppear(perform: prefill)
         }
+        .sessionErrors()
     }
 
     private func prefill() {

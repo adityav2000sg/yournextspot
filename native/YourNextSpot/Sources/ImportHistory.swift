@@ -417,6 +417,7 @@ struct ImportHistoryView: View {
             .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
             .onChange(of: text) { _, t in openAppleLinks(t) }
         }
+        .sessionErrors()
     }
 
     /// Pasted Apple Maps links (short ones especially) are swapped for links that carry the place's name.
@@ -839,6 +840,7 @@ struct QuickRateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
         }
+        .sessionErrors()
     }
 
     private func rate(_ p: Place, _ r: Rating) {

@@ -114,6 +114,7 @@ struct CalendarInboxView: View {
             }
             .sheet(isPresented: $showAll) { CalendarFindsView() }
         }
+        .sessionErrors()
     }
 }
 

@@ -298,9 +298,9 @@ extension View {
 
     /// Cards ease in and settle as they scroll into view.
     func scrollReveal() -> some View {
-        scrollTransition(.interactive, axis: .vertical) { c, phase in
-            let still = UIAccessibility.isReduceMotionEnabled
-            return c.opacity(phase.isIdentity ? 1 : 0.55)
+        let still = UIAccessibility.isReduceMotionEnabled
+        return scrollTransition(.interactive, axis: .vertical) { c, phase in
+            c.opacity(phase.isIdentity ? 1 : 0.55)
                 .scaleEffect(phase.isIdentity || still ? 1 : 0.95)
                 .offset(y: phase.value > 0 && !still ? 18 * phase.value : 0)
         }
@@ -363,4 +363,21 @@ private struct GapAbove: LayoutValueKey { static let defaultValue: CGFloat? = ni
 extension View {
     /// In a TidyStack: the room above this child, instead of the stack's spacing.
     func gapAbove(_ gap: CGFloat) -> some View { layoutValue(key: GapAbove.self, value: gap) }
+}
+
+// MARK: - Errors shown where you are
+
+/// The app-wide "Something went wrong" alert, attached to a sheet too: an alert on the root can't show over a
+/// sheet, so an error raised inside one used to wait, unseen, until the sheet closed.
+private struct SessionErrors: ViewModifier {
+    @ObservedObject private var session = Session.shared
+    func body(content: Content) -> some View {
+        content.alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(session.error ?? "") }
+    }
+}
+
+extension View {
+    func sessionErrors() -> some View { modifier(SessionErrors()) }
 }

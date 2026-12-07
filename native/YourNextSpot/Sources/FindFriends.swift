@@ -32,7 +32,7 @@ final class FindFriendsModel: ObservableObject {
     @Published var onChili: [(contact: String, match: ContactMatch)] = []
     @Published var others: [PhoneContact] = []
 
-    static func hash(_ email: String) -> String {
+    nonisolated static func hash(_ email: String) -> String {
         SHA256.hash(data: Data(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -81,10 +81,18 @@ final class FindFriendsModel: ObservableObject {
     func add(_ m: ContactMatch) async {
         struct R: Decodable { let status: String }
         guard let i = onChili.firstIndex(where: { $0.match.id == m.id }) else { return }
+        let before = onChili[i].match.status
         onChili[i].match.status = "requested"
-        if let r: R = try? await API.call("POST", "/friends/\(m.id)/request", body: [String: String]()) {
-            onChili[i].match.status = r.status
+        let r: R? = try? await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
+        // Look it up again: the list may have changed while the request was out.
+        guard let j = onChili.firstIndex(where: { $0.match.id == m.id }) else { return }
+        if let r {
+            onChili[j].match.status = r.status
             if r.status == "friends" { await Store.shared.pullFriends() }
+        } else {
+            // It didn't go through: don't claim it did.
+            onChili[j].match.status = before
+            Session.shared.error = "Couldn't send that request. Check your connection and try again."
         }
     }
 }
@@ -155,6 +163,7 @@ struct FindFriendsView: View {
                 MessageComposer(recipient: c.phone ?? "", body: inviteText).ignoresSafeArea()
             }
         }
+        .sessionErrors()
     }
 
     private var list: some View {

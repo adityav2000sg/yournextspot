@@ -182,7 +182,8 @@ struct Toast: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        // Fades in and out; nothing drops from the top.
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 }
 

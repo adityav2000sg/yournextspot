@@ -710,8 +710,11 @@ private struct ImportRowView: View {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22)).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(row.on ? "Included" : "Left out")
+            .accessibilityHint("Tap to include or leave out this place")
             if let p = row.place {
                 Menu {
                     ForEach(row.options.indices, id: \.self) { i in

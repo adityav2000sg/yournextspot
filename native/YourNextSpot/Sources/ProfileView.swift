@@ -12,7 +12,7 @@ struct ProfileView: View {
     @State private var confirmSignOut = false
     @State private var deleting = false
     @State private var copied = false
-    @State private var setupSheet: SetupSheet?
+    @ObservedObject private var card = WalletCard.shared
     @FocusState private var editingName: Bool
 
     private func saveName() {
@@ -22,6 +22,25 @@ struct ProfileView: View {
     }
 
     private var initial: String { String((session.user?.displayName ?? "").prefix(1)).uppercased() }
+
+    private var setupNote: String? {
+        CalendarWatch.shared.unlogged.isEmpty ? nil : "\(CalendarWatch.shared.unlogged.count) to log"
+    }
+    private var privacyNote: String? {
+        guard session.user != nil else { return nil }
+        return (session.user?.shareVisits ?? true) ? "Friends see your visits" : "Visits hidden from friends"
+    }
+
+    private func page<D: View>(_ icon: String, _ title: String, _ note: String?, @ViewBuilder _ dest: @escaping () -> D) -> some View {
+        NavigationLink { dest() } label: {
+            HStack(spacing: 12) {
+                SettingsIcon(icon)
+                Text(title).foregroundStyle(Theme.ink)
+                Spacer(minLength: 8)
+                if let note { Text(note).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1) }
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -61,69 +80,59 @@ struct ProfileView: View {
                     }
                 }
 
-                SetupSection(sheet: $setupSheet)
-
-                Section("Privacy") {
-                    if session.user != nil {
-                        Toggle("Let friends see my visits", isOn: Binding(
-                            get: { session.user?.shareVisits ?? true },
-                            set: { v in Task { await session.update(shareVisits: v) } }))
-                            .tint(Theme.primary)
-                        PhoneFindRow()
-                    }
-                    Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
-                    CalendarFindsRow()
-                    if !store.blocked.isEmpty {
-                        NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() }
-                    }
-                }
-
-                WalkPastSettings()
-                NotificationSettings()
-
-                Section("Appearance") {
-                    Picker("Appearance", selection: $appearance) {
-                        Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    .tint(nil)
-                }
-
-                WalletCardSection()
-
                 if let code = session.user?.inviteCode {
                     Section {
-                        HStack {
+                        HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Your friend code").font(Typo.secondary).foregroundStyle(.secondary)
-                                Text(code).font(Typo.display(26))
+                                Text("Your friend code").font(Typo.caption).foregroundStyle(.secondary)
+                                Text(code).font(Typo.display(24)).textSelection(.enabled)
                             }
                             Spacer()
                             Button { UIPasteboard.general.string = code; copied = true } label: {
-                                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 15, weight: .semibold))
+                                    .frame(width: 44, height: 44)
                             }
-                            .buttonStyle(.bordered).tint(Theme.ink)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(copied ? "Copied" : "Copy your friend code")
+                            if session.user?.inviteUrl != nil {
+                                InviteShareLink {
+                                    Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .semibold))
+                                        .frame(width: 44, height: 44)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Share your invite")
+                            }
                         }
-                    } footer: { Text("Say it or text it: friends type it in Friends › Add code. It's different from a Showdown game code.") }
+                    } footer: { Text("Friends type it in Friends › Enter a code.") }
                 }
 
                 Section {
-                    if session.user?.inviteUrl != nil {
-                        InviteShareLink { Label("Bring a friend", systemImage: "person.badge.plus") }
+                    page("sparkles", "Get set up", setupNote) { SetupPage() }
+                    page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
+                    page("bell.fill", "Notifications", nil) { NotificationsPage() }
+                    page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
+                }
+
+                Section {
+                    if card.pass != nil {
+                        page("wallet.pass.fill", "Your Chili card", card.inWallet ? "In Wallet" : nil) { SettingsPage("Your Chili card") { WalletCardSection() } }
                     }
-                    // The file is written when you share it, not every time this screen draws.
-                    ShareLink(item: ChiliExport(), preview: SharePreview("Chili export")) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
-                    Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
-                    Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+                    page("square.and.arrow.up.on.square.fill", "Your data", "Export or bring your lists") { DataPage() }
+                    page("info.circle.fill", "About", nil) { AboutPage() }
                 }
 
                 if session.user != nil {
                     Section {
-                        Button("Sign out") { confirmSignOut = true }
-                        Button("Delete account", role: .destructive) { confirmDelete = true }
-                    } footer: {
-                        Text("Deleting removes your account, visits, lists and friends from our servers and this phone. It can't be undone.")
+                        page("person.crop.circle.fill", "Account", nil) {
+                            SettingsPage("Account") {
+                                Section {
+                                    Button("Sign out") { confirmSignOut = true }
+                                    Button("Delete account", role: .destructive) { confirmDelete = true }
+                                } footer: {
+                                    Text("Deleting removes your account, visits, lists and friends from our servers and this phone. It can't be undone.")
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -146,15 +155,9 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
+            .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }
             .disabled(deleting)
-            .sheet(item: $setupSheet) { which in
-                switch which {
-                case .lists: ImportHistoryView()
-                case .phone: PhoneVerifyView()
-                case .calendar: CalendarFindsView()
-                }
-            }
             // Shown here too: an error raised while Profile is open would otherwise sit hidden under this sheet.
             .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -170,6 +173,139 @@ struct ProfileView: View {
                         deleting = false
                     }
                 }
+            }
+        }
+    }
+}
+
+/// The rounded-square icon on each Profile row.
+struct SettingsIcon: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+    var body: some View {
+        Image(systemName: name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+            .frame(width: 30, height: 30).background(Theme.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// One pushed Profile page: a grouped list on the app's own background.
+struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: () -> Content
+    init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
+    var body: some View {
+        List { content() }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.ink)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct SetupPage: View {
+    @State private var sheet: SetupSheet?
+    var body: some View {
+        SettingsPage("Get set up") {
+            SetupSection(sheet: $sheet)
+            Section { CalendarFindsRow() }
+        }
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .lists: ImportHistoryView()
+            case .phone: PhoneVerifyView()
+            case .calendar: CalendarFindsView()
+            }
+        }
+    }
+}
+
+struct PrivacyPage: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    var body: some View {
+        SettingsPage("Privacy") {
+            if session.user != nil {
+                Section {
+                    Toggle("Let friends see my visits", isOn: Binding(
+                        get: { session.user?.shareVisits ?? true },
+                        set: { v in Task { await session.update(shareVisits: v) } }))
+                        .tint(Theme.primary)
+                } footer: { Text("When it's off, friends can't see where you've been.") }
+                if PhoneCheck.available {
+                    Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
+                }
+            }
+            Section {
+                Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
+                    .font(Typo.secondary).foregroundStyle(.secondary)
+                Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
+                    .font(Typo.secondary).foregroundStyle(.secondary)
+            }
+            if !store.blocked.isEmpty {
+                Section { NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() } }
+            }
+            Section {
+                Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+            }
+        }
+    }
+}
+
+struct NotificationsPage: View {
+    var body: some View {
+        SettingsPage("Notifications") {
+            WalkPastSettings()
+            NotificationSettings()
+        }
+    }
+}
+
+struct AppearancePage: View {
+    @AppStorage("appearance") private var appearance = 2
+    var body: some View {
+        SettingsPage("Appearance") {
+            Picker("Appearance", selection: $appearance) {
+                Text("Match the phone").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        }
+    }
+}
+
+struct DataPage: View {
+    @EnvironmentObject var store: Store
+    @State private var importing = false
+    var body: some View {
+        SettingsPage("Your data") {
+            Section {
+                // The file is written when you share it, not every time this screen draws.
+                ShareLink(item: ChiliExport(), preview: SharePreview("Chili export")) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
+            } footer: { Text("Every visit, note, rating and list as one file.") }
+            Section {
+                Button { importing = true } label: { Label("Bring your lists", systemImage: "square.and.arrow.down.on.square") }
+            } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
+            Section {
+                Text("\(store.spotCount) \(store.spotCount == 1 ? "spot" : "spots") · \(store.visits.count) \(store.visits.count == 1 ? "visit" : "visits")")
+                    .foregroundStyle(.secondary)
+            } footer: { Text("Backed up to your account when you're signed in.") }
+        }
+        .sheet(isPresented: $importing) { ImportHistoryView() }
+    }
+}
+
+struct AboutPage: View {
+    var body: some View {
+        SettingsPage("About") {
+            Section {
+                Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
+            }
+            Section {
+                LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
             }
         }
     }

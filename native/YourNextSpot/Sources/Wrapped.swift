@@ -81,17 +81,14 @@ struct WrappedData {
         return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: dec1).day ?? 0)
     }
 
-    /// Out on 1 December, like the other year-end recaps, and gone after 15 January.
+    /// Out 1 to 31 December, like the other year-end recaps.
     static var season: Bool {
         if Launch.has("-wrapped") { return true }
         let c = Calendar.current.dateComponents([.month, .day], from: .now)
-        return c.month == 12 || (c.month == 1 && (c.day ?? 1) <= 15)
+        return c.month == 12
     }
-    /// December shows this year; early January shows the one just gone.
-    static var wrappedYear: Int {
-        let c = Calendar.current.dateComponents([.year, .month], from: .now)
-        return c.month == 1 ? (c.year ?? 2026) - 1 : (c.year ?? 2026)
-    }
+    /// It's only out in December, so it's always this year's.
+    static var wrappedYear: Int { Calendar.current.component(.year, from: .now) }
 }
 
 struct WrappedSlide: Identifiable {

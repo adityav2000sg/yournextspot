@@ -1,0 +1,171 @@
+import { env } from "../env.js";
+import { prisma } from "../prisma.js";
+import { DEFAULT_FEEDS, feedsFor, parseFeed, rollUp, worthReading, type BuzzPlace, type Feed } from "./buzz.js";
+import { geminiJson, spend } from "./gemini.js";
+import { normName } from "./placeMatch.js";
+
+/** The feed list: BUZZ_FEEDS_JSON when it's set and valid, otherwise the built-in one. */
+export function allFeeds(): Record<string, Feed[]> {
+  if (env.buzzFeedsJson) {
+    try {
+      const j = JSON.parse(env.buzzFeedsJson) as Record<string, Feed[]>;
+      if (j && typeof j === "object") return j;
+    } catch { /* fall back */ }
+  }
+  return DEFAULT_FEEDS;
+}
+
+const REFRESH_DAYS = 7;
+const KINDS = ["restaurant", "coffee", "bar"];
+
+async function fetchFeed(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, {
+      headers: { "User-Agent": "ChiliBot/1.0 (venue mentions with links back to the article)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
+      signal: AbortSignal.timeout(12_000),
+      redirect: "follow",
+    });
+    if (!r.ok) return null;
+    const text = await r.text();
+    return text.length > 5_000_000 ? text.slice(0, 5_000_000) : text;
+  } catch {
+    return null;
+  }
+}
+
+type Extracted = { article: number; venues: { name: string; area: string; kind: string; why: string; signature: string; aesthetic: boolean }[] };
+
+/** Which venues in this city a batch of article titles and summaries name. One Gemini call per batch. */
+async function extract(city: string, items: { title: string; summary: string }[]): Promise<Extracted[]> {
+  if (!(await spend("buzz-read", env.buzzAiDailyCap))) return [];
+  const list = items.map((it, i) => `${i + 1}. ${it.title}\n   ${it.summary.slice(0, 400)}`).join("\n");
+  const prompt = `These are recent food and drink articles (title and summary) from local publications. For each article,
+list the specific restaurants, cafés, bakeries, dessert spots and bars in ${city} that it names or is about.
+Only real, named venues in ${city}; skip chains' generic mentions, supermarkets, hotels unless it's their restaurant or bar,
+food products, events and people. If an article names none, return it with no venues.
+For each venue:
+- name: the venue's name only, as people would search it
+- area: neighbourhood if the text says it, else ""
+- kind: restaurant, coffee (cafés, bakeries, dessert) or bar
+- why: max 12 words, in your own words, why it's being written about (new opening, viral dish, best-of list...)
+- signature: the dish or drink the text singles out, else ""
+- aesthetic: true only if the text stresses the look, design, view or that it's very Instagrammable
+Articles:
+${list}`;
+  const schema = {
+    type: "ARRAY",
+    items: {
+      type: "OBJECT",
+      properties: {
+        article: { type: "INTEGER" },
+        venues: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              name: { type: "STRING" }, area: { type: "STRING" }, kind: { type: "STRING", enum: KINDS },
+              why: { type: "STRING" }, signature: { type: "STRING" }, aesthetic: { type: "BOOLEAN" },
+            },
+            required: ["name", "area", "kind", "why", "signature", "aesthetic"],
+          },
+        },
+      },
+      required: ["article", "venues"],
+    },
+  };
+  return (await geminiJson<Extracted[]>(prompt, schema, { maxTokens: 8000, timeoutMs: 40_000 })) ?? [];
+}
+
+/** Reads one city's feeds: new articles only, at most 45 per run, in batches of 15. */
+export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
+  let ok = 0, articles = 0, mentions = 0;
+  const failed: string[] = [];
+  const fresh: { feed: Feed; title: string; url: string; summary: string; published: Date | null }[] = [];
+  for (const feed of feeds) {
+    const xml = await fetchFeed(feed.url);
+    const items = xml ? parseFeed(xml) : [];
+    if (!items.length) { failed.push(feed.name); continue; }
+    ok++;
+    const seen = new Set((await prisma.buzzArticle.findMany({ where: { url: { in: items.map((i) => i.url) } }, select: { url: true } })).map((a) => a.url));
+    for (const it of items) if (!seen.has(it.url) && worthReading(it)) fresh.push({ feed, ...it });
+  }
+  fresh.sort((a, b) => (b.published?.getTime() ?? 0) - (a.published?.getTime() ?? 0));
+  const take = fresh.slice(0, 45);
+  for (let i = 0; i < take.length; i += 15) {
+    const batch = take.slice(i, i + 15);
+    const got = await extract(city, batch);
+    if (!got.length) break;   // out of allowance or Gemini down: try these again next run
+    for (const a of got) {
+      const it = batch[a.article - 1];
+      if (!it) continue;
+      for (const v of a.venues ?? []) {
+        const nameKey = normName(v.name ?? "");
+        if (!nameKey || nameKey.length < 2) continue;
+        await prisma.buzzMention.upsert({
+          where: { url_nameKey: { url: it.url, nameKey } },
+          create: {
+            city, nameKey, name: v.name.slice(0, 120), area: (v.area ?? "").slice(0, 80), kind: KINDS.includes(v.kind) ? v.kind : "restaurant",
+            why: (v.why ?? "").slice(0, 120), signature: (v.signature ?? "").slice(0, 80), aesthetic: !!v.aesthetic,
+            source: it.feed.name, url: it.url, title: it.title.slice(0, 300), publishedAt: it.published ?? new Date(),
+          },
+          update: {},
+        });
+        mentions++;
+      }
+    }
+    for (const it of batch) {
+      await prisma.buzzArticle.upsert({
+        where: { url: it.url },
+        create: { url: it.url, city, source: it.feed.name, title: it.title.slice(0, 300), publishedAt: it.published },
+        update: {},
+      });
+      articles++;
+    }
+  }
+  await prisma.buzzCity.upsert({
+    where: { city },
+    create: { city, refreshedAt: new Date(), feedsOk: ok, feedsFailed: failed, articles, mentions },
+    update: { refreshedAt: new Date(), feedsOk: ok, feedsFailed: failed, articles, mentions },
+  });
+}
+
+let running = false;
+
+/** Every 6 hours, refresh any city whose feeds haven't been read for a week. */
+export function startBuzzRefresh(): void {
+  if (!env.geminiApiKey) return;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const feeds = allFeeds();
+      const done = new Map((await prisma.buzzCity.findMany()).map((c) => [c.city, c.refreshedAt]));
+      for (const city of Object.keys(feeds)) {
+        const last = done.get(city);
+        if (last && Date.now() - last.getTime() < REFRESH_DAYS * 86_400_000) continue;
+        await refreshCity(city, feeds[city]);
+      }
+    } catch (e) {
+      console.error("Talked-about refresh failed:", e);
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(tick, 90_000);
+  setInterval(tick, 6 * 3_600_000);
+}
+
+const cache = new Map<string, { at: number; places: BuzzPlace[] }>();
+
+/** What a city's press has been writing about over the last four months, best first (cached for 10 minutes). */
+export async function buzzFor(city: string): Promise<BuzzPlace[]> {
+  const f = feedsFor(city, allFeeds());
+  if (!f) return [];
+  const hit = cache.get(f.city);
+  if (hit && Date.now() - hit.at < 600_000) return hit.places;
+  const since = new Date(Date.now() - 120 * 86_400_000);
+  const rows = await prisma.buzzMention.findMany({ where: { city: f.city, publishedAt: { gte: since } }, orderBy: { publishedAt: "desc" }, take: 2000 });
+  const places = rollUp(rows);
+  cache.set(f.city, { at: Date.now(), places });
+  return places;
+}

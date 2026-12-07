@@ -21,6 +21,7 @@ import { receiptReadRouter } from "./routes/receiptRead.js";
 import { phoneRouter } from "./routes/phone.js";
 import { walletPassRouter } from "./routes/walletPass.js";
 import { recsRouter } from "./routes/recs.js";
+import { startBuzzRefresh } from "./lib/buzzJob.js";
 import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
@@ -96,6 +97,7 @@ if (fs.existsSync(clientDist)) {
 }
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
+startBuzzRefresh();
 
 app.listen(env.port, () => {
   console.log(`\n  YourNextSpot API ready on http://localhost:${env.port}`);

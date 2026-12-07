@@ -397,5 +397,55 @@ model PlaceTag {
   chain      Boolean  @default(false)
   reputation Int      @default(0) // 0 unknown, 1 known locally, 2 well regarded, 3 acclaimed
   blurb      String   @default("")
+  /// 0 plain, 1 nice, 2 photogenic and design-led, 3 an Instagram favourite.
+  aesthetic  Int      @default(0)
+  /// What to order there, if it's known for something.
+  signature  String   @default("")
+  /// date | friends | solo | work | family | group | quick
+  bestFor    String[] @default([])
+  /// Tags from before aesthetic/signature/bestFor existed are version 1 and get redone once.
+  version    Int      @default(1)
   taggedAt   DateTime @default(now())
+}
+
+/// When each city's food press feeds were last read, and how that went.
+model BuzzCity {
+  city        String   @id
+  refreshedAt DateTime
+  feedsOk     Int      @default(0)
+  feedsFailed String[] @default([])
+  articles    Int      @default(0)
+  mentions    Int      @default(0)
+}
+
+/// A food press or blog article we've already read (title and summary only), so it's read once.
+model BuzzArticle {
+  url         String    @id
+  city        String
+  source      String
+  title       String
+  publishedAt DateTime?
+  readAt      DateTime  @default(now())
+
+  @@index([city])
+}
+
+/// A venue named in an article: its name, area and our own one-line note, with a link back to the article.
+model BuzzMention {
+  id          String   @id @default(cuid())
+  city        String
+  nameKey     String
+  name        String
+  area        String   @default("")
+  kind        String   @default("restaurant")
+  why         String   @default("")
+  signature   String   @default("")
+  aesthetic   Boolean  @default(false)
+  source      String
+  url         String
+  title       String
+  publishedAt DateTime
+
+  @@unique([url, nameKey])
+  @@index([city, publishedAt])
 }

@@ -191,17 +191,20 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
-    /// Home follows you once a launch; after that a city you pick from the chips stays picked.
-    private static var located = false
+    @Environment(\.scenePhase) private var phase
 
-    /// Switch Home to the city you're standing in, if you've logged spots there.
+    /// Home is wherever you are: switch it to the city of yours you're standing in (any spot of it within 40 km),
+    /// every time Chili comes to the front. Browsing somewhere else is what the map is for.
     private func locate() async {
-        guard !AppConfig.demo, !Self.located, let c = await Here.shared.coordinate() else { return }
-        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
-        guard let city = marks?.first?.locality else { return }
-        Self.located = true
-        if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
-            withAnimation(.snappy) { store.cityID = match.id }
+        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        var best: (id: String, d: Double)?
+        for p in store.visits.map(\.place) + store.wantToGo {
+            let d = me.distance(from: CLLocation(latitude: p.lat, longitude: p.lng))
+            if d < 40_000, d < (best?.d ?? .infinity) { best = (p.cityKey, d) }
+        }
+        if let id = best?.id, id != store.cityID, store.cities.contains(where: { $0.id == id }) {
+            withAnimation(.snappy) { store.cityID = id }
         }
     }
 
@@ -218,6 +221,7 @@ struct TopBar: View {
                         Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
+                    .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
                 } else {
                     Text(title).font(Typo.largeTitle)
                 }

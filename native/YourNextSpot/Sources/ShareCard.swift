@@ -85,8 +85,8 @@ struct ShareCardView: View {
                 // Melt into the poster colour so the photo and the text read as one piece, not two glued together.
                 LinearGradient(colors: [.clear, bg], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
             }
-            .frame(height: 360)
-            .frame(maxWidth: .infinity)
+            // The photo takes whatever the words leave, so the words never get squeezed or cut off at the bottom.
+            .frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
             .clipped()
             .overlay(alignment: .top) {
                 HStack(spacing: 8) {
@@ -116,14 +116,16 @@ struct ShareCardView: View {
             }
             .zIndex(1)
 
-            // 2. The verdict.
+            // 2. The verdict. The pill above already says it, so the kicker only shows when there's no rating.
             VStack(alignment: .leading, spacing: 0) {
-                Text(content.kicker).font(.system(size: 15, weight: .semibold)).opacity(0.85)
-                Text(content.place.name).font(Typo.display(content.place.name.count > 18 ? 32 : 40))
-                    .lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
+                if content.rating == nil {
+                    Text(content.kicker).font(.system(size: 15, weight: .semibold)).opacity(0.85).padding(.bottom, 2)
+                }
+                Text(content.place.name).font(Typo.display(nameSize))
+                    .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
                 Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                     .font(.system(size: 15)).opacity(0.8).lineLimit(1)
+                    .padding(.top, 4)
 
                 // 3. Two facts side by side, like a ticket stub.
                 let facts = cardFacts
@@ -131,39 +133,51 @@ struct ShareCardView: View {
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
                             if i > 0 { Rectangle().fill(ink.opacity(0.2)).frame(width: 1).padding(.horizontal, 14) }
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(f.0).font(.system(size: 12, weight: .medium)).opacity(0.7)
                                 Text(f.1).font(.system(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 14)
+                    .padding(.top, 18)
                 }
-
-                Spacer(minLength: 10)
 
                 // 4. The way in for whoever sees it.
                 HStack(spacing: 12) {
-                    QRCode(text: link.absoluteString).frame(width: 44, height: 44)
+                    QRCode(text: link.absoluteString).frame(width: 42, height: 42)
                         .padding(5).background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("Keep score of every spot").font(.system(size: 14, weight: .semibold))
                         Text("Chili on the App Store").font(.system(size: 12)).opacity(0.8)
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.top, 10)
+                .padding(.top, 16)
                 .overlay(alignment: .top) { Rectangle().fill(ink.opacity(0.18)).frame(height: 1) }
+                .padding(.top, 20)
             }
-            .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 20)
+            .padding(.horizontal, 22)
+            .padding(.top, content.rating == nil ? 22 : 32)
+            .padding(.bottom, 24)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(ink)
         .frame(width: 360, height: 640)
         .background(bg)
         .clipped()
         .environment(\.colorScheme, .light)
+    }
+
+    /// Big for short names, smaller for long ones, so most names sit on one line.
+    private var nameSize: CGFloat {
+        switch content.place.name.count {
+        case ..<13: 40
+        case ..<20: 34
+        default: 30
+        }
     }
 
     private var cardFacts: [(String, String)] {

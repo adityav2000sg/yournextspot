@@ -7,10 +7,15 @@ import forge from "node-forge";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { archetype, type ArchVisit, type Archetype, type Kind } from "../lib/archetype.js";
+import { glowsFor, readMask, renderStrip, type Mask } from "../lib/cardArt.js";
+import { brandKey } from "../lib/placeMatch.js";
 
 /**
- * The Chili card for Apple Wallet: burgundy, your name, spots and cities, your best spot, and a QR of your invite
- * link (friend code underneath) so a friend can scan it at the table. Never your photo.
+ * The Chili card for Apple Wallet, in the spirit of Apple Card: a dark brushed-metal strip with the chili mark
+ * pressed in and a colour glow mixed from what you eat (drawn per person), your eating type on the front, your
+ * go-to and when you usually go out, the rest on the back, and a QR of your invite link (friend code underneath)
+ * so a friend can scan it at the table. Never your photo.
  * The app re-downloads it when your numbers change and swaps it in place (same serial), so no pass web service.
  * Signing needs a Pass Type ID certificate: PASS_CERT_P12 (base64) and PASS_CERT_PASSWORD. Mounted under /native.
  */
@@ -18,7 +23,52 @@ export const walletPassRouter = Router();
 
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 const assets = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/pass");
-const IMAGES = ["icon", "logo", "strip"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
+const IMAGES = ["icon", "logo"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
+
+let mark: Mask | null | undefined;
+function markMask(): Mask | null {
+  if (mark !== undefined) return mark;
+  try { mark = readMask(fs.readFileSync(path.join(assets, "mark.alpha"))); } catch { mark = null; }
+  return mark;
+}
+
+/** Strips are drawn per type and taste mix (rounded), so most people share a cached one. */
+const strips = new Map<string, [string, Buffer][]>();
+function stripFiles(a: Archetype): [string, Buffer][] {
+  const r = (x: number) => Math.round(x * 10) / 10;
+  const k = `${a.key}|${r(a.mix.restaurant)}|${r(a.mix.coffee)}|${r(a.mix.bar)}`;
+  const hit = strips.get(k);
+  if (hit) return hit;
+  const glows = glowsFor({ restaurant: r(a.mix.restaurant), coffee: r(a.mix.coffee), bar: r(a.mix.bar) }, a.accent);
+  const files: [string, Buffer][] = [[ "strip.png", renderStrip(1, glows, markMask()) ], [ "strip@2x.png", renderStrip(2, glows, markMask()) ], [ "strip@3x.png", renderStrip(3, glows, markMask()) ]];
+  if (strips.size > 200) strips.clear();
+  strips.set(k, files);
+  return files;
+}
+
+const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
+
+/** Everything the type needs: this person's visits, with our tags for the places where we have them. */
+async function archetypeFor(userId: string): Promise<{ a: Archetype; spots: number; cities: number }> {
+  const visits = await prisma.visitEntry.findMany({
+    where: { userId },
+    select: { customCategory: true, moment: true, verdict: true, city: true, customArea: true, customName: true, applePlaceId: true, visitDate: true, answers: true, spot: { select: { name: true } } },
+  });
+  const ids = [...new Set(visits.map((v) => v.applePlaceId).filter((x): x is string => !!x))];
+  const tags = new Map((await prisma.placeTag.findMany({ where: { key: { in: ids } } })).map((t) => [t.key, t]));
+  const rows: ArchVisit[] = visits.map((v) => {
+    const name = v.customName ?? v.spot?.name ?? "";
+    const t = v.applePlaceId ? tags.get(v.applePlaceId) : undefined;
+    const ans = (v.answers ?? {}) as Record<string, unknown>;
+    const order = ORDER_KEYS.map((k) => ans[k]).find((x) => typeof x === "string" && x.trim()) as string | undefined;
+    return {
+      kind: (v.customCategory ?? "restaurant") as Kind, moment: v.moment ?? "", verdict: v.verdict ?? 0, city: v.city ?? "",
+      area: v.customArea ?? "", place: `${(v.city ?? "").toLowerCase()}|${brandKey(name)}`, name, date: v.visitDate, order,
+      ...(t ? { aesthetic: t.aesthetic, priceTier: t.priceTier, setting: t.setting, hiddenGem: t.vibes.includes("hidden-gem") } : {}),
+    };
+  });
+  return { a: archetype(rows), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size };
+}
 const VERDICT = ["", "Never again", "Meh", "Solid", "Would go back", "Obsessed"];
 
 let wwdr: forge.pki.Certificate | null = null;
@@ -98,6 +148,12 @@ export function zip(files: [string, Buffer][]) {
   return Buffer.concat([...parts, cd, end]);
 }
 
+/** Your eating type, for the app (Passport and Profile). */
+walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
+  const { a, spots, cities } = await archetypeFor(me(req).userId);
+  res.json({ key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities });
+});
+
 walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   if (!env.passCertP12) return res.status(503).json({ error: "The Chili card isn't switched on yet." });
   const user = await prisma.user.findUnique({ where: { id: me(req).userId } });
@@ -108,21 +164,21 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     orderBy: { visitDate: "desc" },
   });
   const key = (v: (typeof visits)[number]) => v.googlePlaceId ?? v.applePlaceId ?? v.spotId ?? v.clientKey ?? "";
-  const spots = new Set(visits.map(key)).size;
-  const cities = new Set(visits.map((v) => v.city).filter(Boolean)).size;
   const best: { name: string; verdict: number }[] = [];
   const seen = new Set<string>();
   for (const v of [...visits].sort((a, b) => (b.verdict ?? 0) - (a.verdict ?? 0))) {
     const name = v.customName ?? v.spot?.name;
-    if (!name || seen.has(key(v)) || (v.verdict ?? 0) < 4) continue;
-    seen.add(key(v));
+    if (!name || seen.has(key(v)) || seen.has(brandKey(name)) || (v.verdict ?? 0) < 4) continue;
+    seen.add(key(v)); seen.add(brandKey(name));
     best.push({ name, verdict: v.verdict ?? 0 });
     if (best.length === 3) break;
   }
+  const { a, spots, cities } = await archetypeFor(user.id);
   const code = user.friendCode ?? user.inviteCode ?? "";
   const link = code ? `${env.publicWebBase}/invite/${code}` : env.publicWebBase;
   const name = user.displayName?.trim() || "Chili";
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  const goTo = a.goTo || best[0]?.name || "";
 
   const pass = {
     formatVersion: 1,
@@ -131,24 +187,30 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     serialNumber: user.id,
     organizationName: "Chili",
     description: "Chili card",
-    backgroundColor: "rgb(142, 15, 30)",
+    // Near-black wine, so the strip's glow reads like light on dark metal.
+    backgroundColor: "rgb(24, 6, 10)",
     foregroundColor: "rgb(255, 245, 234)",
-    labelColor: "rgb(246, 213, 209)",
+    labelColor: "rgb(214, 168, 156)",
     storeCard: {
-      headerFields: [{ key: "cities", label: cities === 1 ? "City" : "Cities", value: cities }],
-      primaryFields: [{ key: "spots", label: spots === 1 ? "Spot rated" : "Spots rated", value: spots }],
+      headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
+      primaryFields: [{ key: "type", label: "Your type", value: a.title }],
       secondaryFields: [
-        { key: "name", label: "Name", value: name },
-        ...(code ? [{ key: "code", label: "Friend code", value: code, textAlignment: "PKTextAlignmentRight" }] : []),
+        { key: "name", label: "Member", value: name },
+        { key: "cities", label: cities === 1 ? "City" : "Cities", value: Math.max(cities, spots ? 1 : 0), textAlignment: "PKTextAlignmentRight" },
       ],
       auxiliaryFields: [
-        ...(best[0] ? [{ key: "best", label: "Go-to spot", value: best[0].name }] : []),
-        { key: "since", label: "On Chili since", value: since, textAlignment: best[0] ? "PKTextAlignmentRight" : "PKTextAlignmentLeft" },
+        ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : []),
+        a.peak
+          ? { key: "peak", label: "Usually out", value: a.peak, textAlignment: goTo ? "PKTextAlignmentRight" : "PKTextAlignmentLeft" }
+          : { key: "since", label: "Since", value: since, textAlignment: goTo ? "PKTextAlignmentRight" : "PKTextAlignmentLeft" },
       ],
       backFields: [
+        { key: "about", label: a.title, value: a.line },
+        ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
         ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
         { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
-        { key: "update", label: "Keeping it fresh", value: "Your numbers update when you open Chili." },
+        { key: "since", label: "On Chili since", value: since },
+        { key: "update", label: "Keeping it fresh", value: "Your type, numbers and colours update when you open Chili." },
       ],
     },
     barcodes: [{ format: "PKBarcodeFormatQR", message: link, messageEncoding: "iso-8859-1", altText: code || undefined }],
@@ -161,6 +223,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
       const p = path.join(assets, f);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
+    files.push(...stripFiles(a));
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));

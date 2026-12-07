@@ -636,15 +636,91 @@ struct BestOfCard: View {
     }
 }
 
-/// The extras, as two equal tiles at the bottom instead of a stack of banners at the top.
-struct HomeTools: View {
+/// Home: things waiting on you, under one title. The section isn't there at all when nothing is.
+struct OnYourPlate: View {
+    @ObservedObject private var watch = CalendarWatch.shared
+    @ObservedObject private var queue = RateQueue.shared
+    @ObservedObject private var social = Social.shared
+    var onRate: () -> Void
+    var body: some View {
+        // The same tests each card makes for itself, so the title never sits over an empty section.
+        if !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
+            TidyStack {
+                SectionHeader(title: "On your plate")
+                // Landed somewhere new, or you and a friend both want the same spot.
+                SocialHomeCards()
+                // Bookings your calendar remembers and you haven't logged.
+                CalendarHomeRow()
+                // Spots you brought in, still to rate.
+                RateImportsRow(onRate: onRate)
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// Home: deciding where to go, as a section of its own. A Showdown with friends, and Surprise me
+/// once you've logged enough for us to know your taste.
+struct DecideSection: View {
     @EnvironmentObject var sd: Showdown
     @EnvironmentObject var store: Store
-    var onSurprise: () -> Void = {}
+    var onSurprise: () -> Void
     var body: some View {
-        VStack(spacing: 10) {
-            // Surprise me earns its place on Home once we know your taste (10 spots).
-            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.green) { sd.open() }
+        VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: "Can't decide?")
+            ShowdownCard { sd.open() }
+            if store.spotCount >= 10 { SurpriseBanner(action: onSurprise) }
+        }
+    }
+}
+
+/// The Showdown, as a proper card: what it is in one line, and one button.
+struct ShowdownCard: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Showdown").font(Typo.display(24)).foregroundStyle(.white)
+                    Text("Send your friends a link. Everyone swipes. One spot wins.")
+                        .font(Typo.secondary).foregroundStyle(.white.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Start one")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.green)
+                        .padding(.horizontal, 16).frame(height: 36)
+                        .background(.white, in: Capsule())
+                        .padding(.top, 8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "flag.checkered").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 64, height: 64).background(.white.opacity(0.14), in: Circle())
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.green, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Start a Showdown")
+    }
+}
+
+/// Home's suggestions, last: bring your history in, get walk-past nudges. Titled, and only there
+/// when there's a suggestion to make.
+struct MakeItYours: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var queue = RateQueue.shared
+    @ObservedObject private var walk = WalkPast.shared
+    @AppStorage("walkPastPrimerDismissed") private var walkDismissed = false
+    var onImport: () -> Void
+    var body: some View {
+        let importing = ImportSuggestion.shows(store: store, queue: queue)
+        let walking = !walk.enabled && !walkDismissed && store.wantToGo.count >= 3 && !AppConfig.demo
+        if importing || walking {
+            TidyStack {
+                SectionHeader(title: "Make it yours")
+                ImportSuggestion(onImport: onImport)
+                WalkPastPrimer()
+            }
         }
     }
 }

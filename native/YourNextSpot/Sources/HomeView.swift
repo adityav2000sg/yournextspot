@@ -60,7 +60,11 @@ struct HomeView: View {
                         SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
                         listsShelf
                     } else {
-                    // 1. Your city at a glance.
+                    // Home, top to bottom: your map, a pick for right now, what's waiting on you, your spots,
+                    // deciding together, then the extras. Every section has a title, and one with nothing
+                    // in it isn't there at all.
+
+                    // Your map and your numbers.
                     NavigationLink(value: Route.map) { HomeHero() }
                         .buttonStyle(.pressable)
                         .padding(.horizontal, 16)
@@ -69,7 +73,7 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, 16)
 
-                    // 2. One pick for right now, only around a meal or drinks. Otherwise it waits behind "Hungry?" below.
+                    // One pick for right now, around a meal or drinks; otherwise it waits behind "Hungry?".
                     if mealTime {
                         TonightCard().padding(.horizontal, 16).staggerIn(1)
                     } else {
@@ -77,28 +81,14 @@ struct HomeView: View {
                             .padding(.horizontal, 16).staggerIn(1)
                     }
 
-                    // A new account's checklist: sign in, calendar, lists, phone.
-                    SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
+                    // New accounts only: its own section, gone for good once done or closed (it stays in Profile).
+                    SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, titled: true)
+                        .padding(.horizontal, 16).gapAbove(Theme.homeSection)
 
-                    // Bring your history in, or finish rating what you brought.
-                    ImportHomeCard(onImport: { showImport = true }, onRate: { showRate = true }).padding(.horizontal, 16)
+                    // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
+                    OnYourPlate(onRate: { showRate = true }).padding(.horizontal, 16).gapAbove(Theme.homeSection)
 
-                    // Landed somewhere new, or you and a friend both want the same spot.
-                    SocialHomeCards().padding(.horizontal, 16)
-                    WalkPastPrimer().padding(.horizontal, 16)
-
-                    // Bookings your calendar remembers and you haven't logged.
-                    CalendarHomeRow().padding(.horizontal, 16)
-
-                    // Surprise me, up top once you've logged enough for us to know your taste.
-                    if store.spotCount >= 10 {
-                        SurpriseBanner { showSurprise = true }.padding(.horizontal, 16)
-                    }
-
-                    // What the city's food press is writing about (hides itself when we have nothing for this city).
-                    TalkedAboutShelf().scrollReveal().gapAbove(Theme.homeSection)
-
-                    // 3. Where you've been lately, as pictures.
+                    // Where you've been lately, as pictures.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
                             Group {
@@ -115,7 +105,7 @@ struct HomeView: View {
                         .gapAbove(Theme.homeSection)
                     }
 
-                    // 4. Your best here.
+                    // Your best here.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
                             SectionHeader(title: "Your best")
@@ -125,6 +115,10 @@ struct HomeView: View {
                         .scrollReveal()
                         .gapAbove(Theme.homeSection)
                     }
+
+                    // Deciding where to go: a Showdown with friends, and Surprise me once we know your taste.
+                    DecideSection(onSurprise: { showSurprise = true })
+                        .padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
 
                     if !store.wantToGo.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
@@ -140,12 +134,15 @@ struct HomeView: View {
                         }
                     }
                     .gapAbove(Theme.homeSection)
-
                     }
 
                     listsShelf
 
-                    HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
+                    // What the city's food press is writing about (hides itself when we have nothing for this city).
+                    TalkedAboutShelf().scrollReveal().gapAbove(Theme.homeSection)
+
+                    // Suggestions last: bring your history in, get walk-past nudges.
+                    MakeItYours(onImport: { showImport = true }).padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
                     }
                 }
                 .padding(.top, 8)

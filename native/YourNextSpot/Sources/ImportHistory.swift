@@ -850,11 +850,9 @@ struct QuickRateView: View {
     }
 }
 
-/// Home's way in: bring your history, or finish rating what you brought.
-struct ImportHomeCard: View {
+/// Home, "On your plate": spots you brought in that still need a rating.
+struct RateImportsRow: View {
     @ObservedObject private var queue = RateQueue.shared
-    @EnvironmentObject var store: Store
-    var onImport: () -> Void
     var onRate: () -> Void
     var body: some View {
         if !queue.places.isEmpty {
@@ -873,8 +871,23 @@ struct ImportHomeCard: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .buttonStyle(.pressable)
-        } else if store.visits.count + store.wantToGo.count >= 5 {
-            // Newer accounts get this as a step in "Get set up" instead.
+        }
+    }
+}
+
+/// Home, "Make it yours": bring your history in. Newer accounts get this as a step in "Get set up"
+/// instead, and it waits while there are imported spots still to rate.
+struct ImportSuggestion: View {
+    @ObservedObject private var queue = RateQueue.shared
+    @EnvironmentObject var store: Store
+    var onImport: () -> Void
+
+    @MainActor static func shows(store: Store, queue: RateQueue) -> Bool {
+        queue.places.isEmpty && store.visits.count + store.wantToGo.count >= 5
+    }
+
+    var body: some View {
+        if Self.shows(store: store, queue: queue) {
             Button(action: onImport) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.onPrimary)

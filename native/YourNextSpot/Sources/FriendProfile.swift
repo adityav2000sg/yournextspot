@@ -112,7 +112,10 @@ struct FriendProfileView: View {
     let friend: Friend
     @EnvironmentObject var store: Store
     @ObservedObject private var profiles = FriendProfiles.shared
+    @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
+    @State private var reporting = false
+    @State private var blocking = false
 
     var body: some View {
         let s = profiles.summary(friend, store: store)
@@ -137,6 +140,25 @@ struct FriendProfileView: View {
         .navigationTitle(friend.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if store.friends.contains(where: { $0.id == friend.id }) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Report", systemImage: "flag") { reporting = true }
+                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("Report or block \(friend.name)")
+                }
+            }
+        }
+        .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
+            ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
+            }
+        }
+        .confirmationDialog("Block \(friend.name)? You'll stop being friends and won't see each other's visits.", isPresented: $blocking, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { await store.block(friend); dismiss() } }
+        }
         .task { await profiles.load(friend) }
         .refreshable { await profiles.load(friend, force: true) }
     }

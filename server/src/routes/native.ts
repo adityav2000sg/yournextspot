@@ -617,6 +617,13 @@ nwr["amenity"~"^(bar|pub|biergarten)$"]${around}->.b; .b out count;`;
   return { restaurant: totals[0], coffee: totals[1], bar: totals[2] };
 }
 
+const indexTries = slidingWindow(20, 3_600_000);
+/** One decimal place (about 11 km), without a separate "-0.0" cell. */
+const gridCoord = (x: number) => {
+  const s = x.toFixed(1);
+  return s === "-0.0" ? "0.0" : s;
+};
+
 nativeRouter.get("/index", requireAuth, async (req, res) => {
   const q = z.object({
     name: z.string().trim().min(1).max(80),
@@ -625,10 +632,19 @@ nativeRouter.get("/index", requireAuth, async (req, res) => {
   }).safeParse(req.query);
   if (!q.success) return res.status(400).json({ error: "City name and location required." });
   const { name, lat, lng } = q.data;
-  const key = `${name.toLowerCase()}|${lat.toFixed(1)}|${lng.toFixed(1)}`;
-  const cached = await prisma.cityIndex.findUnique({ where: { key } });
+  // Keyed by the ~10 km grid cell only: the name is whatever the phone sent, so keying on it let anyone make
+  // fresh (uncached) Overpass queries just by changing it.
+  const key = `${gridCoord(lat)}|${gridCoord(lng)}`;
+  let cached = await prisma.cityIndex.findUnique({ where: { key } });
+  // Counts saved under the old name|lat|lng keys are just as good for the same cell.
+  cached ??= await prisma.cityIndex.findFirst({ where: { key: { endsWith: `|${lat.toFixed(1)}|${lng.toFixed(1)}` } }, orderBy: { updatedAt: "desc" } });
   const fresh = cached && Date.now() - cached.updatedAt.getTime() < 30 * 24 * 3600 * 1000;
   if (fresh) return res.json({ index: cached });
+  // Each miss is a heavy OpenStreetMap query: a person gets a few an hour (the app keeps the answer).
+  if (!indexTries.take(me(req).userId)) {
+    if (cached) return res.json({ index: cached, stale: true });
+    return res.status(429).json(TOO_MANY);
+  }
   try {
     let job = inflight.get(key) as Promise<{ restaurant: number; coffee: number; bar: number }> | undefined;
     if (!job) {

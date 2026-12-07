@@ -59,6 +59,8 @@ struct ProfileView: View {
                     }
                 }
 
+                SetupSection()
+
                 Section("Privacy") {
                     if session.user != nil {
                         Toggle("Let friends see my visits", isOn: Binding(

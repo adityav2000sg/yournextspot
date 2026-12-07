@@ -14,6 +14,7 @@ struct SetupCard: View {
     @AppStorage("setup.skipped") private var skippedRaw = ""
     @State private var verifying = false
 
+    // Skipped steps stay in Profile > Get set up.
     enum Step: String, CaseIterable { case signIn, calendar, lists, phone }
 
     private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
@@ -119,6 +120,73 @@ struct PhoneFindCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
+        }
+    }
+}
+
+/// Profile: the same setup steps, always here, so dismissing them from Home never loses them.
+struct SetupSection: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @ObservedObject private var watch = CalendarWatch.shared
+    @AppStorage("setup.skipped") private var skippedRaw = ""
+    @State private var importing = false
+    @State private var verifying = false
+    @State private var finds = false
+    @State private var calendarStatus = EKEventStore.authorizationStatus(for: .event)
+
+    var body: some View {
+        Section {
+            row("calendar.badge.clock", "Calendar bookings", calendarNote) {
+                switch calendarStatus {
+                case .notDetermined:
+                    Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+                case .fullAccess: finds = true
+                default: if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
+            row("square.and.arrow.down.on.square", "Bring your lists", "Notes, Google Maps lists, screenshots, or a CSV from Google Sheets") { importing = true }
+            if PhoneCheck.available {
+                row("phone.fill", "Let friends find you by phone", phoneNote) {
+                    if session.signedIn && session.user?.phoneVerified != true { verifying = true }
+                }
+                .disabled(!session.signedIn || session.user?.phoneVerified == true)
+            }
+            if !skippedRaw.isEmpty {
+                Button("Show these on Home again") { withAnimation { skippedRaw = "" } }
+                    .foregroundStyle(Theme.primaryText)
+            }
+        } header: { Text("Get set up") }
+        .sheet(isPresented: $importing) { ImportHistoryView() }
+        .sheet(isPresented: $verifying) { PhoneVerifyView() }
+        .sheet(isPresented: $finds) { CalendarFindsView() }
+        .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+    }
+
+    private var calendarNote: String {
+        switch calendarStatus {
+        case .fullAccess: watch.unlogged.isEmpty ? "Connected" : "Connected · \(watch.unlogged.count) to log"
+        case .notDetermined: "Spot your bookings and get reminded to log them"
+        default: "Turned off. Tap to allow it in Settings"
+        }
+    }
+    private var phoneNote: String {
+        if !session.signedIn { return "Sign in first" }
+        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { "On · number ending \($0)" } ?? "On" }
+        return "Confirm your number with a one-time code"
+    }
+
+    private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                    .frame(width: 32, height: 32).background(Theme.primary, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).foregroundStyle(Theme.ink)
+                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
         }
     }
 }

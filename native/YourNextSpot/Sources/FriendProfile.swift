@@ -85,6 +85,9 @@ final class FriendProfiles: ObservableObject {
 
     func summary(_ f: Friend, store: Store) -> FriendSummary { loaded[f.id] ?? FriendSummary(local: f, store: store) }
 
+    /// Sign-out: these were the last person's friends.
+    func reset() { loaded = [:]; fetchedAt = [:] }
+
     func load(_ f: Friend, force: Bool = false) async {
         guard API.token != nil, !AppConfig.demo else { return }
         if !force, let t = fetchedAt[f.id], Date.now.timeIntervalSince(t) < 300 { return }

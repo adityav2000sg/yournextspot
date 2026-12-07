@@ -230,9 +230,11 @@ struct LogVisitView: View {
     private func prefill() {
         guard !loaded else { return }
         loaded = true
-        if editing == nil, let date {
-            visitDate = date
-            moment = place.experience.moment(at: date)
+        // Came from checking a calendar booking's place page: it's that booking being logged, on its date.
+        let booked = date ?? CalendarWatch.shared.checkingDate(for: place)
+        if editing == nil, let booked {
+            visitDate = min(booked, .now)
+            moment = place.experience.moment(at: booked)
         }
         if let v = editing {
             visitDate = v.visitDate

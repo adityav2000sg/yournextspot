@@ -32,6 +32,15 @@ final class CalendarWatch: ObservableObject {
     @Published private(set) var hidden: [Booking] = []
     /// Ones you've logged. If the visit is deleted later, the booking goes back to "to log".
     @Published private(set) var logged: [Booking] = []
+    /// The booking whose place page you opened to check it ("Check" on its photo). Logging that place from there
+    /// takes the booking's date, not today's, so the booking clears.
+    @Published var checking: Booking? { didSet { checkedAt = checking == nil ? nil : .now } }
+    private var checkedAt: Date?
+    /// The booking being checked for this place, if it was picked in the last quarter of an hour.
+    func checkingDate(for place: Place) -> Date? {
+        guard let b = checking, b.place.id == place.id, let t = checkedAt, Date.now.timeIntervalSince(t) < 15 * 60 else { return nil }
+        return b.date
+    }
     /// Calendar never asked yet: Home explains what we'd do with it before iOS asks.
     @Published private(set) var canAsk = false
     @Published private(set) var scanning = false
@@ -93,10 +102,13 @@ final class CalendarWatch: ObservableObject {
 
     private struct Candidate {
         let event: EKEvent
+        /// The event, or for a repeating one this occurrence of it (every occurrence shares one event id).
+        let id: String
         let queries: [(text: String, name: String, region: MKCoordinateRegion?)]
     }
 
-    private func candidates() -> [Candidate] {
+    /// Reads the calendar off the main thread: years of events can take a moment, and the app shouldn't stutter.
+    nonisolated private static func fetch(_ store: EKEventStore, monthsBack: Int) -> [EKEvent] {
         let cal = Calendar.current
         let end = cal.date(byAdding: .month, value: 1, to: .now)!
         var from = cal.date(byAdding: .month, value: -monthsBack, to: .now)!
@@ -104,16 +116,35 @@ final class CalendarWatch: ObservableObject {
         // EventKit only searches up to 4 years per query: go a year at a time.
         while from < end {
             let to = min(cal.date(byAdding: .year, value: 1, to: from)!, end)
-            all += events.events(matching: events.predicateForEvents(withStart: from, end: to, calendars: nil))
+            all += store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil))
             from = to
         }
-        var ids = Set<String>()
         return all
-            .filter { ids.insert($0.eventIdentifier).inserted && Self.worthChecking($0) }
-            .sorted { $0.startDate > $1.startDate }
-            .compactMap { e in
+    }
+
+    private func candidates() async -> [Candidate] {
+        let ek = events, months = monthsBack
+        let all = await Task.detached(priority: .utility) { CalendarWatch.fetch(ek, monthsBack: months) }.value
+        // A repeating event (a standing Friday lunch) is one event with many occurrences. Keep its latest past one
+        // and its next upcoming one, each under its own id, so a new week's lunch shows up without flooding the list.
+        var latestPast: [String: EKEvent] = [:], nextUp: [String: EKEvent] = [:], single: [String: EKEvent] = [:]
+        for e in all where Self.worthChecking(e) {
+            guard let eid = e.eventIdentifier else { continue }
+            if !e.hasRecurrenceRules {
+                if single[eid] == nil { single[eid] = e }
+            } else if e.endDate < .now {
+                if latestPast[eid].map({ $0.startDate < e.startDate }) ?? true { latestPast[eid] = e }
+            } else if nextUp[eid].map({ $0.startDate > e.startDate }) ?? true {
+                nextUp[eid] = e
+            }
+        }
+        let kept: [(String, EKEvent)] = single.map { ($0.key, $0.value) }
+            + (Array(latestPast.values) + Array(nextUp.values)).map { e in ("\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))", e) }
+        return kept
+            .sorted { $0.1.startDate > $1.1.startDate }
+            .compactMap { id, e in
                 let q = Self.queries(for: e)
-                return q.isEmpty ? nil : Candidate(event: e, queries: q)
+                return q.isEmpty ? nil : Candidate(event: e, id: id, queries: q)
             }
     }
 
@@ -184,25 +215,28 @@ final class CalendarWatch: ObservableObject {
         defer { if runID == me { scanning = false } }
 
         var seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
-        let all = candidates()
+        let all = await candidates()
+        guard runID == me, !Task.isCancelled else { return }
         reconcile(store: store)
+        sweep(store: store)
         // Events already checked are matched again from the remembered searches (no new Apple Maps calls), so a
         // booking that slipped out of every list (an older build dropped it on Cancel) comes back.
         var recovered: [Booking] = []
-        for c in all where seen.contains(c.event.eventIdentifier) {
+        for c in all where seen.contains(c.id) {
             for q in c.queries {
                 guard let hit = cache[Self.cacheKey(q.text, q.region)] else { continue }
-                if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { handle(c.event, p, store: store, newPast: &recovered, quiet: true); break }
+                if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { handle(c, p, store: store, newPast: &recovered, quiet: true); break }
             }
         }
         if !recovered.isEmpty { unlogged = (recovered + unlogged).sorted { $0.date > $1.date }; save() }
         total = all.count
-        var todo = all.filter { !seen.contains($0.event.eventIdentifier) }
+        var todo = all.filter { !seen.contains($0.id) }
         checked = total - todo.count
         updateSearchesLeft(todo)
 
         var newPast: [Booking] = []
         var lastSearch = Date.distantPast
+        var strikes = 0
         while !todo.isEmpty, !Task.isCancelled {
             let c = todo.removeFirst()
             var found: Place?
@@ -225,25 +259,31 @@ final class CalendarWatch: ObservableObject {
                 if found != nil || retry { break }
             }
             if retry {
-                // Throttled or offline: don't count this event as checked. Wait a minute, then carry on.
-                todo.insert(c, at: 0)
+                // Throttled or offline: don't count this event as checked. Wait a minute, then carry on; after five
+                // misses in a row, stop for now (the next app open picks up where this left off).
+                strikes += 1
                 persist(seen: seen)
+                flush(&newPast)
+                if strikes >= 5 { break }
+                todo.insert(c, at: 0)
                 try? await Task.sleep(for: .seconds(60))
                 continue
             }
-            seen.insert(c.event.eventIdentifier)
+            strikes = 0
+            seen.insert(c.id)
             checked += 1
             updateSearchesLeft(todo)
-            if let place = found { handle(c.event, place, store: store, newPast: &newPast) }
+            if let place = found { handle(c, place, store: store, newPast: &newPast) }
             if checked % 20 == 0 { persist(seen: seen); flush(&newPast) }
         }
         persist(seen: seen)
         flush(&newPast, notifyNow: true)
     }
 
-    private func handle(_ e: EKEvent, _ place: Place, store: Store, newPast: inout [Booking], quiet: Bool = false) {
+    private func handle(_ c: Candidate, _ place: Place, store: Store, newPast: inout [Booking], quiet: Bool = false) {
+        let e = c.event
         if e.endDate < .now {
-            let b = Booking(id: e.eventIdentifier, place: place, date: e.startDate, title: e.title)
+            let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title)
             let known = unlogged.contains { $0.id == b.id } || hidden.contains { $0.id == b.id } || logged.contains { $0.id == b.id }
                 || newPast.contains { $0.id == b.id }
             guard !known else { return }
@@ -325,6 +365,15 @@ final class CalendarWatch: ObservableObject {
         store.visits.contains { $0.place.id == b.place.id && abs($0.visitDate.timeIntervalSince(b.date)) < 36 * 3600 }
     }
 
+    /// Any booking that now has its visit moves to Logged, wherever the visit was logged from.
+    func sweep(store: Store) {
+        let done = unlogged.filter { Self.isLogged($0, in: store) }
+        guard !done.isEmpty else { return }
+        unlogged.removeAll { b in done.contains { $0.id == b.id } }
+        logged = done + logged.filter { b in !done.contains { $0.id == b.id } }
+        save()
+    }
+
     /// The log screen closed. Only a saved visit moves the booking to Logged; Cancel leaves it to log.
     func finished(_ b: Booking, store: Store) {
         guard Self.isLogged(b, in: store) else { return }
@@ -366,7 +415,11 @@ final class CalendarWatch: ObservableObject {
         c.body = b.count == 1 ? "On \(first.date.formatted(.dateTime.weekday(.wide).day().month())). How was it? Add it to your map."
                               : "\(names)\(b.count > 2 ? " and more" : "") are waiting to go on your map."
         c.threadIdentifier = "calendar"
-        if b.count == 1, let json = try? JSONEncoder().encode(first.place) { c.userInfo = ["place": json.base64EncodedString()] }
+        // One booking: tapping opens its log screen on the booking's date. Several: the calendar list.
+        c.userInfo = ["kind": "calendar"]
+        if b.count == 1, let json = try? JSONEncoder().encode(first.place) {
+            c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": first.date.timeIntervalSince1970, "booking": first.id]
+        }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "calendar-\(first.id)", content: c, trigger: nil))
     }
 

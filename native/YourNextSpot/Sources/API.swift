@@ -4,6 +4,7 @@ import Network
 import AuthenticationServices
 import CryptoKit
 import UIKit
+import UserNotifications
 
 // MARK: - Configuration
 
@@ -75,11 +76,38 @@ enum APIError: LocalizedError {
     }
 }
 
+/// The server's error body: {"error": "…"}.
+private struct ServerFailure: Decodable { let error: String? }
+
 struct API {
     static var token: String? { Keychain.get("token") }
 
     static func call<T: Decodable>(_ method: String, _ path: String, body: (any Encodable)? = nil,
                                    query: [String: String] = [:], as: T.Type = T.self) async throws -> T {
+        let (data, status) = try await raw(method, path, body: body, query: query)
+        guard (200..<300).contains(status) else {
+            let msg = (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error
+            throw APIError.server(msg ?? (status >= 500 ? "Chili's servers are having a moment. Try again shortly." : "That didn't work. Try again."))
+        }
+        if T.self == Empty.self { return Empty() as! T }
+        do { return try JSONDecoder.api.decode(T.self, from: data) } catch { throw APIError.decoding }
+    }
+
+    /// For the sync queue: the status code, so it can tell "try again later" (5xx, 429) from "the server won't take
+    /// this" (4xx). Throws only when our server didn't answer at all, or for a 401.
+    static func send(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> Int {
+        let (data, status) = try await raw(method, path, body: body, query: [:])
+        // A success that isn't JSON from us isn't a save (a 204 has no body at all).
+        if (200..<300).contains(status), !data.isEmpty, (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) == nil {
+            throw APIError.offline
+        }
+        return status
+    }
+
+    /// The request, sent. Anything that isn't our server answering counts as offline: no connection, a timeout,
+    /// a failed secure connection, or a hotel or airport wifi sign-in page that grabbed the request. So nothing
+    /// that page says is ever taken as the server saving a change.
+    private static func raw(_ method: String, _ path: String, body: (any Encodable)?, query: [String: String]) async throws -> (Data, Int) {
         var comps = URLComponents(url: AppConfig.apiBase.appendingPathComponent("api/native" + path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
         var req = URLRequest(url: comps.url!, timeoutInterval: 20)
@@ -91,18 +119,10 @@ struct API {
             req.httpBody = try JSONEncoder.api.encode(AnyEncodable(body))
         }
         let data: Data, resp: URLResponse
-        do { (data, resp) = try await URLSession.shared.data(for: req) }
-        catch let e as URLError where [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost].contains(e.code) {
-            throw APIError.offline
-        }
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 { throw APIError.unauthorized }
-        guard (200..<300).contains(status) else {
-            let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
-            throw APIError.server(msg ?? "Something went wrong (\(status)). Try again.")
-        }
-        if T.self == Empty.self { return Empty() as! T }
-        do { return try JSONDecoder.api.decode(T.self, from: data) } catch { throw APIError.decoding }
+        do { (data, resp) = try await URLSession.shared.data(for: req) } catch { throw APIError.offline }
+        guard let http = resp as? HTTPURLResponse, http.url?.host == AppConfig.apiBase.host else { throw APIError.offline }
+        if http.statusCode == 401 { throw APIError.unauthorized }
+        return (data, http.statusCode)
     }
 
     struct Empty: Decodable {}
@@ -179,11 +199,16 @@ final class Session: NSObject, ObservableObject {
         super.init()
         if let data = UserDefaults.standard.data(forKey: "me"), let u = try? JSONDecoder().decode(MeUser.self, from: data), API.token != nil {
             user = u
+            Store.shared.claim(u.id)
         }
+        // A reinstall keeps the Keychain's sign-in but forgets who it was: refresh() on launch asks the server.
     }
 
     private func adopt(_ r: AuthResponse) async {
+        // Someone else's data on this phone? Put their unsynced changes aside for them and start this account clean.
+        if let previous = Store.shared.owner, previous != r.user.id { LocalData.wipeAccount(parkFor: previous) }
         Keychain.set(r.token, for: "token")
+        Store.shared.adopt(owner: r.user.id)
         save(r.user)
         await Store.shared.pullEverything()
     }
@@ -198,6 +223,8 @@ final class Session: NSObject, ObservableObject {
         do {
             struct R: Decodable { let user: MeUser }
             let r: R = try await API.call("GET", "/me")
+            if let o = Store.shared.owner, o != r.user.id { LocalData.wipeAccount(parkFor: o) }
+            Store.shared.claim(r.user.id)
             save(r.user)
         } catch APIError.unauthorized { signOut() } catch {}
     }
@@ -284,20 +311,41 @@ final class Session: NSObject, ObservableObject {
         } catch { self.error = error.localizedDescription }
     }
 
-    func signOut() {
+    /// Changes that hadn't synced yet are put aside for this account (not deleted) and come back when it signs in again.
+    func signOut(keepUnsynced: Bool = true) {
+        let id = user?.id ?? Store.shared.owner
         Keychain.set(nil, for: "token")
         save(nil)
-        Store.shared.wipeLocal()
+        LocalData.wipeAccount(parkFor: keepUnsynced ? id : nil)
     }
 
     func deleteAccount() async -> Bool {
         do {
             let _: API.Empty = try await API.call("DELETE", "/me")
+            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id) }
             Photos.deleteAll()
             PhotoSync.shared.reset()
-            signOut()
+            signOut(keepUnsynced: false)
             return true
         } catch { self.error = error.localizedDescription; return false }
+    }
+}
+
+/// Everything this phone keeps for the person signed in, cleared together so the next account starts clean.
+@MainActor
+enum LocalData {
+    static func wipeAccount(parkFor id: String?) {
+        if let id { Store.shared.park(for: id) }
+        Store.shared.wipeLocal()
+        RateQueue.shared.wipe()
+        WalletCard.shared.reset()
+        ArchetypeStore.shared.reset()
+        FriendProfiles.shared.reset()
+        UserDefaults.standard.removeObject(forKey: "phone.last4")
+        // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
     }
 }
 

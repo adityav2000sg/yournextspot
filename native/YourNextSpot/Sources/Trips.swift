@@ -11,6 +11,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 
     /// A place to log, from tapping a "how was it?" nudge.
     @Published var logPlace: Place?
+    /// The day to log it on, when the nudge was about a calendar booking (not today).
+    @Published var logDate: Date?
     /// A place to show, from tapping the Live Activity.
     @Published var showPlace: Place?
 
@@ -85,7 +87,10 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         guard let b64 = info["place"] as? String, let data = Data(base64Encoded: b64),
-              let place = try? JSONDecoder().decode(Place.self, from: data) else { return }
+              let place = try? JSONDecoder().decode(Place.self, from: data) else {
+            if kind == "calendar" { await MainActor.run { AppRouter.shared.openCalendar = true } }
+            return
+        }
         if kind == "walk" {
             await MainActor.run {
                 switch action {
@@ -96,7 +101,9 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             }
             return
         }
-        await MainActor.run { self.logPlace = place }
+        // A calendar booking logs on the booking's date, so it clears from "From your calendar".
+        let date = kind == "calendar" ? (info["date"] as? Double).map { Date(timeIntervalSince1970: $0) } : nil
+        await MainActor.run { self.logDate = date; self.logPlace = place }
     }
 
     /// "Take me there" from a walk-past nudge: walking directions in Maps, and the trip on the Lock Screen.

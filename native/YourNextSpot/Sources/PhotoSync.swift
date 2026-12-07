@@ -66,16 +66,23 @@ final class PhotoSync {
 
     private func pushDeletes() async throws {
         while let id = state.deletes.first {
-            let _: API.Empty = try await API.call("DELETE", "/photos/\(id)")
+            let status = try await API.send("DELETE", "/photos/\(id)")
+            // Busy or down: try again next run. Anything else (done, already gone, refused) is finished with, so one
+            // stuck delete can't hold up every backup after it.
+            if status >= 500 || status == 429 || status == 408 { throw APIError.offline }
             state.deletes.removeFirst()
+            persist()
         }
     }
 
     private func pushUploads() async throws {
-        for visit in Store.shared.visits {
+        // A visit the server doesn't have yet can't take photos; they go up once it does.
+        for visit in Store.shared.visits where !Store.shared.onItsWay(visit.id) {
             for (position, name) in visit.photoFiles.enumerated() where state.cloudID[name] == nil {
                 guard let data = Photos.data(name) else { continue }
-                let id = try await upload(data, visit: visit.id, position: position)
+                let id: String
+                do { id = try await upload(data, visit: visit.id, position: position) }
+                catch APIError.server(let m) where !m.contains("switched on") { continue }   // this one refused: carry on with the rest
                 // The file may have been removed while it was uploading.
                 if Store.shared.visits.contains(where: { $0.photoFiles.contains(name) }) {
                     state.cloudID[name] = id

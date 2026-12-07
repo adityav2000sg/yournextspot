@@ -10,7 +10,7 @@ struct PassportView: View {
 
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
-        guard let first = store.visits.map(\.visitDate).min() else { return "Your first stamp is waiting" }
+        guard let first = store.visits.map(\.visitDate).min() else { return "Your first spot is waiting" }
         return "Collecting since " + first.formatted(.dateTime.month(.wide).year())
     }
 
@@ -40,6 +40,7 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }
                     } else {
+                        if filter == nil { ArchetypeCard().staggerIn(0) }
                         Group {
                             HeroBlock(accent: accent, filter: filter, d: d).staggerIn(0)
                             CriticBlock(d: d, accent: accent).staggerIn(1)

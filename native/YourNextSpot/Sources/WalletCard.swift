@@ -28,17 +28,28 @@ final class WalletCard: ObservableObject {
         pass = try? PKPass(data: data)
     }
 
-    /// On app open: if your numbers moved since the card was made, swap in a fresh one (same serial, no prompt).
+    private var lastType: String {
+        get { UserDefaults.standard.string(forKey: "walletCard.type") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "walletCard.type") }
+    }
+
+    /// On app open: if your numbers or your eating type moved since the card was made, swap in a fresh one (same serial, no prompt).
     func refreshIfNeeded(spots: Int) async {
-        guard canAdd, Session.shared.user != nil, spots != lastSpots else { return }
+        guard canAdd, Session.shared.user != nil else { return }
+        let type = await ArchetypeStore.shared.load()?.key ?? lastType
+        guard spots != lastSpots || type != lastType else { return }
         await load()
         guard let pass else { return }
         let lib = PKPassLibrary()
         if lib.containsPass(pass) { _ = lib.replacePass(with: pass) }
         lastSpots = spots
+        lastType = type
     }
 
-    func added() { lastSpots = Store.shared.spotCount }
+    func added() {
+        lastSpots = Store.shared.spotCount
+        if let k = ArchetypeStore.shared.current?.key { lastType = k }
+    }
 }
 
 /// Profile's section: a preview of the card, and Apple's own Add to Apple Wallet button.

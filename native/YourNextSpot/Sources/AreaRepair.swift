@@ -28,7 +28,8 @@ enum AreaRepair {
                 break     // offline or rate-limited: try again next launch
             }
             let area = found.isEmpty ? (p.areaName ?? "") : found
-            if area != p.area { store.setArea(area, forPlace: p.id) }
+            // Nothing better found: keep what it has rather than blank it.
+            if !area.isEmpty, area != p.area { store.setArea(area, forPlace: p.id) }
             tried.insert(p.id)
             UserDefaults.standard.set(Array(tried), forKey: triedKey)
             try? await Task.sleep(for: .seconds(1.2))   // Apple allows about one lookup a second

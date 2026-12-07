@@ -21,6 +21,8 @@ final class ArchetypeStore: ObservableObject {
     }
 
     @Published private(set) var current: Archetype?
+    /// Sign-out: the next account has its own type.
+    func reset() { current = nil }
 
     @discardableResult
     func load() async -> Archetype? {

@@ -111,14 +111,14 @@ struct SDStartScreen: View {
                     HStack(spacing: 10) {
                         ZStack {
                             HStack(spacing: 8) {
-                                ForEach(0..<4, id: \.self) { i in
+                                ForEach(0..<Showdown.codeLength, id: \.self) { i in
                                     let chars = Array(code)
                                     Text(i < chars.count ? String(chars[i]) : "")
                                         .font(Typo.display(30)).foregroundStyle(Theme.ink)
                                         .frame(maxWidth: .infinity).frame(height: 58)
                                         .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .strokeBorder(codeFocus && i == min(chars.count, 3) ? Theme.primary : .clear, lineWidth: 2))
+                                            .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Theme.primary : .clear, lineWidth: 2))
                                 }
                             }
                             TextField("", text: $code)
@@ -126,9 +126,9 @@ struct SDStartScreen: View {
                                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable)
                                 .foregroundStyle(.clear).tint(.clear)
                                 .onChange(of: code) { _, c in
-                                    let clean = String(c.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(4))
+                                    let clean = String(c.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(Showdown.codeLength))
                                     if clean != c { code = clean }
-                                    if clean.count == 4 { codeFocus = false; Task { await sd.join(clean) } }
+                                    if clean.count == Showdown.codeLength { codeFocus = false; Task { await sd.join(clean) } }
                                 }
                         }
                         .contentShape(Rectangle())

@@ -99,7 +99,10 @@ struct RootView: View {
                 .tint(Theme.primaryText)
         }
         .task { await showdown.listenForSharePlay() }
-        .sheet(item: $trips.logPlace) { p in LogVisitView(place: p).environmentObject(store).environmentObject(session) }
+        .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
+            LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
+        }
+        .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }

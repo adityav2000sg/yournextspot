@@ -17,6 +17,13 @@ final class WalletCard: ObservableObject {
 
     var canAdd: Bool { PKAddPassesViewController.canAddPasses() }
 
+    /// Sign-out: the card was the last person's.
+    func reset() {
+        pass = nil
+        UserDefaults.standard.removeObject(forKey: "walletCard.spots")
+        UserDefaults.standard.removeObject(forKey: "walletCard.type")
+    }
+
     /// Already in Wallet? (Needs the pass type in the app's entitlements to see it; otherwise we just offer it.)
     var inWallet: Bool { pass.map { PKPassLibrary().containsPass($0) } ?? false }
 
@@ -66,7 +73,7 @@ struct WalletCardSection: View {
                 Section {
                     VStack(spacing: 14) {
                         ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
-                                         cities: store.cities.filter { !$0.id.isEmpty }.count, code: session.user?.inviteCode ?? "")
+                                         cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "")
                         if added || card.inWallet {
                             Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.headline).foregroundStyle(Theme.ink)
                         } else {

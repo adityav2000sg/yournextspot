@@ -102,7 +102,12 @@ struct OnboardingView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: step)
         .sensoryFeedback(.selection, trigger: step)
-        .onChange(of: session.user) { _, u in if u != nil && step == .save { finish() } }
+        // Signed in: from the last step, or from "I already have an account" on the first (your map is coming
+        // back from the account, so there's nothing to set up again).
+        .onChange(of: session.user) { _, u in
+            guard u != nil, step == .save || step == .welcome else { return }
+            finish()
+        }
         .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(300)]) }
         .task { prepareForScreenshot() }
     }

@@ -336,6 +336,8 @@ final class RateQueue: ObservableObject {
         places += ps.filter { !have.contains($0.id) }
     }
     func remove(_ p: Place) { places.removeAll { $0.id == p.id } }
+    /// Sign-out: these were the last person's imports.
+    func wipe() { places = [] }
 }
 
 // MARK: - The import screen

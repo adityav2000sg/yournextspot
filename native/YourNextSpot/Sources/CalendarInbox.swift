@@ -105,8 +105,10 @@ struct CalendarInboxView: View {
             }
             .appDestinations()
             .task { await watch.scan(store: store) }
+            // Back from checking a place: whatever you open next isn't that booking any more.
+            .onAppear { watch.checking = nil }
             // Logged from the place page instead of Log it: move those bookings along too.
-            .onChange(of: store.visits.count) { _, _ in for b in watch.unlogged { watch.finished(b, store: store) } }
+            .onChange(of: store.visits.count) { _, _ in watch.sweep(store: store) }
             .sheet(item: $logging) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
             }
@@ -150,6 +152,8 @@ private struct BookingCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // Logging from that place page then uses this booking's date, not today's.
+            .simultaneousGesture(TapGesture().onEnded { CalendarWatch.shared.checking = booking })
             .accessibilityHint("Opens the place page")
             VStack(alignment: .leading, spacing: 4) {
                 Text(when).font(Typo.secondary).foregroundStyle(.secondary)

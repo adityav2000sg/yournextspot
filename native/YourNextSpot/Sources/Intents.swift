@@ -89,6 +89,8 @@ final class AppRouter: ObservableObject {
     @Published var tab: String?
     /// The 1 December notification: open Hot Takes itself.
     @Published var openRecap = false
+    /// "3 spots from your calendar": open the calendar list.
+    @Published var openCalendar = false
 }
 
 // MARK: Visual Intelligence: point the camera at a dish or a shopfront and see matching spots

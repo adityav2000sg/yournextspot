@@ -92,19 +92,33 @@ enum Milestone {
 // MARK: - Your month, rated (local, scheduled for the 1st at 10am)
 
 enum MonthRecap {
-    private static let id = "chili-recap"
+    private static let legacyID = "chili-recap"
 
     /// Rescheduled every time you leave the app, so it always carries this month's final numbers.
     static func schedule(visits: [Visit]) {
         guard !AppConfig.demo else { return }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        guard Notify.enabled(.recap) else { return }
         let cal = Calendar.current
-        guard let month = cal.dateInterval(of: .month, for: .now) else { return }
+        guard let month = cal.dateInterval(of: .month, for: .now),
+              let nextMonth = cal.date(byAdding: .month, value: 1, to: month.start) else { return }
+        // Each month's note has its own id. Opening the app on the 1st before 10am used to cancel last month's
+        // note (same id) and then find nothing new to say, so that month's recap never came.
+        let id = "chili-recap-\(cal.component(.year, from: month.start))-\(cal.component(.month, from: month.start))"
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        // Older builds' single-id note, if it's this month's: replaced below, so it doesn't arrive twice.
+        Task {
+            let old = await center.pendingNotificationRequests().filter {
+                $0.identifier == legacyID && ((($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()) ?? .distantPast) >= nextMonth
+            }
+            if !old.isEmpty { center.removePendingNotificationRequests(withIdentifiers: [legacyID]) }
+        }
+        guard Notify.enabled(.recap) else { return }
         let this = visits.filter { month.contains($0.visitDate) }
-        let november = cal.component(.month, from: month.start) == 11
-        guard !this.isEmpty || (november && visits.contains { cal.isDate($0.visitDate, equalTo: month.start, toGranularity: .year) }) else { return }
+        // On 1 December the month note makes way for the year's Hot Takes, once there's a year worth recapping.
+        let year = cal.component(.year, from: month.start)
+        let yearSpots = Set(visits.filter { cal.component(.year, from: $0.visitDate) == year }.map(\.place.id)).count
+        let hotTakes = cal.component(.month, from: month.start) == 11 && yearSpots >= 3
+        guard !this.isEmpty || hotTakes else { return }
         let before = visits.filter { $0.visitDate < month.start }
         let spots = Set(this.map(\.place.id)).count
         let newPlaces = Set(this.map(\.place.id)).subtracting(before.map(\.place.id)).count
@@ -123,18 +137,14 @@ enum MonthRecap {
         let c = UNMutableNotificationContent()
         c.title = "\(name), rated."
         c.body = parts.joined(separator: ", ") + ". See your month."
-        // On 1 December the month note makes way for the year's recap.
-        if cal.component(.month, from: month.start) == 11 {
-            let year = cal.component(.year, from: month.start)
-            let yearSpots = Set(visits.filter { cal.component(.year, from: $0.visitDate) == year }.map(\.place.id)).count
+        if hotTakes {
             c.title = "\(WrappedData.title(year)) are in."
             c.body = "\(yearSpots) \(yearSpots == 1 ? "spot" : "spots"), one year. Pull up a chair."
         }
         c.sound = .default
         c.threadIdentifier = "recap"
         c.userInfo = ["kind": "recap"]
-        guard let first = cal.date(byAdding: .month, value: 1, to: month.start),
-              let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: first) else { return }
+        guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth) else { return }
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
     }

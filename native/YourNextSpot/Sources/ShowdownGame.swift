@@ -113,6 +113,8 @@ struct SDVibe: Identifiable, Hashable {
 @MainActor
 final class Showdown: ObservableObject {
     static let shared = Showdown()
+    /// Room codes are six characters (the server's length), typed into six boxes.
+    static let codeLength = 6
 
     @Published var presented = false
     @Published private(set) var room: SDRoom?
@@ -189,7 +191,7 @@ final class Showdown: ObservableObject {
 
     func join(_ raw: String) async {
         let code = raw.uppercased().filter { $0.isLetter || $0.isNumber }
-        guard code.count >= 4 else { error = "Codes are four characters."; return }
+        guard code.count >= 4 else { error = "Codes are six characters."; return }
         if room?.code == code { return }
         busy = true; defer { busy = false }
         error = nil

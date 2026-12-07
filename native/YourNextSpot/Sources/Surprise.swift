@@ -67,7 +67,7 @@ enum Surprise {
             for v in mine where (latest[v.place.id]?.visitDate ?? .distantPast) < v.visitDate { latest[v.place.id] = v }
             var pool: [Visit] = []
             for v in latest.values.sorted(by: { $0.visitDate < $1.visitDate }).prefix(8) {
-                if let limit, let m = await minutes(from: here, to: v.place, by: limit.transport), m > limit.minutes { continue }
+                if let limit { guard let m = await minutes(from: here, to: v.place, by: limit.transport), m <= limit.minutes else { continue } }
                 pool.append(v)
                 if pool.count == 4 { break }
             }
@@ -137,18 +137,20 @@ enum Surprise {
             let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
             for r in smart {
                 guard let c = byID[r.key] else { continue }
-                if let limit, let m = await minutes(from: here, to: c.place, by: limit.transport), m > limit.minutes { continue }
+                if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
                 return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
                             signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri)
             }
         }
 
+        // No server ranking: fall back to our own scores, with the press picks after them.
+        scored += talked
         guard !scored.isEmpty else { return nil }
         // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
         if let limit {
             var kept: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
             for c in scored.prefix(10) {
-                if let m = await minutes(from: here, to: c.place, by: limit.transport), m > limit.minutes { continue }
+                guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue }
                 kept.append(c)
                 if kept.count == 6 { break }
             }

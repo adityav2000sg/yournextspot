@@ -41,6 +41,7 @@ enum Route: Hashable {
     case place(Place)
     case map
     case list(String)
+    case visits
 }
 
 struct RootView: View {
@@ -174,14 +175,15 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
-    @State private var located: String?
+    /// Home follows you once a launch; after that a city you pick from the chips stays picked.
+    private static var located = false
 
-    /// Name the city you're standing in, and switch Home to it if you've logged spots there.
+    /// Switch Home to the city you're standing in, if you've logged spots there.
     private func locate() async {
-        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        guard !AppConfig.demo, !Self.located, let c = await Here.shared.coordinate() else { return }
         let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
         guard let city = marks?.first?.locality else { return }
-        located = city
+        Self.located = true
         if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
             withAnimation(.snappy) { store.cityID = match.id }
         }
@@ -197,7 +199,7 @@ struct TopBar: View {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
                         Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
-                        Text(located ?? title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
                 } else {
@@ -232,6 +234,7 @@ extension View {
             case .place(let p): PlacePage(place: p)
             case .map: FullMapView()
             case .list(let id): ListDetailView(listID: id)
+            case .visits: AllVisitsView()
             }
         }
     }

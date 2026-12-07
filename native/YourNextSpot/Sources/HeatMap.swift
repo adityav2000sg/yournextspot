@@ -137,6 +137,7 @@ struct HeatToggle: View {
             .foregroundStyle(on ? .white : Theme.ink)
             .padding(.horizontal, 12).frame(height: 32)
             .background(on ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.86, green: 0.16, blue: 0.2), Color(red: 0.98, green: 0.52, blue: 0.18)], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(Theme.card), in: Capsule())
+            .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .sensoryFeedback(.impact(weight: .light), trigger: on)

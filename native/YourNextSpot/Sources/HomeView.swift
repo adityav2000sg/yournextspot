@@ -23,11 +23,25 @@ struct HomeView: View {
         refreshes += 1
         let started = Date.now
         await store.pullFriends()
-        await WeatherPicks.shared.refresh(city: store.city)
-        await TalkedAbout.shared.load(city: store.city, store: store)
+        await WeatherPicks.shared.refresh(city: store.city, force: true)
+        await TalkedAbout.shared.load(city: store.city, store: store, force: true)
         let left = 0.9 - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         withAnimation(.snappy) { refreshing = false }
+    }
+
+    @ViewBuilder private var listsShelf: some View {
+        if !store.lists.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.inside) {
+                SectionHeader(title: "Your lists", action: store.lists.count == 1 ? "1 list" : "\(store.lists.count) lists").padding(.horizontal, 16)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(store.lists) { l in NavigationLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+        }
     }
 
     var body: some View {
@@ -35,11 +49,12 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
-                        .padding(.horizontal, Theme.margin)
+                        .padding(.horizontal, 16)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, 16)
                         SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
+                        listsShelf
                     } else {
                     // 1. Your city at a glance.
                     NavigationLink(value: Route.map) { HomeHero() }
@@ -74,8 +89,15 @@ struct HomeView: View {
                     // 3. Where you've been lately, as pictures.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
-                            SectionHeader(title: "Lately", action: store.visits.count > 12 ? "\(store.visits.count) visits" : nil)
-                                .padding(.horizontal, 16)
+                            Group {
+                                if store.visits.count > 12 {
+                                    NavigationLink(value: Route.visits) { SectionHeader(title: "Lately", action: "All \(store.visits.count) visits") }
+                                        .buttonStyle(.plain)
+                                } else {
+                                    SectionHeader(title: "Lately")
+                                }
+                            }
+                            .padding(.horizontal, 16)
                             LatelyCarousel()
                         }
                     }
@@ -106,17 +128,7 @@ struct HomeView: View {
 
                     }
 
-                    if !store.lists.isEmpty {
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Your lists", action: "\(store.lists.count) lists").padding(.horizontal, 16)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
-                                ForEach(store.lists) { l in NavigationLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
-                            }
-                            .padding(.horizontal, 16)
-                        }
-                    }
-                    }
+                    listsShelf
 
                     HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal()
                     }
@@ -332,11 +344,16 @@ struct GlobeHero: View {
     @State private var landed = false
     @State private var pulse = false
 
-    /// Where you are now; if location is off, the city your phone's time zone points at.
-    private var here: CLLocationCoordinate2D {
-        if let l = CLLocationManager().location?.coordinate { return l }
-        return Self.zoneCentres[TimeZone.current.identifier] ?? CLLocationCoordinate2D(latitude: 1.2903, longitude: 103.8519)
+    /// Where you are now; if location is off, the city your phone's time zone points at, else your phone's country.
+    private func here() async -> CLLocationCoordinate2D {
+        if let l = Here.shared.last { return l }
+        if let z = Self.zoneCentres[TimeZone.current.identifier] { return z }
+        if let region = Locale.current.region?.identifier, let name = Locale.current.localizedString(forRegionCode: region),
+           let c = try? await CLGeocoder().geocodeAddressString(name).first?.location?.coordinate { return c }
+        return CLLocationCoordinate2D(latitude: 20, longitude: 0)
     }
+    @State private var target: CLLocationCoordinate2D?
+    @Environment(\.accessibilityReduceMotion) private var still
     private static let zoneCentres: [String: CLLocationCoordinate2D] = [
         "Asia/Singapore": .init(latitude: 1.2903, longitude: 103.8519), "Europe/London": .init(latitude: 51.5072, longitude: -0.1276),
         "America/New_York": .init(latitude: 40.7128, longitude: -74.0060), "America/Los_Angeles": .init(latitude: 34.0522, longitude: -118.2437),
@@ -347,8 +364,8 @@ struct GlobeHero: View {
 
     var body: some View {
         Map(position: $camera, interactionModes: []) {
-            if landed {
-                Annotation("", coordinate: here, anchor: .center) {
+            if landed, let target {
+                Annotation("", coordinate: target, anchor: .center) {
                     ZStack {
                         Circle().stroke(Theme.primary.opacity(0.6), lineWidth: 2).frame(width: 26, height: 26)
                             .scaleEffect(pulse ? 3 : 1).opacity(pulse ? 0 : 1)
@@ -364,7 +381,13 @@ struct GlobeHero: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .allowsHitTesting(false)
         .task {
-            let target = here
+            let target = await here()
+            self.target = target
+            if still {
+                camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: 28, pitch: 58))
+                landed = true
+                return
+            }
             // A slow turn of the globe towards you, then the dive.
             try? await Task.sleep(for: .milliseconds(300))
             withAnimation(.easeInOut(duration: 2.2)) {
@@ -377,9 +400,9 @@ struct GlobeHero: View {
             try? await Task.sleep(for: .seconds(3.2))
             withAnimation(.spring(duration: 0.5, bounce: 0.4)) { landed = true }
             withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
-            // Then a gentle orbit, so it never sits still.
+            // Then one gentle turn around you, and it settles.
             var heading = 28.0
-            while !Task.isCancelled {
+            for _ in 0..<9 where !Task.isCancelled {
                 heading += 40
                 withAnimation(.linear(duration: 20)) {
                     camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: heading, pitch: 58))
@@ -387,6 +410,33 @@ struct GlobeHero: View {
                 try? await Task.sleep(for: .seconds(20))
             }
         }
+    }
+}
+
+/// Every visit, newest first, by month: where Lately's "All visits" goes.
+struct AllVisitsView: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let months = Dictionary(grouping: store.visits) { Calendar.current.dateInterval(of: .month, for: $0.visitDate)?.start ?? $0.visitDate }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10, pinnedViews: .sectionHeaders) {
+                ForEach(months.keys.sorted(by: >), id: \.self) { m in
+                    Section {
+                        ForEach(months[m]!.sorted { $0.visitDate > $1.visitDate }) { v in
+                            NavigationLink(value: Route.place(v.place)) { VisitCard(visit: v) }.buttonStyle(.pressable)
+                        }
+                    } header: {
+                        Text(m.formatted(.dateTime.month(.wide).year())).font(Typo.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+                            .background(Theme.ground)
+                    }
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 32)
+        }
+        .background(Theme.ground)
+        .navigationTitle("\(store.visits.count) visits")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -442,22 +492,27 @@ struct FullMapView: View {
     @State private var camera = 0
     /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
     @State private var fresh: Set<String> = []
+    /// Worked out when the visits or the filter change, not on every frame the camera moves.
+    @State private var placesVisited: [Place] = []
+    @State private var weights: [(Place, Double)] = []
+    @State private var framed = false
+
+    private func recompute() {
+        var seen = Set<String>()
+        placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+        weights = Heat.weights(visits)
+    }
 
     /// Every spot you have, wherever it is: the map is the one place that never hides a city.
     private var visits: [Visit] { store.visits.filter { filter == nil || $0.place.experience == filter } }
     private var wants: [Place] { store.wantToGo.filter { filter == nil || $0.experience == filter } }
-    /// One pin per place, newest first.
-    private var placesVisited: [Place] {
-        var seen = Set<String>()
-        return visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
-    }
 
     var body: some View {
         MapReader { proxy in
             map.overlay {
                 if heat {
                     let _ = camera
-                    let pts: [(CGPoint, Double)] = Heat.weights(visits).compactMap { p, w in proxy.convert(p.coordinate, to: .local).map { ($0, w) } }
+                    let pts: [(CGPoint, Double)] = weights.compactMap { p, w in proxy.convert(p.coordinate, to: .local).map { ($0, w) } }
                     ZStack {
                         Color.black.opacity(0.28)
                         HeatLayer(points: pts)
@@ -468,7 +523,11 @@ struct FullMapView: View {
             }
         }
         .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
+        .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
+            // Frame once; coming back from a place page keeps where you were.
+            guard !framed else { return }
+            framed = true
             position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
             let seen = Heat.seenPins
             let all = Set(store.visits.map(\.place.id))
@@ -549,6 +608,7 @@ struct FullMapView: View {
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 12).frame(height: 32)
             .background(Theme.card, in: Capsule())
+            .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Fit every city")
@@ -564,7 +624,8 @@ struct FullMapView: View {
 
     private func card(_ p: Place) -> some View {
         let last = store.visits.filter { $0.place.id == p.id }.max { $0.visitDate < $1.visitDate }
-        return NavigationLink(value: Route.place(p)) {
+        return ZStack(alignment: .topTrailing) {
+          NavigationLink(value: Route.place(p)) {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 3) {
@@ -582,18 +643,19 @@ struct FullMapView: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
             }
-            .padding(12)
+            .padding(12).padding(.trailing, 24)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                Button { withAnimation { selected = nil } } label: {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
-                        .frame(width: 26, height: 26).background(Theme.fill, in: Circle())
-                }
-                .padding(8)
-            }
-            .padding(.horizontal, 16).padding(.bottom, 8)
+          }
+          .buttonStyle(.plain)
+          Button { withAnimation { selected = nil } } label: {
+              Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                  .frame(width: 26, height: 26).background(Theme.fill, in: Circle())
+                  .frame(width: 44, height: 44).contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("Close")
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 16).padding(.bottom, 8)
     }
 }
 

@@ -23,8 +23,9 @@ final class WeatherPicks: ObservableObject {
     @Published private(set) var now: WeatherNow?
     private var fetchedAt: Date?
 
-    func refresh(city: City) async {
-        if let fetchedAt, fetchedAt.timeIntervalSinceNow > -1800, now != nil { return }
+    /// `force` is a pull to refresh: it still skips a fetch from the last minute.
+    func refresh(city: City, force: Bool = false) async {
+        if let fetchedAt, fetchedAt.timeIntervalSinceNow > (force ? -60 : -1800), now != nil { return }
         if AppConfig.demo {
             now = WeatherNow(temp: 31, unit: "°", symbol: "cloud.bolt.rain.fill", condition: "Thunderstorms", raining: true, hot: true, cold: false)
             return
@@ -51,7 +52,7 @@ final class WeatherPicks: ObservableObject {
     func pick(store: Store) -> (Place, String)? {
         guard let w = now else { return nil }
         let wants = store.cityWants
-        let loved = Experience.allCases.flatMap { store.ranked($0).prefix(3) }
+        let loved = Experience.allCases.flatMap { store.ranked($0).filter { $0.cityKey == store.city.id }.prefix(3) }
         let hour = Calendar.current.component(.hour, from: .now)
         let suits = RightNow.order(hour)
         // Only kinds of place that suit the hour (no bar at breakfast), and nowhere shut for the rest of today.

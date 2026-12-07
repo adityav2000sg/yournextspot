@@ -717,6 +717,9 @@ final class Here: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var waiting: [CheckedContinuation<CLLocationCoordinate2D?, Never>] = []
 
+    /// The last fix the phone has, without asking for a new one or prompting for permission.
+    var last: CLLocationCoordinate2D? { AppConfig.demo ? nil : manager.location?.coordinate }
+
     func coordinate() async -> CLLocationCoordinate2D? {
         if AppConfig.demo { return nil }
         if let l = manager.location, l.timestamp.timeIntervalSinceNow > -600 { return l.coordinate }

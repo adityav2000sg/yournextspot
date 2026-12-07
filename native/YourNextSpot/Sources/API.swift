@@ -219,8 +219,10 @@ final class Session: NSObject, ObservableObject {
     func refresh() async {
         guard API.token != nil else { return }
         do {
-            struct R: Decodable { let user: MeUser }
+            // A week-old sign-in comes back renewed, so nobody who keeps using Chili gets signed out by the clock.
+            struct R: Decodable { let user: MeUser; let token: String? }
             let r: R = try await API.call("GET", "/me")
+            if let t = r.token, !t.isEmpty { Keychain.set(t, for: "token") }
             if let o = Store.shared.owner, o != r.user.id { LocalData.wipeAccount(parkFor: o) }
             Store.shared.claim(r.user.id)
             save(r.user)

@@ -34,7 +34,7 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide)) + " · " + DayPart.now.line, cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, Theme.margin)
 
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
@@ -122,8 +122,6 @@ struct HomeView: View {
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 40)
-                // The sky for this part of the day, behind the header; it reaches up under the status bar and scrolls away.
-                .background(alignment: .top) { DaySky().frame(height: 380).offset(y: -140) }
             }
             .onScrollGeometryChange(for: CGFloat.self) { g in -(g.contentOffset.y + g.contentInsets.top) } action: { _, over in
                 pull = min(1, max(0, over / 90))

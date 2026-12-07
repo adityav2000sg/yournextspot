@@ -45,17 +45,19 @@ struct CardSheen: ViewModifier {
     @ObservedObject private var tilt = Tilt.shared
     @Environment(\.accessibilityReduceMotion) private var still
 
+    /// One clear colour per spice level, matching the Wallet pass: deep red, chili red, orange, amber, white-hot cream.
     private var colors: [Color] {
-        let gold = Color(red: 1.0, green: 0.84, blue: 0.55)
-        let orange = Color(red: 0.98, green: 0.52, blue: 0.18)
-        let chili = Color(red: 0.95, green: 0.25, blue: 0.22)
-        let cream = Color(red: 1.0, green: 0.95, blue: 0.86)
-        switch heat {
-        case ..<0.12: return [.clear, gold.opacity(0.08), cream.opacity(0.14), gold.opacity(0.08), .clear]
-        case ..<0.34: return [.clear, gold.opacity(0.18), cream.opacity(0.30), gold.opacity(0.18), .clear]
-        case ..<0.67: return [.clear, orange.opacity(0.22), gold.opacity(0.38), orange.opacity(0.22), .clear]
-        default: return [.clear, chili.opacity(0.30), orange.opacity(0.40), cream.opacity(0.50), orange.opacity(0.40), chili.opacity(0.30), .clear]
-        }
+        let steps: [(Color, Double)] = [
+            (Color(red: 0.55, green: 0.06, blue: 0.10), 0.35),   // Mild: deep red
+            (Color(red: 0.90, green: 0.18, blue: 0.20), 0.40),   // Medium: chili red
+            (Color(red: 0.98, green: 0.50, blue: 0.16), 0.45),   // Hot: orange
+            (Color(red: 1.00, green: 0.74, blue: 0.28), 0.50),   // Extra Hot: amber
+            (Color(red: 1.00, green: 0.96, blue: 0.86), 0.60),   // Reaper: white-hot cream
+        ]
+        let i = max(0, min(4, Int((heat * 4).rounded())))
+        let (c, o) = steps[i]
+        let core = i == 4 ? c : c.mix(with: Color(red: 1, green: 0.93, blue: 0.82), by: 0.25)
+        return [.clear, c.opacity(o * 0.5), core.opacity(o), c.opacity(o * 0.5), .clear]
     }
 
     func body(content: Content) -> some View {

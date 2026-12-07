@@ -330,7 +330,7 @@ struct FriendCodeCard: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your code").font(Typo.caption).foregroundStyle(.secondary)
-                        Text(code).font(Typo.display(30)).foregroundStyle(Theme.ink).textSelection(.enabled)
+                        Text(code).font(Typo.headline.monospaced()).tracking(1).foregroundStyle(Theme.ink).textSelection(.enabled)
                     }
                     Spacer()
                     Button {

@@ -102,17 +102,27 @@ struct LogVisitView: View {
                         }
                     }
                     .staggerIn(2)
-                    field("The vibe") {
+                    // What kind of outing: every kind of spot asks, so a date night at a bar counts as one too.
+                    field("What was it?") {
                         FlowLayout(spacing: 8) {
-                            ForEach(place.experience.vibes, id: \.self) { v in
-                                Button { if vibes.contains(v) { vibes.remove(v) } else { vibes.insert(v) } } label: {
-                                    TagChip(text: v, color: tint, selected: vibes.contains(v))
-                                }
-                                .buttonStyle(.pressable)
-                            }
+                            ForEach(VibeWords.occasions(place.experience), id: \.self) { v in vibeChip(v) }
+                            ForEach(vibes.sorted().filter { VibeWords.oldOccasions.contains($0) }, id: \.self) { v in vibeChip(v) }
                         }
                     }
                     .staggerIn(3)
+                    // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
+                    field(VibeWords.low(rating) ? "What let it down?" : "The vibe") {
+                        FlowLayout(spacing: 8) {
+                            ForEach(VibeWords.vibes(place.experience, rating: rating), id: \.self) { v in vibeChip(v) }
+                            // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
+                            ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(place.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
+                        }
+                    }
+                    .onChange(of: rating) { _, r in
+                        // Praise on a bad score (or gripes on a good one) no longer fits, so it comes off.
+                        let fits = Set(VibeWords.vibes(place.experience, rating: r))
+                        withAnimation(.snappy) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) } }
+                    }
                     field("The bill") {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
                         HStack(spacing: 10) {
@@ -151,7 +161,7 @@ struct LogVisitView: View {
                             if q.key == "cost" {
                                 CostField(text: $answers[i], country: place.country, tint: tint)
                             } else {
-                                TextField(q.placeholder, text: $answers[i])
+                                TextField(q.key == "order" && VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
                                     .padding(14)
                                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -479,6 +489,13 @@ struct LogVisitView: View {
         }
     }
 
+    private func vibeChip(_ v: String) -> some View {
+        Button { if vibes.contains(v) { vibes.remove(v) } else { vibes.insert(v) } } label: {
+            TagChip(text: v, color: tint, selected: vibes.contains(v))
+        }
+        .buttonStyle(.pressable)
+    }
+
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(Typo.headline)
@@ -532,7 +549,8 @@ struct MomentView: View {
                 hero
                     .scaleEffect(stage >= 1 ? 1 : 0.6)
                     .opacity(stage >= 1 ? 1 : 0)
-                    .background { Celebration(on: stage >= 1).allowsHitTesting(false) }
+                    // Fireworks are for a visit worth celebrating, not a Meh.
+                    .background { if !VibeWords.low(visit.rating) { Celebration(on: stage >= 1).allowsHitTesting(false) } }
                     .padding(.top, 14)
 
                 VStack(spacing: 4) {
@@ -597,8 +615,8 @@ struct MomentView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Show it off").font(Typo.headline)
-                            Text("Make a poster for your story").font(.system(size: 13)).opacity(0.7)
+                            Text(VibeWords.low(visit.rating) ? "Warn your friends" : "Show it off").font(Typo.headline)
+                            Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.system(size: 13)).opacity(0.7)
                         }
                         Spacer()
                         Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .bold))
@@ -896,4 +914,37 @@ enum PhotoLoad {
             return UIImage(cgImage: cg)
         }.value
     }
+}
+
+/// The words offered on the log screen. Who it was with and what for is asked of every kind of spot; the rest follow
+/// the score, so praise only shows on a good visit and the let-downs only on a bad one.
+enum VibeWords {
+    static let occasionWords = ["Date night", "With friends", "With family", "Solo", "Work", "Celebration"]
+    /// Occasion words older builds saved, still counted as occasions.
+    static let oldOccasions: Set<String> = ["Work meal"]
+    static func occasions(_ e: Experience) -> [String] { occasionWords }
+    static let praise: Set<String> = ["Hidden gem", "Worth the wait", "Great service", "Great value", "Great coffee", "Good food", "Splurge"]
+    static func gripes(_ e: Experience) -> [String] {
+        switch e {
+        case .restaurant: ["Overpriced", "Overhyped", "Slow service", "Small portions", "Bland", "Too loud", "Not worth the wait"]
+        case .coffee: ["Weak coffee", "Overpriced", "Slow", "Too crowded", "Nowhere to sit"]
+        case .bar: ["Weak drinks", "Overpriced", "Too loud", "Too crowded", "Slow service"]
+        }
+    }
+    static func low(_ r: Rating) -> Bool { r == .meh || r == .never }
+
+    /// Everything not an occasion: what a change of score clears when it no longer fits.
+    static func vibes(_ e: Experience, rating: Rating) -> [String] {
+        let occ = Set(occasionWords).union(oldOccasions)
+        let neutral = e.vibes.filter { !occ.contains($0) && !praise.contains($0) }
+        let good = e.vibes.filter { praise.contains($0) }
+        switch rating {
+        case .meh, .never: return gripes(e) + neutral
+        case .solid:
+            let mild = good.filter { ["Great value", "Good food", "Great coffee", "Great service"].contains($0) }
+            return mild + neutral + ["Overpriced", e == .coffee ? "Slow" : "Slow service"]
+        default: return good + neutral
+        }
+    }
+    static func isOccasion(_ v: String) -> Bool { occasionWords.contains(v) || oldOccasions.contains(v) }
 }

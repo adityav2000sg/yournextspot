@@ -43,6 +43,7 @@ enum Route: Hashable {
     case list(String)
     case visits
     case friend(Friend)
+    case coverage
 }
 
 struct RootView: View {
@@ -191,19 +192,9 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
-    /// Home follows you once a launch; after that a city you pick from the chips stays picked.
-    private static var located = false
+    @Environment(\.scenePhase) private var phase
 
-    /// Switch Home to the city you're standing in, if you've logged spots there.
-    private func locate() async {
-        guard !AppConfig.demo, !Self.located, let c = await Here.shared.coordinate() else { return }
-        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
-        guard let city = marks?.first?.locality else { return }
-        Self.located = true
-        if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
-            withAnimation(.snappy) { store.cityID = match.id }
-        }
-    }
+    private func locate() async { await Whereabouts.shared.update(store: store) }
 
     var body: some View {
         HStack(alignment: .center) {
@@ -218,6 +209,7 @@ struct TopBar: View {
                         Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
+                    .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
                 } else {
                     Text(title).font(Typo.largeTitle)
                 }
@@ -251,6 +243,7 @@ extension View {
             case .map: FullMapView()
             case .list(let id): ListDetailView(listID: id)
             case .visits: AllVisitsView()
+            case .coverage: CoverageView()
             case .friend(let f): FriendProfileView(friend: f)
             }
         }

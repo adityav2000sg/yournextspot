@@ -85,7 +85,7 @@ struct ProfileView: View {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Your friend code").font(Typo.caption).foregroundStyle(.secondary)
-                                Text(code).font(Typo.display(24)).textSelection(.enabled)
+                                Text(code).font(Typo.headline.monospaced()).tracking(1).textSelection(.enabled)
                             }
                             Spacer()
                             Button { UIPasteboard.general.string = code; copied = true } label: {

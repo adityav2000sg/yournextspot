@@ -1,0 +1,271 @@
+import SwiftUI
+
+// MARK: - Money: what you spend, per currency, from your own visits' "What did it cost?"
+
+struct MoneyData {
+    struct Spend: Identifiable { let visit: Visit; let value: Double; var id: String { visit.id } }
+    struct Currency: Identifiable {
+        let symbol: String
+        let spends: [Spend]
+        var id: String { symbol }
+    }
+    let currencies: [Currency]
+    var costed: Int { currencies.reduce(0) { $0 + $1.spends.count } }
+
+    /// Never mixes currencies: S$40 and £30 don't add up to anything. A cost with no symbol counts in the
+    /// currency of the country the place is in.
+    @MainActor static func make(_ store: Store) -> MoneyData {
+        var groups: [String: [Spend]] = [:]
+        for v in store.visits {
+            guard let raw = v.answer("cost"), let m = Money.parse(raw), m.value > 0 else { continue }
+            var sym = m.symbol
+            if sym.isEmpty, !v.place.country.isEmpty {
+                sym = Locale(identifier: Locale.identifier(fromComponents: [NSLocale.Key.countryCode.rawValue: v.place.country])).currencySymbol ?? ""
+            }
+            groups[sym, default: []].append(Spend(visit: v, value: m.value))
+        }
+        let list = groups.map { Currency(symbol: $0.key, spends: $0.value) }
+            .sorted { $0.spends.count != $1.spends.count ? $0.spends.count > $1.spends.count : $0.symbol < $1.symbol }
+        return MoneyData(currencies: list)
+    }
+}
+
+/// Passport's way in: shown once three visits have a cost.
+struct MoneyEntryCard: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let d = MoneyData.make(store)
+        if d.costed >= 3, let main = d.currencies.first {
+            let year = Calendar.current.component(.year, from: .now)
+            let thisYear = main.spends.filter { Calendar.current.component(.year, from: $0.visit.visitDate) == year }.map(\.value).reduce(0, +)
+            NavigationLink { MoneyView() } label: {
+                Block(fill: Theme.card) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Kicker(text: "Money")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.4)
+                    }
+                    Text(Money.format(main.symbol, thisYear)).font(Typo.display(40))
+                    Text(thisYear > 0 ? "on food and drink in \(String(year)). Worth every bite. Mostly." : "Nothing costed this year yet.")
+                        .font(.system(size: 15)).opacity(0.7)
+                }
+            }
+            .buttonStyle(.pressable)
+        }
+    }
+}
+
+struct MoneyView: View {
+    @EnvironmentObject var store: Store
+    @State private var picked: String?
+
+    var body: some View {
+        let d = MoneyData.make(store)
+        let cur = d.currencies.first { $0.symbol == picked } ?? d.currencies.first
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if d.currencies.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(d.currencies) { c in
+                                Button { picked = c.symbol } label: {
+                                    TagChip(text: c.symbol.isEmpty ? "No currency" : c.symbol, selected: c.symbol == cur?.symbol)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                if let cur { page(cur) }
+            }
+            .padding(16)
+        }
+        .background(Theme.ground)
+        .navigationTitle("Money")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func page(_ c: MoneyData.Currency) -> some View {
+        let cal = Calendar.current
+        let year = cal.component(.year, from: .now)
+        let thisYear = c.spends.filter { cal.component(.year, from: $0.visit.visitDate) == year }
+        let total = thisYear.map(\.value).reduce(0, +)
+
+        Block(fill: Theme.primary, ink: .white) {
+            Kicker(text: "Spent in \(String(year))")
+            Text(Money.format(c.symbol, total)).font(Typo.display(48))
+            Text("\(thisYear.count) costed \(thisYear.count == 1 ? "visit" : "visits"), \(Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
+                .font(.system(size: 15)).opacity(0.85)
+        }
+
+        // Average a visit, by kind.
+        Block(fill: Theme.card) {
+            Kicker(text: "Average a visit")
+            HStack(spacing: 8) {
+                ForEach(Experience.allCases) { e in
+                    let s = c.spends.filter { $0.visit.place.experience == e }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.name).font(Typo.caption).opacity(0.6)
+                        Text(s.isEmpty ? "–" : Money.format(c.symbol, s.map(\.value).reduce(0, +) / Double(s.count)))
+                            .font(Typo.display(22)).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.color)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+
+        // Spend by month, this year.
+        let months = (1...12).map { m in thisYear.filter { cal.component(.month, from: $0.visit.visitDate) == m }.map(\.value).reduce(0, +) }
+        if total > 0 {
+            let top = months.max() ?? 1
+            let now = cal.component(.month, from: .now)
+            Block(fill: Theme.card) {
+                Kicker(text: "By month")
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(0..<12, id: \.self) { i in
+                        VStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(i + 1 == now ? Theme.primary : Theme.primary.opacity(i + 1 > now ? 0.1 : 0.45))
+                                .frame(height: max(3, 90 * months[i] / max(top, 1)))
+                            Text(cal.veryShortMonthSymbols[i]).font(.system(size: 11, weight: .medium)).opacity(0.5)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(cal.monthSymbols[i]): \(Money.format(c.symbol, months[i]))")
+                    }
+                }
+                .frame(height: 110, alignment: .bottom)
+                if let peak = months.indices.max(by: { months[$0] < months[$1] }), months[peak] > 0 {
+                    Text("\(cal.monthSymbols[peak]) did the damage: \(Money.format(c.symbol, months[peak])).").font(.system(size: 15)).opacity(0.7)
+                }
+            }
+        }
+
+        // Per place: averaged, so three cheap coffees don't outrank one big dinner.
+        let places = Dictionary(grouping: c.spends, by: { Outlet.key($0.visit.place) }).map { _, s in
+            (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count), best: s.map(\.visit.rating.rawValue).max() ?? 0)
+        }
+        let priciest = places.sorted { $0.avg > $1.avg }.prefix(3)
+        list("Priciest", Array(priciest), c.symbol, foot: nil)
+        let value = places.filter { $0.best == Rating.obsessed.rawValue }.sorted { $0.avg < $1.avg }.prefix(3)
+        if !value.isEmpty {
+            list("Best value", Array(value), c.symbol, foot: "Obsessed, and the least it cost you.")
+        }
+    }
+
+    private func list(_ title: String, _ rows: [(place: Place, avg: Double, best: Int)], _ sym: String, foot: String?) -> some View {
+        Block(fill: Theme.card) {
+            Kicker(text: title)
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { Divider().padding(.vertical, 8) }
+                    NavigationLink(value: Route.place(r.place)) {
+                        HStack {
+                            Text(r.place.name).font(Typo.headline).lineLimit(1)
+                            Spacer()
+                            Text(Money.format(sym, r.avg)).font(Typo.headline).monospacedDigit()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if let foot { Text(foot).font(Typo.caption).opacity(0.6) }
+        }
+    }
+}
+
+// MARK: - Taste twin: the friend whose verdicts match yours most
+
+struct TasteTwin: Decodable {
+    struct Spot: Decodable { let name: String; let city: String? }
+    struct Split: Decodable { let name: String; let city: String?; let mine: Int; let theirs: Int }
+    struct Twin: Decodable {
+        let friend: Friend
+        let shared: Int
+        let agreement: Int
+        let bothLoved: [Spot]
+        let splits: [Split]
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            friend = try c.decode(Friend.self, forKey: .friend)
+            shared = (try? c.decode(Int.self, forKey: .shared)) ?? 0
+            agreement = (try? c.decode(Int.self, forKey: .agreement)) ?? 0
+            bothLoved = (try? c.decode([Spot].self, forKey: .bothLoved)) ?? []
+            splits = (try? c.decode([Split].self, forKey: .splits)) ?? []
+        }
+        enum K: String, CodingKey { case friend, shared, agreement, bothLoved, splits }
+    }
+    let twin: Twin?
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        twin = try? c.decodeIfPresent(Twin.self, forKey: .twin)
+    }
+    enum K: String, CodingKey { case twin }
+}
+
+@MainActor
+final class TasteTwins: ObservableObject {
+    static let shared = TasteTwins()
+    @Published private(set) var twin: TasteTwin.Twin?
+    private var loaded = Date.distantPast
+    /// Quietly nothing when the server doesn't have it yet, you're offline, or no friend has three spots in common.
+    func load(force: Bool = false) async {
+        guard !AppConfig.demo, force || Date.now.timeIntervalSince(loaded) > 600 else { return }
+        loaded = .now
+        if let r: TasteTwin = try? await API.call("GET", "/me/taste-twin") { twin = r.twin.flatMap { $0.shared >= 3 ? $0 : nil } }
+    }
+}
+
+struct TasteTwinCard: View {
+    @EnvironmentObject var session: Session
+    @ObservedObject private var twins = TasteTwins.shared
+    var body: some View {
+        Group {
+            if let t = twins.twin {
+                let first = t.friend.name.split(separator: " ").first.map(String.init) ?? t.friend.name
+                NavigationLink(value: Route.friend(t.friend)) {
+                    Block(fill: Theme.card) {
+                        Kicker(text: "Your taste twin")
+                        HStack(spacing: 14) {
+                            Avatar(friend: t.friend, size: 56)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.friend.name).font(Typo.display(28)).lineLimit(1).minimumScaleFactor(0.7)
+                                Text("You agree on \(t.agreement)% of the \(t.shared) spots you've both been to.")
+                                    .font(.system(size: 15)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        if !t.bothLoved.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("You both love").font(Typo.caption).opacity(0.6)
+                                ForEach(Array(t.bothLoved.prefix(3).enumerated()), id: \.offset) { _, s in
+                                    HStack(spacing: 8) {
+                                        RatingMark(rating: .obsessed, size: 18)
+                                        Text(s.name).font(Typo.headline).lineLimit(1)
+                                        if let c = s.city, !c.isEmpty { Text(c).font(Typo.caption).opacity(0.6) }
+                                    }
+                                }
+                            }
+                        }
+                        if let s = t.splits.max(by: { abs($0.mine - $0.theirs) < abs($1.mine - $1.theirs) }), s.mine != s.theirs,
+                           let mine = Rating(rawValue: s.mine), let theirs = Rating(rawValue: s.theirs) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Where you part ways: \(s.name)").font(Typo.caption).opacity(0.6)
+                                HStack(spacing: 6) {
+                                    RatingMark(rating: mine, size: 18)
+                                    Text("You: \(mine.word).").font(Typo.headline)
+                                    RatingMark(rating: theirs, size: 18).padding(.leading, 6)
+                                    Text("\(first): \(theirs.word).").font(Typo.headline)
+                                }
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.pressable)
+            }
+        }
+        .task(id: session.user?.id) { if session.user != nil { await twins.load() } }
+    }
+}

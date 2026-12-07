@@ -69,7 +69,7 @@ struct ArchetypeCard: View {
                 .background { f.background() }
                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                 .cardSheen(corner: 30)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
         }
         .animation(.snappy, value: types.current)

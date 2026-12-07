@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
     @State private var refreshes = 0
+    @State private var mealTime = RightNow.window() != nil
 
     /// Pull far enough and let the chili spin: fresh weather, what's being talked about, friends' latest.
     private func refresh() async {
@@ -42,13 +43,15 @@ struct HomeView: View {
                     .padding(.horizontal, 16)
                 }
             }
+            .gapAbove(Theme.homeSection)
         }
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.section) {
+                // Cards sit close together; a card with nothing to show leaves no gap (TidyStack).
+                TidyStack {
                     TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, 16)
 
@@ -62,18 +65,16 @@ struct HomeView: View {
                         .buttonStyle(.pressable)
                         .padding(.horizontal, 16)
                         .staggerIn(0)
+                        .gapAbove(16)
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, 16)
-                    CoverageRow().padding(.horizontal, 16)
 
                     // 2. One pick for right now, only around a meal or drinks. Otherwise it waits behind "Hungry?" below.
-                    TimelineView(.periodic(from: .now, by: 300)) { t in
-                        if RightNow.window(t.date) != nil {
-                            TonightCard().padding(.horizontal, 16).staggerIn(1)
-                        } else {
-                            ToolTile(icon: "fork.knife", title: "Hungry?", sub: "One pick for right now, from your spots", color: Theme.primary) { showHungry = true }
-                                .padding(.horizontal, 16).staggerIn(1)
-                        }
+                    if mealTime {
+                        TonightCard().padding(.horizontal, 16).staggerIn(1)
+                    } else {
+                        ToolTile(icon: "fork.knife", title: "Hungry?", sub: "One pick for right now, from your spots", color: Theme.primary) { showHungry = true }
+                            .padding(.horizontal, 16).staggerIn(1)
                     }
 
                     // A new account's checklist: sign in, calendar, lists, phone.
@@ -95,7 +96,7 @@ struct HomeView: View {
                     }
 
                     // What the city's food press is writing about (hides itself when we have nothing for this city).
-                    TalkedAboutShelf().scrollReveal()
+                    TalkedAboutShelf().scrollReveal().gapAbove(Theme.homeSection)
 
                     // 3. Where you've been lately, as pictures.
                     if !store.visits.isEmpty {
@@ -111,6 +112,7 @@ struct HomeView: View {
                             .padding(.horizontal, 16)
                             LatelyCarousel()
                         }
+                        .gapAbove(Theme.homeSection)
                     }
 
                     // 4. Your best here.
@@ -121,6 +123,7 @@ struct HomeView: View {
                         }
                         .padding(.horizontal, 16)
                         .scrollReveal()
+                        .gapAbove(Theme.homeSection)
                     }
 
                     if !store.wantToGo.isEmpty {
@@ -136,12 +139,13 @@ struct HomeView: View {
                             .padding(.horizontal, 16)
                         }
                     }
+                    .gapAbove(Theme.homeSection)
 
                     }
 
                     listsShelf
 
-                    HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal()
+                    HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
                     }
                 }
                 .padding(.top, 8)
@@ -156,6 +160,13 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: refreshes)
+            .task {
+                // Swap "Hungry?" for the right-now pick as a meal window opens or closes.
+                while !Task.isCancelled {
+                    mealTime = RightNow.window() != nil
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)

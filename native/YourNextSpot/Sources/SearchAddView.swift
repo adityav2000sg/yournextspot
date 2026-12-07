@@ -254,7 +254,7 @@ struct SearchAddView: View {
                                 }
                                 .buttonStyle(.pressable)
                                 .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
-                                .transition(.move(edge: .top).combined(with: .opacity))
+                                .transition(.opacity)
                                 .staggerIn(j, step: 0.03)
                             }
                         }

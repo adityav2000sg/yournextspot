@@ -85,6 +85,8 @@ struct HomeHero: View {
         .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
         .onChange(of: phase) { _, p in if p == .active { flyIfDue() } }
         .onChange(of: store.city.id) { flyIfDue() }
+        // Count the city so the middle stat can say how much of it you've done.
+        .task(id: store.city.id) { await store.loadIndex(for: store.city) }
     }
 }
 

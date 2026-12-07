@@ -103,7 +103,7 @@ struct SDStartScreen: View {
                             .buttonStyle(.pressable)
                         }
                     }
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                 }
 
                 VStack(alignment: .leading, spacing: 10) {

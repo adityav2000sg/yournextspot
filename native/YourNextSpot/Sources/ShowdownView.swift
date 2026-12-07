@@ -438,6 +438,8 @@ struct SDDots: View {
 struct SDSwipeScreen: View {
     @EnvironmentObject var sd: Showdown
     @State private var drag: CGSize = .zero
+    /// The swipe round's real length, taken when it starts, so the ring empties in step with the clock.
+    @State private var swipeTotal: Double = 0
     @State private var lastYes: Bool? = nil
 
     var body: some View {
@@ -475,8 +477,8 @@ struct SDSwipeScreen: View {
 
     private func header(_ room: SDRoom) -> some View {
         TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-            let total = 30_000.0
             let leftMs = max(0, (room.swipeEndsAt ?? sd.now) - sd.now)
+            let total = max(swipeTotal, leftMs, 1000)
             HStack(spacing: 14) {
                 ZStack {
                     Circle().stroke(Theme.primary.opacity(0.15), lineWidth: 6)
@@ -496,6 +498,7 @@ struct SDSwipeScreen: View {
             .padding(.horizontal, 20)
             .onChange(of: leftMs <= 0) { _, out in if out { Task { await sd.sendSwipes() } } }
         }
+        .task(id: room.swipeEndsAt) { swipeTotal = max(1000, (room.swipeEndsAt ?? sd.now) - sd.now) }
     }
 
     private func dragGesture(_ c: SDCard) -> some Gesture {
@@ -865,6 +868,18 @@ struct SDWinnerScreen: View {
                 fire = true
             }
             .fullScreenCover(item: $sharing) { ShareComposer(content: $0) }
+        } else {
+            // The room came back without its winner card: never leave people stuck on a blank screen.
+            ZStack {
+                Theme.primary.ignoresSafeArea()
+                VStack(spacing: 16) {
+                    Text("That's a wrap").font(Typo.display(36)).foregroundStyle(.white)
+                    Text("We couldn't load the winner. Everyone's phone has it too.").font(Typo.body).foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                    Button("Done") { sd.close() }.font(Typo.headline).foregroundStyle(.white).frame(minWidth: 120, minHeight: 44)
+                }
+                .padding(30)
+            }
         }
     }
 

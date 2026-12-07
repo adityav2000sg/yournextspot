@@ -32,10 +32,10 @@ final class TalkedAbout: ObservableObject {
     private var loading = Set<String>()
 
     /// Places for a city, resolved on Apple Maps. Cached for 6 hours.
-    func load(city: City, store: Store) async {
+    func load(city: City, store: Store, force: Bool = false) async {
         let key = city.id
         guard !key.isEmpty, API.token != nil, !AppConfig.demo, !loading.contains(key) else { return }
-        if let t = fetchedAt[key], Date.now.timeIntervalSince(t) < 6 * 3600 { return }
+        if let t = fetchedAt[key], Date.now.timeIntervalSince(t) < (force ? 60 : 6 * 3600) { return }
         loading.insert(key); defer { loading.remove(key) }
         guard let out: Out = try? await API.call("GET", "/recs/buzz", query: ["city": city.name, "limit": "20"]) else { return }
         fetchedAt[key] = .now
@@ -46,7 +46,7 @@ final class TalkedAbout: ObservableObject {
         for it in out.places {
             guard let m = await Self.resolve(it, in: region) else { continue }
             let p = Place(item: m)
-            guard p.city == city.id || city.id.isEmpty, !been.contains(Outlet.key(p)), !out2.contains(where: { Outlet.same($0.place, p) }) else { continue }
+            guard p.cityKey == city.id || city.id.isEmpty, !been.contains(Outlet.key(p)), !out2.contains(where: { Outlet.same($0.place, p) }) else { continue }
             out2.append(Found(place: p, item: it, mapItem: m))
         }
         found[key] = out2

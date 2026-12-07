@@ -144,7 +144,7 @@ struct SocialHooks: ViewModifier {
                 WalkPast.shared.sync(store)
                 await social.refresh()
                 FriendWatch.markSeen(store: store, social: social)
-                await social.checkCity(CLLocationManager().location, notify: false)
+                await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 await AreaRepair.run(store)
             }
             .onChange(of: store.wantToGo) { _, _ in WalkPast.shared.sync(store) }
@@ -159,7 +159,7 @@ struct SocialHooks: ViewModifier {
                 Task {
                     await social.refresh()
                     FriendWatch.markSeen(store: store, social: social)
-                    await social.checkCity(CLLocationManager().location, notify: false)
+                    await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 }
             }
             .sheet(isPresented: Binding(get: { social.showTrip && social.trip != nil }, set: { social.showTrip = $0 })) {
@@ -187,12 +187,14 @@ struct FaceStack: View {
 struct BothWantSection: View {
     @ObservedObject private var social = Social.shared
     var body: some View {
-        if !social.bothWant.isEmpty {
+        // Only spots a friend wants too: a match with nobody else on it isn't "both".
+        let shared = social.bothWant.filter { !$0.friends.isEmpty }
+        if !shared.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 SectionHeader(title: "You both want to try").padding(.horizontal, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
-                        ForEach(social.bothWant) { m in BothWantCard(match: m) }
+                        ForEach(shared) { m in BothWantCard(match: m) }
                     }
                     .padding(.horizontal, 16)
                 }

@@ -7,6 +7,14 @@ struct PassportView: View {
     @State private var showSearch = false
     @State private var showProfile = false
     @State private var showWrapped = Launch.has("-wrapped")
+    /// Worked out when the filter or your visits change, not on every render.
+    @State private var data: (key: String, d: PassportData)?
+    private var dataKey: String {
+        "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
+    }
+    private var recapReady: Bool {
+        store.visits.filter { Calendar.current.component(.year, from: $0.visitDate) == WrappedData.wrappedYear }.count >= 3
+    }
 
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
@@ -32,13 +40,13 @@ struct PassportView: View {
                     .scrollClipDisabled()
                     .padding(.bottom, 6)
 
-                    if WrappedData.season && !store.visits.isEmpty {
+                    if WrappedData.season && recapReady {
                         WrappedEntryCard(year: WrappedData.wrappedYear) { showWrapped = true }.padding(.bottom, 6)
                     } else if WrappedData.teaser {
                         RecapTeaserCard(year: Calendar.current.component(.year, from: .now)).padding(.bottom, 6)
                     }
 
-                    let d = PassportData.make(filter, store: store)
+                    let d = data.flatMap { $0.key == dataKey ? $0.d : nil } ?? PassportData.make(filter, store: store)
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }
                     } else {
@@ -62,6 +70,7 @@ struct PassportView: View {
                 .animation(.snappy, value: filter)
             }
             .background(Theme.ground)
+            .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
@@ -117,7 +126,8 @@ struct PassportData {
     var crewDetail: String
     var crewFoot: String
 
-    var topRating: Rating { Rating(rawValue: (critic.indices.max { critic[$0] < critic[$1] } ?? 3) + 1) ?? .goBack }
+    /// The rating you give most; a tie goes to the higher one.
+    var topRating: Rating { Rating(rawValue: (critic.indices.max { (critic[$0], $0) < (critic[$1], $1) } ?? 3) + 1) ?? .goBack }
 
     @MainActor
     static func make(_ e: Experience?, store: Store) -> PassportData {
@@ -329,7 +339,7 @@ struct CraveBlock: View {
                 }
             }
             if let foot = d.craveFoot { Text(foot).font(.system(size: 15)).opacity(0.6) }
-            if d.dishes.count > 1 {
+            if d.dishes.count > d.crave.count {
                 Button { showAll = true } label: {
                     HStack(spacing: 6) {
                         Text("See all \(d.dishes.count)")
@@ -348,7 +358,9 @@ struct HungerBlock: View {
     let d: PassportData
     let accent: Color
     @State private var grown = false
-    private let labels = ["M", "T", "W", "T", "F", "S", "S"]
+    /// Days run from Monday in the data; show them from the week's first day where you live.
+    private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
+    private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
     var body: some View {
         let peak = d.days.indices.max { d.days[$0] < d.days[$1] } ?? 5
         let maxD = max(1, d.days.max() ?? 1)
@@ -356,12 +368,12 @@ struct HungerBlock: View {
             Kicker(text: d.hungerTitle)
             Text(d.hungerMoment).font(Typo.display(34))
             HStack(alignment: .bottom, spacing: 10) {
-                ForEach(0..<7, id: \.self) { i in
+                ForEach(Array(order.enumerated()), id: \.element) { n, i in
                     VStack(spacing: 6) {
                         Capsule().fill(i == peak ? accent : .white.opacity(0.18))
                             .frame(width: 22, height: grown ? CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8 : 8)
-                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(Double(i) * 0.05), value: grown)
-                        Text(labels[i]).font(.system(size: 13)).opacity(0.7)
+                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(Double(n) * 0.05), value: grown)
+                        Text(label(i)).font(.system(size: 13)).opacity(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -381,7 +393,7 @@ struct CitiesBlock: View {
             Kicker(text: d.citiesTitle)
             ForEach(d.cities, id: \.id) { row in
                 let c = store.cities.first { $0.id == row.id } ?? .anywhere
-                let share = Double(row.spots) / Double(max(row.index, 1))
+                let share = min(1, Double(row.spots) / Double(max(row.index, 1)))
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(24))
@@ -411,7 +423,11 @@ struct CitiesBlock: View {
 
     private func cityLine(_ row: (id: String, spots: Int, index: Int), _ c: City) -> String {
         let n = row.spots == 1 ? "1 spot" : "\(row.spots) spots"
-        if row.index > 0 { return "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush." }
+        if row.index > 0 {
+            if row.spots >= row.index { return "\(n). You've done the lot. Respect." }
+            if Double(row.spots) / Double(row.index) > 0.95 { return "\(row.spots) of \(row.index.formatted()) spots. Nearly the whole city." }
+            return "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush."
+        }
         if !session.signedIn { return "\(n) so far. Sign in and we'll count the rest of \(c.name)." }
         return "\(n) so far. Counting the rest of \(c.name)…"
     }
@@ -424,7 +440,7 @@ struct StampsBlock: View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         Block(fill: Theme.peach.opacity(0.55)) {
             HStack(alignment: .firstTextBaseline) {
-                Kicker(text: "Areas you've eaten in")
+                Kicker(text: filter == .coffee ? "Areas you've had coffee in" : filter == .bar ? "Areas you've drunk in" : "Areas you've eaten in")
                 Spacer()
                 Text("\(stamps.count)").font(Typo.display(24))
             }
@@ -665,6 +681,10 @@ struct AllDishesView: View {
         NavigationStack {
             List {
                 let shown = query.isEmpty ? dishes : dishes.filter { $0.name.localizedCaseInsensitiveContains(query) }
+                if shown.isEmpty {
+                    Text(query.isEmpty ? "Nothing yet. Add what you had when you log a visit." : "Nothing called \"\(query)\".")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                }
                 ForEach(shown) { d in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {

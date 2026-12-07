@@ -558,6 +558,7 @@ struct ReceiptSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
+            .keyboardDone()
             .navigationTitle(step == 0 ? "Your receipt" : "Your share")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

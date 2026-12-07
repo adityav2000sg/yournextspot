@@ -38,6 +38,7 @@ struct CoverChoice: View {
                 .foregroundStyle(on ? Theme.onPrimary : Theme.ink.opacity(0.7))
                 .padding(.horizontal, 11).padding(.vertical, 6)
                 .background(on ? tint : .clear, in: Capsule())
+                .padding(.vertical, 7).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

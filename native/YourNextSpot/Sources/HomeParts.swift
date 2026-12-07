@@ -271,8 +271,13 @@ struct TonightCard: View {
     private static let size = CGSize(width: 720, height: 460)
     private var hour: Int { Calendar.current.component(.hour, from: .now) }
 
+    /// Worked out once per city, hour and visit count in choose(), not on every render.
+    @State private var pool: [Place] = []
+    /// Set when the shuffle has run out of new places nearby.
+    @State private var outOfIdeas = false
+
     /// Your hit list here, then your favourites here, with the weather's own pick at the front.
-    private var pool: [Place] {
+    private func makePool() -> [Place] {
         var out: [Place] = []
         if let p = weather.pick(store: store)?.0 { out.append(p) }
         for p in store.cityWants.prefix(6) where !out.contains(p) { out.append(p) }
@@ -315,6 +320,7 @@ struct TonightCard: View {
     /// Check opening hours for the front-runners (OpenStreetMap, cached for two weeks) while their pictures load,
     /// then settle on the best: right kind of place first, open second, photo third.
     private func choose() async {
+        pool = makePool()
         let front = ranked(photos: false)
         async let hours: Void = warmHours(Array(front.prefix(4)))
         async let pictures: Void = warmPictures(Array(front.prefix(6)))
@@ -345,11 +351,47 @@ struct TonightCard: View {
         if found == nil {
             found = await Surprise.pick(near: here, store: store, filter: kind, radius: 3000, skipHitList: Int.random(in: 0..<2) == 0, alsoSkip: Self.seen)
         }
-        guard let found else { stuck += 1; return }
+        guard let found else {
+            // Shown everything nearby: say so, and start the round again next tap.
+            stuck += 1
+            Self.seen.removeAll()
+            withAnimation(.snappy) { outOfIdeas = true }
+            return
+        }
+        outOfIdeas = false
         Self.seen.insert(found.place.id)
         _ = await PlaceImages.shared.image(for: found.place, size: Self.size)
         swapped = Shown(place: found.place, line: found.reason)
         swaps += 1
+    }
+
+    /// Everything on your list is shut: say so, name the next one to open, and offer somewhere that is.
+    private var closedCard: some View {
+        let next = pool.compactMap { p -> (Place, Int)? in
+            if case .opensAt(let m) = RightNow.today(p) { return (p, m) } else { return nil }
+        }.min { $0.1 < $1.1 }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Right now").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Nothing on your list is open right now").font(Typo.headline)
+            if let next {
+                let t = Calendar.current.date(bySettingHour: next.1 / 60, minute: next.1 % 60, second: 0, of: .now) ?? .now
+                Text("\(next.0.name) opens at \(t.formatted(date: .omitted, time: .shortened))").font(Typo.secondary).foregroundStyle(.secondary)
+            }
+            Button { Task { await shuffle() } } label: {
+                HStack(spacing: 6) {
+                    if shuffling { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.triangle.2.circlepath") }
+                    Text("Find somewhere open")
+                }
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                .padding(.horizontal, 16).frame(height: 44).background(Theme.primary, in: Capsule())
+            }
+            .buttonStyle(.pressable).disabled(shuffling)
+            if outOfIdeas {
+                Text("Couldn't find anywhere open nearby.").font(Typo.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func warmHours(_ ps: [Place]) async {
@@ -418,11 +460,17 @@ struct TonightCard: View {
                         .foregroundStyle(Theme.ink)
                         .frame(width: 36, height: 34)
                         .background(.regularMaterial, in: Capsule())
+                        .padding(8).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
                     .disabled(shuffling)
                     .accessibilityLabel("Shuffle: show somewhere else")
-                    .padding(14)
+                    .padding(6)
+                }
+                if outOfIdeas {
+                    Text("That's everywhere new nearby for now. Tap again to go round once more.")
+                        .font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                        .transition(.opacity)
                 }
                 if let w = weather.now, let legal = w.legal {
                     // Apple requires its Weather mark and a link to the data sources wherever WeatherKit data shows.
@@ -432,9 +480,11 @@ struct TonightCard: View {
                     }
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 6)
                 }
+            } else if !pool.isEmpty {
+                closedCard
             }
         }
-        .task(id: "\(store.city.id)|\(hour)") { await weather.refresh(city: store.city); await choose() }
+        .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") { await weather.refresh(city: store.city); await choose() }
         .animation(.snappy, value: shown)
         .onChange(of: store.city.id) { swapped = nil }
         .animation(.spring(duration: 0.45), value: swapped)
@@ -452,7 +502,7 @@ struct LatelyCarousel: View {
                 ForEach(Array(store.visits.prefix(12).enumerated()), id: \.element.id) { i, v in
                     // A visit in another city says so on the card, so Lately reads right when you travel.
                     NavigationLink(value: Route.place(v.place)) {
-                        PosterCard(visit: v, elsewhere: v.place.cityKey == store.city.id ? nil : v.place.cityKey)
+                        PosterCard(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
                     }
                         .buttonStyle(.pressable)
                         .staggerIn(i)

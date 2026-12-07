@@ -6,19 +6,30 @@ struct PlacePage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     let place: Place
-    @State private var pickingCover = false
+    /// Every sheet this page can show, on one modifier, so two never fight over the same view.
+    private enum Sheet: Identifiable {
+        case log, cover, edit(Visit), lists, web(URL)
+        var id: String {
+            switch self {
+            case .log: "log"
+            case .cover: "cover"
+            case .edit(let v): "edit-" + v.id
+            case .lists: "lists"
+            case .web(let u): "web-" + u.absoluteString
+            }
+        }
+    }
+    @State private var sheet: Sheet? = Launch.once("-log") ? .log : Launch.once("-lists") ? .lists : nil
+    @State private var lookupFailed = false
     @State private var coverVersion = 0
 
     @State private var item: MKMapItem?
     @State private var scene: MKLookAroundScene?
     @State private var placeCard: MKMapItem?
     @State private var chooseMaps = false
-    @State private var logging = Launch.once("-log")
-    @State private var showLists = Launch.once("-lists")
     @State private var saved = false
     @State private var deleting: Visit?
     @State private var viewing: UIImage?
-    @State private var editingVisit: Visit?
     @State private var sharing: ShareCardContent?
     @State private var info: PlaceInfo?
     @State private var showWeek = false
@@ -27,7 +38,6 @@ struct PlacePage: View {
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
-    @State private var browsing: WebPage?
 
     /// The place, with a cuisine filled in from OpenStreetMap when Apple Maps only gave a category.
     private var enriched: Place {
@@ -59,16 +69,15 @@ struct PlacePage: View {
         }
         .background(Theme.ground)
         .confirmationDialog("Book \(place.name)", isPresented: $booking, titleVisibility: .visible) {
-            if let l = bookLink { Button("Book on \(l.platform)") { browsing = WebPage(url: l.url) } }
+            if let l = bookLink { Button("Book on \(l.platform)") { sheet = .web(l.url) } }
             if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") {
                 Button("Call to book") { UIApplication.shared.open(url) }
             }
-            if let site = item?.url, site != bookLink?.url { Button("Their \(siteLabel.lowercased())") { browsing = WebPage(url: site) } }
+            if let site = item?.url, site != bookLink?.url { Button("Their \(siteLabel.lowercased())") { sheet = .web(site) } }
             if let g = TableBooking.google(place, near: item?.placemark.locality ?? place.area) { Button("Find a table on Google") { UIApplication.shared.open(g) } }
         } message: {
             Text(bookLink == nil ? "They don't list an online booking page we can find." : "Opens their booking page. Chili never charges for this.")
         }
-        .sheet(item: $browsing) { page in SafariView(url: page.url).ignoresSafeArea() }
         .overlay(alignment: .top) {
             // A soft fade under the status bar, so scrolled content slips away instead of hitting a hard edge.
             GeometryReader { g in
@@ -84,7 +93,7 @@ struct PlacePage: View {
         .toolbar {
             if session.user?.admin == true, ownPhoto == nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { pickingCover = true } label: { Image(systemName: "photo.on.rectangle.angled") }
+                    Button { sheet = .cover } label: { Image(systemName: "photo.on.rectangle.angled") }
                         .accessibilityLabel("Change cover photo")
                 }
             }
@@ -93,13 +102,13 @@ struct PlacePage: View {
                     .accessibilityLabel("Share")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showLists = true } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
+                Button { sheet = .lists } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
                     .accessibilityLabel("Save to a list")
             }
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : "arrow.trianglehead.counterclockwise") { logging = true }
+                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : "arrow.trianglehead.counterclockwise") { sheet = .log }
             }
             .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
             .background {
@@ -109,18 +118,19 @@ struct PlacePage: View {
         }
         .mapItemDetailSheet(item: $placeCard)
         .confirmationDialog("Open in", isPresented: $chooseMaps) {
-            Button("Apple Maps") { Trips.shared.start(enriched); item?.openInMaps() }
+            Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
             Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
         }
-        .sheet(isPresented: $logging) { LogVisitView(place: enriched) }
-        .sheet(isPresented: $pickingCover) {
-            CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationCornerRadius(28)
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .log: LogVisitView(place: enriched)
+            case .cover: CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationCornerRadius(28)
+            case .edit(let v): LogVisitView(place: v.place, editing: v)
+            case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
+            case .web(let url): SafariView(url: url).ignoresSafeArea()
+            }
         }
-        .sheet(item: $editingVisit) { v in LogVisitView(place: v.place, editing: v) }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
-        .sheet(isPresented: $showLists) {
-            SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
-        }
         .task { await load() }
         .confirmationDialog("Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.deleteVisit(d) } } }
@@ -142,7 +152,7 @@ struct PlacePage: View {
     /// Your own photo from a visit beats anything we can find online.
     private var ownPhoto: UIImage? {
         guard !coverPrefs.usesVenue(place.id) else { return nil }
-        return history.lazy.compactMap { $0.photoFiles.first }.compactMap(Photos.load).first
+        return history.lazy.compactMap { $0.photoFiles.first }.compactMap(PhotoCache.large).first
     }
 
     private var hero: some View {
@@ -243,7 +253,7 @@ struct PlacePage: View {
         HStack(spacing: 10) {
             ActionTile(icon: "arrow.triangle.turn.up.right.diamond.fill", title: "Directions") { chooseMaps = true }
             if place.experience != .coffee {
-                ActionTile(icon: "calendar.badge.plus", title: "Book") { if let l = bookLink, l.platform != "their website" { browsing = WebPage(url: l.url) } else { booking = true } }
+                ActionTile(icon: "calendar.badge.plus", title: "Book") { if let l = bookLink, l.platform != "their website" { sheet = .web(l.url) } else { booking = true } }
             }
             ActionTile(icon: "phone.fill", title: "Call", disabled: item?.phoneNumber == nil) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
@@ -292,14 +302,14 @@ struct PlacePage: View {
             SectionHeader(title: "Your visits")
             ForEach(history) { v in
                 VisitPoster(visit: v, onPhoto: { viewing = $0 }) {
-                    Button("Edit", systemImage: "pencil") { editingVisit = v }
+                    Button("Edit", systemImage: "pencil") { sheet = .edit(v) }
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .onTapGesture { editingVisit = v }
+                .onTapGesture { sheet = .edit(v) }
                 .contextMenu {
-                    Button("Edit this visit", systemImage: "pencil") { editingVisit = v }
+                    Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
                     Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }
                 }
@@ -332,7 +342,9 @@ struct PlacePage: View {
             SectionHeader(title: "Details")
             VStack(spacing: 0) {
                 Button { chooseMaps = true } label: { smallMap }.buttonStyle(.plain)
-                InfoRow(icon: "mappin.and.ellipse", label: "Address", value: address, chevron: true) { chooseMaps = true }
+                InfoRow(icon: "mappin.and.ellipse", label: "Address", value: address, chevron: true) {
+                    if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }
+                }
                 Divider().padding(.leading, 52)
                 hoursRow
                 if let ig = info?.instagram {
@@ -348,7 +360,7 @@ struct PlacePage: View {
     /// The at-a-glance strip: hours, distance, your verdict (or the cuisine), how to pay. Only what we know.
     @ViewBuilder private var glance: some View {
         let stats = glanceStats
-        if stats.count >= 2 {
+        if !stats.isEmpty {
             HStack(spacing: 0) {
                 ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
                     if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
@@ -376,8 +388,8 @@ struct PlacePage: View {
                 .replacingOccurrences(of: "Open 24 hours", with: "24 hours")
             out.append(("Hours", short, st.open ? Color.green : Theme.primary))
         }
-        if let here = CLLocationManager().location {
-            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
+        if let c = Here.shared.last {
+            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
             out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
         }
 
@@ -445,7 +457,8 @@ struct PlacePage: View {
         } else if let raw = info?.hours {
             InfoRow(icon: "clock", label: "Opening hours", value: raw.replacingOccurrences(of: "; ", with: "\n")) {}
         } else {
-            InfoRow(icon: "clock", label: "Opening hours", value: info == nil && loadingInfo ? "Checking…" : "Not listed. Tap for Apple Maps", chevron: true) { placeCard = item }
+            InfoRow(icon: "clock", label: "Opening hours", value: info == nil && loadingInfo ? "Checking…" : item == nil ? "Not listed" : "Not listed. Tap for Apple Maps",
+                    chevron: item != nil) { if let item { placeCard = item } }
         }
     }
 
@@ -459,13 +472,34 @@ struct PlacePage: View {
     }
 
     private var address: String {
-        guard let p = item?.placemark else { return "Finding the address…" }
+        guard let p = item?.placemark else {
+            return lookupFailed ? "Couldn't find the address. Tap to try again" : "Finding the address…"
+        }
         let line = [p.subThoroughfare, p.thoroughfare].compactMap { $0 }.joined(separator: " ")
         return [line, p.locality, p.postalCode].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
+    /// Apple Maps' own entry, or a pin at the spot's coordinates when the lookup failed, so directions always work.
+    private var mapsItem: MKMapItem {
+        if let item { return item }
+        let m = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
+        m.name = place.name
+        return m
+    }
+
     private func load() async {
         async let details: PlaceInfo? = PlaceInfoStore.shared.info(for: place)
+        await lookUp()
+        let found = await details
+        if place.experience != .coffee {
+            let site = item?.url ?? found?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
+            bookLink = await TableBooking.find(place, site: site)
+        }
+        withAnimation(.snappy) { info = found; loadingInfo = false }
+    }
+
+    private func lookUp() async {
+        withAnimation { lookupFailed = false }
         // Exact match by Apple's ID when we have one, so a chain's other outlets never get mixed up.
         if let id = MKMapItem.Identifier(rawValue: place.id), let exact = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem {
             item = exact
@@ -479,13 +513,8 @@ struct PlacePage: View {
                 .min { CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude).distance(from: here)
                      < CLLocation(latitude: $1.placemark.coordinate.latitude, longitude: $1.placemark.coordinate.longitude).distance(from: here) }
         }
+        if item == nil { withAnimation { lookupFailed = true } }
         if let item, let s = try? await MKLookAroundSceneRequest(mapItem: item).scene { withAnimation { scene = s } }
-        let found = await details
-        if place.experience != .coffee {
-            let site = item?.url ?? found?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
-            bookLink = await TableBooking.find(place, site: site)
-        }
-        withAnimation(.snappy) { info = found; loadingInfo = false }
     }
 
     private func openGoogleMaps() {
@@ -767,7 +796,7 @@ struct VisitPoster<Actions: View>: View {
     }
 
     @ViewBuilder private func photo(_ f: String) -> some View {
-        if let img = Photos.load(f) {
+        if let img = PhotoCache.large(f) {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).clipped()
                 .contentShape(Rectangle())
                 .onTapGesture { onPhoto(img) }

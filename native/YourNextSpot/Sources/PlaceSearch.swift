@@ -22,6 +22,11 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         center: CLLocationCoordinate2D(latitude: 1.3521, longitude: 103.8198),
         span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
 
+    static var start: MKCoordinateRegion {
+        guard let c = CLLocationManager().location?.coordinate else { return singapore }
+        return MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
+    }
+
     static let foodFilter = MKPointOfInterestFilter(including: [
         .restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket,
     ])
@@ -32,10 +37,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     private static func clean(_ items: [MKMapItem]) -> [MKMapItem] { items.filter { !Surprise.isJunk($0.name ?? "") } }
 
     func setRegion(center: CLLocationCoordinate2D, span: Double) {
-        region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span * 4, longitudeDelta: span * 5))
+        // "Anywhere" is a whole-world span; MapKit wants a real one (latitude under 180, longitude under 360).
+        let lat = min(span * 4, 60.0), lng = min(span * 5, 80.0)
+        region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: lat, longitudeDelta: lng))
         completer.region = region
     }
-    private(set) var region = PlaceSearch.singapore
+    /// Where the phone is when it already knows, else Singapore until a city is set.
+    private(set) var region = PlaceSearch.start
 
     private let completer = MKLocalSearchCompleter()
     private let location = CLLocationManager()
@@ -43,7 +51,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     override init() {
         super.init()
         completer.delegate = self
-        completer.region = Self.singapore
+        completer.region = Self.start
         completer.resultTypes = .pointOfInterest
         completer.pointOfInterestFilter = Self.foodFilter
         location.delegate = self

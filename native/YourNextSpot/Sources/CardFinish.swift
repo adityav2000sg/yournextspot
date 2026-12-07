@@ -37,6 +37,14 @@ struct CardFinish: Equatable {
         CardFinish(top: bg.mix(with: .white, by: 0.10), base: bg, glow: label, ink: fg, sub: label)
     }
 
+    private static func light(_ s: String?) -> Bool {
+        guard var t = s?.trimmingCharacters(in: .whitespaces) else { return false }
+        if t.hasPrefix("#") { t.removeFirst() }
+        guard t.count == 6, let v = UInt32(t, radix: 16) else { return false }
+        let r = Double((v >> 16) & 0xFF), g = Double((v >> 8) & 0xFF), b = Double(v & 0xFF)
+        return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6
+    }
+
     private static func hex(_ s: String?) -> Color? {
         guard var t = s?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
         if t.hasPrefix("#") { t.removeFirst() }
@@ -46,7 +54,9 @@ struct CardFinish: Equatable {
 
     /// The server's card colours when it sends them, else our copy of its palette, else the house burgundy.
     static func of(_ key: String?, card: Archetype.Card? = nil) -> CardFinish {
-        if let card, let bg = hex(card.background), let fg = hex(card.foreground) {
+        if let card, let bg = hex(card.background) {
+            // No ink from the server: cream on a dark card, near-black on a light one.
+            let fg = hex(card.foreground) ?? (light(card.background) ? c(0x1E1A16) : cream)
             return make(bg, fg, hex(card.label) ?? fg.opacity(0.7))
         }
         if let key, let p = palette[key] { return make(c(p.0), c(p.1), c(p.2)) }

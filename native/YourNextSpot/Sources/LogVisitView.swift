@@ -37,13 +37,20 @@ struct LogVisitView: View {
     @State private var tableSize = 2
     /// Set when a receipt has already worked out your share, so saving doesn't split it again.
     @State private var receiptTable: String?
+    /// How many were splitting when the receipt worked out your share; a different table size at save splits it again.
+    @State private var receiptPeople = 1
 
     private var dayWord: String {
         let cal = Calendar.current
         if cal.isDateInToday(visitDate) { return "Today" }
         if cal.isDateInYesterday(visitDate) { return "Yesterday" }
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: visitDate), to: cal.startOfDay(for: .now)).day ?? 0
-        return days < 7 ? "\(days) days ago" : visitDate.formatted(.dateTime.year())
+        if days < 7 { return "\(days) days ago" }
+        if days < 14 { return "Last week" }
+        if days < 28 { return "\(days / 7) weeks ago" }
+        let months = cal.dateComponents([.month], from: visitDate, to: .now).month ?? 0
+        if months <= 1 { return "Last month" }
+        return visitDate.formatted(.dateTime.month(.wide).year())
     }
     private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
 
@@ -119,13 +126,24 @@ struct LogVisitView: View {
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(.snappy) {
-                                if !r.items.isEmpty { answers[0] = r.items.joined(separator: ", ") }
+                                // Fill in what you had only if you haven't typed it yourself.
+                                if !r.items.isEmpty, answers[0].trimmingCharacters(in: .whitespaces).isEmpty { answers[0] = r.items.joined(separator: ", ") }
                                 if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
                                 receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
+                                receiptPeople = people
+                            }
+                        }
+                        // What it cost sits with the bill and the receipt, not further down the page.
+                        if let i = place.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
+                            Text(place.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                            CostField(text: $answers[i], country: place.country, tint: tint)
+                            if costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
+                                Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
+                                    .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
-                    ForEach(Array(place.experience.questions.enumerated()), id: \.offset) { i, q in
+                    ForEach(Array(place.experience.questions.enumerated()).filter { $0.element.key != "cost" && $0.offset < answers.count }, id: \.offset) { i, q in
                         field(q.label) {
                             if q.key == "cost" {
                                 CostField(text: $answers[i], country: place.country, tint: tint)
@@ -134,11 +152,6 @@ struct LogVisitView: View {
                                     .font(Typo.body)
                                     .padding(14)
                                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                            // Typed a whole-table total by hand: show the split it'll save.
-                            if q.key == "cost", costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
-                                Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
-                                    .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -161,6 +174,7 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
+            .keyboardDone()
             .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -168,6 +182,7 @@ struct LogVisitView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
+                    .disabled(saving)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                     .background(.bar)
             }
@@ -229,6 +244,7 @@ struct LogVisitView: View {
             keptPhotos = v.photoFiles
             rank = store.ranked(place.experience).firstIndex { Outlet.same($0, place) }
         } else {
+            answers = place.experience.questions.map { _ in "" }
             moment = place.experience.defaultMoment
             if Launch.has("-moment") {
                 savedVisit = Visit(id: "demo-moment", place: place, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
@@ -240,7 +256,15 @@ struct LogVisitView: View {
     private func save() {
         guard !saving else { return }
         saving = true
-        let files = keptPhotos + photos.compactMap(Photos.save)
+        // Resizing and writing up to ten photos takes a moment: do it off the main thread, with "Saving…" showing.
+        let picked = photos
+        Task {
+            let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
+            finishSave(files: keptPhotos + written)
+        }
+    }
+
+    private func finishSave(files: [String]) {
         if let editing { Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) }) }
         var a: [String: String] = [:]
         // Keep answers to questions older builds asked, so editing never loses anything.
@@ -248,11 +272,13 @@ struct LogVisitView: View {
             let current = Set(place.experience.questions.flatMap { [$0.key] + $0.legacy })
             for (k, v) in editing.answers where !current.contains(k) { a[k] = v }
         }
-        for (i, q) in place.experience.questions.enumerated() where !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
+        for (i, q) in place.experience.questions.enumerated() where i < answers.count && !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
             a[q.key] = answers[i].trimmingCharacters(in: .whitespaces)
             // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
             if q.key == "cost", let t = receiptTable {
                 a["costTable"] = t          // the receipt sheet already worked out your share
+                // ...unless the table size changed after scanning: split the total again for the new number.
+                if costIsTable, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.format(m.symbol, m.value / Double(people)) }
             } else if q.key == "cost", costIsTable, let m = Money.parse(answers[i]) {
                 a["costTable"] = answers[i].trimmingCharacters(in: .whitespaces)
                 a["cost"] = Money.format(m.symbol, m.value / Double(people))
@@ -385,7 +411,7 @@ struct LogVisitView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(keptPhotos, id: \.self) { f in
-                            if let img = Photos.load(f) {
+                            if let img = PhotoCache.thumb(f) {
                                 Image(uiImage: img).resizable().scaledToFill()
                                     .frame(width: 130, height: 150)
                                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -393,8 +419,8 @@ struct LogVisitView: View {
                                         Button { withAnimation(.snappy) { keptPhotos.removeAll { $0 == f } } } label: {
                                             Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                                                 .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                                                .frame(width: 44, height: 44).contentShape(Rectangle())
                                         }
-                                        .padding(6)
                                         .accessibilityLabel("Remove photo")
                                     }
                                     .transition(.scale.combined(with: .opacity))
@@ -408,8 +434,8 @@ struct LogVisitView: View {
                                     Button { withAnimation(.snappy) { if photos.indices.contains(i) { photos.remove(at: i) } } } label: {
                                         Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                                             .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())
                                     }
-                                    .padding(6)
                                     .accessibilityLabel("Remove photo")
                                 }
                                 .transition(.scale.combined(with: .opacity))
@@ -697,7 +723,9 @@ struct MomentView: View {
         out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
                             : Tile(value: "New", label: result.newOutlet ? "first time at this location" : "first time here", icon: "sparkles"))
         let month = result.visitsThisMonth
-        out.append(Tile(value: "\(month)", label: month == 1 ? "visit this \(Date.now.formatted(.dateTime.month(.wide)))" : "visits this \(Date.now.formatted(.dateTime.month(.wide)))", icon: "calendar"))
+        let monthName = visit.visitDate.formatted(.dateTime.month(.wide))
+        let sameMonth = Calendar.current.isDate(visit.visitDate, equalTo: .now, toGranularity: .month)
+        out.append(Tile(value: "\(month)", label: (month == 1 ? "visit in " : "visits in ") + (sameMonth ? "\(monthName) so far" : monthName), icon: "calendar"))
         let c = store.city(for: place)
         let spots = store.spots(in: c)
         if result.newArea && !place.area.isEmpty {
@@ -759,7 +787,7 @@ struct VisitHeroCard: View {
     @ObservedObject private var cover = CoverPrefs.shared
     var body: some View {
         Group {
-            if !(respectCover && cover.usesVenue(visit.place.id)), let f = visit.photoFiles.first, let img = Photos.load(f) {
+            if !(respectCover && cover.usesVenue(visit.place.id)), let f = visit.photoFiles.first, let img = PhotoCache.large(f) {
                 Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
             } else {
                 PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)

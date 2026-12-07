@@ -143,6 +143,7 @@ struct SearchAddView: View {
             Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
                     .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
+                    .frame(height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Near me")
         }
@@ -394,16 +395,22 @@ struct SearchAddView: View {
     private func fromPhoto(_ item: PhotosPickerItem) async {
         note = nil
         photoItem = nil
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let src = CGImageSourceCreateWithData(data as CFData, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
-              let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any],
-              var lat = gps[kCGImagePropertyGPSLatitude] as? Double, var lng = gps[kCGImagePropertyGPSLongitude] as? Double else {
+        // Read the photo's location off the main thread: a big HEIC can take a beat to open.
+        let gps: [String: Any]? = await {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
+            return await Task.detached {
+                guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+                      let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+                      let g = props[kCGImagePropertyGPSDictionary] as? [CFString: Any] else { return nil }
+                return Dictionary(uniqueKeysWithValues: g.map { ($0.key as String, $0.value) })
+            }.value
+        }()
+        guard let gps, var lat = gps[kCGImagePropertyGPSLatitude as String] as? Double, var lng = gps[kCGImagePropertyGPSLongitude as String] as? Double else {
             note = "That photo has no location saved. Try another, or search by name."
             return
         }
-        if (gps[kCGImagePropertyGPSLatitudeRef] as? String) == "S" { lat = -lat }
-        if (gps[kCGImagePropertyGPSLongitudeRef] as? String) == "W" { lng = -lng }
+        if (gps[kCGImagePropertyGPSLatitudeRef as String] as? String) == "S" { lat = -lat }
+        if (gps[kCGImagePropertyGPSLongitudeRef as String] as? String) == "W" { lng = -lng }
         nearTitle = "Where that photo was taken"
         await apple.nearby(CLLocationCoordinate2D(latitude: lat, longitude: lng))
         if apple.nearbyItems.isEmpty { note = "Nothing to eat or drink right where that was taken." }
@@ -728,58 +735,5 @@ struct WayTile: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(hero ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-}
-
-// MARK: - Bookings from your calendar
-
-
-struct CalendarPicks: View {
-    var onPick: (String, CLLocationCoordinate2D?) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var events: [EKEvent] = []
-    @State private var state = "loading"
-    private let store = EKEventStore()
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if state == "denied" {
-                    Text("Calendar access is off. Turn it on in Settings to pull in your bookings.").foregroundStyle(.secondary)
-                } else if state == "ready" && events.isEmpty {
-                    Text("No bookings with a place in the last three months. Search by name instead.").foregroundStyle(.secondary)
-                }
-                ForEach(events, id: \.eventIdentifier) { e in
-                    Button {
-                        let name = e.structuredLocation?.title ?? e.location ?? e.title ?? ""
-                        onPick(name.components(separatedBy: "\n").first ?? name, e.structuredLocation?.geoLocation?.coordinate)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(e.structuredLocation?.title ?? e.location ?? e.title).font(Typo.headline).foregroundStyle(.primary)
-                            Text("\(e.title ?? "") · \(e.startDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-                                .font(Typo.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .overlay { if state == "loading" { ProgressView() } }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
-            .navigationTitle("From your calendar")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .task { await load() }
-        }
-    }
-
-    private func load() async {
-        guard (try? await store.requestFullAccessToEvents()) == true else { state = "denied"; return }
-        let start = Calendar.current.date(byAdding: .month, value: -3, to: .now)!
-        let end = Calendar.current.date(byAdding: .day, value: 14, to: .now)!
-        let pred = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-        events = store.events(matching: pred)
-            .filter { !($0.location ?? "").isEmpty && !$0.isAllDay }
-            .sorted { $0.startDate > $1.startDate }
-        state = "ready"
     }
 }

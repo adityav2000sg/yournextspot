@@ -41,6 +41,7 @@ enum Route: Hashable {
     case place(Place)
     case map
     case list(String)
+    case visits
 }
 
 struct RootView: View {
@@ -53,6 +54,8 @@ struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
     @State private var onboarding = Launch.has("-onboarding")
+    /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
+    @State private var pendingInvite: String?
 
     var body: some View {
         if Launch.has("-logos") {
@@ -100,9 +103,16 @@ struct RootView: View {
                 if Launch.value("-showdown") != "start" { await showdown.create() }
             }
         }
-        .alert("Sign-in", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+        .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
+        .alert("Add a friend?", isPresented: Binding(get: { pendingInvite != nil }, set: { if !$0 { pendingInvite = nil } })) {
+            Button("Add friend") {
+                if let code = pendingInvite { Task { store.banner = await store.acceptInvite(code) } }
+                pendingInvite = nil
+            }
+            Button("Not now", role: .cancel) { pendingInvite = nil }
+        } message: { Text("This invite link adds its owner to your friends. You'll see each other's spots.") }
     }
 
     @ViewBuilder private var banners: some View {
@@ -141,10 +151,8 @@ struct RootView: View {
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
         guard let code else { return }
         tab = "friends"
-        Task {
-            if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
-            store.banner = await store.acceptInvite(code)
-        }
+        if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
+        pendingInvite = code
     }
 }
 
@@ -174,14 +182,15 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
-    @State private var located: String?
+    /// Home follows you once a launch; after that a city you pick from the chips stays picked.
+    private static var located = false
 
-    /// Name the city you're standing in, and switch Home to it if you've logged spots there.
+    /// Switch Home to the city you're standing in, if you've logged spots there.
     private func locate() async {
-        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        guard !AppConfig.demo, !Self.located, let c = await Here.shared.coordinate() else { return }
         let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
         guard let city = marks?.first?.locality else { return }
-        located = city
+        Self.located = true
         if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
             withAnimation(.snappy) { store.cityID = match.id }
         }
@@ -197,7 +206,7 @@ struct TopBar: View {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
                         Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
-                        Text(located ?? title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
                 } else {
@@ -232,6 +241,7 @@ extension View {
             case .place(let p): PlacePage(place: p)
             case .map: FullMapView()
             case .list(let id): ListDetailView(listID: id)
+            case .visits: AllVisitsView()
             }
         }
     }

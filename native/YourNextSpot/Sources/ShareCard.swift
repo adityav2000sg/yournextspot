@@ -365,10 +365,17 @@ struct ShareComposer: View {
         }
     }
 
+    /// Quick taps through the paints render once, for the one you land on. (ImageRenderer has to run on the main thread.)
+    @State private var renderTask: Task<Void, Never>?
     private func render() {
-        let r = ImageRenderer(content: ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session)))
-        r.scale = 3
-        rendered = r.uiImage
+        renderTask?.cancel()
+        renderTask = Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            let r = ImageRenderer(content: ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session)))
+            r.scale = 3
+            rendered = r.uiImage
+        }
     }
 }
 

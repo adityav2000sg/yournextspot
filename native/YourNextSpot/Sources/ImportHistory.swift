@@ -360,6 +360,8 @@ struct ImportHistoryView: View {
 
     @State private var step: Step = .source
     @State private var text = ""
+    /// Parsed once per change to the text, not three times every render.
+    @State private var parsed: [ImportCandidate] = []
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var importingFile = false
     @State private var reading = false
@@ -479,16 +481,16 @@ struct ImportHistoryView: View {
                                 Text("Opening Apple Maps links").font(Typo.caption).foregroundStyle(.secondary)
                             }
                         } else if !text.isEmpty {
-                            let n = HistoryImport.candidates(fromText: text).count
+                            let n = parsed.count
                             Text(n == 1 ? "1 place" : "\(n) places").font(Typo.caption).foregroundStyle(.secondary)
                         }
                     }
                     PrimaryButton(title: "Find these places", icon: "sparkle.magnifyingglass") {
                         typing = false
-                        start(HistoryImport.candidates(fromText: text))
+                        start(parsed)
                     }
-                    .disabled(openingLinks || HistoryImport.candidates(fromText: text).isEmpty)
-                    .opacity(openingLinks || HistoryImport.candidates(fromText: text).isEmpty ? 0.5 : 1)
+                    .disabled(openingLinks || parsed.isEmpty)
+                    .task(id: text) { parsed = HistoryImport.candidates(fromText: text) }
                 }
 
                 Text("Or").font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
@@ -655,7 +657,7 @@ struct ImportHistoryView: View {
     private var done: some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
-            Text("🌶️").font(.system(size: 56))
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 52)).foregroundStyle(Theme.primary)
             Text(added.been + added.want == 0 ? "All already on your map." : "In. \(added.been + added.want) \(added.been + added.want == 1 ? "place" : "places") added.")
                 .font(Typo.display(32)).foregroundStyle(Theme.ink)
             if added.want > 0 { Label("\(added.want) on your hit list", systemImage: "bookmark.fill").font(Typo.body).foregroundStyle(Theme.ink) }
@@ -763,11 +765,13 @@ struct QuickRateView: View {
     @ObservedObject private var queue = RateQueue.shared
     @State private var doneCount = 0
     @State private var startCount = RateQueue.shared.places.count
+    /// Skipped this session: they stay in the queue for later but don't come round again now.
+    @State private var skipped = Set<String>()
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                if let p = queue.places.first {
+                if let p = queue.places.first(where: { !skipped.contains($0.id) }) {
                     Text("\(doneCount + 1) of \(max(startCount, doneCount + queue.places.count))")
                         .font(Typo.caption).foregroundStyle(.secondary).contentTransition(.numericText())
                     VStack(alignment: .leading, spacing: 10) {
@@ -784,7 +788,8 @@ struct QuickRateView: View {
                         ForEach(Rating.allCases.reversed()) { r in
                             Button { rate(p, r) } label: {
                                 VStack(spacing: 4) {
-                                    Text(r.emoji).font(.system(size: 30))
+                                    Circle().fill(r.color).frame(width: 22, height: 22).padding(4)
+                                        .accessibilityHidden(true)
                                     Text(r.short).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 74)
@@ -796,14 +801,17 @@ struct QuickRateView: View {
                     HStack {
                         Button("Never been") { withAnimation(.snappy) { queue.remove(p) } }
                         Spacer()
-                        Button("Skip for now") { withAnimation(.snappy) { queue.remove(p); queue.add([p]) } }
+                        Button("Skip for now") { withAnimation(.snappy) { _ = skipped.insert(p.id) } }
                     }
                     .font(Typo.caption).tint(Theme.primaryText)
                 } else {
                     Spacer()
-                    Text("🌶️").font(.system(size: 56))
-                    Text(doneCount == 0 ? "Nothing to rate." : "\(doneCount) \(doneCount == 1 ? "spot" : "spots") on your map.")
+                    Image(systemName: "checkmark.seal.fill").font(.system(size: 52)).foregroundStyle(Theme.primary)
+                    Text(doneCount == 0 ? (skipped.isEmpty ? "Nothing to rate." : "Saved for later.") : "\(doneCount) \(doneCount == 1 ? "spot" : "spots") on your map.")
                         .font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                    if !skipped.isEmpty {
+                        Text("\(skipped.count) skipped. They'll be here when you're ready.").font(Typo.secondary).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     PrimaryButton(title: "See your map", icon: "map") { dismiss() }
                 }
@@ -835,7 +843,8 @@ struct ImportHomeCard: View {
         if !queue.places.isEmpty {
             Button(action: onRate) {
                 HStack(spacing: 12) {
-                    Text("🤤").font(.system(size: 24)).frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+                    Image(systemName: "hand.thumbsup.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                        .frame(width: 42, height: 42).background(Theme.primary, in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(queue.places.count) \(queue.places.count == 1 ? "spot" : "spots") to rate").font(Typo.headline).foregroundStyle(Theme.ink)
                         Text("One tap each and they're on your map").font(Typo.caption).foregroundStyle(.secondary)

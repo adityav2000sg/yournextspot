@@ -1,0 +1,50 @@
+import { prisma } from "../prisma.js";
+import { archetype, validTimeZone, type ArchVisit, type Archetype, type Kind } from "./archetype.js";
+import { colourFor, hex } from "./cardColours.js";
+import { brandKey } from "./placeMatch.js";
+
+const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
+
+/**
+ * Everything the eating type needs: this person's visits, with our tags for the places where we have them.
+ * `timeZone` decides the weekday in "Usually out"; UTC when not known.
+ */
+export async function archetypeFor(userId: string, timeZone = "UTC"): Promise<{ a: Archetype; spots: number; cities: number }> {
+  const visits = await prisma.visitEntry.findMany({
+    where: { userId },
+    select: { customCategory: true, moment: true, verdict: true, city: true, customArea: true, customName: true, applePlaceId: true, visitDate: true, answers: true, spot: { select: { name: true } } },
+  });
+  const ids = [...new Set(visits.map((v) => v.applePlaceId).filter((x): x is string => !!x))];
+  const tags = new Map((await prisma.placeTag.findMany({ where: { key: { in: ids } } })).map((t) => [t.key, t]));
+  const rows: ArchVisit[] = visits.map((v) => {
+    const name = v.customName ?? v.spot?.name ?? "";
+    const t = v.applePlaceId ? tags.get(v.applePlaceId) : undefined;
+    const ans = (v.answers ?? {}) as Record<string, unknown>;
+    const order = ORDER_KEYS.map((k) => ans[k]).find((x) => typeof x === "string" && x.trim()) as string | undefined;
+    return {
+      kind: (v.customCategory ?? "restaurant") as Kind, moment: v.moment ?? "", verdict: v.verdict ?? 0, city: v.city ?? "",
+      area: v.customArea ?? "", place: `${(v.city ?? "").toLowerCase()}|${brandKey(name)}`, name, date: v.visitDate, order,
+      ...(t ? { aesthetic: t.aesthetic, priceTier: t.priceTier, setting: t.setting, hiddenGem: t.vibes.includes("hidden-gem") } : {}),
+    };
+  });
+  return { a: archetype(rows, { timeZone }), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size };
+}
+
+/** The card colours for a type, as the app reads them (hex). */
+export function cardFor(typeKey: string) {
+  const c = colourFor(typeKey);
+  return { name: c.name, background: hex(c.bg), foreground: hex(c.fg), label: hex(c.label) };
+}
+
+/**
+ * Which zone to read someone's week in: the ?tz the app sent (remembered on the account for next time, and for
+ * friends viewing their type), else the one we remembered, else UTC.
+ */
+export async function timeZoneFor(userId: string, requested: unknown): Promise<string> {
+  const tz = validTimeZone(requested);
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
+  if (tz && user && user.timeZone !== tz) {
+    await prisma.user.update({ where: { id: userId }, data: { timeZone: tz } });
+  }
+  return tz ?? validTimeZone(user?.timeZone) ?? "UTC";
+}

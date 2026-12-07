@@ -81,6 +81,8 @@ model User {
   appleRefreshToken      String?
   shareVisits            Boolean         @default(true)
   homeCity               String?
+  // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.
+  timeZone               String?
   avatarAt               DateTime?
   avatar                 Avatar?
   defaultLockersCreated  Boolean         @default(false)

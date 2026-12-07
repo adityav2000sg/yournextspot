@@ -58,6 +58,31 @@ export const TYPES: Record<string, Type> = {
 const MORNING = new Set(["Breakfast", "Brunch", "Early morning", "Morning"]);
 const LATE = new Set(["Late night"]);
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The IANA zone if it's one this server knows (e.g. "Asia/Singapore"), else null. */
+export function validTimeZone(tz: unknown): string | null {
+  if (typeof tz !== "string" || !tz || tz.length > 64) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
+}
+
+const weekdayFormats = new Map<string, Intl.DateTimeFormat>();
+/** Day of the week (0 = Sunday) where the person is, not where the server is. */
+export function weekdayIn(date: Date, timeZone: string): number {
+  if (timeZone === "UTC") return date.getUTCDay();
+  let f = weekdayFormats.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" });
+    weekdayFormats.set(timeZone, f);
+  }
+  const i = SHORT_DAYS.indexOf(f.format(date));
+  return i >= 0 ? i : date.getUTCDay();
+}
 
 function top<T>(xs: T[]): [T, number] | null {
   const m = new Map<T, number>();
@@ -76,7 +101,9 @@ const plural = (moment: string) => {
   return m.endsWith("s") ? m : m + "s";
 };
 
-export function archetype(visits: ArchVisit[]): Archetype {
+/** `timeZone` (IANA, default UTC) decides which day of the week each visit fell on. */
+export function archetype(visits: ArchVisit[], opts: { timeZone?: string } = {}): Archetype {
+  const timeZone = validTimeZone(opts.timeZone) ?? "UTC";
   const n = visits.length;
   const mix: Record<Kind, number> = { restaurant: 0, coffee: 0, bar: 0 };
   for (const v of visits) mix[v.kind] += 1;
@@ -122,8 +149,8 @@ export function archetype(visits: ArchVisit[]): Archetype {
     : places.size / Math.max(1, n) >= 0.8 ? "explorer" : "loyalist";
   const t = TYPES[pick];
 
-  // The facts: when you usually go, your go-to, your usual order.
-  const peakPair = top(visits.map((v) => `${v.date.getUTCDay()}|${v.moment}`));
+  // The facts: when you usually go, your go-to, your usual order. Visits with no moment can't say when ("Friday s").
+  const peakPair = top(visits.filter((v) => v.moment.trim()).map((v) => `${weekdayIn(v.date, timeZone)}|${v.moment.trim()}`));
   let peak = "";
   if (peakPair && peakPair[1] >= 2) {
     const [d, m] = peakPair[0].split("|");

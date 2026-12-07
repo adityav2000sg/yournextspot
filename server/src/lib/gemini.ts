@@ -10,6 +10,7 @@ export async function spend(kind: string, cap: number): Promise<boolean> {
 
 type GeminiResponse = {
   candidates?: {
+    finishReason?: string;
     content?: { parts?: { text?: string }[] };
     groundingMetadata?: {
       webSearchQueries?: string[];
@@ -28,16 +29,25 @@ export async function geminiJson<T>(prompt: string, schema: unknown, opts: { mod
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.geminiApiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: opts.maxTokens ?? 6000 },
+        // Gemini 3 models want their default temperature; thinking counts against maxOutputTokens.
+        generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: opts.maxTokens ?? 6000 },
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 25_000),
     });
-    if (!r.ok) return null;
+    if (!r.ok) return logFailure("json", r);
     const data = (await r.json()) as GeminiResponse;
     return JSON.parse(data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "null") as T;
-  } catch {
+  } catch (e) {
+    console.warn(`gemini json: ${(e as Error).name}`);
     return null;
   }
+}
+
+/** Says in the logs why Gemini refused (model gone, key, quota), without the prompt. Always null. */
+async function logFailure(kind: string, r: Response): Promise<null> {
+  const body = await r.text().catch(() => "");
+  console.warn(`gemini ${kind}: ${r.status} ${body.slice(0, 300).replace(/\s+/g, " ")}`);
+  return null;
 }
 
 export type Grounded = { text: string; queries: string[]; searchHtml: string; sources: { title: string; uri: string }[] };
@@ -55,15 +65,19 @@ export async function geminiGrounded(prompt: string, opts: { model?: string; tim
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         tools: [{ google_search: {} }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 1200 },
+        // Room for the model's thinking as well as the four short lines (thinking counts against this).
+        generationConfig: { maxOutputTokens: 4096 },
       }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 40_000),
     });
-    if (!r.ok) return null;
+    if (!r.ok) return logFailure("grounded", r);
     const data = (await r.json()) as GeminiResponse;
     const c = data.candidates?.[0];
     const text = c?.content?.parts?.map((p) => p.text ?? "").join("").trim() ?? "";
-    if (!text) return null;
+    if (!text) {
+      console.warn(`gemini grounded: empty answer (finishReason ${c?.finishReason ?? "none"})`);
+      return null;
+    }
     const g = c?.groundingMetadata;
     return {
       text,
@@ -71,7 +85,8 @@ export async function geminiGrounded(prompt: string, opts: { model?: string; tim
       searchHtml: g?.searchEntryPoint?.renderedContent ?? "",
       sources: (g?.groundingChunks ?? []).map((x) => ({ title: x.web?.title ?? "", uri: x.web?.uri ?? "" })).filter((x) => x.uri),
     };
-  } catch {
+  } catch (e) {
+    console.warn(`gemini grounded: ${(e as Error).name}`);
     return null;
   }
 }

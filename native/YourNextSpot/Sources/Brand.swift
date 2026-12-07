@@ -268,6 +268,13 @@ struct RatingSlider: View {
     @Binding var rating: Rating
     @State private var drag: CGFloat? = nil
     @State private var pulse = 0
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    static func thump(_ r: Rating) -> SensoryFeedback? {
+        if r == .obsessed { return .impact(weight: .heavy, intensity: 1) }
+        let strength: Double = 0.25 + 0.17 * Double(r.rawValue - 1)
+        return .impact(flexibility: .solid, intensity: strength)
+    }
 
     var body: some View {
         GeometryReader { g in
@@ -275,7 +282,9 @@ struct RatingSlider: View {
             let step = (w - thumb) / 4
             let x = drag ?? CGFloat(rating.rawValue - 1) * step
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                HStack(spacing: 8) {
+                    // The chili warms with the verdict and gives a little jump at the top.
+                    ChiliWarmth(rating: rating, jump: rating == .obsessed ? pulse : 0, still: still)
                     Text("So, how was it?").font(.system(size: 15, weight: .medium)).opacity(0.8)
                     Spacer()
                     // The heat meter: one more flame per level.
@@ -326,6 +335,7 @@ struct RatingSlider: View {
             .background(
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
                     .fill(LinearGradient(colors: [rating.color, rating.color.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(HeatShimmer(level: rating.rawValue - 1, still: still).clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous)))
             )
             .contentShape(Rectangle())
             .gesture(
@@ -338,9 +348,77 @@ struct RatingSlider: View {
                     }
                     .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil } }
             )
-            .sensoryFeedback(.selection, trigger: rating)
+            // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
+            .sensoryFeedback(trigger: rating) { _, r in Self.thump(r) }
         }
         .frame(height: 250)
+    }
+}
+
+/// The chili mark on the rating card: brighter and warmer as the verdict climbs, a small jump at "Obsessed".
+struct ChiliWarmth: View {
+    let rating: Rating
+    let jump: Int
+    let still: Bool
+    var body: some View {
+        let lv = Double(rating.rawValue - 1)
+        let glow: Double = rating.rawValue >= 4 ? 0.25 * (lv - 2) : 0
+        Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit()
+            .frame(height: 18)
+            .foregroundStyle(Color.white.opacity(0.55 + 0.11 * lv))
+            .shadow(color: Color.orange.opacity(glow), radius: 6)
+            .scaleEffect(0.9 + 0.05 * lv)
+            .keyframeAnimator(initialValue: 0.0, trigger: jump) { v, y in
+                v.offset(y: still ? 0 : y)
+            } keyframes: { _ in
+                SpringKeyframe(-7.0, duration: 0.14)
+                SpringKeyframe(0.0, duration: 0.4, spring: .bouncy)
+            }
+            .animation(.spring(duration: 0.3), value: rating)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Heat rising off the card: soft warm plumes drifting up and wavering, more and brighter as the rating climbs.
+/// No particles; just a few blurred glows. Still (a faint static glow) with Reduce Motion.
+struct HeatShimmer: View {
+    let level: Int            // 0 … 4
+    var still = false
+
+    var body: some View {
+        if level <= 0 {
+            Color.clear
+        } else if still {
+            RadialGradient(colors: [.orange.opacity(0.06 * Double(level)), .clear], center: .bottom, startRadius: 4, endRadius: 260)
+        } else {
+            TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
+                let t = ctx.date.timeIntervalSinceReferenceDate
+                Canvas { c, size in
+                    let plumes = 2 + level * 2
+                    for i in 0..<plumes {
+                        let lv = Double(level)
+                        let seed: Double = Double(i) * 1.618
+                        let speed: Double = 0.10 + 0.03 * lv + 0.02 * sin(seed)
+                        let phase: Double = (t * speed + seed).truncatingRemainder(dividingBy: 1)
+                        let across: Double = (seed * 0.37).truncatingRemainder(dividingBy: 1)
+                        let sway: Double = sin(t * 1.7 + seed * 3) * 10
+                        let x: Double = Double(size.width) * (0.08 + 0.84 * across) + sway
+                        let y: Double = Double(size.height) * (1.1 - phase * 1.3)
+                        let w: Double = 60 + 26 * lv
+                        let h: Double = w * 1.6
+                        let fade: Double = sin(phase * .pi)
+                        let rect = CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
+                        let glow = Color(red: 1, green: 0.62, blue: 0.3).opacity(0.05 * lv * fade)
+                        c.fill(Path(ellipseIn: rect), with: .color(glow))
+                    }
+                }
+                .blur(radius: 18)
+                // A gentle waver, like air over a grill.
+                .offset(x: sin(t * 3.1) * Double(level) * 0.6)
+            }
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        }
     }
 }
 

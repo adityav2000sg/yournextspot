@@ -11,6 +11,7 @@ struct ProfileView: View {
     @State private var confirmSignOut = false
     @State private var deleting = false
     @State private var copied = false
+    @State private var setupSheet: SetupSheet?
     @FocusState private var editingName: Bool
 
     private func saveName() {
@@ -59,7 +60,7 @@ struct ProfileView: View {
                     }
                 }
 
-                SetupSection()
+                SetupSection(sheet: $setupSheet)
 
                 Section("Privacy") {
                     if session.user != nil {
@@ -147,6 +148,13 @@ struct ProfileView: View {
             .onAppear { name = session.user?.displayName ?? "" }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }
             .disabled(deleting)
+            .sheet(item: $setupSheet) { which in
+                switch which {
+                case .lists: ImportHistoryView()
+                case .phone: PhoneVerifyView()
+                case .calendar: CalendarFindsView()
+                }
+            }
             .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { session.signOut(); dismiss() }
             }

@@ -4,7 +4,7 @@ import PhotosUI
 import Vision
 import UniformTypeIdentifiers
 
-// MARK: - Bring your history: paste a Notes list, drop in screenshots, or a Google Takeout file, and every
+// MARK: - Bring your history: paste a Notes list or Google/Apple Maps links, drop in screenshots, or a Google Takeout file, and every
 // place is matched on Apple Maps. All on the phone, free: Vision reads screenshots, MapKit does the matching.
 
 /// One line someone gave us, before it's matched to a real place.
@@ -21,13 +21,17 @@ enum HistoryImport {
 
     // MARK: Reading text
 
-    /// Words from app screens (Notes, Google Maps, Instagram) that are never a place.
+    /// Words from app screens (Notes, Google Maps, Apple Maps, Instagram) that are never a place.
     private static let noise: Set<String> = [
         "saved", "share", "directions", "open", "closed", "opens", "closes", "open now", "add note", "note", "notes",
         "reviews", "edit", "follow", "following", "places", "place", "search", "list", "lists", "want to go", "favourites",
         "favorites", "starred places", "labeled", "visited", "done", "back", "more", "menu", "call", "website", "start",
         "save", "today", "yesterday", "restaurants", "cafes", "cafés", "bars", "food", "coffee", "drinks", "to try",
         "been", "map", "maps", "google maps", "explore", "go", "you", "contribute", "updates", "new list", "sort",
+        // Apple Maps: Library, Places and Guides.
+        "library", "guides", "guide", "my guides", "new guide", "edit guide", "share guide", "add places", "add a place",
+        "pinned", "recents", "recently viewed", "see all", "apple maps", "routes", "saved places", "my places", "home", "work",
+        "collections", "add", "cancel", "share place", "add to guide", "report an issue",
     ]
 
     /// Turns pasted text or text read off screenshots into place names: one per line, without bullets, ticks,
@@ -38,7 +42,9 @@ enum HistoryImport {
             for piece in raw.components(separatedBy: CharacterSet(charactersIn: ";|")) {
                 guard let c = clean(piece) else { continue }
                 let key = c.lowercased()
-                if seen.insert(key).inserted { out.append(ImportCandidate(query: c)) }
+                // A map link also says exactly where the place is, which makes the match far surer.
+                let near = piece.contains("google.") ? coordinate(inMapsURL: piece) : coordinate(inAppleMapsURL: piece)
+                if seen.insert(key).inserted { out.append(ImportCandidate(query: c, near: near)) }
                 if out.count >= maxLines { return out }
             }
         }
@@ -47,8 +53,8 @@ enum HistoryImport {
 
     static func clean(_ line: String) -> String? {
         var s = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        // A Google Maps link carries the name.
-        if let name = nameFromMapsURL(s) { return name }
+        // A Google Maps or Apple Maps link carries the name.
+        if let name = nameFromMapsURL(s) ?? nameFromAppleMapsURL(s) { return name }
         if s.lowercased().hasPrefix("http") || s.contains("www.") { return nil }
         // Emoji and symbols out.
         s = String(String.UnicodeScalarView(s.unicodeScalars.filter { u in
@@ -99,6 +105,96 @@ enum HistoryImport {
             if nums.count >= 2 { return .init(latitude: nums[0], longitude: nums[1]) }
         }
         return nil
+    }
+
+    // MARK: Apple Maps links
+
+    private static let appleLink = try! NSRegularExpression(pattern: #"https?://(www\.)?maps\.apple(\.com)?/[^\s<>"]*"#, options: .caseInsensitive)
+
+    /// Every Apple Maps link in some text: maps.apple.com/… and the short maps.apple/p/… ones.
+    static func appleMapsLinks(in text: String) -> [String] {
+        let ns = text as NSString
+        return appleLink.matches(in: text, range: NSRange(location: 0, length: ns.length)).map {
+            ns.substring(with: $0.range).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}'\""))
+        }
+    }
+
+    private static func appleMapsComponents(_ s: String) -> URLComponents? {
+        guard let link = appleMapsLinks(in: s).first, let u = URL(string: link),
+              u.host?.lowercased().hasSuffix("maps.apple.com") == true else { return nil }
+        return URLComponents(url: u, resolvingAgainstBaseURL: false)
+    }
+
+    /// maps.apple.com/place?name=Burnt%20Ends&coordinate=… (or the older ?q=Burnt+Ends&ll=…) → "Burnt Ends"
+    static func nameFromAppleMapsURL(_ s: String) -> String? {
+        guard let items = appleMapsComponents(s)?.queryItems else { return nil }
+        for key in ["name", "q", "query"] {
+            guard let v = items.first(where: { $0.name == key })?.value?
+                .replacingOccurrences(of: "+", with: " ").trimmingCharacters(in: .whitespacesAndNewlines) else { continue }
+            // A bare "1.28,103.84" isn't a name.
+            if v.count >= 2, v.contains(where: \.isLetter) { return v }
+        }
+        return nil
+    }
+
+    /// "coordinate=1.2834,103.8607" (or ll, center, sll) in an Apple Maps link.
+    static func coordinate(inAppleMapsURL s: String) -> CLLocationCoordinate2D? {
+        guard let items = appleMapsComponents(s)?.queryItems else { return nil }
+        for key in ["coordinate", "ll", "center", "sll"] {
+            guard let v = items.first(where: { $0.name == key })?.value else { continue }
+            let n = v.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if n.count >= 2, abs(n[0]) <= 90, abs(n[1]) <= 180, n[0] != 0 || n[1] != 0 { return .init(latitude: n[0], longitude: n[1]) }
+        }
+        return nil
+    }
+
+    /// Apple Maps links that need a trip to Apple before they say which place they are: short links
+    /// (maps.apple/p/…), and full links that carry only a place ID.
+    static func appleMapsLinksToOpen(in text: String) -> [String] {
+        Array(Set(appleMapsLinks(in: text).filter { nameFromAppleMapsURL($0) == nil })).sorted { $0.count > $1.count }
+    }
+
+    /// Turns each of those links into a full one with the place's name and spot in it, so it reads like any other line.
+    /// Only Apple is asked: the short link's own redirect, then Apple Maps for the place's name.
+    static func openAppleMapsLinks(_ links: [String]) async -> [String: String] {
+        var out: [String: String] = [:]
+        for link in links.prefix(maxLines) {
+            var full = link
+            if let u = URL(string: link), u.host?.lowercased() == "maps.apple", let long = await redirectTarget(of: u) {
+                full = long.absoluteString
+            }
+            if nameFromAppleMapsURL(full) == nil, let named = await namedLink(forPlaceIn: full) { full = named }
+            if full != link { out[link] = full }
+        }
+        return out
+    }
+
+    /// Stops at the first redirect, so we read where a short link points without loading the page.
+    private final class FirstHop: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+
+    private static func redirectTarget(of url: URL) async -> URL? {
+        let req = URLRequest(url: url, timeoutInterval: 8)
+        guard let (_, resp) = try? await URLSession.shared.data(for: req, delegate: FirstHop()),
+              let http = resp as? HTTPURLResponse, (300..<400).contains(http.statusCode),
+              let loc = http.value(forHTTPHeaderField: "Location") else { return nil }
+        return URL(string: loc, relativeTo: url)?.absoluteURL
+    }
+
+    /// A link with only "place-id=I…" → the same place as maps.apple.com/place?name=…&coordinate=…
+    private static func namedLink(forPlaceIn link: String) async -> String? {
+        guard let raw = appleMapsComponents(link)?.queryItems?.first(where: { $0.name == "place-id" })?.value,
+              let id = MKMapItem.Identifier(rawValue: raw),
+              let item = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem,
+              let name = item.name else { return nil }
+        let p = item.placemark.coordinate
+        var c = URLComponents()
+        c.scheme = "https"; c.host = "maps.apple.com"; c.path = "/place"
+        c.queryItems = [.init(name: "name", value: name), .init(name: "coordinate", value: "\(p.latitude),\(p.longitude)"),
+                        .init(name: "place-id", value: raw)]
+        return c.string
     }
 
     // MARK: Google Takeout
@@ -276,6 +372,9 @@ struct ImportHistoryView: View {
     @State private var total = 0
     @State private var added = (been: 0, want: 0)
     @State private var rating = false
+    /// Apple Maps short links being opened, and the ones already tried (so a dead link isn't retried on every keystroke).
+    @State private var openingLinks = false
+    @State private var triedLinks = Set<String>()
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -312,6 +411,21 @@ struct ImportHistoryView: View {
                 }
             }
             .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
+            .onChange(of: text) { _, t in openAppleLinks(t) }
+        }
+    }
+
+    /// Pasted Apple Maps links (short ones especially) are swapped for links that carry the place's name.
+    private func openAppleLinks(_ t: String) {
+        let todo = HistoryImport.appleMapsLinksToOpen(in: t).filter { !triedLinks.contains($0) }
+        guard !openingLinks, !todo.isEmpty else { return }
+        openingLinks = true
+        triedLinks.formUnion(todo)
+        Task {
+            let swaps = await HistoryImport.openAppleMapsLinks(todo)
+            for (from, to) in swaps.sorted(by: { $0.key.count > $1.key.count }) { text = text.replacingOccurrences(of: from, with: to) }
+            openingLinks = false
+            openAppleLinks(text)   // anything pasted while we were busy
         }
     }
 
@@ -322,7 +436,7 @@ struct ImportHistoryView: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your whole map, on day one.").font(Typo.display(30)).foregroundStyle(Theme.ink)
-                    Text("Paste the list you keep in Notes, or screenshot your Google Maps lists. We find every place on the map, you tick the right ones.")
+                    Text("Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
                         .font(Typo.body).foregroundStyle(.secondary)
                 }
 
@@ -359,7 +473,12 @@ struct ImportHistoryView: View {
                         PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
                             .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Theme.primary)
                         Spacer()
-                        if !text.isEmpty {
+                        if openingLinks {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.mini)
+                                Text("Opening Apple Maps links").font(Typo.caption).foregroundStyle(.secondary)
+                            }
+                        } else if !text.isEmpty {
                             let n = HistoryImport.candidates(fromText: text).count
                             Text(n == 1 ? "1 place" : "\(n) places").font(Typo.caption).foregroundStyle(.secondary)
                         }
@@ -368,15 +487,15 @@ struct ImportHistoryView: View {
                         typing = false
                         start(HistoryImport.candidates(fromText: text))
                     }
-                    .disabled(HistoryImport.candidates(fromText: text).isEmpty)
-                    .opacity(HistoryImport.candidates(fromText: text).isEmpty ? 0.5 : 1)
+                    .disabled(openingLinks || HistoryImport.candidates(fromText: text).isEmpty)
+                    .opacity(openingLinks || HistoryImport.candidates(fromText: text).isEmpty ? 0.5 : 1)
                 }
 
                 Text("Or").font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
 
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
                     SourceTile(icon: "camera.viewfinder", title: reading ? "Reading your screenshots…" : "Screenshots",
-                               sub: "Of a Notes list, a Google Maps list, an Instagram save…", busy: reading)
+                               sub: "Of a Notes list, a Google or Apple Maps list, an Instagram save…", busy: reading)
                 }
                 .buttonStyle(.pressable)
                 .disabled(reading)
@@ -391,6 +510,14 @@ struct ImportHistoryView: View {
                         .font(Typo.caption).foregroundStyle(.secondary).padding(.top, 6)
                 } label: {
                     Text("How do I get my Google Maps lists?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+                }
+                .tint(Theme.primaryText)
+
+                DisclosureGroup {
+                    Text("Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot.")
+                        .font(Typo.caption).foregroundStyle(.secondary).padding(.top, 6)
+                } label: {
+                    Text("How do I bring my Apple Maps places?").font(Typo.caption).foregroundStyle(Theme.primaryText)
                 }
                 .tint(Theme.primaryText)
 
@@ -728,7 +855,7 @@ struct ImportHomeCard: View {
                         .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
-                        Text("Paste a Notes list or screenshot your Google Maps lists").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                        Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)

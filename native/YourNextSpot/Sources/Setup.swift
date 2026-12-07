@@ -56,7 +56,7 @@ struct SetupCard: View {
         let (icon, title, sub): (String, String, String) = switch s {
         case .signIn: ("person.crop.circle.fill", "Sign in", "Back up your map and photos, and add friends")
         case .calendar: ("calendar.badge.clock", "Connect your calendar", "We spot your bookings and remind you to log them. It stays on your phone.")
-        case .lists: ("square.and.arrow.down.on.square", "Bring your lists", "Paste a Notes list or screenshot your Google Maps lists")
+        case .lists: ("square.and.arrow.down.on.square", "Bring your lists", "Paste a Notes list, or screenshot your Google or Apple Maps lists")
         case .phone: ("phone.fill", "Let friends find you", "Confirm your number so friends see you in their contacts")
         }
         return HStack(spacing: 12) {
@@ -124,15 +124,21 @@ struct PhoneFindCard: View {
     }
 }
 
+/// The sheets Profile's "Get set up" rows open. They're presented from the List, not the Section:
+/// a .sheet on a Section is copied onto every row inside it, and those copies fight over the one
+/// flag, so the sheet popped up and vanished straight away.
+enum SetupSheet: String, Identifiable {
+    case lists, phone, calendar
+    var id: String { rawValue }
+}
+
 /// Profile: the same setup steps, always here, so dismissing them from Home never loses them.
 struct SetupSection: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var watch = CalendarWatch.shared
     @AppStorage("setup.skipped") private var skippedRaw = ""
-    @State private var importing = false
-    @State private var verifying = false
-    @State private var finds = false
+    @Binding var sheet: SetupSheet?
     @State private var calendarStatus = EKEventStore.authorizationStatus(for: .event)
 
     var body: some View {
@@ -141,14 +147,14 @@ struct SetupSection: View {
                 switch calendarStatus {
                 case .notDetermined:
                     Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
-                case .fullAccess: finds = true
+                case .fullAccess: sheet = .calendar
                 default: if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
             }
-            row("square.and.arrow.down.on.square", "Bring your lists", "Notes, Google Maps lists, screenshots, or a CSV from Google Sheets") { importing = true }
+            row("square.and.arrow.down.on.square", "Bring your lists", "Notes, Google or Apple Maps lists, screenshots, or a CSV") { sheet = .lists }
             if PhoneCheck.available {
                 row("phone.fill", "Let friends find you by phone", phoneNote) {
-                    if session.signedIn && session.user?.phoneVerified != true { verifying = true }
+                    if session.signedIn && session.user?.phoneVerified != true { sheet = .phone }
                 }
                 .disabled(!session.signedIn || session.user?.phoneVerified == true)
             }
@@ -157,9 +163,6 @@ struct SetupSection: View {
                     .foregroundStyle(Theme.primaryText)
             }
         } header: { Text("Get set up") }
-        .sheet(isPresented: $importing) { ImportHistoryView() }
-        .sheet(isPresented: $verifying) { PhoneVerifyView() }
-        .sheet(isPresented: $finds) { CalendarFindsView() }
         .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
     }
 

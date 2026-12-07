@@ -83,10 +83,12 @@ const rooms = new Map<string, Room>();
 
 // No lookalikes (0/O, 1/I/L), and no vowels so codes never spell words.
 const ALPHABET = "23456789BCDFGHJKMNPQRSTVWXZ";
+// Six characters: 387 million codes, so live games can't be found by guessing (four gave about half a million).
+export const CODE_LENGTH = 6;
 
 function newCode(): string {
   for (let i = 0; i < 50; i++) {
-    const bytes = crypto.randomBytes(4);
+    const bytes = crypto.randomBytes(CODE_LENGTH);
     const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
     if (!rooms.has(code)) return code;
   }

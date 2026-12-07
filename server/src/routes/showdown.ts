@@ -3,6 +3,7 @@ import {
   ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, playAgain, publicRoom,
   secretToId, startRoom, submitSwipes, vote, waitForChange,
 } from "../lib/showdown.js";
+import { slidingWindow } from "../lib/rateLimit.js";
 
 /**
  * Chili Showdown rooms. No sign-in needed: a room code plus a per-player secret is enough
@@ -20,6 +21,18 @@ function limitCreate(ip: string) {
   created.set(ip, recent);
 }
 setInterval(() => created.clear(), 60 * 60_000).unref();
+
+// Wrong codes per IP: 30 a minute is plenty for typos, far too few to sweep the code space.
+const misses = slidingWindow(30, 60_000);
+const ipOf = (req: Request) => req.ip || "unknown";
+const tooManyMisses = (req: Request, res: Response) => {
+  if (misses.allowed(ipOf(req))) return false;
+  res.status(429).json({ error: "Too many tries. Try again in a minute." });
+  return true;
+};
+const countMiss = (req: Request, e: unknown) => {
+  if (e instanceof ShowdownError && e.status === 404) misses.hit(ipOf(req));
+};
 
 function send(res: Response, fn: () => unknown) {
   try {
@@ -41,14 +54,21 @@ showdownRouter.post("/", (req, res) =>
   })
 );
 
-showdownRouter.post("/:code/join", (req, res) =>
+showdownRouter.post("/:code/join", (req, res) => {
+  if (tooManyMisses(req, res)) return;
   send(res, () => {
-    const { room, me } = joinRoom(req.params.code, req.body?.name);
-    return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
-  })
-);
+    try {
+      const { room, me } = joinRoom(req.params.code, req.body?.name);
+      return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
+    } catch (e) {
+      countMiss(req, e);
+      throw e;
+    }
+  });
+});
 
 showdownRouter.get("/:code", async (req, res) => {
+  if (tooManyMisses(req, res)) return;
   try {
     const room = getRoom(req.params.code);
     const since = Number(req.query.v);
@@ -61,6 +81,7 @@ showdownRouter.get("/:code", async (req, res) => {
     const r = getRoom(req.params.code);
     res.set("Cache-Control", "no-store").json({ room: publicRoom(r, secretToId(r, secretOf(req))) });
   } catch (e) {
+    countMiss(req, e);
     if (e instanceof ShowdownError) return res.status(e.status).json({ error: e.message });
     res.status(500).json({ error: "Something went wrong. Try again." });
   }

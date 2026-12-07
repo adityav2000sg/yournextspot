@@ -30,6 +30,9 @@ struct PassportView: View {
                     TopBar(title: "Passport", subtitle: since, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.bottom, 6)
 
+                    // Your eating type is about all of you, so it stays put whatever the filter.
+                    if !store.visits.isEmpty { ArchetypeCard().padding(.bottom, 6) }
+
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Button { filter = nil } label: { TagChip(text: "Everything", selected: filter == nil) }.buttonStyle(.plain)
@@ -51,7 +54,6 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }
                     } else {
-                        if filter == nil { ArchetypeCard().staggerIn(0) }
                         Group {
                             HeroBlock(accent: accent, filter: filter, d: d).staggerIn(0)
                             CriticBlock(d: d, accent: accent).staggerIn(1)
@@ -63,6 +65,11 @@ struct PassportView: View {
                             CrewBlock(d: d, accent: accent).scrollReveal()
                         }
                         .id(filter?.rawValue ?? "all")
+                        // About all of you, not one kind of spot: shown on Everything only.
+                        if filter == nil {
+                            TasteTwinCard().scrollReveal()
+                            MoneyEntryCard().scrollReveal()
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -422,6 +429,11 @@ struct CitiesBlock: View {
                 .task { await store.loadIndex(for: c) }
             }
             Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
+            NavigationLink(value: Route.coverage) {
+                Label("By country, and by kind", systemImage: "chart.pie.fill").font(Typo.headline).foregroundStyle(accent)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
         }
     }
 

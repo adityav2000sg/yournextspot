@@ -242,7 +242,7 @@ struct FriendProfileView: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "Obsessed with")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(s.favourites.prefix(12)) { p in
                         NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
                     }

@@ -51,18 +51,18 @@ struct PlacePage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            // Cards sit 12 apart, titled sections a little further; anything with nothing to show takes no room.
+            TidyStack {
                 hero
                 header
                 actions
                 OtherOutlets(place: place)
-                usualCard
                 glance
                 WordOnTheStreet(place: place)
-                friendsSection
-                goodToKnow
-                infoCard
-                if !history.isEmpty { historySection }
+                friendsSection.gapAbove(Theme.homeSection)
+                goodToKnow.gapAbove(Theme.homeSection)
+                infoCard.gapAbove(Theme.homeSection)
+                if !history.isEmpty { historySection.gapAbove(Theme.homeSection) }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -103,7 +103,9 @@ struct PlacePage: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sheet = .lists } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
-                    .accessibilityLabel("Save to a list")
+                    .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
+                    .sensoryFeedback(.selection, trigger: store.isSaved(place))
+                    .contentTransition(.symbolEffect(.replace))
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -247,7 +249,6 @@ struct PlacePage: View {
             Text(history.isEmpty ? "Not been yet" : "Last went \(history[0].date)")
                 .font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
         }
-        .padding(.top, -8)
     }
 
     private var actions: some View {
@@ -263,31 +264,13 @@ struct PlacePage: View {
         }
     }
 
-    /// What you usually get here and what it costs you, from your own visits.
-    @ViewBuilder private var usualCard: some View {
+    /// What you had here, from your own visits: a dish you keep coming back for is "your usual";
+    /// otherwise what you had last time, all of it.
+    private var usualOrder: (label: String, text: String)? {
         let u = Usual(history)
-        if !u.isEmpty {
-            HStack(spacing: 0) {
-                if let o = u.topOrder {
-                    // A dish you keep coming back for is "your usual"; otherwise, what you had last time, all of it.
-                    let had = u.orderCount > 1 ? o : (OrderText.summary(history.first { $0.order != nil }?.order) ?? o)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(u.orderCount > 1 ? "Your usual" : "You had").font(Typo.caption).foregroundStyle(.secondary)
-                        Text(had).font(Typo.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if u.topOrder != nil, u.spend != nil { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 36).padding(.horizontal, 12) }
-                if let sp = u.spend {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(history.count > 1 ? "You spend about" : "You spent").font(Typo.caption).foregroundStyle(.secondary)
-                        Text(sp).font(Typo.display(22))
-                    }
-                }
-            }
-            .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        }
+        guard let o = u.topOrder else { return nil }
+        let had = u.orderCount > 1 ? o : (OrderText.summary(history.first { $0.order != nil }?.order) ?? o)
+        return (u.orderCount > 1 ? "Your usual" : "You had", had)
     }
 
     /// Many venues list only a social page as their "website": say which.
@@ -309,6 +292,8 @@ struct PlacePage: View {
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .onTapGesture { sheet = .edit(v) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Opens this visit to edit")
                 .contextMenu {
                     Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
@@ -367,31 +352,48 @@ struct PlacePage: View {
         }
     }
 
-    /// The at-a-glance strip: hours, distance, your verdict (or the cuisine), how to pay. Only what we know.
+    /// One card for the numbers, full width: what you had, then what you spent, hours, distance and how to pay
+    /// side by side. Only what we know; nothing at all when we know none of it.
     @ViewBuilder private var glance: some View {
+        let order = usualOrder
         let stats = glanceStats
-        if !stats.isEmpty {
-            HStack(spacing: 0) {
-                ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
-                    if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
+        if order != nil || !stats.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                if let order {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(st.label).font(Typo.caption).foregroundStyle(.secondary)
-                        Text(st.value).font(.system(size: 17, weight: .semibold)).foregroundStyle(st.color)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(order.label).font(Typo.caption).foregroundStyle(.secondary)
+                        Text(order.text).font(Typo.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, i > 0 ? 12 : 0)
-                    .staggerIn(i, step: 0.06)
+                    if !stats.isEmpty { Divider() }
+                }
+                if !stats.isEmpty {
+                    HStack(spacing: 0) {
+                        ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
+                            if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(st.label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(st.value).font(.system(size: 17, weight: .semibold)).foregroundStyle(st.color)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, i > 0 ? 12 : 0)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .transition(.opacity)
         }
     }
 
+    /// Up to three numbers: what you spent here first, then hours, distance, how to pay.
     private var glanceStats: [(label: String, value: String, color: Color)] {
         var out: [(String, String, Color)] = []
+        if let sp = Usual(history).spend {
+            out.append((history.count > 1 ? "You spend about" : "You spent", sp, Theme.ink))
+        }
         if let st = hours?.status(in: item?.timeZone) {
             let short = st.text.replacingOccurrences(of: "Open · closes ", with: "Till ")
                 .replacingOccurrences(of: "Closed · opens ", with: "Opens ")
@@ -403,10 +405,10 @@ struct PlacePage: View {
             out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
         }
 
-        if out.count < 4, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
+        if out.count < 3, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
             out.append(("Pay", pay.text, Theme.ink))
         }
-        return out.map { (label: $0.0, value: $0.1, color: $0.2) }
+        return out.prefix(3).map { (label: $0.0, value: $0.1, color: $0.2) }
     }
 
     /// Good to know: outdoor seats, Wi-Fi, diets, bookings, access. Mapped by people on OpenStreetMap.
@@ -461,7 +463,7 @@ struct PlacePage: View {
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     }
                     .padding(.leading, 52).padding(.trailing, 16).padding(.bottom, 14)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.opacity)
                 }
             }
         } else if let raw = info?.hours {
@@ -810,6 +812,9 @@ struct VisitPoster<Actions: View>: View {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).clipped()
                 .contentShape(Rectangle())
                 .onTapGesture { onPhoto(img) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Photo")
+                .accessibilityHint("Opens it full screen")
         } else {
             PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
         }

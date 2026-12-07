@@ -44,6 +44,7 @@ enum Route: Hashable {
     case list(String)
     case visits
     case friend(Friend)
+    case coverage
 }
 
 struct RootView: View {
@@ -59,6 +60,8 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
     @State private var pendingInvite: String?
+    /// Counts tab switches, so the tab you land on fades in rather than snapping.
+    @State private var tabSwitches = 0
 
     var body: some View {
         if Launch.has("-logos") {
@@ -72,10 +75,11 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "map", value: "home") { HomeView() }
-            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
-            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
+            Tab("Home", systemImage: "map", value: "home") { HomeView().modifier(TabFade(trigger: tabSwitches)) }
+            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView().modifier(TabFade(trigger: tabSwitches)) }
+            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView().modifier(TabFade(trigger: tabSwitches)) }
         }
+        .onChange(of: tab) { tabSwitches &+= 1 }
         .overlay(alignment: .top) { banners }
         .fullScreenCover(isPresented: $onboarding) {
             OnboardingView { onboarded = true; onboarding = false }
@@ -186,7 +190,8 @@ struct Toast: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        // Fades in and out; nothing drops from the top.
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 }
 
@@ -199,19 +204,9 @@ struct TopBar: View {
     var cityMenu = false
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
-    /// Home follows you once a launch; after that a city you pick from the chips stays picked.
-    private static var located = false
+    @Environment(\.scenePhase) private var phase
 
-    /// Switch Home to the city you're standing in, if you've logged spots there.
-    private func locate() async {
-        guard !AppConfig.demo, !Self.located, let c = await Here.shared.coordinate() else { return }
-        let marks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.latitude, longitude: c.longitude))
-        guard let city = marks?.first?.locality else { return }
-        Self.located = true
-        if let match = store.cities.first(where: { $0.name.caseInsensitiveCompare(city) == .orderedSame }) {
-            withAnimation(.snappy) { store.cityID = match.id }
-        }
-    }
+    private func locate() async { await Whereabouts.shared.update(store: store) }
 
     var body: some View {
         HStack(alignment: .center) {
@@ -226,6 +221,7 @@ struct TopBar: View {
                         Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
+                    .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
                 } else {
                     Text(title).font(Typo.largeTitle)
                 }
@@ -259,8 +255,21 @@ extension View {
             case .map: FullMapView()
             case .list(let id): ListDetailView(listID: id)
             case .visits: AllVisitsView()
+            case .coverage: CoverageView()
             case .friend(let f): FriendProfileView(friend: f)
             }
+        }
+    }
+}
+
+/// The tab you switch to fades in quickly instead of appearing all at once.
+private struct TabFade: ViewModifier {
+    let trigger: Int
+    func body(content: Content) -> some View {
+        content.phaseAnimator([1.0, 0.0], trigger: trigger) { c, o in
+            c.opacity(o)
+        } animation: { o in
+            o == 0 ? nil : .easeOut(duration: 0.22)
         }
     }
 }

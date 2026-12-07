@@ -83,8 +83,8 @@ struct API {
     static var token: String? { Keychain.get("token") }
 
     static func call<T: Decodable>(_ method: String, _ path: String, body: (any Encodable)? = nil,
-                                   query: [String: String] = [:], as: T.Type = T.self) async throws -> T {
-        let (data, status) = try await raw(method, path, body: body, query: query)
+                                   query: [String: String] = [:], timeout: TimeInterval = 20, as: T.Type = T.self) async throws -> T {
+        let (data, status) = try await raw(method, path, body: body, query: query, timeout: timeout)
         guard (200..<300).contains(status) else {
             let msg = (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error
             throw APIError.server(msg ?? (status >= 500 ? "Chili's servers are having a moment. Try again shortly." : "That didn't work. Try again."))
@@ -107,10 +107,10 @@ struct API {
     /// The request, sent. Anything that isn't our server answering counts as offline: no connection, a timeout,
     /// a failed secure connection, or a hotel or airport wifi sign-in page that grabbed the request. So nothing
     /// that page says is ever taken as the server saving a change.
-    private static func raw(_ method: String, _ path: String, body: (any Encodable)?, query: [String: String]) async throws -> (Data, Int) {
+    private static func raw(_ method: String, _ path: String, body: (any Encodable)?, query: [String: String], timeout: TimeInterval = 20) async throws -> (Data, Int) {
         var comps = URLComponents(url: AppConfig.apiBase.appendingPathComponent("api/native" + path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
-        var req = URLRequest(url: comps.url!, timeoutInterval: 20)
+        var req = URLRequest(url: comps.url!, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -344,6 +344,7 @@ enum LocalData {
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
         SpotlightIndex.clear()
+        CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
         let center = UNUserNotificationCenter.current()

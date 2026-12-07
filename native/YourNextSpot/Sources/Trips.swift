@@ -2,6 +2,7 @@ import SwiftUI
 import ActivityKit
 import UserNotifications
 import MapKit
+import CoreLocation
 
 // MARK: - Trips: Directions starts a Live Activity; afterwards Chili asks how it was
 
@@ -23,6 +24,12 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     /// Called when you tap Directions. Starts the Live Activity and sets a fallback nudge.
     func start(_ place: Place) {
         guard !AppConfig.demo, let json = try? JSONEncoder().encode(place) else { return }
+        // Looking up somewhere in another city or country isn't a trip there: no "on your way" and no "how was it?".
+        // Within 50 km counts (a long drive across town). If we don't know where you are, we don't guess.
+        guard let here = Here.shared.last,
+              CLLocation(latitude: here.latitude, longitude: here.longitude)
+                .distance(from: CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)) < 50_000
+        else { return }
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             // If you never tap "I'm here", ask anyway a couple of hours after you set off.

@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
     @State private var refreshes = 0
+    @State private var mealTime = RightNow.window() != nil
 
     /// Pull far enough and let the chili spin: fresh weather, what's being talked about, friends' latest.
     private func refresh() async {
@@ -42,13 +43,15 @@ struct HomeView: View {
                     .padding(.horizontal, 16)
                 }
             }
+            .gapAbove(Theme.homeSection)
         }
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.section) {
+                // Cards sit close together; a card with nothing to show leaves no gap (TidyStack).
+                TidyStack {
                     TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, 16)
 
@@ -57,44 +60,35 @@ struct HomeView: View {
                         SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
                         listsShelf
                     } else {
-                    // 1. Your city at a glance.
+                    // Home, top to bottom: your map, a pick for right now, what's waiting on you, your spots,
+                    // deciding together, then the extras. Every section has a title, and one with nothing
+                    // in it isn't there at all.
+
+                    // Your map and your numbers.
                     NavigationLink(value: Route.map) { HomeHero() }
                         .buttonStyle(.pressable)
                         .padding(.horizontal, 16)
                         .staggerIn(0)
+                        .gapAbove(16)
+                    // Somewhere none of your spots are: say so, rather than quietly showing another city.
+                    AwayCard(onSearch: { showSearch = true }).padding(.horizontal, 16)
 
-                    // 2. One pick for right now, only around a meal or drinks. Otherwise it waits behind "Hungry?" below.
-                    TimelineView(.periodic(from: .now, by: 300)) { t in
-                        if RightNow.window(t.date) != nil {
-                            TonightCard().padding(.horizontal, 16).staggerIn(1)
-                        } else {
-                            ToolTile(icon: "fork.knife", title: "Hungry?", sub: "One pick for right now, from your spots", color: Theme.primary) { showHungry = true }
-                                .padding(.horizontal, 16).staggerIn(1)
-                        }
+                    // One pick for right now, around a meal or drinks; otherwise it waits behind "Hungry?".
+                    if mealTime {
+                        TonightCard().padding(.horizontal, 16).staggerIn(1)
+                    } else {
+                        ToolTile(icon: "fork.knife", title: "Hungry?", sub: "One pick for right now, from your spots", color: Theme.primary) { showHungry = true }
+                            .padding(.horizontal, 16).staggerIn(1)
                     }
 
-                    // A new account's checklist: sign in, calendar, lists, phone.
-                    SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
+                    // New accounts only: its own section, gone for good once done or closed (it stays in Profile).
+                    SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, titled: true)
+                        .padding(.horizontal, 16).gapAbove(Theme.homeSection)
 
-                    // Bring your history in, or finish rating what you brought.
-                    ImportHomeCard(onImport: { showImport = true }, onRate: { showRate = true }).padding(.horizontal, 16)
+                    // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
+                    OnYourPlate(onRate: { showRate = true }).padding(.horizontal, 16).gapAbove(Theme.homeSection)
 
-                    // Landed somewhere new, or you and a friend both want the same spot.
-                    SocialHomeCards().padding(.horizontal, 16)
-                    WalkPastPrimer().padding(.horizontal, 16)
-
-                    // Bookings your calendar remembers and you haven't logged.
-                    CalendarHomeRow().padding(.horizontal, 16)
-
-                    // Surprise me, up top once you've logged enough for us to know your taste.
-                    if store.spotCount >= 10 {
-                        SurpriseBanner { showSurprise = true }.padding(.horizontal, 16)
-                    }
-
-                    // What the city's food press is writing about (hides itself when we have nothing for this city).
-                    TalkedAboutShelf().scrollReveal()
-
-                    // 3. Where you've been lately, as pictures.
+                    // Where you've been lately, as pictures.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
                             Group {
@@ -102,15 +96,16 @@ struct HomeView: View {
                                     NavigationLink(value: Route.visits) { SectionHeader(title: "Lately", action: "All \(store.visits.count) visits") }
                                         .buttonStyle(.plain)
                                 } else {
-                                    SectionHeader(title: "Lately")
+                                    SectionHeader(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)")
                                 }
                             }
                             .padding(.horizontal, 16)
                             LatelyCarousel()
                         }
+                        .gapAbove(Theme.homeSection)
                     }
 
-                    // 4. Your best here.
+                    // Your best here.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
                             SectionHeader(title: "Your best")
@@ -118,13 +113,18 @@ struct HomeView: View {
                         }
                         .padding(.horizontal, 16)
                         .scrollReveal()
+                        .gapAbove(Theme.homeSection)
                     }
+
+                    // Deciding where to go: a Showdown with friends, and Surprise me once we know your taste.
+                    DecideSection(onSurprise: { showSurprise = true })
+                        .padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
 
                     if !store.wantToGo.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         SectionHeader(title: "Hit list", action: "\(store.wantToGo.count) to try").padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(alignment: .top, spacing: 12) {
                                 // This city first, then everywhere else, so a saved spot abroad is never hidden.
                                 ForEach(store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }) { p in
                                     NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
@@ -133,12 +133,16 @@ struct HomeView: View {
                             .padding(.horizontal, 16)
                         }
                     }
-
+                    .gapAbove(Theme.homeSection)
                     }
 
                     listsShelf
 
-                    HomeTools(onSurprise: { showSurprise = true }).padding(.horizontal, 16).scrollReveal()
+                    // What the city's food press is writing about (hides itself when we have nothing for this city).
+                    TalkedAboutShelf().scrollReveal().gapAbove(Theme.homeSection)
+
+                    // Suggestions last: bring your history in, get walk-past nudges.
+                    MakeItYours(onImport: { showImport = true }).padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
                     }
                 }
                 .padding(.top, 8)
@@ -153,6 +157,13 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: refreshes)
+            .task {
+                // Swap "Hungry?" for the right-now pick as a meal window opens or closes.
+                while !Task.isCancelled {
+                    mealTime = RightNow.window() != nil
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
@@ -493,9 +504,10 @@ struct WantCard: View {
         VStack(alignment: .leading, spacing: 8) {
             PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
             Text(place.name).font(Typo.headline).lineLimit(1)
-            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary)
+            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
         }
-        .frame(width: 150, alignment: .leading)
+        // Every card the same size, top-aligned, whatever the name or area.
+        .frame(width: 150, alignment: .topLeading)
     }
 }
 
@@ -540,6 +552,17 @@ struct FullMapView: View {
                 }
             }
         }
+        // Everywhere and Heat float on the map, top left (Apple's own controls sit top right), so the filter
+        // row above never gets squeezed and cut off.
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 0) {
+                if store.cities.count > 1 { fitButton }
+                HeatToggle(on: $heat)
+            }
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .padding(.leading, 12)
+            .padding(.top, 6)
+        }
         .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
@@ -563,10 +586,8 @@ struct FullMapView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .padding(.leading, 16)
+                    .padding(.horizontal, 16)
                 }
-                if store.cities.count > 1 { fitButton }
-                HeatToggle(on: $heat).padding(.trailing, 16)
             }
             .padding(.vertical, 8)
             .background(.bar)

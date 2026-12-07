@@ -93,6 +93,7 @@ struct SearchAddView: View {
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
             }
         }
+        .sessionErrors()
     }
 
     private func runSurprise() {
@@ -254,7 +255,7 @@ struct SearchAddView: View {
                                 }
                                 .buttonStyle(.pressable)
                                 .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
-                                .transition(.move(edge: .top).combined(with: .opacity))
+                                .transition(.opacity)
                                 .staggerIn(j, step: 0.03)
                             }
                         }

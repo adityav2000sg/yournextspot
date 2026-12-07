@@ -287,9 +287,12 @@ struct BothBeenSection: View {
 struct SocialHomeCards: View {
     @ObservedObject private var social = Social.shared
     var body: some View {
-        VStack(spacing: 12) {
-            if let t = social.trip { TripBanner(trip: t) }
-            if let m = social.bothWant.first { MatchBanner(match: m) }
+        // Nothing at all when there's nothing to say, so Home doesn't keep an empty slot for it.
+        if social.trip != nil || !social.bothWant.isEmpty {
+            VStack(spacing: 12) {
+                if let t = social.trip { TripBanner(trip: t) }
+                if let m = social.bothWant.first { MatchBanner(match: m) }
+            }
         }
     }
 }

@@ -168,7 +168,12 @@ struct WordOnTheStreet: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             case .failed(let msg):
-                Text(msg).font(Typo.secondary).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(msg).font(Typo.secondary).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Button("Try again") { Task { await fetch() } }
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                }
             case .done(let w):
                 if !w.found {
                     Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(.secondary)
@@ -210,10 +215,12 @@ struct WordOnTheStreet: View {
     private func fetch() async {
         state = .loading
         do {
-            let w: Word = try await API.call("POST", "/recs/word", body: Req(name: place.name, area: place.area, city: place.city, kind: place.experience.rawValue))
+            // A live search and a read of what it finds can take a while, so this one waits longer than most.
+            let w: Word = try await API.call("POST", "/recs/word", body: Req(name: place.name, area: place.area, city: place.city, kind: place.experience.rawValue), timeout: 50)
             withAnimation(.snappy) { state = .done(w) }
         } catch let e as APIError {
-            if case .server(let m) = e { state = .failed(m) } else { state = .failed(e.errorDescription ?? "Couldn't check right now.") }
+            // A timeout reads as "offline" elsewhere; here it just means the search took too long.
+            if case .server(let m) = e { state = .failed(m) } else if case .offline = e { state = .failed("That took too long. Try again in a moment.") } else { state = .failed(e.errorDescription ?? "Couldn't check right now.") }
         } catch {
             state = .failed("Couldn't check right now.")
         }

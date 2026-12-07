@@ -44,6 +44,8 @@ enum Theme {
     // Spacing (8pt grid)
     static let margin: CGFloat = 20
     static let section: CGFloat = 32
+    /// Home: room above a titled section. Cards between sections sit `inside` apart.
+    static let homeSection: CGFloat = 26
     static let inside: CGFloat = 12
     static let cardPad: CGFloat = 16
     static let radius: CGFloat = 20
@@ -296,9 +298,9 @@ extension View {
 
     /// Cards ease in and settle as they scroll into view.
     func scrollReveal() -> some View {
-        scrollTransition(.interactive, axis: .vertical) { c, phase in
-            let still = UIAccessibility.isReduceMotionEnabled
-            return c.opacity(phase.isIdentity ? 1 : 0.55)
+        let still = UIAccessibility.isReduceMotionEnabled
+        return scrollTransition(.interactive, axis: .vertical) { c, phase in
+            c.opacity(phase.isIdentity ? 1 : 0.55)
                 .scaleEffect(phase.isIdentity || still ? 1 : 0.95)
                 .offset(y: phase.value > 0 && !still ? 18 * phase.value : 0)
         }
@@ -316,4 +318,66 @@ struct CountUp: View {
             .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.1)) { shown = value } }
             .onChange(of: value) { _, v in withAnimation(.snappy) { shown = v } }
     }
+}
+
+// MARK: - TidyStack
+
+/// A vertical stack that leaves no gap for a child with nothing to show.
+/// A VStack still spaces around a card that draws nothing (an empty VStack, a TimelineView around an empty card),
+/// which left holes on Home. Here a child of zero height takes no room and no spacing.
+/// Children sit `spacing` apart; one can ask for more room above it with `.gapAbove(_:)`.
+struct TidyStack: Layout {
+    var spacing: CGFloat = Theme.inside
+
+    private func heights(_ subviews: Subviews, width: CGFloat?) -> [CGFloat] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let hs = heights(subviews, width: proposal.width)
+        var y: CGFloat = 0
+        var shown = false
+        for (s, h) in zip(subviews, hs) where h > 0.5 {
+            if shown { y += s[GapAbove.self] ?? spacing }
+            y += h
+            shown = true
+        }
+        return CGSize(width: proposal.width ?? 0, height: y)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let hs = heights(subviews, width: bounds.width)
+        var y = bounds.minY
+        var shown = false
+        for (s, h) in zip(subviews, hs) {
+            let visible = h > 0.5
+            if visible && shown { y += s[GapAbove.self] ?? spacing }
+            s.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: h))
+            if visible { y += h; shown = true }
+        }
+    }
+}
+
+private struct GapAbove: LayoutValueKey { static let defaultValue: CGFloat? = nil }
+
+extension View {
+    /// In a TidyStack: the room above this child, instead of the stack's spacing.
+    func gapAbove(_ gap: CGFloat) -> some View { layoutValue(key: GapAbove.self, value: gap) }
+}
+
+// MARK: - Errors shown where you are
+
+/// The app-wide "Something went wrong" alert, attached to a sheet too: an alert on the root can't show over a
+/// sheet, so an error raised inside one used to wait, unseen, until the sheet closed.
+private struct SessionErrors: ViewModifier {
+    @ObservedObject private var session = Session.shared
+    func body(content: Content) -> some View {
+        content.alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(session.error ?? "") }
+    }
+}
+
+extension View {
+    func sessionErrors() -> some View { modifier(SessionErrors()) }
 }

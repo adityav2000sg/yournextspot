@@ -145,6 +145,7 @@ struct PhoneVerifyView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear { focus = true }
         }
+        .sessionErrors()
     }
 
     private func send() async {

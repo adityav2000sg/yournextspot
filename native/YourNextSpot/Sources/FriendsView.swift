@@ -220,6 +220,8 @@ struct FriendsView: View {
                     }
                 }
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                // Opening a friend's week grows the card; the rows never spill outside it while it does.
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
     }
@@ -263,7 +265,7 @@ struct FriendsView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(.opacity)
             }
         }
     }
@@ -330,7 +332,7 @@ struct FriendCodeCard: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your code").font(Typo.caption).foregroundStyle(.secondary)
-                        Text(code).font(Typo.display(30)).foregroundStyle(Theme.ink).textSelection(.enabled)
+                        Text(code).font(Typo.headline.monospaced()).tracking(1).foregroundStyle(Theme.ink).textSelection(.enabled)
                     }
                     Spacer()
                     Button {

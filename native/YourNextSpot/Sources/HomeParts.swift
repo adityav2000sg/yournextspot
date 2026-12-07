@@ -8,6 +8,7 @@ import MapKit
 /// is always there when you pinch out; the strip under it jumps the frame between your cities.
 struct HomeHero: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var where_ = Whereabouts.shared
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
     @State private var flying = false
@@ -26,9 +27,12 @@ struct HomeHero: View {
     var body: some View {
         let city = store.city
         let pins = store.allPins
-        let cities = store.cities
+        let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }
+        let countries = Set(store.visits.map { $0.place.country.uppercased() }.filter { !$0.isEmpty }).count
+        // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
+        let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
         VStack(spacing: 0) {
-            Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
+            Map(initialPosition: .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
                 ForEach(pins.visited) { p in
                     Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience) }
                         .annotationTitles(.hidden)
@@ -40,7 +44,7 @@ struct HomeHero: View {
             }
             .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
             .allowsHitTesting(false)
-            .id(city.id)
+            .id("\(city.id)|\(where_.nearby == true)")
             .frame(height: 230)
             // The world turns to your city and dives in, then fades to your map with its pins.
             .overlay {
@@ -58,27 +62,14 @@ struct HomeHero: View {
                     .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
             }
 
-            // Your cities, busiest first: tap one to swing the map over to it. Only when there's more than one.
-            if cities.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(cities) { c in
-                            Button { withAnimation(.snappy) { store.cityID = c.id } } label: { cityChip(c, on: c.id == city.id) }
-                                .buttonStyle(.pressable)
-                        }
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                }
-                .background(Theme.card)
-                .overlay(alignment: .top) { Divider() }
-            }
-
             HStack(spacing: 0) {
                 HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
                 Divider().frame(height: 34)
+                // City and country coverage lives on Passport; Home keeps it simple.
                 HeroStat(value: Double(store.monthCount), label: "this month")
                 Divider().frame(height: 34)
-                if cities.count > 1 { HeroStat(value: Double(cities.count), label: "cities") }
+                if countries > 1 { HeroStat(value: Double(countries), label: "countries") }
+                else if cities.count > 1 { HeroStat(value: Double(cities.count), label: "cities") }
                 else { HeroStat(value: Double(store.wantToGo.count), label: "to try") }
             }
             .padding(.vertical, 14)
@@ -90,21 +81,6 @@ struct HomeHero: View {
         .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
         .onChange(of: phase) { _, p in if p == .active { flyIfDue() } }
         .onChange(of: store.city.id) { flyIfDue() }
-    }
-
-    private func cityChip(_ c: City, on: Bool) -> some View {
-        let spots = store.spots(in: c)
-        return HStack(spacing: 5) {
-            if !c.flag.isEmpty { Text(c.flag).font(.system(size: 13)) }
-            Text(c.name).font(.system(size: 14, weight: .semibold))
-            if spots > 0 {
-                Text(spots.formatted()).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(on ? Theme.onPrimary.opacity(0.75) : .secondary)
-            }
-        }
-        .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
-        .padding(.horizontal, 11).frame(height: 30)
-        .background(on ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.fill), in: Capsule())
     }
 }
 
@@ -144,6 +120,17 @@ private struct GlobeFlight: View {
                 guard !Task.isCancelled else { return }
                 landed()
             }
+    }
+}
+
+private struct HeroText: View {
+    let value: String, label: String
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(Typo.display(26)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -323,6 +310,8 @@ struct TonightCard: View {
     @State private var pool: [Place] = []
     /// Set when the shuffle has run out of new places nearby.
     @State private var outOfIdeas = false
+    /// The first pick has been worked out, so an empty card means there's really nothing, not "still looking".
+    @State private var chosen = false
 
     /// Your hit list here, then your favourites here, with the weather's own pick at the front.
     private func makePool() -> [Place] {
@@ -368,6 +357,7 @@ struct TonightCard: View {
     /// Check opening hours for the front-runners (OpenStreetMap, cached for two weeks) while their pictures load,
     /// then settle on the best: right kind of place first, open second, photo third.
     private func choose() async {
+        defer { chosen = true }
         pool = makePool()
         let front = ranked(photos: false)
         async let hours: Void = warmHours(Array(front.prefix(4)))
@@ -529,6 +519,26 @@ struct TonightCard: View {
                 }
             } else if !pool.isEmpty {
                 closedCard
+            } else if chosen {
+                // Nothing of yours suits the hour here: offer somewhere new instead of showing nothing.
+                Button { Task { await shuffle() } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "sparkles").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Find somewhere for right now").font(Typo.headline).foregroundStyle(Theme.ink)
+                            Text(outOfIdeas ? "That's everywhere new nearby for now." : "Open now, near you, picked for your taste")
+                                .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        if shuffling { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary) }
+                    }
+                    .padding(12)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+                .disabled(shuffling)
             }
         }
         .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") {
@@ -550,7 +560,7 @@ struct LatelyCarousel: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                ForEach(Array(store.visits.prefix(12).enumerated()), id: \.element.id) { i, v in
+                ForEach(Array((store.cityVisits.isEmpty ? store.visits : store.cityVisits).prefix(12).enumerated()), id: \.element.id) { i, v in
                     // A visit in another city says so on the card, so Lately reads right when you travel.
                     NavigationLink(value: Route.place(v.place)) {
                         PosterCard(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
@@ -649,15 +659,91 @@ struct BestOfCard: View {
     }
 }
 
-/// The extras, as two equal tiles at the bottom instead of a stack of banners at the top.
-struct HomeTools: View {
+/// Home: things waiting on you, under one title. The section isn't there at all when nothing is.
+struct OnYourPlate: View {
+    @ObservedObject private var watch = CalendarWatch.shared
+    @ObservedObject private var queue = RateQueue.shared
+    @ObservedObject private var social = Social.shared
+    var onRate: () -> Void
+    var body: some View {
+        // The same tests each card makes for itself, so the title never sits over an empty section.
+        if !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
+            TidyStack {
+                SectionHeader(title: "On your plate")
+                // Landed somewhere new, or you and a friend both want the same spot.
+                SocialHomeCards()
+                // Bookings your calendar remembers and you haven't logged.
+                CalendarHomeRow()
+                // Spots you brought in, still to rate.
+                RateImportsRow(onRate: onRate)
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// Home: deciding where to go, as a section of its own. A Showdown with friends, and Surprise me
+/// once you've logged enough for us to know your taste.
+struct DecideSection: View {
     @EnvironmentObject var sd: Showdown
     @EnvironmentObject var store: Store
-    var onSurprise: () -> Void = {}
+    var onSurprise: () -> Void
     var body: some View {
-        VStack(spacing: 10) {
-            // Surprise me earns its place on Home once we know your taste (10 spots).
-            ToolTile(icon: "flag.checkered", title: "Can't decide? Start a Showdown", sub: "Everyone swipes, one spot wins", color: Theme.green) { sd.open() }
+        VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: "Can't decide?")
+            ShowdownCard { sd.open() }
+            if store.spotCount >= 10 { SurpriseBanner(action: onSurprise) }
+        }
+    }
+}
+
+/// The Showdown, as a proper card: what it is in one line, and one button.
+struct ShowdownCard: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Showdown").font(Typo.display(24)).foregroundStyle(.white)
+                    Text("Send your friends a link. Everyone swipes. One spot wins.")
+                        .font(Typo.secondary).foregroundStyle(.white.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Start one")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.green)
+                        .padding(.horizontal, 16).frame(height: 36)
+                        .background(.white, in: Capsule())
+                        .padding(.top, 8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "flag.checkered").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 64, height: 64).background(.white.opacity(0.14), in: Circle())
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.green, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Start a Showdown")
+    }
+}
+
+/// Home's suggestions, last: bring your history in, get walk-past nudges. Titled, and only there
+/// when there's a suggestion to make.
+struct MakeItYours: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var queue = RateQueue.shared
+    @ObservedObject private var walk = WalkPast.shared
+    @AppStorage("walkPastPrimerDismissed") private var walkDismissed = false
+    var onImport: () -> Void
+    var body: some View {
+        let importing = ImportSuggestion.shows(store: store, queue: queue)
+        let walking = !walk.enabled && !walkDismissed && store.wantToGo.count >= 3 && !AppConfig.demo
+        if importing || walking {
+            TidyStack {
+                SectionHeader(title: "Make it yours")
+                ImportSuggestion(onImport: onImport)
+                WalkPastPrimer()
+            }
         }
     }
 }

@@ -417,6 +417,7 @@ struct ImportHistoryView: View {
             .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
             .onChange(of: text) { _, t in openAppleLinks(t) }
         }
+        .sessionErrors()
     }
 
     /// Pasted Apple Maps links (short ones especially) are swapped for links that carry the place's name.
@@ -709,8 +710,11 @@ private struct ImportRowView: View {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22)).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(row.on ? "Included" : "Left out")
+            .accessibilityHint("Tap to include or leave out this place")
             if let p = row.place {
                 Menu {
                     ForEach(row.options.indices, id: \.self) { i in
@@ -839,6 +843,7 @@ struct QuickRateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
         }
+        .sessionErrors()
     }
 
     private func rate(_ p: Place, _ r: Rating) {
@@ -850,11 +855,9 @@ struct QuickRateView: View {
     }
 }
 
-/// Home's way in: bring your history, or finish rating what you brought.
-struct ImportHomeCard: View {
+/// Home, "On your plate": spots you brought in that still need a rating.
+struct RateImportsRow: View {
     @ObservedObject private var queue = RateQueue.shared
-    @EnvironmentObject var store: Store
-    var onImport: () -> Void
     var onRate: () -> Void
     var body: some View {
         if !queue.places.isEmpty {
@@ -873,8 +876,23 @@ struct ImportHomeCard: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .buttonStyle(.pressable)
-        } else if store.visits.count + store.wantToGo.count >= 5 {
-            // Newer accounts get this as a step in "Get set up" instead.
+        }
+    }
+}
+
+/// Home, "Make it yours": bring your history in. Newer accounts get this as a step in "Get set up"
+/// instead, and it waits while there are imported spots still to rate.
+struct ImportSuggestion: View {
+    @ObservedObject private var queue = RateQueue.shared
+    @EnvironmentObject var store: Store
+    var onImport: () -> Void
+
+    @MainActor static func shows(store: Store, queue: RateQueue) -> Bool {
+        queue.places.isEmpty && store.visits.count + store.wantToGo.count >= 5
+    }
+
+    var body: some View {
+        if Self.shows(store: store, queue: queue) {
             Button(action: onImport) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.onPrimary)

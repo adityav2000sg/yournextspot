@@ -10,13 +10,12 @@ struct HomeView: View {
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
     @State private var showSurprise = Launch.has("-surprise")
-    @State private var showHungry = false
+    @State private var showNow = false
     @State private var showImport = Launch.has("-import")
     @State private var showRate = false
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
     @State private var refreshes = 0
-    @State private var mealTime = RightNow.window() != nil
 
     /// Pull far enough and let the chili spin: fresh weather, what's being talked about, friends' latest.
     private func refresh() async {
@@ -73,13 +72,9 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, 16)
 
-                    // One pick for right now, around a meal or drinks; otherwise it waits behind "Hungry?".
-                    if mealTime {
-                        TonightCard().padding(.horizontal, 16).staggerIn(1)
-                    } else {
-                        ToolTile(icon: "fork.knife", title: "Hungry?", sub: "One pick for right now, from your spots", color: Theme.primary) { showHungry = true }
-                            .padding(.horizontal, 16).staggerIn(1)
-                    }
+                    // Two ways to be told where to go: a pick for the time of day, or the full Surprise me.
+                    PickRow(onNow: { showNow = true }, onSurprise: { showSurprise = true })
+                        .padding(.horizontal, 16).staggerIn(1)
 
                     // New accounts only: its own section, gone for good once done or closed (it stays in Profile).
                     SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, titled: true)
@@ -157,13 +152,6 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: refreshes)
-            .task {
-                // Swap "Hungry?" for the right-now pick as a meal window opens or closes.
-                while !Task.isCancelled {
-                    mealTime = RightNow.window() != nil
-                    try? await Task.sleep(for: .seconds(60))
-                }
-            }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
@@ -171,15 +159,8 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
-            .sheet(isPresented: $showHungry) {
-                NavigationStack {
-                    ScrollView { TonightCard().padding(16) }
-                        .background(Theme.ground)
-                        .navigationTitle("Right now")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showHungry = false } } }
-                }
-                .presentationDetents([.medium, .large])
+            .sheet(isPresented: $showNow) {
+                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
             }
             .sheet(isPresented: $showSurprise) {
                 SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)

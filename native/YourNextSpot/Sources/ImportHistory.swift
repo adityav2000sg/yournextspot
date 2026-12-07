@@ -611,13 +611,14 @@ struct ImportHistoryView: View {
             }
             if !missed.isEmpty {
                 Section {
-                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary) }
+                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary).listRowBackground(Theme.card) }
                 } header: { Text("Couldn't find \(missed.count)").textCase(nil) } footer: {
                     Text("Add these from Search with the name as it shows on Maps.")
                 }
             }
         }
         .scrollContentBackground(.hidden)
+        .background(Theme.ground)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 PrimaryButton(title: chosen.isEmpty ? "Tick the places to add" : "Add \(chosen.count) \(chosen.count == 1 ? "place" : "places")", icon: "checkmark") { commit() }

@@ -470,6 +470,7 @@ struct ReceiptSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Group {
                 if step == 0 {
                     checkSection
                     Section {
@@ -485,7 +486,7 @@ struct ReceiptSheet: View {
                                         .font(Typo.caption).foregroundStyle(Theme.amberText)
                                 }
                             }
-                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : nil)
+                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : Theme.card)
                             .onChange(of: it.name) { _, _ in it.unsure = false }
                             .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
@@ -502,7 +503,7 @@ struct ReceiptSheet: View {
                                     Spacer()
                                     PriceField(value: $c.price, currency: cur)
                                 }
-                                .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : nil)
+                                .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : Theme.card)
                                 .onChange(of: c.price) { _, _ in c.unsure = false }
                             }
                             .onDelete { charges.remove(atOffsets: $0) }
@@ -555,6 +556,8 @@ struct ReceiptSheet: View {
                     }
                     Section { row("Your share", myShare, bold: true) }
                 }
+                }
+                .listRowBackground(Theme.card)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)

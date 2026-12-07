@@ -70,7 +70,7 @@ model User {
   appleSub               String?         @unique
   googleSub              String?         @unique
   inviteCode             String?         @unique
-  // Easy to say and type: first name plus two digits, e.g. ADITYA42. inviteCode stays valid for old links.
+  // Easy to say and type: first name plus four digits, e.g. ADITYA4821 (older codes have two). inviteCode stays valid for old links.
   friendCode             String?         @unique
   // sha256 of the lowercased email, so friends can find you from their contacts without sending emails.
   emailHash              String?

@@ -9,6 +9,8 @@ import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, visitSchema } from "../lib/schemas.js";
+import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
+import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -28,22 +30,6 @@ function newInviteCode() {
   const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
   const bytes = crypto.randomBytes(8);
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
-}
-
-/** The part of a name that makes a good code: the first name in plain capitals, if it looks like a name. */
-function codeStem(name: string | null | undefined) {
-  const first = (name ?? "").trim().split(/\s+/)[0] ?? "";
-  const plain = first.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z]/g, "");
-  // Relay emails turned into names ("x7h2kq9") aren't names.
-  if (plain.length < 2 || /\d/.test(first)) return "CHILI";
-  return plain.slice(0, 8);
-}
-
-/** First name plus two digits (ADITYA42), three if the two-digit ones are taken. Easy to say over a table. */
-function friendCodeFor(name: string | null | undefined, attempt: number) {
-  const digits = attempt < 6 ? 2 : attempt < 12 ? 3 : 4;
-  const n = crypto.randomInt(10 ** (digits - 1), 10 ** digits);
-  return `${codeStem(name)}${n}`;
 }
 
 export const emailHash = (email: string) => crypto.createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
@@ -422,11 +408,16 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
   res.json({ friends, incoming, outgoing });
 });
 
+// Guessing friend codes or sweeping the user base by contact hashes: a person needs a handful of these a day, not hundreds.
+const inviteTries = slidingWindow(20, 3_600_000);        // 20 codes an hour
+const matchTries = slidingWindow(10, 24 * 3_600_000);   // 10 contact lookups a day (up to 3,000 hashes each)
+
 /** Opening someone's invite link, or typing their friend code, makes you friends straight away: sharing it is their consent. */
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
-  const code = normaliseCode(String(req.body?.code ?? ""));
-  if (code.length < 4) return res.status(400).json({ error: "That code doesn't look right. It's a name and a number, like MAYA42." });
   const userId = me(req).userId;
+  if (!inviteTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const code = normaliseCode(String(req.body?.code ?? ""));
+  if (code.length < 4) return res.status(400).json({ error: "That code doesn't look right. It's a name and a number, like MAYA4821." });
   const inviter = await findByCode(code);
   if (!inviter) return res.status(404).json({ error: "No one has that code. Check the spelling and the number." });
   if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
@@ -455,9 +446,10 @@ async function befriend(a: string, b: string) {
  * never the addresses or names, and we only answer with people already on Chili. Hashes aren't stored.
  */
 nativeRouter.post("/friends/match", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  if (!matchTries.take(userId)) return res.status(429).json(TOO_MANY);
   const body = z.object({ hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(3000) }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Couldn't read your contacts." });
-  const userId = me(req).userId;
   const hashes = [...new Set(body.data.hashes)];
   if (hashes.length === 0) return res.json({ people: [] });
   const blocked = await blockedIds(userId);

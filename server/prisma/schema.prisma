@@ -435,6 +435,16 @@ model BuzzArticle {
   @@index([city])
 }
 
+/// Which articles each city has read. A feed shared by several cities (Curly Tales: Dubai and Indian cities) is
+/// read once per city, since each city asks Gemini for its own venues. BuzzArticle keeps the first reader's copy.
+model BuzzRead {
+  city   String
+  url    String
+  readAt DateTime @default(now())
+
+  @@id([city, url])
+}
+
 /// A venue named in an article: its name, area and our own one-line note, with a link back to the article.
 model BuzzMention {
   id          String   @id @default(cuid())

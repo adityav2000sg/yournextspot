@@ -86,8 +86,14 @@ export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
     const items = xml ? parseFeed(xml) : [];
     if (!items.length) { failed.push(feed.name); continue; }
     ok++;
-    const seen = new Set((await prisma.buzzArticle.findMany({ where: { url: { in: items.map((i) => i.url) } }, select: { url: true } })).map((a) => a.url));
-    for (const it of items) if (!seen.has(it.url) && worthReading(it)) fresh.push({ feed, ...it });
+    // Read means read for this city: another city sharing the feed looks for its own venues in the same articles.
+    const urls = items.map((i) => i.url);
+    const seen = new Set([
+      ...(await prisma.buzzRead.findMany({ where: { city, url: { in: urls } }, select: { url: true } })).map((a) => a.url),
+      // Articles read before per-city tracking: BuzzArticle.city is the city that read them.
+      ...(await prisma.buzzArticle.findMany({ where: { city, url: { in: urls } }, select: { url: true } })).map((a) => a.url),
+    ]);
+    for (const it of items) if (!seen.has(it.url) && !fresh.some((f) => f.url === it.url) && worthReading(it)) fresh.push({ feed, ...it });
   }
   fresh.sort((a, b) => (b.published?.getTime() ?? 0) - (a.published?.getTime() ?? 0));
   const take = fresh.slice(0, 45);
@@ -121,6 +127,13 @@ export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
       });
       articles++;
     }
+    await prisma.buzzRead.createMany({ data: batch.map((it) => ({ city, url: it.url })), skipDuplicates: true });
+  }
+  if (ok === 0) {
+    // Every feed failed (network, a site down): don't count it as read, so the next 6-hourly tick tries again
+    // instead of waiting a week. Still record which feeds failed if the city has a row.
+    await prisma.buzzCity.updateMany({ where: { city }, data: { feedsOk: 0, feedsFailed: failed } });
+    return;
   }
   await prisma.buzzCity.upsert({
     where: { city },

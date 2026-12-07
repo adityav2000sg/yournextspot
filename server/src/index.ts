@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import { env, hasClaude, hasEmail } from "./env.js";
 import { prisma } from "./prisma.js";
-import { readToken } from "./lib/auth.js";
+import { readToken, requireAuth, type AuthPayload } from "./lib/auth.js";
+import { spend } from "./lib/gemini.js";
 import { spotsRouter } from "./routes/spots.js";
 import { authRouter } from "./routes/auth.js";
 import { conciergeRouter } from "./routes/concierge.js";
@@ -75,8 +76,13 @@ const api = express.Router();
 api.get("/health", (_req, res) =>
   res.json({ ok: true, claude: hasClaude, email: hasEmail })
 );
-api.get("/places", async (req, res) => {
-  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, req.ip || "unknown");
+// Google Text Search is billed per call: signed-in people only, and a daily cap for everyone together.
+api.get("/places", requireAuth, async (req, res) => {
+  if (process.env.GOOGLE_PLACES_API_KEY && !(await spend("places-search", env.placesSearchDailyCap))) {
+    return res.status(429).set("Cache-Control", "private, no-store").json({ error: "Search has hit today's limit. Try again tomorrow." });
+  }
+  const userId = (req as typeof req & { auth: AuthPayload }).auth.userId;
+  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, `user:${userId}`);
   res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
 });
 api.use("/native/showdown", showdownRouter);

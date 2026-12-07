@@ -65,8 +65,8 @@ struct WrappedData {
     }
 
     /// What the year-end recap is called. One place to change it.
-    static let name = "Hot Take"
-    /// How the year's recap is written: "Your 2026 Hot Take".
+    static let name = "Hot Takes"
+    /// How the year's recap is written: "Your 2026 Hot Takes".
     static func title(_ year: Int) -> String { "Your \(String(year)) \(name)" }
 
     /// November: the recap is coming. Counts down to 1 December.

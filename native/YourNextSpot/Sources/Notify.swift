@@ -127,7 +127,7 @@ enum MonthRecap {
         if cal.component(.month, from: month.start) == 11 {
             let year = cal.component(.year, from: month.start)
             let yearSpots = Set(visits.filter { cal.component(.year, from: $0.visitDate) == year }.map(\.place.id)).count
-            c.title = "\(WrappedData.title(year)) is in."
+            c.title = "\(WrappedData.title(year)) are in."
             c.body = "\(yearSpots) \(yearSpots == 1 ? "spot" : "spots"), one year. Pull up a chair."
         }
         c.sound = .default

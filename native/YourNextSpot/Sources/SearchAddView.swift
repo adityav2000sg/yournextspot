@@ -93,6 +93,7 @@ struct SearchAddView: View {
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
             }
         }
+        .sessionErrors()
     }
 
     private func runSurprise() {

@@ -123,7 +123,7 @@ struct PhoneFindCard: View {
                     .frame(width: 44, height: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Let friends find you").font(Typo.headline)
-                    Text("Confirm your number with a one-time code. Friends who have you in their contacts can then add you in one tap. We store a one-way hash of your number, never the number itself.")
+                    Text("Friends who have your number can add you in one tap. We never keep the number itself.")
                         .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         Button("Add my number") { verifying = true }

@@ -417,6 +417,7 @@ struct ImportHistoryView: View {
             .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
             .onChange(of: text) { _, t in openAppleLinks(t) }
         }
+        .sessionErrors()
     }
 
     /// Pasted Apple Maps links (short ones especially) are swapped for links that carry the place's name.
@@ -709,8 +710,11 @@ private struct ImportRowView: View {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22)).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(row.on ? "Included" : "Left out")
+            .accessibilityHint("Tap to include or leave out this place")
             if let p = row.place {
                 Menu {
                     ForEach(row.options.indices, id: \.self) { i in
@@ -839,6 +843,7 @@ struct QuickRateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
         }
+        .sessionErrors()
     }
 
     private func rate(_ p: Place, _ r: Rating) {

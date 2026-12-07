@@ -103,7 +103,9 @@ struct PlacePage: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sheet = .lists } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
-                    .accessibilityLabel("Save to a list")
+                    .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
+                    .sensoryFeedback(.selection, trigger: store.isSaved(place))
+                    .contentTransition(.symbolEffect(.replace))
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -290,6 +292,8 @@ struct PlacePage: View {
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .onTapGesture { sheet = .edit(v) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Opens this visit to edit")
                 .contextMenu {
                     Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
@@ -808,6 +812,9 @@ struct VisitPoster<Actions: View>: View {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).clipped()
                 .contentShape(Rectangle())
                 .onTapGesture { onPhoto(img) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Photo")
+                .accessibilityHint("Opens it full screen")
         } else {
             PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
         }

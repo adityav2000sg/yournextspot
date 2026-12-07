@@ -63,68 +63,169 @@ private struct HeroStat: View {
     }
 }
 
-/// One pick for right now, as a big picture: the weather if we have it, otherwise the time of day.
+/// Whether a place is open now, opens later today, or is done for the day. Unknown when OpenStreetMap has no hours.
+enum OpenToday: Equatable, Sendable { case open, unknown, opensAt(Int), shut }
+
+/// What suits right now: which kinds of place fit the hour, whether a place is open, and a line that matches the pick.
+/// A café line never goes on a restaurant: the line follows the place, not just the clock.
+@MainActor
+enum RightNow {
+    enum Slot { case morning, lunch, afternoon, evening, late }
+
+    static func slot(_ h: Int) -> Slot {
+        switch h {
+        case 5..<11: .morning
+        case 11..<15: .lunch
+        case 15..<18: .afternoon
+        case 18..<23: .evening
+        default: .late
+        }
+    }
+
+    /// Kinds of place that suit the hour, best first. Cafés only 6 am to 6 pm, bars only 5 pm to 3 am.
+    static func order(_ h: Int) -> [Experience] {
+        switch slot(h) {
+        case .morning: h >= 6 ? [.coffee, .restaurant] : [.restaurant]
+        case .lunch: [.restaurant, .coffee]
+        case .afternoon: h >= 17 ? [.coffee, .bar, .restaurant] : [.coffee, .restaurant]
+        case .evening: [.restaurant, .bar]
+        case .late: h < 3 ? [.bar, .restaurant] : [.restaurant]
+        }
+    }
+
+    /// From OpenStreetMap hours we already have on the phone; unknown when there aren't any.
+    static func today(_ p: Place, now: Date = .now) -> OpenToday {
+        guard let raw = PlaceInfoStore.shared.cached(p)?.hours, let oh = OpeningHours(raw) else { return .unknown }
+        return oh.today(now: now)
+    }
+
+    /// Lower is better. Nil when it doesn't suit the hour or it's closed for the rest of today.
+    /// The right kind of place always wins (steps of 20); open now, then unknown, then opening later (steps of 3).
+    static func rank(_ p: Place, hour h: Int) -> Int? {
+        guard let kind = order(h).firstIndex(of: p.experience) else { return nil }
+        switch today(p) {
+        case .shut: return nil
+        case .open: return kind * 20
+        case .unknown: return kind * 20 + 3
+        case .opensAt: return kind * 20 + 6
+        }
+    }
+
+    static func line(for p: Place, hour h: Int, weather w: WeatherNow?) -> String {
+        let t = today(p)
+        if case .opensAt(let m) = t {
+            let at = OpeningHours.clock(m)
+            switch p.experience {
+            case .coffee: return "Opens at \(at). Coffee, sorted."
+            case .bar: return "Opens at \(at). First round, sorted."
+            case .restaurant: return m < 15 * 60 ? "Opens at \(at). Lunch, sorted." : "Opens at \(at). Dinner, sorted."
+            }
+        }
+        if w?.raining == true { return "Raining out. Stay dry somewhere good." }
+        if w?.cold == true, p.experience != .bar { return "Cold out. Something warm, then." }
+        switch (slot(h), p.experience) {
+        case (.morning, .coffee): return "Good morning. Coffee first."
+        case (.morning, .restaurant): return t == .open ? "Morning. Breakfast's on." : "Lunch plans, sorted early."
+        case (.lunch, .coffee): return "Coffee after lunch?"
+        case (.lunch, _): return "Lunch plans?"
+        case (.afternoon, .coffee): return "Afternoon slump? Fix it."
+        case (.afternoon, .bar): return "Early drinks? Go on."
+        case (.afternoon, _): return "Dinner, sorted early."
+        case (.evening, .bar): return "One drink. Maybe two."
+        case (.evening, .restaurant): return "Where's dinner tonight?"
+        case (.late, .bar): return "Still up? So are they."
+        case (.late, .restaurant): return t == .open ? "Still open. Late bite?" : "Tomorrow's lunch, sorted."
+        case (_, .coffee): return "Tomorrow's coffee, sorted."
+        case (_, .bar): return "Tonight, sorted early."
+        }
+    }
+}
+
+extension OpeningHours {
+    /// Open now, opening later today, or done for the day, on the phone's clock.
+    func today(now: Date = .now) -> OpenToday {
+        if everyDay24 { return .open }
+        let c = Calendar.current.dateComponents([.hour, .minute, .weekday], from: now)
+        let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let d = ((c.weekday ?? 2) + 5) % 7
+        if week[d].contains(where: { $0.contains(m) && m < $0.upperBound }) { return .open }
+        if week[(d + 6) % 7].contains(where: { $0.upperBound > 1440 && m < $0.upperBound - 1440 }) { return .open }
+        if let next = week[d].map(\.lowerBound).filter({ $0 > m }).min() { return .opensAt(next) }
+        return .shut
+    }
+}
+
+/// One pick for right now, as a big picture. The pick suits the hour (a café in the morning, not a dumpling house),
+/// skips anywhere closed for the rest of the day, and its line matches what it is.
 struct TonightCard: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var weather = WeatherPicks.shared
     @Environment(\.colorScheme) private var scheme
 
-    private var timeLine: String {
-        if let w = weather.now {
-            if w.raining { return "Raining out. Stay dry somewhere good." }
-            if w.cold { return "Cold out. Something warm, then." }
-        }
-        return switch Calendar.current.component(.hour, from: .now) {
-        case 5..<11: "Good morning. Coffee first."
-        case 11..<15: "Lunch plans?"
-        case 15..<18: "Afternoon slump? Fix it."
-        case 18..<23: "Where's dinner tonight?"
-        default: "Still up? So are they."
-        }
-    }
-
-    @State private var chosen: Place?
+    private struct Shown: Equatable { let place: Place; let line: String }
+    @State private var shown: Shown?
     private static let size = CGSize(width: 720, height: 460)
+    private var hour: Int { Calendar.current.component(.hour, from: .now) }
 
-    /// Everything worth suggesting, best first: the weather pick, your hit list, then your favourites here.
-    private var candidates: [(Place, String)] {
-        var out: [(Place, String)] = []
-        if let p = weather.pick(store: store) { out.append(p) }
-        for p in store.cityWants.prefix(6) where !out.contains(where: { $0.0 == p }) { out.append((p, timeLine)) }
-        for e in Experience.allCases { for p in store.ranked(e).prefix(2) where p.city == store.city.id && !out.contains(where: { $0.0 == p }) { out.append((p, timeLine)) } }
+    /// Your hit list here, then your favourites here, with the weather's own pick at the front.
+    private var pool: [Place] {
+        var out: [Place] = []
+        if let p = weather.pick(store: store)?.0 { out.append(p) }
+        for p in store.cityWants.prefix(6) where !out.contains(p) { out.append(p) }
+        for e in Experience.allCases { for p in store.ranked(e).prefix(2) where p.city == store.city.id && !out.contains(p) { out.append(p) } }
         return out
     }
 
-    /// The first candidate we have a real picture of (not just a map); a big hero is only as good as its photo.
-    private var pick: (Place, String)? {
-        let all = candidates
-        if let chosen, let hit = all.first(where: { $0.0 == chosen }) { return hit }
-        return all.first { fitsNow($0.0) } ?? all.first
-    }
-
-    /// Bars only once it's evening; coffee only in the day.
-    private func fitsNow(_ p: Place) -> Bool {
-        let h = Calendar.current.component(.hour, from: .now)
-        switch p.experience {
-        case .bar: return h >= 17 || h < 3
-        case .coffee: return (6..<18).contains(h)
-        case .restaurant: return true
-        }
-    }
-
-    /// Prefer the venue's own photo (website or Wikimedia), then a street view, never a bare map.
-    private func choose() async {
-        let all = candidates.filter { fitsNow($0.0) }.prefix(6)
-        var street: Place?
-        for (p, _) in all {
-            _ = await PlaceImages.shared.image(for: p, size: Self.size)
-            switch PlaceImages.shared.source(p, size: Self.size) {
-            case .google?, .website?, .wikimedia?: chosen = p; return
-            case .street?: if street == nil { street = p }
-            default: break
+    /// Everything that suits right now, best first. A real photo can lift a place above one we only have a street view
+    /// or map of, but never above a better kind of place for the hour.
+    private func ranked(photos: Bool) -> [Place] {
+        let h = hour
+        return pool.enumerated().compactMap { i, p -> (Place, Int, Int)? in
+            guard var r = RightNow.rank(p, hour: h) else { return nil }
+            if photos {
+                switch PlaceImages.shared.source(p, size: Self.size) {
+                case .google?, .website?, .wikimedia?: break
+                case .street?: r += 2
+                default: r += 4
+                }
             }
+            return (p, r, i)
         }
-        if let street { chosen = street }
+        .sorted { ($0.1, $0.2) < ($1.1, $1.2) }
+        .map { $0.0 }
+    }
+
+    /// The weather's line when the weather picked it and it's open, otherwise a line for this kind of place at this hour.
+    private func line(for p: Place) -> String {
+        if let w = weather.pick(store: store), w.0 == p, [OpenToday.open, .unknown].contains(RightNow.today(p)) { return w.1 }
+        return RightNow.line(for: p, hour: hour, weather: weather.now)
+    }
+
+    private var pick: (Place, String)? {
+        let fits = ranked(photos: false)
+        if let shown, fits.contains(shown.place) { return (shown.place, shown.line) }
+        return fits.first.map { ($0, line(for: $0)) }
+    }
+
+    /// Check opening hours for the front-runners (OpenStreetMap, cached for two weeks) while their pictures load,
+    /// then settle on the best: right kind of place first, open second, photo third.
+    private func choose() async {
+        let front = ranked(photos: false)
+        async let hours: Void = warmHours(Array(front.prefix(4)))
+        async let pictures: Void = warmPictures(Array(front.prefix(6)))
+        _ = await (hours, pictures)
+        // Hours may have knocked a few out; make sure the new front-runners have their pictures too.
+        await warmPictures(ranked(photos: false).prefix(3).filter { PlaceImages.shared.source($0, size: Self.size) == nil })
+        guard let best = ranked(photos: true).first else { shown = nil; return }
+        shown = Shown(place: best, line: line(for: best))
+    }
+
+    private func warmHours(_ ps: [Place]) async {
+        for p in ps where PlaceInfoStore.shared.cached(p) == nil { _ = await PlaceInfoStore.shared.info(for: p) }
+    }
+
+    private func warmPictures(_ ps: [Place]) async {
+        for p in ps { _ = await PlaceImages.shared.image(for: p, size: Self.size) }
     }
 
     var body: some View {
@@ -184,8 +285,8 @@ struct TonightCard: View {
                 }
             }
         }
-        .task(id: store.city.id) { await weather.refresh(city: store.city); await choose() }
-        .animation(.snappy, value: chosen)
+        .task(id: "\(store.city.id)|\(hour)") { await weather.refresh(city: store.city); await choose() }
+        .animation(.snappy, value: shown)
     }
 }
 

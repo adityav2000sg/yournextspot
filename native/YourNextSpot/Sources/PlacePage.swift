@@ -182,11 +182,12 @@ struct PlacePage: View {
                             .heroBadge(place.experience.color)
                             if !history.isEmpty {
                                 Text(history.count == 1 ? "Been once" : "Been \(history.count)×").heroBadge(.black.opacity(0.45))
-                                Text(history[0].rating.word).heroBadge(history[0].rating.color)
+                                Label(history[0].rating.word, systemImage: history[0].rating.symbol).heroBadge(history[0].rating.color)
                             }
                         }
                         Text(place.name).font(Typo.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
-                        Text([enriched.realCuisine ?? "", place.area, place.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                        // Cuisine and city only: "City of Westminster" or "Tower Hamlets" is noise on a hero.
+                        Text([enriched.realCuisine ?? "", place.city.ifEmpty(place.area)].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(Typo.secondary).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
                     }
                     .padding(18)
@@ -323,15 +324,24 @@ struct PlacePage: View {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 SectionHeader(title: "Friends who've been")
                 ForEach(fv) { f in
-                    CardBox {
-                        HStack(alignment: .top, spacing: 12) {
-                            Avatar(friend: f.friend)
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack { Text(f.friend.name).font(Typo.headline); Spacer(); ScoreBadge(rating: f.rating) }
-                                Text(f.note).font(Typo.secondary)
+                    // Tap a friend to see their profile.
+                    NavigationLink(value: Route.friend(f.friend)) {
+                        CardBox {
+                            HStack(alignment: .top, spacing: 12) {
+                                Avatar(friend: f.friend)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(f.friend.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                        Spacer()
+                                        ScoreBadge(rating: f.rating).foregroundStyle(Theme.ink)
+                                    }
+                                    if !f.note.isEmpty { Text(f.note).font(Typo.secondary).foregroundStyle(Theme.ink) }
+                                    Text(f.when).font(Typo.caption).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
+                    .buttonStyle(.pressable)
                 }
             }
         }
@@ -770,7 +780,7 @@ struct VisitPoster<Actions: View>: View {
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Circle().fill(visit.rating.color).frame(width: 9, height: 9)
+                    RatingMark(rating: visit.rating, size: 16)
                     Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
                 }
                 .padding(.horizontal, 10).padding(.vertical, 5)

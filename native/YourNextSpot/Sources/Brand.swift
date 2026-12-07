@@ -133,8 +133,15 @@ enum Rating: Int, CaseIterable, Identifiable, Codable {
         case .obsessed: "Obsessed"
         }
     }
-    var emoji: String {
-        switch self { case .never: "🙅"; case .meh: "😐"; case .solid: "👍"; case .goBack: "😋"; case .obsessed: "🤤" }
+    /// The verdict's badge: one symbol each, always in a filled roundel of the verdict's colour (see RatingMark).
+    var symbol: String {
+        switch self {
+        case .never: "xmark"
+        case .meh: "minus"
+        case .solid: "hand.thumbsup.fill"
+        case .goBack: "arrow.uturn.backward"
+        case .obsessed: "heart.fill"
+        }
     }
     var line: String {
         switch self {
@@ -299,6 +306,10 @@ struct RatingSlider: View {
                     .accessibilityHidden(true)
                 }
                 Spacer(minLength: 12)
+                HStack(spacing: 12) {
+                    RatingMark(rating: rating, size: 40, inverted: true)
+                        .id("mark-\(rating.rawValue)")
+                        .transition(.scale.combined(with: .opacity))
                 Text(rating.word)
                     .font(Typo.display(48))
                     .lineLimit(1).minimumScaleFactor(0.7)
@@ -308,6 +319,7 @@ struct RatingSlider: View {
                         SpringKeyframe(1.06, duration: 0.1)
                         SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
                     }
+                }
                 Text(rating.line).font(.system(size: 17)).opacity(0.85)
                     .id("line-\(rating.rawValue)")
                     .transition(.opacity)

@@ -563,7 +563,7 @@ struct SDSwipeCard: View {
                         Text(card.line).font(Typo.secondary.weight(.medium)).lineLimit(1)
                         if let r = card.verdict {
                             HStack(spacing: 5) {
-                                Circle().fill(r.color).frame(width: 9, height: 9)
+                                RatingMark(rating: r, size: 16)
                                 Text(r.word).font(.system(size: 14, weight: .semibold))
                             }
                             .padding(.horizontal, 9).padding(.vertical, 4).background(.white.opacity(0.18), in: Capsule())

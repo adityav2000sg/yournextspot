@@ -42,6 +42,7 @@ enum Route: Hashable {
     case map
     case list(String)
     case visits
+    case friend(Friend)
 }
 
 struct RootView: View {
@@ -247,6 +248,7 @@ extension View {
             case .map: FullMapView()
             case .list(let id): ListDetailView(listID: id)
             case .visits: AllVisitsView()
+            case .friend(let f): FriendProfileView(friend: f)
             }
         }
     }

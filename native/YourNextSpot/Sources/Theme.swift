@@ -159,7 +159,23 @@ struct TagChip: View {
     }
 }
 
-/// A rating shown as a colour dot and its word. No numbers, no emoji.
+/// A verdict's badge: its symbol in a filled roundel of its colour. The same mark everywhere a verdict shows.
+struct RatingMark: View {
+    let rating: Rating
+    var size: CGFloat = 18
+    /// For a surface already in the verdict's colour: a white roundel with the symbol in colour.
+    var inverted = false
+    var body: some View {
+        Image(systemName: rating.symbol)
+            .font(.system(size: size * 0.5, weight: .bold))
+            .foregroundStyle(inverted ? rating.color : .white)
+            .frame(width: size, height: size)
+            .background(inverted ? Color.white : rating.color, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// A rating shown as its badge and its word. No numbers, no emoji.
 struct ScoreBadge: View {
     let rating: Rating
     var large = false
@@ -167,7 +183,7 @@ struct ScoreBadge: View {
     init(rating: Rating, large: Bool = false) { self.rating = rating; self.large = large }
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(rating.color).frame(width: large ? 12 : 9, height: large ? 12 : 9)
+            RatingMark(rating: rating, size: large ? 24 : 18)
             Text(rating.word).font(large ? .system(size: 20, weight: .semibold) : .system(size: 15, weight: .medium))
         }
         .accessibilityElement(children: .combine)

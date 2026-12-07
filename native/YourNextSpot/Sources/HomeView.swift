@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
     @State private var showSurprise = Launch.has("-surprise")
+    @State private var showHungry = false
     @State private var showImport = Launch.has("-import")
     @State private var showRate = false
     @State private var pull: CGFloat = 0
@@ -62,8 +63,15 @@ struct HomeView: View {
                         .padding(.horizontal, 16)
                         .staggerIn(0)
 
-                    // 2. One pick for right now.
-                    TonightCard().padding(.horizontal, 16).staggerIn(1)
+                    // 2. One pick for right now, only around a meal or drinks. Otherwise it waits behind "Hungry?" below.
+                    TimelineView(.periodic(from: .now, by: 300)) { t in
+                        if RightNow.window(t.date) != nil {
+                            TonightCard().padding(.horizontal, 16).staggerIn(1)
+                        } else {
+                            ToolTile(icon: "fork.knife", title: "Hungry?", sub: "One pick for right now, from your spots", color: Theme.primary) { showHungry = true }
+                                .padding(.horizontal, 16).staggerIn(1)
+                        }
+                    }
 
                     // A new account's checklist: sign in, calendar, lists, phone.
                     SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
@@ -76,7 +84,7 @@ struct HomeView: View {
                     WalkPastPrimer().padding(.horizontal, 16)
 
                     // Bookings your calendar remembers and you haven't logged.
-                    FromCalendarCard().padding(.horizontal, 16)
+                    CalendarHomeRow().padding(.horizontal, 16)
 
                     // Surprise me, up top once you've logged enough for us to know your taste.
                     if store.spotCount >= 10 {
@@ -152,6 +160,16 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
+            .sheet(isPresented: $showHungry) {
+                NavigationStack {
+                    ScrollView { TonightCard().padding(16) }
+                        .background(Theme.ground)
+                        .navigationTitle("Right now")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showHungry = false } } }
+                }
+                .presentationDetents([.medium, .large])
+            }
             .sheet(isPresented: $showSurprise) {
                 SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
             }
@@ -633,7 +651,7 @@ struct FullMapView: View {
                     Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                     if let last {
                         HStack(spacing: 5) {
-                            Circle().fill(last.rating.color).frame(width: 8, height: 8)
+                            RatingMark(rating: last.rating, size: 15)
                             Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                     } else {

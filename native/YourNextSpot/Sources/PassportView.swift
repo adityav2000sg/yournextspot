@@ -30,6 +30,9 @@ struct PassportView: View {
                     TopBar(title: "Passport", subtitle: since, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.bottom, 6)
 
+                    // Your eating type is about all of you, so it stays put whatever the filter.
+                    if !store.visits.isEmpty { ArchetypeCard().padding(.bottom, 6) }
+
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             Button { filter = nil } label: { TagChip(text: "Everything", selected: filter == nil) }.buttonStyle(.plain)
@@ -51,7 +54,6 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }
                     } else {
-                        if filter == nil { ArchetypeCard().staggerIn(0) }
                         Group {
                             HeroBlock(accent: accent, filter: filter, d: d).staggerIn(0)
                             CriticBlock(d: d, accent: accent).staggerIn(1)

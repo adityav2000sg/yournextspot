@@ -62,6 +62,9 @@ struct HomeView: View {
                         .buttonStyle(.pressable)
                         .padding(.horizontal, 16)
                         .staggerIn(0)
+                    // Somewhere none of your spots are: say so, rather than quietly showing another city.
+                    AwayCard(onSearch: { showSearch = true }).padding(.horizontal, 16)
+                    CoverageRow().padding(.horizontal, 16)
 
                     // 2. One pick for right now, only around a meal or drinks. Otherwise it waits behind "Hungry?" below.
                     TimelineView(.periodic(from: .now, by: 300)) { t in
@@ -102,7 +105,7 @@ struct HomeView: View {
                                     NavigationLink(value: Route.visits) { SectionHeader(title: "Lately", action: "All \(store.visits.count) visits") }
                                         .buttonStyle(.plain)
                                 } else {
-                                    SectionHeader(title: "Lately")
+                                    SectionHeader(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)")
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -124,7 +127,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: Theme.inside) {
                         SectionHeader(title: "Hit list", action: "\(store.wantToGo.count) to try").padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(alignment: .top, spacing: 12) {
                                 // This city first, then everywhere else, so a saved spot abroad is never hidden.
                                 ForEach(store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }) { p in
                                     NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
@@ -493,9 +496,10 @@ struct WantCard: View {
         VStack(alignment: .leading, spacing: 8) {
             PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
             Text(place.name).font(Typo.headline).lineLimit(1)
-            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary)
+            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
         }
-        .frame(width: 150, alignment: .leading)
+        // Every card the same size, top-aligned, whatever the name or area.
+        .frame(width: 150, alignment: .topLeading)
     }
 }
 

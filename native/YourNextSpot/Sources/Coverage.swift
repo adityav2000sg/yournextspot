@@ -1,0 +1,228 @@
+import SwiftUI
+import CoreLocation
+
+// MARK: - Where you are: Home is about the city you're standing in
+
+/// Which of your cities you're in right now. Home's lists follow it; the map still shows everywhere.
+@MainActor
+final class Whereabouts: ObservableObject {
+    static let shared = Whereabouts()
+    /// Nil until we have a fix. False when none of your spots is within 50 km.
+    @Published private(set) var nearby: Bool?
+    /// The town you're in, when it isn't one of yours ("Vienna"), so Home can say so.
+    @Published private(set) var hereName: String?
+    @Published private(set) var here: CLLocationCoordinate2D?
+
+    /// Switch Home to the city of yours you're in: the one whose spot is nearest you, within 50 km.
+    /// Nothing that close: Home shows the nearest city you have spots in, and says so.
+    func update(store: Store) async {
+        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        here = c
+        let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        var best: (id: String, d: Double)?
+        for p in store.visits.map(\.place) + store.wantToGo {
+            let d = me.distance(from: CLLocation(latitude: p.lat, longitude: p.lng))
+            if d < (best?.d ?? .infinity) { best = (p.cityKey, d) }
+        }
+        guard let best, store.cities.contains(where: { $0.id == best.id }) else { nearby = nil; return }
+        nearby = best.d < 50_000
+        if best.id != store.cityID { withAnimation(.snappy) { store.cityID = best.id } }
+        if nearby == false, hereName == nil {
+            hereName = (try? await CLGeocoder().reverseGeocodeLocation(me).first?.locality) ?? nil
+        } else if nearby == true {
+            hereName = nil
+        }
+    }
+}
+
+/// Home, when you're somewhere none of your spots are: say so, and what we're showing instead.
+struct AwayCard: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var where_ = Whereabouts.shared
+    var onSearch: () -> Void
+    var body: some View {
+        if where_.nearby == false {
+            HStack(spacing: 12) {
+                Image(systemName: "location.slash.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                    .frame(width: 38, height: 38).background(Theme.primary.opacity(0.12), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)
+                    Text("Showing \(store.city.name), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button(action: onSearch) {
+                    Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.onPrimary)
+                        .frame(width: 44, height: 44).background(Theme.primary, in: Circle())
+                }
+                .accessibilityLabel("Add a spot here")
+            }
+            .padding(12)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
+    }
+}
+
+// MARK: - Coverage: how much of each city (and country) you've eaten and drunk your way through
+
+enum Coverage {
+    /// "1.4%", "<0.1%" (never 0% when you've been somewhere), "12%" from 10% up.
+    static func percent(_ spots: Int, of total: Int) -> String? {
+        guard total > 0 else { return nil }
+        let p = min(1, Double(spots) / Double(total)) * 100
+        if spots > 0 && p < 0.1 { return "<0.1%" }
+        return p < 10 ? p.formatted(.number.precision(.fractionLength(1))) + "%" : Int(p.rounded()).formatted() + "%"
+    }
+
+    struct CityRow: Identifiable {
+        let city: City
+        let spots: Int
+        let byKind: [Experience: Int]
+        let index: CityIndex?
+        var id: String { city.id }
+    }
+    struct CountryRow: Identifiable {
+        let code: String
+        let flag: String
+        let name: String
+        let cities: [CityRow]
+        var id: String { code }
+        var spots: Int { cities.reduce(0) { $0 + $1.spots } }
+    }
+
+    @MainActor static func countries(_ store: Store) -> [CountryRow] {
+        let rows: [CityRow] = store.cities.filter { !$0.id.isEmpty }.compactMap { c in
+            let here = store.visits.filter { $0.place.cityKey == c.id }
+            let spots = Set(here.map { Outlet.key($0.place) }).count
+            guard spots > 0 else { return nil }
+            var kinds: [Experience: Int] = [:]
+            for e in Experience.allCases { kinds[e] = Set(here.filter { $0.place.experience == e }.map { Outlet.key($0.place) }).count }
+            return CityRow(city: c, spots: spots, byKind: kinds, index: store.indexes[c.id])
+        }
+        let code: (CityRow) -> String = { r in
+            store.visits.first { $0.place.cityKey == r.city.id && !$0.place.country.isEmpty }?.place.country.uppercased() ?? ""
+        }
+        return Dictionary(grouping: rows, by: code).map { k, v in
+            CountryRow(code: k, flag: City.flag(k),
+                       name: Locale.current.localizedString(forRegionCode: k) ?? (k.isEmpty ? "Elsewhere" : k),
+                       cities: v.sorted { $0.spots > $1.spots })
+        }
+        .sorted { $0.spots != $1.spots ? $0.spots > $1.spots : $0.name < $1.name }
+    }
+}
+
+/// Home's compact line under the map: each city's share, under its flag. Opens the full breakdown.
+struct CoverageRow: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let countries = Coverage.countries(store)
+        let cities = countries.flatMap(\.cities)
+        if !cities.isEmpty {
+            NavigationLink(value: Route.coverage) {
+                HStack(spacing: 10) {
+                    Image(systemName: "chart.pie.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(cities.prefix(4)) { r in
+                                HStack(spacing: 4) {
+                                    if !r.city.flag.isEmpty { Text(r.city.flag) }
+                                    Text(r.city.name).foregroundStyle(Theme.ink)
+                                    Text(r.index.flatMap { Coverage.percent(r.spots, of: $0.total) } ?? "\(r.spots)")
+                                        .foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                .font(Typo.secondary.weight(.semibold))
+                            }
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 14).frame(minHeight: 48)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("How much of each city you've covered")
+            .task(id: cities.map(\.id).joined()) { for r in cities { await store.loadIndex(for: r.city) } }
+        }
+    }
+}
+
+/// The full breakdown: every country, its cities, and how much of each you've done, overall and by kind.
+struct CoverageView: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let countries = Coverage.countries(store)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 0) {
+                    stat("\(store.spotCount)", store.spotCount == 1 ? "spot overall" : "spots overall")
+                    stat("\(countries.flatMap(\.cities).count)", countries.flatMap(\.cities).count == 1 ? "city" : "cities")
+                    stat("\(countries.filter { !$0.code.isEmpty }.count)", countries.count == 1 ? "country" : "countries")
+                }
+                .padding(.vertical, 14)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+
+                ForEach(countries) { c in
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.title)
+                            Spacer()
+                            Text("\(c.spots) \(c.spots == 1 ? "spot" : "spots")").font(Typo.secondary).foregroundStyle(.secondary)
+                        }
+                        ForEach(c.cities) { r in cityCard(r) }
+                    }
+                }
+                Text("Counted against every restaurant, café and bar OpenStreetMap knows in each city.")
+                    .font(Typo.caption).foregroundStyle(.secondary)
+            }
+            .padding(16)
+        }
+        .background(Theme.ground)
+        .navigationTitle("How much you've covered")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { for r in countries.flatMap(\.cities) { await store.loadIndex(for: r.city) } }
+    }
+
+    private func stat(_ v: String, _ l: String) -> some View {
+        VStack(spacing: 2) {
+            Text(v).font(Typo.display(24)).foregroundStyle(Theme.ink)
+            Text(l).font(Typo.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func cityCard(_ r: Coverage.CityRow) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(r.city.name).font(Typo.headline)
+                Spacer()
+                if let i = r.index, let p = Coverage.percent(r.spots, of: i.total) {
+                    Text(p).font(Typo.display(22)).foregroundStyle(Theme.primaryText)
+                }
+            }
+            if let i = r.index, i.total > 0 {
+                Text("\(r.spots) of \(i.total.formatted()) spots").font(Typo.caption).foregroundStyle(.secondary)
+                GeometryReader { g in
+                    Capsule().fill(Theme.ink.opacity(0.08)).overlay(alignment: .leading) {
+                        Capsule().fill(Theme.primary).frame(width: max(6, g.size.width * min(1, Double(r.spots) / Double(i.total))))
+                    }
+                }
+                .frame(height: 6)
+                HStack(spacing: 8) {
+                    ForEach(Experience.allCases) { e in
+                        let n = r.byKind[e] ?? 0
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
+                            Text(Coverage.percent(n, of: i.count(e)) ?? "–").font(Typo.headline).foregroundStyle(n > 0 ? e.color : .secondary)
+                            Text("\(n) of \(i.count(e).formatted())").font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            } else {
+                Text("\(r.spots) \(r.spots == 1 ? "spot" : "spots"). Counting the rest of \(r.city.name)…").font(Typo.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}

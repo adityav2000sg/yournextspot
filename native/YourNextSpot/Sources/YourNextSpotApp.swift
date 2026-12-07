@@ -43,6 +43,7 @@ enum Route: Hashable {
     case list(String)
     case visits
     case friend(Friend)
+    case coverage
 }
 
 struct RootView: View {
@@ -193,20 +194,7 @@ struct TopBar: View {
     @Binding var showProfile: Bool
     @Environment(\.scenePhase) private var phase
 
-    /// Home is wherever you are: switch it to the city of yours you're standing in (any spot of it within 40 km),
-    /// every time Chili comes to the front. Browsing somewhere else is what the map is for.
-    private func locate() async {
-        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
-        let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
-        var best: (id: String, d: Double)?
-        for p in store.visits.map(\.place) + store.wantToGo {
-            let d = me.distance(from: CLLocation(latitude: p.lat, longitude: p.lng))
-            if d < 40_000, d < (best?.d ?? .infinity) { best = (p.cityKey, d) }
-        }
-        if let id = best?.id, id != store.cityID, store.cities.contains(where: { $0.id == id }) {
-            withAnimation(.snappy) { store.cityID = id }
-        }
-    }
+    private func locate() async { await Whereabouts.shared.update(store: store) }
 
     var body: some View {
         HStack(alignment: .center) {
@@ -255,6 +243,7 @@ extension View {
             case .map: FullMapView()
             case .list(let id): ListDetailView(listID: id)
             case .visits: AllVisitsView()
+            case .coverage: CoverageView()
             case .friend(let f): FriendProfileView(friend: f)
             }
         }

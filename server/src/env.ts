@@ -46,6 +46,14 @@ export const env = {
   // Smart picks: Gemini tagging calls a day, and Google rating checks a day (Text Search Enterprise; ~1,000 free a month).
   recsAiDailyCap: Number(process.env.RECS_AI_DAILY_CAP ?? 300),
   googleRatingsDailyCap: Number(process.env.GOOGLE_RATINGS_DAILY_CAP ?? 30),
+  // "Talked about": Gemini reads new food press/blog article titles once a week per city (a few calls a week).
+  buzzAiDailyCap: Number(process.env.BUZZ_AI_DAILY_CAP ?? 40),
+  buzzFeedsJson: process.env.BUZZ_FEEDS_JSON ?? "",
+  // "What people are saying": a live Google-grounded Gemini summary, shown only to the person who asked, never stored.
+  // Gemini 2.5 Flash/Flash-Lite share 1,500 grounded requests a day free, so the defaults stay inside that.
+  wordAiModel: process.env.WORD_AI_MODEL ?? "gemini-2.5-flash",
+  wordAiDailyCap: Number(process.env.WORD_AI_DAILY_CAP ?? 400),
+  wordPerPersonDaily: Number(process.env.WORD_PER_PERSON_DAILY ?? 6),
   // Phone numbers checked by text (Firebase Phone Auth on the Google Cloud project). Each check sends one SMS:
   // the first 10 a day are free, then about US$0.01-0.09 each, so this daily allowance is the spending cap.
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? "chili-516914",

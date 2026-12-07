@@ -54,3 +54,13 @@ export class PlaceIndex<T> {
     return i;
   }
 }
+
+/**
+ * The brand behind an outlet's name, so "Dumpling Darlings (Amoy Street)", "Dumpling Darlings @ Outram" and
+ * "The Dumpling Darlings - Tanjong Pagar" all come out as "dumpling darlings". Pair it with the city.
+ */
+export function brandKey(name: string): string {
+  let s = name.replace(/\s*[([].*?[)\]]\s*/g, " ");
+  s = s.split(/\s*@\s*|\s+[|–—-]\s+/)[0];
+  return normName(s).replace(/^the /, "");
+}

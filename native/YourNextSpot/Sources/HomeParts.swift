@@ -65,12 +65,8 @@ struct HomeHero: View {
             HStack(spacing: 0) {
                 HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
                 Divider().frame(height: 34)
-                // How much of the city you're in you've done, once we've counted it; this month until then.
-                if let i = store.indexes[city.id], let p = Coverage.percent(store.spots(in: city), of: i.total) {
-                    HeroText(value: p, label: "of \(city.name)")
-                } else {
-                    HeroStat(value: Double(store.monthCount), label: "this month")
-                }
+                // City and country coverage lives on Passport; Home keeps it simple.
+                HeroStat(value: Double(store.monthCount), label: "this month")
                 Divider().frame(height: 34)
                 if countries > 1 { HeroStat(value: Double(countries), label: "countries") }
                 else if cities.count > 1 { HeroStat(value: Double(cities.count), label: "cities") }
@@ -85,8 +81,6 @@ struct HomeHero: View {
         .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
         .onChange(of: phase) { _, p in if p == .active { flyIfDue() } }
         .onChange(of: store.city.id) { flyIfDue() }
-        // Count the city so the middle stat can say how much of it you've done.
-        .task(id: store.city.id) { await store.loadIndex(for: store.city) }
     }
 }
 

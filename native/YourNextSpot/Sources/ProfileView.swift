@@ -127,7 +127,9 @@ struct ProfileView: View {
                             SettingsPage("Account") {
                                 Section {
                                     Button("Sign out") { confirmSignOut = true }
-                                    Button("Delete account", role: .destructive) { confirmDelete = true }
+                                    Button(role: .destructive) { confirmDelete = true } label: {
+                                        Text("Delete account").fontWeight(.bold).foregroundStyle(Color.red)
+                                    }
                                 } footer: {
                                     Text("Deleting removes your account, visits, lists and friends from our servers and this phone. It can't be undone.")
                                 }

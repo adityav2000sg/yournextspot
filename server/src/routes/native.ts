@@ -179,10 +179,16 @@ nativeRouter.post("/auth/dev", async (req, res) => {
 
 // ---------- Profile ----------
 
+// The app calls this on every launch. A sign-in more than a week old gets a fresh 180-day token back, so someone
+// who keeps using Chili is never signed out by the clock (older apps ignore the extra field).
+const RENEW_AFTER_S = 7 * 24 * 3600;
 nativeRouter.get("/me", requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: me(req).userId } });
   if (!user) return res.status(401).json({ error: "Account not found." });
-  res.json({ user: serializeMe(await ensureInviteCode(user.id)) });
+  const iat = (req as typeof req & { auth?: { iat?: number } }).auth?.iat;
+  const stale = typeof iat !== "number" || Date.now() / 1000 - iat > RENEW_AFTER_S;
+  const token = stale ? signToken({ userId: user.id, email: user.email }, "180d") : undefined;
+  res.json({ user: serializeMe(await ensureInviteCode(user.id)), ...(token ? { token } : {}) });
 });
 
 nativeRouter.patch("/me", requireAuth, async (req, res) => {

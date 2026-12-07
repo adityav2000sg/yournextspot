@@ -544,6 +544,17 @@ struct FullMapView: View {
                 }
             }
         }
+        // Everywhere and Heat float on the map, top left (Apple's own controls sit top right), so the filter
+        // row above never gets squeezed and cut off.
+        .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 0) {
+                if store.cities.count > 1 { fitButton }
+                HeatToggle(on: $heat)
+            }
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .padding(.leading, 12)
+            .padding(.top, 6)
+        }
         .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
@@ -567,10 +578,8 @@ struct FullMapView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .padding(.leading, 16)
+                    .padding(.horizontal, 16)
                 }
-                if store.cities.count > 1 { fitButton }
-                HeatToggle(on: $heat).padding(.trailing, 16)
             }
             .padding(.vertical, 8)
             .background(.bar)

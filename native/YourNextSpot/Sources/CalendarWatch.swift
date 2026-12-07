@@ -2,6 +2,7 @@ import SwiftUI
 import EventKit
 import MapKit
 import UserNotifications
+import CryptoKit
 
 // MARK: - Bookings from your calendar, picked up on their own
 //
@@ -24,6 +25,9 @@ final class CalendarWatch: ObservableObject {
         let place: Place
         let date: Date
         var title: String? = nil   // the event's own name, so you can see why it was picked
+        /// The same booking on any phone: a hash of the calendar's own id for the event and its start time.
+        /// "Not a visit" is kept on your account under this, so every phone hides it.
+        var sync: String? = nil
     }
 
     /// Past bookings you haven't logged yet.
@@ -74,6 +78,11 @@ final class CalendarWatch: ObservableObject {
     /// Search text → the place it named (nil: searched, not a food or drink place).
     private var cache: [String: Place?] = [:]
 
+    // What your account remembers you hid (keys only), and hides or restores not sent yet. Per account.
+    private static let accountKey = "calendar-account-hidden", queuedKey = "calendar-hides-queued"
+    private var accountHidden = Set(UserDefaults.standard.stringArray(forKey: "calendar-account-hidden") ?? [])
+    private var queued = (UserDefaults.standard.dictionary(forKey: "calendar-hides-queued") as? [String: Bool]) ?? [:]
+
     init() {
         let d = UserDefaults.standard
         // v2 matches by name, not just address: look again from scratch with the stricter rule.
@@ -105,6 +114,12 @@ final class CalendarWatch: ObservableObject {
         /// The event, or for a repeating one this occurrence of it (every occurrence shares one event id).
         let id: String
         let queries: [(text: String, name: String, region: MKCoordinateRegion?)]
+        /// Booking.sync: the same on every phone (this phone's event id isn't).
+        var sync: String? {
+            guard let ext = event.calendarItemExternalIdentifier, !ext.isEmpty else { return nil }
+            let raw = "\(ext)@\(Int(event.startDate.timeIntervalSince1970))"
+            return SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
     }
 
     /// Reads the calendar off the main thread: years of events can take a moment, and the app shouldn't stutter.
@@ -219,6 +234,12 @@ final class CalendarWatch: ObservableObject {
         guard runID == me, !Task.isCancelled else { return }
         reconcile(store: store)
         sweep(store: store)
+        // Line up with your account: bookings found before this build get their phone-independent key, hides made
+        // on this phone go up, and ones you hid (or brought back) on another phone follow here.
+        backfillSync(from: all)
+        await pushHides()
+        await pullHides()
+        guard runID == me, !Task.isCancelled else { return }
         // Events already checked are matched again from the remembered searches (no new Apple Maps calls), so a
         // booking that slipped out of every list (an older build dropped it on Cancel) comes back.
         var recovered: [Booking] = []
@@ -283,11 +304,13 @@ final class CalendarWatch: ObservableObject {
     private func handle(_ c: Candidate, _ place: Place, store: Store, newPast: inout [Booking], quiet: Bool = false) {
         let e = c.event
         if e.endDate < .now {
-            let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title)
+            let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title, sync: c.sync)
             let known = unlogged.contains { $0.id == b.id } || hidden.contains { $0.id == b.id } || logged.contains { $0.id == b.id }
                 || newPast.contains { $0.id == b.id }
             guard !known else { return }
-            if Self.isLogged(b, in: store) { logged.insert(b, at: 0); save() } else { newPast.append(b) }
+            if Self.isLogged(b, in: store) { logged.insert(b, at: 0); save() }
+            else if let k = b.sync, accountHidden.contains(k) { hidden.insert(b, at: 0); save() }   // hidden on another phone
+            else { newPast.append(b) }
         } else {
             guard !quiet else { return }
             if !store.visited(place) { store.setHitList(place, on: true) }
@@ -398,12 +421,85 @@ final class CalendarWatch: ObservableObject {
         hidden.removeAll { $0.id == b.id }
         hidden.insert(b, at: 0)
         save()
+        if let k = b.sync { queue(k, hide: true) }
     }
 
     func restore(_ b: Booking) {
         hidden.removeAll { $0.id == b.id }
         unlogged = (unlogged + [b]).sorted { $0.date > $1.date }
         save()
+        if let k = b.sync { queue(k, hide: false) }
+    }
+
+    // MARK: Hidden bookings live on your account
+
+    private func queue(_ key: String, hide: Bool) {
+        queued[key] = hide
+        if hide { accountHidden.insert(key) } else { accountHidden.remove(key) }
+        persistAccount()
+        Task { await pushHides() }
+    }
+
+    /// Bookings found before keys existed: fill their key in from this run's events.
+    private func backfillSync(from all: [Candidate]) {
+        let keys = Dictionary(all.compactMap { c in c.sync.map { (c.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        var changed = false
+        for i in unlogged.indices where unlogged[i].sync == nil { if let k = keys[unlogged[i].id] { unlogged[i].sync = k; changed = true } }
+        for i in logged.indices where logged[i].sync == nil { if let k = keys[logged[i].id] { logged[i].sync = k; changed = true } }
+        for i in hidden.indices where hidden[i].sync == nil {
+            guard let k = keys[hidden[i].id] else { continue }
+            hidden[i].sync = k
+            changed = true
+            // Hidden on this phone before your account kept them: send it up.
+            if !accountHidden.contains(k), queued[k] == nil { queued[k] = true; accountHidden.insert(k) }
+        }
+        if changed { save(); persistAccount() }
+    }
+
+    /// Sends hides and restores made here. Offline or the server busy: they wait for the next run.
+    private func pushHides() async {
+        guard !AppConfig.demo, API.token != nil else { return }
+        for (key, hide) in queued {
+            guard let status = try? await API.send(hide ? "PUT" : "DELETE", "/calendar/hidden/\(key)") else { return }
+            if status >= 500 || status == 429 || status == 408 { return }
+            // Done, or refused for good: either way it's off the list (unless it changed again meanwhile).
+            if queued[key] == hide { queued[key] = nil }
+        }
+        persistAccount()
+    }
+
+    /// Takes your account's list. A booking hidden on another phone hides here; one brought back there comes back here.
+    private func pullHides() async {
+        guard !AppConfig.demo, API.token != nil else { return }
+        struct R: Decodable { let keys: [String] }
+        guard let r: R = try? await API.call("GET", "/calendar/hidden") else { return }
+        let before = accountHidden
+        // Changes still waiting to go up win over the account's copy.
+        var now = Set(r.keys)
+        for (k, hide) in queued { if hide { now.insert(k) } else { now.remove(k) } }
+        accountHidden = now
+        let hideHere = unlogged.filter { b in b.sync.map { now.contains($0) } ?? false }
+        let bringBack = hidden.filter { b in b.sync.map { before.contains($0) && !now.contains($0) } ?? false }
+        if !hideHere.isEmpty || !bringBack.isEmpty {
+            unlogged.removeAll { b in hideHere.contains { $0.id == b.id } }
+            hidden.removeAll { b in bringBack.contains { $0.id == b.id } }
+            hidden = hideHere + hidden
+            unlogged = (unlogged + bringBack).sorted { $0.date > $1.date }
+            save()
+        }
+        persistAccount()
+    }
+
+    private func persistAccount() {
+        UserDefaults.standard.set(Array(accountHidden), forKey: Self.accountKey)
+        UserDefaults.standard.set(queued, forKey: Self.queuedKey)
+    }
+
+    /// Sign-out or another account: the account's list was theirs. What this phone hid stays hidden here.
+    func forgetAccount() {
+        accountHidden = []
+        queued = [:]
+        persistAccount()
     }
 
     private func notify(_ b: [Booking]) async {

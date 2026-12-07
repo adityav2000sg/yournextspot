@@ -57,7 +57,8 @@ struct CardSheen: ViewModifier {
         let i = max(0, min(4, Int((heat * 4).rounded())))
         let (c, o) = steps[i]
         let core = i == 4 ? c : c.mix(with: Color(red: 1, green: 0.93, blue: 0.82), by: 0.25)
-        return [.clear, c.opacity(o * 0.5), core.opacity(o), c.opacity(o * 0.5), .clear]
+        // Subtle: a sheen, not a glare.
+        return [.clear, c.opacity(o * 0.18), core.opacity(o * 0.38), c.opacity(o * 0.18), .clear]
     }
 
     func body(content: Content) -> some View {
@@ -69,7 +70,7 @@ struct CardSheen: ViewModifier {
                         .frame(width: g.size.width * 0.9, height: g.size.height * 2.4)
                         .rotationEffect(.degrees(24 + ty * 10))
                         .position(x: g.size.width * (0.5 + tx * 0.75), y: g.size.height * (0.5 - ty * 0.2))
-                        .blendMode(.plusLighter)
+                        .blendMode(.softLight)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                 .allowsHitTesting(false)

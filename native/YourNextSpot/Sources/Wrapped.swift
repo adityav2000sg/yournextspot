@@ -65,7 +65,9 @@ struct WrappedData {
     }
 
     /// What the year-end recap is called. One place to change it.
-    static let name = "Tasting Menu"
+    static let name = "Connoisseur"
+    /// How the year's recap is written: "Connoisseur 2026".
+    static func title(_ year: Int) -> String { "\(name) \(String(year))" }
 
     /// November: the recap is coming. Counts down to 1 December.
     static var teaser: Bool {
@@ -164,7 +166,7 @@ struct WrappedView: View {
         }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             ShareLink(item: Image(uiImage: item.image), preview: SharePreview("My \(String(d.year)) on Chili", image: Image(uiImage: item.image))) {
-                Label("Share my \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
+                Label("Share my \(WrappedData.title(d.year))", systemImage: "square.and.arrow.up").font(Typo.headline)
             }
             .presentationDetents([.height(160)])
         }
@@ -398,7 +400,7 @@ struct RecapTeaserCard: View {
         let days = WrappedData.daysToGo
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your \(String(year)) \(WrappedData.name)").font(Typo.display(24)).foregroundStyle(.white)
+                Text(WrappedData.title(year)).font(Typo.display(24)).foregroundStyle(.white)
                 Text("Served 1 December. Every spot you log until then makes the menu.")
                     .font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             }
@@ -428,7 +430,7 @@ struct WrappedEntryCard: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Your \(String(year)) \(WrappedData.name)").font(Typo.display(26)).foregroundStyle(.white)
+                    Text(WrappedData.title(year)).font(Typo.display(26)).foregroundStyle(.white)
                     Text("Your year in food and drink is ready").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)

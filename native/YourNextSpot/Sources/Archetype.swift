@@ -40,6 +40,8 @@ struct ArchetypeCard: View {
     static let caramel = Color(red: 0.78, green: 0.53, blue: 0.29)
     static let barWine = Color(red: 0.55, green: 0.10, blue: 0.20)
     private let blush = Color(red: 246 / 255, green: 213 / 255, blue: 209 / 255)
+    /// The chili spice-level row is hidden while levels are being redesigned (not a chili contest).
+    static let showLevel = false
 
     var body: some View {
         Group {
@@ -52,7 +54,7 @@ struct ArchetypeCard: View {
                     .foregroundStyle(blush)
                     Text(a.title).font(Typo.display(30)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                     Text(a.line).font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-                    if let l = a.level {
+                    if Self.showLevel, let l = a.level {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 HStack(spacing: 2) {

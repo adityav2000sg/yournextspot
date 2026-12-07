@@ -110,42 +110,6 @@ enum Coverage {
     }
 }
 
-/// Home's compact line under the map: each city's share, under its flag. Opens the full breakdown.
-struct CoverageRow: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        let countries = Coverage.countries(store)
-        let cities = countries.flatMap(\.cities)
-        if !cities.isEmpty {
-            NavigationLink(value: Route.coverage) {
-                HStack(spacing: 10) {
-                    Image(systemName: "chart.pie.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 14) {
-                            ForEach(cities.prefix(4)) { r in
-                                HStack(spacing: 4) {
-                                    if !r.city.flag.isEmpty { Text(r.city.flag) }
-                                    Text(r.city.name).foregroundStyle(Theme.ink)
-                                    Text(r.index.flatMap { Coverage.percent(r.spots, of: $0.total) } ?? "\(r.spots)")
-                                        .foregroundStyle(.secondary).monospacedDigit()
-                                }
-                                .font(Typo.secondary.weight(.semibold))
-                            }
-                        }
-                    }
-                    .allowsHitTesting(false)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 14).frame(minHeight: 48)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel("How much of each city you've covered")
-            .task(id: cities.map(\.id).joined()) { for r in cities { await store.loadIndex(for: r.city) } }
-        }
-    }
-}
-
 /// The full breakdown: every country, its cities, and how much of each you've done, overall and by kind.
 struct CoverageView: View {
     @EnvironmentObject var store: Store

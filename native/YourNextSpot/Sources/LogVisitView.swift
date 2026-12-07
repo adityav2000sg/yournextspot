@@ -91,7 +91,7 @@ struct LogVisitView: View {
                                 .datePickerStyle(.graphical).tint(tint)
                                 .padding(8)
                                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .transition(.opacity.combined(with: .move(edge: .top)))
+                                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                                 .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
                         }
                         FlowLayout(spacing: 8) {

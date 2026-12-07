@@ -461,7 +461,7 @@ struct PlacePage: View {
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     }
                     .padding(.leading, 52).padding(.trailing, 16).padding(.bottom, 14)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.opacity)
                 }
             }
         } else if let raw = info?.hours {

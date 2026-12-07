@@ -72,7 +72,8 @@ struct InviteCard: View {
             }
             HStack(spacing: 10) {
                 stat("\(spots)", spots == 1 ? "spot" : "spots")
-                stat("\(max(cities, spots > 0 ? 1 : 0))", cities == 1 ? "city" : "cities")
+                let shownCities = max(cities, spots > 0 ? 1 : 0)
+                stat("\(shownCities)", shownCities == 1 ? "city" : "cities")
             }
             if let best {
                 VStack(alignment: .leading, spacing: 4) {

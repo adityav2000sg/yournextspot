@@ -360,6 +360,8 @@ struct ImportHistoryView: View {
 
     @State private var step: Step = .source
     @State private var text = ""
+    /// Parsed once per change to the text, not three times every render.
+    @State private var parsed: [ImportCandidate] = []
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var importingFile = false
     @State private var reading = false
@@ -479,16 +481,16 @@ struct ImportHistoryView: View {
                                 Text("Opening Apple Maps links").font(Typo.caption).foregroundStyle(.secondary)
                             }
                         } else if !text.isEmpty {
-                            let n = HistoryImport.candidates(fromText: text).count
+                            let n = parsed.count
                             Text(n == 1 ? "1 place" : "\(n) places").font(Typo.caption).foregroundStyle(.secondary)
                         }
                     }
                     PrimaryButton(title: "Find these places", icon: "sparkle.magnifyingglass") {
                         typing = false
-                        start(HistoryImport.candidates(fromText: text))
+                        start(parsed)
                     }
-                    .disabled(openingLinks || HistoryImport.candidates(fromText: text).isEmpty)
-                    .opacity(openingLinks || HistoryImport.candidates(fromText: text).isEmpty ? 0.5 : 1)
+                    .disabled(openingLinks || parsed.isEmpty)
+                    .task(id: text) { parsed = HistoryImport.candidates(fromText: text) }
                 }
 
                 Text("Or").font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)

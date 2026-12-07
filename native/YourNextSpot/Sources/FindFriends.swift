@@ -27,7 +27,7 @@ struct PhoneContact: Identifiable, Hashable {
 
 @MainActor
 final class FindFriendsModel: ObservableObject {
-    enum State { case idle, asking, denied, loading, ready }
+    enum State { case idle, explain, asking, denied, loading, failed, ready }
     @Published var state: State = .idle
     @Published var onChili: [(contact: String, match: ContactMatch)] = []
     @Published var others: [PhoneContact] = []
@@ -36,9 +36,11 @@ final class FindFriendsModel: ObservableObject {
         SHA256.hash(data: Data(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    func start() async {
+    /// `allowed` is a tap on "Find my friends": before that, say what happens before iOS asks.
+    func start(allowed: Bool = false) async {
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .denied || status == .restricted { state = .denied; return }
+        if status == .notDetermined && !allowed { state = .explain; return }
         if status == .notDetermined {
             state = .asking
             let ok = (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
@@ -64,6 +66,7 @@ final class FindFriendsModel: ObservableObject {
         struct Body: Encodable { let hashes: [String] }
         struct R: Decodable { let people: [ContactMatch] }
         let r: R? = hashes.isEmpty ? nil : try? await API.call("POST", "/friends/match", body: Body(hashes: hashes))
+        if r == nil && !hashes.isEmpty { state = .failed; return }
         let people = r?.people ?? []
         var matched = Set<String>()
         onChili = people.compactMap { m in
@@ -102,6 +105,25 @@ struct FindFriendsView: View {
         NavigationStack {
             Group {
                 switch model.state {
+                case .explain:
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Find friends already on Chili").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                        Text("Chili checks your contacts against people on Chili. Your phone scrambles each number and email before anything is sent, and names never leave your phone.")
+                            .font(Typo.body).foregroundStyle(.secondary)
+                        PrimaryButton(title: "Find my friends", icon: "person.2.fill") { Task { await model.start(allowed: true) } }
+                        InviteShareLink { Text("Send your invite link instead").font(Typo.headline).foregroundStyle(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44) }
+                    }
+                    .padding(Theme.margin)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                case .failed:
+                    VStack(spacing: 14) {
+                        Image(systemName: "wifi.exclamationmark").font(.system(size: 34)).foregroundStyle(.secondary)
+                        Text("Couldn't reach Chili").font(Typo.headline)
+                        Text("Check your connection and try again.").font(Typo.secondary).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await model.start(allowed: true) } }
+                            .font(Typo.headline).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .idle, .asking, .loading:
                     VStack(spacing: 14) {
                         ProgressView()

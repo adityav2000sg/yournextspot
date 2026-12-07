@@ -315,7 +315,20 @@ final class Showdown: ObservableObject {
         if demo { return }
         guard let secret else { return }
         struct Body: Encodable { let match: Int; let pick: String }
-        Task { if let r: Wrapped = try? await Self.post(code: room.code, "vote", body: Body(match: i, pick: pick), secret: secret) { apply(r.room) } }
+        Task {
+            // One retry; if the vote still doesn't land, put the buttons back so you can vote again.
+            for attempt in 0..<2 {
+                if let r: Wrapped = try? await Self.post(code: room.code, "vote", body: Body(match: i, pick: pick), secret: secret) { apply(r.room); return }
+                if attempt == 0 { try? await Task.sleep(for: .seconds(1)) }
+            }
+            if var back = self.room, back.matches.indices.contains(i), back.matches[i].myVote == pick {
+                back.matches[i].myVote = nil
+                if pick == back.matches[i].a { back.matches[i].votesA = max(0, back.matches[i].votesA - 1) } else { back.matches[i].votesB = max(0, back.matches[i].votesB - 1) }
+                if let meID { back.matches[i].voters.removeAll { $0 == meID } }
+                self.room = back
+            }
+            self.error = "Your vote didn't go through. Try again."
+        }
     }
 
     func playAgain() async {
@@ -417,10 +430,19 @@ final class Showdown: ObservableObject {
             var failures = 0
             while !Task.isCancelled {
                 guard let self, let room = self.room else { return }
+                // In the background, wait to come back rather than polling a room nobody is looking at.
+                while UIApplication.shared.applicationState == .background && !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                }
+                let started = Date.now
                 do {
                     let r: Wrapped = try await Self.get(code: room.code, since: room.version, secret: self.secret)
                     failures = 0
+                    let changed = r.room.version != self.room?.version
                     self.apply(r.room)
+                    // Never hammer the server: at least 300 ms between polls, a full second when nothing moved.
+                    let gap = (changed ? 0.3 : 1.0) - Date.now.timeIntervalSince(started)
+                    if gap > 0 { try? await Task.sleep(for: .seconds(gap)) }
                 } catch APIError.server(let m) where m.contains("finished") || m.contains("wrong") {
                     self.error = "That game has ended."
                     return

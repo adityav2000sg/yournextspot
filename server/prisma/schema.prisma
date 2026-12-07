@@ -315,6 +315,8 @@ model PlaceListItem {
   listId    String
   placeKey  String
   place     Json
+  /// Where it sits in the list (the app's order). Items are rewritten together, so createdAt can't tell them apart.
+  position  Int       @default(0)
   createdAt DateTime  @default(now())
 
   @@unique([listId, placeKey])

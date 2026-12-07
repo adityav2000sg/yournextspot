@@ -351,7 +351,7 @@ nativeRouter.get("/lists", requireAuth, async (req, res) => {
   const lists = await prisma.placeList.findMany({
     where: { userId: me(req).userId },
     orderBy: { createdAt: "asc" },
-    include: { items: { orderBy: { createdAt: "asc" } } },
+    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] } },
   });
   res.json({
     lists: lists.map((l) => ({
@@ -375,7 +375,7 @@ nativeRouter.put("/lists/:clientKey", requireAuth, async (req, res) => {
     await tx.placeListItem.deleteMany({ where: { listId: l.id } });
     if (body.data.items.length) {
       await tx.placeListItem.createMany({
-        data: body.data.items.map((i) => ({ listId: l.id, placeKey: i.placeKey, place: i.place })),
+        data: body.data.items.map((i, position) => ({ listId: l.id, placeKey: i.placeKey, place: i.place, position })),
         skipDuplicates: true,
       });
     }

@@ -29,18 +29,28 @@ const query = z.object({
 
 
 const BASE = "https://places.googleapis.com/v1";
+// Google answers in well under a second; a hung connection mustn't hold the request (or the phone) for minutes.
+const TIMEOUT_MS = 5000;
 
-async function googleId(key: string, name: string, lat: number, lng: number): Promise<string | null> {
+/** Google's place ID for one of ours; null when Google has no match, "error" when Google couldn't be reached. */
+async function googleId(key: string, name: string, lat: number, lng: number): Promise<string | null | "error"> {
   const known = await prisma.googlePlaceRef.findUnique({ where: { key } });
   if (known) return known.googleId;
-  const r = await fetch(`${BASE}/places:searchText`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": "places.id" },
-    body: JSON.stringify({ textQuery: name, pageSize: 1, locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: 250 } } }),
-  });
-  if (!r.ok) return null;   // don't cache failures: try again next time
-  const data = (await r.json()) as { places?: { id: string }[] };
-  const id = data.places?.[0]?.id ?? null;
+  let id: string | null;
+  try {
+    const r = await fetch(`${BASE}/places:searchText`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": "places.id" },
+      body: JSON.stringify({ textQuery: name, pageSize: 1, locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: 250 } } }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!r.ok) return null;   // don't cache failures: try again next time
+    const data = (await r.json()) as { places?: { id: string }[] };
+    id = data.places?.[0]?.id ?? null;
+  } catch (e) {
+    console.warn("Google place lookup failed:", e instanceof Error ? e.message : e);
+    return "error";
+  }
   await prisma.googlePlaceRef.upsert({ where: { key }, create: { key, googleId: id }, update: { googleId: id, checkedAt: new Date() } });
   return id;
 }
@@ -58,23 +68,37 @@ const isAdmin = (req: Request) => env.adminEmails.includes((me(req)?.email ?? ""
 /** Google's photos for a place, best first (listing them is free: Place Details, IDs only). */
 async function photosFor(key: string, name: string, lat: number, lng: number): Promise<GPhoto[] | "error"> {
   const id = await googleId(key, name, lat, lng);
+  if (id === "error") return "error";
   if (!id) return [];
   // Photo names can't be stored, so list them fresh each time.
-  const d = await fetch(`${BASE}/places/${encodeURIComponent(id)}`, {
-    headers: { "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": "photos" },
-  });
-  if (!d.ok) return "error";
-  const details = (await d.json()) as { photos?: GPhoto[] };
-  return rankPhotos(details.photos ?? []);
+  try {
+    const d = await fetch(`${BASE}/places/${encodeURIComponent(id)}`, {
+      headers: { "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": "photos" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!d.ok) return "error";
+    const details = (await d.json()) as { photos?: GPhoto[] };
+    return rankPhotos(details.photos ?? []);
+  } catch (e) {
+    console.warn("Google place photos failed:", e instanceof Error ? e.message : e);
+    return "error";
+  }
 }
 
 /** One billed download. Null when Google gave nothing back. */
 async function media(photo: GPhoto, w: number) {
-  const m = await fetch(`${BASE}/${photo.name}/media?maxWidthPx=${w}&skipHttpRedirect=true`, {
-    headers: { "X-Goog-Api-Key": env.googlePlacesKey },
-  });
-  if (!m.ok) return null;
-  const { photoUri } = (await m.json()) as { photoUri?: string };
+  let photoUri: string | undefined;
+  try {
+    const m = await fetch(`${BASE}/${photo.name}/media?maxWidthPx=${w}&skipHttpRedirect=true`, {
+      headers: { "X-Goog-Api-Key": env.googlePlacesKey },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!m.ok) return null;
+    ({ photoUri } = (await m.json()) as { photoUri?: string });
+  } catch (e) {
+    console.warn("Google photo download failed:", e instanceof Error ? e.message : e);
+    return null;
+  }
   if (!photoUri) return null;
   const author = photo.authorAttributions?.[0];
   return { url: photoUri, attribution: author?.displayName ?? null, attributionUrl: author?.uri ?? null };

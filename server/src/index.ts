@@ -26,6 +26,17 @@ import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
+import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
+
+// A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+});
+// A synchronous throw outside any request leaves the process in an unknown state: log it, then let Railway restart us.
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+  process.exit(1);
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -95,6 +106,10 @@ if (fs.existsSync(clientDist)) {
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }
+
+// Every async handler above now sends its errors to finalErrorHandler instead of crashing the process.
+catchAsyncErrors(app);
+app.use(finalErrorHandler);
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();

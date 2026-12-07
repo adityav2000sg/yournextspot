@@ -465,12 +465,19 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   res.json({ friend: person(inviter) });
 });
 
+const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+/** Idempotent: a double tap (two requests at once) ends with one accepted friendship, not a unique-constraint error. */
 async function befriend(a: string, b: string) {
-  const existing = await prisma.friendship.findFirst({
-    where: { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] },
-  });
-  if (existing) await prisma.friendship.update({ where: { id: existing.id }, data: { status: "accepted" } });
-  else await prisma.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
+  const pair = { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] };
+  const updated = await prisma.friendship.updateMany({ where: pair, data: { status: "accepted" } });
+  if (updated.count > 0) return;
+  try {
+    await prisma.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
+  } catch (e) {
+    if (!isDuplicate(e)) throw e;
+    await prisma.friendship.updateMany({ where: pair, data: { status: "accepted" } });
+  }
 }
 
 /**
@@ -510,13 +517,16 @@ nativeRouter.post("/friends/:userId/request", requireAuth, async (req, res) => {
   if (other === userId) return res.status(400).json({ error: "That's you." });
   const target = await prisma.user.findUnique({ where: { id: other }, select: { id: true } });
   if (!target || (await blockedIds(userId)).has(other)) return res.status(404).json({ error: "That person isn't on Chili any more." });
-  const theirs = await prisma.friendship.findFirst({ where: { requesterId: other, addresseeId: userId } });
-  if (theirs) {
-    await prisma.friendship.update({ where: { id: theirs.id }, data: { status: "accepted" } });
-    return res.json({ status: "friends" });
-  }
+  const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId }, data: { status: "accepted" } });
+  if (theirs.count > 0) return res.json({ status: "friends" });
   const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
-  if (!mine) await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+  if (!mine) {
+    try {
+      await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+    } catch (e) {
+      if (!isDuplicate(e)) throw e;   // a double tap already sent it
+    }
+  }
   res.json({ status: mine?.status === "accepted" ? "friends" : "requested" });
 });
 
@@ -588,6 +598,9 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     const v = await prisma.visitEntry.findUnique({ where: { id: body.data.visitId }, select: { userId: true } });
     if (!v) return res.status(404).json({ error: "That post is no longer available." });
     reportedUserId = v.userId;
+  } else if (reportedUserId) {
+    const u = await prisma.user.findUnique({ where: { id: reportedUserId }, select: { id: true } });
+    if (!u) return res.status(404).json({ error: "That person isn't on Chili any more." });
   }
   if (reportedUserId === reporterId) return res.status(400).json({ error: "You can delete your own posts instead." });
   await prisma.contentReport.create({

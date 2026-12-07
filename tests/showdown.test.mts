@@ -89,3 +89,41 @@ test("guessing codes is cut off after 30 wrong ones a minute", async (t) => {
   const join = await fetch(`${base}/ZZZZZZ/join`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Guess" }) });
   assert.equal(join.status, 429, "joining shares the same allowance");
 });
+
+test("My code: the same code every time, hosted by its owner, joinable from anywhere", async () => {
+  const { openMine, personalCode, joinRoom, leaveRoom, getRoom, _reset: reset } = await import("../server/src/lib/showdown.ts");
+  reset();
+  const code = personalCode("user-aditya");
+  assert.match(code, /^[2-9BCDFGHJKMNPQRSTVWXZ]{6}$/);
+  assert.equal(personalCode("user-aditya"), code, "stable");
+  assert.notEqual(personalCode("user-anousha"), code);
+
+  // Nobody's playing on it yet: a friend gets the friendly 404 (older apps look for "finished"/"wrong").
+  assert.throws(() => joinRoom(code, "Anousha"), (e: any) => e.status === 404 && /finished/.test(e.message) && /wrong/.test(e.message));
+
+  const mine = openMine("user-aditya", "Aditya", "Anything");
+  assert.equal(mine.room.code, code);
+  assert.equal(mine.room.hostId, mine.me.id);
+
+  // A friend types it in, wherever they are.
+  const friend = joinRoom(code, "Anousha", "user-anousha");
+  assert.equal(getRoom(code).players.length, 2);
+
+  // Reopening with the same secret keeps the seat; reopening without it (app was closed) replaces the old seat.
+  assert.equal(openMine("user-aditya", "Aditya", "Anything", mine.me.secret).me.id, mine.me.id);
+  const again = openMine("user-aditya", "Aditya", "Anything");
+  assert.notEqual(again.me.id, mine.me.id);
+  assert.equal(getRoom(code).players.filter((p) => p.name.startsWith("Aditya")).length, 1, "no ghost seat");
+  assert.equal(getRoom(code).hostId, again.me.id, "owner hosts their own code");
+
+  // The owner steps out: the friend keeps the room; the owner comes back as host.
+  leaveRoom(code, again.me.secret);
+  assert.equal(getRoom(code).hostId, friend.me.id);
+  const back = openMine("user-aditya", "Aditya", "Anything");
+  assert.equal(getRoom(code).hostId, back.me.id);
+
+  // Someone else's code never hands them this room.
+  const other = openMine("user-anousha", "Anousha", "Anything");
+  assert.notEqual(other.room.code, code);
+  reset();
+});

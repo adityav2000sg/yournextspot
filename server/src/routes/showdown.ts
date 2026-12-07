@@ -1,13 +1,15 @@
 import { Router, type Request, type Response } from "express";
 import {
-  ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, playAgain, publicRoom,
+  ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, openMine, personalCode, playAgain, publicRoom,
   secretToId, startRoom, submitSwipes, vote, waitForChange,
 } from "../lib/showdown.js";
 import { slidingWindow } from "../lib/rateLimit.js";
+import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
 
 /**
- * Chili Showdown rooms. No sign-in needed: a room code plus a per-player secret is enough
+ * Chili Showdown rooms. Joining needs no sign-in: a room code plus a per-player secret is enough
  * for a game that lasts two minutes. Phones long-poll GET /:code?v=<version> for changes.
+ * POST /mine (signed in) opens the lobby on the person's own code, the one they give friends.
  */
 export const showdownRouter = Router();
 
@@ -54,11 +56,21 @@ showdownRouter.post("/", (req, res) =>
   })
 );
 
+// My code: the same code every time, so it can be given out once and used whenever.
+showdownRouter.post("/mine", requireAuth, (req, res) =>
+  send(res, () => {
+    const userId = (req as Request & { auth: AuthPayload }).auth.userId;
+    limitCreate(`user:${userId}`);
+    const { room, me } = openMine(userId, req.body?.name, req.body?.vibe, secretOf(req));
+    return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret }, myCode: personalCode(userId) };
+  })
+);
+
 showdownRouter.post("/:code/join", (req, res) => {
   if (tooManyMisses(req, res)) return;
   send(res, () => {
     try {
-      const { room, me } = joinRoom(req.params.code, req.body?.name);
+      const { room, me } = joinRoom(req.params.code, req.body?.name, readToken(req)?.userId);
       return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
     } catch (e) {
       countMiss(req, e);

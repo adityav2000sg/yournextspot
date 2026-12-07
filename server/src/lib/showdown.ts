@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { env } from "../env.js";
 
 /**
  * Chili Showdown: a quick live game for a group deciding where to eat.
@@ -7,6 +8,9 @@ import crypto from "node:crypto";
  * Flow: lobby (everyone drops in spots) → swipe (30s, everyone swipes the same deck at once)
  * → finals (top 4 go head to head: two semis and a final, 10s each, live votes) → done (winner).
  * Ties are settled by a coin flip on the server so every phone sees the same result.
+ *
+ * Every signed-in person has their own code ("My code"), the same every time, made from their account id.
+ * Opening Showdown opens a lobby on that code; a friend anywhere in the world types it and lands in it.
  */
 
 export const SWIPE_MS = 15_000;   // short on purpose: quick, gut calls
@@ -38,6 +42,8 @@ export interface Card {
 
 export interface Player {
   id: string;
+  /** The account behind this seat, when they're signed in (never sent to phones). */
+  userId?: string;
   name: string;
   secret: string;
   joinedAt: number;
@@ -57,6 +63,8 @@ export interface Match {
 
 export interface Room {
   code: string;
+  /** Set when this is someone's own code: the account it belongs to. */
+  ownerId?: string;
   version: number;
   phase: Phase;
   hostId: string;
@@ -80,6 +88,8 @@ export interface Room {
 }
 
 const rooms = new Map<string, Room>();
+/** Personal codes seen since this server started, so a one-off game never takes someone's own code. */
+const owned = new Set<string>();
 
 // No lookalikes (0/O, 1/I/L), and no vowels so codes never spell words.
 const ALPHABET = "23456789BCDFGHJKMNPQRSTVWXZ";
@@ -90,12 +100,18 @@ function newCode(): string {
   for (let i = 0; i < 50; i++) {
     const bytes = crypto.randomBytes(CODE_LENGTH);
     const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join("");
-    if (!rooms.has(code)) return code;
+    if (!rooms.has(code) && !owned.has(code)) return code;
   }
   throw new ShowdownError(503, "Too many games right now. Try again in a minute.");
 }
 
 const token = (n = 12) => crypto.randomBytes(n).toString("base64url");
+
+/** A person's own code: the same six characters every time, from their account id and a server secret. */
+export function personalCode(userId: string): string {
+  const bytes = crypto.createHmac("sha256", `showdown:${env.jwtSecret}`).update(userId).digest();
+  return Array.from(bytes.subarray(0, CODE_LENGTH), (b) => ALPHABET[b % ALPHABET.length]).join("");
+}
 
 export class ShowdownError extends Error {
   constructor(public status: number, message: string) {
@@ -146,7 +162,8 @@ export function sanitizeCard(c: Partial<Card>): Card | null {
 
 export function getRoom(code: string): Room {
   const r = rooms.get(code.toUpperCase());
-  if (!r) throw new ShowdownError(404, "That game has finished or the code is wrong.");
+  // Older apps look for "finished" or "wrong" in this message, so both words stay.
+  if (!r) throw new ShowdownError(404, "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open Showdown first.");
   return r;
 }
 
@@ -157,30 +174,71 @@ function player(r: Room, secret: unknown): Player {
   return p;
 }
 
-export function createRoom(name: string, vibe: string) {
+function seat(r: Room, name: string, userId?: string, fallback = "Friend"): Player {
+  const now = Date.now();
+  const base = clean(name, 24) || fallback;
+  let n = base, i = 2;
+  while (r.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) n = `${base} ${i++}`;
+  const p: Player = { id: token(6), userId, name: n, secret: token(), joinedAt: now, swiped: false, lastSeen: now };
+  r.players.push(p);
+  return p;
+}
+
+export function createRoom(name: string, vibe: string, opts: { code?: string; ownerId?: string; userId?: string } = {}) {
   sweep();
   if (rooms.size >= MAX_ROOMS) throw new ShowdownError(503, "Too many games right now. Try again in a minute.");
   const now = Date.now();
-  const host: Player = { id: token(6), name: clean(name, 24) || "Host", secret: token(), joinedAt: now, swiped: false, lastSeen: now };
   const r: Room = {
-    code: newCode(), version: 1, phase: "lobby", hostId: host.id, vibe: clean(vibe, 40) || "Anything",
-    players: [host], offered: {}, nearby: [], deck: [], likes: {}, tally: {}, finalists: [], matches: [],
+    code: opts.code ?? newCode(), ownerId: opts.ownerId, version: 1, phase: "lobby", hostId: "", vibe: clean(vibe, 40) || "Anything",
+    players: [], offered: {}, nearby: [], deck: [], likes: {}, tally: {}, finalists: [], matches: [],
     createdAt: now, touchedAt: now, waiters: new Set(),
   };
+  const host = seat(r, name, opts.userId, "Host");
+  r.hostId = host.id;
   rooms.set(r.code, r);
   return { room: r, me: host };
 }
 
-export function joinRoom(code: string, name: string) {
+/**
+ * Opens the lobby on someone's own code, or puts them back in it. They always host their own code.
+ * Falls back to a one-off code when their room is mid-round without them, or (very rarely) when another
+ * account's code came out the same and that person is playing right now.
+ */
+export function openMine(userId: string, name: string, vibe: string, secret?: unknown) {
+  const code = personalCode(userId);
+  owned.add(code);
+  const r = rooms.get(code);
+  if (!r) return createRoom(name, vibe, { code, ownerId: userId, userId });
+  if (r.ownerId !== userId) return createRoom(name, vibe, { userId });
+  const back = typeof secret === "string" && secret ? r.players.find((p) => p.secret === secret) : undefined;
+  if (r.phase === "swipe" || r.phase === "finals") {
+    if (back) return { room: r, me: back };
+    return createRoom(name, vibe, { userId });
+  }
+  if (r.phase === "done") {
+    if (r.timer) clearTimeout(r.timer);
+    r.phase = "lobby";
+    r.deck = []; r.likes = {}; r.tally = {}; r.finalists = []; r.matches = []; r.winner = undefined; r.swipeEndsAt = undefined;
+    r.players.forEach((x) => (x.swiped = false));
+  }
+  let me = back;
+  if (!me) {
+    // An earlier visit that never said goodbye (the app was closed): clear that seat so they don't show twice.
+    for (const old of r.players.filter((p) => p.userId === userId)) delete r.offered[old.id];
+    r.players = r.players.filter((p) => p.userId !== userId);
+    me = seat(r, name, userId, "Host");
+  }
+  me.lastSeen = Date.now();
+  r.hostId = me.id;
+  bump(r);
+  return { room: r, me };
+}
+
+export function joinRoom(code: string, name: string, userId?: string) {
   const r = getRoom(code);
   if (r.players.length >= MAX_PLAYERS) throw new ShowdownError(409, "This game is full.");
   if (r.phase !== "lobby") throw new ShowdownError(409, "This round already started. Ask them to start another.");
-  const now = Date.now();
-  let base = clean(name, 24) || "Friend";
-  let n = base, i = 2;
-  while (r.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) n = `${base} ${i++}`;
-  const p: Player = { id: token(6), name: n, secret: token(), joinedAt: now, swiped: false, lastSeen: now };
-  r.players.push(p);
+  const p = seat(r, name, userId);
   bump(r);
   return { room: r, me: p };
 }

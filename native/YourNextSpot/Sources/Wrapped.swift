@@ -64,6 +64,22 @@ struct WrappedData {
         )
     }
 
+    /// What the year-end recap is called. One place to change it.
+    static let name = "Tasting Menu"
+
+    /// November: the recap is coming. Counts down to 1 December.
+    static var teaser: Bool {
+        if Launch.has("-wrapped") { return false }
+        return Calendar.current.component(.month, from: .now) == 11
+    }
+    static var daysToGo: Int {
+        let cal = Calendar.current
+        let y = cal.component(.year, from: .now)
+        guard let dec1 = cal.date(from: DateComponents(year: y, month: 12, day: 1)) else { return 0 }
+        return max(0, cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: dec1).day ?? 0)
+    }
+
+    /// Out on 1 December, like the other year-end recaps, and gone after 15 January.
     static var season: Bool {
         if Launch.has("-wrapped") { return true }
         let c = Calendar.current.dateComponents([.month, .day], from: .now)
@@ -126,7 +142,7 @@ struct WrappedView: View {
                     }
                 }
                 HStack {
-                    Text("Chili Wrapped").font(Typo.headline)
+                    Text("Chili \(WrappedData.name)").font(Typo.headline)
                     Spacer()
                     Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)) }
                         .accessibilityLabel("Close")
@@ -148,7 +164,7 @@ struct WrappedView: View {
         }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             ShareLink(item: Image(uiImage: item.image), preview: SharePreview("My \(String(d.year)) on Chili", image: Image(uiImage: item.image))) {
-                Label("Share my Wrapped", systemImage: "square.and.arrow.up").font(Typo.headline)
+                Label("Share my \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
             }
             .presentationDetents([.height(160)])
         }
@@ -343,7 +359,7 @@ struct WrappedSummaryCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Image("Logo").resizable().scaledToFit().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text("Chili Wrapped").font(Typo.display(20))
+                Text("Chili \(WrappedData.name)").font(Typo.display(20))
                 Spacer()
                 Text(String(d.year)).font(Typo.display(20))
             }
@@ -375,6 +391,34 @@ struct WrappedSummaryCard: View {
     }
 }
 
+/// November's teaser on Passport: it's coming, keep logging.
+struct RecapTeaserCard: View {
+    let year: Int
+    var body: some View {
+        let days = WrappedData.daysToGo
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your \(String(year)) \(WrappedData.name)").font(Typo.display(24)).foregroundStyle(.white)
+                Text("Served 1 December. Every spot you log until then makes the menu.")
+                    .font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                Text("\(days)").font(Typo.display(30)).foregroundStyle(.white).contentTransition(.numericText())
+                Text(days == 1 ? "day" : "days").font(Typo.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.8))
+            }
+            .frame(width: 64, height: 64)
+            .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .padding(20)
+        .background(
+            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x5A0E14)), Color(uiColor: UIColor(hex: 0x2A0A10))],
+                           startPoint: .leading, endPoint: .trailing),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The Passport's way in, in season.
 struct WrappedEntryCard: View {
     let year: Int
@@ -384,7 +428,7 @@ struct WrappedEntryCard: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Your \(String(year)), wrapped").font(Typo.display(26)).foregroundStyle(.white)
+                    Text("Your \(String(year)) \(WrappedData.name)").font(Typo.display(26)).foregroundStyle(.white)
                     Text("Your year in food and drink is ready").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)

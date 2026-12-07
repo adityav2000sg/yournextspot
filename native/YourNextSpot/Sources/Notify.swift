@@ -103,7 +103,8 @@ enum MonthRecap {
         let cal = Calendar.current
         guard let month = cal.dateInterval(of: .month, for: .now) else { return }
         let this = visits.filter { month.contains($0.visitDate) }
-        guard !this.isEmpty else { return }
+        let november = cal.component(.month, from: month.start) == 11
+        guard !this.isEmpty || (november && visits.contains { cal.isDate($0.visitDate, equalTo: month.start, toGranularity: .year) }) else { return }
         let before = visits.filter { $0.visitDate < month.start }
         let spots = Set(this.map(\.place.id)).count
         let newPlaces = Set(this.map(\.place.id)).subtracting(before.map(\.place.id)).count
@@ -122,6 +123,13 @@ enum MonthRecap {
         let c = UNMutableNotificationContent()
         c.title = "\(name), rated."
         c.body = parts.joined(separator: ", ") + ". See your month."
+        // On 1 December the month note makes way for the year's recap.
+        if cal.component(.month, from: month.start) == 11 {
+            let year = cal.component(.year, from: month.start)
+            let yearSpots = Set(visits.filter { cal.component(.year, from: $0.visitDate) == year }.map(\.place.id)).count
+            c.title = "Your \(String(year)) \(WrappedData.name) is served."
+            c.body = "\(yearSpots) \(yearSpots == 1 ? "spot" : "spots"), one year. Pull up a chair."
+        }
         c.sound = .default
         c.threadIdentifier = "recap"
         c.userInfo = ["kind": "recap"]

@@ -34,6 +34,8 @@ struct PassportView: View {
 
                     if WrappedData.season && !store.visits.isEmpty {
                         WrappedEntryCard(year: WrappedData.wrappedYear) { showWrapped = true }.padding(.bottom, 6)
+                    } else if WrappedData.teaser {
+                        RecapTeaserCard(year: Calendar.current.component(.year, from: .now)).padding(.bottom, 6)
                     }
 
                     let d = PassportData.make(filter, store: store)

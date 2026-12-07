@@ -15,6 +15,9 @@ final class ArchetypeStore: ObservableObject {
         let line: String
         let mix: Mix?
         let facts: [String]?
+        /// The card's colours, the same as on the Wallet pass (hex).
+        struct Card: Decodable, Equatable { let name: String?; let background: String?; let foreground: String?; let label: String? }
+        let card: Card?
     }
 
     @Published private(set) var current: Archetype?
@@ -41,7 +44,7 @@ struct ArchetypeCard: View {
     var body: some View {
         Group {
             if let a = types.current {
-                let f = CardFinish.of(a.key)
+                let f = CardFinish.of(a.key, card: a.card)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 6) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 14)

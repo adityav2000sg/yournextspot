@@ -96,7 +96,7 @@ struct ChiliCardPreview: View {
     let code: String
     @ObservedObject private var types = ArchetypeStore.shared
     /// Your eating type's finish (the house burgundy until we know it).
-    private var f: CardFinish { CardFinish.of(types.current?.key) }
+    private var f: CardFinish { CardFinish.of(types.current?.key, card: types.current?.card) }
     private var burgundy: Color { f.base }
     private var cream: Color { f.ink }
     private var blush: Color { f.sub }

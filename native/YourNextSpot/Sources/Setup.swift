@@ -3,7 +3,8 @@ import EventKit
 
 // MARK: - Getting set up
 // A short checklist on Home for a new (or freshly reset) account: the few things that make Chili fill itself in.
-// Each step disappears once it's done, or when you say "not now", and the card goes when nothing's left.
+// Each step disappears once it's done. Closing the section removes it from Home for good; the same steps
+// always stay in Profile > Get set up.
 
 struct SetupCard: View {
     @EnvironmentObject var store: Store
@@ -11,19 +12,22 @@ struct SetupCard: View {
     @ObservedObject private var watch = CalendarWatch.shared
     var onImport: () -> Void
     var onSignIn: () -> Void
+    /// Home shows it as a section of its own, with a title above the card.
+    var titled = false
+    /// Steps closed one by one in earlier builds stay closed.
     @AppStorage("setup.skipped") private var skippedRaw = ""
-    /// Steps on their way out: they fade first, then the saved list catches up.
-    @State private var leaving: Set<String> = []
+    /// Closed from Home: the whole section is gone for good (Profile keeps the steps).
+    @AppStorage("setup.closed") private var closed = false
+    /// On its way out: it fades first, then the saved flag catches up.
+    @State private var leaving = false
     @State private var verifying = false
 
     // Skipped steps stay in Profile > Get set up.
     enum Step: String, CaseIterable { case signIn, calendar, lists, phone }
 
-    private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)).union(leaving) }
-    private func skip(_ s: Step) {
-        withAnimation(.smooth(duration: 0.35)) { _ = leaving.insert(s.rawValue) } completion: {
-            skippedRaw = skipped.sorted().joined(separator: ",")
-        }
+    private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
+    private func close() {
+        withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { closed = true }
     }
 
     private var steps: [Step] {
@@ -39,22 +43,32 @@ struct SetupCard: View {
     }
 
     var body: some View {
-        if !steps.isEmpty, !AppConfig.demo {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Get set up").font(Typo.headline)
+        if !steps.isEmpty, !closed, !leaving, !AppConfig.demo {
+            VStack(alignment: .leading, spacing: Theme.inside) {
+                HStack(alignment: .center, spacing: 10) {
+                    Text("Get set up").font(titled ? Typo.display(22) : Typo.headline)
                     Spacer()
                     Text(steps.count == 1 ? "1 thing left" : "\(steps.count) quick things").font(Typo.caption).foregroundStyle(.secondary)
+                    Button(action: close) {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28).background(Theme.fill, in: Circle())
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, -8)
+                    .accessibilityLabel("Close Get set up. It stays in Profile.")
                 }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-                ForEach(steps, id: \.self) { s in
-                    row(s).transition(.opacity)
-                    if s != steps.last { Divider().padding(.leading, 70) }
+                .frame(height: 32)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(steps, id: \.self) { s in
+                        row(s).transition(.opacity)
+                        if s != steps.last { Divider().padding(.leading, 70) }
+                    }
                 }
+                .padding(.vertical, 4)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
-            .padding(.bottom, 6)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
@@ -77,15 +91,11 @@ struct SetupCard: View {
                         Text(sub).font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            Button { skip(s) } label: {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28).background(Theme.fill, in: Circle())
-            }
-            .accessibilityLabel("Not now")
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
     }

@@ -104,7 +104,7 @@ struct ShareCardView: View {
             .overlay(alignment: .bottomLeading) {
                 if let r = content.rating {
                     HStack(spacing: 7) {
-                        Circle().fill(r.color).frame(width: 10, height: 10)
+                        RatingMark(rating: r, size: 18)
                         Text(r.word).font(.system(size: 15, weight: .bold))
                     }
                     .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))

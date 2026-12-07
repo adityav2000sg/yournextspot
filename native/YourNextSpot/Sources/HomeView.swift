@@ -633,7 +633,7 @@ struct FullMapView: View {
                     Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                     if let last {
                         HStack(spacing: 5) {
-                            Circle().fill(last.rating.color).frame(width: 8, height: 8)
+                            RatingMark(rating: last.rating, size: 15)
                             Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                     } else {

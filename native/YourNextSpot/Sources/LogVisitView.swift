@@ -683,7 +683,7 @@ struct MomentView: View {
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Circle().fill(bg).frame(width: 9, height: 9)
+                        RatingMark(rating: visit.rating, size: 16)
                         Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
                     }
                     .padding(.horizontal, 10).padding(.vertical, 5)

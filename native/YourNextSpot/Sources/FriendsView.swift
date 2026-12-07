@@ -3,6 +3,7 @@ import SwiftUI
 struct FriendsView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
+    @ObservedObject private var profiles = FriendProfiles.shared
     @State private var path: [Route] = []
     @State private var showSearch = false
     @State private var showProfile = false
@@ -12,10 +13,11 @@ struct FriendsView: View {
     @State private var reporting: FriendVisit?
     @State private var blocking: Friend?
     @State private var removing: Friend?
-
-    private var inviteText: String {
-        "I'm keeping score of every spot I eat and drink at on Chili. Add me: \(session.user?.inviteUrl ?? "")"
-    }
+    /// The friend picked in the chip row; nil is Everyone.
+    @State private var picked: Friend?
+    /// Friends whose line in the summary is open.
+    @State private var open: Set<String> = []
+    @AppStorage("league.month") private var leagueMonth = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -29,26 +31,38 @@ struct FriendsView: View {
                                      button: "Sign in") { showProfile = true }
                             .padding(.horizontal, 16)
                     } else {
-                        PhoneFindCard().padding(.horizontal, 16)
-                        ShowdownEntryCard().padding(.horizontal, 16)
                         if !store.incoming.isEmpty { requests.padding(.horizontal, 16) }
-                        faces
                         if store.friends.isEmpty {
                             FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it, you're friends and their spots show up here.",
-                                         share: inviteText)
+                                         share: "invite")
                                 .padding(.horizontal, 16)
+                            FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
                         } else {
-                            BothWantSection()
-                            BothBeenSection().padding(.horizontal, 16)
-                            feed.padding(.horizontal, 16)
-                            league.padding(.horizontal, 16)
+                            VStack(alignment: .leading, spacing: 16) {
+                                chips
+                                if let f = picked { friendPanel(f).padding(.horizontal, 16) } else { summary.padding(.horizontal, 16) }
+                            }
+                            .animation(.snappy, value: picked?.id)
+                            if picked == nil {
+                                BothWantSection()
+                                BothBeenSection().padding(.horizontal, 16)
+                                league.padding(.horizontal, 16)
+                            }
+                            FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
                         }
+                        PhoneFindCard().padding(.horizontal, 16)
+                        ShowdownEntryCard().padding(.horizontal, 16)
                     }
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 40)
             }
-            .refreshable { await store.pullFriends(); await Social.shared.refresh() }
+            .refreshable {
+                await store.pullFriends(); await Social.shared.refresh()
+                for f in store.friends { await profiles.load(f, force: true) }
+            }
+            .task(id: store.friends.map(\.id)) { await profiles.loadAll(store.friends) }
+            .onChange(of: store.friends.map(\.id)) { _, ids in if let p = picked, !ids.contains(p.id) { picked = nil } }
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
@@ -68,11 +82,11 @@ struct FriendsView: View {
             }
             .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
                                 isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
-                Button("Block", role: .destructive) { if let b = blocking { Task { await store.block(b) } } }
+                Button("Block", role: .destructive) { if let b = blocking { picked = nil; Task { await store.block(b) } } }
             }
             .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
                                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-                Button("Remove", role: .destructive) { if let f = removing { Task { await store.removeFriend(f) } } }
+                Button("Remove", role: .destructive) { if let f = removing { picked = nil; Task { await store.removeFriend(f) } } }
             }
         }
     }
@@ -85,6 +99,8 @@ struct FriendsView: View {
         }
     }
 
+    private func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+
     private var requests: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "Want to be friends")
@@ -96,7 +112,7 @@ struct FriendsView: View {
                         Spacer()
                         Button("Accept") { Task { await store.acceptRequest(f) } }
                             .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).padding(.vertical, 7).background(Theme.primary, in: Capsule())
+                            .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.primary, in: Capsule())
                             .buttonStyle(.plain)
                     }
                 }
@@ -104,71 +120,252 @@ struct FriendsView: View {
         }
     }
 
-    private var faces: some View {
+    // MARK: Chips: Everyone, then each friend (hold one to remove, report or block)
+
+    private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 18) {
+            HStack(spacing: 8) {
+                Button { picked = nil } label: { chip(nil, on: picked == nil) }.buttonStyle(.pressable)
                 ForEach(store.friends) { f in
-                    VStack(spacing: 6) {
-                        Avatar(friend: f, size: 60)
-                        Text(f.name).font(Typo.caption).lineLimit(1)
-                    }
-                    .frame(width: 64)
-                    .contextMenu {
-                        Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
-                        Button("Report", systemImage: "flag") { Task { await store.report(visit: nil, user: f, reason: "other") } }
-                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
-                    }
+                    Button { picked = f } label: { chip(f, on: picked?.id == f.id) }
+                        .buttonStyle(.pressable)
+                        .contextMenu {
+                            Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(.friend(f)) }
+                            Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
+                            Button("Report", systemImage: "flag") { Task { await store.report(visit: nil, user: f, reason: "other") } }
+                            Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
+                        }
                 }
-                InviteShareLink { FaceButton(icon: "plus", label: "Invite") }
-                Button { findingFriends = true } label: { FaceButton(icon: "person.crop.circle.badge.plus", label: "Contacts") }.buttonStyle(.plain)
-                Button { enteringCode = true } label: { FaceButton(icon: "number", label: "Add code") }.buttonStyle(.plain)
             }
             .padding(.horizontal, 16)
         }
+        .sensoryFeedback(.selection, trigger: picked?.id)
     }
 
-    private var feed: some View {
-        VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Fresh from friends")
-            if store.friendVisits.isEmpty {
-                Text("Quiet in here. Your friends haven't logged anything yet.").font(Typo.secondary).foregroundStyle(.secondary)
-            }
-            ForEach(store.friendVisits) { fv in
-                NavigationLink(value: Route.place(fv.place)) { FriendVisitCard(visit: fv) }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Report post", systemImage: "flag") { reporting = fv }
-                        Button("Block \(fv.friend.name)", systemImage: "hand.raised", role: .destructive) { blocking = fv.friend }
+    private func chip(_ f: Friend?, on: Bool) -> some View {
+        HStack(spacing: 8) {
+            if let f { Avatar(friend: f, size: 28) }
+            Text(f.map { first($0.name) } ?? "Everyone").font(.system(size: 16, weight: .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(on ? Theme.ink : Theme.ink.opacity(0.7))
+        .padding(.leading, f == nil ? 16 : 6).padding(.trailing, 16).frame(height: 44)
+        .background(on ? Theme.card : .clear, in: Capsule())
+        .overlay(Capsule().strokeBorder(on ? Theme.ink.opacity(0.12) : .clear, lineWidth: 1))
+    }
+
+    // MARK: One friend: their Passport, then their latest
+
+    private func friendPanel(_ f: Friend) -> some View {
+        let s = profiles.summary(f, store: store)
+        return VStack(alignment: .leading, spacing: 14) {
+            NavigationLink(value: Route.friend(f)) {
+                HStack(spacing: 14) {
+                    Image(systemName: "person.text.rectangle").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.primaryText)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(first(f.name))'s Passport").font(Typo.headline).foregroundStyle(Theme.ink)
+                        if s.sharing {
+                            Text("\(s.spots) \(s.spots == 1 ? "spot" : "spots") · \(s.cities) \(s.cities == 1 ? "city" : "cities")")
+                                .font(Typo.caption).foregroundStyle(.secondary)
+                        }
                     }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(16)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+
+            if !s.sharing {
+                Text("\(first(f.name)) keeps their visits to themselves.").font(Typo.secondary).foregroundStyle(.secondary)
+            } else if s.visits.isEmpty {
+                Text("\(first(f.name)) hasn't logged anything yet.").font(Typo.secondary).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(s.visits.prefix(10).enumerated()), id: \.element.id) { i, v in
+                        if i > 0 { Divider().padding(.leading, 70) }
+                        NavigationLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Report post", systemImage: "flag") { reporting = v }
+                            }
+                    }
+                }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
     }
 
+    // MARK: Everyone: one line per friend, opened on tap, instead of a wall of big cards
+
+    private var summary: some View {
+        let cal = Calendar.current
+        let weekAgo = cal.date(byAdding: .day, value: -7, to: .now) ?? .now
+        let monthAgo = cal.date(byAdding: .day, value: -30, to: .now) ?? .now
+        let week = store.friendVisits.filter { $0.createdAt >= weekAgo }
+        let recent = week.isEmpty ? store.friendVisits.filter { $0.createdAt >= monthAgo } : week
+        let span = week.isEmpty ? "this month" : "this week"
+        let byFriend = Dictionary(grouping: recent, by: \.friend.id)
+        let order = byFriend.values.sorted { ($0.map(\.createdAt).max() ?? .distantPast) > ($1.map(\.createdAt).max() ?? .distantPast) }
+        return VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: week.isEmpty ? "Lately" : "This week")
+            if order.isEmpty {
+                Text("Quiet in here. Nobody's logged anything in the last month.").font(Typo.secondary).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(order.enumerated()), id: \.offset) { i, vs in
+                        if i > 0 { Divider().padding(.leading, 62) }
+                        summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, span: span)
+                    }
+                }
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            }
+        }
+    }
+
+    private func summaryLine(_ vs: [FriendVisit], span: String) -> some View {
+        let f = vs[0].friend
+        let spots = Set(vs.map { Outlet.key($0.place) }).count
+        var seen = Set<String>()
+        let names = vs.compactMap { seen.insert($0.place.name).inserted ? $0.place.name : nil }
+        let listed = names.prefix(2).joined(separator: ", ") + (names.count > 2 ? " and \(names.count - 2) more" : "")
+        let isOpen = open.contains(f.id)
+        return VStack(spacing: 0) {
+            Button {
+                withAnimation(.snappy) { if isOpen { open.remove(f.id) } else { open.insert(f.id) } }
+            } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Avatar(friend: f, size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(first(f.name)) logged \(spots) \(spots == 1 ? "spot" : "spots") \(span)").font(Typo.headline).foregroundStyle(Theme.ink)
+                        Text(listed).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0)).padding(.top, 4)
+                }
+                .padding(14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isOpen ? "Hides their spots" : "Shows their spots")
+            if isOpen {
+                VStack(spacing: 0) {
+                    ForEach(vs) { v in
+                        NavigationLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
+                            .buttonStyle(.plain)
+                            .contextMenu { Button("Report post", systemImage: "flag") { reporting = v } }
+                    }
+                    Button { picked = f } label: {
+                        Text("See all of \(first(f.name))'s spots").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+
+    // MARK: League: all time by default, or this month
+
     private var league: some View {
         let cal = Calendar.current
-        let month = store.friendVisits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
-        // Spots, counted the same way everywhere: a place with several outlets is one.
-        var rows = Dictionary(grouping: month, by: \.friend).map { (name: $0.key.name, friend: Optional($0.key), count: Set($0.value.map { Outlet.key($0.place) }).count) }
-        rows.append((name: "You", friend: nil, count: Set(store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count))
+        let monthName = Date.now.formatted(.dateTime.month(.wide))
+        func mine() -> Int {
+            leagueMonth ? Set(store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count
+                        : store.spotCount
+        }
+        var rows: [(name: String, friend: Friend?, count: Int)] = store.friends.map { f in
+            let s = profiles.summary(f, store: store)
+            return (name: f.name, friend: Optional(f), count: s.sharing ? (leagueMonth ? s.monthSpots : s.spots) : 0)
+        }
+        rows.append((name: "You", friend: nil, count: mine()))
         // Most first; on a tie you're listed first, then by name, so the order never jumps about.
         rows.sort { a, b in a.count != b.count ? a.count > b.count : (a.friend == nil) != (b.friend == nil) ? a.friend == nil : a.name < b.name }
         let leader = rows.first
         let tied = rows.count > 1 && rows[1].count == leader?.count
         return VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "\(Date.now.formatted(.dateTime.month(.wide))) league")
+            HStack {
+                Text("League").font(Typo.display(22))
+                Spacer()
+                Picker("Period", selection: $leagueMonth) {
+                    Text("All time").tag(false)
+                    Text("This month").tag(true)
+                }
+                .pickerStyle(.segmented).frame(width: 200)
+            }
             CardBox {
                 VStack(spacing: 14) {
-                    ForEach(Array(rows.prefix(6).enumerated()), id: \.offset) { i, r in
-                        LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: r.friend)
+                    ForEach(Array(rows.prefix(8).enumerated()), id: \.offset) { i, r in
+                        if let f = r.friend {
+                            NavigationLink(value: Route.friend(f)) { LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: f) }.buttonStyle(.plain)
+                        } else {
+                            LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: nil)
+                        }
                     }
                 }
             }
-            Text(leader?.count == 0 ? "Nobody's logged a spot this month yet. First one takes the lead."
-                 : tied ? "Most spots this month. It's neck and neck."
-                 : leader?.friend == nil ? "Most spots this month. You're top. Keep it that way."
-                 : "Most spots this month. \(leader?.name ?? "A friend") is running away with it.")
+            Text(leagueMonth && leader?.count == 0 ? "Nobody's logged a spot in \(monthName) yet. First one takes the lead."
+                 : leagueMonth ? "Spots you each visited in \(monthName)." + (tied ? " Neck and neck." : "")
+                 : tied ? "Every spot you've each logged. Neck and neck."
+                 : leader?.friend == nil ? "Every spot you've each logged. You're top."
+                 : "Every spot you've each logged. \(first(leader?.name ?? "A friend")) leads.")
                 .font(Typo.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
         }
+    }
+}
+
+/// Your friend code where people need it: "Add people. Your code is MAYA42", with copy and share, plus Contacts and Add code.
+struct FriendCodeCard: View {
+    @EnvironmentObject var session: Session
+    var onContacts: () -> Void
+    var onEnterCode: () -> Void
+    @State private var copied = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add people").font(Typo.display(22))
+            if let code = session.user?.inviteCode {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Your code").font(Typo.caption).foregroundStyle(.secondary)
+                        Text(code).font(Typo.display(30)).foregroundStyle(Theme.ink).textSelection(.enabled)
+                    }
+                    Spacer()
+                    Button {
+                        UIPasteboard.general.string = code
+                        withAnimation { copied = true }
+                        Task { try? await Task.sleep(for: .seconds(2)); withAnimation { copied = false } }
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 16, weight: .semibold))
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(copied ? "Copied" : "Copy your code")
+                    InviteShareLink {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .semibold))
+                            .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Share your invite")
+                }
+            }
+            HStack(spacing: 10) {
+                Button(action: onContacts) { pill("From contacts", "person.crop.circle.badge.plus") }.buttonStyle(.pressable)
+                Button(action: onEnterCode) { pill("Enter a code", "number") }.buttonStyle(.pressable)
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+    private func pill(_ t: String, _ icon: String) -> some View {
+        Label(t, systemImage: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -283,9 +480,10 @@ struct LeaderRow: View {
                 Image(systemName: "person.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onPrimary)
                     .frame(width: 32, height: 32).background(Theme.primary, in: Circle())
             }
-            Text(name).font(friend == nil ? Typo.headline : Typo.body)
+            Text(name).font(friend == nil ? Typo.headline : Typo.body).foregroundStyle(Theme.ink)
             Spacer()
-            Text("\(count)").font(.system(size: 17, weight: .semibold).monospacedDigit())
+            Text("\(count) \(count == 1 ? "spot" : "spots")").font(.system(size: 17, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+            if friend != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary) }
         }
     }
 }

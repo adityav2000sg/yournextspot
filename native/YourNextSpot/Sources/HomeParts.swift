@@ -580,7 +580,7 @@ struct PosterCard: View {
         .frame(width: 168, height: 220)
         .overlay(alignment: .topLeading) {
             HStack(spacing: 5) {
-                Circle().fill(visit.rating.color).frame(width: 8, height: 8)
+                RatingMark(rating: visit.rating, size: 15)
                 Text(visit.rating.word).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
             }
             .padding(.horizontal, 9).padding(.vertical, 5)

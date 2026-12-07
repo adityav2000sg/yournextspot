@@ -41,31 +41,27 @@ struct ArchetypeCard: View {
     var body: some View {
         Group {
             if let a = types.current {
+                let f = CardFinish.of(a.key)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 6) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 14)
                         Text("Your eating type").font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(blush)
-                    Text(a.title).font(Typo.display(30)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
-                    Text(a.line).font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-                    if let m = a.mix { mixBar(m) }
+                    .foregroundStyle(f.sub)
+                    Text(a.title).font(Typo.display(30)).foregroundStyle(f.ink).fixedSize(horizontal: false, vertical: true)
+                    Text(a.line).font(Typo.secondary).foregroundStyle(f.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                    if let m = a.mix { mixBar(m, ink: f.ink) }
                     if let facts = a.facts, !facts.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            ForEach(facts.prefix(3), id: \.self) { f in
-                                Text(f).font(Typo.caption).foregroundStyle(blush)
+                            ForEach(facts.prefix(3), id: \.self) { fact in
+                                Text(fact).font(Typo.caption).foregroundStyle(f.sub)
                             }
                         }
                     }
                 }
                 .padding(22)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ZStack {
-                        LinearGradient(colors: [Self.wine, Color(red: 0.36, green: 0.05, blue: 0.11)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        RadialGradient(colors: [Self.chili.opacity(0.45), .clear], center: .init(x: 0.9, y: 0.95), startRadius: 2, endRadius: 220)
-                    }
-                }
+                .background { f.background() }
                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                 .cardSheen(corner: 30)
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -75,9 +71,9 @@ struct ArchetypeCard: View {
         .task(id: store.spotCount) { await types.load() }
     }
 
-    private func mixBar(_ m: Archetype.Mix) -> some View {
+    private func mixBar(_ m: Archetype.Mix, ink: Color) -> some View {
         let total = max(0.0001, m.restaurant + m.coffee + m.bar)
-        let parts: [(String, Double, Color)] = [("Restaurants", m.restaurant, Self.chili), ("Cafés", m.coffee, Self.caramel), ("Bars", m.bar, Self.barWine)]
+        let parts: [(String, Double, Color)] = [("Restaurants", m.restaurant, ink), ("Cafés", m.coffee, ink.opacity(0.6)), ("Bars", m.bar, ink.opacity(0.3))]
         return VStack(alignment: .leading, spacing: 6) {
             GeometryReader { g in
                 HStack(spacing: 2) {
@@ -91,7 +87,7 @@ struct ArchetypeCard: View {
                 ForEach(parts.filter { $0.1 > 0 }, id: \.0) { p in
                     HStack(spacing: 4) {
                         Circle().fill(p.2).frame(width: 7, height: 7)
-                        Text("\(p.0) \(Int((p.1 / total * 100).rounded()))%").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                        Text("\(p.0) \(Int((p.1 / total * 100).rounded()))%").font(.system(size: 11, weight: .semibold)).foregroundStyle(ink.opacity(0.8))
                     }
                 }
             }

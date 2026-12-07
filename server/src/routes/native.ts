@@ -11,6 +11,9 @@ import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRev
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { blockedIds } from "../lib/social.js";
+import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
+import { archetypeFor, cardFor } from "../lib/archetypeData.js";
+import { validTimeZone } from "../lib/archetype.js";
 import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 
@@ -255,18 +258,7 @@ function serializeVisit(v: Prisma.VisitEntryGetPayload<object>) {
   return {
     id: v.id,
     clientKey: v.clientKey,
-    place: {
-      key: v.applePlaceId ?? v.googlePlaceId ?? v.customName ?? v.id,
-      name: v.customName,
-      experience: v.customCategory,
-      cuisine: v.customCuisine,
-      area: v.customArea,
-      city: v.city,
-      country: v.country,
-      lat: v.lat,
-      lng: v.lng,
-      applePlaceId: v.applePlaceId,
-    },
+    place: visitPlace(v),
     visitDate: v.visitDate,
     verdict: v.verdict,
     rank: v.rank,
@@ -379,24 +371,96 @@ function person(u: { id: string; displayName: string | null; avatarAt?: Date | n
   return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null };
 }
 
+/**
+ * Friends, and requests both ways. Friends who share their visits also come with `spots` (distinct places, all
+ * time) and `thisMonthSpots` (distinct places this calendar month, in the zone given by ?tz=<IANA>, default UTC).
+ */
 nativeRouter.get("/friends", requireAuth, async (req, res) => {
   const userId = me(req).userId;
+  const tz = safeTimeZone(req.query.tz);
   const blocked = await blockedIds(userId);
   const rows = await prisma.friendship.findMany({
     where: { OR: [{ requesterId: userId }, { addresseeId: userId }] },
     include: { requester: true, addressee: true },
     orderBy: { createdAt: "desc" },
   });
+  const sharing = rows
+    .filter((r) => r.status === "accepted")
+    .map((r) => (r.requesterId === userId ? r.addressee : r.requester))
+    .filter((u) => u.shareVisits && !blocked.has(u.id))
+    .map((u) => u.id);
+  const counts = new Map<string, { spots: number; thisMonthSpots: number }>();
+  if (sharing.length) {
+    const now = new Date();
+    const where = { userId: { in: sharing }, verdict: { not: null } };
+    // One row per (person, place): cheap however many visits they've logged.
+    const places = await prisma.visitEntry.groupBy({ by: ["userId", "applePlaceId", "customName", "city"], where });
+    const recent = await prisma.visitEntry.findMany({
+      where: { ...where, visitDate: monthWindow(now) },
+      select: { userId: true, applePlaceId: true, customName: true, city: true, visitDate: true },
+    });
+    for (const id of sharing) {
+      counts.set(id, {
+        spots: distinctPlaces(places.filter((p) => p.userId === id)),
+        thisMonthSpots: thisMonthPlaces(recent.filter((v) => v.userId === id), now, tz),
+      });
+    }
+  }
   const friends = [], incoming = [], outgoing = [];
   for (const r of rows) {
     const other = r.requesterId === userId ? r.addressee : r.requester;
     if (blocked.has(other.id)) continue;
     const entry = { ...person(other), since: r.createdAt };
-    if (r.status === "accepted") friends.push(entry);
+    if (r.status === "accepted") friends.push({ ...entry, ...counts.get(other.id) });
     else if (r.addresseeId === userId) incoming.push(entry);
     else outgoing.push(entry);
   }
   res.json({ friends, incoming, outgoing });
+});
+
+/**
+ * A friend's profile: their numbers, cities, eating type, favourites and visits. Only between accepted friends
+ * with no block either way (else 404); only `friend` and `sharing: false` when they don't share their visits.
+ * ?tz=<IANA> is the viewer's zone, for "this month".
+ */
+nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const other = String(req.params.id);
+  const notFound = () => res.status(404).json({ error: "Not found" });
+  if (other === userId) return notFound();
+  const [blocked, link, friend] = await Promise.all([
+    blockedIds(userId),
+    prisma.friendship.findFirst({
+      where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
+      select: { id: true },
+    }),
+    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, timeZone: true } }),
+  ]);
+  if (!friend || !link || blocked.has(other)) return notFound();
+  if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false });
+
+  const visits = await prisma.visitEntry.findMany({
+    where: { userId: other, verdict: { not: null } },
+    orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }],
+  });
+  // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
+  const { a } = await archetypeFor(other, validTimeZone(friend.timeZone) ?? "UTC");
+  res.json({
+    friend: person(friend),
+    sharing: true,
+    stats: profileStats(visits, new Date(), safeTimeZone(req.query.tz)),
+    cities: cityBreakdown(visits),
+    type: { key: a.key, name: a.title, card: cardFor(a.key) },
+    favourites: favouritePlaces(visits, 12).map(visitPlace),
+    visits: visits.slice(0, 300).map((v) => ({
+      visitId: v.id,
+      place: serializeVisit(v).place,
+      verdict: v.verdict,
+      note: v.note,
+      visitDate: v.visitDate,
+      createdAt: v.createdAt,
+    })),
+  });
 });
 
 // Guessing friend codes or sweeping the user base by contact hashes: a person needs a handful of these a day, not hundreds.

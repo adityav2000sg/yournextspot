@@ -1,0 +1,150 @@
+/**
+ * Numbers for a friend's profile and the friends list: how many places they've been, where, what they love.
+ * Pure (no database) so tests can load it on its own.
+ *
+ * A "place" is a distinct venue: the same Apple place ID, or, without one, the same name in the same city.
+ */
+
+export type StatVisit = {
+  id: string;
+  applePlaceId: string | null;
+  googlePlaceId: string | null;
+  customName: string | null;
+  customCategory: string | null;
+  customCuisine: string | null;
+  customArea: string | null;
+  city: string | null;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+  verdict: number | null;
+  visitDate: Date;
+};
+
+type Keyed = Pick<StatVisit, "applePlaceId" | "customName" | "city">;
+
+const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+
+export function placeKey(v: Keyed): string {
+  return v.applePlaceId ? `id:${v.applePlaceId}` : `name:${norm(v.customName)}|${norm(v.city)}`;
+}
+
+export function distinctPlaces(vs: Keyed[]): number {
+  return new Set(vs.map(placeKey)).size;
+}
+
+/** The place as the app reads it everywhere (same shape as a visit's `place` in /visits and /feed). */
+export function visitPlace(v: StatVisit) {
+  return {
+    key: v.applePlaceId ?? v.googlePlaceId ?? v.customName ?? v.id,
+    name: v.customName,
+    experience: v.customCategory,
+    cuisine: v.customCuisine,
+    area: v.customArea,
+    city: v.city,
+    country: v.country,
+    lat: v.lat,
+    lng: v.lng,
+    applePlaceId: v.applePlaceId,
+  };
+}
+
+/** The IANA zone if this server knows it, else UTC. */
+export function safeTimeZone(tz: unknown): string {
+  if (typeof tz !== "string" || !tz || tz.length > 64) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return "UTC";
+  }
+}
+
+const monthFormats = new Map<string, Intl.DateTimeFormat>();
+/** "2026-12": the calendar month a moment falls in, in a time zone. */
+export function monthKey(d: Date, timeZone: string): string {
+  if (timeZone === "UTC") return d.toISOString().slice(0, 7);
+  let f = monthFormats.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit" });
+    monthFormats.set(timeZone, f);
+  }
+  const parts = f.formatToParts(d);
+  const year = parts.find((p) => p.type === "year")?.value ?? "";
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  return `${year}-${month}`;
+}
+
+/** Distinct places with a visit in the current calendar month (in the viewer's zone). */
+export function thisMonthPlaces(vs: (Keyed & { visitDate: Date })[], now: Date, timeZone: string): number {
+  const month = monthKey(now, timeZone);
+  return distinctPlaces(vs.filter((v) => monthKey(v.visitDate, timeZone) === month));
+}
+
+/**
+ * How far back to fetch visits that could be in this month in any zone: a month is at most 31 days, and zones
+ * run from UTC-12 to UTC+14.
+ */
+export function monthWindow(now: Date) {
+  const day = 86_400_000;
+  return { gte: new Date(now.getTime() - 33 * day), lte: new Date(now.getTime() + 33 * day) };
+}
+
+export type CityRow = { name: string; country: string | null; spots: number };
+
+/** Cities by how many places they've been there, busiest first. Visits with no city are left out. */
+export function cityBreakdown(vs: (Keyed & { country: string | null })[]): CityRow[] {
+  const cities = new Map<string, { name: string; country: string | null; places: Set<string> }>();
+  for (const v of vs) {
+    const k = norm(v.city);
+    if (!k) continue;
+    let c = cities.get(k);
+    if (!c) {
+      c = { name: (v.city ?? "").trim(), country: null, places: new Set() };
+      cities.set(k, c);
+    }
+    c.country ??= v.country?.trim() || null;
+    c.places.add(placeKey(v));
+  }
+  return [...cities.values()]
+    .map((c) => ({ name: c.name, country: c.country, spots: c.places.size }))
+    .sort((a, b) => b.spots - a.spots || a.name.localeCompare(b.name));
+}
+
+/**
+ * Places they rated 5 ("Obsessed") on any visit, the ones they've been to most first (then most recent), at most
+ * `max`. Each is represented by its latest visit, for its place details.
+ */
+export function favouritePlaces<V extends Keyed & { verdict: number | null; visitDate: Date }>(vs: V[], max = 12): V[] {
+  const places = new Map<string, { latest: V; visits: number; loved: boolean }>();
+  for (const v of vs) {
+    const k = placeKey(v);
+    const p = places.get(k);
+    if (!p) places.set(k, { latest: v, visits: 1, loved: v.verdict === 5 });
+    else {
+      p.visits++;
+      p.loved ||= v.verdict === 5;
+      if (v.visitDate.getTime() > p.latest.visitDate.getTime()) p.latest = v;
+    }
+  }
+  return [...places.values()]
+    .filter((p) => p.loved)
+    .sort((a, b) => b.visits - a.visits || b.latest.visitDate.getTime() - a.latest.visitDate.getTime())
+    .slice(0, max)
+    .map((p) => p.latest);
+}
+
+export type ProfileStats = { spots: number; visits: number; cities: number; thisMonthSpots: number; since: string | null };
+
+/** The headline numbers. `since` is their first logged visit (ISO), or null with none. */
+export function profileStats(vs: (Keyed & { country: string | null; visitDate: Date })[], now: Date, timeZone: string): ProfileStats {
+  let first: Date | null = null;
+  for (const v of vs) if (!first || v.visitDate.getTime() < first.getTime()) first = v.visitDate;
+  return {
+    spots: distinctPlaces(vs),
+    visits: vs.length,
+    cities: cityBreakdown(vs).length,
+    thisMonthSpots: thisMonthPlaces(vs, now, timeZone),
+    since: first ? first.toISOString() : null,
+  };
+}

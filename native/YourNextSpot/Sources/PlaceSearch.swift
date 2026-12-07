@@ -148,7 +148,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         let status = manager.authorizationStatus
         Task { @MainActor in
             if status == .authorizedWhenInUse || status == .authorizedAlways { self.location.requestLocation() }
-            if status == .denied { self.locationDenied = true }
+            if status == .denied || status == .restricted { self.locationDenied = true; self.loading = false }
         }
     }
 

@@ -245,7 +245,7 @@ struct PassportData {
         let crewFoot: String = {
             if withs.count > 1 { return "\(withs[1].0) is close behind on \(withs[1].1)." }
             if withs.isEmpty { return vs.isEmpty ? "Add who came along when you log a spot." : "Your me time. Respect." }
-            return "You flew solo \(solo) times."
+            return solo == 1 ? "You flew solo once." : "You flew solo \(solo) times."
         }()
 
         return PassportData(
@@ -302,7 +302,7 @@ struct CriticBlock: View {
         let maxC = max(1, d.critic.max() ?? 1)
         Block(fill: Theme.peach) {
             Kicker(text: "Critic type")
-            Text("You're a \u{201C}\(top.word.lowercased())\u{201D} kind of person").font(Typo.display(28))
+            Text("You're \("aeiou".contains(top.word.lowercased().prefix(1)) ? "an" : "a") \u{201C}\(top.word.lowercased())\u{201D} kind of person").font(Typo.display(28))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(Rating.allCases) { r in

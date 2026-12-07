@@ -84,7 +84,7 @@ struct HomeView: View {
                     WalkPastPrimer().padding(.horizontal, 16)
 
                     // Bookings your calendar remembers and you haven't logged.
-                    FromCalendarCard().padding(.horizontal, 16)
+                    CalendarHomeRow().padding(.horizontal, 16)
 
                     // Surprise me, up top once you've logged enough for us to know your taste.
                     if store.spotCount >= 10 {

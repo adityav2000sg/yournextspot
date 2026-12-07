@@ -33,7 +33,7 @@ struct InviteShareLink<Label: View>: View {
         guard !link.isEmpty else { return }
         let best = store.visits.sorted { $0.rating.rawValue > $1.rating.rawValue || ($0.rating == $1.rating && $0.visitDate > $1.visitDate) }.first
         let view = InviteCard(name: first, spots: store.spotCount,
-                              cities: store.cities.filter { !$0.id.isEmpty }.count,
+                              cities: store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count,
                               best: best.map { ($0.place.name, $0.rating.word) },
                               code: session.user?.inviteCode ?? "", link: link)
         let r = ImageRenderer(content: view)

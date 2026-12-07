@@ -210,13 +210,12 @@ struct SetupPage: View {
     var body: some View {
         SettingsPage("Get set up") {
             SetupSection(sheet: $sheet)
-            Section { CalendarFindsRow() }
         }
         .sheet(item: $sheet) { which in
             switch which {
             case .lists: ImportHistoryView()
             case .phone: PhoneVerifyView()
-            case .calendar: CalendarFindsView()
+            case .calendar: CalendarInboxView()
             }
         }
     }

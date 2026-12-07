@@ -462,6 +462,7 @@ final class Store: ObservableObject {
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
         let thisMonth = visits.filter { Calendar.current.isDate($0.visitDate, equalTo: visit.visitDate, toGranularity: .month) }.count
+        ReviewMoment.logged(visit, spots: spotCount)
         return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth, newOutlet: newOutlet)
     }
 
@@ -927,6 +928,7 @@ final class Store: ObservableObject {
             try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
         PhotoIndex.save(visits)
+        SpotlightIndex.refresh(self)
     }
 
     /// For demo mode only.

@@ -65,6 +65,11 @@ struct PassportView: View {
                             CrewBlock(d: d, accent: accent).scrollReveal()
                         }
                         .id(filter?.rawValue ?? "all")
+                        // About all of you, not one kind of spot: shown on Everything only.
+                        if filter == nil {
+                            TasteTwinCard().scrollReveal()
+                            MoneyEntryCard().scrollReveal()
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -424,6 +429,11 @@ struct CitiesBlock: View {
                 .task { await store.loadIndex(for: c) }
             }
             Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
+            NavigationLink(value: Route.coverage) {
+                Label("By country, and by kind", systemImage: "chart.pie.fill").font(Typo.headline).foregroundStyle(accent)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
         }
     }
 

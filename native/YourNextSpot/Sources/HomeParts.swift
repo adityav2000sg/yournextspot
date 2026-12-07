@@ -164,6 +164,13 @@ struct TonightCard: View {
 
     private struct Shown: Equatable { let place: Place; let line: String }
     @State private var shown: Shown?
+    /// A fresh place from the shuffle button: somewhere new for right now, picked by the server against your taste.
+    @State private var swapped: Shown?
+    @State private var shuffling = false
+    @State private var swaps = 0
+    @State private var stuck = 0
+    /// Everything the shuffle has shown this session, so each tap brings somewhere new.
+    private static var seen = Set<String>()
     private static let size = CGSize(width: 720, height: 460)
     private var hour: Int { Calendar.current.component(.hour, from: .now) }
 
@@ -202,6 +209,7 @@ struct TonightCard: View {
     }
 
     private var pick: (Place, String)? {
+        if let swapped { return (swapped.place, swapped.line) }
         let fits = ranked(photos: false)
         if let shown, fits.contains(shown.place) { return (shown.place, shown.line) }
         return fits.first.map { ($0, line(for: $0)) }
@@ -218,6 +226,23 @@ struct TonightCard: View {
         await warmPictures(ranked(photos: false).prefix(3).filter { PlaceImages.shared.source($0, size: Self.size) == nil })
         guard let best = ranked(photos: true).first else { shown = nil; return }
         shown = Shown(place: best, line: line(for: best))
+    }
+
+    /// Somewhere new that suits the hour (coffee in the morning, dinner or a bar at night), open now, never one already shown.
+    private func shuffle() async {
+        guard !shuffling else { return }
+        shuffling = true
+        defer { shuffling = false }
+        if let p = pick?.0 { Self.seen.insert(p.id) }
+        let c = await Here.shared.coordinate() ?? store.city.center
+        let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        await TalkedAbout.shared.load(city: store.city, store: store)
+        guard let found = await Surprise.pick(near: here, store: store, filter: RightNow.order(hour).first, radius: 3000,
+                                              skipHitList: true, alsoSkip: Self.seen) else { stuck += 1; return }
+        Self.seen.insert(found.place.id)
+        _ = await PlaceImages.shared.image(for: found.place, size: Self.size)
+        swapped = Shown(place: found.place, line: found.reason)
+        swaps += 1
     }
 
     private func warmHours(_ ps: [Place]) async {
@@ -249,7 +274,7 @@ struct TonightCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
                             Text(place.name).font(Typo.display(28)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
+                            Text(swapped?.place == place ? "New to you · \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
                                 .font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                         }
                         .padding(18)
@@ -275,6 +300,23 @@ struct TonightCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
                 .buttonStyle(.pressable)
+                .id(place.id)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
+                .overlay(alignment: .topTrailing) {
+                    Button { Task { await shuffle() } } label: {
+                        Group {
+                            if shuffling { ProgressView().controlSize(.small) }
+                            else { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .semibold)) }
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 36, height: 34)
+                        .background(.regularMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(shuffling)
+                    .accessibilityLabel("Shuffle: show somewhere else")
+                    .padding(14)
+                }
                 if let w = weather.now, let legal = w.legal {
                     // Apple requires its Weather mark and a link to the data sources wherever WeatherKit data shows.
                     Link(destination: legal) {
@@ -287,6 +329,10 @@ struct TonightCard: View {
         }
         .task(id: "\(store.city.id)|\(hour)") { await weather.refresh(city: store.city); await choose() }
         .animation(.snappy, value: shown)
+        .onChange(of: store.city.id) { swapped = nil }
+        .animation(.spring(duration: 0.45), value: swapped)
+        .sensoryFeedback(.impact(weight: .light), trigger: swaps)
+        .sensoryFeedback(.warning, trigger: stuck)
     }
 }
 

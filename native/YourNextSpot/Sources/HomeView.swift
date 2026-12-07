@@ -51,6 +51,9 @@ struct HomeView: View {
                         SurpriseBanner { showSurprise = true }.padding(.horizontal, 16)
                     }
 
+                    // What the city's food press is writing about (hides itself when we have nothing for this city).
+                    TalkedAboutShelf()
+
                     // 3. Where you've been lately, as pictures.
                     if !store.cityVisits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {

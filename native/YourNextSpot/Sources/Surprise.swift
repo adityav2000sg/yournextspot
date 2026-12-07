@@ -16,6 +16,9 @@ enum Surprise {
         var rating: Double? = nil
         var ratingCount: Int? = nil
         var tags: SmartPicks.Tags? = nil
+        var signature: String? = nil
+        var buzz: SmartPicks.Buzz? = nil
+        var mapsUri: String? = nil
     }
 
     private static let junk = ["mart", "minimart", "mini mart", "supermarket", "grocer", "provision", "convenience", "7-eleven", "7 eleven",
@@ -51,7 +54,7 @@ enum Surprise {
     }
 
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
-                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false) async -> Pick? {
+                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = []) async -> Pick? {
         // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
         if favourite {
             let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && (filter == nil || $0.place.experience == filter) }
@@ -71,7 +74,7 @@ enum Surprise {
         // Hit list first: you already said you want to go.
         let saved = store.wantToGo.filter { !store.visited($0) && (filter == nil || $0.experience == filter) }
             .filter { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: here) < min(radius, 2500) }
-        let rejected = TastePrefs.shared.rejected
+        let rejected = TastePrefs.shared.rejected.union(alsoSkip)
         if !skipHitList, let p = saved.filter({ !rejected.contains($0.id) }).randomElement() { return Pick(place: p, reason: "It's on your hit list, and it's close") }
 
         // Candidates: a wider net than "next door", one request per kind so restaurants don't crowd out bars.
@@ -110,20 +113,33 @@ enum Surprise {
             scored.append((item, place, score, reason))
         }
         scored.removeAll { rejected.contains($0.place.id) }
-        guard !scored.isEmpty else { return nil }
         scored.sort { $0.score > $1.score }
+
+        // What the city's food press is talking about, when it's within reach: up to 10 more for the server to weigh.
+        var talked: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
+        for f in TalkedAbout.shared.places(in: store.city) where talked.count < 10 {
+            let p = f.place
+            guard !seen.contains(p.id), !store.visited(p), filter == nil || p.experience == filter, !rejected.contains(p.id) else { continue }
+            guard CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) < max(radius, 1500) * 1.2 else { continue }
+            talked.append((f.mapItem, p, 1, f.item.why ?? "People in \(store.city.name) are talking about it"))
+        }
+        let candidates = Array(scored.prefix(40 - talked.count)) + talked
+        guard !candidates.isEmpty else { return nil }
 
         // The smart way: our server knows what each place really is (food court, mall unit, aesthetic café...),
         // weighs it against your taste and people like you, and checks Google's rating on the final few.
-        if let smart = await SmartPicks.rank(scored.prefix(30).map { ($0.place, $0.item.url != nil) }, store: store) {
-            let byID = Dictionary(scored.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let want = filter.map { $0 == .coffee ? "coffee" : $0 == .bar ? "bar" : "restaurant" } ?? ""
+        if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip)) {
+            let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
             for r in smart {
                 guard let c = byID[r.key] else { continue }
                 if let limit, let m = await minutes(from: here, to: c.place, by: limit.transport), m > limit.minutes { continue }
-                return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags)
+                return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
+                            signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri)
             }
         }
 
+        guard !scored.isEmpty else { return nil }
         // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
         if let limit {
             var kept: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
@@ -194,6 +210,7 @@ struct SurpriseSheet: View {
     @State private var note: String?
     @State private var pick: Surprise.Pick?
     @State private var askWhy = false
+    @State private var article: WebPage?
     @ObservedObject private var taste = TastePrefs.shared
 
     var body: some View {
@@ -233,6 +250,14 @@ struct SurpriseSheet: View {
                             }
                             .tint(Theme.primary)
                             .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            Toggle(isOn: $taste.looks) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("Good-looking places matter").font(Typo.headline)
+                                    Text("Lean towards spots with a look, not just the food").font(Typo.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .tint(Theme.primary)
+                            .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
                     if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
@@ -250,6 +275,7 @@ struct SurpriseSheet: View {
             }
             .overlay { if let pick { reveal(pick).transition(.opacity.combined(with: .scale(scale: 0.96))) } }
             .animation(.spring(duration: 0.4), value: pick?.place.id)
+            .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         }
     }
 
@@ -261,14 +287,31 @@ struct SurpriseSheet: View {
                 Text(p.place.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
                 Text(p.place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
                 if let r = p.rating {
-                    Label("\(String(format: "%.1f", r)) on Google\(p.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
+                    let label = Label("\(String(format: "%.1f", r)) on Google\(p.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
                         .font(Typo.secondary).foregroundStyle(Theme.ink)
+                    if let s = p.mapsUri, let u = URL(string: s) {
+                        Link(destination: u) { HStack(spacing: 4) { label; Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary) } }
+                    } else { label }
+                }
+                if let sig = p.signature, !sig.isEmpty {
+                    Label("Get the \(sig)", systemImage: "fork.knife").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                 }
                 if let tags = p.tags {
                     Text(([String(repeating: "$", count: tags.priceTier)] + tags.vibes.map { $0.replacingOccurrences(of: "-", with: " ").capitalized }).joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(.secondary)
                 }
                 Text(p.reason).font(Typo.body).foregroundStyle(Theme.ink).padding(.top, 4)
+                if let b = p.buzz, let u = URL(string: b.url) {
+                    Button { article = WebPage(url: u) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\u{201C}\(b.line)\u{201D}").font(Typo.secondary).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                            Label(b.source, systemImage: "newspaper").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.pressable)
+                }
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -302,6 +345,7 @@ struct SurpriseSheet: View {
                 note = "Turn on location in Settings so we know where you're starting from."; return
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+            await TalkedAbout.shared.load(city: store.city, store: store)
             if let found = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar,
                                                within: reach.limit, skipHitList: !taste.rejected.isEmpty) {
                 pick = found

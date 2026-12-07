@@ -48,6 +48,7 @@ struct PlacePage: View {
                 OtherOutlets(place: place)
                 usualCard
                 glance
+                WordOnTheStreet(place: place)
                 friendsSection
                 goodToKnow
                 infoCard

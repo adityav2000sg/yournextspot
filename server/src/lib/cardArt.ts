@@ -188,19 +188,32 @@ function bilinear(f: Float32Array, w: number, h: number, x: number, y: number) {
 
 export type PosterOpts = {
   mix: { restaurant: number; coffee: number; bar: number };
-  heat: number;     // from the spice level: 0.5 Mild … ~1.06 Reaper
-  level: number;    // 0–4, for how strong the haze ripples
+  level: number;    // 0 Mild … 4 Reaper
 };
+
+/**
+ * What each spice level looks like. Each step changes the whole card, not just the chili, so the jump is obvious:
+ * peak is how hot the chili itself gets on the thermal ramp (0.42 a dull red ember … 1.1 white-hot all through),
+ * room is how warm the card around it runs (black at Mild, glowing red at Reaper), glow is the halo it throws,
+ * rise is the heat coming off the top, and haze is how much the air ripples.
+ */
+export const POSTER_LEVELS = [
+  { peak: 0.42, room: 0.0, glow: 0.18, rise: 0.0, haze: 0.0008 },
+  { peak: 0.58, room: 0.05, glow: 0.38, rise: 0.12, haze: 0.0016 },
+  { peak: 0.72, room: 0.14, glow: 0.6, rise: 0.3, haze: 0.0026 },
+  { peak: 0.88, room: 0.28, glow: 0.85, rise: 0.5, haze: 0.0036 },
+  { peak: 1.14, room: 0.52, glow: 1.15, rise: 0.8, haze: 0.0048 },
+] as const;
 
 /** The poster artwork (artwork.png): 358 × 448 points. */
 export function renderPoster(scale: number, o: PosterOpts, mask: Mask | null): Buffer {
   const W = Math.round(358 * scale), H = Math.round(448 * scale);
   const N = W * H;
+  const L = POSTER_LEVELS[Math.max(0, Math.min(POSTER_LEVELS.length - 1, Math.round(o.level)))];
 
-  // 1. The chili, as a heat source: the mark, scaled up smoothly and centred a little above the middle.
+  // 1. The chili, as a heat source: the mark, scaled up smoothly, up top so the lower card stays dark for text.
   const src = new Float32Array(N);
   if (mask) {
-    // Up top and a touch smaller, so the lower part of the card stays dark for Wallet's text.
     const mh = H * 0.4, mw = (mask.w * mh) / mask.h;
     const ox = (W - mw) / 2, oy = H * 0.31 - mh / 2;
     const m = Float32Array.from(mask.data, (v) => v / 255);
@@ -213,16 +226,17 @@ export function renderPoster(scale: number, o: PosterOpts, mask: Mask | null): B
   // Three scales: a crisp edge, a body that's hottest where the chili is thickest, and the glow it throws.
   const core = blur(src, W, H, W * 0.008);
   const body = blur(src, W, H, W * 0.04);
-  const halo = blur(src, W, H, W * 0.11);
+  const halo = blur(src, W, H, W * (0.08 + 0.02 * o.level));
 
-  // 2. The room around it, warmed by what you eat: restaurants low left, coffee top right, bars low right.
+  // 2. The room: warm patches where what you eat sits (restaurants left, coffee top right, bars right), which
+  // only show once the room itself has warmed up.
   const total = o.mix.restaurant + o.mix.coffee + o.mix.bar;
   const mix = total > 0 ? o.mix : { restaurant: 0.6, coffee: 0.3, bar: 0.1 };
   const blobs = [
-    { x: 0.12, y: 0.5, r: 0.28, w: mix.restaurant },
-    { x: 0.9, y: 0.12, r: 0.24, w: mix.coffee },
-    { x: 0.9, y: 0.56, r: 0.24, w: mix.bar },
-  ].filter((b) => b.w > 0.04).map((b) => ({ ...b, w: 0.18 + 0.32 * b.w }));
+    { x: 0.1, y: 0.45, r: 0.3, w: mix.restaurant },
+    { x: 0.92, y: 0.1, r: 0.26, w: mix.coffee },
+    { x: 0.92, y: 0.55, r: 0.26, w: mix.bar },
+  ].filter((b) => b.w > 0.04);
 
   const field = new Float32Array(N);
   for (let y = 0; y < H; y++) {
@@ -230,35 +244,38 @@ export function renderPoster(scale: number, o: PosterOpts, mask: Mask | null): B
     for (let x = 0; x < W; x++) {
       const tx = x / W;
       const k = y * W + x;
-      let f = 0.3 * core[k] + 0.62 * body[k] + 0.5 * halo[k];
-      // Heat rising off the top of the chili: the glow, lifted and wavering, stronger the hotter you are.
-      const open = Math.max(0, 1 - body[k] * 1.6);   // only in the air around the chili, not on it
-      for (let j = 1; j <= 3 && open > 0; j++) {
-        const lift = y + j * H * 0.05;
+      let f = Math.min(1.15, (0.35 * core[k] + 0.65 * body[k]) / 0.85) * L.peak + halo[k] * L.glow * 0.55;
+      // Heat rising off the top of the chili: the glow, lifted and wavering, only in the air around it.
+      const open = Math.max(0, 1 - body[k] * 1.6);
+      for (let j = 1; j <= 3 && open > 0 && L.rise > 0; j++) {
+        const lift = y + j * H * 0.055;
         if (lift >= H) break;
-        const sway = Math.sin(ty * Math.PI * 2 * 5 + j * 1.9 + tx * 3) * W * 0.012 * j;
-        f += bilinear(halo, W, H, x + sway, lift) * (0.1 + 0.07 * o.level) * Math.pow(0.55, j - 1) * open;
+        const sway = Math.sin(ty * Math.PI * 2 * 5 + j * 1.9 + tx * 3) * W * 0.014 * j;
+        f += bilinear(halo, W, H, x + sway, lift) * L.rise * 0.5 * Math.pow(0.6, j - 1) * open;
       }
+      let room = 0.55;
       for (const b of blobs) {
         const dx = (tx - b.x) * (W / H), dy = ty - b.y;
-        f += b.w * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r));
+        room += 0.7 * b.w * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r));
       }
-      field[y * W + x] = f;
+      // The room is warmest around the chili and cooler towards the corners.
+      const cx = (tx - 0.5) * (W / H), cy = ty - 0.32;
+      room *= 0.55 + 0.45 * Math.exp(-(cx * cx + cy * cy) / 0.18);
+      field[k] = f + room * L.room;
     }
   }
 
   // 3. Read it through the thermal camera, with a frozen heat-haze ripple that grows with your level.
-  const amp = W * (0.0015 + 0.001 * o.level);
+  const amp = W * L.haze;
   const px = new Uint8Array(N * 3);
   for (let y = 0; y < H; y++) {
     const ty = y / H;
     // Keep the top (logo) and the bottom (Wallet's footer, code and fields) cooler so the text stays easy to read.
-    const fade = 1 - 0.55 * Math.max(0, Math.min(1, (ty - 0.5) / 0.35)) - 0.15 * Math.max(0, 1 - ty / 0.1);
+    const fade = 1 - 0.5 * Math.max(0, Math.min(1, (ty - 0.52) / 0.33)) - 0.12 * Math.max(0, 1 - ty / 0.1);
     for (let x = 0; x < W; x++) {
       const tx = x / W;
       const wob = Math.sin(ty * Math.PI * 2 * 6 + Math.sin(tx * Math.PI * 2 * 1.2) * 1.4) * amp;
-      const f = bilinear(field, W, H, x + wob, y);
-      const t = f * o.heat * fade;
+      const t = bilinear(field, W, H, x + wob, y) * fade;
       const c = thermal(t);
       const grain = (hash(x, y) - 0.5) * 3.2;   // fine dither, so the gradients never band
       const i = (y * W + x) * 3;

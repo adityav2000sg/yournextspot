@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import fs from "node:fs";
 import zlib from "node:zlib";
 import { LEVELS, nextLine, spiceLevel } from "../server/src/lib/spice.ts";
-import { renderPoster, thermal } from "../server/src/lib/cardArt.ts";
+import { POSTER_LEVELS, readMask, renderPoster, thermal } from "../server/src/lib/cardArt.ts";
 
 test("levels follow spots and never skip", () => {
   assert.equal(spiceLevel(0).name, "Mild");
@@ -13,7 +14,11 @@ test("levels follow spots and never skip", () => {
   assert.equal(spiceLevel(100).name, "Reaper");
   assert.equal(spiceLevel(5000).name, "Reaper");
   assert.equal(spiceLevel(-3).name, "Mild");
-  for (let i = 1; i < LEVELS.length; i++) assert.ok(LEVELS[i].heat > LEVELS[i - 1].heat, "each level burns hotter");
+  assert.equal(POSTER_LEVELS.length, LEVELS.length);
+  for (let i = 1; i < POSTER_LEVELS.length; i++) {
+    assert.ok(POSTER_LEVELS[i].peak > POSTER_LEVELS[i - 1].peak + 0.12, "each level's chili burns clearly hotter");
+    assert.ok(POSTER_LEVELS[i].room > POSTER_LEVELS[i - 1].room, "and the card around it warms up");
+  }
 });
 
 test("next-level line", () => {
@@ -42,7 +47,10 @@ test("poster art is the size Wallet wants, and hotter levels are brighter", () =
     for (let i = 0; i < raw.length; i++) if (i % (358 * 3 + 1) !== 0) s += raw[i];
     return s / raw.length;
   };
-  const mild = mean(renderPoster(1, { mix, heat: LEVELS[0].heat, level: 0 }, null));
-  const reaper = mean(renderPoster(1, { mix, heat: LEVELS[4].heat, level: 4 }, null));
+  const mask = readMask(fs.readFileSync(new URL("../server/assets/pass/mark.alpha", import.meta.url)));
+  const steps = [0, 1, 2, 3, 4].map((level) => mean(renderPoster(1, { mix, level }, mask)));
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i] > steps[i - 1] * 1.15, `level ${i} is clearly hotter than ${i - 1}`);
+  const mild = mean(renderPoster(1, { mix, level: 0 }, null));
+  const reaper = mean(renderPoster(1, { mix, level: 4 }, null));
   assert.ok(reaper > mild);
 });

@@ -57,7 +57,7 @@ function posterFiles(a: Archetype, s: SpiceLevel): [string, Buffer][] {
   const k = `${s.index}|${m.restaurant}|${m.coffee}|${m.bar}`;
   const hit = posters.get(k);
   if (hit) return hit;
-  const o = { mix: m, heat: s.heat, level: s.index };
+  const o = { mix: m, level: s.index };
   // 1x and 2x only: the art is soft by design, so Wallet scaling 2x up on 3x phones looks the same and the pass
   // stays well under a megabyte.
   const files: [string, Buffer][] = [["artwork.png", renderPoster(1, o, markMask())], ["artwork@2x.png", renderPoster(2, o, markMask())]];

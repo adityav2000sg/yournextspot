@@ -435,7 +435,7 @@ struct AllVisitsView: View {
             .padding(.horizontal, 16).padding(.bottom, 32)
         }
         .background(Theme.ground)
-        .navigationTitle("\(store.visits.count) visits")
+        .navigationTitle(store.visits.count == 1 ? "1 visit" : "\(store.visits.count) visits")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

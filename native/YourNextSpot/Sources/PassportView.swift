@@ -7,6 +7,7 @@ struct PassportView: View {
     @State private var showSearch = false
     @State private var showProfile = false
     @State private var showWrapped = Launch.has("-wrapped")
+    @ObservedObject private var router = AppRouter.shared
     /// Worked out when the filter or your visits change, not on every render.
     @State private var data: (key: String, d: PassportData)?
     private var dataKey: String {
@@ -71,6 +72,9 @@ struct PassportView: View {
             }
             .background(Theme.ground)
             .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
+            .onChange(of: router.openRecap, initial: true) { _, open in
+                if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }
+            }
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()

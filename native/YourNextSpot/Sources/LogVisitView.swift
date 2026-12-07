@@ -288,6 +288,8 @@ struct LogVisitView: View {
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
         result = store.log(visit, rankPosition: rank)
+        // Logged somewhere today in another city: you're there, so Home follows you.
+        if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != place.cityKey { store.cityID = place.cityKey }
         saving = false
         if isEdit {
             store.banner = "Updated \(place.name)."

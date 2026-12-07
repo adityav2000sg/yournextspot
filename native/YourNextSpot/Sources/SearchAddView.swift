@@ -262,12 +262,18 @@ struct SearchAddView: View {
                 }
             }
           }
-            Text("Somewhere else? Add the city: \u{201C}\(apple.query) London\u{201D}.")
+            Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
                 .font(Typo.caption).foregroundStyle(.secondary)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Nothing called that. Yet.").font(Typo.title)
-                Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(.secondary)
+                if !Connectivity.shared.online {
+                    // Offline, Apple Maps can't search: don't pretend the place doesn't exist.
+                    Text("You're offline").font(Typo.title)
+                    Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(.secondary)
+                } else {
+                    Text("Nothing called that. Yet.").font(Typo.title)
+                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(.secondary)
+                }
             }
             .padding(.top, 8)
             .transition(.opacity)

@@ -37,6 +37,13 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
                                   pushType: nil)
     }
 
+    /// A trip you never logged or ended: once it's gone stale (4 hours), take it off the Lock Screen.
+    func endStale() {
+        for a in Activity<TripAttributes>.activities where (a.content.staleDate ?? .distantFuture) < .now {
+            Task { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+
     /// Logged it: no need to ask, and the trip is over.
     func logged(_ place: Place) {
         TripNudge.cancel(placeID: place.id)
@@ -58,7 +65,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         if kind == "trip" || kind == "arrival" {
             let city = info["city"] as? String
             Task { @MainActor in
-                await Social.shared.checkCity(CLLocationManager().location, notify: false)
+                await Social.shared.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 let store = Store.shared
                 if Social.shared.trip != nil {
                     Social.shared.showTrip = true
@@ -70,7 +77,13 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             }
             return
         }
-        if kind == "recap" || kind == "friends" { return }
+        if kind == "recap" || kind == "friends" {
+            await MainActor.run {
+                AppRouter.shared.tab = kind == "recap" ? "passport" : "friends"
+                if kind == "recap" { AppRouter.shared.openRecap = true }
+            }
+            return
+        }
         guard let b64 = info["place"] as? String, let data = Data(base64Encoded: b64),
               let place = try? JSONDecoder().decode(Place.self, from: data) else { return }
         if kind == "walk" {

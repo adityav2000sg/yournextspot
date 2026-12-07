@@ -401,7 +401,7 @@ struct RecapTeaserCard: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(WrappedData.title(year)).font(Typo.display(24)).foregroundStyle(.white)
-                Text("Served 1 December. Every spot you log until then makes the menu.")
+                Text("Served 1 December. Every spot you log until then counts.")
                     .font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

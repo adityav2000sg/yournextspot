@@ -1,12 +1,13 @@
 import SwiftUI
 import MapKit
 import ActivityKit
+import CoreSpotlight
 
 @main
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // dark first
-    init() { BrandFonts.register() }
+    init() { BrandFonts.register(); ReviewMoment.noteLaunch(); SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -96,6 +97,13 @@ struct RootView: View {
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
         }
         .onOpenURL { url in handle(url) }
+        // A spot picked from iPhone search opens its place page.
+        .onContinueUserActivity(CSSearchableItemActionType) { a in
+            guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                  let enc = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                  let url = URL(string: "yournextspot://place/\(enc)") else { return }
+            handle(url)
+        }
         .onChange(of: router.tab) { _, t in if let t { tab = t; router.tab = nil } }
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()

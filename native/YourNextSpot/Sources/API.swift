@@ -343,6 +343,7 @@ enum LocalData {
         WalletCard.shared.reset()
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
+        SpotlightIndex.clear()
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.

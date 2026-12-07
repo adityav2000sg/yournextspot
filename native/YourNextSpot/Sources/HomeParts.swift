@@ -704,7 +704,7 @@ struct ShowdownCard: View {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Showdown").font(Typo.display(24)).foregroundStyle(.white)
-                    Text("Send your friends a link. Everyone swipes. One spot wins.")
+                    Text("Swap codes with friends, wherever they are. Everyone swipes. One spot wins.")
                         .font(Typo.secondary).foregroundStyle(.white.opacity(0.88))
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Start one")

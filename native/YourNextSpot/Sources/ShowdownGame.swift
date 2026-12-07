@@ -128,6 +128,10 @@ final class Showdown: ObservableObject {
     @Published var myPicks: Set<String> = []
     @Published private(set) var nearbyPicks: [SDCard] = []
     @Published private(set) var findingNearby = false
+    /// Opening the lobby on my own code.
+    @Published private(set) var opening = false
+    /// My own code: the same every time, so friends can keep it. Remembered so it shows before the server answers.
+    @AppStorage("showdown-my-code") var myCode = ""
 
     private var secret: String?
     private var clockOffset: Double = 0     // server ms minus local ms
@@ -137,6 +141,8 @@ final class Showdown: ObservableObject {
     private var groupSession: GroupSession<ShowdownActivity>?
 
     var isHost: Bool { room != nil && room?.hostId == meID }
+    /// True while I'm in the game on my own code.
+    var onMyCode: Bool { room != nil && !myCode.isEmpty && room?.code == myCode }
     var me: SDPlayer? { room?.players.first { $0.id == meID } }
     var host: SDPlayer? { room?.players.first { $0.id == room?.hostId } }
     /// Server time now, in ms.
@@ -151,9 +157,30 @@ final class Showdown: ObservableObject {
 
     // MARK: Lifecycle
 
+    /// Opening Showdown puts you straight into the lobby on your own code, so there's always a code to give.
     func open(code: String? = nil) {
         presented = true
         if let code { Task { await join(code) } }
+        else if room == nil { Task { await openMine() } }
+    }
+
+    /// The lobby on my own code (signed in only; otherwise the start screen offers a one-off game).
+    func openMine() async {
+        guard !demo, API.token != nil, !opening else { return }
+        opening = true; defer { opening = false }
+        error = nil
+        struct Body: Encodable { let name: String; let vibe: String }
+        do {
+            let r: Joined = try await Self.post(path: "/mine", body: Body(name: myName, vibe: vibe.id), secret: onMyCode ? secret : nil, signedIn: true)
+            myCode = r.myCode ?? r.room.code
+            adopt(r)
+            Nearby.shared.advertise(code: r.room.code, host: myName)
+            await preparePicks()
+        } catch {
+            // The start screen still works (Start a game, Got a code), so only say something if it's not a sign-in hiccup.
+            if case APIError.server(let m) = error, m.contains("signed in") { return }
+            self.error = error.localizedDescription
+        }
     }
 
     func close() {
@@ -193,9 +220,15 @@ final class Showdown: ObservableObject {
         let code = raw.uppercased().filter { $0.isLetter || $0.isNumber }
         guard code.count >= 4 else { error = "Codes are six characters."; return }
         if room?.code == code { return }
+        if code == myCode, !demo { error = "That's your own code. Give it to friends and they'll land in your game."; return }
         busy = true; defer { busy = false }
         error = nil
         if demo { startDemo(); return }
+        // Leaving my lobby for theirs: take my seat out so I don't show as waiting in two games.
+        if let room, let secret {
+            let old = room.code
+            Task { let _: API.Empty? = try? await Self.post(code: old, "leave", body: [String: String](), secret: secret) }
+        }
         reset()
         struct Body: Encodable { let name: String }
         do {
@@ -361,7 +394,8 @@ final class Showdown: ObservableObject {
 
     // MARK: Networking
 
-    private struct Joined: Decodable { let room: SDRoom; let me: Me }
+    /// myCode comes back from /mine: my own code, even on the rare day the game had to use a one-off one.
+    private struct Joined: Decodable { let room: SDRoom; let me: Me; var myCode: String? = nil }
     private struct Me: Decodable { let id: String; let secret: String }
     private struct Wrapped: Decodable { let room: SDRoom }
 
@@ -460,11 +494,13 @@ final class Showdown: ObservableObject {
         AppConfig.apiBase.appendingPathComponent("api/native/showdown" + path)
     }
 
-    static func post<T: Decodable>(path: String, body: some Encodable, secret: String? = nil) async throws -> T {
+    static func post<T: Decodable>(path: String, body: some Encodable, secret: String? = nil, signedIn: Bool = false) async throws -> T {
         var req = URLRequest(url: url(path), timeoutInterval: 15)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let secret { req.setValue(secret, forHTTPHeaderField: "X-Showdown-Secret") }
+        // Joining with a sign-in lets the server tidy up your old seat; My code needs it.
+        if signedIn || path.hasSuffix("/join"), let token = API.token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.httpBody = try JSONEncoder.api.encode(body)
         return try await send(req)
     }

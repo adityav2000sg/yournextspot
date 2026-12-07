@@ -11,7 +11,8 @@ struct ShowdownView: View {
             Theme.ground.ignoresSafeArea()
             Group {
                 switch sd.room?.phase {
-                case nil: SDStartScreen()
+                case nil:
+                    if sd.opening { SDLoading(text: "Setting the table…") } else { SDStartScreen() }
                 case .lobby?: SDLobbyScreen()
                 case .swipe?:
                     if sd.me?.swiped == true || (sd.room.map { sd.swipedIDs.count >= $0.deck.count } ?? false) { SDWaitingScreen() }
@@ -46,9 +47,7 @@ struct SDStartScreen: View {
     @EnvironmentObject var sd: Showdown
     @EnvironmentObject var session: Session
     @ObservedObject private var nearby = Nearby.shared
-    @State private var code = ""
     @State private var name = ""
-    @FocusState private var codeFocus: Bool
 
     var body: some View {
         ScrollView {
@@ -83,59 +82,9 @@ struct SDStartScreen: View {
                     .staggerIn(3)
                 }
 
-                if !nearby.games.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Happening near you").font(Typo.display(22))
-                        ForEach(nearby.games) { g in
-                            Button { Task { await sd.join(g.code) } } label: {
-                                HStack(spacing: 12) {
-                                    SDFace(name: g.host, size: 42)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(g.host)'s game").font(Typo.headline).foregroundStyle(Theme.ink)
-                                        Text("Code \(g.code)").font(Typo.secondary).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Text("Join").font(Typo.headline).foregroundStyle(Theme.onPrimary)
-                                        .padding(.horizontal, 18).padding(.vertical, 10).background(Theme.primary, in: Capsule())
-                                }
-                                .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            }
-                            .buttonStyle(.pressable)
-                        }
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-                }
+                SDNearbyGames()
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Got a code?").font(Typo.display(22))
-                    HStack(spacing: 10) {
-                        ZStack {
-                            HStack(spacing: 8) {
-                                ForEach(0..<Showdown.codeLength, id: \.self) { i in
-                                    let chars = Array(code)
-                                    Text(i < chars.count ? String(chars[i]) : "")
-                                        .font(Typo.display(30)).foregroundStyle(Theme.ink)
-                                        .frame(maxWidth: .infinity).frame(height: 58)
-                                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                            .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Theme.primary : .clear, lineWidth: 2))
-                                }
-                            }
-                            TextField("", text: $code)
-                                .focused($codeFocus)
-                                .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable)
-                                .foregroundStyle(.clear).tint(.clear)
-                                .onChange(of: code) { _, c in
-                                    let clean = String(c.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(Showdown.codeLength))
-                                    if clean != c { code = clean }
-                                    if clean.count == Showdown.codeLength { codeFocus = false; Task { await sd.join(clean) } }
-                                }
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { codeFocus = true }
-                    }
-                }
-                .staggerIn(4)
+                SDCodeEntry().staggerIn(4)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 48)
@@ -149,7 +98,83 @@ struct SDStartScreen: View {
                 .background(Theme.ground)
         }
         .onAppear { name = sd.savedName; nearby.browse() }
-        .animation(.snappy, value: nearby.games)
+        .animation(.easeInOut(duration: 0.25), value: nearby.games)
+    }
+}
+
+/// "Got a code?": six boxes. A full code joins that game straight away, wherever its host is.
+struct SDCodeEntry: View {
+    @EnvironmentObject var sd: Showdown
+    @State private var code = ""
+    @FocusState private var codeFocus: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Got a code?").font(Typo.display(22))
+                Text("Type a friend's code to join their game, from anywhere.").font(Typo.secondary).foregroundStyle(.secondary)
+            }
+            ZStack {
+                HStack(spacing: 8) {
+                    ForEach(0..<Showdown.codeLength, id: \.self) { i in
+                        let chars = Array(code)
+                        Text(i < chars.count ? String(chars[i]) : "")
+                            .font(Typo.display(30)).foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity).frame(height: 58)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Theme.primary : .clear, lineWidth: 2))
+                    }
+                }
+                TextField("", text: $code)
+                    .focused($codeFocus)
+                    .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable)
+                    .foregroundStyle(.clear).tint(.clear)
+                    .accessibilityLabel("Friend's code")
+                    .onChange(of: code) { _, c in
+                        let clean = String(c.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(Showdown.codeLength))
+                        if clean != c { code = clean }
+                        if clean.count == Showdown.codeLength {
+                            codeFocus = false
+                            Task { await sd.join(clean); code = "" }
+                        }
+                    }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { codeFocus = true }
+        }
+    }
+}
+
+/// Games on phones in the same room (no typing needed). A shortcut only: codes work at any distance.
+struct SDNearbyGames: View {
+    @EnvironmentObject var sd: Showdown
+    @ObservedObject private var nearby = Nearby.shared
+
+    var body: some View {
+        let games = nearby.games.filter { $0.code != sd.room?.code }
+        if !games.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Happening near you").font(Typo.display(22))
+                ForEach(games) { g in
+                    Button { Task { await sd.join(g.code) } } label: {
+                        HStack(spacing: 12) {
+                            SDFace(name: g.host, size: 42)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(g.host)'s game").font(Typo.headline).foregroundStyle(Theme.ink)
+                                Text("Code \(g.code)").font(Typo.secondary).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("Join").font(Typo.headline).foregroundStyle(Theme.onPrimary)
+                                .padding(.horizontal, 18).padding(.vertical, 10).background(Theme.primary, in: Capsule())
+                        }
+                        .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            .transition(.opacity)
+        }
     }
 }
 
@@ -225,13 +250,19 @@ struct SDFace: View {
 
 struct SDLobbyScreen: View {
     @EnvironmentObject var sd: Showdown
+    @ObservedObject private var nearby = Nearby.shared
     @StateObject private var faceTime = GroupStateObserver()
 
     var body: some View {
         if let room = sd.room {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
+                    header(room)
                     codeCard(room)
+                    if room.players.count == 1 {
+                        SDCodeEntry()
+                        SDNearbyGames()
+                    }
                     players(room)
                     vibes(room)
                     picks
@@ -240,17 +271,40 @@ struct SDLobbyScreen: View {
                 .padding(.top, 48)
                 .padding(.bottom, 130)
             }
+            .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) { bottom(room) }
+            .onAppear { nearby.browse() }
+            .animation(.easeInOut(duration: 0.25), value: room.players.count == 1)
+            .animation(.easeInOut(duration: 0.25), value: nearby.games)
         } else {
             SDLoading(text: "Setting the table…")
+        }
+    }
+
+    private func header(_ room: SDRoom) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
+            Text(room.players.count == 1 ? "Can't decide where to eat?" : "Where are we eating?")
+                .font(Typo.display(34)).fixedSize(horizontal: false, vertical: true)
+            if room.players.count == 1 {
+                Text("Give friends your code, or type theirs. Everyone swipes, the top four face off, and Chili names a winner. About two minutes.")
+                    .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
     private func codeCard(_ room: SDRoom) -> some View {
         VStack(spacing: 16) {
             VStack(spacing: 4) {
-                Text("Game code").font(Typo.headline).foregroundStyle(Theme.primaryText)
-                Text("Friends type this to join this game. It's not your friend code.").font(Typo.caption).foregroundStyle(.secondary)
+                if sd.onMyCode {
+                    Text("My code").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text("Friends type this under Got a code and land in your game, wherever they are. It never changes.")
+                        .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                } else {
+                    Text("\(sd.host?.name ?? "This")'s game").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text(sd.isHost ? "Friends type this under Got a code to join, wherever they are." : "Pass this code on to bring more people in.")
+                        .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
             }
             HStack(spacing: 8) {
                 ForEach(Array(room.code.enumerated()), id: \.offset) { i, ch in
@@ -266,7 +320,7 @@ struct SDLobbyScreen: View {
                         .frame(width: 92, height: 92)
                         .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Friends nearby see this game on their Chili. Or they scan, type the code, or tap your link.")
+                        Text("Friends in the room see this game on their Chili. Anyone else can scan, type the code or tap your link, from any city.")
                             .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }

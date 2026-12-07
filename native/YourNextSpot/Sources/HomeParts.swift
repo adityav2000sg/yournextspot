@@ -9,6 +9,21 @@ import MapKit
 struct HomeHero: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var where_ = Whereabouts.shared
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.scenePhase) private var phase
+    @State private var flying = false
+    @State private var flight = 0
+    /// When the globe last played. Coming back to Home plays it again, but not on every quick hop to a spot and back.
+    private static var lastFlight = Date.distantPast
+
+    private func flyIfDue(force: Bool = false) {
+        guard !still, !AppConfig.demo else { return }
+        guard force || Date.now.timeIntervalSince(Self.lastFlight) > 30 else { return }
+        Self.lastFlight = .now
+        flight += 1
+        flying = true
+    }
+
     var body: some View {
         let city = store.city
         let pins = store.allPins
@@ -31,6 +46,16 @@ struct HomeHero: View {
             .allowsHitTesting(false)
             .id("\(city.id)|\(where_.nearby == true)")
             .frame(height: 230)
+            // The world turns to your city and dives in, then fades to your map with its pins.
+            .overlay {
+                if flying {
+                    GlobeFlight(target: city.center, span: city.span) {
+                        withAnimation(.easeOut(duration: 0.7)) { flying = false }
+                    }
+                    .id(flight)
+                    .transition(.opacity)
+                }
+            }
             .contentShape(Rectangle())   // the map ignores touches, so make the whole picture open the full map
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold))
@@ -52,6 +77,49 @@ struct HomeHero: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.ink.opacity(0.06), lineWidth: 1))
+        .onAppear { flyIfDue() }
+        .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
+        .onChange(of: phase) { _, p in if p == .active { flyIfDue() } }
+        .onChange(of: store.city.id) { flyIfDue() }
+    }
+}
+
+/// The satellite globe, turning towards a city and diving down to the same view as the Home map underneath.
+/// It ends exactly where that map sits, so the fade between them doesn't jump.
+private struct GlobeFlight: View {
+    let target: CLLocationCoordinate2D
+    let span: Double
+    var landed: () -> Void
+    @State private var camera: MapCameraPosition
+
+    init(target: CLLocationCoordinate2D, span: Double, landed: @escaping () -> Void) {
+        self.target = target
+        self.span = span
+        self.landed = landed
+        // Start with the world turned a little away, so it visibly rotates towards you.
+        let start = CLLocationCoordinate2D(latitude: max(-50, min(50, target.latitude * 0.5 + 8)), longitude: target.longitude - 75)
+        _camera = State(initialValue: .camera(MapCamera(centerCoordinate: start, distance: 26_000_000)))
+    }
+
+    var body: some View {
+        Map(position: $camera, interactionModes: [])
+            .mapStyle(.imagery(elevation: .realistic))
+            .mapControlVisibility(.hidden)
+            .allowsHitTesting(false)
+            .task {
+                try? await Task.sleep(for: .milliseconds(250))
+                withAnimation(.easeInOut(duration: 1.8)) {
+                    camera = .camera(MapCamera(centerCoordinate: target, distance: 17_000_000))
+                }
+                try? await Task.sleep(for: .seconds(1.85))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 2.4)) {
+                    camera = .region(MKCoordinateRegion(center: target, span: .init(latitudeDelta: span, longitudeDelta: span)))
+                }
+                try? await Task.sleep(for: .seconds(2.5))
+                guard !Task.isCancelled else { return }
+                landed()
+            }
     }
 }
 

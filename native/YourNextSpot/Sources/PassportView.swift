@@ -55,20 +55,20 @@ struct PassportView: View {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }
                     } else {
                         Group {
-                            HeroBlock(accent: accent, filter: filter, d: d).staggerIn(0)
-                            CriticBlock(d: d, accent: accent).staggerIn(1)
-                            if !d.crave.isEmpty { CraveBlock(d: d, accent: accent).staggerIn(2) }
-                            HungerBlock(d: d, accent: accent).scrollReveal()
-                            if !d.cities.isEmpty { CitiesBlock(d: d, accent: accent).scrollReveal() }
-                            if d.areas > 0 { StampsBlock(filter: filter).scrollReveal() }
-                            if !d.bests.isEmpty { BestsBlock(d: d).scrollReveal() }
-                            CrewBlock(d: d, accent: accent).scrollReveal()
+                            HeroBlock(accent: accent, filter: filter, d: d)
+                            CriticBlock(d: d, accent: accent)
+                            if !d.crave.isEmpty { CraveBlock(d: d, accent: accent) }
+                            HungerBlock(d: d, accent: accent)
+                            if !d.cities.isEmpty { CitiesBlock(d: d, accent: accent) }
+                            if d.areas > 0 { StampsBlock(filter: filter) }
+                            if !d.bests.isEmpty { BestsBlock(d: d) }
+                            CrewBlock(d: d, accent: accent)
                         }
                         .id(filter?.rawValue ?? "all")
                         // About all of you, not one kind of spot: shown on Everything only.
                         if filter == nil {
-                            TasteTwinCard().scrollReveal()
-                            MoneyEntryCard().scrollReveal()
+                            TasteTwinCard()
+                            MoneyEntryCard()
                         }
                     }
                 }
@@ -346,7 +346,7 @@ struct CraveBlock: View {
                             .lineLimit(2).minimumScaleFactor(0.7)
                         Text(r.1).font(.subheadline).opacity(0.55)
                     }
-                    .staggerIn(i, step: 0.08)
+                    
                 }
             }
             if let foot = d.craveFoot { Text(foot).font(.subheadline).opacity(0.6) }
@@ -556,24 +556,24 @@ struct EmptyPassport: View {
                 .buttonStyle(.pressable)
                 .padding(.top, 6)
             }
-            .staggerIn(0)
+            
 
             LockedBlock(fill: Theme.peach, ink: Theme.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
                 Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
-            .staggerIn(1)
+            
             LockedBlock(fill: Color(uiColor: UIColor(hex: 0x1E1A16)), ink: .white, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
                 Text("Friday dinner").font(Typo.display(30))
                 FakeBars(count: 7, color: accent, height: 60)
             }
-            .staggerIn(2)
+            
             LockedBlock(fill: Theme.card, ink: Theme.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
                 Text("Your city  0.4%").font(Typo.display(24))
                 Capsule().fill(Theme.ink.opacity(0.08)).frame(height: 8)
                     .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 60, height: 8) }
             }
-            .staggerIn(3)
+            
         }
     }
 }

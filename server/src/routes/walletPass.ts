@@ -8,7 +8,8 @@ import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { archetype, type ArchVisit, type Archetype, type Kind } from "../lib/archetype.js";
-import { glowsFor, readMask, renderStrip, type Mask } from "../lib/cardArt.js";
+import { glowsFor, readMask, renderPoster, renderStrip, type Mask } from "../lib/cardArt.js";
+import { nextLine, spiceLevel, type SpiceLevel } from "../lib/spice.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -23,7 +24,7 @@ export const walletPassRouter = Router();
 
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 const assets = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/pass");
-const IMAGES = ["icon", "logo"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
+const IMAGES = ["icon", "logo", "primaryLogo"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
 
 let mark: Mask | null | undefined;
 function markMask(): Mask | null {
@@ -32,17 +33,36 @@ function markMask(): Mask | null {
   return mark;
 }
 
-/** Strips are drawn per type and taste mix (rounded), so most people share a cached one. */
+const r10 = (x: number) => Math.round(x * 10) / 10;
+const mixOf = (a: Archetype) => ({ restaurant: r10(a.mix.restaurant), coffee: r10(a.mix.coffee), bar: r10(a.mix.bar) });
+
+/** Strips (iOS 26 and earlier) are drawn per type, level and taste mix (rounded), so most people share a cached one. */
 const strips = new Map<string, [string, Buffer][]>();
-function stripFiles(a: Archetype): [string, Buffer][] {
-  const r = (x: number) => Math.round(x * 10) / 10;
-  const k = `${a.key}|${r(a.mix.restaurant)}|${r(a.mix.coffee)}|${r(a.mix.bar)}`;
+function stripFiles(a: Archetype, s: SpiceLevel): [string, Buffer][] {
+  const m = mixOf(a);
+  const k = `${a.key}|${s.index}|${m.restaurant}|${m.coffee}|${m.bar}`;
   const hit = strips.get(k);
   if (hit) return hit;
-  const glows = glowsFor({ restaurant: r(a.mix.restaurant), coffee: r(a.mix.coffee), bar: r(a.mix.bar) }, a.accent);
+  const glows = glowsFor(m, a.accent, s.index);
   const files: [string, Buffer][] = [[ "strip.png", renderStrip(1, glows, markMask()) ], [ "strip@2x.png", renderStrip(2, glows, markMask()) ], [ "strip@3x.png", renderStrip(3, glows, markMask()) ]];
   if (strips.size > 200) strips.clear();
   strips.set(k, files);
+  return files;
+}
+
+/** The full-card poster art (iOS 27 and later): the chili through a thermal camera, as hot as your spice level. */
+const posters = new Map<string, [string, Buffer][]>();
+function posterFiles(a: Archetype, s: SpiceLevel): [string, Buffer][] {
+  const m = mixOf(a);
+  const k = `${s.index}|${m.restaurant}|${m.coffee}|${m.bar}`;
+  const hit = posters.get(k);
+  if (hit) return hit;
+  const o = { mix: m, heat: s.heat, level: s.index };
+  // 1x and 2x only: the art is soft by design, so Wallet scaling 2x up on 3x phones looks the same and the pass
+  // stays well under a megabyte.
+  const files: [string, Buffer][] = [["artwork.png", renderPoster(1, o, markMask())], ["artwork@2x.png", renderPoster(2, o, markMask())]];
+  if (posters.size >= 24) posters.delete(posters.keys().next().value!);
+  posters.set(k, files);
   return files;
 }
 
@@ -151,7 +171,11 @@ export function zip(files: [string, Buffer][]) {
 /** Your eating type, for the app (Passport and Profile). */
 walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   const { a, spots, cities } = await archetypeFor(me(req).userId);
-  res.json({ key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities });
+  const s = spiceLevel(spots);
+  res.json({
+    key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities,
+    level: { key: s.key, name: s.name, index: s.index, line: s.line, next: s.next, toNext: s.toNext, nextLine: nextLine(s) },
+  });
 });
 
 walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
@@ -179,6 +203,16 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const name = user.displayName?.trim() || "Chili";
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
+  const level = spiceLevel(spots);
+  const back = [
+    { key: "about", label: a.title, value: a.line },
+    { key: "level", label: `Spice level: ${level.name}`, value: level.next ? `${level.line} ${nextLine(level)}` : level.line },
+    ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
+    ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
+    { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
+    { key: "since", label: "On Chili since", value: since },
+    { key: "update", label: "Keeping it fresh", value: "Your type, level, numbers and colours update when you open Chili." },
+  ];
 
   const pass = {
     formatVersion: 1,
@@ -191,8 +225,29 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     backgroundColor: "rgb(24, 6, 10)",
     foregroundColor: "rgb(255, 245, 234)",
     labelColor: "rgb(214, 168, 156)",
-    storeCard: {
+    // iOS 27 and later show the poster: the whole face is the art, with the essentials over it.
+    footerBackgroundColor: "rgb(24, 6, 10)",
+    posterGeneric: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
+      primaryFields: [
+        { key: "type", label: "Your type", value: a.title },
+        { key: "level", label: "Spice level", value: level.name },
+      ],
+      footerFields: [{ key: "name", label: "Member", value: name }],
+      additionalInfoFields: [
+        ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : []),
+        ...(a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : []),
+        { key: "cities", label: cities === 1 ? "City" : "Cities", value: Math.max(cities, spots ? 1 : 0) },
+        ...(level.next ? [{ key: "next", label: "Next level", value: nextLine(level) }] : []),
+      ],
+      backFields: back,
+    },
+    // iOS 26 and earlier keep the store card with the strip.
+    storeCard: {
+      headerFields: [
+        { key: "level", label: "Spice level", value: level.name },
+        { key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots },
+      ],
       primaryFields: [{ key: "type", label: "Your type", value: a.title }],
       secondaryFields: [
         { key: "name", label: "Member", value: name },
@@ -204,14 +259,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
           ? { key: "peak", label: "Usually out", value: a.peak, textAlignment: goTo ? "PKTextAlignmentRight" : "PKTextAlignmentLeft" }
           : { key: "since", label: "Since", value: since, textAlignment: goTo ? "PKTextAlignmentRight" : "PKTextAlignmentLeft" },
       ],
-      backFields: [
-        { key: "about", label: a.title, value: a.line },
-        ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
-        ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
-        { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
-        { key: "since", label: "On Chili since", value: since },
-        { key: "update", label: "Keeping it fresh", value: "Your type, numbers and colours update when you open Chili." },
-      ],
+      backFields: back,
     },
     barcodes: [{ format: "PKBarcodeFormatQR", message: link, messageEncoding: "iso-8859-1", altText: code || undefined }],
     sharingProhibited: false,
@@ -223,7 +271,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
       const p = path.join(assets, f);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
-    files.push(...stripFiles(a));
+    files.push(...stripFiles(a, level), ...posterFiles(a, level));
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));

@@ -267,9 +267,10 @@ extension View {
     /// Cards ease in and settle as they scroll into view.
     func scrollReveal() -> some View {
         scrollTransition(.interactive, axis: .vertical) { c, phase in
-            c.opacity(phase.isIdentity ? 1 : 0.55)
-                .scaleEffect(phase.isIdentity ? 1 : 0.95)
-                .offset(y: phase.value > 0 ? 18 * phase.value : 0)
+            let still = UIAccessibility.isReduceMotionEnabled
+            return c.opacity(phase.isIdentity ? 1 : 0.55)
+                .scaleEffect(phase.isIdentity || still ? 1 : 0.95)
+                .offset(y: phase.value > 0 && !still ? 18 * phase.value : 0)
         }
     }
 }

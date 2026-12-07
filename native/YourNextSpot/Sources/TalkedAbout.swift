@@ -159,8 +159,14 @@ struct WordOnTheStreet: View {
                 }
                 .buttonStyle(.pressable)
             case .loading:
-                HStack(spacing: 10) { ProgressView(); Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary) }
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary)
+                    ForEach([1.0, 0.8, 0.6], id: \.self) { w in
+                        Shimmer().frame(height: 12).frame(maxWidth: .infinity, alignment: .leading)
+                            .scaleEffect(x: w, anchor: .leading).clipShape(Capsule())
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             case .failed(let msg):
                 Text(msg).font(Typo.secondary).foregroundStyle(.secondary)
             case .done(let w):

@@ -12,6 +12,23 @@ struct HomeView: View {
     @State private var showSurprise = Launch.has("-surprise")
     @State private var showImport = Launch.has("-import")
     @State private var showRate = false
+    @State private var pull: CGFloat = 0
+    @State private var refreshing = false
+    @State private var refreshes = 0
+
+    /// Pull far enough and let the chili spin: fresh weather, what's being talked about, friends' latest.
+    private func refresh() async {
+        guard !refreshing else { return }
+        refreshing = true
+        refreshes += 1
+        let started = Date.now
+        await store.pullFriends()
+        await WeatherPicks.shared.refresh(city: store.city)
+        await TalkedAbout.shared.load(city: store.city, store: store)
+        let left = 0.9 - Date.now.timeIntervalSince(started)
+        if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+        withAnimation(.snappy) { refreshing = false }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -52,7 +69,7 @@ struct HomeView: View {
                     }
 
                     // What the city's food press is writing about (hides itself when we have nothing for this city).
-                    TalkedAboutShelf()
+                    TalkedAboutShelf().scrollReveal()
 
                     // 3. Where you've been lately, as pictures.
                     if !store.cityVisits.isEmpty {
@@ -108,6 +125,15 @@ struct HomeView: View {
                 // The sky for this part of the day, behind the header; it reaches up under the status bar and scrolls away.
                 .background(alignment: .top) { DaySky().frame(height: 380).offset(y: -140) }
             }
+            .onScrollGeometryChange(for: CGFloat.self) { g in -(g.contentOffset.y + g.contentInsets.top) } action: { _, over in
+                pull = min(1, max(0, over / 90))
+                if over > 90, !refreshing { Task { await refresh() } }
+            }
+            .overlay(alignment: .top) {
+                ChiliRefresh(pull: pull, refreshing: refreshing).offset(y: refreshing ? 6 : max(0, pull * 90 - 44) / 2)
+                    .allowsHitTesting(false)
+            }
+            .sensoryFeedback(.impact(weight: .medium), trigger: refreshes)
             .background(Theme.ground)
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)

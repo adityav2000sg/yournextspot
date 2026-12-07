@@ -149,10 +149,11 @@ struct PlacePage: View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
-                else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
+                else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill().kenBurns()) }
                 else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0, hero: true).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
             }
             .frame(height: 340)
+            .parallax(height: 340)
             .overlay {
                 if !showStreet {
                     LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -584,7 +585,9 @@ struct CoverPicker: View {
                                 .disabled(images[c.rank] == nil || saving != nil)
                         }
                     } else {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                        ForEach(0..<3, id: \.self) { _ in
+                            Shimmer(tint: place.experience.color).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        }
                     }
                 }
                 .padding(16)
@@ -601,7 +604,7 @@ struct CoverPicker: View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if let img = images[c.rank] { Image(uiImage: img).resizable().scaledToFill() }
-                else { Theme.card.overlay(ProgressView()) }
+                else { Shimmer(tint: place.experience.color) }
             }
             .frame(height: 220).frame(maxWidth: .infinity).clipped()
             HStack(spacing: 8) {

@@ -700,7 +700,7 @@ struct PlaceThumb: View {
             if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), !PlaceImages.isReal(src) {
                 HeroArt(experience: place.experience)
             } else if let image {
-                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
+                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill().kenBurns(hero)).transition(.opacity)
             } else if settled {
                 place.experience.color.opacity(0.14)
                     .overlay(place.experience.glyph(color: place.experience.color.opacity(0.7)).padding(size.width > 120 ? 40 : 16))
@@ -744,16 +744,20 @@ struct HeroArt: View {
 struct Shimmer: View {
     var tint: Color = Theme.primary
     @State private var phase: CGFloat = -1
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         GeometryReader { g in
             ZStack {
                 tint.opacity(0.10)
-                LinearGradient(colors: [.clear, .white.opacity(0.45), .clear], startPoint: .leading, endPoint: .trailing)
+                // A warm sweep in the brand's colours, not a grey one.
+                LinearGradient(colors: [.clear, tint.opacity(0.10), Color(red: 1, green: 0.93, blue: 0.85).opacity(0.5), tint.opacity(0.10), .clear],
+                               startPoint: .leading, endPoint: .trailing)
                     .frame(width: g.size.width * 0.6)
                     .offset(x: phase * g.size.width)
+                    .opacity(still ? 0 : 1)
             }
         }
         .clipped()
-        .onAppear { withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.4 } }
+        .onAppear { guard !still else { return }; withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) { phase = 1.4 } }
     }
 }

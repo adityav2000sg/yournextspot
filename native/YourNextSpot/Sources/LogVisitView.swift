@@ -417,7 +417,7 @@ struct LogVisitView: View {
                         ForEach(0..<loadingPhotos, id: \.self) { _ in
                             RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.08))
                                 .frame(width: 130, height: 150)
-                                .overlay(ProgressView().tint(tint))
+                                .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
                                 .transition(.opacity)
                         }
                         if photoRoom > 0 {
@@ -738,7 +738,7 @@ struct MomentTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(value).font(Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
+                CountText(text: value, font: Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
                 Spacer(minLength: 4)
                 Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.7)
             }

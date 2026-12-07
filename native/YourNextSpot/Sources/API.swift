@@ -76,6 +76,9 @@ enum APIError: LocalizedError {
     }
 }
 
+/// The server's error body: {"error": "…"}.
+private struct ServerFailure: Decodable { let error: String? }
+
 struct API {
     static var token: String? { Keychain.get("token") }
 
@@ -83,8 +86,7 @@ struct API {
                                    query: [String: String] = [:], as: T.Type = T.self) async throws -> T {
         let (data, status) = try await raw(method, path, body: body, query: query)
         guard (200..<300).contains(status) else {
-            struct Failure: Decodable { let error: String? }
-            let msg = (try? JSONDecoder().decode(Failure.self, from: data))?.error
+            let msg = (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error
             throw APIError.server(msg ?? (status >= 500 ? "Chili's servers are having a moment. Try again shortly." : "That didn't work. Try again."))
         }
         if T.self == Empty.self { return Empty() as! T }

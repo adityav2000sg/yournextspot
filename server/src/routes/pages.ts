@@ -3,6 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { prisma } from "../prisma.js";
+import { env } from "../env.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -19,10 +20,28 @@ function page(title: string, body: string, meta = "") {
   body{margin:0;background:#FFF5EA;color:#1E1A16;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
   main{max-width:680px;margin:0 auto;padding:48px 22px 80px}
   h1{font-size:34px;line-height:1.1;margin:0 0 8px} h2{font-size:21px;margin:32px 0 6px}
-  a{color:#C21E2B} .muted{color:#6b625a} .btn{display:inline-block;background:#C21E2B;color:#fff;
+  a{color:#8E0F1E} .muted{color:#6b625a} .btn{display:inline-block;background:#8E0F1E;color:#fff;
   padding:15px 22px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:18px}
 </style></head><body><main>${body}</main></body></html>`;
 }
+
+/**
+ * Universal links: lets https invite and Showdown links open straight in the app (once the app ships with
+ * the Associated Domains entitlement for this host). Until then nothing reads it, and the pages below
+ * still work with their "Open in the app" buttons.
+ */
+pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
+  res.type("application/json").set("Cache-Control", "public, max-age=3600").send({
+    applinks: {
+      details: [
+        {
+          appIDs: [...new Set([...env.appleBundleIds, "com.adityavaidya.chili"])].map((b) => `${env.appleTeamId}.${b}`),
+          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }],
+        },
+      ],
+    },
+  });
+});
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `

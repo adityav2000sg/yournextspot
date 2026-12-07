@@ -45,6 +45,7 @@ struct PlacePage: View {
                 hero
                 header
                 actions
+                OtherOutlets(place: place)
                 usualCard
                 glance
                 friendsSection

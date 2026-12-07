@@ -127,10 +127,14 @@ struct LogVisitView: View {
                     }
                     ForEach(Array(place.experience.questions.enumerated()), id: \.offset) { i, q in
                         field(q.label) {
-                            TextField(q.placeholder, text: $answers[i])
-                                .font(Typo.body)
-                                .padding(14)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            if q.key == "cost" {
+                                CostField(text: $answers[i], country: place.country, tint: tint)
+                            } else {
+                                TextField(q.placeholder, text: $answers[i])
+                                    .font(Typo.body)
+                                    .padding(14)
+                                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
                             // Typed a whole-table total by hand: show the split it'll save.
                             if q.key == "cost", costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
                                 Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
@@ -429,7 +433,8 @@ struct LogVisitView: View {
                         }
                     }
                 }
-                if photos.count + keptPhotos.count > 1 {
+                CoverChoice(placeID: place.id, tint: tint)
+                if photos.count + keptPhotos.count > 1, !CoverPrefs.shared.usesVenue(place.id) {
                     Text("The first photo is the cover. Swipe the photo after you save to pick another.")
                         .font(Typo.caption).foregroundStyle(.secondary)
                 }
@@ -461,6 +466,7 @@ struct MomentView: View {
     var onDone: () -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
+    @ObservedObject private var coverPrefs = CoverPrefs.shared
     @State private var stage = 0
     @State private var count = 0
     @State private var sharing = false
@@ -614,14 +620,14 @@ struct MomentView: View {
     /// The photo, with the name laid over it like a magazine cover.
     private var hero: some View {
         Group {
-            if visit.photoFiles.count > 1 {
+            if visit.photoFiles.count > 1, !coverPrefs.usesVenue(place.id) {
                 // Several photos: swipe to choose the cover.
                 TabView(selection: Binding(get: { cover ?? visit.photoFiles[0] }, set: { f in
                     cover = f
                     store.setCover(f, of: visit.id)
                 })) {
                     ForEach(visit.photoFiles, id: \.self) { f in
-                        VisitHeroCard(visit: { var v = visit; v.photoFiles = [f]; return v }(), corner: 30).tag(f)
+                        VisitHeroCard(visit: { var v = visit; v.photoFiles = [f]; return v }(), corner: 30, respectCover: false).tag(f)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
@@ -748,9 +754,12 @@ struct MomentTile: View {
 struct VisitHeroCard: View {
     let visit: Visit
     var corner: CGFloat = 28
+    /// Off when the card is one page of your own photos (the swipe-for-cover pager).
+    var respectCover = true
+    @ObservedObject private var cover = CoverPrefs.shared
     var body: some View {
         Group {
-            if let f = visit.photoFiles.first, let img = Photos.load(f) {
+            if !(respectCover && cover.usesVenue(visit.place.id)), let f = visit.photoFiles.first, let img = Photos.load(f) {
                 Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
             } else {
                 PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)

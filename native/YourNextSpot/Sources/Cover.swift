@@ -1,0 +1,44 @@
+import SwiftUI
+
+/// Which picture a spot wears: your own photo (the default once you've added one) or the venue's photo.
+@MainActor
+final class CoverPrefs: ObservableObject {
+    static let shared = CoverPrefs()
+    private static let key = "cover.venue"
+    /// Spots where you'd rather see the venue's photo than yours.
+    @Published private(set) var venue: Set<String> = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+
+    func usesVenue(_ placeID: String) -> Bool { venue.contains(placeID) }
+    func set(venue on: Bool, for placeID: String) {
+        if on { venue.insert(placeID) } else { venue.remove(placeID) }
+        UserDefaults.standard.set(Array(venue), forKey: Self.key)
+    }
+}
+
+/// "Your photo" or "The venue's", as a small two-way switch.
+struct CoverChoice: View {
+    let placeID: String
+    var tint: Color = Theme.primary
+    @ObservedObject private var prefs = CoverPrefs.shared
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Cover").font(Typo.secondary).foregroundStyle(.secondary)
+            HStack(spacing: 0) {
+                option("Your photo", on: !prefs.usesVenue(placeID)) { prefs.set(venue: false, for: placeID) }
+                option("The venue's", on: prefs.usesVenue(placeID)) { prefs.set(venue: true, for: placeID) }
+            }
+            .padding(2)
+            .background(Theme.ink.opacity(0.07), in: Capsule())
+            .sensoryFeedback(.selection, trigger: prefs.usesVenue(placeID))
+        }
+    }
+    private func option(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { tap() } } label: {
+            Text(t).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(on ? Theme.onPrimary : Theme.ink.opacity(0.7))
+                .padding(.horizontal, 11).padding(.vertical, 6)
+                .background(on ? tint : .clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}

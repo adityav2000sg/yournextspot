@@ -31,7 +31,8 @@ struct ShareCardContent: Identifiable {
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
                                 rankLine: ranked.count > 1 ? rank : nil,
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
-                                photo: visit?.photoFiles.first.flatMap(Photos.load))
+                                // Chose the venue's photo as this spot's cover: the poster uses it too.
+                                photo: CoverPrefs.shared.usesVenue(place.id) ? nil : visit?.photoFiles.first.flatMap(Photos.load))
     }
 
     var kicker: String {

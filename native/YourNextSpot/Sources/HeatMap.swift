@@ -51,7 +51,15 @@ extension HeatLayer {
 struct HeatLayer: View {
     let points: [(CGPoint, Double)]
     var radius: CGFloat = 70
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
+        if Self.hasShader { shaded } else { fallback }
+    }
+
+    /// The app's compiled Metal library is there (it always should be); otherwise draw the ramp in SwiftUI.
+    static let hasShader = Bundle.main.url(forResource: "default", withExtension: "metallib") != nil
+
+    private var fallback: some View {
         Canvas { c, _ in
             // Coolest first, so the hottest cores sit on top; screen blending lets neighbours warm each other.
             c.blendMode = .screen
@@ -62,6 +70,25 @@ struct HeatLayer: View {
             }
         }
         .blur(radius: 6)
+        .allowsHitTesting(false)
+    }
+
+    private var shaded: some View {
+        // Heat adds up where places cluster (plus-lighter), then the Metal shader maps it onto the thermal ramp.
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { ctx in
+            let t = still ? 0 : Float(ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
+            Canvas { c, _ in
+                c.blendMode = .plusLighter
+                for (p, w) in points {
+                    let r = radius * (0.8 + 0.5 * w)
+                    let rect = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
+                    c.fill(Path(ellipseIn: rect), with: .radialGradient(
+                        Gradient(colors: [.white.opacity(0.6 * w), .white.opacity(0.25 * w), .clear]),
+                        center: p, startRadius: 0, endRadius: r))
+                }
+            }
+            .colorEffect(ShaderLibrary.thermal(.float(t)))
+        }
         .allowsHitTesting(false)
     }
 }

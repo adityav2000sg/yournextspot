@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import zlib from "node:zlib";
 import { archetype, type ArchVisit } from "../server/src/lib/archetype.ts";
-import { glowsFor, png, renderStrip } from "../server/src/lib/cardArt.ts";
+import { png, renderStrip } from "../server/src/lib/cardArt.ts";
+import { CARD_COLOURS, colourFor } from "../server/src/lib/cardColours.ts";
+import { TYPES } from "../server/src/lib/archetype.ts";
 
 let day = 0;
 const v = (o: Partial<ArchVisit>): ArchVisit => ({
@@ -46,7 +48,7 @@ test("the usual night out is named by day and meal", () => {
 
 test("the strip is a valid PNG of the right size at each scale", () => {
   for (const s of [1, 2, 3]) {
-    const buf = renderStrip(s, glowsFor({ restaurant: 0.6, coffee: 0.3, bar: 0.1 }, [255, 120, 70]), null);
+    const buf = renderStrip(s, [104, 20, 36], null);
     assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     assert.equal(buf.readUInt32BE(16), 375 * s);
     assert.equal(buf.readUInt32BE(20), 123 * s);
@@ -60,4 +62,22 @@ test("png round-trips its pixels", () => {
   const len = buf.readUInt32BE(idatAt - 4);
   const raw = zlib.inflateSync(buf.subarray(idatAt + 4, idatAt + 4 + len));
   assert.deepEqual([...raw], [0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 9, 9, 9]);
+});
+
+test("every eating type has its own card colour, and text reads on it", () => {
+  const lum = (c: number[]) => {
+    const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const contrast = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const k of Object.keys(TYPES)) assert.ok(CARD_COLOURS[k], `${k} has a colour`);
+  const seen = new Set<string>();
+  for (const [k, c] of Object.entries(CARD_COLOURS)) {
+    assert.ok(!seen.has(c.bg.join()), `${k} colour is unique`); seen.add(c.bg.join());
+    assert.ok(contrast(c.fg, c.bg) >= 4.5, `${k} text contrast ${contrast(c.fg, c.bg).toFixed(2)}`);
+    assert.ok(contrast(c.label, c.bg) >= 3, `${k} label contrast ${contrast(c.label, c.bg).toFixed(2)}`);
+    const [r, g, b] = c.bg;
+    assert.ok(!(b > r + 10 && b > g), `${k} isn't blue or purple`);
+  }
+  assert.equal(colourFor("nope").name, "Burgundy");
 });

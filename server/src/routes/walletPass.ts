@@ -8,7 +8,8 @@ import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { archetype, type ArchVisit, type Archetype, type Kind } from "../lib/archetype.js";
-import { glowsFor, readMask, renderStrip, type Mask } from "../lib/cardArt.js";
+import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
+import { colourFor, hex, isLight, rgb } from "../lib/cardColours.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -32,20 +33,14 @@ function markMask(): Mask | null {
   return mark;
 }
 
-const r10 = (x: number) => Math.round(x * 10) / 10;
-const mixOf = (a: Archetype) => ({ restaurant: r10(a.mix.restaurant), coffee: r10(a.mix.coffee), bar: r10(a.mix.bar) });
-
-/** Strips are drawn per type and taste mix (rounded), so most people share a cached one. */
+/** One strip per eating type, in its card colour, cached: there are only 15. */
 const strips = new Map<string, [string, Buffer][]>();
 function stripFiles(a: Archetype): [string, Buffer][] {
-  const m = mixOf(a);
-  const k = `${a.key}|${m.restaurant}|${m.coffee}|${m.bar}`;
-  const hit = strips.get(k);
+  const hit = strips.get(a.key);
   if (hit) return hit;
-  const glows = glowsFor(m, a.accent);
-  const files: [string, Buffer][] = [[ "strip.png", renderStrip(1, glows, markMask()) ], [ "strip@2x.png", renderStrip(2, glows, markMask()) ], [ "strip@3x.png", renderStrip(3, glows, markMask()) ]];
-  if (strips.size > 200) strips.clear();
-  strips.set(k, files);
+  const c = colourFor(a.key).bg;
+  const files: [string, Buffer][] = [1, 2, 3].map((sc) => [sc === 1 ? "strip.png" : `strip@${sc}x.png`, renderStrip(sc, c, markMask())]);
+  strips.set(a.key, files);
   return files;
 }
 
@@ -154,7 +149,11 @@ export function zip(files: [string, Buffer][]) {
 /** Your eating type, for the app (Passport and Profile). */
 walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   const { a, spots, cities } = await archetypeFor(me(req).userId);
-  res.json({ key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities });
+  const c = colourFor(a.key);
+  res.json({
+    key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities,
+    card: { name: c.name, background: hex(c.bg), foreground: hex(c.fg), label: hex(c.label) },
+  });
 });
 
 walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
@@ -182,13 +181,15 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const name = user.displayName?.trim() || "Chili";
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
+  const colour = colourFor(a.key);
   const back = [
     { key: "about", label: a.title, value: a.line },
+    { key: "finish", label: "Your card", value: `${colour.name}. Every eating type has its own colour; yours changes if your type does.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
     { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
     { key: "since", label: "On Chili since", value: since },
-    { key: "update", label: "Keeping it fresh", value: "Your type, numbers and colours update when you open Chili." },
+    { key: "update", label: "Keeping it fresh", value: "Your type, numbers and card colour update when you open Chili." },
   ];
 
   const pass = {
@@ -198,10 +199,10 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     serialNumber: user.id,
     organizationName: "Chili",
     description: "Chili card",
-    // Near-black wine, so the strip's glow reads like light on dark metal.
-    backgroundColor: "rgb(24, 6, 10)",
-    foregroundColor: "rgb(255, 245, 234)",
-    labelColor: "rgb(214, 168, 156)",
+    // Each eating type has its own card colour.
+    backgroundColor: rgb(colour.bg),
+    foregroundColor: rgb(colour.fg),
+    labelColor: rgb(colour.label),
     storeCard: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
       primaryFields: [{ key: "type", label: "Your type", value: a.title }],
@@ -224,7 +225,9 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   try {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
-      const p = path.join(assets, f);
+      // Light cards (Linen, Champagne, Porcelain, Marigold) get the ink logo; the cream one would vanish.
+      const src = f.startsWith("logo") && isLight(colour.bg) ? f.replace("logo", "logo-dark") : f;
+      const p = path.join(assets, src);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
     files.push(...stripFiles(a));

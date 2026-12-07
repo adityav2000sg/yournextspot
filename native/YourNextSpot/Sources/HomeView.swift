@@ -409,57 +409,101 @@ struct WantCard: View {
 /// Full-screen map with experience filters.
 struct FullMapView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.colorScheme) private var scheme
     @State private var filter: Experience? = nil
     @State private var position: MapCameraPosition = .automatic
     @State private var selected: Place?
+    @AppStorage("map.heat") private var heat = false
+    @State private var camera = 0
+    /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
+    @State private var fresh: Set<String> = []
 
     private var visits: [Visit] { store.cityVisits.filter { filter == nil || $0.place.experience == filter } }
     private var wants: [Place] { store.cityWants.filter { filter == nil || $0.experience == filter } }
+    /// One pin per place, newest first.
+    private var placesVisited: [Place] {
+        var seen = Set<String>()
+        return visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+    }
 
     var body: some View {
-        Map(position: $position) {
-            ForEach(visits) { v in
-                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) {
-                    Pin(experience: v.place.experience)
-                        .scaleEffect(selected?.id == v.place.id ? 1.5 : 1)
-                        .onTapGesture { focus(v.place) }
+        MapReader { proxy in
+            map.overlay {
+                if heat {
+                    let _ = camera
+                    let pts: [(CGPoint, Double)] = Heat.weights(visits).compactMap { p, w in proxy.convert(p.coordinate, to: .local).map { ($0, w) } }
+                    ZStack {
+                        Color.black.opacity(0.28)
+                        HeatLayer(points: pts)
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 }
-                .annotationTitles(selected?.id == v.place.id ? .visible : .hidden)
-            }
-            ForEach(wants) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                    Pin(experience: p.experience, hollow: true)
-                        .scaleEffect(selected?.id == p.id ? 1.5 : 1)
-                        .onTapGesture { focus(p) }
-                }
-                .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControls { MapUserLocationButton(); MapCompass() }
+        .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
         .onAppear {
             position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+            let seen = Heat.seenPins
+            let all = Set(store.visits.map(\.place.id))
+            // The very first time it's all new, so nothing pulses; pins just drop in.
+            fresh = seen.isEmpty ? [] : all.subtracting(seen)
+            Heat.seenPins = seen.union(all)
         }
         .safeAreaInset(edge: .top) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
-                    ForEach(Experience.allCases) { e in
-                        Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
+                        ForEach(Experience.allCases) { e in
+                            Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
+                        }
                     }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 16)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16).padding(.vertical, 8)
+                HeatToggle(on: $heat).padding(.trailing, 16)
             }
+            .padding(.vertical, 8)
             .background(.bar)
         }
         .safeAreaInset(edge: .bottom) {
             if let p = selected { card(p).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .animation(.spring(duration: 0.35), value: selected?.id)
+        .animation(.easeInOut(duration: 0.4), value: heat)
         .navigationTitle(store.city.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+    }
+
+    private var map: some View {
+        Map(position: $position) {
+            ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {
+                        Pin(experience: p.experience)
+                            .scaleEffect(selected?.id == p.id ? 1.5 : 1)
+                            .opacity(heat ? 0.6 : 1)
+                    }
+                    .onTapGesture { focus(p) }
+                }
+                .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+            }
+            if !heat {
+                ForEach(wants) { p in
+                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                        Pin(experience: p.experience, hollow: true)
+                            .scaleEffect(selected?.id == p.id ? 1.5 : 1)
+                            .onTapGesture { focus(p) }
+                    }
+                    .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+                }
+            }
+        }
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, heat ? .dark : scheme)
+        .mapControls { MapUserLocationButton(); MapCompass() }
     }
 
     /// Like Apple Maps: fly in to the pin you tapped and show what it is.

@@ -346,7 +346,7 @@ struct QuickStart: View {
                     .frame(width: 40, height: 40).background(experience.color, in: Circle())
                 Spacer(minLength: 14)
                 // One fixed size for all three so their baselines line up (no per-tile shrinking).
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+                Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
                     .lineLimit(1).fixedSize()
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -477,7 +477,7 @@ struct VisitCard: View {
                 .frame(width: 76, height: 76)
                 .overlay(alignment: .bottomTrailing) {
                     if visit.photos > 1 {
-                        Text("\(visit.photos)").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                        Text("\(visit.photos)").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(.black.opacity(0.35), in: Capsule()).padding(5)
                     }
@@ -642,7 +642,7 @@ struct FullMapView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "globe.europe.africa.fill").font(.system(size: 12, weight: .bold))
-                Text("Everywhere").font(.system(size: 14, weight: .semibold))
+                Text("Everywhere").font(.system(.subheadline, weight: .semibold))
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 12).frame(height: 32)

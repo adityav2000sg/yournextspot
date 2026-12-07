@@ -222,7 +222,7 @@ struct FindFriendsView: View {
         case "friends":
             Label("Friends", systemImage: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
         case "requested":
-            Text("Requested").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Requested").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.secondary)
         default:
             Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)

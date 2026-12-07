@@ -50,7 +50,7 @@ struct ArchetypeCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 6) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 14)
-                        Text("Your eating type").font(.system(size: 12, weight: .semibold))
+                        Text("Your eating type").font(.system(.caption, weight: .semibold))
                     }
                     .foregroundStyle(f.sub)
                     Text(a.title).font(Typo.display(30)).foregroundStyle(f.ink).fixedSize(horizontal: false, vertical: true)
@@ -92,7 +92,7 @@ struct ArchetypeCard: View {
                 ForEach(parts.filter { $0.1 > 0 }, id: \.0) { p in
                     HStack(spacing: 4) {
                         Circle().fill(p.2).frame(width: 7, height: 7)
-                        Text("\(p.0) \(Int((p.1 / total * 100).rounded()))%").font(.system(size: 11, weight: .semibold)).foregroundStyle(ink.opacity(0.8))
+                        Text("\(p.0) \(Int((p.1 / total * 100).rounded()))%").font(.system(.caption2, weight: .semibold)).foregroundStyle(ink.opacity(0.8))
                     }
                 }
             }

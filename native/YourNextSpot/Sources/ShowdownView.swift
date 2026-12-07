@@ -193,11 +193,11 @@ struct SDFaceOffArt: View {
         VStack(alignment: .leading, spacing: 0) {
             if let p {
                 PlaceThumb(place: p, size: CGSize(width: 300, height: 260), corner: 0, hero: true).frame(height: 130).clipped()
-                Text(p.name).font(.system(size: 15, weight: .semibold)).lineLimit(1).padding(10)
+                Text(p.name).font(.system(.subheadline, weight: .semibold)).lineLimit(1).padding(10)
             } else {
                 fallback.color.opacity(0.85).frame(height: 130)
                     .overlay(fallback.glyph(color: .white, paper: .clear).frame(width: 40, height: 40))
-                Text(fallback.single).font(.system(size: 15, weight: .semibold)).padding(10)
+                Text(fallback.single).font(.system(.subheadline, weight: .semibold)).padding(10)
             }
         }
         .frame(width: 150)
@@ -564,7 +564,7 @@ struct SDSwipeCard: View {
                         if let r = card.verdict {
                             HStack(spacing: 5) {
                                 RatingMark(rating: r, size: 16)
-                                Text(r.word).font(.system(size: 14, weight: .semibold))
+                                Text(r.word).font(.system(.subheadline, weight: .semibold))
                             }
                             .padding(.horizontal, 9).padding(.vertical, 4).background(.white.opacity(0.18), in: Capsule())
                         }

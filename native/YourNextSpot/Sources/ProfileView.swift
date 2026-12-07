@@ -348,8 +348,8 @@ struct SignInButtons: View {
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
-                        Text("G").font(.system(size: 19, weight: .bold))
-                        Text("Continue with Google").font(.system(size: 19, weight: .medium))
+                        Text("G").font(.system(.title3, weight: .bold))
+                        Text("Continue with Google").font(.system(.title3, weight: .medium))
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)

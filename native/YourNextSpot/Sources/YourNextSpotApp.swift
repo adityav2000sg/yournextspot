@@ -11,6 +11,8 @@ struct YourNextSpotApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // Text grows with the phone's setting, up to a size every screen still lays out well at.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .environmentObject(Store.shared)
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
@@ -66,8 +68,6 @@ struct RootView: View {
     var body: some View {
         if Launch.has("-logos") {
             LogoBoardView()
-        } else if let id = Launch.value("-board"), let d = BrandDirection.all.first(where: { $0.id == id }) {
-            BrandBoardView(direction: d)
         } else {
             tabs
         }

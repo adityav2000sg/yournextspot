@@ -79,7 +79,7 @@ struct CostField: View {
             Button { choosing = true } label: {
                 HStack(spacing: 5) {
                     Text(Currency.symbol(code)).font(.system(size: 20, weight: .bold, design: .rounded))
-                    Text(code).font(.system(size: 13, weight: .semibold)).opacity(0.7)
+                    Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.6)
                 }
                 .foregroundStyle(tint)

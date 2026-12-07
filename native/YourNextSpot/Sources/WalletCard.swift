@@ -155,5 +155,7 @@ struct ChiliCardPreview: View {
         .shadow(color: burgundy.opacity(0.35), radius: 14, y: 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Chili card: \(spots) spots rated in \(cities) cities")
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
 }

@@ -157,7 +157,7 @@ struct FriendProfileView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 12)
-                        Text("Eating type").font(.system(size: 12, weight: .semibold))
+                        Text("Eating type").font(.system(.caption, weight: .semibold))
                     }
                     .foregroundStyle(f.sub)
                     Text(t.name).font(Typo.display(24)).foregroundStyle(f.ink)
@@ -183,7 +183,7 @@ struct FriendProfileView: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             if s.partial {
-                Text("From their latest posts").font(.system(size: 11)).foregroundStyle(.tertiary).padding(.leading, 14).offset(y: 18)
+                Text("From their latest posts").font(.caption2).foregroundStyle(.tertiary).padding(.leading, 14).offset(y: 18)
             }
         }
     }
@@ -226,8 +226,8 @@ struct FriendProfileView: View {
                         HStack(spacing: 5) {
                             let flag = City.flag(c.country ?? "")
                             if !flag.isEmpty { Text(flag) }
-                            Text(c.name).font(.system(size: 14, weight: .semibold))
-                            Text(c.spots.formatted()).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                            Text(c.name).font(.system(.subheadline, weight: .semibold))
+                            Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 12).frame(height: 32)
                         .background(Theme.card, in: Capsule())

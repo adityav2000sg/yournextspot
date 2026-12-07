@@ -132,7 +132,7 @@ struct HeatToggle: View {
         Button { withAnimation(.easeInOut(duration: 0.4)) { on.toggle() } } label: {
             HStack(spacing: 5) {
                 Image(systemName: "flame.fill").font(.system(size: 12, weight: .bold))
-                Text("Heat").font(.system(size: 14, weight: .semibold))
+                Text("Heat").font(.system(.subheadline, weight: .semibold))
             }
             .foregroundStyle(on ? .white : Theme.ink)
             .padding(.horizontal, 12).frame(height: 32)

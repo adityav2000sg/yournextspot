@@ -409,7 +409,7 @@ struct TonightCard: View {
             if case .opensAt(let m) = RightNow.today(p) { return (p, m) } else { return nil }
         }.min { $0.1 < $1.1 }
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Right now").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Right now").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.secondary)
             Text(next == nil ? "Nothing on your list fits right now" : "Nothing on your list is open right now").font(Typo.headline)
             if let next {
                 Text("\(next.0.name) opens at \(OpeningHours.clock(next.1))").font(Typo.secondary).foregroundStyle(.secondary)
@@ -595,7 +595,7 @@ struct PosterCard: View {
             Color.clear.overlay(VisitPhoto(visit: visit, corner: 0)).frame(width: 168, height: 220).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 3) {
-                Text(visit.place.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
+                Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
                 Text(subline).font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 30)   // clear of Apple's Maps mark on street views
@@ -604,7 +604,7 @@ struct PosterCard: View {
         .overlay(alignment: .topLeading) {
             HStack(spacing: 5) {
                 RatingMark(rating: visit.rating, size: 15)
-                Text(visit.rating.word).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(visit.rating.word).font(.system(.caption, weight: .semibold)).foregroundStyle(Theme.ink)
             }
             .padding(.horizontal, 9).padding(.vertical, 5)
             .background(.regularMaterial, in: Capsule())

@@ -145,7 +145,7 @@ struct FriendsView: View {
     private func chip(_ f: Friend?, on: Bool) -> some View {
         HStack(spacing: 8) {
             if let f { Avatar(friend: f, size: 28) }
-            Text(f.map { first($0.name) } ?? "Everyone").font(.system(size: 16, weight: .semibold)).lineLimit(1)
+            Text(f.map { first($0.name) } ?? "Everyone").font(.system(.callout, weight: .semibold)).lineLimit(1)
         }
         .foregroundStyle(on ? Theme.ink : Theme.ink.opacity(0.7))
         .padding(.leading, f == nil ? 16 : 6).padding(.trailing, 16).frame(height: 44)

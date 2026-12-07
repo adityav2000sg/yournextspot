@@ -241,6 +241,8 @@ struct WalkPastCard: View {
         .frame(width: 400, height: 260)
         .background(night)
         .environment(\.colorScheme, .dark)
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
     private var detail: String {
         let saved = savedOn.map { "Saved \($0.formatted(.dateTime.month(.wide).year()))" }
@@ -270,6 +272,8 @@ struct HowWasItCard: View {
         .frame(width: 400, height: 260)
         .background(night)
         .environment(\.colorScheme, .dark)
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
 }
 
@@ -307,5 +311,7 @@ struct ArrivalCard: View {
         .frame(width: 400, height: 260)
         .clipped()
         .environment(\.colorScheme, .dark)
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
 }

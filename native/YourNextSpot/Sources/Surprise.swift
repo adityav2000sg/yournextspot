@@ -384,7 +384,7 @@ struct SurpriseSheet: View {
     }
     private func chip(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
-            Text(t).font(.system(size: 15, weight: .semibold))
+            Text(t).font(.system(.subheadline, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -402,7 +402,7 @@ struct FlowChips: View {
         FlowLayout(spacing: 8) {
             ForEach(items, id: \.id) { it in
                 Button { tap(it.id) } label: {
-                    Text(it.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text(it.title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 14).padding(.vertical, 10)
                         .background(Theme.card, in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.12)))

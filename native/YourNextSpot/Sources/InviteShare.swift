@@ -68,7 +68,7 @@ struct InviteCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(name.isEmpty ? "Come eat with me" : "\(name) wants you on Chili")
                     .font(Typo.display(40)).foregroundStyle(ink).lineLimit(2).minimumScaleFactor(0.6)
-                Text("Swap the spots worth going back to.").font(.system(size: 18)).foregroundStyle(ink.opacity(0.7))
+                Text("Swap the spots worth going back to.").font(.title3).foregroundStyle(ink.opacity(0.7))
             }
             HStack(spacing: 10) {
                 stat("\(spots)", spots == 1 ? "spot" : "spots")
@@ -77,9 +77,9 @@ struct InviteCard: View {
             }
             if let best {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Top spot").font(.system(size: 13, weight: .semibold)).foregroundStyle(ink.opacity(0.6))
+                    Text("Top spot").font(.system(.footnote, weight: .semibold)).foregroundStyle(ink.opacity(0.6))
                     Text(best.0).font(Typo.display(24)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(best.1).font(.system(size: 15, weight: .semibold)).foregroundStyle(red)
+                    Text(best.1).font(.system(.subheadline, weight: .semibold)).foregroundStyle(red)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -89,10 +89,10 @@ struct InviteCard: View {
                 QRCode(text: link).frame(width: 64, height: 64)
                     .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Scan or tap the link").font(.system(size: 15, weight: .semibold)).foregroundStyle(ink)
+                    Text("Scan or tap the link").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ink)
                     // Old random codes are hard to read off a picture; only show the name-and-number kind.
                     if code.count <= 11, code.contains(where: \.isLetter), code.last?.isNumber == true, code.prefix(2).allSatisfy(\.isLetter) {
-                        Text("or add me with \(code)").font(.system(size: 14, weight: .semibold)).foregroundStyle(ink.opacity(0.7))
+                        Text("or add me with \(code)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ink.opacity(0.7))
                     }
                 }
                 Spacer()
@@ -107,12 +107,14 @@ struct InviteCard: View {
             }
         )
         .environment(\.colorScheme, .dark)
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
 
     private func stat(_ v: String, _ l: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(v).font(Typo.display(30)).foregroundStyle(ink)
-            Text(l).font(.system(size: 14)).foregroundStyle(ink.opacity(0.65))
+            Text(l).font(.subheadline).foregroundStyle(ink.opacity(0.65))
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

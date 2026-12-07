@@ -310,7 +310,7 @@ private struct Ticket: View {
                 .background(experience.color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             Text(name).font(Typo.display(17)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
             Text(area.components(separatedBy: ",").first ?? area).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.55)).lineLimit(1)
-            Text(rating.short).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+            Text(rating.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
                 .padding(.horizontal, 9).padding(.vertical, 4)
                 .background(rating.color, in: Capsule())
         }
@@ -433,7 +433,7 @@ private struct TasteStep: View {
     }
     private func pill(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
-            Text(t).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(t).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -713,11 +713,11 @@ private struct NudgeStep: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(title).font(.system(.subheadline, weight: .semibold)).lineLimit(1)
                     Spacer(minLength: 4)
                     Text(time).font(Typo.caption).foregroundStyle(.secondary)
                 }
-                Text(body).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
+                Text(body).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(Theme.ink)
         }

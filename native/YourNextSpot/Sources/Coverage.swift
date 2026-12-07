@@ -177,7 +177,7 @@ struct CoverageView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
                             Text(Coverage.percent(n, of: i.count(e)) ?? "–").font(Typo.headline).foregroundStyle(n > 0 ? e.color : .secondary)
-                            Text("\(n) of \(i.count(e).formatted())").font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1)
+                            Text("\(n) of \(i.count(e).formatted())").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

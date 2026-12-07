@@ -128,7 +128,7 @@ struct MoneyView: View {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .fill(i + 1 == now ? Theme.primary : Theme.primary.opacity(i + 1 > now ? 0.1 : 0.45))
                                 .frame(height: max(3, 90 * months[i] / max(top, 1)))
-                            Text(cal.veryShortMonthSymbols[i]).font(.system(size: 11, weight: .medium)).opacity(0.5)
+                            Text(cal.veryShortMonthSymbols[i]).font(.system(.caption2, weight: .medium)).opacity(0.5)
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
@@ -137,7 +137,7 @@ struct MoneyView: View {
                 }
                 .frame(height: 110, alignment: .bottom)
                 if let peak = months.indices.max(by: { months[$0] < months[$1] }), months[peak] > 0 {
-                    Text("\(cal.monthSymbols[peak]) did the damage: \(Money.format(c.symbol, months[peak])).").font(.system(size: 15)).opacity(0.7)
+                    Text("\(cal.monthSymbols[peak]) did the damage: \(Money.format(c.symbol, months[peak])).").font(.subheadline).opacity(0.7)
                 }
             }
         }

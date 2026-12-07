@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import { env, hasClaude, hasEmail } from "./env.js";
 import { prisma } from "./prisma.js";
-import { readToken } from "./lib/auth.js";
+import { readToken, requireAuth, type AuthPayload } from "./lib/auth.js";
+import { spend } from "./lib/gemini.js";
 import { spotsRouter } from "./routes/spots.js";
 import { authRouter } from "./routes/auth.js";
 import { conciergeRouter } from "./routes/concierge.js";
@@ -26,6 +27,17 @@ import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
+import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
+
+// A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+});
+// A synchronous throw outside any request leaves the process in an unknown state: log it, then let Railway restart us.
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+  process.exit(1);
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -64,8 +76,13 @@ const api = express.Router();
 api.get("/health", (_req, res) =>
   res.json({ ok: true, claude: hasClaude, email: hasEmail })
 );
-api.get("/places", async (req, res) => {
-  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, req.ip || "unknown");
+// Google Text Search is billed per call: signed-in people only, and a daily cap for everyone together.
+api.get("/places", requireAuth, async (req, res) => {
+  if (process.env.GOOGLE_PLACES_API_KEY && !(await spend("places-search", env.placesSearchDailyCap))) {
+    return res.status(429).set("Cache-Control", "private, no-store").json({ error: "Search has hit today's limit. Try again tomorrow." });
+  }
+  const userId = (req as typeof req & { auth: AuthPayload }).auth.userId;
+  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, `user:${userId}`);
   res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
 });
 api.use("/native/showdown", showdownRouter);
@@ -95,6 +112,10 @@ if (fs.existsSync(clientDist)) {
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }
+
+// Every async handler above now sends its errors to finalErrorHandler instead of crashing the process.
+catchAsyncErrors(app);
+app.use(finalErrorHandler);
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();

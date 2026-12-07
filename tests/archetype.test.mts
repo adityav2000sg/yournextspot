@@ -4,7 +4,7 @@ import zlib from "node:zlib";
 import { archetype, type ArchVisit } from "../server/src/lib/archetype.ts";
 import { png, renderStrip } from "../server/src/lib/cardArt.ts";
 import { CARD_COLOURS, colourFor } from "../server/src/lib/cardColours.ts";
-import { TYPES } from "../server/src/lib/archetype.ts";
+import { TYPES, validTimeZone, weekdayIn } from "../server/src/lib/archetype.ts";
 
 let day = 0;
 const v = (o: Partial<ArchVisit>): ArchVisit => ({
@@ -80,4 +80,29 @@ test("every eating type has its own card colour, and text reads on it", () => {
     assert.ok(!(b > r + 10 && b > g), `${k} isn't blue or purple`);
   }
   assert.equal(colourFor("nope").name, "Burgundy");
+});
+
+test("Usually out skips visits with no moment instead of saying \"Friday s\"", () => {
+  // 2026-11-06 is a Friday.
+  const fri = (h: number) => new Date(Date.UTC(2026, 10, 6, h));
+  const visits = [v({ moment: "", date: fri(10) }), v({ moment: "", date: fri(11) }), v({ moment: "", date: fri(12) }), v({ moment: "Lunch", date: fri(4) }), v({ moment: "Lunch", date: fri(5) })];
+  const a = archetype(visits);
+  assert.equal(a.peak, "Friday lunches");
+  assert.ok(!a.facts.some((f) => / s$/.test(f)));
+  assert.equal(archetype([v({ moment: "" }), v({ moment: "" }), v({ moment: "" })]).peak, "", "no moments, no peak");
+});
+
+test("Usually out counts the weekday where the person is", () => {
+  // Friday 15:30 UTC is Friday 23:30 in Singapore but already Saturday 04:30 in Auckland.
+  const late = () => v({ moment: "Dinner", date: new Date(Date.UTC(2026, 10, 6, 15, 30)) });
+  const visits = [late(), late(), late()];
+  assert.equal(archetype(visits).peak, "Friday dinners", "UTC by default");
+  assert.equal(archetype(visits, { timeZone: "Asia/Singapore" }).peak, "Friday dinners");
+  assert.equal(archetype(visits, { timeZone: "Pacific/Auckland" }).peak, "Saturday dinners");
+  assert.equal(archetype(visits, { timeZone: "Not/AZone" }).peak, "Friday dinners", "an unknown zone falls back to UTC");
+  assert.equal(validTimeZone("America/Los_Angeles"), "America/Los_Angeles");
+  assert.equal(validTimeZone("Mars/Olympus"), null);
+  assert.equal(validTimeZone(42), null);
+  assert.equal(weekdayIn(new Date(Date.UTC(2026, 10, 6, 23, 30)), "Asia/Singapore"), 6);
+  assert.equal(weekdayIn(new Date(Date.UTC(2026, 10, 7, 3, 0)), "America/Los_Angeles"), 5);
 });

@@ -22,7 +22,7 @@ test("a full Showdown: lobby, swipe, semis, final, winner", async (t) => {
   const host = await post("/", { name: "Aditya", vibe: "Spicy" });
   assert.equal(host.status, 200);
   const code = host.json.room.code;
-  assert.match(code, /^[2-9A-Z]{4}$/);
+  assert.match(code, /^[2-9A-Z]{6}$/);
   const guest = await post(`/${code}/join`, { name: "Aditya" });
   assert.equal(guest.json.room.players.length, 2);
   assert.equal(guest.json.room.players[1].name, "Aditya 2");
@@ -72,4 +72,20 @@ test("a full Showdown: lobby, swipe, semis, final, winner", async (t) => {
   assert.equal(r.winner, r.matches[2].winner);
   const again = await post(`/${code}/again`, {}, H);
   assert.equal(again.json.room.phase, "lobby");
+});
+
+test("guessing codes is cut off after 30 wrong ones a minute", async (t) => {
+  _reset();
+  const app = express();
+  app.use(express.json());
+  app.use("/s", showdownRouter);
+  const server = app.listen(0);
+  t.after(() => { server.close(); _reset(); });
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/s`;
+  const statuses: number[] = [];
+  for (let i = 0; i < 30; i++) statuses.push((await fetch(`${base}/ZZZZZ${i % 10}`)).status);
+  assert.ok(statuses.every((s) => s === 404));
+  assert.equal((await fetch(`${base}/ZZZZZZ`)).status, 429);
+  const join = await fetch(`${base}/ZZZZZZ/join`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Guess" }) });
+  assert.equal(join.status, 429, "joining shares the same allowance");
 });

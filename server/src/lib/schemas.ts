@@ -1,0 +1,85 @@
+import { z } from "zod";
+
+/**
+ * Request shapes for the native app's visits and lists. The app throws away a visit the server rejects, so a
+ * field that's merely too long is cut to size, never refused. Self-contained so tests can load it.
+ */
+
+/** Cuts a string to at most n UTF-16 units without splitting an emoji's surrogate pair (Postgres JSON refuses half of one). */
+export function clip(s: string, n: number): string {
+  if (s.length <= n) return s;
+  const out = s.slice(0, n);
+  return /[\uD800-\uDBFF]$/.test(out) ? out.slice(0, -1) : out;
+}
+
+const text = (n: number) => z.string().transform((s) => clip(s, n));
+const trimmed = (n: number) => z.string().trim().transform((s) => clip(s, n));
+
+/**
+ * A visit date: a full ISO timestamp, or a plain yyyy-MM-dd day, stored at 12:00 UTC so it stays the same day in
+ * every time zone. Null for dates that don't exist (2026-13-01, 2026-02-30).
+ */
+export function parseVisitDate(s: string): Date | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const d = new Date(`${s}T12:00:00.000Z`);
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s ? d : null;
+  }
+  const d = new Date(s);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
+const visitDate = z
+  .string()
+  .datetime({ offset: true })
+  .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+  .transform((s, ctx) => {
+    const d = parseVisitDate(s);
+    if (!d) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Not a real date" });
+      return z.NEVER;
+    }
+    return d;
+  });
+
+export const MAX_ANSWERS = 20;
+export const MAX_LIST_ITEMS = 5000;
+
+export const placeSchema = z.object({
+  key: z.string().min(1).transform((s) => clip(s, 200)),
+  name: z.string().trim().min(1).transform((s) => clip(s, 160)),
+  experience: z.enum(["restaurant", "coffee", "bar"]),
+  cuisine: trimmed(100).nullable().optional(),
+  area: trimmed(100).nullable().optional(),
+  city: trimmed(100).nullable().optional(),
+  country: trimmed(3).nullable().optional(),
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  applePlaceId: text(260).nullable().optional(),
+});
+
+export const visitSchema = z.object({
+  place: placeSchema,
+  visitDate,
+  verdict: z.number().int().min(1).max(5),
+  rank: z.number().int().min(1).max(100000).nullable().optional(),
+  moment: text(40).nullable().optional(),
+  vibes: z.array(z.string()).default([]).transform((xs) => xs.slice(0, 20).map((x) => clip(x, 40))),
+  // Question → answer. At most 20 of them, each answer up to 4,000 characters.
+  answers: z
+    .record(z.string(), z.string())
+    .default({})
+    .transform((a) => Object.fromEntries(Object.entries(a).slice(0, MAX_ANSWERS).map(([k, v]) => [clip(k, 60), clip(v, 4000)]))),
+  withNames: z.array(z.string()).default([]).transform((xs) => xs.slice(0, 20).map((x) => clip(x, 60))),
+  note: text(4000).nullable().optional(),
+});
+
+export const listSchema = z.object({
+  name: z.string().trim().min(1).transform((s) => clip(s, 80)),
+  emoji: text(16).nullable().optional(),
+  items: z
+    .array(z.object({ placeKey: z.string().min(1).transform((s) => clip(s, 200)), place: placeSchema }))
+    .transform((xs) => xs.slice(0, MAX_LIST_ITEMS)),
+});
+
+export type VisitInput = z.infer<typeof visitSchema>;
+export type ListInput = z.infer<typeof listSchema>;

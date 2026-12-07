@@ -70,7 +70,7 @@ model User {
   appleSub               String?         @unique
   googleSub              String?         @unique
   inviteCode             String?         @unique
-  // Easy to say and type: first name plus two digits, e.g. ADITYA42. inviteCode stays valid for old links.
+  // Easy to say and type: first name plus four digits, e.g. ADITYA4821 (older codes have two). inviteCode stays valid for old links.
   friendCode             String?         @unique
   // sha256 of the lowercased email, so friends can find you from their contacts without sending emails.
   emailHash              String?
@@ -81,6 +81,8 @@ model User {
   appleRefreshToken      String?
   shareVisits            Boolean         @default(true)
   homeCity               String?
+  // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.
+  timeZone               String?
   avatarAt               DateTime?
   avatar                 Avatar?
   defaultLockersCreated  Boolean         @default(false)
@@ -239,9 +241,10 @@ model ContentReport {
   photoId        String?
   spot           Spot?       @relation(fields: [spotId], references: [id], onDelete: Cascade)
   spotId         String?
-  visit          VisitEntry? @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  // SetNull: deleting the visit or the account behind a report keeps the report (moderation history).
+  visit          VisitEntry? @relation(fields: [visitId], references: [id], onDelete: SetNull)
   visitId        String?
-  reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
   reportedUserId String?
   reason         String
   details        String?
@@ -315,6 +318,8 @@ model PlaceListItem {
   listId    String
   placeKey  String
   place     Json
+  /// Where it sits in the list (the app's order). Items are rewritten together, so createdAt can't tell them apart.
+  position  Int       @default(0)
   createdAt DateTime  @default(now())
 
   @@unique([listId, placeKey])
@@ -428,6 +433,16 @@ model BuzzArticle {
   readAt      DateTime  @default(now())
 
   @@index([city])
+}
+
+/// Which articles each city has read. A feed shared by several cities (Curly Tales: Dubai and Indian cities) is
+/// read once per city, since each city asks Gemini for its own venues. BuzzArticle keeps the first reader's copy.
+model BuzzRead {
+  city   String
+  url    String
+  readAt DateTime @default(now())
+
+  @@id([city, url])
 }
 
 /// A venue named in an article: its name, area and our own one-line note, with a link back to the article.

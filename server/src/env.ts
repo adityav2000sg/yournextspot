@@ -63,6 +63,10 @@ export const env = {
   passTeamId: process.env.PASS_TEAM_ID ?? "6KVBPSZ3WS",
   passCertP12: process.env.PASS_CERT_P12 ?? "",
   passCertPassword: process.env.PASS_CERT_PASSWORD ?? "",
+  // Web app only: Google Text Search behind /api/places, and Claude behind /api/concierge. Signed-in people only,
+  // and a hard cap per day for everyone together.
+  placesSearchDailyCap: Number(process.env.PLACES_SEARCH_DAILY_CAP ?? 300),
+  conciergeDailyCap: Number(process.env.CONCIERGE_DAILY_CAP ?? 200),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Public web page that opens invite links (and hosts privacy/support pages).

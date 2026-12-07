@@ -1,4 +1,4 @@
-import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env, hasR2 } from "../env.js";
 
@@ -42,4 +42,24 @@ export async function removeObjects(keys: string[]) {
       console.error("R2 delete failed", err);
     }
   }
+}
+
+/**
+ * Deletes every object under a folder-like prefix (for example "u/<userId>/" when an account goes), including
+ * uploads that were never confirmed and so have no CloudPhoto row. Best effort, like removeObjects.
+ */
+export async function removePrefix(prefix: string) {
+  // Never anything that could match the whole bucket or another person's folder.
+  if (!hasR2 || prefix.length < 3 || !prefix.endsWith("/")) return;
+  let token: string | undefined;
+  do {
+    try {
+      const page = await r2().send(new ListObjectsV2Command({ Bucket: env.r2Bucket, Prefix: prefix, ContinuationToken: token, MaxKeys: 1000 }));
+      await removeObjects((page.Contents ?? []).map((o) => o.Key).filter((k): k is string => !!k && k.startsWith(prefix)));
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } catch (err) {
+      console.error("R2 prefix delete failed", err);
+      return;
+    }
+  } while (token);
 }

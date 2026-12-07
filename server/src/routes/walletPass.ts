@@ -7,9 +7,10 @@ import forge from "node-forge";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { archetype, type ArchVisit, type Archetype, type Kind } from "../lib/archetype.js";
+import { type Archetype } from "../lib/archetype.js";
+import { archetypeFor, cardFor, timeZoneFor } from "../lib/archetypeData.js";
 import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
-import { colourFor, hex, isLight, rgb } from "../lib/cardColours.js";
+import { colourFor, isLight, rgb } from "../lib/cardColours.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -44,29 +45,6 @@ function stripFiles(a: Archetype): [string, Buffer][] {
   return files;
 }
 
-const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
-
-/** Everything the type needs: this person's visits, with our tags for the places where we have them. */
-async function archetypeFor(userId: string): Promise<{ a: Archetype; spots: number; cities: number }> {
-  const visits = await prisma.visitEntry.findMany({
-    where: { userId },
-    select: { customCategory: true, moment: true, verdict: true, city: true, customArea: true, customName: true, applePlaceId: true, visitDate: true, answers: true, spot: { select: { name: true } } },
-  });
-  const ids = [...new Set(visits.map((v) => v.applePlaceId).filter((x): x is string => !!x))];
-  const tags = new Map((await prisma.placeTag.findMany({ where: { key: { in: ids } } })).map((t) => [t.key, t]));
-  const rows: ArchVisit[] = visits.map((v) => {
-    const name = v.customName ?? v.spot?.name ?? "";
-    const t = v.applePlaceId ? tags.get(v.applePlaceId) : undefined;
-    const ans = (v.answers ?? {}) as Record<string, unknown>;
-    const order = ORDER_KEYS.map((k) => ans[k]).find((x) => typeof x === "string" && x.trim()) as string | undefined;
-    return {
-      kind: (v.customCategory ?? "restaurant") as Kind, moment: v.moment ?? "", verdict: v.verdict ?? 0, city: v.city ?? "",
-      area: v.customArea ?? "", place: `${(v.city ?? "").toLowerCase()}|${brandKey(name)}`, name, date: v.visitDate, order,
-      ...(t ? { aesthetic: t.aesthetic, priceTier: t.priceTier, setting: t.setting, hiddenGem: t.vibes.includes("hidden-gem") } : {}),
-    };
-  });
-  return { a: archetype(rows), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size };
-}
 const VERDICT = ["", "Never again", "Meh", "Solid", "Would go back", "Obsessed"];
 
 let wwdr: forge.pki.Certificate | null = null;
@@ -146,13 +124,13 @@ export function zip(files: [string, Buffer][]) {
   return Buffer.concat([...parts, cd, end]);
 }
 
-/** Your eating type, for the app (Passport and Profile). */
+/** Your eating type, for the app (Passport and Profile). ?tz=<IANA zone> sets which weekday "Usually out" uses. */
 walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
-  const { a, spots, cities } = await archetypeFor(me(req).userId);
-  const c = colourFor(a.key);
+  const userId = me(req).userId;
+  const { a, spots, cities } = await archetypeFor(userId, await timeZoneFor(userId, req.query.tz));
   res.json({
     key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities,
-    card: { name: c.name, background: hex(c.bg), foreground: hex(c.fg), label: hex(c.label) },
+    card: cardFor(a.key),
   });
 });
 
@@ -175,7 +153,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     best.push({ name, verdict: v.verdict ?? 0 });
     if (best.length === 3) break;
   }
-  const { a, spots, cities } = await archetypeFor(user.id);
+  const { a, spots, cities } = await archetypeFor(user.id, await timeZoneFor(user.id, req.query.tz));
   const code = user.friendCode ?? user.inviteCode ?? "";
   const link = code ? `${env.publicWebBase}/invite/${code}` : env.publicWebBase;
   const name = user.displayName?.trim() || "Chili";

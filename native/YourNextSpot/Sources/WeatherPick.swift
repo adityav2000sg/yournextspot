@@ -52,25 +52,28 @@ final class WeatherPicks: ObservableObject {
         guard let w = now else { return nil }
         let wants = store.cityWants
         let loved = Experience.allCases.flatMap { store.ranked($0).prefix(3) }
-        let pool = wants + loved.filter { !wants.contains($0) }
-        guard !pool.isEmpty else { return nil }
         let hour = Calendar.current.component(.hour, from: .now)
+        let suits = RightNow.order(hour)
+        // Only kinds of place that suit the hour (no bar at breakfast), and nowhere shut for the rest of today.
+        let pool = (wants + loved.filter { !wants.contains($0) }).filter { suits.contains($0.experience) && RightNow.today($0) != .shut }
+        guard !pool.isEmpty else { return nil }
         let evening = hour >= 17 || hour < 2
         func vibes(_ p: Place) -> Set<String> { Set(store.visits(at: p).flatMap(\.vibes)) }
         let place: Place?
         let line: String
+        // Each line is written for the kind of place it lands on, so iced coffee never sells a dumpling house.
         if w.raining {
-            place = pool.first { $0.experience != .bar || evening }
+            place = pool.first
             line = "Stay dry somewhere good."
         } else if w.hot && evening {
             place = pool.first { $0.experience == .bar } ?? pool.first
-            line = "Too hot to cook. Cold drinks, then."
+            line = place?.experience == .bar ? "Too hot to cook. Cold drinks, then." : "Too hot to cook. Let them do it."
         } else if w.hot {
             place = pool.first { $0.experience == .coffee } ?? pool.first
-            line = "Iced coffee weather."
+            line = place?.experience == .coffee ? "Iced coffee weather." : "Too hot out. Somewhere with proper aircon."
         } else if w.cold {
             place = pool.first { $0.experience == .restaurant } ?? pool.first
-            line = "Something warm and very carby."
+            line = place?.experience == .restaurant ? "Something warm and very carby." : "Cold out. Somewhere cosy, then."
         } else if evening {
             place = pool.first { !vibes($0).isDisjoint(with: ["Rooftop", "Outdoor seats"]) } ?? pool.first { $0.experience == .bar } ?? pool.first
             line = "Lovely out. Sit outside while you can."

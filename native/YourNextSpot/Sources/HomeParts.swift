@@ -237,8 +237,18 @@ struct TonightCard: View {
         let c = await Here.shared.coordinate() ?? store.city.center
         let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
         await TalkedAbout.shared.load(city: store.city, store: store)
-        guard let found = await Surprise.pick(near: here, store: store, filter: RightNow.order(hour).first, radius: 3000,
-                                              skipHitList: true, alsoSkip: Self.seen) else { stuck += 1; return }
+        // Mostly the best kind for the hour, now and then the runner-up (a bar at 7 pm, not only dinner).
+        let kinds = RightNow.order(hour)
+        let kind = kinds.count > 1 && Int.random(in: 0..<3) == 0 ? kinds[1] : kinds.first
+        // Now and then an old favourite that suits right now; otherwise somewhere new, ranked against your taste.
+        var found: Surprise.Pick?
+        if Int.random(in: 0..<3) == 0 {
+            found = await Surprise.pick(near: here, store: store, filter: kind, radius: 4000, favourite: true, alsoSkip: Self.seen)
+        }
+        if found == nil {
+            found = await Surprise.pick(near: here, store: store, filter: kind, radius: 3000, skipHitList: Int.random(in: 0..<2) == 0, alsoSkip: Self.seen)
+        }
+        guard let found else { stuck += 1; return }
         Self.seen.insert(found.place.id)
         _ = await PlaceImages.shared.image(for: found.place, size: Self.size)
         swapped = Shown(place: found.place, line: found.reason)
@@ -274,7 +284,7 @@ struct TonightCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
                             Text(place.name).font(Typo.display(28)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(swapped?.place == place ? "New to you · \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
+                            Text(swapped?.place == place && !store.visited(place) ? "New to you · \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
                                 .font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                         }
                         .padding(18)

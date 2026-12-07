@@ -55,9 +55,13 @@ enum Surprise {
 
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
                      within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = []) async -> Pick? {
+        // When you don't say what you're after, only kinds of place that suit the hour: cafés by day, bars from 5 pm.
+        let hour = Calendar.current.component(.hour, from: .now)
+        let suits: (Place) -> Bool = { p in filter == nil ? RightNow.order(hour).contains(p.experience) : p.experience == filter }
         // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
         if favourite {
-            let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && (filter == nil || $0.place.experience == filter) }
+            let mine = store.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue && suits($0.place) && !alsoSkip.contains($0.place.id)
+                && RightNow.today($0.place) != .shut }
                 .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) < radius }
             var latest: [String: Visit] = [:]
             for v in mine where (latest[v.place.id]?.visitDate ?? .distantPast) < v.visitDate { latest[v.place.id] = v }
@@ -72,7 +76,7 @@ enum Surprise {
             return Pick(place: v.place, reason: weeks > 3 ? "You loved it, and it's been \(weeks) weeks" : "One of your favourites, close by")
         }
         // Hit list first: you already said you want to go.
-        let saved = store.wantToGo.filter { !store.visited($0) && (filter == nil || $0.experience == filter) }
+        let saved = store.wantToGo.filter { !store.visited($0) && suits($0) }
             .filter { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: here) < min(radius, 2500) }
         let rejected = TastePrefs.shared.rejected.union(alsoSkip)
         if !skipHitList, let p = saved.filter({ !rejected.contains($0.id) }).randomElement() { return Pick(place: p, reason: "It's on your hit list, and it's close") }
@@ -98,7 +102,7 @@ enum Surprise {
             let name = item.name ?? ""
             guard let cat = item.pointOfInterestCategory, allowed.contains(cat), !name.isEmpty, !isJunk(name) else { continue }
             let place = Place(item: item)
-            guard seen.insert(place.id).inserted, !store.visited(place), filter == nil || place.experience == filter else { continue }
+            guard seen.insert(place.id).inserted, !store.visited(place), suits(place) else { continue }
             let lower = name.lowercased()
             let chain = chains.contains { lower.contains($0) }
             let d = item.placemark.location?.distance(from: here) ?? 2000
@@ -119,7 +123,7 @@ enum Surprise {
         var talked: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
         for f in TalkedAbout.shared.places(in: store.city) where talked.count < 10 {
             let p = f.place
-            guard !seen.contains(p.id), !store.visited(p), filter == nil || p.experience == filter, !rejected.contains(p.id) else { continue }
+            guard !seen.contains(p.id), !store.visited(p), suits(p), !rejected.contains(p.id) else { continue }
             guard CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) < max(radius, 1500) * 1.2 else { continue }
             talked.append((f.mapItem, p, 1, f.item.why ?? "People in \(store.city.name) are talking about it"))
         }

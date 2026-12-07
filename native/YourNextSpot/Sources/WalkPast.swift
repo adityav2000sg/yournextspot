@@ -241,8 +241,9 @@ struct WalkPastPrimer: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var walk = WalkPast.shared
     @AppStorage("walkPastPrimerDismissed") private var dismissed = false
+    @State private var leaving = false
     var body: some View {
-        if !walk.enabled && !dismissed && store.wantToGo.count >= 3 && !AppConfig.demo {
+        if !walk.enabled && !dismissed && !leaving && store.wantToGo.count >= 3 && !AppConfig.demo {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "location.north.circle.fill").font(.system(size: 26)).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 6) {
@@ -254,7 +255,7 @@ struct WalkPastPrimer: View {
                             Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                                 .padding(.horizontal, 16).frame(height: 34).background(Theme.primary, in: Capsule())
                         }
-                        Button("Not now") { withAnimation(.snappy) { dismissed = true } }
+                        Button("Not now") { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { dismissed = true } }
                             .font(Typo.secondary).foregroundStyle(.secondary)
                     }
                     .padding(.top, 4)
@@ -263,6 +264,7 @@ struct WalkPastPrimer: View {
             }
             .padding(16)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }
 }

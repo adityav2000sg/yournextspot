@@ -12,13 +12,19 @@ struct SetupCard: View {
     var onImport: () -> Void
     var onSignIn: () -> Void
     @AppStorage("setup.skipped") private var skippedRaw = ""
+    /// Steps on their way out: they fade first, then the saved list catches up.
+    @State private var leaving: Set<String> = []
     @State private var verifying = false
 
     // Skipped steps stay in Profile > Get set up.
     enum Step: String, CaseIterable { case signIn, calendar, lists, phone }
 
-    private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
-    private func skip(_ s: Step) { withAnimation(.snappy) { skippedRaw = (skipped.union([s.rawValue])).sorted().joined(separator: ",") } }
+    private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)).union(leaving) }
+    private func skip(_ s: Step) {
+        withAnimation(.smooth(duration: 0.35)) { _ = leaving.insert(s.rawValue) } completion: {
+            skippedRaw = skipped.sorted().joined(separator: ",")
+        }
+    }
 
     private var steps: [Step] {
         Step.allCases.filter { s in
@@ -42,13 +48,15 @@ struct SetupCard: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
                 ForEach(steps, id: \.self) { s in
-                    row(s)
+                    row(s).transition(.opacity)
                     if s != steps.last { Divider().padding(.leading, 70) }
                 }
             }
             .padding(.bottom, 6)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }
 
@@ -96,9 +104,10 @@ struct SetupCard: View {
 struct PhoneFindCard: View {
     @EnvironmentObject var session: Session
     @AppStorage("friends.phoneCardHidden") private var hidden = false
+    @State private var leaving = false
     @State private var verifying = false
     var body: some View {
-        if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden {
+        if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "person.crop.circle.badge.checkmark").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.onPrimary)
                     .frame(width: 44, height: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -110,8 +119,11 @@ struct PhoneFindCard: View {
                         Button("Add my number") { verifying = true }
                             .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
                             .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
-                        Button("Not now") { withAnimation(.snappy) { hidden = true } }
-                            .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+                        Button("Not now") {
+                            // A saved setting changes outside the animation, so the card used to blink out.
+                            withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true }
+                        }
+                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
                     }
                     .padding(.top, 4)
                 }
@@ -120,6 +132,7 @@ struct PhoneFindCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }
 }

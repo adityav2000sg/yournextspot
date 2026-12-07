@@ -59,6 +59,8 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
     @State private var pendingInvite: String?
+    /// Counts tab switches, so the tab you land on fades in rather than snapping.
+    @State private var tabSwitches = 0
 
     var body: some View {
         if Launch.has("-logos") {
@@ -72,10 +74,11 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "map", value: "home") { HomeView() }
-            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
-            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
+            Tab("Home", systemImage: "map", value: "home") { HomeView().modifier(TabFade(trigger: tabSwitches)) }
+            Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView().modifier(TabFade(trigger: tabSwitches)) }
+            Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView().modifier(TabFade(trigger: tabSwitches)) }
         }
+        .onChange(of: tab) { tabSwitches &+= 1 }
         .overlay(alignment: .top) { banners }
         .fullScreenCover(isPresented: $onboarding) {
             OnboardingView { onboarded = true; onboarding = false }
@@ -246,6 +249,18 @@ extension View {
             case .coverage: CoverageView()
             case .friend(let f): FriendProfileView(friend: f)
             }
+        }
+    }
+}
+
+/// The tab you switch to fades in quickly instead of appearing all at once.
+private struct TabFade: ViewModifier {
+    let trigger: Int
+    func body(content: Content) -> some View {
+        content.phaseAnimator([1.0, 0.0], trigger: trigger) { c, o in
+            c.opacity(o)
+        } animation: { o in
+            o == 0 ? nil : .easeOut(duration: 0.22)
         }
     }
 }

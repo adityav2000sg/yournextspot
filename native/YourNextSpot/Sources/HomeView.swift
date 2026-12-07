@@ -280,7 +280,7 @@ struct HomeEmpty: View {
             .staggerIn(2)
             PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
             Button(action: onImport) {
-                Label("Or bring your list from Notes or Google Maps", systemImage: "square.and.arrow.down.on.square")
+                Label("Or bring your list from Notes, Google or Apple Maps", systemImage: "square.and.arrow.down.on.square")
                     .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 40)
             }
             .tint(Theme.primaryText)

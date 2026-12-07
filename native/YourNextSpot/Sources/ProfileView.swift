@@ -1,5 +1,6 @@
 import SwiftUI
 import AuthenticationServices
+import UniformTypeIdentifiers
 
 struct ProfileView: View {
     @EnvironmentObject var store: Store
@@ -42,7 +43,7 @@ struct ProfileView: View {
                             } else {
                                 Text("Not signed in").font(Typo.title)
                             }
-                            let cities = store.cities.filter { !$0.id.isEmpty }.count
+                            let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
                             Text("\(store.spotCount) spots across \(cities) \(cities == 1 ? "city" : "cities")").font(Typo.secondary).foregroundStyle(.secondary)
                         }
                     }
@@ -111,9 +112,8 @@ struct ProfileView: View {
                     if session.user?.inviteUrl != nil {
                         InviteShareLink { Label("Bring a friend", systemImage: "person.badge.plus") }
                     }
-                    if let url = store.exportFile() {
-                        ShareLink(item: url) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
-                    }
+                    // The file is written when you share it, not every time this screen draws.
+                    ShareLink(item: ChiliExport(), preview: SharePreview("Chili export")) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
                     Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                     Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
                 }
@@ -155,6 +155,10 @@ struct ProfileView: View {
                 case .calendar: CalendarFindsView()
                 }
             }
+            // Shown here too: an error raised while Profile is open would otherwise sit hidden under this sheet.
+            .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(session.error ?? "") }
             .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { session.signOut(); dismiss() }
             }
@@ -220,5 +224,16 @@ struct SignInButtons: View {
             if session.busy { ProgressView().padding(.top, 4) }
         }
         .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+    }
+}
+
+/// Everything you've logged, as one JSON file, written only when you share it.
+struct ChiliExport: Transferable {
+    struct Failed: Error {}
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .json) { _ in
+            guard let url = await MainActor.run(body: { Store.shared.exportFile() }) else { throw Failed() }
+            return SentTransferredFile(url)
+        }
     }
 }

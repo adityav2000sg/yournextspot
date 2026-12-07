@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Chili Wrapped: your year in food and drink, as tap-through stories
 //
-// Shows up on the Passport from 1 December to mid January, or any time with -wrapped.
+// Shows up on the Passport from 1 to 31 December (with a teaser in November), or any time with -wrapped.
 // Every number comes from your own visits that year.
 
 struct WrappedData {
@@ -24,25 +24,32 @@ struct WrappedData {
     static func make(store: Store, year: Int) -> WrappedData {
         let cal = Calendar.current
         let vs = store.visits.filter { cal.component(.year, from: $0.visitDate) == year }
-        let spotIDs = Set(vs.map(\.place.id))
-        let before = Set(store.visits.filter { cal.component(.year, from: $0.visitDate) < year }.map(\.place.id))
+        // Same counting as Home and the Passport: a place with several outlets is one spot.
+        let spotIDs = Set(vs.map { Outlet.key($0.place) })
+        let before = Set(store.visits.filter { cal.component(.year, from: $0.visitDate) < year }.map { Outlet.key($0.place) })
 
         func top<K: Hashable>(_ keys: [K]) -> (K, Int)? {
             Dictionary(keys.map { ($0, 1) }, uniquingKeysWith: +).max { $0.value < $1.value }.map { ($0.key, $0.value) }
         }
         let cuisine = top(vs.compactMap { $0.place.experience == .restaurant ? $0.place.realCuisine : nil })
-        let byPlace = Dictionary(grouping: vs, by: \.place.id)
+        let byPlace = Dictionary(grouping: vs) { Outlet.key($0.place) }
+        // Most visits, then the best rating, then the latest visit, then the name: the same answer every time.
+        func rank(_ g: [Visit]) -> (Int, Int, Date, String) {
+            (g.count, g.map(\.rating.rawValue).max() ?? 0, g.map(\.visitDate).max() ?? .distantPast, g.first?.place.name ?? "")
+        }
         let n1 = byPlace.values.max { a, b in
-            (a.count, a.map(\.rating.rawValue).max() ?? 0) < (b.count, b.map(\.rating.rawValue).max() ?? 0)
+            let x = rank(a), y = rank(b)
+            if (x.0, x.1, x.2) != (y.0, y.1, y.2) { return (x.0, x.1, x.2) < (y.0, y.1, y.2) }
+            return x.3 > y.3
         }
         var number1: (place: Place, visits: Int, rating: Rating)? = nil
-        if let group = n1, let first = group.first {
-            let best = group.map(\.rating).max { $0.rawValue < $1.rawValue } ?? first.rating
-            number1 = (place: first.place, visits: group.count, rating: best)
+        if let group = n1, let latest = group.max(by: { $0.visitDate < $1.visitDate }) {
+            let best = group.map(\.rating).max { $0.rawValue < $1.rawValue } ?? latest.rating
+            number1 = (place: latest.place, visits: group.count, rating: best)
         }
-        let cityGroups = Dictionary(grouping: vs.filter { !$0.place.city.isEmpty }, by: \.place.city)
-        let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first?.place.country ?? ""), spots: Set($0.value.map(\.place.id)).count) }
-            .sorted { $0.spots > $1.spots }
+        let cityGroups = Dictionary(grouping: vs.filter { $0.place.cityKey != "Elsewhere" }, by: \.place.cityKey)
+        let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first?.place.country ?? ""), spots: Set($0.value.map { Outlet.key($0.place) }).count) }
+            .sorted { ($0.spots, $1.name) > ($1.spots, $0.name) }
         let moment = top(vs.map(\.moment).filter { !$0.isEmpty })
         let month = top(vs.map { cal.component(.month, from: $0.visitDate) })
         let obsessed = vs.filter { $0.rating == .obsessed }.count
@@ -98,20 +105,55 @@ struct WrappedSlide: Identifiable {
     let content: AnyView
 }
 
+/// The story bars along the top. Owns its own clock, so only it redraws as a slide plays.
+private struct WrappedProgress: View {
+    let count: Int, index: Int, ink: Color
+    /// A binding, so the running clock sees a press-and-hold as it happens.
+    @Binding var paused: Bool
+    /// VoiceOver or a pinned slide: the clock never runs.
+    let still: Bool
+    var onFinish: () -> Void
+    private let perSlide = 6.0
+    @State private var progress: Double = 0
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { i in
+                GeometryReader { g in
+                    Capsule().fill(ink.opacity(0.25))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(ink).frame(width: g.size.width * (i < index ? 1 : i == index ? progress : 0))
+                        }
+                }
+                .frame(height: 3)
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: "\(index)-\(still)") {
+            progress = 0
+            if still { progress = 0.5; return }
+            while progress < 1 && !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
+                if !paused { progress += 0.05 / perSlide }
+            }
+            if !Task.isCancelled { onFinish() }
+        }
+    }
+}
+
 struct WrappedView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     let d: WrappedData
     @State private var index = Launch.value("-slide").flatMap(Int.init) ?? 0
-    @State private var progress: Double = 0
     @State private var paused = false
     @State private var shareImage: UIImage?
-    private let perSlide = 6.0
-
-    private var slides: [WrappedSlide] { makeSlides() }
+    /// Built once: the progress bar ticks on its own, so the slides never rebuild 20 times a second.
+    @State private var built: [WrappedSlide] = []
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
-        let s = slides
+        let s = built.isEmpty ? makeSlides() : built
         let slide = s[min(index, s.count - 1)]
         ZStack(alignment: .top) {
             slide.paper.ignoresSafeArea()
@@ -128,23 +170,19 @@ struct WrappedView: View {
                     .frame(maxWidth: .infinity)
             }
             .onLongPressGesture(minimumDuration: 0.2, pressing: { paused = $0 }, perform: {})
+            .accessibilityHidden(true)
             VStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    ForEach(0..<s.count, id: \.self) { i in
-                        GeometryReader { g in
-                            Capsule().fill(slide.ink.opacity(0.25))
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(slide.ink).frame(width: g.size.width * (i < index ? 1 : i == index ? progress : 0))
-                                }
-                        }
-                        .frame(height: 3)
-                    }
+                // VoiceOver reads at its own pace: no auto-advance, swipe actions instead.
+                WrappedProgress(count: s.count, index: index, ink: slide.ink, paused: $paused, still: voiceOver || Launch.has("-slide")) {
+                    if index < s.count - 1 { index += 1 }
                 }
                 HStack {
                     Text("Chili \(WrappedData.name)").font(Typo.headline)
                     Spacer()
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .bold)) }
-                        .accessibilityLabel("Close")
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Close")
                 }
                 .foregroundStyle(slide.ink)
             }
@@ -152,15 +190,11 @@ struct WrappedView: View {
         }
         .animation(.spring(duration: 0.45, bounce: 0.15), value: index)
         .sensoryFeedback(.impact(weight: .light), trigger: index)
-        .task(id: index) {
-            progress = 0
-            guard !Launch.has("-slide") else { progress = 0.5; return }
-            while progress < 1 && !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(50))
-                if !paused { progress += 0.05 / perSlide }
-            }
-            if !Task.isCancelled && index < s.count - 1 { index += 1 }
-        }
+        .onAppear { if built.isEmpty { built = makeSlides() } }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Next slide") { go(1, count: s.count) }
+        .accessibilityAction(named: "Previous slide") { go(-1, count: s.count) }
+        .accessibilityScrollAction { edge in go(edge == .trailing || edge == .bottom ? 1 : -1, count: s.count) }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             ShareLink(item: Image(uiImage: item.image), preview: SharePreview("My \(String(d.year)) on Chili", image: Image(uiImage: item.image))) {
                 Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
@@ -294,7 +328,8 @@ struct WrappedView: View {
         add(chilli, .white) {
             VStack(spacing: 18) {
                 Spacer()
-                WrappedSummaryCard(d: d).frame(width: 300, height: 480)
+                // The preview is the share card itself, at its own 9:16 shape, scaled down: nothing cut off.
+                WrappedSummaryCard(d: d).frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
                 Button {
                     let r = ImageRenderer(content: WrappedSummaryCard(d: d).frame(width: 360, height: 640))

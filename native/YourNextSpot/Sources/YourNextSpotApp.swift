@@ -54,6 +54,8 @@ struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
     @State private var onboarding = Launch.has("-onboarding")
+    /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
+    @State private var pendingInvite: String?
 
     var body: some View {
         if Launch.has("-logos") {
@@ -101,9 +103,16 @@ struct RootView: View {
                 if Launch.value("-showdown") != "start" { await showdown.create() }
             }
         }
-        .alert("Sign-in", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
+        .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
+        .alert("Add a friend?", isPresented: Binding(get: { pendingInvite != nil }, set: { if !$0 { pendingInvite = nil } })) {
+            Button("Add friend") {
+                if let code = pendingInvite { Task { store.banner = await store.acceptInvite(code) } }
+                pendingInvite = nil
+            }
+            Button("Not now", role: .cancel) { pendingInvite = nil }
+        } message: { Text("This invite link adds its owner to your friends. You'll see each other's spots.") }
     }
 
     @ViewBuilder private var banners: some View {
@@ -142,10 +151,8 @@ struct RootView: View {
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
         guard let code else { return }
         tab = "friends"
-        Task {
-            if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
-            store.banner = await store.acceptInvite(code)
-        }
+        if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
+        pendingInvite = code
     }
 }
 

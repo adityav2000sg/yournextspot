@@ -13,6 +13,7 @@ struct FriendsView: View {
     @State private var reporting: FriendVisit?
     @State private var blocking: Friend?
     @State private var removing: Friend?
+    @State private var reportingFriend: Friend?
     /// The friend picked in the chip row; nil is Everyone.
     @State private var picked: Friend?
     /// Friends whose line in the summary is open.
@@ -88,6 +89,12 @@ struct FriendsView: View {
                                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
                 Button("Remove", role: .destructive) { if let f = removing { picked = nil; Task { await store.removeFriend(f) } } }
             }
+            .confirmationDialog(reportingFriend.map { "What's wrong with \(first($0.name))'s account?" } ?? "",
+                                isPresented: Binding(get: { reportingFriend != nil }, set: { if !$0 { reportingFriend = nil } }), titleVisibility: .visible) {
+                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                    Button(label) { if let f = reportingFriend { Task { await store.report(visit: nil, user: f, reason: reason) } } }
+                }
+            }
         }
     }
 
@@ -132,7 +139,7 @@ struct FriendsView: View {
                         .contextMenu {
                             Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(.friend(f)) }
                             Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
-                            Button("Report", systemImage: "flag") { Task { await store.report(visit: nil, user: f, reason: "other") } }
+                            Button("Report", systemImage: "flag") { reportingFriend = f }
                             Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
                         }
                 }
@@ -158,6 +165,7 @@ struct FriendsView: View {
     private func friendPanel(_ f: Friend) -> some View {
         let s = profiles.summary(f, store: store)
         return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
             NavigationLink(value: Route.friend(f)) {
                 HStack(spacing: 14) {
                     Image(systemName: "person.text.rectangle").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.primaryText)
@@ -176,6 +184,20 @@ struct FriendsView: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .buttonStyle(.pressable)
+                // Report, block and remove, in plain sight (also on a long press of their photo above).
+                Menu {
+                    Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(.friend(f)) }
+                    Button("Report \(first(f.name))", systemImage: "flag") { reportingFriend = f }
+                    Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
+                    Button("Block \(first(f.name))", systemImage: "hand.raised", role: .destructive) { blocking = f }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .frame(width: 52).frame(maxHeight: .infinity)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+                .accessibilityLabel("More")
+            }
+            .fixedSize(horizontal: false, vertical: true)
 
             if !s.sharing {
                 Text("\(first(f.name)) keeps their visits to themselves.").font(Typo.secondary).foregroundStyle(.secondary)

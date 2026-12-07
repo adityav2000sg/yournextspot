@@ -204,6 +204,19 @@ enum RightNow {
     nonisolated static var calendar: Calendar { var c = Calendar.current; c.timeZone = zone; return c }
     static var hour: Int { calendar.component(.hour, from: .now) }
 
+    /// The meal or drink it's time for in the city Home shows, or nil between them, when the pick stays tucked away.
+    static func window(_ now: Date = .now) -> String? {
+        let c = calendar.dateComponents([.hour, .minute], from: now)
+        let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        switch m {
+        case 420..<630: return "Breakfast"
+        case 690..<870: return "Lunch"
+        case 1080..<1290: return "Dinner"
+        case 1020..<1410: return "Drinks"
+        default: return nil
+        }
+    }
+
     static func slot(_ h: Int) -> Slot {
         switch h {
         case 5..<11: .morning
@@ -649,7 +662,7 @@ struct HomeTools: View {
     }
 }
 
-private struct ToolTile: View {
+struct ToolTile: View {
     let icon: String, title: String, sub: String, color: Color
     var action: () -> Void
     var body: some View {

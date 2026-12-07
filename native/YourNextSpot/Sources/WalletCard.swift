@@ -36,9 +36,8 @@ final class WalletCard: ObservableObject {
     /// On app open: if your numbers or your eating type moved since the card was made, swap in a fresh one (same serial, no prompt).
     func refreshIfNeeded(spots: Int) async {
         guard canAdd, Session.shared.user != nil else { return }
-        // Type and spice level both show on the pass, so either changing means a fresh one.
-        let a = await ArchetypeStore.shared.load()
-        let type = a.map { $0.key + "|" + ($0.level?.key ?? "") } ?? lastType
+        // Your eating type shows on the pass, so a new type means a fresh one, as do new numbers.
+        let type = await ArchetypeStore.shared.load()?.key ?? lastType
         guard spots != lastSpots || type != lastType else { return }
         await load()
         guard let pass else { return }
@@ -50,7 +49,7 @@ final class WalletCard: ObservableObject {
 
     func added() {
         lastSpots = Store.shared.spotCount
-        if let a = ArchetypeStore.shared.current { lastType = a.key + "|" + (a.level?.key ?? "") }
+        if let k = ArchetypeStore.shared.current?.key { lastType = k }
     }
 }
 
@@ -66,7 +65,7 @@ struct WalletCardSection: View {
             if let pass = card.pass {
                 Section {
                     VStack(spacing: 14) {
-                        ChiliCardPreview(heat: Palate.heat(store), name: session.user?.displayName ?? "", spots: store.spotCount,
+                        ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
                                          cities: store.cities.filter { !$0.id.isEmpty }.count, code: session.user?.inviteCode ?? "")
                         if added || card.inWallet {
                             Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.headline).foregroundStyle(Theme.ink)
@@ -91,7 +90,6 @@ struct WalletCardSection: View {
 
 /// What the Wallet card looks like, drawn in the app.
 struct ChiliCardPreview: View {
-    var heat: Double = 0.35
     let name: String
     let spots: Int
     let cities: Int
@@ -143,7 +141,7 @@ struct ChiliCardPreview: View {
         }
         .foregroundStyle(cream)
         .background(burgundy, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .cardSheen(heat: ArchetypeStore.shared.current?.level.map { Double($0.index) / 4 } ?? heat, corner: 16)
+        .cardSheen(corner: 16)
         .shadow(color: burgundy.opacity(0.35), radius: 14, y: 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Chili card: \(spots) spots rated in \(cities) cities")

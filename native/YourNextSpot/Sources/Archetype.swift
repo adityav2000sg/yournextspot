@@ -15,9 +15,6 @@ final class ArchetypeStore: ObservableObject {
         let line: String
         let mix: Mix?
         let facts: [String]?
-        /// Spice level from distinct spots: Mild, Medium, Hot, Extra Hot, Reaper (index 0 … 4). Older servers don't send it.
-        struct Level: Decodable, Equatable { let key: String; let name: String; let index: Int; let line: String?; let nextLine: String? }
-        let level: Level?
     }
 
     @Published private(set) var current: Archetype?
@@ -40,8 +37,6 @@ struct ArchetypeCard: View {
     static let caramel = Color(red: 0.78, green: 0.53, blue: 0.29)
     static let barWine = Color(red: 0.55, green: 0.10, blue: 0.20)
     private let blush = Color(red: 246 / 255, green: 213 / 255, blue: 209 / 255)
-    /// The chili spice-level row is hidden while levels are being redesigned (not a chili contest).
-    static let showLevel = false
 
     var body: some View {
         Group {
@@ -54,20 +49,6 @@ struct ArchetypeCard: View {
                     .foregroundStyle(blush)
                     Text(a.title).font(Typo.display(30)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                     Text(a.line).font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-                    if Self.showLevel, let l = a.level {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                HStack(spacing: 2) {
-                                    ForEach(0..<5, id: \.self) { i in
-                                        Image(systemName: "flame.fill").font(.system(size: 11, weight: .bold)).opacity(i <= l.index ? 1 : 0.3)
-                                    }
-                                }
-                                Text("Spice level: \(l.name)").font(.system(size: 14, weight: .semibold))
-                            }
-                            .foregroundStyle(.white)
-                            if let next = l.nextLine, !next.isEmpty { Text(next).font(Typo.caption).foregroundStyle(blush) }
-                        }
-                    }
                     if let m = a.mix { mixBar(m) }
                     if let facts = a.facts, !facts.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
@@ -86,7 +67,7 @@ struct ArchetypeCard: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .cardSheen(heat: a.level.map { Double($0.index) / 4 } ?? Palate.heat(store), corner: 30)
+                .cardSheen(corner: 30)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }

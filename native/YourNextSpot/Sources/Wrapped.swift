@@ -65,9 +65,9 @@ struct WrappedData {
     }
 
     /// What the year-end recap is called. One place to change it.
-    static let name = "Connoisseur"
-    /// How the year's recap is written: "Connoisseur 2026".
-    static func title(_ year: Int) -> String { "\(name) \(String(year))" }
+    static let name = "Hot Take"
+    /// How the year's recap is written: "Your 2026 Hot Take".
+    static func title(_ year: Int) -> String { "Your \(String(year)) \(name)" }
 
     /// November: the recap is coming. Counts down to 1 December.
     static var teaser: Bool {
@@ -166,7 +166,7 @@ struct WrappedView: View {
         }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             ShareLink(item: Image(uiImage: item.image), preview: SharePreview("My \(String(d.year)) on Chili", image: Image(uiImage: item.image))) {
-                Label("Share my \(WrappedData.title(d.year))", systemImage: "square.and.arrow.up").font(Typo.headline)
+                Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
             }
             .presentationDetents([.height(160)])
         }

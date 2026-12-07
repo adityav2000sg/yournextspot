@@ -201,6 +201,8 @@ struct WrappedView: View {
             }
             .presentationDetents([.height(160)])
         }
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
 
     private func go(_ step: Int, count: Int) {

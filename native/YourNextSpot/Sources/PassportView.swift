@@ -110,7 +110,7 @@ struct Block<Content: View>: View {
 
 struct Kicker: View {
     let text: String
-    var body: some View { Text(text).font(.system(size: 15, weight: .medium)).opacity(0.75) }
+    var body: some View { Text(text).font(.system(.subheadline, weight: .medium)).opacity(0.75) }
 }
 
 // MARK: - Blocks
@@ -295,7 +295,7 @@ struct HeroFact: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value).font(Typo.display(26))
-            Text(label).font(.system(size: 15)).opacity(0.8)
+            Text(label).font(.subheadline).opacity(0.8)
         }
     }
 }
@@ -320,12 +320,12 @@ struct CriticBlock: View {
                             .fill(r == top ? r.color : r.color.opacity(0.3))
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 96 + 8 : 8)
                             .animation(.spring(duration: 0.7, bounce: 0.3).delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
-                        Text(r.short).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(r.short).font(.system(.footnote, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            Text(d.criticLine).font(.system(size: 15)).opacity(0.75)
+            Text(d.criticLine).font(.subheadline).opacity(0.75)
         }
         .onAppear { grown = true }
     }
@@ -344,12 +344,12 @@ struct CraveBlock: View {
                         Text(r.0).font(Typo.display(i == 0 ? 40 : 26))
                             .foregroundStyle(i == 0 ? accent : Theme.ink.opacity(1 - Double(i) * 0.15))
                             .lineLimit(2).minimumScaleFactor(0.7)
-                        Text(r.1).font(.system(size: 15)).opacity(0.55)
+                        Text(r.1).font(.subheadline).opacity(0.55)
                     }
                     .staggerIn(i, step: 0.08)
                 }
             }
-            if let foot = d.craveFoot { Text(foot).font(.system(size: 15)).opacity(0.6) }
+            if let foot = d.craveFoot { Text(foot).font(.subheadline).opacity(0.6) }
             if d.dishes.count > d.crave.count {
                 Button { showAll = true } label: {
                     HStack(spacing: 6) {
@@ -384,7 +384,7 @@ struct HungerBlock: View {
                         Capsule().fill(i == peak ? accent : .white.opacity(0.18))
                             .frame(width: 22, height: grown ? CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8 : 8)
                             .animation(.spring(duration: 0.7, bounce: 0.3).delay(Double(n) * 0.05), value: grown)
-                        Text(label(i)).font(.system(size: 13)).opacity(0.7)
+                        Text(label(i)).font(.footnote).opacity(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -493,7 +493,7 @@ struct BestsBlock: View {
                 ForEach(Array(d.bests.enumerated()), id: \.offset) { i, r in
                     if i > 0 { Divider().padding(.vertical, 10) }
                     HStack(alignment: .firstTextBaseline) {
-                        Text(r.0).font(.system(size: 17)).opacity(0.75)
+                        Text(r.0).font(.body).opacity(0.75)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(r.1).font(Typo.display(20))
@@ -517,7 +517,7 @@ struct CrewBlock: View {
                 Group {
                     if let f = d.crewFriend { Avatar(friend: f, size: 56) }
                     else {
-                        Text("A").font(.system(size: 22, weight: .semibold)).foregroundStyle(accent)
+                        Text("A").font(.system(.title2, weight: .semibold)).foregroundStyle(accent)
                             .frame(width: 56, height: 56).background(.white, in: Circle())
                             .environment(\.colorScheme, .light) // the accent's light shade reads on white
                     }
@@ -525,10 +525,10 @@ struct CrewBlock: View {
                 .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(d.crewName).font(Typo.display(34))
-                    Text(d.crewDetail).font(.system(size: 15)).opacity(0.85)
+                    Text(d.crewDetail).font(.subheadline).opacity(0.85)
                 }
             }
-            Text(d.crewFoot).font(.system(size: 15)).opacity(0.85)
+            Text(d.crewFoot).font(.subheadline).opacity(0.85)
         }
     }
 }

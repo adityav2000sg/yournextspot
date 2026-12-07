@@ -372,7 +372,7 @@ struct PlacePage: View {
                             if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(st.label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                                Text(st.value).font(.system(size: 17, weight: .semibold)).foregroundStyle(st.color)
+                                Text(st.value).font(.system(.body, weight: .semibold)).foregroundStyle(st.color)
                                     .lineLimit(1).minimumScaleFactor(0.7)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -733,7 +733,7 @@ struct VisitPoster<Actions: View>: View {
                         Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
                         FlowLayout(spacing: 6) {
                             ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
-                                Text(d).font(.system(size: 15, weight: .medium))
+                                Text(d).font(.system(.subheadline, weight: .medium))
                                     .padding(.horizontal, 11).padding(.vertical, 7)
                                     .background(visit.rating.color.opacity(0.12), in: Capsule())
                             }
@@ -783,12 +783,12 @@ struct VisitPoster<Actions: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     RatingMark(rating: visit.rating, size: 16)
-                    Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
+                    Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                 }
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(.white, in: Capsule())
                 .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                Text("\(visit.date) · \(visit.moment)").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                Text("\(visit.date) · \(visit.moment)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
             }
             .padding(14)
             .padding(.bottom, visit.photoFiles.count > 1 ? 14 : 0)

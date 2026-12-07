@@ -564,9 +564,9 @@ struct MomentView: View {
                     } else {
                         Text(result.newOutlet ? "New location" : "Back again").font(Typo.display(48))
                     }
-                    Text(visit.rating.line).font(.system(size: 17, weight: .medium)).opacity(0.9)
+                    Text(visit.rating.line).font(.system(.body, weight: .medium)).opacity(0.9)
                     if result.firstTime, let m = Milestone.line(result.spotNumber) {
-                        Text(m).font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
+                        Text(m).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
                             .padding(.horizontal, 14).padding(.vertical, 7)
                             .background(.white.opacity(0.16), in: Capsule())
                             .padding(.top, 8)
@@ -589,7 +589,7 @@ struct MomentView: View {
                 if !details.isEmpty {
                     FlowLayout(spacing: 8) {
                         ForEach(details, id: \.self) { d in
-                            Text(d).font(.system(size: 15, weight: .medium))
+                            Text(d).font(.system(.subheadline, weight: .medium))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(.white.opacity(0.14), in: Capsule())
@@ -617,7 +617,7 @@ struct MomentView: View {
                             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(bg.opacity(0.3), lineWidth: 1))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(VibeWords.low(visit.rating) ? "Warn your friends" : "Show it off").font(Typo.headline)
-                            Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.system(size: 13)).opacity(0.7)
+                            Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.footnote).opacity(0.7)
                         }
                         Spacer()
                         Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .bold))
@@ -688,7 +688,7 @@ struct MomentView: View {
                         ForEach(visit.photoFiles, id: \.self) { f in
                             Circle().fill(.white.opacity(f == (cover ?? visit.photoFiles[0]) ? 1 : 0.45)).frame(width: 6, height: 6)
                         }
-                        Text("Swipe for the cover").font(.system(size: 12, weight: .semibold)).padding(.leading, 4)
+                        Text("Swipe for the cover").font(.system(.caption, weight: .semibold)).padding(.leading, 4)
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(.black.opacity(0.35), in: Capsule())
@@ -705,7 +705,7 @@ struct MomentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         RatingMark(rating: visit.rating, size: 16)
-                        Text(visit.rating.word).font(.system(size: 14, weight: .semibold))
+                        Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                     }
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.white, in: Capsule())
@@ -795,7 +795,7 @@ struct MomentTile: View {
                 Spacer(minLength: 4)
                 Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.7)
             }
-            Text(label).font(.system(size: 14)).opacity(0.8).lineLimit(2, reservesSpace: true)
+            Text(label).font(.subheadline).opacity(0.8).lineLimit(2, reservesSpace: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14).padding(.vertical, 12)

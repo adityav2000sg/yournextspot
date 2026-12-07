@@ -556,7 +556,7 @@ struct ResultRow: View {
 struct BadgePill: View {
     let text: String
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primaryText)
+        Text(text).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.primaryText)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(Theme.primary.opacity(0.12), in: Capsule())
     }
@@ -735,7 +735,7 @@ struct WayTile: View {
                 .frame(width: 34, height: 34)
                 .background(hero ? Color.white : Theme.primary, in: Circle())
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
+                Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
             }
         }

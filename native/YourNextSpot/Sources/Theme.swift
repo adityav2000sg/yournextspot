@@ -54,14 +54,20 @@ enum Theme {
 /// Type scale. Nothing smaller than 13pt; no letter-spaced capitals.
 enum Typo {
     /// Brand display face (Bricolage Grotesque) for names, titles and big numbers. SF for everything else.
-    static func display(_ size: CGFloat = 64) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: size) }
+    /// Grows with the iPhone's text size (Settings › Display › Text Size), held to the right scale for its size.
+    static func display(_ size: CGFloat = 64) -> Font {
+        .custom("BricolageDisplay-SemiBold", size: size, relativeTo: size >= 30 ? .largeTitle : size >= 22 ? .title : size >= 19 ? .title3 : .headline)
+    }
+    /// For posters and cards drawn at a fixed size (share images, the Wallet card): never scales.
+    static func fixedDisplay(_ size: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: size) }
     static let largeTitle = display(34)
     static let title = display(24)
     static let stat = display(28)
-    static let headline = Font.system(size: 17, weight: .semibold)
-    static let body = Font.system(size: 17)
-    static let secondary = Font.system(size: 15)
-    static let caption = Font.system(size: 13)
+    // The same sizes as before at the default setting, now following Dynamic Type.
+    static let headline = Font.headline
+    static let body = Font.body
+    static let secondary = Font.subheadline
+    static let caption = Font.footnote
 }
 
 extension UIColor {

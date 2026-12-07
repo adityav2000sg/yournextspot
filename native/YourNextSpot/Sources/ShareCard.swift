@@ -170,6 +170,8 @@ struct ShareCardView: View {
         .background(bg)
         .clipped()
         .environment(\.colorScheme, .light)
+        // Drawn at a fixed size: the text never grows with Dynamic Type.
+        .dynamicTypeSize(.large)
     }
 
     /// Big for short names, smaller for long ones, so most names sit on one line.

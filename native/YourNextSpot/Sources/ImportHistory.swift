@@ -538,7 +538,7 @@ struct ImportHistoryView: View {
         Button { withAnimation(.snappy) { pick() } } label: {
             VStack(spacing: 6) {
                 Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                Text(title).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center)
+                Text(title).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
@@ -806,7 +806,7 @@ struct QuickRateView: View {
                             Button { rate(p, r) } label: {
                                 VStack(spacing: 4) {
                                     RatingMark(rating: r, size: 30)
-                                    Text(r.short).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                    Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 74)
                                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

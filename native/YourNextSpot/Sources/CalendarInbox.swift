@@ -103,7 +103,10 @@ struct CalendarInboxView: View {
                         .accessibilityLabel("Search, logged and hidden bookings")
                 }
             }
+            .appDestinations()
             .task { await watch.scan(store: store) }
+            // Logged from the place page instead of Log it: move those bookings along too.
+            .onChange(of: store.visits.count) { _, _ in for b in watch.unlogged { watch.finished(b, store: store) } }
             .sheet(item: $logging) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
             }
@@ -132,10 +135,23 @@ private struct BookingCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PlaceThumb(place: booking.place, size: CGSize(width: 720, height: 300), corner: 0)
-                .frame(maxWidth: .infinity).frame(height: 130).clipped()
+            // Tap the photo or name to check it's the right place before logging.
+            NavigationLink(value: Route.place(booking.place)) {
+                VStack(alignment: .leading, spacing: 0) {
+                    PlaceThumb(place: booking.place, size: CGSize(width: 720, height: 300), corner: 0)
+                        .frame(maxWidth: .infinity).frame(height: 130).clipped()
+                        .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(10) }
+                    HStack(spacing: 6) {
+                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding([.horizontal, .top], 14)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the place page")
             VStack(alignment: .leading, spacing: 4) {
-                Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(when).font(Typo.secondary).foregroundStyle(.secondary)
                 if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty, t.lowercased() != booking.place.name.lowercased() {
                     Label(t, systemImage: "calendar").font(Typo.caption).foregroundStyle(.tertiary).lineLimit(1)
@@ -153,9 +169,18 @@ private struct BookingCard: View {
                 .buttonStyle(.pressable)
                 .padding(.top, 8)
             }
-            .padding(14)
+            .padding(.horizontal, 14).padding(.bottom, 14).padding(.top, 4)
         }
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}
+
+/// "Check" on a photo: tap through to the place page to see it's the right spot.
+struct CheckPlaceTag: View {
+    var body: some View {
+        Label("Check", systemImage: "magnifyingglass").font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white).padding(.horizontal, 10).frame(height: 28)
+            .background(.black.opacity(0.55), in: Capsule())
     }
 }

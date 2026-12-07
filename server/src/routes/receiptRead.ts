@@ -84,11 +84,15 @@ receiptReadRouter.post("/receipt/read", requireAuth, async (req, res) => {
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.geminiApiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: body.data.jpeg } }, { text: PROMPT }] }],
-        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 2048 },
+        // Default temperature for Gemini 3; room for thinking, which counts against maxOutputTokens.
+        generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 4096 },
       }),
       signal: AbortSignal.timeout(25_000),
     });
-    if (!r.ok) return res.status(502).json({ error: "Couldn't read it this time." });
+    if (!r.ok) {
+      console.warn(`gemini receipt: ${r.status} ${(await r.text().catch(() => "")).slice(0, 300).replace(/\s+/g, " ")}`);
+      return res.status(502).json({ error: "Couldn't read it this time." });
+    }
     const data = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     const parsed = result.safeParse(JSON.parse(text));

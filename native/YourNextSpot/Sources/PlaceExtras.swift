@@ -216,7 +216,7 @@ struct OpeningHours {
                 for piece in dayPart.lowercased().split(separator: ",") {
                     let bits = piece.split(separator: "-").map { String($0.trimmingCharacters(in: .whitespaces).prefix(2)) }
                     if bits.first == "ph" { continue }
-                    guard let a = names.firstIndex(of: bits[0]) else { days = []; break }
+                    guard let first = bits.first, let a = names.firstIndex(of: first) else { days = []; break }
                     if bits.count == 2, let b = names.firstIndex(of: bits[1]) {
                         var d = a
                         while true { days.append(d); if d == b { break }; d = (d + 1) % 7 }
@@ -694,10 +694,12 @@ struct PlaceThumb: View {
     @State private var image: UIImage?
     /// After a moment, stop shimmering (it reads as "still loading") and show the calm category tile instead.
     @State private var settled = false
+    /// Whether the picture we have is a real photo, worked out once when it arrives rather than on every render.
+    @State private var real = true
 
     var body: some View {
         ZStack {
-            if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), !PlaceImages.isReal(src) {
+            if hero, image != nil, !real {
                 HeroArt(experience: place.experience)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
@@ -716,8 +718,10 @@ struct PlaceThumb: View {
             withAnimation(.easeOut(duration: 0.3)) { settled = true }
         }
         .task(id: place.id) {
-            if let c = PlaceImages.shared.cached(place, size: size) { image = c; return }
+            @MainActor func isReal() -> Bool { PlaceImages.shared.source(place, size: size).map(PlaceImages.isReal) ?? true }
+            if let c = PlaceImages.shared.cached(place, size: size) { real = isReal(); image = c; return }
             let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+            real = isReal()
             withAnimation(.easeOut(duration: 0.35)) { image = img }
         }
     }

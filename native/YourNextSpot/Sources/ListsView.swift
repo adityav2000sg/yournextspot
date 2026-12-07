@@ -6,41 +6,28 @@ struct SaveToListSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var newName = ""
-    @State private var newEmoji = "✨"
     @FocusState private var naming: Bool
-    private let emojis = ["✨", "🔥", "🍝", "🍣", "🍸", "☕️", "🎂", "🌶️"]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    ListRow(emoji: "📌", name: "Hit list", count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
+                    ListRow(icon: "bookmark.fill", name: "Hit list", count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
                         withAnimation(.snappy) { store.setHitList(place, on: !store.wantToGo.contains(place)) }
                     }
                     ForEach(store.lists) { l in
-                        ListRow(emoji: l.emoji, name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
+                        ListRow(icon: "list.bullet", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
                             withAnimation(.snappy) { store.toggle(place, in: l) }
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
-                            Text(newEmoji).font(.system(size: 24))
+                            Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
                                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             TextField("New list: Birthday dinners, Spicy…", text: $newName)
                                 .font(Typo.body).focused($naming).submitLabel(.done)
                                 .onSubmit(create)
-                        }
-                        if naming || !newName.isEmpty {
-                            HStack(spacing: 8) {
-                                ForEach(emojis, id: \.self) { e in
-                                    Button { newEmoji = e } label: {
-                                        Text(e).font(.system(size: 22)).frame(width: 36, height: 36)
-                                            .background(e == newEmoji ? Theme.primary.opacity(0.15) : .clear, in: Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
                         }
                     }
                     .padding(12)
@@ -58,13 +45,13 @@ struct SaveToListSheet: View {
     private func create() {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
-        withAnimation(.snappy) { store.addList(name, emoji: newEmoji, with: place) }
+        withAnimation(.snappy) { store.addList(name, emoji: "", with: place) }
         newName = ""
     }
 }
 
 struct ListRow: View {
-    let emoji: String
+    let icon: String
     let name: String
     let count: Int
     let on: Bool
@@ -72,12 +59,12 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(emoji).font(.system(size: 24))
+                Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
                     .frame(width: 48, height: 48)
                     .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(Typo.headline)
-                    Text("\(count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(count == 1 ? "1 spot" : "\(count) spots").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -101,9 +88,9 @@ struct ListCard: View {
             ZStack(alignment: .topTrailing) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
                     ForEach(0..<4, id: \.self) { i in
-                        if !places.isEmpty {
+                        if i < places.count {
                             Color.clear.frame(height: 52)
-                                .overlay(PlaceThumb(place: places[i % places.count], size: CGSize(width: 150, height: 104), corner: 0))
+                                .overlay(PlaceThumb(place: places[i], size: CGSize(width: 150, height: 104), corner: 0))
                                 .clipped()
                         } else {
                             Rectangle().fill(Theme.fill).frame(height: 52)
@@ -111,13 +98,9 @@ struct ListCard: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                Text(list.emoji).font(.system(size: 18))
-                    .frame(width: 32, height: 32)
-                    .background(Theme.card, in: Circle())
-                    .padding(6)
             }
             Text(list.name).font(Typo.headline).lineLimit(1)
-            Text("\(list.placeIDs.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+            Text(list.placeIDs.count == 1 ? "1 spot" : "\(list.placeIDs.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
         }
         .frame(width: 150, alignment: .leading)
     }
@@ -153,7 +136,7 @@ struct ListDetailView: View {
             .padding(16)
         }
         .background(Theme.ground)
-        .navigationTitle(list.map { "\($0.emoji) \($0.name)" } ?? "List")
+        .navigationTitle(list?.name ?? "List")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
@@ -161,6 +144,7 @@ struct ListDetailView: View {
                 Menu {
                     Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("List options")
             }
         }
         .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {

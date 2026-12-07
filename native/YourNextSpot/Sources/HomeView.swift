@@ -665,7 +665,7 @@ struct VisitPhoto: View {
     var corner: CGFloat = 16
     @ObservedObject private var cover = CoverPrefs.shared
     var body: some View {
-        if !cover.usesVenue(visit.place.id), let f = visit.photoFiles.first, let img = Photos.load(f) {
+        if !cover.usesVenue(visit.place.id), let f = visit.photoFiles.first, let img = PhotoCache.thumb(f) {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         } else {

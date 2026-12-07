@@ -233,11 +233,25 @@ extension View {
 
 /// Buttons and cards give a little under your thumb.
 struct PressableStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.92 : 1)
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.92 : 1)
             .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// A Done button over the keyboard, for number pads that have no return key.
+    func keyboardDone() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                    .fontWeight(.semibold)
+            }
+        }
     }
 }
 

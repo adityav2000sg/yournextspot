@@ -3,7 +3,7 @@ import { z } from "zod";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { buzzLine, matchBuzz, servesWhat, trustedRating, wordLines } from "../lib/buzz.js";
+import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } from "../lib/buzz.js";
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
 import { geminiGrounded, geminiJson, spend } from "../lib/gemini.js";
 import { feedsFor } from "../lib/buzz.js";
@@ -67,6 +67,8 @@ const body = z.object({
   occasion: z.string().max(20).default(""),
   // Skip places Google says are closed right now.
   openNow: z.boolean().default(false),
+  // The phone's local hour: without an explicit coffee/bar/restaurant want, only kinds that suit it (no bar at 9 am).
+  hour: z.number().int().min(0).max(23).optional(),
 });
 
 type Tag = {
@@ -228,20 +230,28 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
   }
 
-  // Outlets of somewhere you've already been are never a "new find", and "Not for me" covers every outlet.
-  const mine = await prisma.visitEntry.findMany({ where: { userId }, select: { customName: true } });
-  const beenBrands = new Set([...mine.map((v) => brandKey(v.customName ?? "")), ...b.loved.map((c) => brandKey(c.name))].filter(Boolean));
-  const noBrands = new Set([...b.disliked.map((c) => brandKey(c.name)), ...b.rejectedNames.map(brandKey)].filter(Boolean));
+  // Places you've been can come back (your favourites are fair game), but never anywhere you rated badly, and
+  // "Not for me" covers every outlet of a place.
+  const mine = await prisma.visitEntry.findMany({ where: { userId }, select: { customName: true, verdict: true } });
+  const beenBrands = new Set(mine.map((v) => brandKey(v.customName ?? "")).filter(Boolean));
+  const noBrands = new Set([
+    ...mine.filter((v) => (v.verdict ?? 3) <= 2).map((v) => brandKey(v.customName ?? "")),
+    ...b.disliked.map((c) => brandKey(c.name)), ...b.rejectedNames.map(brandKey),
+  ].filter(Boolean));
+  const lovedBrands = new Set([...mine.filter((v) => (v.verdict ?? 0) >= 4).map((v) => brandKey(v.customName ?? "")), ...b.loved.map((c) => brandKey(c.name))].filter(Boolean));
+  const byHour = b.hour !== undefined && !["coffee", "bar", "restaurant"].includes(b.want);
 
   // 6. Talked about in this city's food press lately.
   const buzz = await buzzFor(b.city).catch(() => []);
 
   // 2 + 3. Gate and score.
-  type Scored = { c: Cand; t?: Tag; score: number; reason: string; bz?: (typeof buzz)[number] };
+  type Scored = { c: Cand; t?: Tag; score: number; reason: string; bz?: (typeof buzz)[number]; been: boolean };
   const scored: Scored[] = [];
   for (const c of candidates) {
     const brand = brandKey(c.name);
-    if (beenBrands.has(brand) || noBrands.has(brand)) continue;
+    if (noBrands.has(brand)) continue;
+    if (byHour && !suitsHour(c.kind, b.hour!)) continue;
+    const been = beenBrands.has(brand);
     const t = have.get(c.key);
     const bz = matchBuzz(c.name, buzz);
     let score = c.website ? 0.5 : 0;
@@ -266,6 +276,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
       if (b.occasion === "date" && t.vibes.includes("date-night")) score += 0.5;
       // The reason: the loved place it's most like, else what stands out.
       const twin = loved
+        .filter((l) => brandKey(l.name) !== brand)
         .map((l) => ({ l, n: l.vibes.filter((v) => t.vibes.includes(v)).length + (l.setting === t.setting ? 1 : 0) + (l.cuisine === t.cuisine ? 1 : 0) }))
         .sort((a, b2) => b2.n - a.n)[0];
       const like = loved.find((l) => l.key === twin?.l.key);
@@ -285,7 +296,12 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
     const peers = peerBoost.get(c.key) ?? 0;
     if (peers > 0) { score += Math.min(3, 1.5 * peers); if (!personal) reason = "People with your taste loved it"; }
-    scored.push({ c, t, score, reason, bz });
+    // Somewhere you've been: favourites come back now and then, ahead of a so-so new place but behind a great one.
+    if (been) {
+      if (lovedBrands.has(brand)) { score += 0.5; reason = "An old favourite. Worth a return trip"; }
+      else score -= 1.5;
+    }
+    scored.push({ c, t, score, reason, bz, been });
   }
   scored.sort((a, b2) => b2.score - a.score);
   // One outlet per brand: the best-scoring one.
@@ -298,7 +314,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   // 5. Google's live facts on the front-runners: drop anything closed, not serving what this pick is for, or
   // rated poorly by enough people; nudge the rest by a rating weighed by how many gave it.
   type Out = {
-    key: string; score: number; reason: string; rating?: number; ratingCount?: number; signature?: string;
+    key: string; score: number; reason: string; been: boolean; rating?: number; ratingCount?: number; signature?: string;
     tags?: { setting: string; priceTier: number; vibes: string[]; aesthetic: number; bestFor: string[] };
     buzz?: { line: string; source: string; title: string; url: string; publishedAt: string };
     google?: { priceLevel?: string; openNow?: boolean; mapsUri?: string };
@@ -323,7 +339,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   }
   checked.sort((a, b2) => b2.s.score - a.s.score);
   const out: Out[] = checked.slice(0, 5).map(({ s, g }) => ({
-    key: s.c.key, score: Math.round(s.score * 100) / 100, reason: s.reason,
+    key: s.c.key, score: Math.round(s.score * 100) / 100, reason: s.reason, been: s.been,
     ...(g && g.rating > 0 ? { rating: g.rating, ratingCount: g.count } : {}),
     ...(s.t?.signature || s.bz?.signature ? { signature: s.t?.signature || s.bz?.signature } : {}),
     ...(s.t ? { tags: { setting: s.t.setting, priceTier: s.t.priceTier, vibes: s.t.vibes, aesthetic: s.t.aesthetic ?? 0, bestFor: s.t.bestFor ?? [] } } : {}),

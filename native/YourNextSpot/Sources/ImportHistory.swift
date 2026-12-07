@@ -774,12 +774,23 @@ struct QuickRateView: View {
                 if let p = queue.places.first(where: { !skipped.contains($0.id) }) {
                     Text("\(doneCount + 1) of \(max(startCount, doneCount + queue.places.count))")
                         .font(Typo.caption).foregroundStyle(.secondary).contentTransition(.numericText())
-                    VStack(alignment: .leading, spacing: 10) {
-                        PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 22)
-                            .frame(maxWidth: .infinity).frame(height: 240).clipped()
-                        Text(p.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2)
-                        Text(p.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                    // Tap the photo or name to check it's the right place before rating.
+                    NavigationLink(value: Route.place(p)) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 22)
+                                .frame(maxWidth: .infinity).frame(height: 240).clipped()
+                                .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(12) }
+                            HStack(spacing: 6) {
+                                Text(p.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2)
+                                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.tertiary)
+                            }
+                            Text(p.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the place page")
                     .id(p.id)
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
                     Spacer(minLength: 0)
@@ -788,8 +799,7 @@ struct QuickRateView: View {
                         ForEach(Rating.allCases.reversed()) { r in
                             Button { rate(p, r) } label: {
                                 VStack(spacing: 4) {
-                                    Circle().fill(r.color).frame(width: 22, height: 22).padding(4)
-                                        .accessibilityHidden(true)
+                                    RatingMark(rating: r, size: 30)
                                     Text(r.short).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 74)
@@ -818,6 +828,11 @@ struct QuickRateView: View {
             }
             .padding(Theme.margin)
             .background(Theme.ground.ignoresSafeArea())
+            .appDestinations()
+            // Logged from the place page instead: it's done, so it leaves the queue.
+            .onChange(of: store.visits.count) { _, _ in
+                for p in queue.places where store.visits.contains(where: { $0.place.id == p.id }) { withAnimation(.snappy) { queue.remove(p); doneCount += 1 } }
+            }
             .navigationTitle("Rate your spots")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }

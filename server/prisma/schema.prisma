@@ -239,9 +239,10 @@ model ContentReport {
   photoId        String?
   spot           Spot?       @relation(fields: [spotId], references: [id], onDelete: Cascade)
   spotId         String?
-  visit          VisitEntry? @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  // SetNull: deleting the visit or the account behind a report keeps the report (moderation history).
+  visit          VisitEntry? @relation(fields: [visitId], references: [id], onDelete: SetNull)
   visitId        String?
-  reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
   reportedUserId String?
   reason         String
   details        String?

@@ -9,6 +9,7 @@ import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, visitSchema } from "../lib/schemas.js";
+import { deleteAccount } from "../lib/account.js";
 import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 
@@ -242,12 +243,8 @@ nativeRouter.delete("/me", requireAuth, async (req, res) => {
       console.warn("Couldn't read the Apple token to revoke:", e);
     }
   }
-  await deleteCloudPhotos({ userId });
-  await prisma.$transaction([
-    prisma.review.deleteMany({ where: { userId } }),
-    prisma.spotPhoto.deleteMany({ where: { userId } }),
-    prisma.user.delete({ where: { id: userId } }), // cascades visits, lists, friendships, blocks, reports
-  ]);
+  // Photos in R2 and on disk, then the account (cascades visits, lists, friendships, blocks). Reports about it stay.
+  await deleteAccount(userId);
   res.status(204).end();
 });
 

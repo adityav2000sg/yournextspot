@@ -176,6 +176,8 @@ struct CurrencyPicker: View {
                 }
                 Section(query.isEmpty ? "All currencies" : "Results") { ForEach(matches, id: \.self) { row($0) } }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR…")
             .navigationTitle("Paid in")
             .navigationBarTitleDisplayMode(.inline)
@@ -199,5 +201,6 @@ struct CurrencyPicker: View {
                 if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }
             }
         }
+        .listRowBackground(Theme.card)
     }
 }

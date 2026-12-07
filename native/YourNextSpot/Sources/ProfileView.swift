@@ -45,6 +45,8 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             List {
+                // Every row sits on the same card colour as Home's cards, over the app's own black (no system gray).
+                Group {
                 Section {
                     HStack(spacing: 14) {
                         ProfilePhotoButton(size: 64)
@@ -138,6 +140,9 @@ struct ProfileView: View {
                     }
                 }
 
+                }
+                .listRowBackground(Theme.card)
+
                 Section {
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                         .font(Typo.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity)
@@ -150,6 +155,7 @@ struct ProfileView: View {
             .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .navigationTitle("You")
+            .presentationBackground(Theme.ground)
             // Sheets keep the look they opened with, and "nil" doesn't reset them, so System is resolved to the
             // phone's actual setting (the screen's trait isn't affected by the app's own override).
             .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
@@ -197,7 +203,7 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: () -> Content
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
     var body: some View {
-        List { content() }
+        List { Group { content() }.listRowBackground(Theme.card) }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .foregroundStyle(Theme.ink)
@@ -323,6 +329,7 @@ struct BlockedView: View {
                     Spacer()
                     Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
                 }
+                .listRowBackground(Theme.card)
             }
         }
         .scrollContentBackground(.hidden)

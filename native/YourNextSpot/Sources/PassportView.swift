@@ -700,6 +700,7 @@ struct AllDishesView: View {
                 if shown.isEmpty {
                     Text(query.isEmpty ? "Nothing yet. Add what you had when you log a visit." : "Nothing called \"\(query)\".")
                         .font(Typo.secondary).foregroundStyle(.secondary)
+                        .listRowBackground(Theme.card)
                 }
                 ForEach(shown) { d in
                     HStack {
@@ -710,6 +711,7 @@ struct AllDishesView: View {
                         Spacer()
                         Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primaryText)
                     }
+                    .listRowBackground(Theme.card)
                 }
             }
             .searchable(text: $query, prompt: "Find a dish or drink")

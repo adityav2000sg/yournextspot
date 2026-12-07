@@ -198,6 +198,8 @@ import SwiftUI
 struct SurpriseSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    /// "Pick for now": skip the questions and pick straight away, for the time of day, within a quick ride.
+    var instant = false
     var onPick: (Place) -> Void
 
     enum Reach: Double, CaseIterable { case walk = 1500, ride = 6000, trip = 15000
@@ -271,7 +273,8 @@ struct SurpriseSheet: View {
                 .padding(Theme.margin)
             }
             .background(Theme.ground)
-            .navigationTitle("Surprise me")
+            .navigationTitle(instant ? "Recommend me" : "Surprise me")
+            .task { if instant, pick == nil, !working { reach = .ride; go() } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {

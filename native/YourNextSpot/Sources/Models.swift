@@ -247,7 +247,8 @@ final class Store: ObservableObject {
     func visits(at p: Place) -> [Visit] { visits.filter { $0.place.id == p.id } }
     func visited(_ p: Place) -> Bool { visits.contains { $0.place.id == p.id } }
     func isSaved(_ p: Place) -> Bool { wantToGo.contains(p) || lists.contains { $0.placeIDs.contains(p.id) } }
-    var spotCount: Int { Set(visits.map(\.place.id)).count }
+    /// Spots you've been, counting a brand with several outlets once.
+    var spotCount: Int { Set(visits.map { Outlet.key($0.place) }).count }
 
     /// Cities you've logged or saved spots in, busiest first.
     var cities: [City] {
@@ -267,7 +268,7 @@ final class Store: ObservableObject {
     var cityVisits: [Visit] { visits.filter { $0.place.city == city.id } }
     var cityWants: [Place] { wantToGo.filter { $0.city == city.id || city.id.isEmpty } }
     func city(for p: Place) -> City { cities.first { $0.id == p.city } ?? City(id: p.city, name: p.city, flag: City.flag(p.country), lat: p.lat, lng: p.lng, span: 0.1) }
-    func spots(in c: City) -> Int { Set(visits.filter { $0.place.city == c.id }.map(\.place.id)).count }
+    func spots(in c: City) -> Int { Set(visits.filter { $0.place.city == c.id }.map { Outlet.key($0.place) }).count }
 
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
@@ -285,13 +286,22 @@ final class Store: ObservableObject {
 
     /// Your places of one kind, best first (Beli-style ranking, falling back to verdicts).
     func ranked(_ e: Experience) -> [Place] {
-        let mine = visits.filter { $0.place.experience == e }
+        // One entry per brand: several outlets of the same place rank once, shown as the one you went to last.
+        let mine = visits.filter { $0.place.experience == e }.sorted { $0.visitDate > $1.visitDate }
         var best: [String: (Place, Rating)] = [:]
-        for v in mine where best[v.place.id] == nil || best[v.place.id]!.1.rawValue < v.rating.rawValue { best[v.place.id] = (v.place, v.rating) }
+        for v in mine {
+            let k = Outlet.key(v.place)
+            if let b = best[k] { if b.1.rawValue < v.rating.rawValue { best[k] = (b.0, v.rating) } } else { best[k] = (v.place, v.rating) }
+        }
         let order = rankings[e.rawValue] ?? []
-        let ranked = order.compactMap { best[$0]?.0 }
+        var placed = Set<String>(), ranked: [Place] = []
+        for id in order {
+            guard let p = mine.first(where: { $0.place.id == id })?.place else { continue }
+            let k = Outlet.key(p)
+            if placed.insert(k).inserted, let b = best[k] { ranked.append(b.0) }
+        }
         // Same verdict? Then by name, so the order is the same every time (a dictionary has no order of its own).
-        let rest = best.values.filter { !order.contains($0.0.id) }
+        let rest = best.filter { !placed.contains($0.key) }.values
             .sorted { $0.1.rawValue != $1.1.rawValue ? $0.1.rawValue > $1.1.rawValue : $0.0.name < $1.0.name }.map(\.0)
         return ranked + rest
     }
@@ -303,12 +313,14 @@ final class Store: ObservableObject {
     func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
         let area = visit.place.areaName
         let newArea = area != nil && !visits.contains { $0.place.city == visit.place.city && $0.place.areaName == area && $0.id != visit.id }
-        let firstTime = !visits.contains { $0.place.id == visit.place.id && $0.id != visit.id }
+        // Another outlet of a place you've been is "back again", at a new location, not a new spot.
+        let firstTime = !visits.contains { Outlet.same($0.place, visit.place) && $0.id != visit.id }
+        let newOutlet = !firstTime && !visits.contains { $0.place.id == visit.place.id && $0.id != visit.id }
         visits.removeAll { $0.id == visit.id }
         visits.append(visit)
         visits.sort { $0.visitDate > $1.visitDate }
         if let rankPosition {
-            var order = ranked(visit.place.experience).map(\.id).filter { $0 != visit.place.id }
+            var order = ranked(visit.place.experience).filter { !Outlet.same($0, visit.place) }.map(\.id)
             order.insert(visit.place.id, at: min(rankPosition, order.count))
             rankings[visit.place.experience.rawValue] = order
         }
@@ -318,7 +330,7 @@ final class Store: ObservableObject {
         Trips.shared.logged(visit.place)
         let month = Calendar.current.dateComponents([.year, .month], from: .now)
         let thisMonth = visits.filter { Calendar.current.dateComponents([.year, .month], from: $0.visitDate) == month }.count
-        return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth)
+        return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth, newOutlet: newOutlet)
     }
 
     /// Makes one of a visit's photos its cover (the first), the one on its card and its poster.
@@ -603,6 +615,8 @@ struct LogResult {
     let newArea: Bool
     let firstTime: Bool
     let visitsThisMonth: Int
+    /// Back at a brand you know, at one of its other locations.
+    var newOutlet = false
 }
 
 /// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.

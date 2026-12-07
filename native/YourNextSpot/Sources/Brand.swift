@@ -353,7 +353,7 @@ struct RankCompare: View {
     @State private var lo = 0
     @State private var hi: Int? = nil
 
-    private var rivals: [Place] { store.ranked(place.experience).filter { $0.id != place.id } }
+    private var rivals: [Place] { store.ranked(place.experience).filter { !Outlet.same($0, place) } }
 
     var body: some View {
         let rivals = self.rivals

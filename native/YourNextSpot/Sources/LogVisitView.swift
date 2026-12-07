@@ -227,7 +227,7 @@ struct LogVisitView: View {
             note = v.note
             with = v.with
             keptPhotos = v.photoFiles
-            rank = store.ranked(place.experience).firstIndex(of: place)
+            rank = store.ranked(place.experience).firstIndex { Outlet.same($0, place) }
         } else {
             moment = place.experience.defaultMoment
             if Launch.has("-moment") {
@@ -511,7 +511,7 @@ struct MomentView: View {
                         }
                         .font(Typo.display(48))
                     } else {
-                        Text("Back again").font(Typo.display(48))
+                        Text(result.newOutlet ? "New location" : "Back again").font(Typo.display(48))
                     }
                     Text(visit.rating.line).font(.system(size: 17, weight: .medium)).opacity(0.9)
                     if result.firstTime, let m = Milestone.line(result.spotNumber) {
@@ -688,14 +688,14 @@ struct MomentView: View {
         let kind = e.name.lowercased()
         let ranked = store.ranked(e)
         var out: [Tile] = []
-        if let pos = ranked.firstIndex(where: { $0.id == place.id }) {
+        if let pos = ranked.firstIndex(where: { Outlet.same($0, place) }) {
             out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
         } else if let rank {
             out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))
         }
         let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
         out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
-                            : Tile(value: "New", label: "first time here", icon: "sparkles"))
+                            : Tile(value: "New", label: result.newOutlet ? "first time at this location" : "first time here", icon: "sparkles"))
         let month = result.visitsThisMonth
         out.append(Tile(value: "\(month)", label: month == 1 ? "visit this \(Date.now.formatted(.dateTime.month(.wide)))" : "visits this \(Date.now.formatted(.dateTime.month(.wide)))", icon: "calendar"))
         let c = store.city(for: place)

@@ -26,7 +26,7 @@ struct ShareCardContent: Identifiable {
     @MainActor
     static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
         let ranked = store.ranked(place.experience)
-        let pos = ranked.firstIndex { $0.id == place.id }
+        let pos = ranked.firstIndex { Outlet.same($0, place) }
         let rank = pos.map { "#\($0 + 1) of my \(ranked.count) \(place.experience.name.lowercased())" }
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
                                 rankLine: ranked.count > 1 ? rank : nil,

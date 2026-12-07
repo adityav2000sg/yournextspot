@@ -3,7 +3,9 @@ import MapKit
 
 // MARK: - Home, structured: your city at a glance, one pick for right now, then your spots as pictures.
 
-/// The map with a scoreboard across the bottom: spots here, this month, and how much of the city you've covered.
+/// The map with a scoreboard across the bottom: every spot you've logged, wherever it was, this month, and the
+/// cities you've eaten in. The map is framed on one city but draws all your pins, so a spot in another country
+/// is always there when you pinch out; the strip under it jumps the frame between your cities.
 struct HomeHero: View {
     @EnvironmentObject var store: Store
     @Environment(\.accessibilityReduceMotion) private var still
@@ -23,18 +25,15 @@ struct HomeHero: View {
 
     var body: some View {
         let city = store.city
-        let spots = Set(store.cityVisits.map(\.place.id)).count
-        let month = store.cityVisits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count
-        let index = store.indexes[city.id]?.total ?? 0
-        let raw = index > 0 ? Double(spots) / Double(index) * 100 : nil
-        let share = raw.map { max($0, spots > 0 ? 0.01 : 0) }
+        let pins = store.allPins
+        let cities = store.cities
         VStack(spacing: 0) {
             Map(initialPosition: .region(MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
-                ForEach(store.cityVisits) { v in
-                    Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
+                ForEach(pins.visited) { p in
+                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience) }
                         .annotationTitles(.hidden)
                 }
-                ForEach(store.cityWants) { p in
+                ForEach(pins.wants) { p in
                     Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
                         .annotationTitles(.hidden)
                 }
@@ -59,12 +58,27 @@ struct HomeHero: View {
                     .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
             }
 
+            // Your cities, busiest first: tap one to swing the map over to it. Only when there's more than one.
+            if cities.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(cities) { c in
+                            Button { withAnimation(.snappy) { store.cityID = c.id } } label: { cityChip(c, on: c.id == city.id) }
+                                .buttonStyle(.pressable)
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                }
+                .background(Theme.card)
+                .overlay(alignment: .top) { Divider() }
+            }
+
             HStack(spacing: 0) {
-                HeroStat(value: Double(spots), label: spots == 1 ? "spot here" : "spots here")
+                HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
                 Divider().frame(height: 34)
-                HeroStat(value: Double(month), label: "this month")
+                HeroStat(value: Double(store.monthCount), label: "this month")
                 Divider().frame(height: 34)
-                if let share { HeroStat(value: share, label: "of the city", percent: true) }
+                if cities.count > 1 { HeroStat(value: Double(cities.count), label: "cities") }
                 else { HeroStat(value: Double(store.wantToGo.count), label: "to try") }
             }
             .padding(.vertical, 14)
@@ -75,7 +89,22 @@ struct HomeHero: View {
         .onAppear { flyIfDue() }
         .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
         .onChange(of: phase) { _, p in if p == .active { flyIfDue() } }
-        .onChange(of: store.city.id) { flyIfDue(force: true) }
+        .onChange(of: store.city.id) { flyIfDue() }
+    }
+
+    private func cityChip(_ c: City, on: Bool) -> some View {
+        let spots = store.spots(in: c)
+        return HStack(spacing: 5) {
+            if !c.flag.isEmpty { Text(c.flag).font(.system(size: 13)) }
+            Text(c.name).font(.system(size: 14, weight: .semibold))
+            if spots > 0 {
+                Text(spots.formatted()).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(on ? Theme.onPrimary.opacity(0.75) : .secondary)
+            }
+        }
+        .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+        .padding(.horizontal, 11).frame(height: 30)
+        .background(on ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.fill), in: Capsule())
     }
 }
 
@@ -247,7 +276,7 @@ struct TonightCard: View {
         var out: [Place] = []
         if let p = weather.pick(store: store)?.0 { out.append(p) }
         for p in store.cityWants.prefix(6) where !out.contains(p) { out.append(p) }
-        for e in Experience.allCases { for p in store.ranked(e).prefix(2) where p.city == store.city.id && !out.contains(p) { out.append(p) } }
+        for e in Experience.allCases { for p in store.ranked(e).prefix(2) where p.cityKey == store.city.id && !out.contains(p) { out.append(p) } }
         return out
     }
 
@@ -420,8 +449,11 @@ struct LatelyCarousel: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                ForEach(Array(store.cityVisits.prefix(12).enumerated()), id: \.element.id) { i, v in
-                    NavigationLink(value: Route.place(v.place)) { PosterCard(visit: v) }
+                ForEach(Array(store.visits.prefix(12).enumerated()), id: \.element.id) { i, v in
+                    // A visit in another city says so on the card, so Lately reads right when you travel.
+                    NavigationLink(value: Route.place(v.place)) {
+                        PosterCard(visit: v, elsewhere: v.place.cityKey == store.city.id ? nil : v.place.cityKey)
+                    }
                         .buttonStyle(.pressable)
                         .staggerIn(i)
                 }
@@ -435,9 +467,12 @@ struct LatelyCarousel: View {
 
 struct PosterCard: View {
     let visit: Visit
+    /// The city, when it isn't the one Home is showing.
+    var elsewhere: String? = nil
     /// What's worth remembering: what you had, who with, then when. Never a generic tagline.
     private var subline: String {
         var bits: [String] = []
+        if let elsewhere { bits.append(elsewhere) }
         if let o = visit.order, !o.isEmpty { bits.append(o.count > 22 ? String(o.prefix(21)) + "…" : o) }
         else if !visit.with.isEmpty { bits.append("With " + (visit.with.first?.components(separatedBy: " ").first ?? "") + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
         else if let c = visit.place.realCuisine { bits.append(c) }
@@ -473,10 +508,10 @@ struct BestOfCard: View {
     @EnvironmentObject var store: Store
     @State private var kind: Experience = .restaurant
     var body: some View {
-        let kinds = Experience.allCases.filter { !store.ranked($0).filter { $0.city == store.city.id || store.city.id.isEmpty }.isEmpty }
+        let kinds = Experience.allCases.filter { !store.ranked($0).filter { $0.cityKey == store.city.id || store.city.id.isEmpty }.isEmpty }
         if !kinds.isEmpty {
             let current = kinds.contains(kind) ? kind : kinds[0]
-            let top = Array(store.ranked(current).filter { $0.city == store.city.id || store.city.id.isEmpty }.prefix(3))
+            let top = Array(store.ranked(current).filter { $0.cityKey == store.city.id || store.city.id.isEmpty }.prefix(3))
             VStack(alignment: .leading, spacing: 12) {
                 if kinds.count > 1 {
                     HStack(spacing: 8) {

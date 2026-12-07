@@ -191,7 +191,7 @@ struct PassportData {
         // Cities
         let verb = e == .coffee ? "sipped" : e == .bar ? "drunk your way through" : e == .restaurant ? "eaten" : "explored"
         let cities = store.cities.filter { !$0.id.isEmpty }.map { c in
-            (id: c.id, spots: Set(vs.filter { $0.place.city == c.id }.map(\.place.id)).count, index: store.indexes[c.id]?.count(e) ?? 0)
+            (id: c.id, spots: Set(vs.filter { $0.place.cityKey == c.id }.map { Outlet.key($0.place) }).count, index: store.indexes[c.id]?.count(e) ?? 0)
         }.filter { $0.spots > 0 }
 
         // Personal bests
@@ -235,7 +235,8 @@ struct PassportData {
         }()
 
         return PassportData(
-            spots: Set(vs.map(\.place.id)).count, visits: vs.count,
+            // Same count as Home: a place with several outlets is one spot.
+            spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count,
             areas: store.stamps.filter { e == nil || $0.experience == e }.count,
             critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? "Not sure yet" : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),

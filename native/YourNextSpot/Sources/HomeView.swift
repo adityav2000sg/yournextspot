@@ -72,9 +72,9 @@ struct HomeView: View {
                     TalkedAboutShelf().scrollReveal()
 
                     // 3. Where you've been lately, as pictures.
-                    if !store.cityVisits.isEmpty {
+                    if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
-                            SectionHeader(title: "Lately", action: store.cityVisits.count > 12 ? "\(store.cityVisits.count) visits" : nil)
+                            SectionHeader(title: "Lately", action: store.visits.count > 12 ? "\(store.visits.count) visits" : nil)
                                 .padding(.horizontal, 16)
                             LatelyCarousel()
                         }
@@ -90,12 +90,13 @@ struct HomeView: View {
                         .scrollReveal()
                     }
 
-                    if !store.cityWants.isEmpty {
+                    if !store.wantToGo.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Hit list", action: "\(store.cityWants.count) to try").padding(.horizontal, 16)
+                        SectionHeader(title: "Hit list", action: "\(store.wantToGo.count) to try").padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
-                                ForEach(store.cityWants) { p in
+                                // This city first, then everywhere else, so a saved spot abroad is never hidden.
+                                ForEach(store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }) { p in
                                     NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
                                 }
                             }
@@ -442,8 +443,9 @@ struct FullMapView: View {
     /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
     @State private var fresh: Set<String> = []
 
-    private var visits: [Visit] { store.cityVisits.filter { filter == nil || $0.place.experience == filter } }
-    private var wants: [Place] { store.cityWants.filter { filter == nil || $0.experience == filter } }
+    /// Every spot you have, wherever it is: the map is the one place that never hides a city.
+    private var visits: [Visit] { store.visits.filter { filter == nil || $0.place.experience == filter } }
+    private var wants: [Place] { store.wantToGo.filter { filter == nil || $0.experience == filter } }
     /// One pin per place, newest first.
     private var placesVisited: [Place] {
         var seen = Set<String>()
@@ -486,6 +488,7 @@ struct FullMapView: View {
                     .buttonStyle(.plain)
                     .padding(.leading, 16)
                 }
+                if store.cities.count > 1 { fitButton }
                 HeatToggle(on: $heat).padding(.trailing, 16)
             }
             .padding(.vertical, 8)
@@ -496,7 +499,7 @@ struct FullMapView: View {
         }
         .animation(.spring(duration: 0.35), value: selected?.id)
         .animation(.easeInOut(duration: 0.4), value: heat)
-        .navigationTitle(store.city.name)
+        .navigationTitle(store.cities.count > 1 ? "Your spots" : store.city.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
     }
@@ -528,6 +531,27 @@ struct FullMapView: View {
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .environment(\.colorScheme, heat ? .dark : scheme)
         .mapControls { MapUserLocationButton(); MapCompass() }
+    }
+
+    /// Pull back until every city you've eaten in is on screen at once.
+    private var fitButton: some View {
+        Button {
+            let w = store.worldFrame
+            withAnimation(.smooth(duration: 0.9)) {
+                selected = nil
+                position = .region(MKCoordinateRegion(center: w.centre, span: .init(latitudeDelta: w.span, longitudeDelta: w.span)))
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "globe.europe.africa.fill").font(.system(size: 12, weight: .bold))
+                Text("Everywhere").font(.system(size: 14, weight: .semibold))
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12).frame(height: 32)
+            .background(Theme.card, in: Capsule())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Fit every city")
     }
 
     /// Like Apple Maps: fly in to the pin you tapped and show what it is.

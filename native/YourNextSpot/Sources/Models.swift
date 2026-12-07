@@ -206,6 +206,12 @@ extension String {
     func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
 }
 
+extension Place {
+    /// Which city a spot belongs to. Apple sometimes gives no city for a place (a highway service stop, a
+    /// private address), and a spot with no city used to belong to no city at all, so it showed up nowhere.
+    var cityKey: String { city.ifEmpty(area.ifEmpty("Elsewhere")) }
+}
+
 // MARK: - The store: local first, synced to the server when signed in
 
 @MainActor
@@ -253,22 +259,41 @@ final class Store: ObservableObject {
     /// Cities you've logged or saved spots in, busiest first.
     var cities: [City] {
         let all = visits.map(\.place) + wantToGo
-        let groups = Dictionary(grouping: all.filter { !$0.city.isEmpty }, by: \.city)
+        let groups = Dictionary(grouping: all, by: \.cityKey)
         let made = groups.map { name, ps -> (City, Int) in
             let lats = ps.map(\.lat), lngs = ps.map(\.lng)
             let span = max(0.05, min(0.6, max((lats.max()! - lats.min()!), (lngs.max()! - lngs.min()!)) * 1.3))
             let c = City(id: name, name: name, flag: City.flag(ps.first { !$0.country.isEmpty }?.country ?? ""),
                          lat: (lats.max()! + lats.min()!) / 2, lng: (lngs.max()! + lngs.min()!) / 2, span: span)
-            return (c, visits.filter { $0.place.city == name }.count)
+            return (c, visits.filter { $0.place.cityKey == name }.count)
         }
         let sorted = made.sorted { $0.1 > $1.1 }.map(\.0)
         return sorted.isEmpty ? [.anywhere] : sorted
     }
     var city: City { cities.first { $0.id == cityID } ?? cities[0] }
-    var cityVisits: [Visit] { visits.filter { $0.place.city == city.id } }
-    var cityWants: [Place] { wantToGo.filter { $0.city == city.id || city.id.isEmpty } }
-    func city(for p: Place) -> City { cities.first { $0.id == p.city } ?? City(id: p.city, name: p.city, flag: City.flag(p.country), lat: p.lat, lng: p.lng, span: 0.1) }
-    func spots(in c: City) -> Int { Set(visits.filter { $0.place.city == c.id }.map { Outlet.key($0.place) }).count }
+    var cityVisits: [Visit] { visits.filter { $0.place.cityKey == city.id } }
+    var cityWants: [Place] { wantToGo.filter { $0.cityKey == city.id || city.id.isEmpty } }
+    func city(for p: Place) -> City { cities.first { $0.id == p.cityKey } ?? City(id: p.cityKey, name: p.cityKey, flag: City.flag(p.country), lat: p.lat, lng: p.lng, span: 0.1) }
+    func spots(in c: City) -> Int { Set(visits.filter { $0.place.cityKey == c.id }.map { Outlet.key($0.place) }).count }
+
+    /// Visits this month, wherever they were.
+    var monthCount: Int { visits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count }
+    /// The cities Home isn't framed on, busiest first: what the strip under the map offers.
+    var otherCities: [City] { cities.filter { $0.id != city.id } }
+    /// One pin per place, everywhere you've been or want to go: what the maps draw.
+    var allPins: (visited: [Place], wants: [Place]) {
+        var seen = Set<String>()
+        let visited = visits.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+        return (visited, wantToGo.filter { !seen.contains($0.id) })
+    }
+    /// A frame that holds every spot you have, for the whole-world view.
+    var worldFrame: (centre: CLLocationCoordinate2D, span: Double) {
+        let ps = visits.map(\.place) + wantToGo
+        guard let latMin = ps.map(\.lat).min(), let latMax = ps.map(\.lat).max(),
+              let lngMin = ps.map(\.lng).min(), let lngMax = ps.map(\.lng).max() else { return (City.anywhere.center, City.anywhere.span) }
+        let span = max(0.08, min(140, max(latMax - latMin, lngMax - lngMin) * 1.4))
+        return (.init(latitude: (latMax + latMin) / 2, longitude: (lngMax + lngMin) / 2), span)
+    }
 
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
@@ -312,7 +337,7 @@ final class Store: ObservableObject {
     @discardableResult
     func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
         let area = visit.place.areaName
-        let newArea = area != nil && !visits.contains { $0.place.city == visit.place.city && $0.place.areaName == area && $0.id != visit.id }
+        let newArea = area != nil && !visits.contains { $0.place.cityKey == visit.place.cityKey && $0.place.areaName == area && $0.id != visit.id }
         // Another outlet of a place you've been is "back again", at a new location, not a new spot.
         let firstTime = !visits.contains { Outlet.same($0.place, visit.place) && $0.id != visit.id }
         let newOutlet = !firstTime && !visits.contains { $0.place.id == visit.place.id && $0.id != visit.id }
@@ -325,7 +350,7 @@ final class Store: ObservableObject {
             rankings[visit.place.experience.rawValue] = order
         }
         if wantToGo.contains(visit.place) { setHitList(visit.place, on: false) }
-        if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.city }
+        if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.cityKey }
         enqueue(.putVisit(visit.id))
         Trips.shared.logged(visit.place)
         let month = Calendar.current.dateComponents([.year, .month], from: .now)

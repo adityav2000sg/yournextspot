@@ -5,7 +5,7 @@ import SwiftUI
 enum Outlet {
     /// The brand: the name without branch suffixes ("@ Amoy St", "(Outram)", " - Tanjong Pagar"), a leading "the",
     /// punctuation or case, within one city. Same key, same brand.
-    static func key(_ p: Place) -> String { p.city.lowercased() + "|" + brandName(p.name) }
+    static func key(_ p: Place) -> String { p.cityKey.lowercased() + "|" + brandName(p.name) }
 
     static func brandName(_ name: String) -> String {
         var n = name.lowercased()

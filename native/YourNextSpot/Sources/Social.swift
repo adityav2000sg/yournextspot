@@ -55,7 +55,8 @@ final class Social: ObservableObject {
         guard !AppConfig.demo, API.token != nil else { return }
         struct R: Decodable { let bothWant: [Want]; let bothBeen: [Been] }
         if let r: R = try? await API.call("GET", "/friends/matches") {
-            withAnimation(.snappy) { bothWant = r.bothWant; bothBeen = r.bothBeen }
+            // No animation: these sections arriving shouldn't slide the Friends cards around under you.
+            bothWant = r.bothWant; bothBeen = r.bothBeen
         }
     }
 

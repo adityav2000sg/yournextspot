@@ -26,7 +26,7 @@ final class Whereabouts: ObservableObject {
         }
         guard let best, store.cities.contains(where: { $0.id == best.id }) else { nearby = nil; return }
         nearby = best.d < 50_000
-        if best.id != store.cityID { withAnimation(.snappy) { store.cityID = best.id } }
+        if best.id != store.cityID { store.cityID = best.id }
         if nearby == false, hereName == nil {
             hereName = (try? await CLGeocoder().reverseGeocodeLocation(me).first?.locality) ?? nil
         } else if nearby == true {

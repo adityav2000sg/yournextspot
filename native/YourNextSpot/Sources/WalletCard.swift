@@ -94,9 +94,12 @@ struct ChiliCardPreview: View {
     let spots: Int
     let cities: Int
     let code: String
-    private let burgundy = Color(red: 142 / 255, green: 15 / 255, blue: 30 / 255)
-    private let cream = Color(red: 1, green: 245 / 255, blue: 234 / 255)
-    private let blush = Color(red: 246 / 255, green: 213 / 255, blue: 209 / 255)
+    @ObservedObject private var types = ArchetypeStore.shared
+    /// Your eating type's finish (the house burgundy until we know it).
+    private var f: CardFinish { CardFinish.of(types.current?.key) }
+    private var burgundy: Color { f.base }
+    private var cream: Color { f.ink }
+    private var blush: Color { f.sub }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -114,8 +117,8 @@ struct ChiliCardPreview: View {
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
 
             ZStack(alignment: .leading) {
-                LinearGradient(colors: [Color(red: 0.43, green: 0.04, blue: 0.09), burgundy], startPoint: .leading, endPoint: .trailing)
-                RadialGradient(colors: [Color(red: 0.89, green: 0.17, blue: 0.23).opacity(0.7), .clear], center: .init(x: 0.85, y: 0.9), startRadius: 2, endRadius: 140)
+                LinearGradient(colors: [f.top, f.base], startPoint: .leading, endPoint: .trailing)
+                RadialGradient(colors: [f.glow.opacity(0.6), .clear], center: .init(x: 0.85, y: 0.9), startRadius: 2, endRadius: 140)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(spots == 1 ? "Spot rated" : "Spots rated").font(.system(size: 11, weight: .semibold)).foregroundStyle(blush)
                     Text("\(spots)").font(Typo.display(40)).contentTransition(.numericText())

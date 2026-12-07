@@ -2,21 +2,6 @@ import SwiftUI
 
 // MARK: - Motion: small things that make the app feel alive. All of it stands still with Reduce Motion.
 
-/// A slow Ken Burns drift on a photo: a gentle zoom and pan, back and forth, over about twenty seconds.
-struct KenBurns: ViewModifier {
-    var on = true
-    @Environment(\.accessibilityReduceMotion) private var still
-    @State private var drift = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(on && !still && drift ? 1.08 : 1.0, anchor: UnitPoint(x: 0.6, y: 0.4))
-            .onAppear {
-                guard on, !still else { return }
-                withAnimation(.easeInOut(duration: 20).repeatForever(autoreverses: true)) { drift = true }
-            }
-    }
-}
-
 /// The place page's hero: it moves slower than the page as you scroll, and stretches when you pull down.
 struct Parallax: ViewModifier {
     let height: CGFloat
@@ -34,7 +19,6 @@ struct Parallax: ViewModifier {
 }
 
 extension View {
-    func kenBurns(_ on: Bool = true) -> some View { modifier(KenBurns(on: on)) }
     func parallax(height: CGFloat) -> some View { modifier(Parallax(height: height)) }
 }
 

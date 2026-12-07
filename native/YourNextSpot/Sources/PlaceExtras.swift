@@ -700,7 +700,7 @@ struct PlaceThumb: View {
             if hero, image != nil, let src = PlaceImages.shared.source(place, size: size), !PlaceImages.isReal(src) {
                 HeroArt(experience: place.experience)
             } else if let image {
-                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill().kenBurns(hero)).transition(.opacity)
+                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else if settled {
                 place.experience.color.opacity(0.14)
                     .overlay(place.experience.glyph(color: place.experience.color.opacity(0.7)).padding(size.width > 120 ? 40 : 16))

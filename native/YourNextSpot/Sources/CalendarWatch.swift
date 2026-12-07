@@ -30,6 +30,8 @@ final class CalendarWatch: ObservableObject {
     @Published private(set) var unlogged: [Booking] = []
     /// Ones you said weren't visits. Kept so they can be restored.
     @Published private(set) var hidden: [Booking] = []
+    /// Ones you've logged. If the visit is deleted later, the booking goes back to "to log".
+    @Published private(set) var logged: [Booking] = []
     /// Calendar never asked yet: Home explains what we'd do with it before iOS asks.
     @Published private(set) var canAsk = false
     @Published private(set) var scanning = false
@@ -58,7 +60,7 @@ final class CalendarWatch: ObservableObject {
     private var task: Task<Void, Never>?
     private var runID = UUID()
     private weak var lastStore: Store?
-    private static let seenKey = "calendar-seen", pendingKey = "calendar-unlogged", hiddenKey = "calendar-hidden", cacheKey = "calendar-search-cache"
+    private static let seenKey = "calendar-seen", pendingKey = "calendar-unlogged", hiddenKey = "calendar-hidden", loggedKey = "calendar-logged", cacheKey = "calendar-search-cache"
     private static let allowed: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife]
     /// Search text → the place it named (nil: searched, not a food or drink place).
     private var cache: [String: Place?] = [:]
@@ -71,6 +73,7 @@ final class CalendarWatch: ObservableObject {
         }
         if let x = d.data(forKey: Self.pendingKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { unlogged = b }
         if let x = d.data(forKey: Self.hiddenKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { hidden = b }
+        if let x = d.data(forKey: Self.loggedKey), let b = try? JSONDecoder().decode([Booking].self, from: x) { logged = b }
         if let x = d.data(forKey: Self.cacheKey), let c = try? JSONDecoder().decode([String: Place?].self, from: x) { cache = c }
     }
 
@@ -182,6 +185,17 @@ final class CalendarWatch: ObservableObject {
 
         var seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
         let all = candidates()
+        reconcile(store: store)
+        // Events already checked are matched again from the remembered searches (no new Apple Maps calls), so a
+        // booking that slipped out of every list (an older build dropped it on Cancel) comes back.
+        var recovered: [Booking] = []
+        for c in all where seen.contains(c.event.eventIdentifier) {
+            for q in c.queries {
+                guard let hit = cache[Self.cacheKey(q.text, q.region)] else { continue }
+                if let p = hit, Self.similarity(q.name, p.name) >= 0.6 { handle(c.event, p, store: store, newPast: &recovered, quiet: true); break }
+            }
+        }
+        if !recovered.isEmpty { unlogged = (recovered + unlogged).sorted { $0.date > $1.date }; save() }
         total = all.count
         var todo = all.filter { !seen.contains($0.event.eventIdentifier) }
         checked = total - todo.count
@@ -227,12 +241,15 @@ final class CalendarWatch: ObservableObject {
         flush(&newPast, notifyNow: true)
     }
 
-    private func handle(_ e: EKEvent, _ place: Place, store: Store, newPast: inout [Booking]) {
+    private func handle(_ e: EKEvent, _ place: Place, store: Store, newPast: inout [Booking], quiet: Bool = false) {
         if e.endDate < .now {
-            let logged = store.visits.contains { $0.place.id == place.id && abs($0.visitDate.timeIntervalSince(e.startDate)) < 36 * 3600 }
-            let known = unlogged.contains { $0.id == e.eventIdentifier } || hidden.contains { $0.id == e.eventIdentifier }
-            if !logged && !known { newPast.append(Booking(id: e.eventIdentifier, place: place, date: e.startDate, title: e.title)) }
+            let b = Booking(id: e.eventIdentifier, place: place, date: e.startDate, title: e.title)
+            let known = unlogged.contains { $0.id == b.id } || hidden.contains { $0.id == b.id } || logged.contains { $0.id == b.id }
+                || newPast.contains { $0.id == b.id }
+            guard !known else { return }
+            if Self.isLogged(b, in: store) { logged.insert(b, at: 0); save() } else { newPast.append(b) }
         } else {
+            guard !quiet else { return }
             if !store.visited(place) { store.setHitList(place, on: true) }
             if let json = try? JSONEncoder().encode(place) {
                 TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: e.endDate.timeIntervalSinceNow + 3600)
@@ -303,9 +320,26 @@ final class CalendarWatch: ObservableObject {
         start(store: store)
     }
 
-    /// Logged: gone for good.
-    func done(_ b: Booking) {
+    /// A visit at this place within a day and a half of the booking.
+    static func isLogged(_ b: Booking, in store: Store) -> Bool {
+        store.visits.contains { $0.place.id == b.place.id && abs($0.visitDate.timeIntervalSince(b.date)) < 36 * 3600 }
+    }
+
+    /// The log screen closed. Only a saved visit moves the booking to Logged; Cancel leaves it to log.
+    func finished(_ b: Booking, store: Store) {
+        guard Self.isLogged(b, in: store) else { return }
         unlogged.removeAll { $0.id == b.id }
+        logged.removeAll { $0.id == b.id }
+        logged.insert(b, at: 0)
+        save()
+    }
+
+    /// Logged bookings whose visit has since been deleted go back to "to log".
+    func reconcile(store: Store) {
+        let gone = logged.filter { !Self.isLogged($0, in: store) }
+        guard !gone.isEmpty else { return }
+        logged.removeAll { b in gone.contains { $0.id == b.id } }
+        unlogged = (unlogged + gone).sorted { $0.date > $1.date }
         save()
     }
 
@@ -340,6 +374,7 @@ final class CalendarWatch: ObservableObject {
         let d = UserDefaults.standard
         if let x = try? JSONEncoder().encode(unlogged) { d.set(x, forKey: Self.pendingKey) }
         if let x = try? JSONEncoder().encode(hidden) { d.set(x, forKey: Self.hiddenKey) }
+        if let x = try? JSONEncoder().encode(logged) { d.set(x, forKey: Self.loggedKey) }
     }
 }
 
@@ -374,7 +409,7 @@ struct FromCalendarCard: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .sheet(item: $logging, onDismiss: nil) { b in
-                LogVisitView(place: b.place, date: b.date).onDisappear { watch.done(b) }
+                LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
             }
             .sheet(isPresented: $showAll) { CalendarFindsView() }
         }
@@ -413,29 +448,60 @@ struct CalendarBookingRow: View {
     }
 }
 
-/// Everything the calendar found: to log, and the ones you hid (with Restore).
+/// Everything the calendar found: to log, logged, and the ones you hid (with Restore), all searchable, so a booking
+/// you only remember months later is still one search away.
 struct CalendarFindsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var watch = CalendarWatch.shared
     @State private var logging: CalendarWatch.Booking?
+    @State private var query = ""
+
+    private func matching(_ list: [CalendarWatch.Booking]) -> [CalendarWatch.Booking] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return list }
+        return list.filter { b in
+            [b.place.name, b.place.area, b.place.city, b.title ?? "", b.date.formatted(.dateTime.day().month(.wide).year())]
+                .contains { $0.lowercased().contains(q) }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if watch.unlogged.isEmpty {
-                        Text(watch.scanning ? "Looking through your calendar…" : "Nothing left to log.").font(Typo.secondary).foregroundStyle(.secondary)
+                    let toLog = matching(watch.unlogged)
+                    if toLog.isEmpty {
+                        Text(!query.isEmpty ? "No match to log." : watch.scanning ? "Looking through your calendar…" : "Nothing left to log.")
+                            .font(Typo.secondary).foregroundStyle(.secondary)
                     }
-                    ForEach(watch.unlogged) { b in
+                    ForEach(toLog) { b in
                         CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(.snappy) { watch.hide(b) } })
                             .listRowInsets(EdgeInsets()).listRowBackground(Theme.card)
                     }
                 } header: { Text("To log").textCase(nil) }
 
-                if !watch.hidden.isEmpty {
+                if !matching(watch.logged).isEmpty {
                     Section {
-                        ForEach(watch.hidden) { b in
+                        ForEach(matching(watch.logged)) { b in
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primaryText)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .listRowBackground(Theme.card)
+                        }
+                    } header: { Text("Logged").textCase(nil) } footer: {
+                        Text("Delete one of these visits and its booking comes back to log.")
+                    }
+                }
+
+                if !matching(watch.hidden).isEmpty {
+                    Section {
+                        ForEach(matching(watch.hidden)) { b in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
@@ -469,12 +535,13 @@ struct CalendarFindsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground.ignoresSafeArea())
+            .searchable(text: $query, prompt: "Search places, dates, event names")
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { await watch.scan(store: store) }
             .sheet(item: $logging) { b in
-                LogVisitView(place: b.place, date: b.date).onDisappear { watch.done(b) }
+                LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
             }
         }
     }
@@ -485,7 +552,7 @@ struct CalendarFindsRow: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @State private var open = false
     var body: some View {
-        if !watch.unlogged.isEmpty || !watch.hidden.isEmpty {
+        if !watch.unlogged.isEmpty || !watch.hidden.isEmpty || !watch.logged.isEmpty {
             Button { open = true } label: {
                 HStack {
                     Label("From your calendar", systemImage: "calendar").foregroundStyle(Theme.ink)

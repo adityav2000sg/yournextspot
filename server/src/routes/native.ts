@@ -10,6 +10,7 @@ import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
+import { blockedIds } from "../lib/social.js";
 import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 
@@ -373,13 +374,6 @@ nativeRouter.delete("/lists/:clientKey", requireAuth, async (req, res) => {
 });
 
 // ---------- Friends ----------
-
-async function blockedIds(userId: string) {
-  const rows = await prisma.blockedUser.findMany({
-    where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
-  });
-  return new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)));
-}
 
 function person(u: { id: string; displayName: string | null; avatarAt?: Date | null }) {
   return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null };

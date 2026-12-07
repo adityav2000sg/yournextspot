@@ -8,6 +8,7 @@ import { allFeeds, buzzFor } from "../lib/buzzJob.js";
 import { geminiGrounded, geminiJson, spend } from "../lib/gemini.js";
 import { feedsFor } from "../lib/buzz.js";
 import { brandKey } from "../lib/placeMatch.js";
+import { blockedIds } from "../lib/social.js";
 
 /**
  * Smart picks for "Surprise me". The phone sends nearby candidates (from Apple Maps, free) and a summary of the
@@ -181,6 +182,9 @@ const nameKey = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u030
 
 const nice = (s: string) => s.replace(/[-_]/g, " ");
 
+/** "People with your taste" needs at least this many of them. */
+const MIN_PEERS = 3;
+
 recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const parsed = body.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Check the request." });
@@ -214,13 +218,21 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const lovedLooks = loved.length ? avg(loved.map((t) => t.aesthetic ?? 0)) : 1;
   const looksWeight = b.prefs.looks === "aesthetic" ? 1.2 : lovedLooks >= 1.8 ? 0.9 : 0.5;
 
-  // 4. People like you: those who loved what you loved, and how many of them loved each candidate.
+  // 4. People like you: those who loved what you loved, and how many of them loved each candidate. Only people who
+  // share their visits, never anyone blocked either way, and only once there are enough of them that no single
+  // person's visits can be read off a pick.
   const peerBoost = new Map<string, number>();
   if (b.loved.length) {
+    const blocked = await blockedIds(userId);
     const shared = await prisma.visitEntry.groupBy({
-      by: ["userId"], where: { applePlaceId: { in: b.loved.map((c) => c.key) }, verdict: { gte: 4 }, userId: { not: userId } }, _count: true,
+      by: ["userId"],
+      where: {
+        applePlaceId: { in: b.loved.map((c) => c.key) }, verdict: { gte: 4 },
+        userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true },
+      },
+      _count: true,
     });
-    if (shared.length) {
+    if (shared.length >= MIN_PEERS) {
       const weight = new Map(shared.map((s) => [s.userId, Math.log1p(s._count)]));
       const hits = await prisma.visitEntry.findMany({
         where: { userId: { in: [...weight.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 } },

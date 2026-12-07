@@ -163,11 +163,46 @@ private struct HeroStat: View {
 /// Whether a place is open now, opens later today, or is done for the day. Unknown when OpenStreetMap has no hours.
 enum OpenToday: Equatable, Sendable { case open, unknown, opensAt(Int), shut }
 
+/// Where "right now" is: you, when Home is showing the city you're in, else the city you're browsing.
+@MainActor
+enum CityClock {
+    private static var zones: [String: TimeZone] = [:]
+
+    /// You, if you're in or near the city; otherwise its centre (picks near you are no use for a city you're browsing).
+    static func focus(_ c: City) async -> CLLocationCoordinate2D {
+        guard !c.id.isEmpty else { return await Here.shared.coordinate() ?? c.center }
+        if let me = await Here.shared.coordinate(),
+           CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: c.lat, longitude: c.lng)) < 60_000 {
+            return me
+        }
+        return c.center
+    }
+
+    /// The city's own time zone, looked up once (your phone's zone when you're there or it can't be found).
+    static func zone(_ c: City) async -> TimeZone {
+        guard !c.id.isEmpty else { return .current }
+        if let z = zones[c.id] { return z }
+        if let me = Here.shared.last,
+           CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: c.lat, longitude: c.lng)) < 60_000 {
+            zones[c.id] = .current
+            return .current
+        }
+        let z = (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.lat, longitude: c.lng)).first?.timeZone) ?? nil
+        zones[c.id] = z ?? .current
+        return z ?? .current
+    }
+}
+
 /// What suits right now: which kinds of place fit the hour, whether a place is open, and a line that matches the pick.
 /// A café line never goes on a restaurant: the line follows the place, not just the clock.
 @MainActor
 enum RightNow {
     enum Slot { case morning, lunch, afternoon, evening, late }
+
+    /// The time zone of the city Home is showing: browse London from Singapore and "right now" means London's now.
+    nonisolated(unsafe) static var zone: TimeZone = .current
+    nonisolated static var calendar: Calendar { var c = Calendar.current; c.timeZone = zone; return c }
+    static var hour: Int { calendar.component(.hour, from: .now) }
 
     static func slot(_ h: Int) -> Slot {
         switch h {
@@ -239,10 +274,10 @@ enum RightNow {
 }
 
 extension OpeningHours {
-    /// Open now, opening later today, or done for the day, on the phone's clock.
+    /// Open now, opening later today, or done for the day, on the clock of the city Home is showing.
     func today(now: Date = .now) -> OpenToday {
         if everyDay24 { return .open }
-        let c = Calendar.current.dateComponents([.hour, .minute, .weekday], from: now)
+        let c = RightNow.calendar.dateComponents([.hour, .minute, .weekday], from: now)
         let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         let d = ((c.weekday ?? 2) + 5) % 7
         if week[d].contains(where: { $0.contains(m) && m < $0.upperBound }) { return .open }
@@ -269,7 +304,7 @@ struct TonightCard: View {
     /// Everything the shuffle has shown this session, so each tap brings somewhere new.
     private static var seen = Set<String>()
     private static let size = CGSize(width: 720, height: 460)
-    private var hour: Int { Calendar.current.component(.hour, from: .now) }
+    private var hour: Int { RightNow.hour }
 
     /// Worked out once per city, hour and visit count in choose(), not on every render.
     @State private var pool: [Place] = []
@@ -337,7 +372,7 @@ struct TonightCard: View {
         shuffling = true
         defer { shuffling = false }
         if let p = pick?.0 { Self.seen.insert(p.id) }
-        let c = await Here.shared.coordinate() ?? store.city.center
+        let c = await CityClock.focus(store.city)
         let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
         await TalkedAbout.shared.load(city: store.city, store: store)
         // Mostly the best kind for the hour, now and then the runner-up (a bar at 7 pm, not only dinner).
@@ -372,10 +407,9 @@ struct TonightCard: View {
         }.min { $0.1 < $1.1 }
         return VStack(alignment: .leading, spacing: 10) {
             Text("Right now").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
-            Text("Nothing on your list is open right now").font(Typo.headline)
+            Text(next == nil ? "Nothing on your list fits right now" : "Nothing on your list is open right now").font(Typo.headline)
             if let next {
-                let t = Calendar.current.date(bySettingHour: next.1 / 60, minute: next.1 % 60, second: 0, of: .now) ?? .now
-                Text("\(next.0.name) opens at \(t.formatted(date: .omitted, time: .shortened))").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("\(next.0.name) opens at \(OpeningHours.clock(next.1))").font(Typo.secondary).foregroundStyle(.secondary)
             }
             Button { Task { await shuffle() } } label: {
                 HStack(spacing: 6) {
@@ -484,7 +518,11 @@ struct TonightCard: View {
                 closedCard
             }
         }
-        .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") { await weather.refresh(city: store.city); await choose() }
+        .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") {
+            RightNow.zone = await CityClock.zone(store.city)
+            await weather.refresh(city: store.city)
+            await choose()
+        }
         .animation(.snappy, value: shown)
         .onChange(of: store.city.id) { swapped = nil }
         .animation(.spring(duration: 0.45), value: swapped)

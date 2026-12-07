@@ -85,6 +85,10 @@ struct ChiliShortcuts: AppShortcutsProvider {
 final class AppRouter: ObservableObject {
     static let shared = AppRouter()
     @Published var openSearch = false
+    /// A notification asked for a tab: "passport", "friends".
+    @Published var tab: String?
+    /// The 1 December notification: open Hot Takes itself.
+    @Published var openRecap = false
 }
 
 // MARK: Visual Intelligence: point the camera at a dish or a shopfront and see matching spots

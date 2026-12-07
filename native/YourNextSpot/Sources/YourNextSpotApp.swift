@@ -50,6 +50,7 @@ struct RootView: View {
     @EnvironmentObject var net: Connectivity
     @EnvironmentObject var showdown: Showdown
     @ObservedObject private var trips = Trips.shared
+    @ObservedObject private var router = AppRouter.shared
     @Environment(\.scenePhase) private var phase
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
@@ -83,10 +84,14 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .modifier(SocialHooks())
         .onChange(of: phase) { _, p in
-            if p == .active { Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) } }
+            if p == .active {
+                trips.endStale()
+                Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) }
+            }
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
         }
         .onOpenURL { url in handle(url) }
+        .onChange(of: router.tab) { _, t in if let t { tab = t; router.tab = nil } }
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()
                 .environmentObject(store).environmentObject(session).environmentObject(showdown)

@@ -22,15 +22,19 @@ final class WeatherPicks: ObservableObject {
     static let shared = WeatherPicks()
     @Published private(set) var now: WeatherNow?
     private var fetchedAt: Date?
+    /// Which city the weather is for, so switching city never shows the last one's sky.
+    private var fetchedFor: String?
 
     /// `force` is a pull to refresh: it still skips a fetch from the last minute.
     func refresh(city: City, force: Bool = false) async {
+        if fetchedFor != city.id { now = nil; fetchedAt = nil }
         if let fetchedAt, fetchedAt.timeIntervalSinceNow > (force ? -60 : -1800), now != nil { return }
         if AppConfig.demo {
             now = WeatherNow(temp: 31, unit: "°", symbol: "cloud.bolt.rain.fill", condition: "Thunderstorms", raining: true, hot: true, cold: false)
             return
         }
-        let c = await Here.shared.coordinate() ?? city.center
+        // The weather where Home is looking: yours when you're there, the city's when you're browsing it from afar.
+        let c = await CityClock.focus(city)
         guard !(c.latitude == 25 && c.longitude == 10) else { return }   // "Anywhere": no real place to ask about
         do {
             let w = try await WeatherService.shared.weather(for: CLLocation(latitude: c.latitude, longitude: c.longitude), including: .current)
@@ -43,6 +47,7 @@ final class WeatherPicks: ObservableObject {
                              raining: rainy.contains(w.condition), hot: celsius >= 29, cold: celsius <= 10,
                              markLight: attr?.combinedMarkLightURL, markDark: attr?.combinedMarkDarkURL, legal: attr?.legalPageURL)
             fetchedAt = .now
+            fetchedFor = city.id
         } catch {
             now = nil   // no WeatherKit (or offline): the card just doesn't show
         }
@@ -53,7 +58,7 @@ final class WeatherPicks: ObservableObject {
         guard let w = now else { return nil }
         let wants = store.cityWants
         let loved = Experience.allCases.flatMap { store.ranked($0).filter { $0.cityKey == store.city.id }.prefix(3) }
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = RightNow.hour
         let suits = RightNow.order(hour)
         // Only kinds of place that suit the hour (no bar at breakfast), and nowhere shut for the rest of today.
         let pool = (wants + loved.filter { !wants.contains($0) }).filter { suits.contains($0.experience) && RightNow.today($0) != .shut }

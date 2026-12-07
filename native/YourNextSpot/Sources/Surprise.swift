@@ -56,7 +56,7 @@ enum Surprise {
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
                      within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = []) async -> Pick? {
         // When you don't say what you're after, only kinds of place that suit the hour: cafés by day, bars from 5 pm.
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = RightNow.hour
         let suits: (Place) -> Bool = { p in filter == nil ? RightNow.order(hour).contains(p.experience) : p.experience == filter }
         // An old favourite: one of your own would-go-backs within reach, the ones you haven't been to lately first.
         if favourite {

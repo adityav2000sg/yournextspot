@@ -11,6 +11,7 @@ struct FriendsView: View {
     @State private var code = ""
     @State private var reporting: FriendVisit?
     @State private var blocking: Friend?
+    @State private var removing: Friend?
 
     private var inviteText: String {
         "I'm keeping score of every spot I eat and drink at on Chili. Add me: \(session.user?.inviteUrl ?? "")"
@@ -21,7 +22,7 @@ struct FriendsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.section) {
                     TopBar(title: "Friends", subtitle: subtitle, showSearch: $showSearch, showProfile: $showProfile)
-                        .padding(.horizontal, Theme.margin)
+                        .padding(.horizontal, 16)
 
                     if !session.signedIn {
                         FriendsEmpty(title: "Eating's better with friends", text: "Sign in to swap spots with friends. Your visits stay private until you add someone.",
@@ -69,6 +70,10 @@ struct FriendsView: View {
                                 isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
                 Button("Block", role: .destructive) { if let b = blocking { Task { await store.block(b) } } }
             }
+            .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
+                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { if let f = removing { Task { await store.removeFriend(f) } } }
+            }
         }
     }
 
@@ -109,7 +114,7 @@ struct FriendsView: View {
                     }
                     .frame(width: 64)
                     .contextMenu {
-                        Button("Remove friend", systemImage: "person.badge.minus") { Task { await store.removeFriend(f) } }
+                        Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
                         Button("Report", systemImage: "flag") { Task { await store.report(visit: nil, user: f, reason: "other") } }
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
                     }
@@ -118,7 +123,7 @@ struct FriendsView: View {
                 Button { findingFriends = true } label: { FaceButton(icon: "person.crop.circle.badge.plus", label: "Contacts") }.buttonStyle(.plain)
                 Button { enteringCode = true } label: { FaceButton(icon: "number", label: "Add code") }.buttonStyle(.plain)
             }
-            .padding(.horizontal, Theme.margin)
+            .padding(.horizontal, 16)
         }
     }
 
@@ -142,10 +147,13 @@ struct FriendsView: View {
     private var league: some View {
         let cal = Calendar.current
         let month = store.friendVisits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
-        var rows = Dictionary(grouping: month, by: \.friend).map { (name: $0.key.name, friend: Optional($0.key), count: Set($0.value.map(\.place.id)).count) }
-        rows.append((name: "You", friend: nil, count: Set(store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map(\.place.id)).count))
-        rows.sort { $0.count > $1.count }
+        // Spots, counted the same way everywhere: a place with several outlets is one.
+        var rows = Dictionary(grouping: month, by: \.friend).map { (name: $0.key.name, friend: Optional($0.key), count: Set($0.value.map { Outlet.key($0.place) }).count) }
+        rows.append((name: "You", friend: nil, count: Set(store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count))
+        // Most first; on a tie you're listed first, then by name, so the order never jumps about.
+        rows.sort { a, b in a.count != b.count ? a.count > b.count : (a.friend == nil) != (b.friend == nil) ? a.friend == nil : a.name < b.name }
         let leader = rows.first
+        let tied = rows.count > 1 && rows[1].count == leader?.count
         return VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "\(Date.now.formatted(.dateTime.month(.wide))) league")
             CardBox {
@@ -155,7 +163,10 @@ struct FriendsView: View {
                     }
                 }
             }
-            Text(leader?.friend == nil ? "Most spots this month. You're top. Keep it that way." : "Most spots this month. \(leader!.name) is running away with it.")
+            Text(leader?.count == 0 ? "Nobody's logged a spot this month yet. First one takes the lead."
+                 : tied ? "Most spots this month. It's neck and neck."
+                 : leader?.friend == nil ? "Most spots this month. You're top. Keep it that way."
+                 : "Most spots this month. \(leader?.name ?? "A friend") is running away with it.")
                 .font(Typo.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
         }
     }

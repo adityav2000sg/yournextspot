@@ -39,6 +39,8 @@ struct LogVisitView: View {
     @State private var receiptTable: String?
     /// How many were splitting when the receipt worked out your share; a different table size at save splits it again.
     @State private var receiptPeople = 1
+    /// Whether the receipt split the bill evenly (rather than you picking what you had), so a new table size can re-split it.
+    @State private var receiptEven = false
 
     private var dayWord: String {
         let cal = Calendar.current
@@ -131,6 +133,7 @@ struct LogVisitView: View {
                                 if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
                                 receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
                                 receiptPeople = people
+                                receiptEven = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
                             }
                         }
                         // What it cost sits with the bill and the receipt, not further down the page.
@@ -174,7 +177,6 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .keyboardDone()
             .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -278,7 +280,7 @@ struct LogVisitView: View {
             if q.key == "cost", let t = receiptTable {
                 a["costTable"] = t          // the receipt sheet already worked out your share
                 // ...unless the table size changed after scanning: split the total again for the new number.
-                if costIsTable, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.format(m.symbol, m.value / Double(people)) }
+                if costIsTable, receiptEven, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.format(m.symbol, m.value / Double(people)) }
             } else if q.key == "cost", costIsTable, let m = Money.parse(answers[i]) {
                 a["costTable"] = answers[i].trimmingCharacters(in: .whitespaces)
                 a["cost"] = Money.format(m.symbol, m.value / Double(people))
@@ -288,6 +290,8 @@ struct LogVisitView: View {
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
         result = store.log(visit, rankPosition: rank)
+        // Logged somewhere today in another city: you're there, so Home follows you.
+        if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != place.cityKey { store.cityID = place.cityKey }
         saving = false
         if isEdit {
             store.banner = "Updated \(place.name)."

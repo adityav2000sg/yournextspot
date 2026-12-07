@@ -16,6 +16,7 @@ import { archetypeFor, cardFor } from "../lib/archetypeData.js";
 import { validTimeZone } from "../lib/archetype.js";
 import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
+import { compareTaste, pickTwin } from "../lib/tasteTwin.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -429,6 +430,68 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
  * with no block either way (else 404); only `friend` and `sharing: false` when they don't share their visits.
  * ?tz=<IANA> is the viewer's zone, for "this month".
  */
+// ---------- Taste twin ----------
+// The friend whose verdicts line up with yours on the places you've both been. Only friends who share their
+// visits, never anyone blocked either way.
+
+nativeRouter.get("/me/taste-twin", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const blocked = await blockedIds(userId);
+  const rows = await prisma.friendship.findMany({
+    where: { status: "accepted", OR: [{ requesterId: userId }, { addresseeId: userId }] },
+    include: { requester: true, addressee: true },
+  });
+  const friends = rows
+    .map((r) => (r.requesterId === userId ? r.addressee : r.requester))
+    .filter((u) => u.shareVisits && !blocked.has(u.id));
+  if (!friends.length) return res.json({ twin: null, friends: [] });
+  const select = { userId: true, applePlaceId: true, customName: true, customCategory: true, city: true, lat: true, lng: true, verdict: true, visitDate: true };
+  const visits = await prisma.visitEntry.findMany({
+    where: { userId: { in: [userId, ...friends.map((f) => f.id)] }, verdict: { not: null } },
+    select,
+    orderBy: { visitDate: "desc" },
+    take: 50_000,
+  });
+  const mine = visits.filter((v) => v.userId === userId);
+  const matches = friends.map((f) => ({ friend: person(f), match: compareTaste(mine, visits.filter((v) => v.userId === f.id)) }));
+  const best = pickTwin(matches);
+  res.json({
+    twin: best ? { friend: best.friend, ...best.match } : null,
+    friends: matches
+      .filter((m) => m.match.shared > 0)
+      .sort((a, b) => b.match.shared - a.match.shared)
+      .map((m) => ({ friend: m.friend, shared: m.match.shared, agreement: m.match.agreement })),
+  });
+});
+
+// ---------- Calendar: bookings marked "Not a visit" ----------
+// Kept on the account so a new phone (or a second one) hides them too. Keys are SHA-256 hashes made on the
+// phone from the event's own id and start time; nothing from the calendar itself reaches the server.
+
+const calendarKey = z.string().regex(/^[a-f0-9]{64}$/);
+const MAX_CALENDAR_HIDES = 5000;
+
+nativeRouter.get("/calendar/hidden", requireAuth, async (req, res) => {
+  const rows = await prisma.calendarHide.findMany({ where: { userId: me(req).userId }, select: { key: true }, take: MAX_CALENDAR_HIDES });
+  res.json({ keys: rows.map((r) => r.key) });
+});
+
+nativeRouter.put("/calendar/hidden/:key", requireAuth, async (req, res) => {
+  const key = calendarKey.safeParse(req.params.key);
+  if (!key.success) return res.status(400).json({ error: "Not a booking key." });
+  const userId = me(req).userId;
+  if ((await prisma.calendarHide.count({ where: { userId } })) >= MAX_CALENDAR_HIDES) {
+    return res.status(409).json({ error: "That's a lot of hidden bookings already." });
+  }
+  await prisma.calendarHide.upsert({ where: { userId_key: { userId, key: key.data } }, create: { userId, key: key.data }, update: {} });
+  res.json({ ok: true });
+});
+
+nativeRouter.delete("/calendar/hidden/:key", requireAuth, async (req, res) => {
+  await prisma.calendarHide.deleteMany({ where: { userId: me(req).userId, key: String(req.params.key) } });
+  res.status(204).end();
+});
+
 nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const other = String(req.params.id);

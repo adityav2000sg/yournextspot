@@ -100,6 +100,7 @@ model User {
   friendRequestsReceived Friendship[]    @relation("FriendAddressee")
   lists                  PlaceList[]
   reportsAgainst         ContentReport[] @relation("ReportedUser")
+  calendarHides          CalendarHide[]
 
   @@index([emailHash])
 }
@@ -437,6 +438,17 @@ model BuzzArticle {
 
 /// Which articles each city has read. A feed shared by several cities (Curly Tales: Dubai and Indian cities) is
 /// read once per city, since each city asks Gemini for its own venues. BuzzArticle keeps the first reader's copy.
+/// A calendar booking someone marked "Not a visit", so every phone they use hides it too. The key is a SHA-256 the
+/// phone makes from the event's own id and start time: nothing from the calendar itself (no title, place or time).
+model CalendarHide {
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  key       String
+  createdAt DateTime @default(now())
+
+  @@id([userId, key])
+}
+
 model BuzzRead {
   city   String
   url    String

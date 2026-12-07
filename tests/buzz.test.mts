@@ -98,3 +98,13 @@ test("the four lines of what people are saying", () => {
   assert.deepEqual(w, { found: true, love: "The pork and chive dumplings.", order: "Spicy chilli oil dumplings", headsUp: "Queues at lunch", vibe: "Small, buzzy, casual" });
   assert.equal(wordLines("NOT FOUND").found, false);
 });
+
+test("cafés in the day, bars from 5 pm, restaurants any time", async () => {
+  const { suitsHour } = await import("../server/src/lib/buzz.ts");
+  assert.equal(suitsHour("coffee", 9), true);
+  assert.equal(suitsHour("coffee", 20), false);
+  assert.equal(suitsHour("bar", 9), false);
+  assert.equal(suitsHour("bar", 18), true);
+  assert.equal(suitsHour("bar", 1), true);
+  assert.equal(suitsHour("restaurant", 3), true);
+});

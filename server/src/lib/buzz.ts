@@ -203,3 +203,10 @@ export function wordLines(text: string): { found: boolean; love: string; order: 
   return { found, love: pick("Loved for"), order: pick("Order"), headsUp: pick("Heads-up"), vibe: pick("Vibe") };
 }
 
+
+/** Whether a kind of place suits the hour (the phone's local time): cafés 6 am to 6 pm, bars 5 pm to 3 am. */
+export function suitsHour(kind: string, hour: number): boolean {
+  if (kind === "coffee") return hour >= 6 && hour < 18;
+  if (kind === "bar") return hour >= 17 || hour < 3;
+  return true;
+}

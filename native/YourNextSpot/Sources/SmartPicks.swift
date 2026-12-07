@@ -25,6 +25,14 @@ final class TastePrefs: ObservableObject {
     @AppStorage("taste.budget") var budget: Budget = .mix { willSet { objectWillChange.send() } }
     @AppStorage("taste.style") var style: Style = .mix { willSet { objectWillChange.send() } }
     @AppStorage("taste.newcomer") var newcomer = false { willSet { objectWillChange.send() } }
+    /// Good-looking, design-led places matter a lot (weighs the "Instagram factor" more).
+    @AppStorage("taste.looks") var looks = false { willSet { objectWillChange.send() } }
+    @AppStorage("taste.rejectedNames") private var rejectedNamesData = Data()
+    /// Names behind "Not for me", so every outlet of that place stays hidden.
+    var rejectedNames: [String] {
+        get { (try? JSONDecoder().decode([String].self, from: rejectedNamesData)) ?? [] }
+        set { rejectedNamesData = (try? JSONEncoder().encode(Array(newValue.suffix(200)))) ?? Data() }
+    }
     @AppStorage("taste.notForMe") private var notForMeData = Data()
     @AppStorage("taste.rejected") private var rejectedData = Data()
 
@@ -41,6 +49,7 @@ final class TastePrefs: ObservableObject {
     /// One tap on "Not for me": never show this place again, and lean the profile away from what was wrong.
     func notForMe(_ place: Place, because why: NotForMe) {
         var r = rejected; r.insert(place.id); rejected = r
+        if !rejectedNames.contains(place.name) { rejectedNames += [place.name] }
         var c = counts
         switch why {
         case .tooCasual: c.tooCasual += 1
@@ -56,8 +65,14 @@ final class TastePrefs: ObservableObject {
 /// Talks to our server's smart ranking. Returns nil when signed out, offline or switched off: the phone's own pick stands.
 @MainActor
 enum SmartPicks {
-    struct Tags: Decodable { let setting: String; let priceTier: Int; let vibes: [String] }
-    struct Ranked: Decodable { let key: String; let reason: String; let rating: Double?; let ratingCount: Int?; let tags: Tags? }
+    struct Tags: Decodable { let setting: String; let priceTier: Int; let vibes: [String]; var aesthetic: Int? = nil; var bestFor: [String]? = nil }
+    /// A recent write-up that mentions the place: shown as a small source chip that opens the article.
+    struct Buzz: Decodable, Hashable { let line: String; let source: String; let title: String; let url: String; let publishedAt: String? }
+    struct Google: Decodable { let priceLevel: String?; let openNow: Bool?; let mapsUri: String? }
+    struct Ranked: Decodable {
+        let key: String; let reason: String; let rating: Double?; let ratingCount: Int?; let tags: Tags?
+        var signature: String? = nil; var buzz: Buzz? = nil; var google: Google? = nil
+    }
 
     private struct Cand: Encodable {
         let key, name: String; let lat, lng: Double; let kind, cuisine, area: String; let website: Bool
@@ -67,14 +82,17 @@ enum SmartPicks {
         }
     }
     private struct Body: Encodable {
-        struct Prefs: Encodable { let budget: String; let newcomer: Bool; let style: String }
+        struct Prefs: Encodable { let budget: String; let newcomer: Bool; let style: String; let looks: String }
         struct NotForMe: Encodable { let tooCasual, mall, pricey: Int; let cuisines: [String] }
         let city: String; let candidates: [Cand]; let loved: [Cand]; let disliked: [Cand]
         let prefs: Prefs; let notForMe: NotForMe; let rejected: [String]
+        let rejectedNames: [String]; let want: String; let occasion: String; let openNow: Bool
     }
     private struct Out: Decodable { let picks: [Ranked] }
 
-    static func rank(_ candidates: [(Place, Bool)], store: Store) async -> [Ranked]? {
+    /// `want`: restaurant, coffee, bar, breakfast, brunch, lunch or dinner (empty for anything); `openNow` when the
+    /// pick is for right now, so Google's closed-right-now places drop out.
+    static func rank(_ candidates: [(Place, Bool)], store: Store, want: String = "", occasion: String = "", openNow: Bool = false, alsoSkip: [String] = []) async -> [Ranked]? {
         guard API.token != nil, !AppConfig.demo, !candidates.isEmpty else { return nil }
         // Your strongest opinions: the best-rated places you've been (one visit each), and the ones you didn't like.
         var seen = Set<String>()
@@ -84,9 +102,9 @@ enum SmartPicks {
         let t = TastePrefs.shared, c = t.counts
         let body = Body(city: candidates.first?.0.city ?? "", candidates: candidates.map { Cand($0.0, website: $0.1) },
                         loved: Array(loved), disliked: Array(disliked),
-                        prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue),
+                        prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue, looks: t.looks ? "aesthetic" : "any"),
                         notForMe: .init(tooCasual: c.tooCasual, mall: c.mall, pricey: c.pricey, cuisines: c.cuisines),
-                        rejected: Array(t.rejected))
+                        rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow)
         guard let out: Out = try? await API.call("POST", "/recs/rank", body: body), !out.picks.isEmpty else { return nil }
         return out.picks
     }

@@ -1,0 +1,264 @@
+import SwiftUI
+import MapKit
+import WebKit
+
+// MARK: - Talked about: what a city's food press has been writing about lately
+// The server reads food blogs and press for each city (names, a one-line note and a link back); the phone finds each
+// name on Apple Maps, keeps the ones really in that city, and drops brands you've already been to.
+
+@MainActor
+final class TalkedAbout: ObservableObject {
+    static let shared = TalkedAbout()
+
+    struct Item: Decodable, Hashable {
+        let name: String; let area: String?; let kind: String?; let why: String?; let signature: String?
+        let aesthetic: Int?; let articles: Int?; let sources: Int?; let line: String?
+        struct Top: Decodable, Hashable { let source: String; let title: String; let url: String; let publishedAt: String? }
+        let top: Top?
+    }
+    private struct Out: Decodable { let city: String; let covered: Bool; let places: [Item] }
+
+    struct Found: Identifiable, Hashable {
+        let place: Place
+        let item: Item
+        let mapItem: MKMapItem
+        var id: String { place.id }
+        static func == (a: Found, b: Found) -> Bool { a.place.id == b.place.id }
+        func hash(into h: inout Hasher) { h.combine(place.id) }
+    }
+
+    @Published private(set) var found: [String: [Found]] = [:]   // by city
+    private var fetchedAt: [String: Date] = [:]
+    private var loading = Set<String>()
+
+    /// Places for a city, resolved on Apple Maps. Cached for 6 hours.
+    func load(city: City, store: Store) async {
+        let key = city.id
+        guard !key.isEmpty, API.token != nil, !AppConfig.demo, !loading.contains(key) else { return }
+        if let t = fetchedAt[key], Date.now.timeIntervalSince(t) < 6 * 3600 { return }
+        loading.insert(key); defer { loading.remove(key) }
+        guard let out: Out = try? await API.call("GET", "/recs/buzz", query: ["city": city.name, "limit": "20"]) else { return }
+        fetchedAt[key] = .now
+        guard out.covered else { found[key] = []; return }
+        let region = MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: max(city.span * 3, 0.3), longitudeDelta: max(city.span * 3, 0.3)))
+        let been = Set(store.visits.map { Outlet.key($0.place) })
+        var out2: [Found] = []
+        for it in out.places {
+            guard let m = await Self.resolve(it, in: region) else { continue }
+            let p = Place(item: m)
+            guard p.city == city.id || city.id.isEmpty, !been.contains(Outlet.key(p)), !out2.contains(where: { Outlet.same($0.place, p) }) else { continue }
+            out2.append(Found(place: p, item: it, mapItem: m))
+        }
+        found[key] = out2
+    }
+
+    func places(in city: City) -> [Found] { found[city.id] ?? [] }
+
+    private static func resolve(_ it: Item, in region: MKCoordinateRegion) async -> MKMapItem? {
+        let req = MKLocalSearch.Request()
+        req.naturalLanguageQuery = [it.name, it.area ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        req.resultTypes = .pointOfInterest
+        req.region = region
+        guard let items = try? await MKLocalSearch(request: req).start().mapItems else { return nil }
+        return items.prefix(5).first { m in
+            guard let n = m.name else { return false }
+            return HistoryImport.similarity(it.name, n) >= 0.6 || HistoryImport.similarity(n, it.name) >= 0.6
+        }
+    }
+
+    /// "Eatbook · 3 days ago"
+    static func credit(_ t: Item.Top?) -> String? {
+        guard let t else { return nil }
+        guard let s = t.publishedAt, let d = ISO8601DateFormatter.withFractions.date(from: s) ?? ISO8601DateFormatter().date(from: s) else { return t.source }
+        return "\(t.source) · \(d.formatted(.relative(presentation: .named)))"
+    }
+}
+
+extension ISO8601DateFormatter {
+    static let withFractions: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+}
+
+/// Home: a shelf of places the city's food press is talking about.
+struct TalkedAboutShelf: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var talked = TalkedAbout.shared
+    @State private var article: URL?
+
+    var body: some View {
+        let items = talked.places(in: store.city)
+        Group {
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.inside) {
+                    SectionHeader(title: "Talked about in \(store.city.name)").padding(.horizontal, 16)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(items.prefix(12)) { f in card(f) }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                }
+            }
+        }
+        .task(id: store.city.id) { await talked.load(city: store.city, store: store) }
+        .sheet(item: Binding(get: { article.map(WebPage.init) }, set: { article = $0?.url })) { SafariView(url: $0.url).ignoresSafeArea() }
+    }
+
+    private func card(_ f: TalkedAbout.Found) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NavigationLink(value: Route.place(f.place)) {
+                VStack(alignment: .leading, spacing: 6) {
+                    PlaceThumb(place: f.place, item: f.mapItem, size: CGSize(width: 440, height: 300), corner: 16).frame(width: 220, height: 140)
+                    Text(f.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                    if let why = f.item.why, !why.isEmpty {
+                        Text(why).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .buttonStyle(.pressable)
+            if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
+                Button { article = url } label: {
+                    Label(credit, systemImage: "newspaper.fill").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Theme.fill, in: Capsule())
+                        .foregroundStyle(Theme.ink.opacity(0.8))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(width: 220, alignment: .leading)
+    }
+}
+
+// MARK: - What people are saying (live from Google Search, for this person only, never stored)
+
+struct WordOnTheStreet: View {
+    let place: Place
+    @State private var state: Phase = .idle
+    @State private var open: URL?
+
+    enum Phase { case idle, loading, done(Word), failed(String) }
+    struct Word: Decodable {
+        let found: Bool; let love: String; let order: String; let headsUp: String; let vibe: String
+        struct Source: Decodable, Hashable { let title: String; let uri: String }
+        let sources: [Source]; let searchHtml: String?
+    }
+    private struct Req: Encodable { let name, area, city, kind: String }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch state {
+            case .idle:
+                Button { Task { await fetch() } } label: {
+                    Label("What people are saying", systemImage: "text.bubble.fill")
+                        .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(Theme.primaryText)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+            case .loading:
+                HStack(spacing: 10) { ProgressView(); Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary) }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            case .failed(let msg):
+                Text(msg).font(Typo.secondary).foregroundStyle(.secondary)
+            case .done(let w):
+                if !w.found {
+                    Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(.secondary)
+                } else {
+                    Text("What people are saying").font(Typo.headline)
+                    line("Loved for", w.love); line("Order", w.order); line("Heads-up", w.headsUp); line("Vibe", w.vibe)
+                    if !w.sources.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(w.sources.prefix(3), id: \.self) { s in
+                                if let u = URL(string: s.uri) {
+                                    Button { open = u } label: {
+                                        Label(s.title, systemImage: "link").font(Typo.caption).lineLimit(1).foregroundStyle(Theme.primaryText)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }
+                // Google's search suggestions, shown exactly as given (required with grounded results).
+                if let html = w.searchHtml, !html.isEmpty { SearchSuggestions(html: html) { open = $0 } }
+            }
+        }
+        .padding(state.isIdle ? 0 : 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(state.isIdle ? Color.clear : Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .sheet(item: Binding(get: { open.map(WebPage.init) }, set: { open = $0?.url })) { SafariView(url: $0.url).ignoresSafeArea() }
+    }
+
+    @ViewBuilder private func line(_ label: String, _ text: String) -> some View {
+        if !text.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(text).font(Typo.body).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func fetch() async {
+        state = .loading
+        do {
+            let w: Word = try await API.call("POST", "/recs/word", body: Req(name: place.name, area: place.area, city: place.city, kind: place.experience.rawValue))
+            withAnimation(.snappy) { state = .done(w) }
+        } catch let e as APIError {
+            if case .server(let m) = e { state = .failed(m) } else { state = .failed(e.errorDescription ?? "Couldn't check right now.") }
+        } catch {
+            state = .failed("Couldn't check right now.")
+        }
+    }
+}
+
+private extension WordOnTheStreet.Phase {
+    var isIdle: Bool { if case .idle = self { return true }; return false }
+}
+
+/// Google's search suggestions chips, rendered as given, sized to their content, taps open in Safari.
+struct SearchSuggestions: View {
+    let html: String
+    var onOpen: (URL) -> Void
+    @State private var height: CGFloat = 44
+    var body: some View {
+        SuggestionsWeb(html: html, height: $height, onOpen: onOpen).frame(height: height)
+    }
+}
+
+private struct SuggestionsWeb: UIViewRepresentable {
+    let html: String
+    @Binding var height: CGFloat
+    var onOpen: (URL) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.websiteDataStore = .nonPersistent()
+        let w = WKWebView(frame: .zero, configuration: cfg)
+        w.navigationDelegate = context.coordinator
+        w.scrollView.isScrollEnabled = false
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.loadHTMLString("<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{margin:0;background:transparent}</style></head><body>\(html)</body></html>", baseURL: nil)
+        return w
+    }
+    func updateUIView(_ w: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let parent: SuggestionsWeb
+        init(_ p: SuggestionsWeb) { parent = p }
+        func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
+            w.evaluateJavaScript("document.body.scrollHeight") { h, _ in
+                if let h = h as? CGFloat { DispatchQueue.main.async { self.parent.height = max(20, h) } }
+            }
+        }
+        func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            if action.navigationType == .linkActivated, let u = action.request.url {
+                parent.onOpen(u); decisionHandler(.cancel)
+            } else { decisionHandler(.allow) }
+        }
+    }
+}

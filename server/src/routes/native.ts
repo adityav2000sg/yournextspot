@@ -8,6 +8,7 @@ import { prisma } from "../prisma.js";
 import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
+import { listSchema, visitSchema } from "../lib/schemas.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -266,31 +267,6 @@ nativeRouter.delete("/me", requireAuth, async (req, res) => {
 
 // ---------- Visits ----------
 
-const placeSchema = z.object({
-  key: z.string().min(1).max(200),
-  name: z.string().trim().min(1).max(160),
-  experience: z.enum(["restaurant", "coffee", "bar"]),
-  cuisine: z.string().trim().max(100).nullable().optional(),
-  area: z.string().trim().max(100).nullable().optional(),
-  city: z.string().trim().max(100).nullable().optional(),
-  country: z.string().trim().max(3).nullable().optional(),
-  lat: z.number().min(-90).max(90).nullable().optional(),
-  lng: z.number().min(-180).max(180).nullable().optional(),
-  applePlaceId: z.string().max(260).nullable().optional(),
-});
-
-const visitSchema = z.object({
-  place: placeSchema,
-  visitDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
-  verdict: z.number().int().min(1).max(5),
-  rank: z.number().int().min(1).max(100000).nullable().optional(),
-  moment: z.string().max(40).nullable().optional(),
-  vibes: z.array(z.string().max(40)).max(20).default([]),
-  answers: z.record(z.string().max(60), z.string().max(300)).default({}),
-  withNames: z.array(z.string().max(60)).max(20).default([]),
-  note: z.string().max(2000).nullable().optional(),
-});
-
 function serializeVisit(v: Prisma.VisitEntryGetPayload<object>) {
   return {
     id: v.id,
@@ -335,7 +311,7 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const { place, visitDate, ...rest } = body.data;
   const data = {
-    visitDate: new Date(visitDate),
+    visitDate,
     verdict: rest.verdict,
     rating: rest.verdict * 2,
     wouldReturn: rest.verdict >= 4,
@@ -370,12 +346,6 @@ nativeRouter.delete("/visits/:clientKey", requireAuth, async (req, res) => {
 });
 
 // ---------- Lists ----------
-
-const listSchema = z.object({
-  name: z.string().trim().min(1).max(48),
-  emoji: z.string().max(16).nullable().optional(),
-  items: z.array(z.object({ placeKey: z.string().min(1).max(200), place: placeSchema })).max(500),
-});
 
 nativeRouter.get("/lists", requireAuth, async (req, res) => {
   const lists = await prisma.placeList.findMany({

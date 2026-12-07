@@ -1,0 +1,203 @@
+import SwiftUI
+
+// MARK: - What did it cost?
+// A currency button and a big number pad field. The currency starts as the spot's own (yen in Tokyo, pounds in
+// London), but you can switch it, say for a Revolut payment in pounds, and your recent picks stay at the top.
+// It still saves the same text as before ("S$23.68", "45 AED"), so stats, the share card and old visits all read it.
+
+enum Currency {
+    /// The symbols people actually write. Anything else shows its ISO code ("45 AED").
+    static let symbols: [String: String] = [
+        "SGD": "S$", "USD": "$", "GBP": "£", "EUR": "€", "INR": "₹", "JPY": "¥", "CNY": "¥", "HKD": "HK$",
+        "AUD": "A$", "NZD": "NZ$", "CAD": "C$", "MYR": "RM", "KRW": "₩", "THB": "฿", "PHP": "₱", "VND": "₫",
+        "IDR": "Rp", "TWD": "NT$", "CHF": "CHF", "TRY": "₺", "ILS": "₪", "BRL": "R$", "MXN": "MX$", "ZAR": "R",
+        "RUB": "₽", "UAH": "₴", "PLN": "zł", "NGN": "₦", "PKR": "Rs", "LKR": "Rs", "BDT": "৳", "NPR": "Rs",
+    ]
+
+    static func symbol(_ code: String) -> String { symbols[code] ?? code }
+
+    /// The currency a country pays in: "SG" → "SGD".
+    static func code(forCountry country: String) -> String? {
+        guard !country.isEmpty else { return nil }
+        return Locale(identifier: "und_\(country.uppercased())").currency?.identifier
+    }
+
+    /// Your phone's own currency.
+    static var home: String { Locale.current.currency?.identifier ?? "SGD" }
+
+    /// What a saved symbol means. "$" depends on where you were, so the spot's country breaks the tie.
+    static func code(forSymbol s: String, country: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return nil }
+        if t.count == 3, t.allSatisfy(\.isLetter) { return t.uppercased() }
+        let local = code(forCountry: country)
+        if let local, symbols[local] == t { return local }
+        if t == "$", let local, symbol(local).hasSuffix("$") { return local }
+        return symbols.first { $0.value == t && !["CNY", "LKR", "NPR"].contains($0.key) }?.key
+    }
+
+    static func name(_ code: String) -> String { Locale.current.localizedString(forCurrencyCode: code) ?? code }
+
+    /// Every currency worth listing, by name.
+    static let all: [String] = Locale.commonISOCurrencyCodes.sorted { name($0) < name($1) }
+
+    private static let recentKey = "currency.recent"
+    static var recent: [String] {
+        get { UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
+        set { UserDefaults.standard.set(Array(newValue.prefix(4)), forKey: recentKey) }
+    }
+    static func used(_ code: String) { recent = [code] + recent.filter { $0 != code } }
+
+    /// What you last paid in, per country: pick pounds once in Singapore (a Revolut card, say) and it sticks there.
+    static func preferred(for country: String) -> String? {
+        guard !country.isEmpty else { return nil }
+        return UserDefaults.standard.string(forKey: "currency.for.\(country.uppercased())")
+    }
+    static func prefer(_ code: String, for country: String) {
+        guard !country.isEmpty else { return }
+        UserDefaults.standard.set(code, forKey: "currency.for.\(country.uppercased())")
+    }
+}
+
+struct CostField: View {
+    @Binding var text: String
+    /// The spot's country, so the currency starts right.
+    let country: String
+    var tint: Color = Theme.primary
+    @State private var code = ""
+    @State private var amount = ""
+    @State private var choosing = false
+    @FocusState private var focused: Bool
+
+    private var composed: String {
+        guard let v = Double(amount), v > 0 else { return "" }
+        return Money.format(Currency.symbol(code), v)
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { choosing = true } label: {
+                HStack(spacing: 5) {
+                    Text(Currency.symbol(code)).font(.system(size: 20, weight: .bold, design: .rounded))
+                    Text(code).font(.system(size: 13, weight: .semibold)).opacity(0.7)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.6)
+                }
+                .foregroundStyle(tint)
+                .padding(.horizontal, 12).frame(minHeight: 52)
+                .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Currency, \(Currency.name(code))")
+
+            TextField("0.00", text: $amount)
+                .keyboardType(.decimalPad)
+                .focused($focused)
+                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .padding(.horizontal, 14).frame(minHeight: 52)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .onChange(of: amount) { _, new in
+                    let clean = Self.clean(new)
+                    if clean != new { amount = clean }
+                }
+        }
+        .toolbar {
+            if focused {
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focused = false }.fontWeight(.semibold) }
+            }
+        }
+        .onAppear(perform: load)
+        .onChange(of: amount) { _, _ in push() }
+        .onChange(of: code) { _, _ in push() }
+        // Something else filled it in (a receipt): show that.
+        .onChange(of: text) { _, new in if new != composed { load() } }
+        .sheet(isPresented: $choosing) {
+            CurrencyPicker(selected: Binding(get: { code }, set: { code = $0; Currency.prefer($0, for: country) }),
+                           local: Currency.code(forCountry: country))
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func load() {
+        let local = Currency.preferred(for: country) ?? Currency.code(forCountry: country) ?? Currency.home
+        if let m = Money.parse(text) {
+            code = Currency.code(forSymbol: m.symbol, country: country) ?? local
+            amount = m.value == m.value.rounded() ? String(Int(m.value)) : String(format: "%.2f", m.value)
+        } else {
+            if code.isEmpty { code = local }
+            if text.isEmpty { amount = "" }
+        }
+    }
+
+    private func push() {
+        let c = composed
+        if c != text { text = c }
+    }
+
+    /// Digits and one decimal point, two places at most. A comma counts as the point.
+    static func clean(_ s: String) -> String {
+        var out = "", dot = false, decimals = 0
+        for ch in s.replacingOccurrences(of: ",", with: ".") {
+            if ch.isNumber, ch.isASCII {
+                if dot { guard decimals < 2 else { continue }; decimals += 1 }
+                out.append(ch)
+            } else if ch == ".", !dot {
+                dot = true
+                out.append(out.isEmpty ? "0." : ".")
+            }
+        }
+        return String(out.prefix(9))
+    }
+}
+
+/// The spot's currency, your recent ones, then every currency, searchable.
+struct CurrencyPicker: View {
+    @Binding var selected: String
+    let local: String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var suggested: [String] {
+        var out: [String] = []
+        for c in [local].compactMap({ $0 }) + Currency.recent + [Currency.home] where !out.contains(c) { out.append(c) }
+        return out
+    }
+    private var matches: [String] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return Currency.all }
+        return Currency.all.filter { $0.lowercased().contains(q) || Currency.name($0).lowercased().contains(q) || Currency.symbol($0).lowercased() == q }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if query.isEmpty {
+                    Section("Suggested") { ForEach(suggested, id: \.self) { row($0, note: $0 == local ? "Where you ate" : nil) } }
+                }
+                Section(query.isEmpty ? "All currencies" : "Results") { ForEach(matches, id: \.self) { row($0) } }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR…")
+            .navigationTitle("Paid in")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+
+    private func row(_ c: String, note: String? = nil) -> some View {
+        Button {
+            selected = c
+            Currency.used(c)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Text(Currency.symbol(c)).font(.system(size: 17, weight: .bold, design: .rounded)).frame(minWidth: 44, alignment: .leading)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Currency.name(c)).foregroundStyle(Theme.ink)
+                    Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }
+            }
+        }
+    }
+}

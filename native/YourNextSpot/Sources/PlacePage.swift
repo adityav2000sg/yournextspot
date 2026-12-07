@@ -23,6 +23,7 @@ struct PlacePage: View {
     @State private var info: PlaceInfo?
     @State private var showWeek = false
     @State private var showStreet = false
+    @ObservedObject private var coverPrefs = CoverPrefs.shared
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
@@ -138,7 +139,8 @@ struct PlacePage: View {
 
     /// Your own photo from a visit beats anything we can find online.
     private var ownPhoto: UIImage? {
-        history.lazy.compactMap { $0.photoFiles.first }.compactMap(Photos.load).first
+        guard !coverPrefs.usesVenue(place.id) else { return nil }
+        return history.lazy.compactMap { $0.photoFiles.first }.compactMap(Photos.load).first
     }
 
     private var hero: some View {
@@ -182,10 +184,21 @@ struct PlacePage: View {
                 // Your photos and the street view share one row, on one line.
                 HStack(spacing: 8) {
                     if !showStreet, history.contains(where: { $0.photos > 0 }) {
-                        Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
-                            .font(Typo.caption.weight(.semibold))
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(.regularMaterial, in: Capsule())
+                        // Your photos, and the choice of cover: yours or the venue's.
+                        Menu {
+                            Button { coverPrefs.set(venue: false, for: place.id) } label: {
+                                Label("Cover: your photo", systemImage: coverPrefs.usesVenue(place.id) ? "person.crop.square" : "checkmark")
+                            }
+                            Button { coverPrefs.set(venue: true, for: place.id) } label: {
+                                Label("Cover: the venue's photo", systemImage: coverPrefs.usesVenue(place.id) ? "checkmark" : "building.2")
+                            }
+                        } label: {
+                            Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
+                                .font(Typo.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .foregroundStyle(Theme.ink)
                     }
                     if scene != nil {
                         Button { withAnimation(.snappy) { showStreet.toggle() } } label: {

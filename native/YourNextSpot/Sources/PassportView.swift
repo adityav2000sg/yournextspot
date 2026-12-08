@@ -87,7 +87,7 @@ struct PassportView: View {
             .appDestinations()
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
-            .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)) }
+            .fullScreenCover(isPresented: $showWrapped) { BillFolderView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)) }
         }
     }
 }

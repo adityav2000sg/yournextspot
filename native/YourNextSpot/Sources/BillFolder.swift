@@ -47,11 +47,11 @@ private struct BillCover: View {
                 Image("Logo").resizable().scaledToFit().frame(width: 54, height: 54)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Bill.gold.opacity(0.7), lineWidth: 1))
-                Text("CHILI").font(.system(size: 40, weight: .bold, design: .serif)).tracking(8)
+                Text("Chili").font(.system(size: 40, weight: .bold, design: .serif))
                 Rectangle().fill(Bill.gold.opacity(0.6)).frame(width: 60, height: 1)
                 Text("The Bill").font(.system(size: 22, weight: .semibold, design: .serif)).italic()
                 Spacer()
-                Text(String(year)).font(.system(size: 18, weight: .semibold, design: .serif)).tracking(4)
+                Text(String(year)).font(.system(size: 18, weight: .semibold, design: .serif))
                 if !name.isEmpty { Text("Table for \(name)").font(.system(size: 14, weight: .medium, design: .serif)).opacity(0.85) }
                 Spacer().frame(height: 34)
             }
@@ -71,7 +71,7 @@ private struct ReceiptPage<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(course.uppercased()).font(Bill.mono(13, .bold)).tracking(2)
+                Text(course).font(Bill.mono(13, .bold))
                 Spacer()
                 Text("\(number)/\(total)").font(Bill.mono(12)).opacity(0.5)
             }
@@ -79,7 +79,7 @@ private struct ReceiptPage<Content: View>: View {
             content()
             Spacer(minLength: 0)
             Dotted().padding(.vertical, 12)
-            Text("CHILI · THANK YOU FOR DINING").font(Bill.mono(11, .semibold)).tracking(1.5).opacity(0.45)
+            Text("Thank you for dining with Chili").font(Bill.mono(11, .semibold)).opacity(0.45)
                 .frame(maxWidth: .infinity)
         }
         .foregroundStyle(Bill.ink)
@@ -99,13 +99,13 @@ private struct Dotted: View {
     }
 }
 
-/// "ITEM ........ 12" on one line.
+/// "Times out ........ 12" on one line.
 private struct Item: View {
     let label: String, value: String
     var strong = false
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(label.uppercased()).font(Bill.mono(13, strong ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(Bill.mono(13, strong ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
             Dotted().frame(maxWidth: .infinity).offset(y: -3)
             Text(value).font(Bill.mono(strong ? 16 : 13, .bold)).lineLimit(1)
         }
@@ -290,7 +290,7 @@ struct BillFolderView: View {
                 Item(label: "Obsessed", value: "\(d.obsessed)", strong: true)
                 Dotted().padding(.vertical, 8)
                 HStack(alignment: .firstTextBaseline) {
-                    Text("TOTAL").font(Bill.mono(18, .bold))
+                    Text("Total").font(Bill.mono(18, .bold))
                     Spacer()
                     Text("\(d.visits) meals").font(Bill.mono(22, .bold)).foregroundStyle(Bill.red)
                 }

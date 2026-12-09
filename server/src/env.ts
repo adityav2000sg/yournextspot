@@ -47,6 +47,8 @@ export const env = {
   // Smart picks: Gemini tagging calls a day, and Google rating checks a day (Text Search Enterprise; ~1,000 free a month).
   recsAiDailyCap: Number(process.env.RECS_AI_DAILY_CAP ?? 300),
   googleRatingsDailyCap: Number(process.env.GOOGLE_RATINGS_DAILY_CAP ?? 30),
+  // A last look by Gemini Flash-Lite at the best eight against your profile: one small call per pick, capped a day.
+  recsRerankDailyCap: Number(process.env.RECS_RERANK_DAILY_CAP ?? 300),
   // "Talked about": Gemini reads new food press/blog article titles once a week per city (a few calls a week).
   buzzAiDailyCap: Number(process.env.BUZZ_AI_DAILY_CAP ?? 40),
   buzzFeedsJson: process.env.BUZZ_FEEDS_JSON ?? "",

@@ -8,21 +8,23 @@ import { allFeeds, buzzFor } from "../lib/buzzJob.js";
 import { geminiGrounded, geminiJson, spend } from "../lib/gemini.js";
 import { feedsFor } from "../lib/buzz.js";
 import { brandKey } from "../lib/placeMatch.js";
+import {
+  areaQueries, buildProfile, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
+} from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
 
 /**
- * Smart picks for "Surprise me". The phone sends nearby candidates (from Apple Maps, free) and a summary of the
- * person's taste; we answer with the best few, best first, each with a reason.
- * 1. What each place actually is: Gemini Flash-Lite tags every venue once (setting, price tier, vibe, cuisine,
- *    who goes, chain, how well known) and we keep our own tags for everyone. Only untagged places cost anything.
- * 2. Quality gate: kiosks, vending machines and food courts never; mall units and chains only for people who like them.
- * 3. Taste: price, setting, vibe and cuisine learnt from what you loved and disliked, onboarding answers and
- *    every "Not for me".
- * 4. People like you: others who loved the places you loved, and what else they loved nearby.
- * 5. A live Google check on the final few (not stored; capped per day): a rating trusted by how many people gave it,
- *    and Google's own facts on whether it serves coffee, breakfast or drinks, so a dumpling house never wins a coffee pick.
- * 6. Talked about: venues the city's food press and blogs wrote up lately (see lib/buzz.ts), with a link to the article.
- * 7. Looks: how photogenic and design-led a place is (the Instagram factor), weighed by how much you go for that.
+ * Smart picks for Recommend me and Surprise me. The phone sends nearby candidates (Apple Maps, free) and a summary
+ * of the person's taste; we answer with the best few, best first, each with a reason. How we decide is in
+ * lib/recsEngine.ts; this file gathers the facts:
+ * - Tags: Gemini Flash-Lite describes every venue once (setting, price, vibe, cuisine, reputation, looks) and we
+ *   keep those for everyone, including every place the person has logged, so their whole log shapes their profile.
+ * - Quality: one or two Google Text Searches for the area ("best specialty coffee", "best Japanese restaurant",
+ *   "aesthetic restaurant") give live ratings for up to 40 places at once; those are matched to the candidates.
+ *   Live only, never stored (Places terms), capped per day. Plus the city's food press and people with your taste.
+ * - Gate: kiosks, food courts, fast food and anything Google's crowd rates poorly never show; places with no
+ *   evidence they're good only appear when nothing proven is nearby.
+ * - Rerank: Gemini looks at the best eight against the person's profile and orders them with a one-line reason.
  * Also: GET /recs/buzz (what's being written about in a city) and POST /recs/word (a live "what people are saying",
  * grounded in Google Search, shown only to the person who asked and never stored).
  * Mounted under /native.
@@ -70,12 +72,12 @@ const body = z.object({
   openNow: z.boolean().default(false),
   // The phone's local hour: without an explicit coffee/bar/restaurant want, only kinds that suit it (no bar at 9 am).
   hour: z.number().int().min(0).max(23).optional(),
+  // Where the person is and how far they'll go, for the area search (newer apps; older ones get the candidates' middle).
+  here: z.object({ lat: z.number(), lng: z.number(), radius: z.number().min(100).max(40_000).default(1500) }).optional(),
+  // Newer apps can show places that weren't among their candidates (found by the area search): key "g:<Google id>".
+  includeFound: z.boolean().default(false),
 });
 
-type Tag = {
-  key: string; name: string; city: string; setting: string; priceTier: number; vibes: string[]; cuisine: string; crowd: string;
-  chain: boolean; reputation: number; blurb: string; aesthetic: number; signature: string; bestFor: string[]; version: number;
-};
 const TAG_VERSION = 2;
 const BEST_FOR = ["date", "friends", "solo", "work", "family", "group", "quick"];
 
@@ -83,7 +85,7 @@ const SETTINGS = ["hawker", "food_court", "mall", "standalone", "hotel", "destin
 const VIBES = ["aesthetic", "design-led", "cosy", "date-night", "lively", "casual", "upscale", "hidden-gem", "institution", "family", "work-friendly", "view", "outdoor", "late-night", "quick-bite"];
 
 /** Tags the places we haven't seen yet (or tagged before looks and what-to-order existed), in one Gemini call. */
-async function tagMissing(places: Cand[], city: string): Promise<void> {
+async function tagMissing(places: Cand[], city: string, timeoutMs = 20_000): Promise<void> {
   if (!env.geminiApiKey || places.length === 0) return;
   if (!(await spend("recs-tag", env.recsAiDailyCap))) return;
   const list = places.map((p, i) => `${i + 1}. key=${p.key} | ${p.name} | ${p.kind}${p.cuisine ? ", " + p.cuisine : ""} | ${p.area}, ${city}`).join("\n");
@@ -116,7 +118,7 @@ ${list}`;
       required: ["key", "setting", "priceTier", "vibes", "cuisine", "crowd", "chain", "reputation", "aesthetic", "signature", "bestFor", "blurb"],
     },
   };
-  const rows = (await geminiJson<Partial<Tag>[]>(prompt, schema, { timeoutMs: 20_000 })) ?? [];
+  const rows = (await geminiJson<Partial<Tag>[]>(prompt, schema, { timeoutMs })) ?? [];
   const byKey = new Map(places.map((p) => [p.key, p]));
   for (const t of rows) {
     const p = t.key ? byKey.get(t.key) : undefined;
@@ -149,14 +151,14 @@ const GOOGLE_FIELDS = ["displayName", "rating", "userRatingCount", "priceLevel",
  * Google's live facts for one place: rating and how many gave it, price, open now, what it serves.
  * Shown with Google's name and never stored (Places terms). Text Search Enterprise + Atmosphere, capped per day.
  */
-async function googleFacts(p: Cand): Promise<GoogleFacts | null> {
+async function googleFacts(p: Cand, timeoutMs = 6000): Promise<GoogleFacts | null> {
   if (!env.googlePlacesKey || !(await spend("google-rating", env.googleRatingsDailyCap))) return null;
   try {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": GOOGLE_FIELDS },
       body: JSON.stringify({ textQuery: p.name, maxResultCount: 1, locationBias: { circle: { center: { latitude: p.lat, longitude: p.lng }, radius: 150 } } }),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!r.ok) return null;
     const d = (await r.json()) as { places?: (Omit<GoogleFacts, "rating" | "count" | "closed" | "openNow" | "mapsUri"> & {
@@ -178,14 +180,84 @@ async function googleFacts(p: Cand): Promise<GoogleFacts | null> {
   } catch { return null; }
 }
 
-const nameKey = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+const nameKey = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "");
 
 const nice = (s: string) => s.replace(/[-_]/g, " ");
 
 /** "People with your taste" needs at least this many of them. */
 const MIN_PEERS = 3;
 
+/** One place from an area search: Google's live facts, shown with Google's name and never stored. */
+type Area = {
+  id: string; name: string; lat: number; lng: number; rating: number; count: number; priceLevel?: string; primaryType?: string;
+  mapsUri?: string; closed: boolean; openNow?: boolean;
+};
+const AREA_FIELDS = ["id", "displayName", "location", "rating", "userRatingCount", "priceLevel", "primaryType", "googleMapsUri",
+  "businessStatus", "currentOpeningHours.openNow"].map((f) => `places.${f}`).join(",");
+
+/** The same person asking again within minutes (another pick, "Not for me") reuses the answer. Memory only, per person. */
+const areaSession = new Map<string, { at: number; rows: Area[] }>();
+const SESSION_MS = 10 * 60_000;
+
+/**
+ * Up to 20 well-rated places in a rectangle around the person for one query ("best specialty coffee"), with their
+ * ratings: one billed Text Search for twenty ratings, where checking places one by one costs one each.
+ */
+async function googleArea(userId: string, q: { text: string; type?: string }, at: { lat: number; lng: number }, radius: number, openNow: boolean, timeoutMs: number): Promise<Area[] | null> {
+  const sk = `${userId}|${q.text}|${q.type ?? ""}|${at.lat.toFixed(3)},${at.lng.toFixed(3)}|${Math.round(radius / 500)}|${openNow}`;
+  const hit = areaSession.get(sk);
+  if (hit && Date.now() - hit.at < SESSION_MS) return hit.rows;
+  if (!env.googlePlacesKey || !(await spend("google-rating", env.googleRatingsDailyCap))) return null;
+  const dLat = radius / 111_320, dLng = radius / (111_320 * Math.max(0.2, Math.cos((at.lat * Math.PI) / 180)));
+  try {
+    const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env.googlePlacesKey, "X-Goog-FieldMask": AREA_FIELDS },
+      body: JSON.stringify({
+        textQuery: q.text, ...(q.type ? { includedType: q.type } : {}), pageSize: 20, rankPreference: "RELEVANCE", minRating: 4,
+        ...(openNow ? { openNow: true } : {}),
+        locationRestriction: { rectangle: { low: { latitude: at.lat - dLat, longitude: at.lng - dLng }, high: { latitude: at.lat + dLat, longitude: at.lng + dLng } } },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!r.ok) { console.warn(`recs area search: ${r.status}`); return null; }
+    const d = (await r.json()) as { places?: {
+      id?: string; displayName?: { text?: string }; location?: { latitude?: number; longitude?: number }; rating?: number; userRatingCount?: number;
+      priceLevel?: string; primaryType?: string; googleMapsUri?: string; businessStatus?: string; currentOpeningHours?: { openNow?: boolean };
+    }[] };
+    const rows: Area[] = (d.places ?? []).filter((g) => g.id && g.displayName?.text && g.location?.latitude != null).map((g) => ({
+      id: g.id!, name: g.displayName!.text!, lat: g.location!.latitude!, lng: g.location!.longitude ?? 0, rating: g.rating ?? 0,
+      count: g.userRatingCount ?? 0, priceLevel: g.priceLevel, primaryType: g.primaryType, mapsUri: g.googleMapsUri,
+      closed: g.businessStatus === "CLOSED_PERMANENTLY" || g.businessStatus === "CLOSED_TEMPORARILY", openNow: g.currentOpeningHours?.openNow,
+    }));
+    if (areaSession.size > 500) for (const [k, v] of areaSession) if (Date.now() - v.at > SESSION_MS) areaSession.delete(k);
+    areaSession.set(sk, { at: Date.now(), rows });
+    return rows;
+  } catch { return null; }
+}
+
+function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+/** The same venue on Apple Maps and Google: near each other and the same name, give or take a branch suffix. */
+function sameVenue(c: { name: string; lat: number; lng: number }, g: Area): boolean {
+  if (metres(c, g) > 250) return false;
+  const a = nameKey(c.name), b = nameKey(g.name);
+  if (a && b && (a === b || a.startsWith(b) || b.startsWith(a))) return true;
+  const x = brandKey(c.name), y = brandKey(g.name);
+  return !!x && x === y;
+}
+
+const kindOf = (want: string, type?: string) =>
+  want === "coffee" || type === "cafe" ? "coffee" : want === "bar" || type === "bar" ? "bar" : "restaurant";
+
 recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
+  const t0 = Date.now();
+  // The phone waits 20 s (12 s on older builds); answer well inside that.
+  const left = () => 11_000 - (Date.now() - t0);
   const parsed = body.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Check the request." });
   const b = parsed.data;
@@ -193,43 +265,95 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const rejected = new Set(b.rejected);
   const candidates = b.candidates.filter((c) => !rejected.has(c.key));
 
-  // 1. Tags, creating any we're missing or that predate looks and what-to-order (one Gemini call, at most 30 places).
-  const all = [...candidates, ...b.loved, ...b.disliked];
-  const have = new Map((await prisma.placeTag.findMany({ where: { key: { in: all.map((c) => c.key) } } })).map((t) => [t.key, t as Tag]));
-  const missing = all.filter((c, i, a) => (!have.has(c.key) || have.get(c.key)!.version < TAG_VERSION) && a.findIndex((x) => x.key === c.key) === i).slice(0, 30);
-  if (missing.length) {
-    await tagMissing(missing, b.city);
-    for (const t of await prisma.placeTag.findMany({ where: { key: { in: missing.map((c) => c.key) } } })) have.set(t.key, t as Tag);
+  // Everything this person has logged, strongest opinions first: their whole log shapes the profile, not a top eight.
+  const mine = await prisma.visitEntry.findMany({
+    where: { userId }, orderBy: { visitDate: "desc" }, take: 500,
+    select: { applePlaceId: true, customName: true, customCategory: true, customCuisine: true, customArea: true, verdict: true, lat: true, lng: true },
+  });
+  const loggedCands = new Map<string, { c: Cand; verdict: number | null }>();
+  for (const v of mine) {
+    if (!v.applePlaceId || !v.customName) continue;
+    const prev = loggedCands.get(v.applePlaceId);
+    if (prev && Math.abs((prev.verdict ?? 3) - 3) >= Math.abs((v.verdict ?? 3) - 3)) continue;
+    loggedCands.set(v.applePlaceId, {
+      verdict: v.verdict,
+      c: { key: v.applePlaceId, name: v.customName, lat: v.lat ?? 0, lng: v.lng ?? 0, kind: v.customCategory ?? "", cuisine: v.customCuisine ?? "", area: v.customArea ?? "", website: false },
+    });
+  }
+  for (const c of b.loved) if (!loggedCands.has(c.key)) loggedCands.set(c.key, { c, verdict: 4 });
+  for (const c of b.disliked) if (!loggedCands.has(c.key)) loggedCands.set(c.key, { c, verdict: 2 });
+
+  // Where to look: where the person is, or the middle of their candidates.
+  const mid = b.here ?? (() => {
+    const lat = candidates.reduce((a, c) => a + c.lat, 0) / Math.max(1, candidates.length);
+    const lng = candidates.reduce((a, c) => a + c.lng, 0) / Math.max(1, candidates.length);
+    const far = Math.max(0, ...candidates.map((c) => metres({ lat, lng }, c)));
+    return { lat, lng, radius: Math.min(8000, Math.max(800, far)) };
+  })();
+
+  // Tags we already have, for candidates and logged places alike.
+  const allKeys = [...new Set([...candidates.map((c) => c.key), ...loggedCands.keys()])];
+  const have = new Map((await prisma.placeTag.findMany({ where: { key: { in: allKeys } } })).map((t) => [t.key, t as Tag]));
+  const stale = (k: string) => !have.has(k) || have.get(k)!.version < TAG_VERSION;
+
+  // A first read of the profile, to shape the area search (best Japanese, aesthetic cafés...).
+  const profileNow = () => buildProfile(
+    [...loggedCands.values()].flatMap(({ c, verdict }) => (have.has(c.key) ? [{ tag: have.get(c.key)!, verdict } as Logged] : [])),
+    b.prefs,
+  );
+  const draft = profileNow();
+  const queries = areaQueries(b.want, "", draft, b.hour);
+
+  // Google's live ratings for the area (two searches at most), at the same time as tagging new places.
+  const areaJob = Promise.all(queries.map((q) => googleArea(userId, q, mid, mid.radius, b.openNow, 3500)));
+  const toTag = [
+    ...candidates.filter((c) => stale(c.key)).slice(0, 24),
+    // Eight more of the person's own logged places each time, strongest opinions first, until all are known.
+    ...[...loggedCands.values()].filter(({ c }) => stale(c.key) && c.lat !== 0)
+      .sort((x, y) => Math.abs((y.verdict ?? 3) - 3) - Math.abs((x.verdict ?? 3) - 3)).slice(0, 8).map((x) => x.c),
+  ];
+  const tagJob = toTag.length ? tagMissing(toTag, b.city, Math.max(3000, left() - 3500)).catch(() => undefined) : Promise.resolve();
+  const [areas] = await Promise.all([areaJob, tagJob]);
+  if (toTag.length) for (const t of await prisma.placeTag.findMany({ where: { key: { in: toTag.map((c) => c.key) } } })) have.set(t.key, t as Tag);
+  const area = areas.flatMap((a) => a ?? []).filter((g, i, all) => all.findIndex((x) => x.id === g.id) === i);
+
+  // Places the area search found that the phone didn't send: newer apps can show them too.
+  const found: Cand[] = [];
+  if (b.includeFound) {
+    for (const g of area) {
+      if (candidates.some((c) => sameVenue(c, g)) || rejected.has(`g:${g.id}`)) continue;
+      if (metres(mid, g) > mid.radius * 1.1) continue;
+      found.push({ key: `g:${g.id}`, name: g.name, lat: g.lat, lng: g.lng, kind: kindOf(b.want, g.primaryType), cuisine: "", area: "", website: false });
+    }
+    const untagged = found.filter((c) => stale(c.key)).slice(0, 12);
+    if (untagged.length && left() > 5000) {
+      await tagMissing(untagged, b.city, Math.min(4000, left() - 4000)).catch(() => undefined);
+      for (const t of await prisma.placeTag.findMany({ where: { key: { in: untagged.map((c) => c.key) } } })) have.set(t.key, t as Tag);
+    }
+  }
+  const pool = [...candidates, ...found.slice(0, 20)];
+  const areaFor = new Map<string, Area>();
+  for (const c of pool) {
+    const g = c.key.startsWith("g:") ? area.find((a) => `g:${a.id}` === c.key) : area.find((a) => sameVenue(c, a));
+    if (g) areaFor.set(c.key, g);
   }
 
-  // 3. What this person likes, from the places they loved and disliked plus what they told us.
-  const loved = b.loved.map((c) => have.get(c.key)).filter((t): t is Tag => !!t);
-  const disliked = b.disliked.map((c) => have.get(c.key)).filter((t): t is Tag => !!t);
-  const avg = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length;
-  let target = loved.length ? avg(loved.map((t) => t.priceTier)) : b.prefs.budget === "treat" ? 3.2 : b.prefs.budget === "everyday" ? 1.8 : 2.5;
-  target = Math.min(4, Math.max(1, target + 0.3 * b.notForMe.tooCasual - 0.3 * b.notForMe.pricey));
-  const likedSettings = new Set(loved.map((t) => t.setting));
-  const likedVibes = new Map<string, number>();
-  for (const t of loved) for (const v of t.vibes) likedVibes.set(v, (likedVibes.get(v) ?? 0) + 1);
-  const likedCuisines = new Set(loved.map((t) => t.cuisine.toLowerCase()).filter(Boolean));
-  const dislikedCuisines = new Set([...disliked.map((t) => t.cuisine.toLowerCase()), ...b.notForMe.cuisines.map((c) => c.toLowerCase())].filter(Boolean));
-  const likesLocalSpots = likedSettings.has("hawker") || loved.some((t) => t.crowd === "locals");
-  // 7. Looks: how much good-looking, design-led places matter to this person.
-  const lovedLooks = loved.length ? avg(loved.map((t) => t.aesthetic ?? 0)) : 1;
-  const looksWeight = b.prefs.looks === "aesthetic" ? 1.2 : lovedLooks >= 1.8 ? 0.9 : 0.5;
+  // What this person likes, from every logged place we know the shape of, plus what they've told us.
+  const profile = profileNow();
+  profile.price = Math.min(4, Math.max(1, profile.price + 0.3 * b.notForMe.tooCasual - 0.3 * b.notForMe.pricey));
+  const lw = looksWeight(profile, b.prefs.looks);
+  const dislikedCuisines = new Set(b.notForMe.cuisines.map((c) => c.toLowerCase()));
 
-  // 4. People like you: those who loved what you loved, and how many of them loved each candidate. Only people who
+  // People like you: those who loved what you loved, and how many of them loved each candidate. Only people who
   // share their visits, never anyone blocked either way, and only once there are enough of them that no single
   // person's visits can be read off a pick.
+  const lovedKeys = [...loggedCands.values()].filter((x) => (x.verdict ?? 0) >= 4).map((x) => x.c.key).slice(0, 60);
   const peerBoost = new Map<string, number>();
-  if (b.loved.length) {
+  if (lovedKeys.length) {
     const blocked = await blockedIds(userId);
     const shared = await prisma.visitEntry.groupBy({
       by: ["userId"],
-      where: {
-        applePlaceId: { in: b.loved.map((c) => c.key) }, verdict: { gte: 4 },
-        userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true },
-      },
+      where: { applePlaceId: { in: lovedKeys }, verdict: { gte: 4 }, userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true } },
       _count: true,
     });
     if (shared.length >= MIN_PEERS) {
@@ -244,7 +368,6 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
 
   // Places you've been can come back (your favourites are fair game), but never anywhere you rated badly, and
   // "Not for me" covers every outlet of a place.
-  const mine = await prisma.visitEntry.findMany({ where: { userId }, select: { customName: true, verdict: true } });
   const beenBrands = new Set(mine.map((v) => brandKey(v.customName ?? "")).filter(Boolean));
   const noBrands = new Set([
     ...mine.filter((v) => (v.verdict ?? 3) <= 2).map((v) => brandKey(v.customName ?? "")),
@@ -253,113 +376,139 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const lovedBrands = new Set([...mine.filter((v) => (v.verdict ?? 0) >= 4).map((v) => brandKey(v.customName ?? "")), ...b.loved.map((c) => brandKey(c.name))].filter(Boolean));
   const byHour = b.hour !== undefined && !["coffee", "bar", "restaurant"].includes(b.want);
 
-  // 6. Talked about in this city's food press lately.
+  // Talked about in this city's food press lately.
   const buzz = await buzzFor(b.city).catch(() => []);
 
-  // 2 + 3. Gate and score.
-  type Scored = { c: Cand; t?: Tag; score: number; reason: string; bz?: (typeof buzz)[number]; been: boolean };
-  const scored: Scored[] = [];
-  for (const c of candidates) {
+  type Scored = { c: Cand; t?: Tag; g?: Area; score: number; reason: string; personal: boolean; proven: boolean; bz?: (typeof buzz)[number]; been: boolean };
+  let scored: Scored[] = [];
+  for (const c of pool) {
     const brand = brandKey(c.name);
     if (noBrands.has(brand)) continue;
     if (byHour && !suitsHour(c.kind, b.hour!)) continue;
-    const been = beenBrands.has(brand);
     const t = have.get(c.key);
+    const g = areaFor.get(c.key);
+    // The gate: never a kiosk, food court, fast food or anything closed or poorly rated by enough people.
+    if (t && (t.setting === "kiosk" || t.setting === "food_court")) continue;
+    if (g && (g.closed || junkType(g.primaryType) || (b.openNow && g.openNow === false))) continue;
+    const band = ratingBand(g?.rating, g?.count);
+    if (band === "bad") continue;
+    const been = beenBrands.has(brand);
     const bz = matchBuzz(c.name, buzz);
-    let score = c.website ? 0.5 : 0;
-    let reason = "";
-    let personal = false;
+    const peers = peerBoost.get(c.key) ?? 0;
+
+    let score = qualityScore({ rating: g?.rating, count: g?.count, reputation: t?.reputation, buzz: bz ? 1 + bz.score : 0, peers });
+    if (c.website) score += 0.3;
+    let reason = "", personal = false;
     if (t) {
-      if (t.setting === "kiosk" || t.setting === "food_court") continue;
-      if (t.setting === "mall" && !likedSettings.has("mall")) score -= 3 + 2 * Math.min(2, b.notForMe.mall);
-      if (t.chain && !loved.some((l) => l.chain)) score -= 4;
-      if (t.setting === "hawker" && !likesLocalSpots) score -= b.prefs.newcomer ? 2 : 0.5;
-      score -= Math.abs(t.priceTier - target) * 1.2;
-      const vibeHits = t.vibes.filter((v) => likedVibes.has(v));
-      score += Math.min(3, vibeHits.reduce((a, v) => a + Math.min(2, likedVibes.get(v)!), 0) * 0.7);
-      const cz = t.cuisine.toLowerCase();
-      if (likedCuisines.has(cz)) score += 1.5;
-      if (dislikedCuisines.has(cz)) score -= 2.5;
-      score += t.reputation * (b.prefs.style === "classics" ? 1.3 : b.prefs.style === "gems" ? 0.5 : 0.9);
-      if (b.prefs.style === "gems" && t.vibes.includes("hidden-gem")) score += 1;
-      if (b.prefs.newcomer) score += t.crowd === "locals" && !likesLocalSpots ? -0.5 : 0.5;
-      score += (t.aesthetic ?? 0) * looksWeight;
+      score += tasteFit(t, profile);
+      score += (t.aesthetic ?? 0) * lw;
+      if (t.setting === "mall" && !profile.mallOk) score -= 3 + 2 * Math.min(2, b.notForMe.mall);
+      if (t.chain && !profile.chainOk) score -= 5;
+      if (t.setting === "hawker" && !profile.localOk) score -= b.prefs.newcomer ? 2.5 : 1.5;
+      if (b.notForMe.tooCasual && t.vibes.some((v) => v === "casual" || v === "quick-bite")) score -= 0.8 * Math.min(3, b.notForMe.tooCasual);
+      if (b.notForMe.pricey && t.priceTier >= 3) score -= 0.8 * Math.min(3, b.notForMe.pricey);
+      if (dislikedCuisines.has(t.cuisine.toLowerCase())) score -= 3;
+      if (b.prefs.style === "classics") score += t.reputation * 0.4;
+      if (b.prefs.style === "gems") { if (t.vibes.includes("hidden-gem")) score += 1; if (t.chain || t.reputation >= 3) score -= 0.5; }
+      if (b.prefs.newcomer) score += t.crowd === "locals" && !profile.localOk ? -0.5 : 0.3;
       if (b.occasion && (t.bestFor ?? []).includes(b.occasion)) score += 1.5;
       if (b.occasion === "date" && t.vibes.includes("date-night")) score += 0.5;
-      // The reason: the loved place it's most like, else what stands out.
-      const twin = loved
-        .filter((l) => brandKey(l.name) !== brand)
-        .map((l) => ({ l, n: l.vibes.filter((v) => t.vibes.includes(v)).length + (l.setting === t.setting ? 1 : 0) + (l.cuisine === t.cuisine ? 1 : 0) }))
-        .sort((a, b2) => b2.n - a.n)[0];
-      const like = loved.find((l) => l.key === twin?.l.key);
-      if (twin && twin.n >= 2 && like) {
-        const shared = t.vibes.filter((v) => like.vibes.includes(v)).slice(0, 2).map(nice);
-        reason = `Because you loved ${like.name}${shared.length ? `: same ${shared.join(", ")} feel` : ""}`;
-        personal = true;
-      } else if (t.aesthetic >= 2 && looksWeight >= 0.9) reason = t.blurb || "Easily one of the best-looking spots around";
+      const twin = twinOf(t, profile);
+      if (twin) { reason = `Because you loved ${twin.name}${twin.shared.length ? `: same ${twin.shared.join(", ")} feel` : ""}`; personal = true; }
+      else if (t.aesthetic >= 2 && lw >= 0.9) reason = t.blurb || "Easily one of the best-looking spots around";
       else if (t.reputation >= 2) reason = t.blurb || "Well regarded, and new to you";
-      else if (vibeHits.length) reason = `Your kind of ${nice(vibeHits[0])} spot`;
       else reason = t.blurb;
     }
     if (bz) {
-      score += Math.min(3, 1 + bz.score) * (b.prefs.style === "gems" ? 0.8 : 1) + (b.prefs.newcomer ? 0.5 : 0);
-      if (bz.aesthetic) score += 0.5 * looksWeight;
+      if (bz.aesthetic) score += 0.5 * lw;
+      if (b.prefs.newcomer) score += 0.5;
       if (!personal) reason = buzzLine(bz);
     }
-    const peers = peerBoost.get(c.key) ?? 0;
-    if (peers > 0) { score += Math.min(3, 1.5 * peers); if (!personal) reason = "People with your taste loved it"; }
+    if (peers > 0 && !personal) reason = "People with your taste loved it";
+    if (!reason && (band === "great" || band === "good") && g) reason = `${g.rating.toFixed(1)} on Google from ${g.count.toLocaleString("en")} people`;
     // Somewhere you've been: favourites come back now and then, ahead of a so-so new place but behind a great one.
     if (been) {
-      if (lovedBrands.has(brand)) { score += 0.5; reason = "An old favourite. Worth a return trip"; }
+      if (lovedBrands.has(brand)) { score += 0.5; reason = "An old favourite. Worth a return trip"; personal = true; }
       else score -= 1.5;
     }
-    scored.push({ c, t, score, reason, bz, been });
+    const proven = isProven({ band, reputation: t?.reputation, aesthetic: t?.aesthetic, buzz: !!bz, peers }) || (been && lovedBrands.has(brand));
+    scored.push({ c, t, g, score, reason, personal, proven, bz, been });
   }
+  // Nothing unproven while there are proven places to choose from; when there aren't, unproven ones go last.
+  if (scored.filter((s) => s.proven).length >= 3) scored = scored.filter((s) => s.proven);
+  else for (const s of scored) if (!s.proven) s.score -= 2.5;
   scored.sort((a, b2) => b2.score - a.score);
   // One outlet per brand: the best-scoring one.
   const seenBrand = new Set<string>();
-  for (let i = 0; i < scored.length; i++) {
-    const k = brandKey(scored[i].c.name);
-    if (seenBrand.has(k)) { scored.splice(i, 1); i--; } else seenBrand.add(k);
+  scored = scored.filter((s) => { const k = brandKey(s.c.name); if (seenBrand.has(k)) return false; seenBrand.add(k); return true; });
+
+  // Front-runners the area search didn't cover: check up to two on Google one by one, if there's time and allowance.
+  const facts = new Map<string, GoogleFacts>();
+  let lookups = 0;
+  for (const s of scored.slice(0, 6)) {
+    if (s.g || s.c.key.startsWith("g:") || lookups >= 2 || left() < 5000) continue;
+    lookups++;
+    const g = await googleFacts(s.c, 2500);
+    if (!g) continue;
+    facts.set(s.c.key, g);
+    const band = ratingBand(g.rating, g.count);
+    if (g.closed || band === "bad" || !servesWhat(s.c.kind, b.want, g) || (b.openNow && g.openNow === false)) { s.score = -Infinity; continue; }
+    s.score += qualityScore({ rating: g.rating, count: g.count });
+    if (band === "great" || band === "good") s.proven = true;
+  }
+  scored = scored.filter((s) => s.score > -Infinity).sort((a, b2) => b2.score - a.score);
+
+  // The last word: Gemini weighs the best eight against this person's profile, the way a friend who knows them would.
+  const top = scored.slice(0, 8);
+  if (top.length >= 3 && left() > 3500 && env.geminiApiKey && (await spend("recs-rerank", env.recsRerankDailyCap))) {
+    const lines = top.map((s) => {
+      const g = s.g ?? facts.get(s.c.key);
+      return `key=${s.c.key} | ${s.c.name} | ${s.c.kind}${s.t ? ` | ${s.t.cuisine} | ${s.t.setting} | price ${s.t.priceTier}/4 | ${s.t.vibes.join("/")} | looks ${s.t.aesthetic}/3 | ${s.t.blurb}` : ""}`
+        + `${g?.rating ? ` | Google ${g.rating} (${g.count})` : ""}${s.bz ? ` | in the press: ${buzzLine(s.bz)}` : ""}`;
+    }).join("\n");
+    const prompt = `You're a friend with great taste choosing where this person should go next${b.want ? ` (${b.want})` : ""}${b.occasion ? ` for ${b.occasion}` : ""} in ${b.city || "their city"}.
+About them:
+${profileLine(profile)}
+Options:
+${lines}
+Score every option 0-10 for how much THEY would love it: similar to places they love, genuinely good (not tourist traps, chains or
+mall food unless they go for that), and good-looking if they care about looks. Give a reason of max 12 words, specific to them
+(name a place they love when it's apt), plain, no hype, no emoji.`;
+    const schema = { type: "ARRAY", items: { type: "OBJECT", properties: { key: { type: "STRING" }, fit: { type: "INTEGER" }, reason: { type: "STRING" } }, required: ["key", "fit", "reason"] } };
+    const judged = await geminiJson<{ key: string; fit: number; reason: string }[]>(prompt, schema, { timeoutMs: Math.min(5000, left() - 500), maxTokens: 2000 });
+    for (const j of judged ?? []) {
+      const s = top.find((x) => x.c.key === j.key);
+      if (!s) continue;
+      const fit = Math.min(10, Math.max(0, Math.round(j.fit ?? 5)));
+      s.score += (fit - 5) * 0.9;
+      if (!s.personal && !s.bz && j.reason && fit >= 6) s.reason = j.reason.slice(0, 100);
+    }
+    top.sort((a, b2) => b2.score - a.score);
+    scored = [...top, ...scored.slice(8)];
   }
 
-  // 5. Google's live facts on the front-runners: drop anything closed, not serving what this pick is for, or
-  // rated poorly by enough people; nudge the rest by a rating weighed by how many gave it.
   type Out = {
     key: string; score: number; reason: string; been: boolean; rating?: number; ratingCount?: number; signature?: string;
     tags?: { setting: string; priceTier: number; vibes: string[]; aesthetic: number; bestFor: string[] };
     buzz?: { line: string; source: string; title: string; url: string; publishedAt: string };
     google?: { priceLevel?: string; openNow?: boolean; mapsUri?: string };
+    place?: { name: string; lat: number; lng: number; kind: string };
   };
-  const checked: { s: Scored; g: GoogleFacts | null }[] = [];
-  let lookups = 0;
-  for (const s of scored.slice(0, 10)) {
-    let g: GoogleFacts | null = null;
-    if (lookups < 5 && checked.filter((x) => x.g).length < 4) {
-      lookups++;
-      g = await googleFacts(s.c);
-      if (g) {
-        if (g.closed) continue;
-        if (!servesWhat(s.c.kind, b.want, g)) continue;
-        if (b.openNow && g.openNow === false) continue;
-        if (g.count >= 30 && trustedRating(g.rating, g.count) < 4.0) continue;
-        if (g.rating > 0) s.score += (trustedRating(g.rating, g.count) - 4.3) * 3;
-      }
-    }
-    checked.push({ s, g });
-    if (checked.length === 7) break;
-  }
-  checked.sort((a, b2) => b2.s.score - a.s.score);
-  const out: Out[] = checked.slice(0, 5).map(({ s, g }) => ({
-    key: s.c.key, score: Math.round(s.score * 100) / 100, reason: s.reason, been: s.been,
-    ...(g && g.rating > 0 ? { rating: g.rating, ratingCount: g.count } : {}),
-    ...(s.t?.signature || s.bz?.signature ? { signature: s.t?.signature || s.bz?.signature } : {}),
-    ...(s.t ? { tags: { setting: s.t.setting, priceTier: s.t.priceTier, vibes: s.t.vibes, aesthetic: s.t.aesthetic ?? 0, bestFor: s.t.bestFor ?? [] } } : {}),
-    ...(s.bz ? { buzz: { line: buzzLine(s.bz), source: s.bz.top.source, title: s.bz.top.title, url: s.bz.top.url, publishedAt: s.bz.top.publishedAt.toISOString() } } : {}),
-    ...(g ? { google: { priceLevel: g.priceLevel, openNow: g.openNow, mapsUri: g.mapsUri } } : {}),
-  }));
+  const out: Out[] = scored.slice(0, 6).map((s) => {
+    const g = s.g ?? facts.get(s.c.key);
+    return {
+      key: s.c.key, score: Math.round(s.score * 100) / 100, reason: s.reason, been: s.been,
+      ...(g && g.rating > 0 ? { rating: g.rating, ratingCount: g.count } : {}),
+      ...(s.t?.signature || s.bz?.signature ? { signature: s.t?.signature || s.bz?.signature } : {}),
+      ...(s.t ? { tags: { setting: s.t.setting, priceTier: s.t.priceTier, vibes: s.t.vibes, aesthetic: s.t.aesthetic ?? 0, bestFor: s.t.bestFor ?? [] } } : {}),
+      ...(s.bz ? { buzz: { line: buzzLine(s.bz), source: s.bz.top.source, title: s.bz.top.title, url: s.bz.top.url, publishedAt: s.bz.top.publishedAt.toISOString() } } : {}),
+      ...(g ? { google: { priceLevel: g.priceLevel, openNow: g.openNow, mapsUri: "mapsUri" in g ? g.mapsUri : undefined } } : {}),
+      ...(s.c.key.startsWith("g:") ? { place: { name: s.c.name, lat: s.c.lat, lng: s.c.lng, kind: s.c.kind } } : {}),
+    };
+  });
   res.json({ picks: out });
 });
+
 
 /**
  * What a city's food press has been writing about lately, best first. The phone looks the names up on Apple Maps

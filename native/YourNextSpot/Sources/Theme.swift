@@ -157,7 +157,7 @@ struct TagChip: View {
     var selected = false
     var body: some View {
         Text(text)
-            .font(.system(size: 15, weight: .medium))
+            .font(.system(.subheadline, weight: .medium))   // 15 pt, and grows with the reader's text size
             .padding(.horizontal, 14).padding(.vertical, 9)
             .foregroundStyle(selected ? color : .primary)
             .background(selected ? color.opacity(0.15) : Theme.fill, in: Capsule())

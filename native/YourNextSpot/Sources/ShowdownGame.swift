@@ -634,6 +634,11 @@ final class Showdown: ObservableObject {
         }
         let order = room.deck.map(\.id).sorted { (tally[$0] ?? 0) > (tally[$1] ?? 0) }
         let fin = Array(order.prefix(room.deck.count >= 4 ? 4 : 2))
+        // One spot (or none) in the deck: no face-off to run, it simply wins.
+        guard fin.count >= 2 else {
+            mutate { r in r.tally = tally; r.finalists = fin; r.winner = fin.first; r.phase = .done }
+            return
+        }
         let start = now + (instant ? 0 : 2600)
         mutate { r in
             for i in r.players.indices { r.players[i].swiped = true }

@@ -551,6 +551,8 @@ final class Store: ObservableObject {
         friendVisits.removeAll { $0.friend.id == f.id }
         if !blocked.contains(where: { $0.id == f.id }) { blocked.append(f) }
         enqueue(.block(f.id))
+        FriendProfiles.shared.reset()
+        Task { await Social.shared.refresh() }
         banner = "Blocked \(f.name). They can't see your visits and you won't see theirs."
     }
 
@@ -750,11 +752,15 @@ final class Store: ObservableObject {
         struct FR: Decodable { let friends: [Friend]; let incoming: [Friend] }
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
+        let who = owner
         let fr: FR? = try? await API.call("GET", "/friends")
         let feed: Feed? = try? await API.call("GET", "/feed")
         let br: BR? = try? await API.call("GET", "/blocks")
+        // Signed out or switched account while these were loading: they belong to someone else now.
+        guard owner == who, API.token != nil else { return }
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
-        let gone = Set(pending.compactMap(\.hidesFriend))
+        // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
+        let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))
         if let fr {
             friends = fr.friends.filter { !gone.contains($0.id) }
             incoming = fr.incoming.filter { !gone.contains($0.id) }

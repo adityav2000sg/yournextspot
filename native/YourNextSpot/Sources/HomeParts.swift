@@ -639,15 +639,22 @@ struct BestOfCard: View {
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(5))
             let lead = current?.color ?? Theme.primary
             VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Your best")
                 if kinds.count > 1 {
-                    HStack(spacing: 8) {
-                        Button { withAnimation(.snappy) { kind = nil } } label: { TagChip(text: "Overall", color: Theme.primary, selected: current == nil) }
-                            .buttonStyle(.pressable)
-                        ForEach(kinds) { e in
-                            Button { withAnimation(.snappy) { kind = e } } label: { TagChip(text: e.name, color: e.color, selected: e == current) }
+                    // Scrolls sideways on a small phone or with large text, rather than squashing the pills.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Button { withAnimation(.snappy) { kind = nil } } label: { TagChip(text: "Overall", color: Theme.primary, selected: current == nil) }
                                 .buttonStyle(.pressable)
+                                .accessibilityAddTraits(current == nil ? .isSelected : [])
+                            ForEach(kinds) { e in
+                                Button { withAnimation(.snappy) { kind = e } } label: { TagChip(text: e.name, color: e.color, selected: e == current) }
+                                    .buttonStyle(.pressable)
+                                    .accessibilityAddTraits(e == current ? .isSelected : [])
+                            }
                         }
                     }
+                    .scrollClipDisabled()
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(top.enumerated()), id: \.element.id) { i, p in

@@ -107,7 +107,7 @@ struct TalkedAboutShelf: View {
 
     private func card(_ f: TalkedAbout.Found) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            NavigationLink(value: Route.place(f.place)) {
+            ZoomLink(value: Route.place(f.place)) {
                 VStack(alignment: .leading, spacing: 6) {
                     PlaceThumb(place: f.place, item: f.mapItem, size: CGSize(width: 440, height: 300), corner: 16).frame(width: 220, height: 140)
                     Text(f.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)

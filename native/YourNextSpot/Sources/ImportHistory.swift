@@ -782,7 +782,7 @@ struct QuickRateView: View {
                     Text("\(doneCount + 1) of \(max(startCount, doneCount + queue.places.count))")
                         .font(Typo.caption).foregroundStyle(.secondary).contentTransition(.numericText())
                     // Tap the photo or name to check it's the right place before rating.
-                    NavigationLink(value: Route.place(p)) {
+                    ZoomLink(value: Route.place(p)) {
                         VStack(alignment: .leading, spacing: 10) {
                             PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 22)
                                 .frame(maxWidth: .infinity).frame(height: 240).clipped()

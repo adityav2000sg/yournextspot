@@ -37,7 +37,7 @@ struct HomeView: View {
                 SectionHeader(title: "Your lists", action: store.lists.count == 1 ? "1 list" : "\(store.lists.count) lists").padding(.horizontal, 16)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
-                        ForEach(store.lists) { l in NavigationLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
+                        ForEach(store.lists) { l in ZoomLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
                     }
                     .padding(.horizontal, 16)
                 }
@@ -64,7 +64,7 @@ struct HomeView: View {
                     // in it isn't there at all.
 
                     // Your map and your numbers.
-                    NavigationLink(value: Route.map) { HomeHero() }
+                    ZoomLink(value: Route.map) { HomeHero() }
                         .buttonStyle(.pressable)
                         .padding(.horizontal, 16)
                         .staggerIn(0)
@@ -122,7 +122,7 @@ struct HomeView: View {
                             HStack(alignment: .top, spacing: 12) {
                                 // This city first, then everywhere else, so a saved spot abroad is never hidden.
                                 ForEach(store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }) { p in
-                                    NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
+                                    ZoomLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -160,10 +160,10 @@ struct HomeView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
             .sheet(isPresented: $showNow) {
-                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
+                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28).zoomFrom("recommend")
             }
             .sheet(isPresented: $showSurprise) {
-                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28)
+                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28).zoomFrom("surprise")
             }
             .sheet(isPresented: $showImport) { ImportHistoryView() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }
@@ -433,7 +433,7 @@ struct AllVisitsView: View {
                 ForEach(months.keys.sorted(by: >), id: \.self) { m in
                     Section {
                         ForEach(months[m]!.sorted { $0.visitDate > $1.visitDate }) { v in
-                            NavigationLink(value: Route.place(v.place)) { VisitCard(visit: v) }.buttonStyle(.pressable)
+                            ZoomLink(value: Route.place(v.place)) { VisitCard(visit: v) }.buttonStyle(.pressable)
                         }
                     } header: {
                         Text(m.formatted(.dateTime.month(.wide).year())).font(Typo.headline)
@@ -645,7 +645,7 @@ struct FullMapView: View {
     private func card(_ p: Place) -> some View {
         let last = store.visits.filter { $0.place.id == p.id }.max { $0.visitDate < $1.visitDate }
         return ZStack(alignment: .topTrailing) {
-          NavigationLink(value: Route.place(p)) {
+          ZoomLink(value: Route.place(p)) {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 3) {

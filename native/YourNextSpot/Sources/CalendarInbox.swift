@@ -139,7 +139,7 @@ private struct BookingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Tap the photo or name to check it's the right place before logging.
-            NavigationLink(value: Route.place(booking.place)) {
+            ZoomLink(value: Route.place(booking.place)) {
                 VStack(alignment: .leading, spacing: 0) {
                     PlaceThumb(place: booking.place, size: CGSize(width: 720, height: 300), corner: 0)
                         .frame(maxWidth: .infinity).frame(height: 130).clipped()

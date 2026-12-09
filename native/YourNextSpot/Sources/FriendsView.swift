@@ -166,7 +166,7 @@ struct FriendsView: View {
         let s = profiles.summary(f, store: store)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-            NavigationLink(value: Route.friend(f)) {
+            ZoomLink(value: Route.friend(f)) {
                 HStack(spacing: 14) {
                     Image(systemName: "person.text.rectangle").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.primaryText)
                         .frame(width: 28)
@@ -207,7 +207,7 @@ struct FriendsView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(s.visits.prefix(10).enumerated()), id: \.element.id) { i, v in
                         if i > 0 { Divider().padding(.leading, 70) }
-                        NavigationLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
+                        ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
                             .buttonStyle(.plain)
                             .contextMenu {
                                 Button("Report post", systemImage: "flag") { reporting = v }
@@ -277,7 +277,7 @@ struct FriendsView: View {
             if isOpen {
                 VStack(spacing: 0) {
                     ForEach(vs) { v in
-                        NavigationLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
+                        ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
                             .buttonStyle(.plain)
                             .contextMenu { Button("Report post", systemImage: "flag") { reporting = v } }
                     }
@@ -324,7 +324,7 @@ struct FriendsView: View {
                 VStack(spacing: 14) {
                     ForEach(Array(rows.prefix(8).enumerated()), id: \.offset) { i, r in
                         if let f = r.friend {
-                            NavigationLink(value: Route.friend(f)) { LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: f) }.buttonStyle(.plain)
+                            ZoomLink(value: Route.friend(f)) { LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: f) }.buttonStyle(.plain)
                         } else {
                             LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: nil)
                         }

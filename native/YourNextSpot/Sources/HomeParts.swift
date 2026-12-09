@@ -443,7 +443,7 @@ struct TonightCard: View {
         VStack(spacing: 0) {
             if let pick {
                 let place = pick.0, line = pick.1
-                NavigationLink(value: Route.place(place)) {
+                ZoomLink(value: Route.place(place)) {
                     ZStack(alignment: .bottomLeading) {
                         if PlaceImages.shared.source(place, size: Self.size) == .map {
                             // No real photo anywhere: a branded card beats a pale map.
@@ -562,7 +562,7 @@ struct LatelyCarousel: View {
             HStack(spacing: 12) {
                 ForEach(Array((store.cityVisits.isEmpty ? store.visits : store.cityVisits).prefix(12).enumerated()), id: \.element.id) { i, v in
                     // A visit in another city says so on the card, so Lately reads right when you travel.
-                    NavigationLink(value: Route.place(v.place)) {
+                    ZoomLink(value: Route.place(v.place)) {
                         PosterCard(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
                     }
                         .buttonStyle(.pressable)
@@ -651,7 +651,7 @@ struct BestOfCard: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
-                        NavigationLink(value: Route.place(p)) {
+                        ZoomLink(value: Route.place(p)) {
                             HStack(spacing: 14) {
                                 Text("\(i + 1)").font(Typo.display(26)).foregroundStyle(i == 0 ? lead : Theme.ink.opacity(0.35))
                                     .frame(width: 26)
@@ -708,7 +708,7 @@ struct DecideSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: "Can't decide?")
-            ShowdownCard { sd.open() }
+            ShowdownCard { sd.open() }.zoomTile("showdown", corner: 22)
         }
     }
 }
@@ -807,8 +807,10 @@ struct PickRow: View {
     var body: some View {
         HStack(spacing: 12) {
             tile("Recommend me", nowSub, "clock.fill", fill: Theme.card, ink: Theme.ink, accent: Theme.primaryText, action: onNow)
+                .zoomTile("recommend")
                 .accessibilityHint("Picks one spot near you that suits the time of day")
             tile("Surprise me", "Say how far, we pick", "dice.fill", fill: Theme.primary, ink: .white, accent: .white, action: onSurprise)
+                .zoomTile("surprise")
                 .accessibilityHint("Choose how far you'll go and what you're after, then we pick")
         }
     }

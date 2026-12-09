@@ -217,7 +217,7 @@ struct BothWantCard: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NavigationLink(value: Route.place(match.place.place)) {
+            ZoomLink(value: Route.place(match.place.place)) {
                 VStack(alignment: .leading, spacing: 0) {
                     PlaceThumb(place: match.place.place, size: CGSize(width: 300, height: 200), corner: 0)
                         .frame(width: 260, height: 140).clipped()
@@ -255,7 +255,7 @@ struct BothBeenSection: View {
                 VStack(spacing: 0) {
                     ForEach(Array(social.bothBeen.prefix(6).enumerated()), id: \.element.id) { i, m in
                         if i > 0 { Divider().padding(.leading, 66) }
-                        NavigationLink(value: Route.place(m.place.place)) { row(m) }.buttonStyle(.plain)
+                        ZoomLink(value: Route.place(m.place.place)) { row(m) }.buttonStyle(.plain)
                     }
                 }
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -301,7 +301,7 @@ struct SocialHomeCards: View {
 struct MatchBanner: View {
     let match: Social.Want
     var body: some View {
-        NavigationLink(value: Route.place(match.place.place)) {
+        ZoomLink(value: Route.place(match.place.place)) {
             HStack(spacing: 14) {
                 ZStack(alignment: .bottomTrailing) {
                     PlaceThumb(place: match.place.place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
@@ -370,7 +370,7 @@ struct TripListView: View {
                     .buttonStyle(.pressable)
                     VStack(spacing: 12) {
                         ForEach(trip.places) { p in
-                            NavigationLink(value: Route.place(p.place.place)) { row(p) }.buttonStyle(.pressable)
+                            ZoomLink(value: Route.place(p.place.place)) { row(p) }.buttonStyle(.pressable)
                         }
                     }
                 }

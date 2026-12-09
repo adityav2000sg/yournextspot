@@ -617,15 +617,32 @@ struct PosterCard: View {
 /// Your top three, per kind of spot.
 struct BestOfCard: View {
     @EnvironmentObject var store: Store
-    @State private var kind: Experience = .restaurant
+    /// nil is Overall: restaurants, coffee and bars in one list.
+    @State private var kind: Experience? = nil
+    private func here(_ e: Experience) -> [Place] { store.ranked(e).filter { $0.cityKey == store.city.id || store.city.id.isEmpty } }
+    /// Everything in one list: the best verdict first, and within a verdict each list's own order (your rankings).
+    private func overall(_ kinds: [Experience]) -> [Place] {
+        var best: [String: Int] = [:]
+        for v in store.visits { best[Outlet.key(v.place)] = max(best[Outlet.key(v.place)] ?? 0, v.rating.rawValue) }
+        let all = kinds.flatMap { e in here(e).enumerated().map { (place: $0.element, pos: $0.offset) } }
+        return all.sorted {
+            let a = best[Outlet.key($0.place)] ?? 0, b = best[Outlet.key($1.place)] ?? 0
+            if a != b { return a > b }
+            if $0.pos != $1.pos { return $0.pos < $1.pos }
+            return $0.place.name < $1.place.name
+        }.map(\.place)
+    }
     var body: some View {
-        let kinds = Experience.allCases.filter { !store.ranked($0).filter { $0.cityKey == store.city.id || store.city.id.isEmpty }.isEmpty }
+        let kinds = Experience.allCases.filter { !here($0).isEmpty }
         if !kinds.isEmpty {
-            let current = kinds.contains(kind) ? kind : kinds[0]
-            let top = Array(store.ranked(current).filter { $0.cityKey == store.city.id || store.city.id.isEmpty }.prefix(3))
+            let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
+            let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(5))
+            let lead = current?.color ?? Theme.primary
             VStack(alignment: .leading, spacing: 12) {
                 if kinds.count > 1 {
                     HStack(spacing: 8) {
+                        Button { withAnimation(.snappy) { kind = nil } } label: { TagChip(text: "Overall", color: Theme.primary, selected: current == nil) }
+                            .buttonStyle(.pressable)
                         ForEach(kinds) { e in
                             Button { withAnimation(.snappy) { kind = e } } label: { TagChip(text: e.name, color: e.color, selected: e == current) }
                                 .buttonStyle(.pressable)
@@ -636,7 +653,7 @@ struct BestOfCard: View {
                     ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
                         NavigationLink(value: Route.place(p)) {
                             HStack(spacing: 14) {
-                                Text("\(i + 1)").font(Typo.display(26)).foregroundStyle(i == 0 ? current.color : Theme.ink.opacity(0.35))
+                                Text("\(i + 1)").font(Typo.display(26)).foregroundStyle(i == 0 ? lead : Theme.ink.opacity(0.35))
                                     .frame(width: 26)
                                 PlaceThumb(place: p, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -701,21 +718,23 @@ struct ShowdownCard: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .center, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
+            // Title and flag share the top line, so the line under them gets the card's full width.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center) {
                     Text("Showdown").font(Typo.display(24)).foregroundStyle(.white)
-                    Text("Swap codes with friends, wherever they are. Everyone swipes. One spot wins.")
-                        .font(Typo.secondary).foregroundStyle(.white.opacity(0.88))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Start one")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.green)
-                        .padding(.horizontal, 16).frame(height: 36)
-                        .background(.white, in: Capsule())
-                        .padding(.top, 8)
+                    Spacer(minLength: 8)
+                    Image(systemName: "flag.checkered").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                        .frame(width: 40, height: 40).background(.white.opacity(0.14), in: Circle())
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "flag.checkered").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 64, height: 64).background(.white.opacity(0.14), in: Circle())
+                Text("Swap codes with friends, wherever they are. Everyone swipes. One spot wins.")
+                    .font(Typo.secondary).foregroundStyle(.white.opacity(0.88))
+                    .lineSpacing(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Start one")
+                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.green)
+                    .padding(.horizontal, 16).frame(minHeight: 36)
+                    .background(.white, in: Capsule())
+                    .padding(.top, 6)
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)

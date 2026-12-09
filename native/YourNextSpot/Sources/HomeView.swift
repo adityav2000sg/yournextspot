@@ -141,7 +141,7 @@ struct HomeView: View {
                     }
                 }
                 .padding(.top, 8)
-                .padding(.bottom, 40)
+                .padding(.bottom, 96)   // the last section clears the floating tab bar
             }
             .onScrollGeometryChange(for: CGFloat.self) { g in -(g.contentOffset.y + g.contentInsets.top) } action: { _, over in
                 pull = min(1, max(0, over / 90))

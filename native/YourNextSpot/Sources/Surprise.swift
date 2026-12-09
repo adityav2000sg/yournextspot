@@ -49,8 +49,19 @@ enum Surprise {
         req.source = MKMapItem(placemark: MKPlacemark(coordinate: here.coordinate))
         req.destination = MKMapItem(placemark: MKPlacemark(coordinate: p.coordinate))
         req.transportType = transport
-        guard let eta = try? await MKDirections(request: req).calculateETA() else { return nil }
-        return eta.expectedTravelTime / 60
+        // Apple Maps answers in a second, or not at all when it's busy or rate-limited. Wait 3 s at most, then
+        // estimate from the straight-line distance (a little longer than the crow flies), so a slow answer never
+        // leaves "Picking…" hanging or throws away every candidate.
+        let eta: Double? = await withTaskGroup(of: Double?.self) { g in
+            g.addTask { (try? await MKDirections(request: req).calculateETA()).map { $0.expectedTravelTime / 60 } }
+            g.addTask { try? await Task.sleep(for: .seconds(3)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+        if let eta { return eta }
+        let metres = here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) * 1.3
+        return metres / (transport == .walking ? 80 : 350)
     }
 
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
@@ -225,7 +236,8 @@ struct SurpriseSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Three quick taps and we'll pick for you.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(instant ? "Choose how far and what you're after, then press Pick for me." : "Three quick taps and we'll pick for you.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
                     group("How far will you go?") {
                         ForEach(Reach.allCases, id: \.self) { r in
                             option(r.title, r.sub, r.icon, on: reach == r) { reach = r }
@@ -274,7 +286,8 @@ struct SurpriseSheet: View {
             }
             .background(Theme.ground)
             .navigationTitle(instant ? "Recommend me" : "Surprise me")
-            .task { if instant, pick == nil, !working { reach = .ride; go() } }
+            // Recommend me starts on a quick ride and the kinds of place that suit the hour; you still choose, then press the button.
+            .onAppear { if instant && pick == nil && !working { reach = .ride } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
@@ -354,10 +367,24 @@ struct SurpriseSheet: View {
                 note = "Turn on location in Settings so we know where you're starting from."; return
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-            await TalkedAbout.shared.load(city: store.city, store: store)
-            if let found = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar,
-                                               within: reach.limit, skipHitList: !taste.rejected.isEmpty) {
+            let (filter, radius, favourite, limit, skip) = (kind, reach.rawValue, familiar, reach.limit, !taste.rejected.isEmpty)
+            // However slow the network or Apple Maps is, the button never sits on "Picking…" for more than 25 s.
+            enum Outcome { case found(Surprise.Pick), none, slow }
+            let outcome: Outcome = await withTaskGroup(of: Outcome.self) { g in
+                g.addTask { @MainActor in
+                    await TalkedAbout.shared.load(city: store.city, store: store)
+                    return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
+                                               within: limit, skipHitList: skip).map(Outcome.found) ?? .none
+                }
+                g.addTask { try? await Task.sleep(for: .seconds(25)); return .slow }
+                let first = await g.next() ?? .none
+                g.cancelAll()
+                return first
+            }
+            if case .found(let found) = outcome {
                 pick = found
+            } else if case .slow = outcome {
+                note = "That took too long. Check your connection and try again."
             } else {
                 note = familiar ? "None of your favourites are that close. Try a longer reach." : "Nothing new worth it in that range. Try a longer reach."
             }

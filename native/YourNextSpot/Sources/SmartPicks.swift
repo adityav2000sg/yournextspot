@@ -105,7 +105,7 @@ enum SmartPicks {
                         prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue, looks: t.looks ? "aesthetic" : "any"),
                         notForMe: .init(tooCasual: c.tooCasual, mall: c.mall, pricey: c.pricey, cuisines: c.cuisines),
                         rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow)
-        guard let out: Out = try? await API.call("POST", "/recs/rank", body: body), !out.picks.isEmpty else { return nil }
+        guard let out: Out = try? await API.call("POST", "/recs/rank", body: body, timeout: 12), !out.picks.isEmpty else { return nil }
         return out.picks
     }
 }

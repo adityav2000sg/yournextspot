@@ -45,7 +45,7 @@ struct PassportView: View {
                     .padding(.bottom, 6)
 
                     if WrappedData.season && recapReady {
-                        WrappedEntryCard(year: WrappedData.wrappedYear) { showWrapped = true }.padding(.bottom, 6)
+                        WrappedEntryCard(year: WrappedData.wrappedYear) { showWrapped = true }.zoomTile("hottakes").padding(.bottom, 6)
                     } else if WrappedData.teaser {
                         RecapTeaserCard(year: Calendar.current.component(.year, from: .now)).padding(.bottom, 6)
                     }
@@ -87,7 +87,7 @@ struct PassportView: View {
             .appDestinations()
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
-            .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)) }
+            .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)).zoomFrom("hottakes") }
         }
     }
 }
@@ -429,7 +429,7 @@ struct CitiesBlock: View {
                 .task { await store.loadIndex(for: c) }
             }
             Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
-            NavigationLink(value: Route.coverage) {
+            ZoomLink(value: Route.coverage) {
                 Label("By country, and by kind", systemImage: "chart.pie.fill").font(Typo.headline).foregroundStyle(accent)
                     .frame(minHeight: 44)
             }

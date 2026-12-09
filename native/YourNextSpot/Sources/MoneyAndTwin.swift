@@ -160,7 +160,7 @@ struct MoneyView: View {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     if i > 0 { Divider().padding(.vertical, 8) }
-                    NavigationLink(value: Route.place(r.place)) {
+                    ZoomLink(value: Route.place(r.place)) {
                         HStack {
                             Text(r.place.name).font(Typo.headline).lineLimit(1)
                             Spacer()
@@ -225,7 +225,7 @@ struct TasteTwinCard: View {
         Group {
             if let t = twins.twin {
                 let first = t.friend.name.split(separator: " ").first.map(String.init) ?? t.friend.name
-                NavigationLink(value: Route.friend(t.friend)) {
+                ZoomLink(value: Route.friend(t.friend)) {
                     Block(fill: Theme.card) {
                         Kicker(text: "Your taste twin")
                         HStack(spacing: 14) {

@@ -62,6 +62,8 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
     @State private var pendingInvite: String?
+    @Namespace private var zoomSpace
+    @State private var zoomSources = ZoomSources()
 
     var body: some View {
         if Launch.has("-logos") {
@@ -77,6 +79,8 @@ struct RootView: View {
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
+        .environment(\.zoomSpace, zoomSpace)
+        .environment(\.zoomSources, zoomSources)
         .overlay(alignment: .top) { banners }
         .fullScreenCover(isPresented: $onboarding) {
             OnboardingView { onboarded = true; onboarding = false }
@@ -106,6 +110,8 @@ struct RootView: View {
             ShowdownView()
                 .environmentObject(store).environmentObject(session).environmentObject(showdown)
                 .tint(Theme.primaryText)
+                .zoomFrom("showdown")
+                .environment(\.zoomSpace, zoomSpace).environment(\.zoomSources, zoomSources)
         }
         .task { await showdown.listenForSharePlay() }
         .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
@@ -247,13 +253,15 @@ extension View {
     /// Destinations every tab can push to.
     func appDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
-            switch route {
-            case .place(let p): PlacePage(place: p)
-            case .map: FullMapView()
-            case .list(let id): ListDetailView(listID: id)
-            case .visits: AllVisitsView()
-            case .coverage: CoverageView()
-            case .friend(let f): FriendProfileView(friend: f)
+            ZoomDestination(route: route) {
+                switch route {
+                case .place(let p): PlacePage(place: p)
+                case .map: FullMapView()
+                case .list(let id): ListDetailView(listID: id)
+                case .visits: AllVisitsView()
+                case .coverage: CoverageView()
+                case .friend(let f): FriendProfileView(friend: f)
+                }
             }
         }
     }

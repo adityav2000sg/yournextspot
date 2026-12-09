@@ -122,7 +122,7 @@ struct ListDetailView: View {
                             .font(Typo.body).foregroundStyle(.secondary).padding(.vertical, 40)
                     }
                     ForEach(list.places) { p in
-                        NavigationLink(value: Route.place(p)) {
+                        ZoomLink(value: Route.place(p)) {
                             ResultRow(experience: p.experience, title: p.name, subtitle: p.subtitle, badge: store.visited(p) ? "Been" : nil)
                         }
                         .buttonStyle(.plain)

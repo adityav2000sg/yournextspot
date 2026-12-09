@@ -44,7 +44,7 @@ struct SearchAddView: View {
                         if !near.isEmpty {
                             ResultGroup(title: nearTitle) {
                                 ForEach(Array(near.enumerated()), id: \.element) { i, item in
-                                    NavigationLink(value: Route.place(Place(item: item))) {
+                                    ZoomLink(value: Route.place(Place(item: item))) {
                                         PlaceResultRow(item: item, here: apple.here, badge: badge(Place(item: item)))
                                     }
                                     .buttonStyle(.pressable)
@@ -55,7 +55,7 @@ struct SearchAddView: View {
                         if !store.cityWants.isEmpty && near.isEmpty {
                             ResultGroup(title: "On your hit list") {
                                 ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in
-                                    NavigationLink(value: Route.place(p)) { PlaceResultRow(place: p, here: apple.here, badge: nil) }
+                                    ZoomLink(value: Route.place(p)) { PlaceResultRow(place: p, here: apple.here, badge: nil) }
                                         .buttonStyle(.pressable).staggerIn(i)
                                 }
                             }
@@ -218,7 +218,7 @@ struct SearchAddView: View {
         if !known.isEmpty {
             ResultGroup(title: "Your spots") {
                 ForEach(Array(known.enumerated()), id: \.element.id) { i, p in
-                    NavigationLink(value: Route.place(p)) {
+                    ZoomLink(value: Route.place(p)) {
                         PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                     }
                     .buttonStyle(.pressable)
@@ -235,7 +235,7 @@ struct SearchAddView: View {
             ResultGroup(title: section.title) {
                 ForEach(Array(section.groups.enumerated()), id: \.element.id) { i, g in
                     if g.items.count == 1 {
-                        NavigationLink(value: Route.place(Place(item: g.items[0]))) {
+                        ZoomLink(value: Route.place(Place(item: g.items[0]))) {
                             PlaceResultRow(item: g.items[0], here: apple.here, badge: badge(Place(item: g.items[0])))
                         }
                         .buttonStyle(.pressable)
@@ -250,7 +250,7 @@ struct SearchAddView: View {
                         .staggerIn(i)
                         if expanded.contains(g.id) {
                             ForEach(Array(g.items.enumerated()), id: \.element) { j, item in
-                                NavigationLink(value: Route.place(Place(item: item))) {
+                                ZoomLink(value: Route.place(Place(item: item))) {
                                     PlaceResultRow(item: item, here: apple.here, badge: badge(Place(item: item)), outlet: true)
                                 }
                                 .buttonStyle(.pressable)
@@ -289,13 +289,13 @@ struct SearchAddView: View {
             if !show.isEmpty || !mine.isEmpty {
                 ResultGroup(title: "Not \(filter.name.lowercased()), but did you mean") {
                     ForEach(mine) { p in
-                        NavigationLink(value: Route.place(p)) {
+                        ZoomLink(value: Route.place(p)) {
                             PlaceResultRow(place: p, here: apple.here, badge: badge(p))
                         }
                         .buttonStyle(.pressable)
                     }
                     ForEach(Array(show.prefix(5).enumerated()), id: \.element) { i, item in
-                        NavigationLink(value: Route.place(Place(item: item))) {
+                        ZoomLink(value: Route.place(Place(item: item))) {
                             PlaceResultRow(item: item, here: apple.here, badge: nil)
                         }
                         .buttonStyle(.pressable)

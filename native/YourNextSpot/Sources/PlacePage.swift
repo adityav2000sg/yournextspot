@@ -310,7 +310,7 @@ struct PlacePage: View {
                 SectionHeader(title: "Friends who've been")
                 ForEach(fv) { f in
                     // Tap a friend to see their profile.
-                    NavigationLink(value: Route.friend(f.friend)) {
+                    ZoomLink(value: Route.friend(f.friend)) {
                         CardBox {
                             HStack(alignment: .top, spacing: 12) {
                                 Avatar(friend: f.friend)

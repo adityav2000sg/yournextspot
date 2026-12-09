@@ -109,7 +109,7 @@ struct WeatherPickCard: View {
                         Spacer()
                         attribution(w)
                     }
-                    NavigationLink(value: Route.place(place)) {
+                    ZoomLink(value: Route.place(place)) {
                         HStack(spacing: 14) {
                             PlaceThumb(place: place, size: CGSize(width: 64, height: 64), corner: 14).frame(width: 64, height: 64)
                             VStack(alignment: .leading, spacing: 3) {

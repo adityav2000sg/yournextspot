@@ -39,7 +39,7 @@ struct OtherOutlets: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Also at").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(others) { o in
-                    NavigationLink(value: Route.place(o)) {
+                    ZoomLink(value: Route.place(o)) {
                         HStack(spacing: 10) {
                             Image(systemName: "mappin.circle.fill").font(.system(size: 20)).foregroundStyle(place.experience.color)
                             VStack(alignment: .leading, spacing: 1) {

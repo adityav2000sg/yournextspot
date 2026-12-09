@@ -107,13 +107,12 @@ struct HomeView: View {
                             BestOfCard()
                         }
                         .padding(.horizontal, 16)
-                        .scrollReveal()
                         .gapAbove(Theme.homeSection)
                     }
 
                     // Deciding where to go: a Showdown with friends, and Surprise me once we know your taste.
                     DecideSection(onSurprise: { showSurprise = true })
-                        .padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
+                        .padding(.horizontal, 16).gapAbove(Theme.homeSection)
 
                     if !store.wantToGo.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.inside) {
@@ -134,10 +133,10 @@ struct HomeView: View {
                     listsShelf
 
                     // What the city's food press is writing about (hides itself when we have nothing for this city).
-                    TalkedAboutShelf().scrollReveal().gapAbove(Theme.homeSection)
+                    TalkedAboutShelf().gapAbove(Theme.homeSection)
 
                     // Suggestions last: bring your history in, get walk-past nudges.
-                    MakeItYours(onImport: { showImport = true }).padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
+                    MakeItYours(onImport: { showImport = true }).padding(.horizontal, 16).gapAbove(Theme.homeSection)
                     }
                 }
                 .padding(.top, 8)

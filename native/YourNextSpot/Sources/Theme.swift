@@ -301,16 +301,6 @@ struct StaggerIn: ViewModifier {
 
 extension View {
     func staggerIn(_ index: Int, step: Double = 0.05) -> some View { modifier(StaggerIn(index: index, step: step)) }
-
-    /// Cards ease in and settle as they scroll into view.
-    func scrollReveal() -> some View {
-        let still = UIAccessibility.isReduceMotionEnabled
-        return scrollTransition(.interactive, axis: .vertical) { c, phase in
-            c.opacity(phase.isIdentity ? 1 : 0.55)
-                .scaleEffect(phase.isIdentity || still ? 1 : 0.95)
-                .offset(y: phase.value > 0 && !still ? 18 * phase.value : 0)
-        }
-    }
 }
 
 /// A number that rolls up from zero the first time it shows.

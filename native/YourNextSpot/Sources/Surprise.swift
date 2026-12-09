@@ -53,8 +53,42 @@ enum Surprise {
         return eta.expectedTravelTime / 60
     }
 
+    /// A cautious guess from the straight-line distance, for when Apple Maps doesn't answer (offline, or too many asks).
+    static func estimate(from here: CLLocation, to p: Place, by transport: MKDirectionsTransportType) -> Double {
+        let d = CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here)
+        return transport == .walking ? d * 1.3 / 80 : d * 1.5 / 400 + 3
+    }
+
+    /// Minutes to each place, all asked at once. Apple Maps' answer when it comes within a few seconds, else the
+    /// estimate, so a slow or refused lookup never throws a good place away.
+    static func travel(from here: CLLocation, to places: [Place], by transport: MKDirectionsTransportType) async -> [String: Double] {
+        var out: [String: Double] = [:]
+        await withTaskGroup(of: (String, Double?).self) { g in
+            for p in places {
+                g.addTask { @MainActor in
+                    let m = await Surprise.within(4) { await Surprise.minutes(from: here, to: p, by: transport) }
+                    return (p.id, m)
+                }
+            }
+            for await (id, m) in g { if let m { out[id] = m } }
+        }
+        for p in places where out[p.id] == nil { out[p.id] = Surprise.estimate(from: here, to: p, by: transport) }
+        return out
+    }
+
+    /// The answer, or nil if it takes longer than `seconds`. The slow work is left to finish on its own.
+    static func within<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T?) async -> T? {
+        await withCheckedContinuation { (c: CheckedContinuation<T?, Never>) in
+            let once = Once(c)
+            Task { @MainActor in once.resume(await work()) }
+            Task { try? await Task.sleep(for: .seconds(seconds)); once.resume(nil) }
+        }
+    }
+
+    /// `best`: the top pick every time (Recommend me). Otherwise one of the best few, so it stays a surprise.
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
-                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = []) async -> Pick? {
+                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = [],
+                     best: Bool = false) async -> Pick? {
         // When you don't say what you're after, only kinds of place that suit the hour: cafés by day, bars from 5 pm.
         let hour = RightNow.hour
         let suits: (Place) -> Bool = { p in filter == nil ? RightNow.order(hour).contains(p.experience) : p.experience == filter }
@@ -65,13 +99,16 @@ enum Surprise {
                 .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) < radius }
             var latest: [String: Visit] = [:]
             for v in mine where (latest[v.place.id]?.visitDate ?? .distantPast) < v.visitDate { latest[v.place.id] = v }
+            let near = Array(latest.values.sorted(by: { $0.visitDate < $1.visitDate }).prefix(8))
+            var times: [String: Double] = [:]
+            if let limit { times = await travel(from: here, to: near.map { $0.place }, by: limit.transport) }
             var pool: [Visit] = []
-            for v in latest.values.sorted(by: { $0.visitDate < $1.visitDate }).prefix(8) {
-                if let limit { guard let m = await minutes(from: here, to: v.place, by: limit.transport), m <= limit.minutes else { continue } }
+            for v in near {
+                if let limit, (times[v.place.id] ?? .infinity) > limit.minutes { continue }
                 pool.append(v)
                 if pool.count == 4 { break }
             }
-            guard let v = pool.randomElement() else { return nil }
+            guard let v = best ? pool.first : pool.randomElement() else { return nil }
             let weeks = max(1, Int(Date.now.timeIntervalSince(v.visitDate) / 604_800))
             return Pick(place: v.place, reason: weeks > 3 ? "You loved it, and it's been \(weeks) weeks" : "One of your favourites, close by")
         }
@@ -135,9 +172,13 @@ enum Surprise {
         let want = filter.map { $0 == .coffee ? "coffee" : $0 == .bar ? "bar" : "restaurant" } ?? ""
         if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip)) {
             let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
-            for r in smart {
-                guard let c = byID[r.key] else { continue }
-                if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
+            // The server's best dozen, in its order, then the first one really within reach.
+            let ranked = Array(smart.compactMap { r in byID[r.key].map { (r, $0) } }.prefix(12))
+            var times: [String: Double] = [:]
+            if let limit { times = await travel(from: here, to: ranked.map { $0.1.place }, by: limit.transport) }
+            let most = limit?.minutes ?? .infinity
+            if let hit = ranked.first(where: { limit == nil || (times[$0.1.place.id] ?? .infinity) <= most }) {
+                let (r, c) = hit
                 return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
                             signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri)
             }
@@ -148,13 +189,9 @@ enum Surprise {
         guard !scored.isEmpty else { return nil }
         // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
         if let limit {
-            var kept: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
-            for c in scored.prefix(10) {
-                guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue }
-                kept.append(c)
-                if kept.count == 6 { break }
-            }
-            scored = kept
+            let top = Array(scored.prefix(10))
+            let times = await travel(from: here, to: top.map { $0.place }, by: limit.transport)
+            scored = Array(top.filter { (times[$0.place.id] ?? .infinity) <= limit.minutes }.prefix(6))
             guard !scored.isEmpty else { return nil }
         }
         // Of the best few, prefer one we can show a real photo of (its website or Wikimedia), not just a street view.
@@ -164,7 +201,8 @@ enum Surprise {
             for (i, c) in top.enumerated() {
                 g.addTask { @MainActor in
                     let size = CGSize(width: 560, height: 380)   // under the Google threshold: no paid photos just to choose
-                    _ = await PlaceImages.shared.image(for: c.place, item: c.item, size: size)
+                    // A few seconds at most: a slow website shouldn't hold the pick up.
+                    _ = await Surprise.within(5) { await PlaceImages.shared.image(for: c.place, item: c.item, size: size) }
                     let s = PlaceImages.shared.source(c.place, size: size)
                     return (i, s == .website || s == .wikimedia)
                 }
@@ -172,7 +210,7 @@ enum Surprise {
             for await (i, ok) in g where ok { withPhoto.append(i) }
         }
         let pool = withPhoto.isEmpty ? Array(top.indices.prefix(3)) : withPhoto.sorted().prefix(3).map { $0 }
-        guard let i = pool.randomElement() else { return nil }
+        guard let i = best ? pool.first : pool.randomElement() else { return nil }
         return Pick(place: top[i].place, reason: top[i].reason)
     }
 
@@ -192,15 +230,33 @@ enum Surprise {
     }
 }
 
+/// Hands back the first answer to a continuation and ignores the rest (the work or the clock, whichever is first).
+private final class Once<T>: @unchecked Sendable {
+    private var c: CheckedContinuation<T?, Never>?
+    private let lock = NSLock()
+    init(_ c: CheckedContinuation<T?, Never>) { self.c = c }
+    func resume(_ v: T?) {
+        lock.lock(); let k = c; c = nil; lock.unlock()
+        k?.resume(returning: v)
+    }
+}
+
 import SwiftUI
 
 /// Home's Surprise me (unlocks at 10 spots): say how far you'll go, what you're after and new or familiar, then reveal.
 struct SurpriseSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    /// "Pick for now": skip the questions and pick straight away, for the time of day, within a quick ride.
+    /// Recommend me: the same questions, starting from a quick ride, and the best fit rather than a surprise.
+    /// Nothing is picked until you press the button.
     var instant = false
     var onPick: (Place) -> Void
+
+    init(instant: Bool = false, onPick: @escaping (Place) -> Void) {
+        self.instant = instant
+        self.onPick = onPick
+        _reach = State(initialValue: instant ? .ride : .walk)
+    }
 
     enum Reach: Double, CaseIterable { case walk = 1500, ride = 6000, trip = 15000
         var title: String { switch self { case .walk: "A short walk"; case .ride: "A quick ride"; case .trip: "Worth the trip" } }
@@ -211,7 +267,7 @@ struct SurpriseSheet: View {
         }
         var icon: String { switch self { case .walk: "figure.walk"; case .ride: "car.fill"; case .trip: "map.fill" } }
     }
-    @State private var reach: Reach = .walk
+    @State private var reach: Reach
     @State private var kind: Experience? = nil
     @State private var familiar = false
     @State private var working = false
@@ -225,7 +281,8 @@ struct SurpriseSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("Three quick taps and we'll pick for you.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(instant ? "Say what you're after and we'll find the best fit near you." : "Three quick taps and we'll pick for you.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
                     group("How far will you go?") {
                         ForEach(Reach.allCases, id: \.self) { r in
                             option(r.title, r.sub, r.icon, on: reach == r) { reach = r }
@@ -274,11 +331,12 @@ struct SurpriseSheet: View {
             }
             .background(Theme.ground)
             .navigationTitle(instant ? "Recommend me" : "Surprise me")
-            .task { if instant, pick == nil, !working { reach = .ride; go() } }
+            // What the food press is talking about loads while you choose, so the pick doesn't wait for it.
+            .task { await TalkedAbout.shared.load(city: store.city, store: store) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
+                PrimaryButton(title: working ? "Picking…" : instant ? "Recommend a spot" : "Pick for me", icon: instant ? "sparkles" : "dice.fill") { go() }
                     .disabled(working)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
@@ -351,12 +409,13 @@ struct SurpriseSheet: View {
             defer { working = false }
             // Demo builds have no real location (on a phone this is live GPS), so they start from the city centre.
             guard let c = await Here.shared.coordinate() ?? (AppConfig.demo ? store.city.center : nil) else {
-                note = "Turn on location in Settings so we know where you're starting from."; return
+                note = Here.shared.denied ? "Turn on location in Settings so we know where you're starting from."
+                    : "We couldn't find where you are just now. Try again in a moment."
+                return
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-            await TalkedAbout.shared.load(city: store.city, store: store)
             if let found = await Surprise.pick(near: here, store: store, filter: kind, radius: reach.rawValue, favourite: familiar,
-                                               within: reach.limit, skipHitList: !taste.rejected.isEmpty) {
+                                               within: reach.limit, skipHitList: !taste.rejected.isEmpty, best: instant) {
                 pick = found
             } else {
                 note = familiar ? "None of your favourites are that close. Try a longer reach." : "Nothing new worth it in that range. Try a longer reach."

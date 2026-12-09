@@ -777,6 +777,15 @@ final class Here: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var waiting: [CheckedContinuation<CLLocationCoordinate2D?, Never>] = []
 
+    override init() {
+        super.init()
+        // Street-level is plenty for "near you", and a fix comes back in a second or two instead of waiting for GPS.
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+    }
+
+    /// Location is switched off for Chili, so only Settings can help.
+    var denied: Bool { [.denied, .restricted].contains(manager.authorizationStatus) }
+
     /// The last fix the phone has, without asking for a new one or prompting for permission.
     var last: CLLocationCoordinate2D? { AppConfig.demo ? nil : manager.location?.coordinate }
 
@@ -792,7 +801,8 @@ final class Here: NSObject, CLLocationManagerDelegate {
             waiting.append(c)
             if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
             manager.requestLocation()
-            Task { try? await Task.sleep(for: .seconds(6)); self.finish(nil) }
+            // No fresh fix in time: the last one the phone had, however old, beats saying we don't know.
+            Task { try? await Task.sleep(for: .seconds(6)); self.finish(self.manager.location?.coordinate) }
         }
     }
 
@@ -806,7 +816,8 @@ final class Here: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in self.finish(c) }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in self.finish(nil) }
+        let last = manager.location?.coordinate
+        Task { @MainActor in self.finish(last) }
     }
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in

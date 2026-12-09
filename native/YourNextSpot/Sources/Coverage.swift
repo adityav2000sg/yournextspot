@@ -43,7 +43,7 @@ struct AwayCard: View {
     var body: some View {
         if where_.nearby == false {
             HStack(spacing: 12) {
-                Image(systemName: "location.slash.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                Image(systemName: "location.slash.fill").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 38, height: 38).background(Theme.primary.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)
@@ -51,7 +51,7 @@ struct AwayCard: View {
                 }
                 Spacer(minLength: 0)
                 Button(action: onSearch) {
-                    Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.onPrimary)
+                    Image(systemName: "plus").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                         .frame(width: 44, height: 44).background(Theme.primary, in: Circle())
                 }
                 .accessibilityLabel("Add a spot here")

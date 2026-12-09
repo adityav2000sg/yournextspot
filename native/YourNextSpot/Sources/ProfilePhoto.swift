@@ -85,7 +85,7 @@ struct ProfilePhotoButton: View {
                 }
                 .frame(width: size, height: size).clipShape(Circle())
                 .overlay { if working { ProgressView().tint(.white).frame(width: size, height: size).background(.black.opacity(0.35), in: Circle()) } }
-                Image(systemName: "camera.fill").font(.system(size: 11, weight: .semibold))
+                Image(systemName: "camera.fill").scaledFont(11, .semibold, cap: 1.35)
                     .foregroundStyle(Theme.onPrimary)
                     .frame(width: 26, height: 26).background(Theme.primary, in: Circle())
                     .overlay(Circle().stroke(Theme.card, lineWidth: 2))

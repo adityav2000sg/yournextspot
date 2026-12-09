@@ -360,7 +360,7 @@ struct SurpriseSheet: View {
                     let label = Label("\(String(format: "%.1f", r)) on Google\(p.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
                         .font(Typo.secondary).foregroundStyle(Theme.ink)
                     if let s = p.mapsUri, let u = URL(string: s) {
-                        Link(destination: u) { HStack(spacing: 4) { label; Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary) } }
+                        Link(destination: u) { HStack(spacing: 4) { label; Image(systemName: "arrow.up.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary) } }
                     } else { label }
                 }
                 if let sig = p.signature, !sig.isEmpty {
@@ -447,14 +447,14 @@ struct SurpriseSheet: View {
     private func option(_ t: String, _ sub: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(on ? Theme.onPrimary : Theme.primary)
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? Theme.onPrimary : Theme.primary)
                     .frame(width: 38, height: 38).background(on ? Theme.primary : Theme.primary.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t).font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if on { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.primaryText) }
+                if on { Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Theme.primaryText) }
             }
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

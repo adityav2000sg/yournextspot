@@ -332,7 +332,7 @@ struct ReceiptButton: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "doc.text.viewfinder").font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
+                Image(systemName: "doc.text.viewfinder").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(tint)
                     .frame(width: 40, height: 40).background(tint.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
@@ -545,7 +545,7 @@ struct ReceiptSheet: View {
                                 Button { if mine.contains(it.id) { mine.remove(it.id) } else { mine.insert(it.id) } } label: {
                                     HStack {
                                         Image(systemName: mine.contains(it.id) ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(mine.contains(it.id) ? tint : .secondary).font(.system(size: 20))
+                                            .foregroundStyle(mine.contains(it.id) ? tint : .secondary).scaledFont(20)
                                         Text(it.name).foregroundStyle(Theme.ink)
                                         Spacer()
                                         Text(Money.format(cur, it.price)).foregroundStyle(.secondary).monospacedDigit()
@@ -642,7 +642,7 @@ struct ReceiptSheet: View {
 
     private func choice(_ title: String, _ sub: String, on: Bool) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: on ? "largecircle.fill.circle" : "circle").font(.system(size: 22)).foregroundStyle(on ? tint : .secondary)
+            Image(systemName: on ? "largecircle.fill.circle" : "circle").scaledFont(22, cap: 1.35).foregroundStyle(on ? tint : .secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary)

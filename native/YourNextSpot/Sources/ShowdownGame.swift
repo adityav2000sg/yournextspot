@@ -219,7 +219,7 @@ final class Showdown: ObservableObject {
     func join(_ raw: String) async {
         let code = raw.uppercased().filter { $0.isLetter || $0.isNumber }
         guard code.count >= 4 else { error = "Codes are six characters."; return }
-        if room?.code == code { return }
+        if room?.code == code || busy { return }
         if code == myCode, !demo { error = "That's your own code. Give it to friends and they'll land in your game."; return }
         busy = true; defer { busy = false }
         error = nil
@@ -367,7 +367,8 @@ final class Showdown: ObservableObject {
     }
 
     func playAgain() async {
-        guard let room, let secret else { return }
+        guard let room, let secret, !busy else { return }
+        busy = true; defer { busy = false }
         myLikes = []; swipedIDs = []
         if demo { demoAgain(); return }
         if let r: Wrapped = try? await Self.post(code: room.code, "again", body: [String: String](), secret: secret) { apply(r.room) }

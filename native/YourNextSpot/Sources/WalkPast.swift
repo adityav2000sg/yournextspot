@@ -245,7 +245,7 @@ struct WalkPastPrimer: View {
     var body: some View {
         if !walk.enabled && !dismissed && !leaving && store.wantToGo.count >= 3 && !AppConfig.demo {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "location.north.circle.fill").font(.system(size: 26)).foregroundStyle(Theme.primaryText)
+                Image(systemName: "location.north.circle.fill").scaledFont(26, cap: 1.35).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Never walk past a hit-list spot again").font(Typo.headline)
                     Text("Get a nudge when you're a couple of minutes from one. Your location stays on your phone.")

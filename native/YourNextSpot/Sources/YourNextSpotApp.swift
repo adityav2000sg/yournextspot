@@ -70,6 +70,9 @@ struct RootView: View {
             LogoBoardView()
         } else {
             tabs
+                // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
+                // tiles built around a photo or a map can't hold it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
     }
 
@@ -132,7 +135,7 @@ struct RootView: View {
         } message: { Text(session.error ?? "") }
         .alert("Add a friend?", isPresented: Binding(get: { pendingInvite != nil }, set: { if !$0 { pendingInvite = nil } })) {
             Button("Add friend") {
-                if let code = pendingInvite { Task { store.banner = await store.acceptInvite(code) } }
+                if let code = pendingInvite { Task { await store.acceptInvite(code) } }
                 pendingInvite = nil
             }
             Button("Not now", role: .cancel) { pendingInvite = nil }
@@ -145,8 +148,9 @@ struct RootView: View {
                 Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
             }
             if let b = store.banner {
-                Toast(icon: "checkmark.circle.fill", text: b)
-                    .task { try? await Task.sleep(for: .seconds(3.5)); withAnimation { store.banner = nil } }
+                Toast(icon: store.bannerIsError ? "exclamationmark.circle.fill" : "checkmark.circle.fill", text: b)
+                    // Keyed to the text: a newer banner gets its own 3.5 s instead of the old one's timer clearing it.
+                    .task(id: b) { try? await Task.sleep(for: .seconds(3.5)); if !Task.isCancelled { withAnimation { store.banner = nil } } }
                     .onTapGesture { withAnimation { store.banner = nil } }
             }
         }
@@ -220,7 +224,7 @@ struct TopBar: View {
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
                     HStack(spacing: 8) {
-                        Image(systemName: "location.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                        Image(systemName: "location.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                         Text(title).font(Typo.largeTitle).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .task { await locate() }
@@ -238,7 +242,7 @@ struct TopBar: View {
                     Group {
                         if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
                     }
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledFont(16, .semibold)
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .background(Theme.primary, in: Circle())

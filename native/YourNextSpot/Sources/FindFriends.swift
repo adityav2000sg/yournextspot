@@ -38,6 +38,7 @@ final class FindFriendsModel: ObservableObject {
 
     /// `allowed` is a tap on "Find my friends": before that, say what happens before iOS asks.
     func start(allowed: Bool = false) async {
+        if state == .loading || state == .asking { return }   // a second tap while it's already looking
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .denied || status == .restricted { state = .denied; return }
         if status == .notDetermined && !allowed { state = .explain; return }
@@ -125,7 +126,7 @@ struct FindFriendsView: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                 case .failed:
                     VStack(spacing: 14) {
-                        Image(systemName: "wifi.exclamationmark").font(.system(size: 34)).foregroundStyle(.secondary)
+                        Image(systemName: "wifi.exclamationmark").scaledFont(34, cap: 1.35).foregroundStyle(.secondary)
                         Text("Couldn't reach Chili").font(Typo.headline)
                         Text("Check your connection and try again.").font(Typo.secondary).foregroundStyle(.secondary)
                         Button("Try again") { Task { await model.start(allowed: true) } }
@@ -203,7 +204,7 @@ struct FindFriendsView: View {
                                 if MFMessageComposeViewController.canSendText() { texting = c }
                                 else if let p = c.phone, let u = URL(string: "sms:\(p.filter { $0.isNumber || $0 == "+" })") { UIApplication.shared.open(u) }
                             }
-                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                            .scaledFont(14, .semibold).foregroundStyle(Theme.primaryText)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Theme.primary.opacity(0.12), in: Capsule())
                             .buttonStyle(.plain)
@@ -220,12 +221,12 @@ struct FindFriendsView: View {
     @ViewBuilder private func statusButton(_ m: ContactMatch) -> some View {
         switch m.status {
         case "friends":
-            Label("Friends", systemImage: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            Label("Friends", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.secondary)
         case "requested":
             Text("Requested").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.secondary)
         default:
             Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                 .padding(.horizontal, 16).padding(.vertical, 7).background(Theme.primary, in: Capsule())
                 .buttonStyle(.plain)
         }

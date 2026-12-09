@@ -192,6 +192,8 @@ final class Session: NSObject, ObservableObject {
     @Published var user: MeUser?
     @Published var busy = false
     @Published var error: String?
+    /// The Google sign-in sheet is up: a second tap mustn't open another.
+    private var googleOpen = false
 
     var signedIn: Bool { user != nil || AppConfig.demo }
 
@@ -250,7 +252,8 @@ final class Session: NSObject, ObservableObject {
     // Google, via the system web sheet with PKCE (no SDK needed)
     func signInWithGoogle() async {
         let clientID = AppConfig.googleClientID
-        guard !clientID.isEmpty else { return }
+        guard !clientID.isEmpty, !googleOpen else { return }
+        googleOpen = true; defer { googleOpen = false }
         let scheme = "com.googleusercontent.apps." + clientID.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
         let redirect = "\(scheme):/oauth2redirect"
         let verifier = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64URL

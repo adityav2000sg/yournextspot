@@ -43,11 +43,11 @@ struct MoneyEntryCard: View {
                     HStack(alignment: .firstTextBaseline) {
                         Kicker(text: "Money")
                         Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.4)
+                        Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.4)
                     }
                     Text(Money.format(main.symbol, thisYear)).font(Typo.display(40))
                     Text(thisYear > 0 ? "on food and drink in \(String(year)). Worth every bite. Mostly." : "Nothing costed this year yet.")
-                        .font(.system(size: 15)).opacity(0.7)
+                        .scaledFont(15).opacity(0.7)
                 }
             }
             .buttonStyle(.pressable)
@@ -95,7 +95,7 @@ struct MoneyView: View {
             Kicker(text: "Spent in \(String(year))")
             Text(Money.format(c.symbol, total)).font(Typo.display(48))
             Text("\(thisYear.count) costed \(thisYear.count == 1 ? "visit" : "visits"), \(Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
-                .font(.system(size: 15)).opacity(0.85)
+                .scaledFont(15).opacity(0.85)
         }
 
         // Average a visit, by kind.
@@ -233,7 +233,7 @@ struct TasteTwinCard: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.friend.name).font(Typo.display(28)).lineLimit(1).minimumScaleFactor(0.7)
                                 Text("You agree on \(t.agreement)% of the \(t.shared) spots you've both been to.")
-                                    .font(.system(size: 15)).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                                    .scaledFont(15).opacity(0.7).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         if !t.bothLoved.isEmpty {

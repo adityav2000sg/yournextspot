@@ -58,7 +58,7 @@ struct HomeHero: View {
             }
             .contentShape(Rectangle())   // the map ignores touches, so make the whole picture open the full map
             .overlay(alignment: .topTrailing) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold))
+                Image(systemName: "arrow.up.left.and.arrow.down.right").scaledFont(13, .semibold, cap: 1.35)
                     .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
             }
 
@@ -419,7 +419,7 @@ struct TonightCard: View {
                     if shuffling { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.triangle.2.circlepath") }
                     Text("Find somewhere open")
                 }
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                 .padding(.horizontal, 16).frame(height: 44).background(Theme.primary, in: Capsule())
             }
             .buttonStyle(.pressable).disabled(shuffling)
@@ -478,7 +478,7 @@ struct TonightCard: View {
                             }
                             Text("Right now")
                         }
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .scaledFont(14, .semibold).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(.regularMaterial, in: Capsule())
                         .padding(14)
@@ -492,7 +492,7 @@ struct TonightCard: View {
                     Button { Task { await shuffle() } } label: {
                         Group {
                             if shuffling { ProgressView().controlSize(.small) }
-                            else { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 15, weight: .semibold)) }
+                            else { Image(systemName: "arrow.triangle.2.circlepath").scaledFont(15, .semibold, cap: 1.35) }
                         }
                         .foregroundStyle(Theme.ink)
                         .frame(width: 36, height: 34)
@@ -523,7 +523,7 @@ struct TonightCard: View {
                 // Nothing of yours suits the hour here: offer somewhere new instead of showing nothing.
                 Button { Task { await shuffle() } } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "sparkles").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                        Image(systemName: "sparkles").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(.white)
                             .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Find somewhere for right now").font(Typo.headline).foregroundStyle(Theme.ink)
@@ -532,7 +532,7 @@ struct TonightCard: View {
                         }
                         Spacer(minLength: 0)
                         if shuffling { ProgressView().controlSize(.small) }
-                        else { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary) }
+                        else { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
                     }
                     .padding(12)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -668,7 +668,7 @@ struct BestOfCard: View {
                                     Text([p.cuisine, p.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                             }
                             .padding(.vertical, 10)
                         }
@@ -730,7 +730,7 @@ struct ShowdownCard: View {
                 HStack(alignment: .center) {
                     Text("Showdown").font(Typo.display(24)).foregroundStyle(.white)
                     Spacer(minLength: 8)
-                    Image(systemName: "flag.checkered").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                    Image(systemName: "flag.checkered").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.9))
                         .frame(width: 40, height: 40).background(.white.opacity(0.14), in: Circle())
                 }
                 Text("Swap codes with friends, wherever they are. Everyone swipes. One spot wins.")
@@ -779,14 +779,14 @@ struct ToolTile: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(.white)
                     .frame(width: 38, height: 38).background(color, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
                     Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
             }
             .padding(12)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -824,7 +824,7 @@ struct PickRow: View {
     private func tile(_ title: String, _ sub: String, _ icon: String, fill: Color, ink: Color, accent: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(accent)
+                Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Typo.headline).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
                     Text(sub).font(Typo.caption).foregroundStyle(ink.opacity(0.75)).lineLimit(2)
@@ -844,14 +844,14 @@ struct SurpriseBanner: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: "dice.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primaryOnWhite)
+                Image(systemName: "dice.fill").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryOnWhite)
                     .frame(width: 46, height: 46).background(.white, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Surprise me").font(Typo.display(22)).foregroundStyle(.white)
                     Text("Say how far you'll go. We'll pick where.").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
             }
             .padding(16)
             .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))

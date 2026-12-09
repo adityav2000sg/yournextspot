@@ -537,7 +537,7 @@ struct ImportHistoryView: View {
     private func kindChoice(_ title: String, _ icon: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { pick() } } label: {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35)
                 Text(title).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
@@ -661,7 +661,7 @@ struct ImportHistoryView: View {
     private var done: some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
-            Image(systemName: "checkmark.seal.fill").font(.system(size: 52)).foregroundStyle(Theme.primary)
+            Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Theme.primary)
             Text(added.been + added.want == 0 ? "All already on your map." : "In. \(added.been + added.want) \(added.been + added.want == 1 ? "place" : "places") added.")
                 .font(Typo.display(32)).foregroundStyle(Theme.ink)
             if added.want > 0 { Label("\(added.want) on your hit list", systemImage: "bookmark.fill").font(Typo.body).foregroundStyle(Theme.ink) }
@@ -688,7 +688,7 @@ private struct SourceTile: View {
     var body: some View {
         HStack(spacing: 12) {
             Group {
-                if busy { ProgressView().tint(.white) } else { Image(systemName: icon).font(.system(size: 17, weight: .semibold)) }
+                if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35) }
             }
             .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).background(Theme.primary, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
@@ -696,7 +696,7 @@ private struct SourceTile: View {
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
         }
         .padding(12)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -710,7 +710,7 @@ private struct ImportRowView: View {
         HStack(spacing: 12) {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22)).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
+                    .scaledFont(22).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -746,7 +746,7 @@ private struct ImportRowView: View {
                 ForEach([ImportHistoryView.Kind.been, .want], id: \.self) { k in
                     Button { withAnimation(.snappy) { row.kind = k } } label: {
                         Text(k == .been ? "Been" : "To try")
-                            .font(.system(size: 12, weight: .semibold))
+                            .scaledFont(12, .semibold)
                             .foregroundStyle(row.kind == k ? Theme.onPrimary : Theme.ink.opacity(0.7))
                             .padding(.horizontal, 9).padding(.vertical, 5)
                             .background(row.kind == k ? Theme.primary : .clear, in: Capsule())
@@ -789,7 +789,7 @@ struct QuickRateView: View {
                                 .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(12) }
                             HStack(spacing: 6) {
                                 Text(p.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2)
-                                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.tertiary)
+                                Image(systemName: "chevron.right").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                             }
                             Text(p.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
                         }
@@ -823,7 +823,7 @@ struct QuickRateView: View {
                     .font(Typo.caption).tint(Theme.primaryText)
                 } else {
                     Spacer()
-                    Image(systemName: "checkmark.seal.fill").font(.system(size: 52)).foregroundStyle(Theme.primary)
+                    Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Theme.primary)
                     Text(doneCount == 0 ? (skipped.isEmpty ? "Nothing to rate." : "Saved for later.") : "\(doneCount) \(doneCount == 1 ? "spot" : "spots") on your map.")
                         .font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                     if !skipped.isEmpty {
@@ -864,14 +864,14 @@ struct RateImportsRow: View {
         if !queue.places.isEmpty {
             Button(action: onRate) {
                 HStack(spacing: 12) {
-                    Image(systemName: "hand.thumbsup.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                    Image(systemName: "hand.thumbsup.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                         .frame(width: 42, height: 42).background(Theme.primary, in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(queue.places.count) \(queue.places.count == 1 ? "spot" : "spots") to rate").font(Typo.headline).foregroundStyle(Theme.ink)
                         Text("One tap each and they're on your map").font(Typo.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -896,14 +896,14 @@ struct ImportSuggestion: View {
         if Self.shows(store: store, queue: queue) {
             Button(action: onImport) {
                 HStack(spacing: 12) {
-                    Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                    Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                         .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

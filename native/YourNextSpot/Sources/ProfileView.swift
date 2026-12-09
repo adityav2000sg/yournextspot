@@ -8,8 +8,6 @@ struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = 2
     @State private var name = ""
-    @State private var confirmDelete = false
-    @State private var confirmSignOut = false
     @State private var deleting = false
     @State private var copied = false
     @ObservedObject private var card = WalletCard.shared
@@ -58,7 +56,7 @@ struct ProfileView: View {
                                         .submitLabel(.done)
                                         .focused($editingName)
                                         .onSubmit { saveName() }
-                                    Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                                    Image(systemName: "pencil").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
                                         .onTapGesture { editingName = true }
                                 }
                             } else {
@@ -91,14 +89,14 @@ struct ProfileView: View {
                             }
                             Spacer()
                             Button { UIPasteboard.general.string = code; copied = true } label: {
-                                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 15, weight: .semibold))
+                                Image(systemName: copied ? "checkmark" : "doc.on.doc").scaledFont(15, .semibold, cap: 1.35)
                                     .frame(width: 44, height: 44)
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(copied ? "Copied" : "Copy your friend code")
                             if session.user?.inviteUrl != nil {
                                 InviteShareLink {
-                                    Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .semibold))
+                                    Image(systemName: "square.and.arrow.up").scaledFont(15, .semibold, cap: 1.35)
                                         .frame(width: 44, height: 44)
                                 }
                                 .buttonStyle(.borderless)
@@ -126,16 +124,7 @@ struct ProfileView: View {
                 if session.user != nil {
                     Section {
                         page("person.crop.circle.fill", "Account", nil) {
-                            SettingsPage("Account") {
-                                Section {
-                                    Button("Sign out") { confirmSignOut = true }
-                                    Button(role: .destructive) { confirmDelete = true } label: {
-                                        Text("Delete account").fontWeight(.bold).foregroundStyle(Color.red)
-                                    }
-                                } footer: {
-                                    Text("Deleting removes your account, visits, lists and friends from our servers and this phone. It can't be undone.")
-                                }
-                            }
+                            AccountPage(deleting: $deleting, close: { dismiss() })
                         }
                     }
                 }
@@ -170,19 +159,46 @@ struct ProfileView: View {
             .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(session.error ?? "") }
-            .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) { session.signOut(); dismiss() }
-            }
-            .confirmationDialog("Delete your account for good? Your visits, lists, friends and photos will be gone.", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete everything", role: .destructive) {
-                    deleting = true
-                    Task {
-                        if await session.deleteAccount() { PhotoIndex.wipe(); dismiss() }
-                        deleting = false
+        }
+    }
+}
+
+/// Sign out and Delete account. Each question is attached to its own button on this page, so it opens from
+/// that button and goes with it: attached to the Profile list underneath, it was left floating over that
+/// list after going back.
+struct AccountPage: View {
+    @EnvironmentObject var session: Session
+    @Binding var deleting: Bool
+    var close: () -> Void
+    @State private var confirmSignOut = false
+    @State private var confirmDelete = false
+    var body: some View {
+        SettingsPage("Account") {
+            Section {
+                Button("Sign out") { confirmSignOut = true }
+                    .disabled(deleting)
+                    .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                        Button("Sign out", role: .destructive) { session.signOut(); close() }
+                    }
+                Button(role: .destructive) { confirmDelete = true } label: {
+                    Text("Delete account").fontWeight(.bold).foregroundStyle(Color.red)
+                }
+                .disabled(deleting)
+                .confirmationDialog("Delete your account for good? Your visits, lists, friends and photos will be gone.", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("Delete everything", role: .destructive) {
+                        deleting = true
+                        Task {
+                            if await session.deleteAccount() { PhotoIndex.wipe(); close() }
+                            deleting = false
+                        }
                     }
                 }
+            } footer: {
+                Text("Deleting removes your account, visits, lists and friends from our servers and this phone. It can't be undone.")
             }
         }
+        // Leaving the page closes any question still open, so nothing is left behind.
+        .onDisappear { confirmSignOut = false; confirmDelete = false }
     }
 }
 
@@ -191,7 +207,7 @@ struct SettingsIcon: View {
     let name: String
     init(_ name: String) { self.name = name }
     var body: some View {
-        Image(systemName: name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+        Image(systemName: name).scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
             .frame(width: 30, height: 30).background(Theme.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityHidden(true)
     }

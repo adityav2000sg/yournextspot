@@ -315,7 +315,7 @@ struct CriticBlock: View {
                 ForEach(Rating.allCases) { r in
                     let c = d.critic[r.rawValue - 1]
                     VStack(spacing: 6) {
-                        Text("\(c)").font(.system(size: 15, weight: .semibold).monospacedDigit())
+                        Text("\(c)").scaledFont(15, .semibold).monospacedDigit()
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(r == top ? r.color : r.color.opacity(0.3))
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 96 + 8 : 8)
@@ -354,7 +354,7 @@ struct CraveBlock: View {
                 Button { showAll = true } label: {
                     HStack(spacing: 6) {
                         Text("See all \(d.dishes.count)")
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+                        Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35)
                     }
                     .font(Typo.secondary.weight(.semibold)).foregroundStyle(accent)
                 }
@@ -415,7 +415,7 @@ struct CitiesBlock: View {
                         }
                     }
                     Text(cityLine(row, c))
-                        .font(.system(size: 15)).opacity(0.6)
+                        .scaledFont(15).opacity(0.6)
                     if row.index > 0 {
                         GeometryReader { g in
                             Capsule().fill(Theme.ink.opacity(0.08))
@@ -546,7 +546,7 @@ struct EmptyPassport: View {
                 Text(filter == nil ? "Blank pages. For now." : filter == .coffee ? "Not a single cup. Yet." : filter == .bar ? "Not a single round. Yet." : "Not a single meal. Yet.")
                     .font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
                 Text("Every \(noun) you log unlocks a page. Here's what's waiting.")
-                    .font(.system(size: 17)).opacity(0.9)
+                    .scaledFont(17).opacity(0.9)
                 Button(action: onSearch) {
                     Text("Log your first \(noun)").font(Typo.headline).foregroundStyle(accent)
                         .frame(maxWidth: .infinity, minHeight: 52)
@@ -593,7 +593,7 @@ struct LockedBlock<Content: View>: View {
                 .opacity(0.55)
                 .overlay {
                     Label(unlock, systemImage: "lock.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, .semibold)
                         .foregroundStyle(ink)
                         .padding(.horizontal, 14).padding(.vertical, 9)
                         .background(.ultraThinMaterial, in: Capsule())

@@ -309,7 +309,11 @@ final class Store: ObservableObject {
         didSet { UserDefaults.standard.set(cityID, forKey: "city") }
     }
     @Published private(set) var syncing = false
-    @Published var banner: String?
+    /// A short message at the top of the screen. A new one replaces the last and gets its own few seconds.
+    @Published var banner: String? { didSet { bannerIsError = false } }
+    /// The banner is something that went wrong: shown with a warning mark, not a tick.
+    @Published private(set) var bannerIsError = false
+    func fail(_ message: String) { banner = message; bannerIsError = true }
 
     private var pending: [PendingOp] = []
     /// Changes the server refused as they were. Kept on this phone (never wiped by a sync) and offered again next launch.
@@ -522,17 +526,21 @@ final class Store: ObservableObject {
 
     // MARK: Friends and safety
 
-    func acceptInvite(_ code: String) async -> String? {
+    /// Adds a friend by code and says how it went in the banner.
+    func acceptInvite(_ code: String) async {
         struct Body: Encodable { let code: String }
         struct R: Decodable { let friend: Friend }
         do {
             let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code))
             await pullFriends()
-            return "You and \(r.friend.name) are now friends."
-        } catch { return error.localizedDescription }
+            banner = "You and \(r.friend.name) are now friends."
+        } catch { fail(error.localizedDescription) }
     }
 
     func acceptRequest(_ f: Friend) async {
+        // Off the requests list at once, so a second tap has nothing to accept.
+        guard incoming.contains(where: { $0.id == f.id }) else { return }
+        incoming.removeAll { $0.id == f.id }
         _ = try? await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
         await pullFriends()
     }
@@ -567,7 +575,7 @@ final class Store: ObservableObject {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
             if let visit { friendVisits.removeAll { $0.id == visit.id } }
             banner = "Thanks. We'll look at it within 24 hours."
-        } catch { banner = error.localizedDescription }
+        } catch { fail(error.localizedDescription) }
     }
 
     // MARK: City index (how much of a city you've covered)

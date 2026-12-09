@@ -578,11 +578,11 @@ struct CalendarBookingRow: View {
             }
             Spacer()
             Button("Log it", action: log)
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                 .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
                 .buttonStyle(.plain)
             Button(action: hide) {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.secondary)
                     .frame(width: 30, height: 30)
             }
             .buttonStyle(.plain)
@@ -658,7 +658,7 @@ struct CalendarFindsView: View {
                                 }
                                 Spacer()
                                 Button("Restore") { withAnimation(.snappy) { watch.restore(b) } }
-                                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.primaryText).buttonStyle(.plain)
+                                    .scaledFont(14, .semibold).foregroundStyle(Theme.primaryText).buttonStyle(.plain)
                             }
                             .listRowBackground(Theme.card)
                         }

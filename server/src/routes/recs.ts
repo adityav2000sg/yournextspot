@@ -12,6 +12,7 @@ import {
   areaQueries, buildProfile, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
 } from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
+import { slidingWindow } from "../lib/rateLimit.js";
 
 /**
  * Smart picks for Recommend me and Surprise me. The phone sends nearby candidates (Apple Maps, free) and a summary
@@ -254,8 +255,12 @@ function sameVenue(c: { name: string; lat: number; lng: number }, g: Area): bool
 const kindOf = (want: string, type?: string) =>
   want === "coffee" || type === "cafe" ? "coffee" : want === "bar" || type === "bar" ? "bar" : "restaurant";
 
+// One person can't spend everyone's daily Google and Gemini allowance: 120 picks a day is far past real use.
+const rankTries = slidingWindow(120, 24 * 3_600_000);
+
 recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const t0 = Date.now();
+  if (!rankTries.take(me(req).userId)) return res.status(429).json({ error: "That's a lot of picks for one day. More tomorrow." });
   // The phone waits 20 s (12 s on older builds); answer well inside that.
   const left = () => 11_000 - (Date.now() - t0);
   const parsed = body.safeParse(req.body);

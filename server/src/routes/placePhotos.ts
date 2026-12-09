@@ -4,6 +4,7 @@ import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { rankPhotos, type GPhoto } from "../lib/photoPick.js";
+import { slidingWindow } from "../lib/rateLimit.js";
 
 /**
  * A real photo of a venue from Google Places (New), for the app's big hero spots.
@@ -63,6 +64,7 @@ async function spend(): Promise<boolean> {
 }
 
 const me = (req: Request) => (req as Request & { auth?: AuthPayload }).auth;
+const personPhotos = slidingWindow(20, 24 * 3_600_000);
 const isAdmin = (req: Request) => env.adminEmails.includes((me(req)?.email ?? "").toLowerCase());
 
 /** Google's photos for a place, best first (listing them is free: Place Details, IDs only). */
@@ -121,6 +123,8 @@ placePhotosRouter.get("/place-photo", requireAuth, async (req: Request, res) => 
   const photo = photos[rank];
   if (!photo) return res.status(404).json({ error: "No photo for this place." });
 
+  // The daily allowance is shared, so one phone gets a fair slice of it, not all of it.
+  if (!personPhotos.take(me(req)!.userId)) return res.status(429).json({ error: "Today's photo allowance is used up.", code: "cap" });
   if (!(await spend())) return res.status(429).json({ error: "Today's photo allowance is used up.", code: "cap" });
   const out = await media(photo, w);
   if (!out) return res.status(502).json({ error: "Couldn't reach Google." });

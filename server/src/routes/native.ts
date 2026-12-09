@@ -11,6 +11,7 @@ import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRev
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { blockedIds } from "../lib/social.js";
+import { sendReportAlert } from "../lib/email.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
 import { validTimeZone } from "../lib/archetype.js";
@@ -534,18 +535,25 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
 
 // Guessing friend codes or sweeping the user base by contact hashes: a person needs a handful of these a day, not hundreds.
 const inviteTries = slidingWindow(20, 3_600_000);        // 20 codes an hour
+const codeMisses = slidingWindow(10, 24 * 3_600_000);   // 10 wrong codes a day: plenty for typos, useless for guessing
 const matchTries = slidingWindow(10, 24 * 3_600_000);   // 10 contact lookups a day (up to 3,000 hashes each)
+const requestTries = slidingWindow(60, 24 * 3_600_000); // 60 friend requests a day
+const reportTries = slidingWindow(30, 24 * 3_600_000);  // 30 reports a day
 
 /** Opening someone's invite link, or typing their friend code, makes you friends straight away: sharing it is their consent. */
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   const userId = me(req).userId;
-  if (!inviteTries.take(userId)) return res.status(429).json(TOO_MANY);
+  if (!codeMisses.allowed(userId) || !inviteTries.take(userId)) return res.status(429).json(TOO_MANY);
   const code = normaliseCode(String(req.body?.code ?? ""));
   if (code.length < 4) return res.status(400).json({ error: "That code doesn't look right. It's a name and a number, like MAYA4821." });
   const inviter = await findByCode(code);
-  if (!inviter) return res.status(404).json({ error: "No one has that code. Check the spelling and the number." });
+  const noOne = () => {
+    codeMisses.hit(userId);
+    return res.status(404).json({ error: "No one has that code. Check the spelling and the number." });
+  };
+  if (!inviter) return noOne();
   if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
-  if ((await blockedIds(userId)).has(inviter.id)) return res.status(404).json({ error: "No one has that code. Check the spelling and the number." });
+  if ((await blockedIds(userId)).has(inviter.id)) return noOne();
   await befriend(inviter.id, userId);
   res.json({ friend: person(inviter) });
 });
@@ -601,6 +609,7 @@ nativeRouter.post("/friends/:userId/request", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const other = req.params.userId;
   if (other === userId) return res.status(400).json({ error: "That's you." });
+  if (!requestTries.take(userId)) return res.status(429).json(TOO_MANY);
   const target = await prisma.user.findUnique({ where: { id: other }, select: { id: true } });
   if (!target || (await blockedIds(userId)).has(other)) return res.status(404).json({ error: "That person isn't on Chili any more." });
   const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId }, data: { status: "accepted" } });
@@ -679,6 +688,7 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   }).refine((b) => b.visitId || b.userId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
   const reporterId = me(req).userId;
+  if (!reportTries.take(reporterId)) return res.status(429).json(TOO_MANY);
   let reportedUserId = body.data.userId;
   if (body.data.visitId) {
     const v = await prisma.visitEntry.findUnique({ where: { id: body.data.visitId }, select: { userId: true } });
@@ -689,10 +699,13 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
     if (!u) return res.status(404).json({ error: "That person isn't on Chili any more." });
   }
   if (reportedUserId === reporterId) return res.status(400).json({ error: "You can delete your own posts instead." });
-  await prisma.contentReport.create({
+  const report = await prisma.contentReport.create({
     data: { reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null },
   });
   res.status(201).json({ received: true });
+  // App Review expects reports to be acted on within a day, so someone has to hear about them.
+  sendReportAlert({ id: report.id, reason: report.reason, details: report.details, visitId: report.visitId, reportedUserId: report.reportedUserId })
+    .catch((e) => console.error("report alert", e));
 });
 
 nativeRouter.get("/blocks", requireAuth, async (req, res) => {

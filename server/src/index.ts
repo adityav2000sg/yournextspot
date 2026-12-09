@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
-import { env, hasClaude, hasEmail } from "./env.js";
+import { DEFAULT_JWT_SECRET, env, hasClaude, hasEmail } from "./env.js";
 import { prisma } from "./prisma.js";
 import { readToken, requireAuth, type AuthPayload } from "./lib/auth.js";
 import { spend } from "./lib/gemini.js";
@@ -127,6 +127,10 @@ app.use(finalErrorHandler);
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();
+
+if (env.isProd && env.jwtSecret === DEFAULT_JWT_SECRET) {
+  console.error("\n  !! JWT_SECRET is not set. Anyone could sign tokens as any account. Set a long random JWT_SECRET in Railway.\n");
+}
 
 app.listen(env.port, () => {
   console.log(`\n  YourNextSpot API ready on http://localhost:${env.port}`);

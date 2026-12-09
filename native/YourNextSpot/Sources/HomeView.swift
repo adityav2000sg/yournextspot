@@ -101,11 +101,9 @@ struct HomeView: View {
                     }
 
                     // Your best here.
+                    // The title lives inside the card, so a city with none of your spots shows no empty "Your best".
                     if !store.visits.isEmpty {
-                        VStack(alignment: .leading, spacing: Theme.inside) {
-                            SectionHeader(title: "Your best")
-                            BestOfCard()
-                        }
+                        BestOfCard()
                         .padding(.horizontal, 16)
                         .scrollReveal()
                         .gapAbove(Theme.homeSection)

@@ -92,7 +92,9 @@ final class FriendProfiles: ObservableObject {
         guard API.token != nil, !AppConfig.demo else { return }
         if !force, let t = fetchedAt[f.id], Date.now.timeIntervalSince(t) < 300 { return }
         do {
+            let who = Store.shared.owner
             let p: FriendProfile = try await API.call("GET", "/friends/\(f.id)/profile", query: ["tz": TimeZone.current.identifier])
+            guard Store.shared.owner == who, API.token != nil else { return }
             loaded[f.id] = FriendSummary(p)
             fetchedAt[f.id] = .now
         } catch {
@@ -259,7 +261,7 @@ struct FriendProfileView: View {
                                 Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Theme.onPrimary.opacity(0.8) : .secondary)
                             }
                             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
-                            .padding(.horizontal, 12).frame(height: 36)
+                            .padding(.horizontal, 12).frame(minHeight: 36)
                             .background(on ? Theme.primary : Theme.card, in: Capsule())
                         }
                         .buttonStyle(.pressable)

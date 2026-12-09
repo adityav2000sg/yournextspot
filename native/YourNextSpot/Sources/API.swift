@@ -346,6 +346,14 @@ enum LocalData {
         SpotlightIndex.clear()
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
+        Social.shared.reset()
+        // Things learned about this person, not this phone: taste and every "Not for me", their Showdown code
+        // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.
+        for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
+                    "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
+                    "friends.phoneCardHidden", "league.month", "interests", "trackHabit"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()

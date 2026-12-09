@@ -51,10 +51,14 @@ final class Social: ObservableObject {
     @Published private(set) var trip: Trip?
     @Published var showTrip = false
 
+    /// Sign-out: nothing about the last person's friends stays on screen for the next one.
+    func reset() { bothWant = []; bothBeen = []; trip = nil; showTrip = false }
+
     func refresh() async {
         guard !AppConfig.demo, API.token != nil else { return }
         struct R: Decodable { let bothWant: [Want]; let bothBeen: [Been] }
-        if let r: R = try? await API.call("GET", "/friends/matches") {
+        let who = Store.shared.owner
+        if let r: R = try? await API.call("GET", "/friends/matches"), Store.shared.owner == who, API.token != nil {
             // No animation: these sections arriving shouldn't slide the Friends cards around under you.
             bothWant = r.bothWant; bothBeen = r.bothBeen
         }

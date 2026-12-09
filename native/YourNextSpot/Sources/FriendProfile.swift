@@ -114,6 +114,9 @@ struct FriendProfileView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
+    /// A city picked in the Cities row: Obsessed with and Recent spots show only that city. nil is everywhere.
+    @State private var city: String?
+    private func inCity(_ p: Place) -> Bool { city.map { p.cityKey == $0 || p.city == $0 } ?? true }
     @State private var reporting = false
     @State private var blocking = false
 
@@ -130,7 +133,7 @@ struct FriendProfileView: View {
                     stats(s)
                     if !s.visits.isEmpty { mapCard(s) }
                     if !s.cityRows.isEmpty { citiesRow(s) }
-                    if !s.favourites.isEmpty { favourites(s) }
+                    if s.favourites.contains(where: inCity) { favourites(s) }
                     recent(s)
                 }
             }
@@ -245,14 +248,23 @@ struct FriendProfileView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(s.cityRows, id: \.self) { c in
-                        HStack(spacing: 5) {
-                            let flag = City.flag(c.country ?? "")
-                            if !flag.isEmpty { Text(flag) }
-                            Text(c.name).font(.system(.subheadline, weight: .semibold))
-                            Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(.secondary)
+                        let on = city == c.name
+                        Button {
+                            withAnimation(.snappy) { city = on ? nil : c.name; showAll = false }
+                        } label: {
+                            HStack(spacing: 5) {
+                                let flag = City.flag(c.country ?? "")
+                                if !flag.isEmpty { Text(flag) }
+                                Text(c.name).font(.system(.subheadline, weight: .semibold))
+                                Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Theme.onPrimary.opacity(0.8) : .secondary)
+                            }
+                            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .background(on ? Theme.primary : Theme.card, in: Capsule())
                         }
-                        .padding(.horizontal, 12).frame(height: 32)
-                        .background(Theme.card, in: Capsule())
+                        .buttonStyle(.pressable)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityHint(on ? "Shows every city again" : "Shows only spots in \(c.name)")
                     }
                 }
             }
@@ -265,7 +277,7 @@ struct FriendProfileView: View {
             SectionHeader(title: "Obsessed with")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(s.favourites.prefix(12)) { p in
+                    ForEach(s.favourites.filter(inCity).prefix(12)) { p in
                         NavigationLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
                     }
                 }
@@ -276,20 +288,21 @@ struct FriendProfileView: View {
 
     private func recent(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Recent spots")
-            if s.visits.isEmpty {
-                Text("Nothing logged yet.").font(Typo.secondary).foregroundStyle(.secondary)
+            let visits = s.visits.filter { inCity($0.place) }
+            SectionHeader(title: city.map { "Recent in \($0)" } ?? "Recent spots")
+            if visits.isEmpty {
+                Text(city == nil ? "Nothing logged yet." : "Nothing in \(city ?? "") yet.").font(Typo.secondary).foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 0) {
-                    let shown = showAll ? s.visits : Array(s.visits.prefix(8))
+                    let shown = showAll ? visits : Array(visits.prefix(8))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
                         if i > 0 { Divider().padding(.leading, 60) }
                         NavigationLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
                     }
                 }
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                if s.visits.count > 8 && !showAll {
-                    Button("Show all \(s.visits.count)") { withAnimation(.snappy) { showAll = true } }
+                if visits.count > 8 && !showAll {
+                    Button("Show all \(visits.count)") { withAnimation(.snappy) { showAll = true } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
                 }
             }

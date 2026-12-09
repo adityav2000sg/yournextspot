@@ -304,11 +304,9 @@ extension View {
 
     /// Cards ease in and settle as they scroll into view.
     func scrollReveal() -> some View {
-        let still = UIAccessibility.isReduceMotionEnabled
-        return scrollTransition(.interactive, axis: .vertical) { c, phase in
+        // A fade only: shrinking or sliding made sections sit out of line with the ones above while you scrolled.
+        scrollTransition(.interactive, axis: .vertical) { c, phase in
             c.opacity(phase.isIdentity ? 1 : 0.55)
-                .scaleEffect(phase.isIdentity || still ? 1 : 0.95)
-                .offset(y: phase.value > 0 && !still ? 18 * phase.value : 0)
         }
     }
 }

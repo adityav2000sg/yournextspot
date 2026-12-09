@@ -68,16 +68,6 @@ struct PlacePage: View {
             .padding(.bottom, 24)
         }
         .background(Theme.ground)
-        .confirmationDialog("Book \(place.name)", isPresented: $booking, titleVisibility: .visible) {
-            if let l = bookLink { Button("Book on \(l.platform)") { sheet = .web(l.url) } }
-            if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") {
-                Button("Call to book") { UIApplication.shared.open(url) }
-            }
-            if let site = item?.url, site != bookLink?.url { Button("Their \(siteLabel.lowercased())") { sheet = .web(site) } }
-            if let g = TableBooking.google(place, near: item?.placemark.locality ?? place.area) { Button("Find a table on Google") { UIApplication.shared.open(g) } }
-        } message: {
-            Text(bookLink == nil ? "They don't list an online booking page we can find." : "Opens their booking page. Chili never charges for this.")
-        }
         .overlay(alignment: .top) {
             // A soft fade under the status bar, so scrolled content slips away instead of hitting a hard edge.
             GeometryReader { g in
@@ -119,10 +109,6 @@ struct PlacePage: View {
             }
         }
         .mapItemDetailSheet(item: $placeCard)
-        .confirmationDialog("Open in", isPresented: $chooseMaps) {
-            Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
-            Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
-        }
         .sheet(item: $sheet) { s in
             switch s {
             case .log: LogVisitView(place: enriched)
@@ -142,7 +128,7 @@ struct PlacePage: View {
                 Color.black.ignoresSafeArea()
                 Image(uiImage: p.image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
                 Button { viewing = nil } label: {
-                    Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    Image(systemName: "xmark").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(.white)
                         .frame(width: 44, height: 44).background(.white.opacity(0.18), in: Circle())
                 }
                 .padding(16)
@@ -231,7 +217,7 @@ struct PlacePage: View {
             .overlay(alignment: .bottomTrailing) {
                 if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), PlaceImages.isReal(src) {
                     Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 600)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
-                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                        .scaledFont(10, .medium).foregroundStyle(.white.opacity(0.75))
                         .padding(12)
                 }
             }
@@ -254,8 +240,22 @@ struct PlacePage: View {
     private var actions: some View {
         HStack(spacing: 10) {
             ActionTile(icon: "arrow.triangle.turn.up.right.diamond.fill", title: "Directions") { chooseMaps = true }
+            .confirmationDialog("Open in", isPresented: $chooseMaps) {
+                Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
+                Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
+            }
             if place.experience != .coffee {
                 ActionTile(icon: "calendar.badge.plus", title: "Book") { if let l = bookLink, l.platform != "their website" { sheet = .web(l.url) } else { booking = true } }
+                    .confirmationDialog("Book \(place.name)", isPresented: $booking, titleVisibility: .visible) {
+                        if let l = bookLink { Button("Book on \(l.platform)") { sheet = .web(l.url) } }
+                        if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") {
+                            Button("Call to book") { UIApplication.shared.open(url) }
+                        }
+                        if let site = item?.url, site != bookLink?.url { Button("Their \(siteLabel.lowercased())") { sheet = .web(site) } }
+                        if let g = TableBooking.google(place, near: item?.placemark.locality ?? place.area) { Button("Find a table on Google") { UIApplication.shared.open(g) } }
+                    } message: {
+                        Text(bookLink == nil ? "They don't list an online booking page we can find." : "Opens their booking page. Chili never charges for this.")
+                    }
             }
             ActionTile(icon: "phone.fill", title: "Call", disabled: item?.phoneNumber == nil) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
@@ -420,7 +420,7 @@ struct PlacePage: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 14) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
                         HStack(spacing: 10) {
-                            Image(systemName: f.icon).font(.system(size: 15, weight: .semibold))
+                            Image(systemName: f.icon).scaledFont(15, .semibold, cap: 1.35)
                                 .foregroundStyle(place.experience.color)
                                 .frame(width: 32, height: 32)
                                 .background(place.experience.color.opacity(0.12), in: Circle())
@@ -444,7 +444,7 @@ struct PlacePage: View {
                     withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() }
                 }
                 .overlay(alignment: .trailing) {
-                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.down").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(showWeek ? 180 : 0)).padding(.trailing, 16).allowsHitTesting(false)
                 }
                 if showWeek {
@@ -542,7 +542,7 @@ struct ActionTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 18)).frame(height: 22).foregroundStyle(Theme.primaryText)
+                Image(systemName: icon).scaledFont(18, cap: 1.35).frame(height: 22).foregroundStyle(Theme.primaryText)
                 Text(title).font(Typo.caption.weight(.medium)).foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, minHeight: 66)
@@ -561,13 +561,13 @@ struct InfoRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 17)).frame(width: 22).foregroundStyle(Theme.primaryText)
+                Image(systemName: icon).scaledFont(17, cap: 1.35).frame(width: 22).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).font(Typo.caption).foregroundStyle(.secondary)
                     Text(value).font(Typo.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                if chevron { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary) }
+                if chevron { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .contentShape(Rectangle())
@@ -799,7 +799,7 @@ struct VisitPoster<Actions: View>: View {
         .clipped()
         .overlay(alignment: .topTrailing) {
             Menu { actions } label: {
-                Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white)
                     .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle())
             }
             .padding(10)

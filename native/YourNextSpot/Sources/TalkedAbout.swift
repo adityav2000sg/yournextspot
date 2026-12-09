@@ -120,7 +120,7 @@ struct TalkedAboutShelf: View {
             .buttonStyle(.pressable)
             if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
                 Button { article = url } label: {
-                    Label(credit, systemImage: "newspaper.fill").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Label(credit, systemImage: "newspaper.fill").scaledFont(12, .semibold).lineLimit(1)
                         .padding(.horizontal, 9).padding(.vertical, 5)
                         .background(Theme.fill, in: Capsule())
                         .foregroundStyle(Theme.ink.opacity(0.8))
@@ -213,6 +213,7 @@ struct WordOnTheStreet: View {
     }
 
     private func fetch() async {
+        if case .loading = state { return }
         state = .loading
         do {
             // A live search and a read of what it finds can take a while, so this one waits longer than most.

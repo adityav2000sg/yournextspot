@@ -198,7 +198,7 @@ struct MiniMap: View {
                     }
                 }
                 Spacer()
-                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold))
+                Image(systemName: "arrow.up.left.and.arrow.down.right").scaledFont(13, .semibold, cap: 1.35)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .background(.regularMaterial)
@@ -259,7 +259,7 @@ struct UpNextCard: View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
-                    Image(systemName: "bookmark.fill").font(.system(size: 13, weight: .semibold))
+                    Image(systemName: "bookmark.fill").scaledFont(13, .semibold, cap: 1.35)
                     Text("Top of your hit list").font(Typo.caption)
                 }
                 .foregroundStyle(Theme.primaryText)
@@ -620,7 +620,7 @@ struct FullMapView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "globe.europe.africa.fill").font(.system(size: 12, weight: .bold))
+                Image(systemName: "globe.europe.africa.fill").scaledFont(12, .bold, cap: 1.35)
                 Text("Everywhere").font(.system(.subheadline, weight: .semibold))
             }
             .foregroundStyle(Theme.ink)
@@ -659,14 +659,14 @@ struct FullMapView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
             }
             .padding(12).padding(.trailing, 24)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
           }
           .buttonStyle(.plain)
           Button { withAnimation { selected = nil } } label: {
-              Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+              Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary)
                   .frame(width: 26, height: 26).background(Theme.fill, in: Circle())
                   .frame(width: 44, height: 44).contentShape(Rectangle())
           }

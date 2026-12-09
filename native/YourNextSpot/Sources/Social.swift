@@ -333,14 +333,14 @@ struct TripBanner: View {
     var body: some View {
         Button { Social.shared.showTrip = true } label: {
             HStack(spacing: 14) {
-                Image(systemName: "airplane.arrival").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: "airplane.arrival").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(.white)
                     .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
                     Text("\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") your friends love here").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.tertiary)
             }
             .padding(14)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

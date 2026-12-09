@@ -127,7 +127,7 @@ struct OnboardingView: View {
     private var topBar: some View {
         HStack(spacing: 14) {
             Button { back() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
+                Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35)
                     .frame(width: 40, height: 40)
                     .foregroundStyle(onDark ? .white : Theme.ink)
                     .background(onDark ? Color.white.opacity(0.12) : Theme.card, in: Circle())
@@ -345,7 +345,7 @@ private struct IntoStep: View {
                             }
                             Spacer(minLength: 0)
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 24, weight: .medium))
+                                .scaledFont(24, .medium)
                                 .opacity(on ? 1 : 0.3)
                         }
                         .foregroundStyle(on ? .white : Theme.ink)
@@ -385,7 +385,7 @@ private struct HabitStep: View {
                     let on = selected == h
                     Button { pick(h) } label: {
                         HStack(spacing: 14) {
-                            Image(systemName: h.icon).font(.system(size: 18, weight: .medium))
+                            Image(systemName: h.icon).scaledFont(18, .medium, cap: 1.35)
                                 .frame(width: 28).foregroundStyle(on ? .white : Theme.primaryText)
                             Text(h.label).font(Typo.body.weight(.medium))
                             Spacer()
@@ -478,7 +478,7 @@ private struct ManualStep: View {
                             Button { withAnimation(.snappy) { added.removeAll { $0.id == p.id } } } label: {
                                 HStack(spacing: 6) {
                                     Text(p.name).lineLimit(1)
-                                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                                    Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35)
                                 }
                                 .font(Typo.secondary.weight(.semibold)).foregroundStyle(.white)
                                 .padding(.horizontal, 12).frame(height: 34)
@@ -513,7 +513,7 @@ private struct ManualStep: View {
                                 }
                                 Spacer(minLength: 0)
                                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
-                                    .font(.system(size: 24)).foregroundStyle(on ? p.experience.color : Theme.primaryText)
+                                    .scaledFont(24).foregroundStyle(on ? p.experience.color : Theme.primaryText)
                             }
                             .padding(10)
                             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -752,7 +752,7 @@ private struct SaveStep: View {
 
     private func perk(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.primaryText).frame(width: 28)
+            Image(systemName: icon).scaledFont(18, .medium, cap: 1.35).foregroundStyle(Theme.primaryText).frame(width: 28)
             Text(text).font(Typo.body).foregroundStyle(Theme.ink)
         }
     }

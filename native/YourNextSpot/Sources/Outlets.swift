@@ -41,14 +41,14 @@ struct OtherOutlets: View {
                 ForEach(others) { o in
                     ZoomLink(value: Route.place(o)) {
                         HStack(spacing: 10) {
-                            Image(systemName: "mappin.circle.fill").font(.system(size: 20)).foregroundStyle(place.experience.color)
+                            Image(systemName: "mappin.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(place.experience.color)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(o.area.ifEmpty(o.name)).font(Typo.headline).foregroundStyle(Theme.ink)
                                 let n = store.visits(at: o).count
                                 Text(n == 0 ? "On your list" : n == 1 ? "You've been once" : "You've been \(n)×").font(Typo.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                         }
                         .padding(12)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

@@ -27,7 +27,7 @@ struct CalendarHomeRow: View {
                         Text("From your calendar").font(Typo.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -67,7 +67,7 @@ struct CalendarInboxView: View {
                 LazyVStack(alignment: .leading, spacing: 12, pinnedViews: .sectionHeaders) {
                     if watch.unlogged.isEmpty {
                         VStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill").font(.system(size: 34)).foregroundStyle(Theme.primaryText)
+                            Image(systemName: "checkmark.circle.fill").scaledFont(34, cap: 1.35).foregroundStyle(Theme.primaryText)
                             Text(watch.scanning ? "Looking through your calendar…" : "All caught up").font(Typo.headline)
                         }
                         .frame(maxWidth: .infinity).padding(.top, 80)
@@ -146,7 +146,7 @@ private struct BookingCard: View {
                         .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(10) }
                     HStack(spacing: 6) {
                         Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                     }
                     .padding([.horizontal, .top], 14)
                 }
@@ -184,7 +184,7 @@ private struct BookingCard: View {
 /// "Check" on a photo: tap through to the place page to see it's the right spot.
 struct CheckPlaceTag: View {
     var body: some View {
-        Label("Check", systemImage: "magnifyingglass").font(.system(size: 12, weight: .semibold))
+        Label("Check", systemImage: "magnifyingglass").scaledFont(12, .semibold)
             .foregroundStyle(.white).padding(.horizontal, 10).frame(height: 28)
             .background(.black.opacity(0.55), in: Capsule())
     }

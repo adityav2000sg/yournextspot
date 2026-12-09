@@ -104,7 +104,7 @@ struct WeatherPickCard: View {
                 let place = pick.0, line = pick.1
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
-                        Image(systemName: w.symbol).symbolRenderingMode(.multicolor).font(.system(size: 20))
+                        Image(systemName: w.symbol).symbolRenderingMode(.multicolor).scaledFont(20, cap: 1.35)
                         Text("\(w.temp)\(w.unit) · \(w.condition)").font(Typo.secondary.weight(.medium))
                         Spacer()
                         attribution(w)

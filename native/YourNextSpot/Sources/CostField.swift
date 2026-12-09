@@ -78,9 +78,9 @@ struct CostField: View {
         HStack(spacing: 10) {
             Button { choosing = true } label: {
                 HStack(spacing: 5) {
-                    Text(Currency.symbol(code)).font(.system(size: 20, weight: .bold, design: .rounded))
+                    Text(Currency.symbol(code)).scaledFont(20, .bold, design: .rounded, cap: 1.35)
                     Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.6)
+                    Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
                 .foregroundStyle(tint)
                 .padding(.horizontal, 12).frame(minHeight: 52)
@@ -92,7 +92,7 @@ struct CostField: View {
             TextField("0.00", text: $amount)
                 .keyboardType(.decimalPad)
                 .focused($focused)
-                .font(.system(size: 26, weight: .semibold, design: .rounded))
+                .scaledFont(26, .semibold, design: .rounded)
                 .monospacedDigit()
                 .padding(.horizontal, 14).frame(minHeight: 52)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -192,7 +192,7 @@ struct CurrencyPicker: View {
             dismiss()
         } label: {
             HStack(spacing: 12) {
-                Text(Currency.symbol(c)).font(.system(size: 17, weight: .bold, design: .rounded)).frame(minWidth: 44, alignment: .leading)
+                Text(Currency.symbol(c)).scaledFont(17, .bold, design: .rounded, cap: 1.35).frame(minWidth: 44, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Currency.name(c)).foregroundStyle(Theme.ink)
                     Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(.secondary)

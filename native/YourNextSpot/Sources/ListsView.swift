@@ -22,7 +22,7 @@ struct SaveToListSheet: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
-                            Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                            Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
                                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             TextField("New list: Birthday dinners, Spicy…", text: $newName)
@@ -59,7 +59,7 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 48, height: 48)
                     .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
@@ -68,7 +68,7 @@ struct ListRow: View {
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 24)).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                    .scaledFont(24).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
                     .contentTransition(.symbolEffect(.replace))
             }
             .padding(12)

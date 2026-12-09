@@ -113,7 +113,7 @@ struct SearchAddView: View {
 
     private var field: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
+            Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
                 .foregroundStyle(focused ? Theme.primary : .secondary)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
             TextField("Any spot, any city", text: $apple.query)
@@ -142,7 +142,7 @@ struct SearchAddView: View {
             }
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
-                Image(systemName: "location.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
                     .frame(height: 44).contentShape(Rectangle())
             }
@@ -339,7 +339,7 @@ struct SearchAddView: View {
                         ForEach(recent, id: \.self) { r in
                             Button { apple.query = r } label: {
                                 Label(r, systemImage: "arrow.counterclockwise")
-                                    .font(.system(size: 15, weight: .medium))
+                                    .scaledFont(15, .medium)
                                     .padding(.horizontal, 14).padding(.vertical, 9)
                                     .background(Theme.card, in: Capsule())
                             }
@@ -356,7 +356,7 @@ struct SearchAddView: View {
         VStack(spacing: 10) {
             Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: surprising ? "hourglass" : "dice.fill").font(.system(size: 20, weight: .semibold))
+                    Image(systemName: surprising ? "hourglass" : "dice.fill").scaledFont(20, .semibold, cap: 1.35)
                         .foregroundStyle(Theme.primaryText)
                         .frame(width: 46, height: 46).background(.white, in: Circle())
                         .symbolEffect(.bounce, value: surprising)
@@ -365,7 +365,7 @@ struct SearchAddView: View {
                         Text("A spot near you that's worth the trip").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
                 }
                 .padding(16)
                 .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -532,7 +532,7 @@ struct ResultRow: View {
             HStack(spacing: 14) {
                 Group {
                     if neutral {
-                        Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.secondary)
+                        Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Color.secondary)
                     } else {
                         experience.glyph().frame(width: 18, height: 18)
                     }
@@ -661,7 +661,7 @@ struct OutletGroupRow: View {
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -690,7 +690,7 @@ struct SearchingPulse: View {
                         .animation(.easeInOut(duration: 1.3).repeatForever().delay(Double(i) * 0.16), value: breathe)
                 }
                 Circle().fill(Theme.primary).frame(width: 56, height: 56)
-                    .overlay(Image(systemName: "magnifyingglass").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white))
+                    .overlay(Image(systemName: "magnifyingglass").scaledFont(22, .semibold, cap: 1.35).foregroundStyle(.white))
                     .scaleEffect(breathe ? 1.05 : 0.95)
                     .animation(.easeInOut(duration: 1.3).repeatForever(), value: breathe)
             }
@@ -730,7 +730,7 @@ struct WayTile: View {
     var hero = false
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+            Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                 .foregroundStyle(hero ? Theme.primaryOnWhite : .white)
                 .frame(width: 34, height: 34)
                 .background(hero ? Color.white : Theme.primary, in: Circle())

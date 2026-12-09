@@ -72,14 +72,14 @@ struct LogVisitView: View {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
                         Button { withAnimation(.spring(duration: 0.35, bounce: 0.15)) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "calendar").font(.system(size: 17, weight: .semibold)).foregroundStyle(tint)
+                                Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
                                     .frame(width: 36, height: 36).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(dayWord).font(Typo.caption).foregroundStyle(.secondary)
                                     Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(.secondary)
                                     .rotationEffect(.degrees(pickingDate ? 180 : 0))
                             }
                             .padding(12)
@@ -179,6 +179,13 @@ struct LogVisitView: View {
                     if isEdit {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
                             .font(Typo.body).frame(maxWidth: .infinity, minHeight: 44)
+                            // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
+                            .confirmationDialog("Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete", role: .destructive) {
+                                    if let editing { withAnimation { store.deleteVisit(editing) } }
+                                    dismiss()
+                                }
+                            }
                     }
                 }
                 .padding(.horizontal, Theme.margin)
@@ -205,12 +212,6 @@ struct LogVisitView: View {
             .fullScreenCover(item: $savedVisit) { v in
                 MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
                     savedVisit = nil; dismiss()
-                }
-            }
-            .confirmationDialog("Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    if let editing { withAnimation { store.deleteVisit(editing) } }
-                    dismiss()
                 }
             }
             .onChange(of: photoItems) { _, items in
@@ -352,7 +353,7 @@ struct LogVisitView: View {
                     }
                     Button { picking = true } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(tint)
                                 .frame(width: 52, height: 52)
                                 .background(tint.opacity(0.12), in: Circle())
                             Text("Contacts").font(Typo.caption).foregroundStyle(.secondary)
@@ -368,7 +369,7 @@ struct LogVisitView: View {
                 ShareLink(item: "I just logged \(place.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
                     Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
                           systemImage: "paperplane.fill")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
+                        .scaledFont(15, .semibold).foregroundStyle(tint)
                 }
             }
         }
@@ -380,7 +381,7 @@ struct LogVisitView: View {
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "checkmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(.white)
                             .frame(width: 20, height: 20).background(tint, in: Circle())
                             .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
                             .offset(x: 3, y: 3)
@@ -397,7 +398,7 @@ struct LogVisitView: View {
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap(); receiptTable = nil } } label: {
             HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 16, weight: .semibold))
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                 Text(title).font(Typo.headline)
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
@@ -415,7 +416,7 @@ struct LogVisitView: View {
                 // Nothing yet: one big, full-width place to drop them.
                 PhotosPicker(selection: $photoItems, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
                     VStack(spacing: 8) {
-                        Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium))
+                        Image(systemName: "photo.badge.plus").scaledFont(28, .medium, cap: 1.35)
                         Text("Add photos").font(Typo.headline)
                         Text("The food, the table, the view").font(Typo.caption).foregroundStyle(.secondary)
                     }
@@ -434,7 +435,7 @@ struct LogVisitView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
                                         Button { withAnimation(.snappy) { keptPhotos.removeAll { $0 == f } } } label: {
-                                            Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                            Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
                                                 .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
                                                 .frame(width: 44, height: 44).contentShape(Rectangle())
                                         }
@@ -449,7 +450,7 @@ struct LogVisitView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
                                     Button { withAnimation(.snappy) { if photos.indices.contains(i) { photos.remove(at: i) } } } label: {
-                                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                                        Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
                                             .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
                                             .frame(width: 44, height: 44).contentShape(Rectangle())
                                     }
@@ -466,7 +467,7 @@ struct LogVisitView: View {
                         if photoRoom > 0 {
                             PhotosPicker(selection: $photoItems, maxSelectionCount: photoRoom, selectionBehavior: .ordered, matching: .images) {
                                 VStack(spacing: 6) {
-                                    Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                                    Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)
                                 }
                                 .foregroundStyle(tint)
@@ -537,12 +538,12 @@ struct MomentView: View {
             VStack(spacing: 0) {
                 HStack {
                     Label("Logged", systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, .semibold)
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(.white.opacity(0.18), in: Capsule())
                     Spacer()
                     Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + visit.moment)
-                        .font(.system(size: 15, weight: .medium)).opacity(0.85)
+                        .scaledFont(15, .medium).opacity(0.85)
                 }
                 .opacity(stage >= 1 ? 1 : 0)
 
@@ -620,7 +621,7 @@ struct MomentView: View {
                             Text(VibeWords.low(visit.rating) ? "A poster, so nobody else makes the same mistake" : "Make a poster for your story").font(.footnote).opacity(0.7)
                         }
                         Spacer()
-                        Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .bold))
+                        Image(systemName: "arrow.up.right").scaledFont(15, .bold, cap: 1.35)
                     }
                     .foregroundStyle(bg)
                     .padding(.horizontal, 14).padding(.vertical, 10)
@@ -714,7 +715,7 @@ struct MomentView: View {
                     Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
                     Text([place.realCuisine, place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 15)).opacity(0.85).lineLimit(1)
+                        .scaledFont(15).opacity(0.85).lineLimit(1)
                 }
                 .padding(18)
                 .allowsHitTesting(false)
@@ -793,7 +794,7 @@ struct MomentTile: View {
             HStack {
                 CountText(text: value, font: Typo.display(26)).lineLimit(1).minimumScaleFactor(0.5)
                 Spacer(minLength: 4)
-                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.7)
+                Image(systemName: icon).scaledFont(13, .semibold, cap: 1.35).opacity(0.7)
             }
             Text(label).font(.subheadline).opacity(0.8).lineLimit(2, reservesSpace: true)
         }

@@ -27,7 +27,7 @@ struct ShowdownView: View {
         .overlay(alignment: .topTrailing) {
             if sd.room?.phase != .done {
                 Button { sd.close() } label: {
-                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(.secondary)
+                    Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.secondary)
                         .frame(width: 36, height: 36).background(Theme.card, in: Circle())
                         .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
                 }
@@ -202,7 +202,7 @@ struct SDFaceOffArt: View {
         let picks = Array((store.wantToGo + store.visits.map(\.place)).prefix(2))
         HStack(spacing: -14) {
             card(picks.first, fallback: .restaurant).offset(y: bob ? -6 : 6)
-            Image(systemName: "bolt.fill").font(.system(size: 26, weight: .black)).foregroundStyle(.white)
+            Image(systemName: "bolt.fill").scaledFont(26, .black, cap: 1.35).foregroundStyle(.white)
                 .frame(width: 60, height: 60).background(Theme.primary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
                 .accessibilityLabel("versus")
@@ -369,7 +369,7 @@ struct SDLobbyScreen: View {
                     VStack(spacing: 6) {
                         Circle().strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                             .frame(width: 56, height: 56)
-                            .overlay(Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.primaryText))
+                            .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
                         Text("Waiting").font(Typo.caption).foregroundStyle(.secondary)
                     }
                     .frame(width: 68)
@@ -434,7 +434,7 @@ struct SDLobbyScreen: View {
                                 }
                                 Spacer()
                                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 24)).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.4))
+                                    .scaledFont(24).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.4))
                                     .contentTransition(.symbolEffect(.replace))
                             }
                             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -575,7 +575,7 @@ struct SDSwipeScreen: View {
     private func swipeButton(icon: String, label: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 26, weight: .bold)).foregroundStyle(color)
+                Image(systemName: icon).scaledFont(26, .bold, cap: 1.35).foregroundStyle(color)
                     .frame(width: 74, height: 74).background(Theme.card, in: Circle())
                     .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
                 Text(label).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
@@ -601,11 +601,11 @@ struct SDSwipeCard: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 8) {
                     if !top { EmptyView() } else if !card.from.isEmpty {
-                        Label(fromLine, systemImage: "bookmark.fill").font(.system(size: 14, weight: .semibold))
+                        Label(fromLine, systemImage: "bookmark.fill").scaledFont(14, .semibold)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
                     } else {
-                        Label("Nearby", systemImage: "location.fill").font(.system(size: 14, weight: .semibold))
+                        Label("Nearby", systemImage: "location.fill").scaledFont(14, .semibold)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
@@ -634,7 +634,7 @@ struct SDSwipeCard: View {
                     card.experience.glyph(color: .white).frame(width: 14, height: 14)
                     Text([card.experience.single, card.cuisine].compactMap { $0 }.joined(separator: " · "))
                 }
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                .scaledFont(14, .semibold).foregroundStyle(.white)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(card.experience.color, in: Capsule())
                 .padding(.top, 16)
@@ -675,7 +675,7 @@ struct SDWaitingScreen: View {
                             SDFace(name: p.name, size: 58)
                                 .overlay(alignment: .bottomTrailing) {
                                     Image(systemName: p.swiped || p.id == sd.meID ? "checkmark.circle.fill" : "ellipsis.circle.fill")
-                                        .font(.system(size: 22)).foregroundStyle(p.swiped || p.id == sd.meID ? Theme.primary : Color.secondary)
+                                        .scaledFont(22).foregroundStyle(p.swiped || p.id == sd.meID ? Theme.primary : Color.secondary)
                                         .background(Theme.ground, in: Circle())
                                         .contentTransition(.symbolEffect(.replace))
                                 }
@@ -817,7 +817,7 @@ struct SDFaceOff: View {
                     .overlay(alignment: .leading) {
                         GeometryReader { g in Capsule().fill(Theme.primary).frame(width: g.size.width * left / total) }
                     }
-                Image(systemName: "bolt.fill").font(.system(size: 22, weight: .black)).foregroundStyle(.white)
+                Image(systemName: "bolt.fill").scaledFont(22, .black, cap: 1.35).foregroundStyle(.white)
                     .frame(width: 54, height: 54).background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
                     .accessibilityLabel("versus")
@@ -862,7 +862,7 @@ struct SDFaceOff: View {
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(mine ? Theme.primary : .clear, lineWidth: 5))
             .overlay(alignment: .topTrailing) {
                 if mine {
-                    Label("Your vote", systemImage: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                    Label("Your vote", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 6).background(Theme.primary, in: Capsule()).padding(14)
                         .transition(.scale.combined(with: .opacity))
                 }
@@ -1013,14 +1013,14 @@ struct ShowdownEntryCard: View {
     var body: some View {
         Button { sd.open() } label: {
             HStack(spacing: 14) {
-                Image(systemName: "bolt.fill").font(.system(size: 20, weight: .black)).foregroundStyle(.white)
+                Image(systemName: "bolt.fill").scaledFont(20, .black, cap: 1.35).foregroundStyle(.white)
                     .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Where are we eating?").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.primaryText)
+                Image(systemName: "chevron.right").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
             }
             .padding(14)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -1036,7 +1036,7 @@ struct SDLoading: View {
     @State private var on = false
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "bolt.fill").font(.system(size: 34, weight: .black)).foregroundStyle(.white)
+            Image(systemName: "bolt.fill").scaledFont(34, .black, cap: 1.35).foregroundStyle(.white)
                 .frame(width: 84, height: 84).background(Theme.primary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .scaleEffect(on ? 1.06 : 0.94)
                 .animation(.easeInOut(duration: 0.9).repeatForever(), value: on)

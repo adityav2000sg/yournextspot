@@ -385,3 +385,29 @@ private struct SessionErrors: ViewModifier {
 extension View {
     func sessionErrors() -> some View { modifier(SessionErrors()) }
 }
+
+// MARK: - Text that follows the reader's text size
+
+extension View {
+    /// SF at `size` points at the default text size, growing and shrinking with the iPhone's Text Size setting
+    /// (and Dynamic Type in Control Centre). Growth is capped at `cap` times, so icons in fixed circles and
+    /// labels on tight tiles stay inside their shapes at the largest accessibility sizes.
+    func scaledFont(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default, cap: CGFloat = 2) -> some View {
+        modifier(ScaledFont(base: size, weight: weight, design: design, cap: cap))
+    }
+}
+
+private struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let base: CGFloat, weight: Font.Weight, design: Font.Design, cap: CGFloat
+    init(base: CGFloat, weight: Font.Weight, design: Font.Design, cap: CGFloat) {
+        self.base = base; self.weight = weight; self.design = design; self.cap = cap
+        // Each size grows like the text style it's closest to.
+        let style: Font.TextStyle = base >= 30 ? .largeTitle : base >= 24 ? .title : base >= 20 ? .title2 : base >= 18 ? .title3
+            : base >= 16 ? .body : base >= 14 ? .subheadline : base >= 12 ? .footnote : .caption2
+        _size = ScaledMetric(wrappedValue: base, relativeTo: style)
+    }
+    func body(content: Content) -> some View {
+        content.font(.system(size: min(size, base * cap), weight: weight, design: design))
+    }
+}

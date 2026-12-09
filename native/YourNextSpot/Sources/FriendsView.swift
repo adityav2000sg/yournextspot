@@ -72,10 +72,10 @@ struct FriendsView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .sheet(isPresented: $findingFriends, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
             .alert("Add a friend by code", isPresented: $enteringCode) {
-                TextField("MAYA42", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button("Add friend") { let c = code; code = ""; Task { store.banner = await store.acceptInvite(c) } }
+                TextField("MAYA4821", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Button("Add friend") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
                 Button("Cancel", role: .cancel) { code = "" }
-            } message: { Text("Their friend code is their name and a number, like MAYA42. It's on their profile in Chili.") }
+            } message: { Text("Their friend code is their name and a number, like MAYA4821. It's on their profile in Chili.") }
             .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
                     Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
@@ -118,7 +118,7 @@ struct FriendsView: View {
                         Text(f.name).font(Typo.headline)
                         Spacer()
                         Button("Accept") { Task { await store.acceptRequest(f) } }
-                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                            .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                             .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.primary, in: Capsule())
                             .buttonStyle(.plain)
                     }
@@ -168,7 +168,7 @@ struct FriendsView: View {
             HStack(spacing: 10) {
             ZoomLink(value: Route.friend(f)) {
                 HStack(spacing: 14) {
-                    Image(systemName: "person.text.rectangle").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.primaryText)
+                    Image(systemName: "person.text.rectangle").scaledFont(20, .medium, cap: 1.35).foregroundStyle(Theme.primaryText)
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(first(f.name))'s Passport").font(Typo.headline).foregroundStyle(Theme.ink)
@@ -178,7 +178,7 @@ struct FriendsView: View {
                         }
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -191,7 +191,7 @@ struct FriendsView: View {
                     Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
                     Button("Block \(first(f.name))", systemImage: "hand.raised", role: .destructive) { blocking = f }
                 } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Image(systemName: "ellipsis").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.ink)
                         .frame(width: 52).frame(maxHeight: .infinity)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
@@ -266,7 +266,7 @@ struct FriendsView: View {
                         Text(listed).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(2)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.down").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(isOpen ? 180 : 0)).padding(.top, 4)
                 }
                 .padding(14)
@@ -341,7 +341,7 @@ struct FriendsView: View {
     }
 }
 
-/// Your friend code where people need it: "Add people. Your code is MAYA42", with copy and share, plus Contacts and Add code.
+/// Your friend code where people need it: "Add people. Your code is MAYA4821", with copy and share, plus Contacts and Add code.
 struct FriendCodeCard: View {
     @EnvironmentObject var session: Session
     var onContacts: () -> Void
@@ -362,14 +362,14 @@ struct FriendCodeCard: View {
                         withAnimation { copied = true }
                         Task { try? await Task.sleep(for: .seconds(2)); withAnimation { copied = false } }
                     } label: {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 16, weight: .semibold))
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc").scaledFont(16, .semibold, cap: 1.35)
                             .contentTransition(.symbolEffect(.replace))
                             .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(copied ? "Copied" : "Copy your code")
                     InviteShareLink {
-                        Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .semibold))
+                        Image(systemName: "square.and.arrow.up").scaledFont(16, .semibold, cap: 1.35)
                             .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
                     }
                     .buttonStyle(.pressable)
@@ -387,7 +387,7 @@ struct FriendCodeCard: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
     private func pill(_ t: String, _ icon: String) -> some View {
-        Label(t, systemImage: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+        Label(t, systemImage: icon).scaledFont(15, .semibold).foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
@@ -397,7 +397,7 @@ struct FaceButton: View {
     let icon: String, label: String
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 22, weight: .medium))
+            Image(systemName: icon).scaledFont(22, .medium, cap: 1.35)
                 .foregroundStyle(Theme.primaryText)
                 .frame(width: 60, height: 60)
                 .background(Theme.primary.opacity(0.12), in: Circle())
@@ -450,7 +450,7 @@ struct FriendsCluster: View {
                     .offset(y: bob ? (i % 2 == 0 ? -6 : 6) : (i % 2 == 0 ? 6 : -6))
                     .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.2), value: bob)
             }
-            Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.deepGreen)
+            Image(systemName: "plus").scaledFont(20, .bold, cap: 1.35).foregroundStyle(Theme.deepGreen)
                 .frame(width: 64, height: 64).background(.white, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.deepGreen, lineWidth: 4))
                 .scaleEffect(bob ? 1.06 : 0.94)
@@ -498,16 +498,16 @@ struct LeaderRow: View {
     let friend: Friend?
     var body: some View {
         HStack(spacing: 12) {
-            Text("\(rank)").font(.system(size: 17, weight: .semibold).monospacedDigit())
+            Text("\(rank)").scaledFont(17, .semibold).monospacedDigit()
                 .foregroundStyle(.secondary).frame(width: 18)
             if let friend { Avatar(friend: friend, size: 32) } else {
-                Image(systemName: "person.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onPrimary)
+                Image(systemName: "person.fill").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                     .frame(width: 32, height: 32).background(Theme.primary, in: Circle())
             }
             Text(name).font(friend == nil ? Typo.headline : Typo.body).foregroundStyle(Theme.ink)
             Spacer()
-            Text("\(count) \(count == 1 ? "spot" : "spots")").font(.system(size: 17, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-            if friend != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary) }
+            Text("\(count) \(count == 1 ? "spot" : "spots")").scaledFont(17, .semibold).monospacedDigit().foregroundStyle(Theme.ink)
+            if friend != nil { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
         }
     }
 }

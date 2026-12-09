@@ -26,7 +26,7 @@ final class TastePrefs: ObservableObject {
     @AppStorage("taste.style") var style: Style = .mix { willSet { objectWillChange.send() } }
     @AppStorage("taste.newcomer") var newcomer = false { willSet { objectWillChange.send() } }
     /// Good-looking, design-led places matter a lot (weighs the "Instagram factor" more).
-    @AppStorage("taste.looks") var looks = false { willSet { objectWillChange.send() } }
+    @AppStorage("taste.looks") var looks = true { willSet { objectWillChange.send() } }
     @AppStorage("taste.rejectedNames") private var rejectedNamesData = Data()
     /// Names behind "Not for me", so every outlet of that place stays hidden.
     var rejectedNames: [String] {
@@ -105,7 +105,7 @@ enum SmartPicks {
                         prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue, looks: t.looks ? "aesthetic" : "any"),
                         notForMe: .init(tooCasual: c.tooCasual, mall: c.mall, pricey: c.pricey, cuisines: c.cuisines),
                         rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow)
-        guard let out: Out = try? await API.call("POST", "/recs/rank", body: body, timeout: 12), !out.picks.isEmpty else { return nil }
+        guard let out: Out = try? await API.call("POST", "/recs/rank", body: body, timeout: 20), !out.picks.isEmpty else { return nil }
         return out.picks
     }
 }

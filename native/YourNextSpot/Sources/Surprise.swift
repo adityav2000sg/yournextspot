@@ -102,6 +102,19 @@ enum Surprise {
                     return (try? await MKLocalSearch(request: r).start().mapItems) ?? []
                 }
             }
+            // Searches as well as "whatever's nearby": the kinds of place you rate well, and the well-reviewed,
+            // good-looking spots people actually seek out. Apple ranks these by relevance, so they're a far better
+            // pool than the nearest units in a mall.
+            for q in queries(store: store, filter: filter) {
+                g.addTask {
+                    let r = MKLocalSearch.Request()
+                    r.naturalLanguageQuery = q
+                    r.resultTypes = .pointOfInterest
+                    r.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: min(radius, 8000) * 2, longitudinalMeters: min(radius, 8000) * 2)
+                    let found = (try? await MKLocalSearch(request: r).start().mapItems) ?? []
+                    return found.filter { ($0.placemark.location?.distance(from: here) ?? .infinity) < min(radius, 8000) * 1.1 }
+                }
+            }
             for await batch in g { items += batch }
         }
 
@@ -120,7 +133,12 @@ enum Surprise {
             var score = 0.0, reason = "Highly specific, close by, and new to you"
             if item.url != nil { score += 2 }            // a real venue usually has its own site
             if item.phoneNumber != nil { score += 0.5 }
-            if chain { score -= 4 }
+            if chain { score -= 6 }
+            // Like the places you love: same cuisine as one you'd go back to, or the same kind of spot.
+            if let cz = place.realCuisine?.lowercased(), taste.lovedCuisines.contains(cz) {
+                score += 2.5; reason = "Like the \(cz) spots you keep going back to"
+            }
+            if taste.lovedAreas.contains(place.area.lowercased()), !place.area.isEmpty { score += 0.75 }
             score += d < 150 ? -1 : (d < radius * 0.8 ? 1 : 0)   // not the place downstairs, not at the very edge
             if let w = taste.experience[place.experience], w > 0 { score += w; reason = "You rate \(place.experience.name.lowercased()) spots highly" }
             if let w = taste.cuisine[place.cuisine.lowercased()], w > 0 { score += w * 1.5; reason = "You keep rating \(place.cuisine.lowercased()) well" }
@@ -146,7 +164,11 @@ enum Surprise {
         let want = filter.map { $0 == .coffee ? "coffee" : $0 == .bar ? "bar" : "restaurant" } ?? ""
         if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip)) {
             let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
-            for r in smart {
+            // Well reviewed only: 4.2 stars from at least 40 reviews where Google knows the place. Unrated ones
+            // stay in the server's order behind the proven ones, never in front.
+            let proven = smart.filter { ($0.rating ?? 0) >= 4.2 && ($0.ratingCount ?? 0) >= 40 }
+            let unknown = smart.filter { $0.rating == nil }
+            for r in proven + unknown {
                 guard let c = byID[r.key] else { continue }
                 if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
                 return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
@@ -154,8 +176,9 @@ enum Surprise {
             }
         }
 
-        // No server ranking: fall back to our own scores, with the press picks after them.
-        scored += talked
+        // No server ranking: fall back to our own scores. The press picks go first (someone reviewed them),
+        // and only places with a real signal behind them (own website, like what you love, a friend's) after.
+        scored = talked + scored.filter { $0.score >= 2 }
         guard !scored.isEmpty else { return nil }
         // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
         if let limit {
@@ -187,15 +210,40 @@ enum Surprise {
         return Pick(place: top[i].place, reason: top[i].reason)
     }
 
+    /// What to search for around you: what you'd go back to, plus the well-reviewed, good-looking places for the
+    /// kind of spot you asked for (or that suits the hour).
+    @MainActor static func queries(store: Store, filter: Experience?) -> [String] {
+        let kinds = filter.map { [$0] } ?? RightNow.order(RightNow.hour)
+        var q: [String] = []
+        for k in kinds.prefix(2) {
+            switch k {
+            case .coffee: q += ["specialty coffee", "aesthetic cafe", "brunch cafe"]
+            case .bar: q += ["cocktail bar", "rooftop bar", "wine bar"]
+            default: q += ["best restaurants", "fine dining", "popular restaurant"]
+            }
+        }
+        // Your favourite cuisines, most loved first.
+        let t = Taste(store)
+        let top = t.cuisine.filter { $0.value > 0 && !$0.key.isEmpty && t.lovedCuisines.contains($0.key) }.sorted { $0.value > $1.value }.prefix(3)
+        if filter == nil || filter == .restaurant { q += top.map { "\($0.key) restaurant" } }
+        return Array(q.prefix(8))
+    }
+
     /// What you like, from your own verdicts: positive for things you rate well, negative for things you don't.
     struct Taste {
         var experience: [Experience: Double] = [:]
         var cuisine: [String: Double] = [:]
+        /// Cuisines and neighbourhoods of the places you'd go back to.
+        var lovedCuisines = Set<String>(), lovedAreas = Set<String>()
         @MainActor init(_ store: Store) {
             for v in store.visits {
                 let w = Double(v.rating.rawValue) - 3   // never -2 … obsessed +2
                 experience[v.place.experience, default: 0] += w * 0.25
                 cuisine[v.place.cuisine.lowercased(), default: 0] += w * 0.5
+                if v.rating.rawValue >= Rating.goBack.rawValue {
+                    if let cz = v.place.realCuisine?.lowercased() { lovedCuisines.insert(cz) }
+                    lovedAreas.insert(v.place.area.lowercased())
+                }
             }
             experience = experience.mapValues { min(2, $0) }
             cuisine = cuisine.mapValues { min(2, $0) }
@@ -370,7 +418,7 @@ struct SurpriseSheet: View {
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let (filter, radius, favourite, limit, skip) = (kind, reach.rawValue, familiar, reach.limit, !taste.rejected.isEmpty)
-            // However slow the network or Apple Maps is, the button never sits on "Picking…" for more than 25 s.
+            // However slow the network or Apple Maps is, the button never sits on "Picking…" for more than 40 s.
             enum Outcome { case found(Surprise.Pick), none, slow }
             let outcome: Outcome = await withTaskGroup(of: Outcome.self) { g in
                 g.addTask { @MainActor in
@@ -378,7 +426,7 @@ struct SurpriseSheet: View {
                     return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
                                                within: limit, skipHitList: skip).map(Outcome.found) ?? .none
                 }
-                g.addTask { try? await Task.sleep(for: .seconds(25)); return .slow }
+                g.addTask { try? await Task.sleep(for: .seconds(40)); return .slow }
                 let first = await g.next() ?? .none
                 g.cancelAll()
                 return first

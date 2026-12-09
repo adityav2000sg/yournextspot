@@ -5,6 +5,7 @@ import {
 } from "../lib/showdown.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
+import { blockedIds } from "../lib/social.js";
 
 /**
  * Chili Showdown rooms. Joining needs no sign-in: a room code plus a per-player secret is enough
@@ -66,11 +67,16 @@ showdownRouter.post("/mine", requireAuth, (req, res) =>
   })
 );
 
-showdownRouter.post("/:code/join", (req, res) => {
+showdownRouter.post("/:code/join", async (req, res) => {
   if (tooManyMisses(req, res)) return;
+  const userId = readToken(req)?.userId;
+  // Someone blocked either way can't walk into the other's own lobby: it looks like any wrong code.
+  const owner = (() => { try { return getRoom(req.params.code).ownerId; } catch { return undefined; } })();
+  const shut = owner && userId && owner !== userId && (await blockedIds(owner)).has(userId);
   send(res, () => {
     try {
-      const { room, me } = joinRoom(req.params.code, req.body?.name, readToken(req)?.userId);
+      if (shut) getRoom("");   // throws the usual "no game on that code" 404
+      const { room, me } = joinRoom(req.params.code, req.body?.name, userId);
       return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
     } catch (e) {
       countMiss(req, e);

@@ -7,12 +7,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 dotenv.config();
 
+export const DEFAULT_JWT_SECRET = "dev-insecure-secret-change-me";
+
 export const env = {
   port: Number(process.env.PORT ?? 8080),
   databaseUrl: process.env.DATABASE_URL ?? "",
-  jwtSecret: process.env.JWT_SECRET ?? "dev-insecure-secret-change-me",
+  jwtSecret: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
   clientOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
-  isProd: process.env.NODE_ENV === "production",
+  // Railway's production environment counts even if NODE_ENV was never set, so dev-only sign-ins and codes stay off there.
+  isProd: process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT_NAME === "production",
 
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   otpFromEmail: process.env.OTP_FROM_EMAIL ?? "YourNextSpot <onboarding@resend.dev>",
@@ -72,6 +75,8 @@ export const env = {
   conciergeDailyCap: Number(process.env.CONCIERGE_DAILY_CAP ?? 200),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.
+  reportsEmail: (process.env.REPORTS_EMAIL ?? "").trim(),
   // Public web page that opens invite links (and hosts privacy/support pages).
   publicWebBase: (process.env.PUBLIC_WEB_BASE || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "") || process.env.PUBLIC_MEDIA_BASE || "https://yournextspot.netlify.app").replace(/\/$/, ""),
 };

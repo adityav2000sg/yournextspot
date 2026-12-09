@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
+import { slidingWindow } from "../lib/rateLimit.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -90,10 +91,18 @@ pagesRouter.get("/og/invite.png", (_req, res) => {
   res.set("Cache-Control", "public, max-age=86400").sendFile(ogInvite);
 });
 
+// Wrong codes per IP. The page names whoever owns a code, so without this it would be a free way to find working
+// codes. Link previews (WhatsApp, iMessage) only open real codes, so they never count.
+const pageMisses = slidingWindow(30, 3_600_000);
+
 pagesRouter.get("/invite/:code", async (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();
+  const ip = req.ip || "unknown";
   // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
-  const inviter = await prisma.user.findFirst({ where: { OR: [{ friendCode: code }, { inviteCode: code }] }, select: { id: true, displayName: true } }).catch(() => null);
+  const inviter = pageMisses.allowed(ip)
+    ? await prisma.user.findFirst({ where: { OR: [{ friendCode: code }, { inviteCode: code }] }, select: { id: true, displayName: true } }).catch(() => null)
+    : null;
+  if (!inviter) pageMisses.hit(ip);
   const first = inviter?.displayName?.trim().split(/\s+/)[0];
   const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";

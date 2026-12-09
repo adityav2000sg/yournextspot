@@ -343,7 +343,9 @@ struct SurpriseSheet: View {
                     guard let why = TastePrefs.NotForMe(rawValue: id) else { return }
                     taste.notForMe(p.place, because: why)
                     if why == .far, let r = Reach(rawValue: reach.rawValue), r != .walk { reach = r == .trip ? .ride : .walk }
-                    askWhy = false; pick = nil; go()
+                    // Back to the form, not straight to another pick: change anything, then press the button.
+                    askWhy = false; pick = nil
+                    note = "Got it, we'll skip places like that. Change anything, then pick again."
                 }
             }
             Spacer(minLength: 0)

@@ -367,7 +367,7 @@ extension Experience {
     var onboardLine: String {
         switch self {
         case .restaurant: "Long lunches to 3am noodles"
-        case .coffee: "Coffee, tea, bakes and the rest"
+        case .coffee: "Coffee, tea, matcha, bakes and the rest"
         case .bar: "Negronis to natural wine"
         }
     }

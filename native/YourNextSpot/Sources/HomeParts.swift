@@ -258,7 +258,7 @@ enum RightNow {
         if case .opensAt(let m) = t {
             let at = OpeningHours.clock(m)
             switch p.experience {
-            case .coffee: return "Opens at \(at). Coffee, sorted."
+            case .coffee: return "Opens at \(at). Café run, sorted."
             case .bar: return "Opens at \(at). First round, sorted."
             case .restaurant: return m < 15 * 60 ? "Opens at \(at). Lunch, sorted." : "Opens at \(at). Dinner, sorted."
             }
@@ -266,9 +266,9 @@ enum RightNow {
         if w?.raining == true { return "Raining out. Stay dry somewhere good." }
         if w?.cold == true, p.experience != .bar { return "Cold out. Something warm, then." }
         switch (slot(h), p.experience) {
-        case (.morning, .coffee): return "Good morning. Coffee first."
+        case (.morning, .coffee): return "Good morning. Café first."
         case (.morning, .restaurant): return t == .open ? "Morning. Breakfast's on." : "Lunch plans, sorted early."
-        case (.lunch, .coffee): return "Coffee after lunch?"
+        case (.lunch, .coffee): return "Café after lunch?"
         case (.lunch, _): return "Lunch plans?"
         case (.afternoon, .coffee): return "Afternoon slump? Fix it."
         case (.afternoon, .bar): return "Early drinks? Go on."
@@ -277,7 +277,7 @@ enum RightNow {
         case (.evening, .restaurant): return "Where's dinner tonight?"
         case (.late, .bar): return "Still up? So are they."
         case (.late, .restaurant): return t == .open ? "Still open. Late bite?" : "Tomorrow's lunch, sorted."
-        case (_, .coffee): return "Tomorrow's coffee, sorted."
+        case (_, .coffee): return "Tomorrow's café run, sorted."
         case (_, .bar): return "Tonight, sorted early."
         }
     }

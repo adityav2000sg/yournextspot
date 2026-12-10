@@ -322,8 +322,8 @@ struct ShareComposer: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     if let rendered {
-                        ShareLink(item: Image(uiImage: rendered), message: Text(message),
-                                  preview: SharePreview(content.place.name, image: Image(uiImage: rendered))) {
+                        // Instagram and Stories get the picture alone; Messages and the rest get it with the words.
+                        RichShareButton(image: { rendered }, url: nil, text: message, title: content.place.name) {
                             Label("Share to your story", systemImage: "square.and.arrow.up")
                                 .font(Typo.headline).foregroundStyle(.white)
                                 .frame(maxWidth: .infinity, minHeight: 52)

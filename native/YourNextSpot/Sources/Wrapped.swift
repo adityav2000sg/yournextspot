@@ -196,9 +196,9 @@ struct WrappedView: View {
         .accessibilityAction(named: "Previous slide") { go(-1, count: s.count) }
         .accessibilityScrollAction { edge in go(edge == .trailing || edge == .bottom ? 1 : -1, count: s.count) }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
-            ShareLink(item: Image(uiImage: item.image),
-                      message: Text("My \(String(d.year)) in spots, on Chili: \(ShareLinks.appStore?.absoluteString ?? AppConfig.apiBase.absoluteString)"),
-                      preview: SharePreview("My \(String(d.year)) on Chili", image: Image(uiImage: item.image))) {
+            RichShareButton(image: { item.image }, url: nil,
+                            text: "My \(String(d.year)) in spots, on Chili: \(ShareLinks.appStore?.absoluteString ?? AppConfig.apiBase.absoluteString)",
+                            title: "My \(String(d.year)) on Chili") {
                 Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
             }
             .presentationDetents([.height(160)])

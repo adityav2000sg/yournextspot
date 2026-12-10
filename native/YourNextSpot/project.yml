@@ -27,6 +27,9 @@ targets:
     entitlements:
       path: YourNextSpot.entitlements
       properties:
+        # A Chili domain goes alongside the Railway one (keep both, so links already sent still open the app):
+        # add "applinks:<domain>" and "appclips:<domain>" here and in ChiliClip below, and serve the same AASA there.
+        # Links are matched by path (/invite/…, /showdown/…), never by host, so nothing else in the app changes.
         com.apple.developer.associated-domains: ["applinks:server-production-86e3bd3e.up.railway.app", "appclips:server-production-86e3bd3e.up.railway.app"]
         com.apple.developer.applesignin: [Default]
         com.apple.developer.group-session: true

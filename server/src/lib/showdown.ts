@@ -171,7 +171,46 @@ function player(r: Room, secret: unknown): Player {
   const p = r.players.find((x) => x.secret === secret);
   if (!p) throw new ShowdownError(403, "You're not in this game. Join with the code first.");
   p.lastSeen = Date.now();
+  tidy(r);
   return p;
+}
+
+/** A host whose phone has gone quiet this long (app closed without leaving) hands the game to someone still here. */
+export const HOST_QUIET_MS = 45_000;
+/** In the lobby or after the winner, a seat nobody's phone has checked on for this long is cleared. */
+export const GHOST_MS = 120_000;
+
+/**
+ * Nobody waits on a vanished phone: the host role moves to the longest-seated player who's still around (so
+ * Start and Play again keep working), and ghosts leave the lobby so "3 at the table" stays true. Mid-round,
+ * seats stay (the swipe and vote timers carry the round on without them).
+ */
+export function tidy(r: Room, now = Date.now()) {
+  let changed = false;
+  if (r.phase === "lobby" || r.phase === "done") {
+    const gone = r.players.filter((p) => now - p.lastSeen > GHOST_MS);
+    if (gone.length && gone.length < r.players.length) {
+      r.players = r.players.filter((p) => !gone.includes(p));
+      for (const g of gone) delete r.offered[g.id];
+      changed = true;
+    }
+  }
+  const host = r.players.find((p) => p.id === r.hostId);
+  if (!host || now - host.lastSeen > HOST_QUIET_MS) {
+    const next = r.players.filter((p) => now - p.lastSeen <= HOST_QUIET_MS).sort((a, b) => a.joinedAt - b.joinedAt)[0];
+    if (next && next.id !== r.hostId) {
+      r.hostId = next.id;
+      changed = true;
+    }
+  }
+  if (changed) bump(r);
+}
+
+/** A phone checking on the room (the long poll) counts as still being here. */
+export function touch(r: Room, secret: unknown, now = Date.now()) {
+  const p = r.players.find((x) => x.secret === secret);
+  if (p) p.lastSeen = now;
+  tidy(r, now);
 }
 
 function seat(r: Room, name: string, userId?: string, fallback = "Friend"): Player {

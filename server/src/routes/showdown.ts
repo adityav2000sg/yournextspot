@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import {
   ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, openMine, personalCode, playAgain, publicRoom,
-  secretToId, startRoom, submitSwipes, vote, waitForChange,
+  secretToId, startRoom, submitSwipes, touch, vote, waitForChange,
 } from "../lib/showdown.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -89,6 +89,7 @@ showdownRouter.get("/:code", async (req, res) => {
   if (tooManyMisses(req, res)) return;
   try {
     const room = getRoom(req.params.code);
+    touch(room, secretOf(req));
     const since = Number(req.query.v);
     if (Number.isFinite(since)) {
       let closed = false;

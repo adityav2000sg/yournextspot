@@ -127,3 +127,48 @@ test("My code: the same code every time, hosted by its owner, joinable from anyw
   assert.notEqual(other.room.code, code);
   reset();
 });
+
+test("a host whose phone goes quiet hands the game on, and lobby ghosts are cleared", async () => {
+  const { createRoom, joinRoom, getRoom, tidy, touch, HOST_QUIET_MS, GHOST_MS, _reset: reset } = await import("../server/src/lib/showdown.ts");
+  reset();
+  const { room, me: host } = createRoom("Aditya", "Anything");
+  const { me: maya } = joinRoom(room.code, "Maya");
+  const { me: sam } = joinRoom(room.code, "Sam");
+  const r = getRoom(room.code);
+  const now = Date.now();
+
+  // Host closed the app 60 s ago; Maya and Sam are still polling.
+  r.players.find((p) => p.id === host.id)!.lastSeen = now - HOST_QUIET_MS - 15_000;
+  touch(r, maya.secret, now);
+  touch(r, sam.secret, now);
+  assert.equal(r.hostId, maya.id, "the longest-seated player still here becomes host");
+  assert.equal(r.players.length, 3, "a quiet host isn't removed before the ghost limit");
+
+  // Two minutes on, the old host's seat is cleared from the lobby.
+  touch(r, maya.secret, now + GHOST_MS);
+  touch(r, sam.secret, now + GHOST_MS);
+  tidy(r, now + GHOST_MS + 1);
+  assert.deepEqual(r.players.map((p) => p.name).sort(), ["Maya", "Sam"]);
+  assert.equal(r.hostId, maya.id);
+
+  // Nobody else around: the only seat is never cleared, and keeps hosting.
+  r.players.find((p) => p.id === sam.id)!.lastSeen = 0;
+  r.players.find((p) => p.id === maya.id)!.lastSeen = 0;
+  tidy(r, now + 10 * GHOST_MS);
+  assert.ok(r.players.length >= 1);
+  reset();
+});
+
+test("mid-round seats stay put even when quiet (timers carry the round)", async () => {
+  const { createRoom, joinRoom, getRoom, tidy, offerCards, startRoom, GHOST_MS, _reset: reset } = await import("../server/src/lib/showdown.ts");
+  reset();
+  const { room, me: host } = createRoom("Aditya", "Anything");
+  const { me: maya } = joinRoom(room.code, "Maya");
+  offerCards(room.code, host.secret, [card("a"), card("b"), card("c")]);
+  startRoom(room.code, host.secret);
+  const r = getRoom(room.code);
+  r.players.find((p) => p.id === maya.id)!.lastSeen = 0;
+  tidy(r, Date.now() + GHOST_MS * 2);
+  assert.equal(r.players.length, 2);
+  reset();
+});

@@ -68,6 +68,8 @@ struct FriendsView: View {
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
+            // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
+            .toolbar(.visible, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .sheet(isPresented: $findingFriends, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }

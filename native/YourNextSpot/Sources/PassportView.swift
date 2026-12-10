@@ -74,7 +74,7 @@ struct PassportView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 110)
+                .padding(.bottom, 24)
                 .animation(.snappy, value: filter)
             }
             .background(Theme.ground)
@@ -85,6 +85,8 @@ struct PassportView: View {
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
+            // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
+            .toolbar(.visible, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)).zoomFrom("hottakes") }

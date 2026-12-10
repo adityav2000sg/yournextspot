@@ -159,3 +159,52 @@ struct ChiliCardPreview: View {
         .dynamicTypeSize(.large)
     }
 }
+
+/// The Chili card, offered outside Profile: on Home once (closable for good), and on Your eating type.
+struct WalletPromo: View {
+    @EnvironmentObject var session: Session
+    @EnvironmentObject var store: Store
+    @ObservedObject private var card = WalletCard.shared
+    @AppStorage("walletPromo.closed") private var closed = false
+    @State private var added = false
+    /// On Home: a closable tile that goes once the card's in Wallet. Elsewhere: always there, and says so when it is.
+    var onHome = false
+
+    static func showsOnHome(_ card: WalletCard, signedIn: Bool) -> Bool {
+        signedIn && card.pass != nil && card.canAdd && !card.inWallet && !UserDefaults.standard.bool(forKey: "walletPromo.closed")
+    }
+
+    var body: some View {
+        if let pass = card.pass, card.canAdd, !(onHome && (closed || card.inWallet)) {
+            VStack(alignment: .leading, spacing: 12) {
+                if onHome {
+                    HStack {
+                        Text("Your Chili card").font(Typo.headline)
+                        Spacer()
+                        Button { withAnimation(.easeOut(duration: 0.3)) { closed = true } } label: {
+                            Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary).frame(width: 36, height: 36)
+                        }
+                        .accessibilityLabel("Close")
+                    }
+                    ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
+                                     cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "")
+                }
+                if added || card.inWallet {
+                    Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)
+                } else {
+                    Text(onHome ? "Your taste, in your Wallet. Friends scan it to add you, right at the table."
+                         : "Your card takes your eating type's colour, and friends can scan it to add you.")
+                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    AddPassToWalletButton([pass]) { ok in
+                        if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                    }
+                    .addPassToWalletButtonStyle(.blackOutline)
+                    .frame(height: 48)
+                }
+            }
+            .padding(onHome ? 16 : 0)
+            .background { if onHome { RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card) } }
+            .transition(.opacity)
+        }
+    }
+}

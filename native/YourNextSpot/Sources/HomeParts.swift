@@ -650,8 +650,8 @@ struct BestOfCard: View {
             let lead = current?.color ?? Theme.primary
             VStack(alignment: .leading, spacing: 12) {
                 // Every spot, not just the top five: the full list, sortable and searchable.
-                NavigationLink(value: Route.spots) {
-                    SectionHeader(title: "Your best", action: store.spotCount > top.count ? "All \(store.spotCount) spots" : nil)
+                NavigationLink(value: Route.ranking(current)) {
+                    SectionHeader(title: "Your best", action: store.spotCount > top.count ? "Full ranking" : nil)
                 }
                 .buttonStyle(.plain)
                 if kinds.count > 1 {
@@ -773,17 +773,25 @@ struct MakeItYours: View {
     @ObservedObject private var queue = RateQueue.shared
     @ObservedObject private var walk = WalkPast.shared
     @AppStorage("walkPastPrimerDismissed") private var walkDismissed = false
+    @AppStorage("walletPromo.closed") private var walletClosed = false
+    @EnvironmentObject var session: Session
+    @ObservedObject private var card = WalletCard.shared
     var onImport: () -> Void
     var body: some View {
         let importing = ImportSuggestion.shows(store: store, queue: queue)
         let walking = !walk.enabled && !walkDismissed && store.wantToGo.count >= 3 && !AppConfig.demo
-        if importing || walking {
-            TidyStack {
-                SectionHeader(title: "Make it yours")
-                ImportSuggestion(onImport: onImport)
-                WalkPastPrimer()
+        let wallet = !walletClosed && WalletPromo.showsOnHome(card, signedIn: session.user != nil)
+        Group {
+            if importing || walking || wallet {
+                TidyStack {
+                    SectionHeader(title: "Make it yours")
+                    WalletPromo(onHome: true)
+                    ImportSuggestion(onImport: onImport)
+                    WalkPastPrimer()
+                }
             }
         }
+        .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
     }
 }
 

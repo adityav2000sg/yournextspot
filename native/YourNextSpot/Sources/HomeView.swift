@@ -143,7 +143,7 @@ struct HomeView: View {
                     }
                 }
                 .padding(.top, 8)
-                .padding(.bottom, 96)   // the last section clears the floating tab bar
+                .padding(.bottom, 24)   // the tab view already lifts content above the tab bar
             }
             .onScrollGeometryChange(for: CGFloat.self) { g in -(g.contentOffset.y + g.contentInsets.top) } action: { _, over in
                 pull = min(1, max(0, over / 90))
@@ -158,6 +158,8 @@ struct HomeView: View {
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
+            // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
+            .toolbar(.visible, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }

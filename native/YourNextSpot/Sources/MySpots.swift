@@ -7,14 +7,17 @@ struct MySpotsView: View {
 
     @EnvironmentObject var store: Store
     @State private var mode: Mode
-    @State private var kind: Experience? = nil
-    @State private var order: Order = .ranked
+    @State private var kind: Experience?
+    @State private var order: Order
     @State private var visitOrder: VisitOrder = .recent
     @State private var filter = SpotFilter()
     @State private var filtering = false
     @State private var query = ""
 
-    init(mode: Mode = .spots) { _mode = State(initialValue: mode) }
+    /// Opened from your spots count: newest first. Opened from Your best: the full ranking, of the kind you picked.
+    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil) {
+        _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
+    }
 
     enum Order: String, CaseIterable, Identifiable {
         case ranked, recent, most, name

@@ -13,6 +13,7 @@ struct EatingTypeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if let a = types.current { ArchetypeFace(a: a, allFacts: true) }
+                WalletPromo()
                 why
                 mix
                 when
@@ -30,6 +31,7 @@ struct EatingTypeView: View {
         .task {
             withAnimation(.easeOut(duration: 0.3)) { shown = true }
             await types.load()
+            if WalletCard.shared.pass == nil { await WalletCard.shared.load() }
             await profiles.loadAll(store.friends)
         }
     }

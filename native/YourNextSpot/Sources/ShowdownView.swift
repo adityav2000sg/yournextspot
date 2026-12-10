@@ -683,7 +683,9 @@ struct SDWaitingScreen: View {
             VStack(spacing: 26) {
                 Spacer()
                 Text("Votes are in.").font(Typo.display(36))
-                Text("Waiting on the slowpokes.").font(Typo.body).foregroundStyle(.secondary)
+                Text(room.players.count <= 1 ? "Tallying your picks." : "Waiting on the slowpokes.").font(Typo.body).foregroundStyle(.secondary)
+                // Scrolls sideways when the group is big, so six faces never push past a small phone's edge.
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 18) {
                     ForEach(room.players) { p in
                         VStack(spacing: 8) {
@@ -699,6 +701,10 @@ struct SDWaitingScreen: View {
                         }
                     }
                 }
+                .padding(.horizontal, 4)
+                .frame(minWidth: UIScreen.main.bounds.width - 40)
+                }
+                .scrollBounceBehavior(.basedOnSize)
                 .sensoryFeedback(.success, trigger: room.players.filter(\.swiped).count)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let s = Int(ceil(max(0, (room.swipeEndsAt ?? sd.now) - sd.now) / 1000))

@@ -38,6 +38,15 @@ struct HomeView: View {
             SectionHeader(title: "Your lists", action: nil).padding(.horizontal, 16)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
+                    // Every spot you've been to, as the first folder.
+                    if !store.visits.isEmpty {
+                        ZoomLink(value: Route.spots) {
+                            ListCard(name: "All your spots", places: Array(store.visits.sorted { $0.visitDate > $1.visitDate }.map(\.place)
+                                .reduce(into: [Place]()) { out, p in if !out.contains(where: { Outlet.key($0) == Outlet.key(p) }) && out.count < 4 { out.append(p) } }),
+                                     count: store.spotCount, icon: "list.bullet")
+                        }
+                        .buttonStyle(.pressable)
+                    }
                     ZoomLink(value: Route.list(Store.hitListKey)) {
                         // This city first, then everywhere else.
                         ListCard(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")

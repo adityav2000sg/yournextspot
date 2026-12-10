@@ -692,6 +692,19 @@ struct BestOfCard: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 4)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                // Every spot you've been to, everywhere: one tap, always here.
+                ZoomLink(value: Route.spots) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "list.bullet").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                        Text("All your spots").font(Typo.headline).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Text("\(store.spotCount)").font(Typo.headline).monospacedDigit().foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+                .buttonStyle(.pressable)
             }
         }
     }

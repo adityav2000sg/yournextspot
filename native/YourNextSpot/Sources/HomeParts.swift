@@ -32,38 +32,48 @@ struct HomeHero: View {
         // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
         let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
         VStack(spacing: 0) {
-            Map(initialPosition: .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
-                ForEach(pins.visited) { p in
-                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience) }
-                        .annotationTitles(.hidden)
-                }
-                ForEach(pins.wants) { p in
-                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
-                        .annotationTitles(.hidden)
-                }
-            }
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-            .allowsHitTesting(false)
-            .id("\(city.id)|\(where_.nearby == true)")
-            .frame(height: 230)
-            // The world turns to your city and dives in, then fades to your map with its pins.
-            .overlay {
-                if flying {
-                    GlobeFlight(target: city.center, span: city.span) {
-                        withAnimation(.easeOut(duration: 0.7)) { flying = false }
+            // The map opens the full map; the spot count under it opens Your spots. Two links side by side, not one
+            // inside the other (a link inside another link's label never gets the tap).
+            ZoomLink(value: Route.map) {
+                Map(initialPosition: .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
+                    ForEach(pins.visited) { p in
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience) }
+                            .annotationTitles(.hidden)
                     }
-                    .id(flight)
-                    .transition(.opacity)
+                    ForEach(pins.wants) { p in
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
+                            .annotationTitles(.hidden)
+                    }
+                }
+                .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+                .allowsHitTesting(false)
+                .id("\(city.id)|\(where_.nearby == true)")
+                .frame(height: 230)
+                // The world turns to your city and dives in, then fades to your map with its pins.
+                .overlay {
+                    if flying {
+                        GlobeFlight(target: city.center, span: city.span) {
+                            withAnimation(.easeOut(duration: 0.7)) { flying = false }
+                        }
+                        .id(flight)
+                        .transition(.opacity)
+                    }
+                }
+                .contentShape(Rectangle())   // the map ignores touches, so make the whole picture open the full map
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").scaledFont(13, .semibold, cap: 1.35)
+                        .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
                 }
             }
-            .contentShape(Rectangle())   // the map ignores touches, so make the whole picture open the full map
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right").scaledFont(13, .semibold, cap: 1.35)
-                    .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
-            }
+            .buttonStyle(.pressable)
 
             HStack(spacing: 0) {
-                HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
+                // Tapping your spot count opens the full list of them.
+                NavigationLink(value: Route.spots) {
+                    HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows every spot you've been")
                 Divider().frame(height: 34)
                 // City and country coverage lives on Passport; Home keeps it simple.
                 HeroStat(value: Double(store.monthCount), label: "this month")
@@ -639,7 +649,11 @@ struct BestOfCard: View {
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(5))
             let lead = current?.color ?? Theme.primary
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Your best")
+                // Every spot, not just the top five: the full list, sortable and searchable.
+                NavigationLink(value: Route.spots) {
+                    SectionHeader(title: "Your best", action: store.spotCount > top.count ? "All \(store.spotCount) spots" : nil)
+                }
+                .buttonStyle(.plain)
                 if kinds.count > 1 {
                     // Scrolls sideways on a small phone or with large text, rather than squashing the pills.
                     ScrollView(.horizontal, showsIndicators: false) {

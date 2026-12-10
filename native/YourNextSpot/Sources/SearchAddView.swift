@@ -161,7 +161,7 @@ struct SearchAddView: View {
         // Yours, then friends' spots (so "baker cook dempsey" finds the Dempsey outlet a friend saved).
         var seen = Set<String>()
         let pool = (store.places + store.friendVisits.map(\.place)).filter { seen.insert($0.id).inserted }
-        return pool.filter { p in
+        let hits = pool.filter { p in
             guard filter == nil || p.experience == filter else { return false }
             if let f = found {
                 let c = CLLocation(latitude: f.area.center.latitude, longitude: f.area.center.longitude)
@@ -173,6 +173,11 @@ struct SearchAddView: View {
             return SearchWords.nameMatches(p.name, expanded) || p.name.lowercased().contains(q)
                 || (mine && (p.cuisine.lowercased().contains(q) || p.area.lowercased().contains(q) || p.city.lowercased().contains(q)))
         }
+        // A friend's copy of a spot you have (another ID, the same venue) is listed once: yours comes first.
+        var out: [Place] = []
+        for p in hits where !out.contains(where: { o in PlaceSearch.sameName(o.name, p.name)
+            && CLLocation(latitude: o.lat, longitude: o.lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 200 }) { out.append(p) }
+        return out
     }
 
     /// Apple's results, sorted into places you can actually get to first: near you, then the city
@@ -204,13 +209,13 @@ struct SearchAddView: View {
 
     private var groups: [OutletGroup] { sections.flatMap(\.groups) }
 
-    /// One of your spots that Apple found too: the same Apple ID, or the same name within 80 m.
+    /// One of your spots that Apple found too: the same Apple ID, or the same name (give or take a branch
+    /// suffix) close by. Saved spots can sit a little off Apple's pin, so "close" is 200 m.
     static func isSame(_ p: Place, _ i: MKMapItem) -> Bool {
         if let id = i.identifier?.rawValue, id == p.id { return true }
-        let n = PlaceSearch.fold(p.name)
-        guard !n.isEmpty, n == PlaceSearch.fold(i.name) else { return false }
+        guard PlaceSearch.sameName(p.name, i.name) else { return false }
         let c = i.placemark.coordinate
-        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 80
+        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 200
     }
 
     /// Every outlet of a chain gathered under one name.
@@ -629,7 +634,7 @@ struct PlaceResultRow: View {
         let pm = item?.placemark
         let street = [pm?.subThoroughfare, pm?.thoroughfare].compactMap { $0 }.joined(separator: " ")
         // The area people say ("Dempsey", not Apple's "Tanglin"), then the street so the right outlet is clear.
-        let area = place.areaName ?? place.area
+        let area = (pm.flatMap { Precinct.name(at: $0.coordinate, street: $0.thoroughfare) }) ?? place.areaName ?? place.area
         let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? nil : area, street]
         var seen = Set<String>()
         return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: " · ")

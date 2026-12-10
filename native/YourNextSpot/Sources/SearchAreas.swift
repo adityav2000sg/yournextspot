@@ -26,7 +26,7 @@ enum SearchWords {
             (names, Area(name: names[0].capitalized, center: .init(latitude: lat, longitude: lng), radius: r))
         }
         return [
-            a(["dempsey", "dempsey hill", "dempsey road"], 1.3047, 103.8107),
+            a(["dempsey", "dempsey hill", "dempsey road", "tanglin village"], 1.3045, 103.8122),
             a(["holland village", "holland v", "hv", "holland"], 1.3113, 103.7960),
             a(["tiong bahru"], 1.2850, 103.8312),
             a(["keong saik"], 1.2804, 103.8417, 600),

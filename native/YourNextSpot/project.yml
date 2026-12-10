@@ -52,7 +52,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "36"
+        CURRENT_PROJECT_VERSION: "37"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -85,7 +85,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "36"
+        CURRENT_PROJECT_VERSION: "37"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -107,7 +107,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "36"
+        CURRENT_PROJECT_VERSION: "37"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -141,7 +141,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "36"
+        CURRENT_PROJECT_VERSION: "37"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -149,5 +149,5 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near the group. Your exact location never leaves your phone."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near the group."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili looks for Showdown games on phones near you."

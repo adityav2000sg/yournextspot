@@ -32,12 +32,18 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     /// At launch (including when iOS relaunches us in the background for a region or a big move).
     func wake() {
+        #if APPCLIP
+        return
+        #endif
         if enabled, manager.authorizationStatus == .authorizedAlways { manager.startMonitoringSignificantLocationChanges() }
     }
 
     var needsSettings: Bool { enabled && (status == .denied || status == .restricted || status == .authorizedWhenInUse) }
 
     func setEnabled(_ on: Bool) {
+        #if APPCLIP
+        return   // the App Clip plays a Showdown and nothing else: no background location
+        #else
         enabled = on
         UserDefaults.standard.set(on, forKey: "walkPast")
         if on {
@@ -52,11 +58,14 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
             manager.stopMonitoringSignificantLocationChanges()
             for r in manager.monitoredRegions where r.identifier.hasPrefix(Self.prefix) { manager.stopMonitoring(for: r) }
         }
+        #endif
     }
 
     private func start() {
+        #if !APPCLIP
         manager.startMonitoringSignificantLocationChanges()
         refreshRegions(around: manager.location)
+        #endif
     }
 
     func snooze(_ placeID: String) {
@@ -98,6 +107,9 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func refreshRegions(around here: CLLocation?) {
+        #if APPCLIP
+        return
+        #else
         guard enabled, manager.authorizationStatus == .authorizedAlways,
               CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
         var all = saved()
@@ -118,6 +130,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
             r.notifyOnExit = true
             manager.startMonitoring(for: r)
         }
+        #endif
     }
 
     // MARK: When you walk past
@@ -184,10 +197,14 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task { @MainActor in
             self.status = s
             guard self.enabled else { return }
+            #if !APPCLIP
             if s == .authorizedWhenInUse, self.wantsAlways {
                 self.wantsAlways = false
                 self.manager.requestAlwaysAuthorization()
-            } else if s == .authorizedAlways {
+                return
+            }
+            #endif
+            if s == .authorizedAlways {
                 self.start()
             }
         }

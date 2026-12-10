@@ -104,6 +104,9 @@ final class CalendarWatch: ObservableObject {
 
     /// Kept for callers that just want "look now".
     func scan(store: Store) async {
+        #if APPCLIP
+        return
+        #endif
         if task == nil || !scanning { start(store: store) }
     }
 
@@ -379,7 +382,11 @@ final class CalendarWatch: ObservableObject {
     /// After the explainer card: now let iOS ask, then look.
     func connect(store: Store) async {
         canAsk = false
+        #if APPCLIP
+        return
+        #else
         guard (try? await events.requestFullAccessToEvents()) == true else { return }
+        #endif
         start(store: store)
     }
 

@@ -3,6 +3,7 @@ import MapKit
 
 struct HomeView: View {
     @EnvironmentObject var store: Store
+    @State private var namingList = false
     @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : [])
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
@@ -31,18 +32,32 @@ struct HomeView: View {
         withAnimation(.snappy) { refreshing = false }
     }
 
-    @ViewBuilder private var listsShelf: some View {
-        if !store.lists.isEmpty {
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: "Your lists", action: store.lists.count == 1 ? "1 list" : "\(store.lists.count) lists").padding(.horizontal, 16)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(store.lists) { l in ZoomLink(value: Route.list(l.id)) { ListCard(list: l) }.buttonStyle(.plain) }
+    /// Your lists as folders: the Hit list first, then yours, then a New list. Always there, so making one is obvious.
+    private var listsShelf: some View {
+        VStack(alignment: .leading, spacing: Theme.inside) {
+            SectionHeader(title: "Your lists", action: nil).padding(.horizontal, 16)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ZoomLink(value: Route.list(Store.hitListKey)) {
+                        // This city first, then everywhere else.
+                        ListCard(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
                     }
-                    .padding(.horizontal, 16)
+                    .buttonStyle(.pressable)
+                    ForEach(store.lists) { l in
+                        ZoomLink(value: Route.list(l.id)) { ListCard(name: l.name, places: l.places) }.buttonStyle(.pressable)
+                    }
+                    Button { namingList = true } label: { NewListCard() }.buttonStyle(.pressable)
                 }
+                .padding(.horizontal, 16)
             }
-            .gapAbove(Theme.homeSection)
+        }
+        .gapAbove(Theme.homeSection)
+        .sheet(isPresented: $namingList) {
+            ListNameSheet(title: "New list", action: "Create") { name in
+                let id = store.newList(name)
+                // Land in the new, empty list, where Add spots fills it.
+                Task { try? await Task.sleep(for: .milliseconds(450)); path.append(.list(id)) }
+            }
         }
     }
 
@@ -116,22 +131,6 @@ struct HomeView: View {
                     // Deciding where to go: a Showdown with friends, and Surprise me once we know your taste.
                     DecideSection(onSurprise: { showSurprise = true })
                         .padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
-
-                    if !store.wantToGo.isEmpty {
-                    VStack(alignment: .leading, spacing: Theme.inside) {
-                        SectionHeader(title: "Hit list", action: "\(store.wantToGo.count) to try").padding(.horizontal, 16)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 12) {
-                                // This city first, then everywhere else, so a saved spot abroad is never hidden.
-                                ForEach(store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }) { p in
-                                    ZoomLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                        }
-                    }
-                    .gapAbove(Theme.homeSection)
-                    }
 
                     listsShelf
 

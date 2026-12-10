@@ -5,8 +5,7 @@ struct SaveToListSheet: View {
     let place: Place
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var newName = ""
-    @FocusState private var naming: Bool
+    @State private var naming = false
 
     var body: some View {
         NavigationStack {
@@ -16,37 +15,91 @@ struct SaveToListSheet: View {
                         withAnimation(.snappy) { store.setHitList(place, on: !store.wantToGo.contains(place)) }
                     }
                     ForEach(store.lists) { l in
-                        ListRow(icon: "list.bullet", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
+                        ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
                             withAnimation(.snappy) { store.toggle(place, in: l) }
                         }
                     }
-                    VStack(alignment: .leading, spacing: 12) {
+                    Button { naming = true } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
                                 .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            TextField("New list: Birthday dinners, Spicy…", text: $newName)
-                                .font(Typo.body).focused($naming).submitLabel(.done)
-                                .onSubmit(create)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer()
                         }
+                        .padding(12)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
-                    .padding(12)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .buttonStyle(.pressable)
                 }
                 .padding(16)
             }
             .background(Theme.ground)
             .navigationTitle("Save \(place.name) to…")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { create(); dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(isPresented: $naming) {
+                ListNameSheet(title: "New list", action: "Create") { name in
+                    withAnimation(.snappy) { _ = store.newList(name, with: place) }
+                }
+            }
         }
     }
+}
 
-    private func create() {
-        let name = newName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
-        withAnimation(.snappy) { store.addList(name, emoji: "", with: place) }
-        newName = ""
+/// Naming a list: a field, a few ideas to tap, and one button. Used for new lists and renames.
+struct ListNameSheet: View {
+    let title: String
+    let action: String
+    var initial = ""
+    var onDone: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var focused: Bool
+    private let ideas = ["Date night", "Laptop cafés", "Cheap and cheerful", "Out-of-towners", "Late night"]
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                TextField("Name your list", text: $name)
+                    .font(Typo.display(26)).focused($focused).submitLabel(.done).onSubmit(done)
+                    .padding(16)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                if initial.isEmpty {
+                    Text("Or start with one of these").font(Typo.secondary).foregroundStyle(.secondary)
+                    FlowLayout(spacing: 8) {
+                        ForEach(ideas, id: \.self) { i in
+                            Button { name = i } label: { TagChip(text: i, color: Theme.primary, selected: name == i) }
+                                .buttonStyle(.pressable)
+                        }
+                    }
+                }
+                Spacer()
+            }
+            .padding(16)
+            .background(Theme.ground)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action) { done() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear { name = initial; focused = true }
+        }
+        .presentationDetents([.medium])
+        .presentationCornerRadius(28)
+    }
+
+    private func done() {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty else { return }
+        onDone(n)
+        dismiss()
     }
 }
 
@@ -78,77 +131,173 @@ struct ListRow: View {
     }
 }
 
-/// A list on Home: a little mosaic of its spots plus the name.
+/// A list on Home, as a folder: a collage of up to four of its spots (or its colour when empty), the name and the count.
 struct ListCard: View {
-    let list: SpotList
-    @EnvironmentObject var store: Store
+    let name: String
+    let places: [Place]
+    var tint: Color = Theme.primary
+    var icon = "folder.fill"
     var body: some View {
-        let places = Array(list.places.prefix(4))
+        let shown = Array(places.prefix(4))
         VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .topTrailing) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
-                    ForEach(0..<4, id: \.self) { i in
-                        if i < places.count {
-                            Color.clear.frame(height: 52)
-                                .overlay(PlaceThumb(place: places[i], size: CGSize(width: 150, height: 104), corner: 0))
-                                .clipped()
-                        } else {
-                            Rectangle().fill(Theme.fill).frame(height: 52)
+            Group {
+                if shown.isEmpty {
+                    tint.opacity(0.16)
+                        .overlay(Image(systemName: icon).scaledFont(30, .semibold, cap: 1.35).foregroundStyle(tint.opacity(0.7)))
+                } else if shown.count == 1 {
+                    PlaceThumb(place: shown[0], size: CGSize(width: 300, height: 220), corner: 0, hero: true)
+                } else {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 3), GridItem(.flexible())], spacing: 3) {
+                        ForEach(0..<4, id: \.self) { i in
+                            if i < shown.count {
+                                Color.clear.frame(height: 52)
+                                    .overlay(PlaceThumb(place: shown[i], size: CGSize(width: 150, height: 104), corner: 0))
+                                    .clipped()
+                            } else {
+                                Rectangle().fill(tint.opacity(0.12)).frame(height: 52)
+                            }
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            Text(list.name).font(Typo.headline).lineLimit(1)
-            Text(list.placeIDs.count == 1 ? "1 spot" : "\(list.placeIDs.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+            .frame(width: 150, height: 107)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            HStack(spacing: 5) {
+                Image(systemName: icon).scaledFont(11, .bold, cap: 1.35).foregroundStyle(tint)
+                Text(name).font(Typo.headline).lineLimit(1)
+            }
+            Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
         }
         .frame(width: 150, alignment: .leading)
+        .foregroundStyle(Theme.ink)
     }
 }
 
-/// One of your lists, full size.
+/// The "New list" folder at the end of Home's lists.
+struct NewListCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                .overlay(Image(systemName: "plus").scaledFont(26, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
+                .frame(width: 150, height: 107)
+            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
+            Text("Date night, laptop cafés…").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(width: 150, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("New list")
+    }
+}
+
+/// One of your lists, full size. The Hit list opens here too; it can't be renamed or deleted.
 struct ListDetailView: View {
     let listID: String
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    @State private var renaming = false
+    @State private var adding = false
+
+    private var isHitList: Bool { listID == Store.hitListKey }
+
     var body: some View {
         let list = store.lists.first { $0.id == listID }
+        let places = store.places(inList: listID)
+        let name = isHitList ? "Hit list" : (list?.name ?? "List")
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                if let list {
-                    if list.places.isEmpty {
-                        Text("Nothing here yet. Tap the bookmark on any spot to add it.")
-                            .font(Typo.body).foregroundStyle(.secondary).padding(.vertical, 40)
-                    }
-                    ForEach(list.places) { p in
-                        ZoomLink(value: Route.place(p)) {
-                            ResultRow(experience: p.experience, title: p.name, subtitle: p.subtitle, badge: store.visited(p) ? "Been" : nil)
+                if isHitList || list != nil {
+                    if places.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Nothing here yet.").font(Typo.title)
+                            Text(isHitList ? "Spots you want to try land here." : "Fill it with spots you've been to or want to try.")
+                                .font(Typo.body).foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("Remove from \(list.name)", systemImage: "minus.circle") { store.toggle(p, in: list) }
+                        .padding(.top, 24)
+                    } else {
+                        Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                        VStack(spacing: 0) {
+                            ForEach(places) { p in
+                                ZoomLink(value: Route.place(p)) {
+                                    ResultRow(experience: p.experience, title: p.name, subtitle: p.subtitle, badge: store.visited(p) ? "Been" : nil)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Remove from \(name)", systemImage: "minus.circle") { withAnimation(.snappy) { store.set(p, inList: listID, on: false) } }
+                                }
+                            }
                         }
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                     }
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    PrimaryButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 8)
                 }
             }
             .padding(16)
         }
         .background(Theme.ground)
-        .navigationTitle(list?.name ?? "List")
+        .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
-                } label: { Image(systemName: "ellipsis.circle") }
-                .accessibilityLabel("List options")
+            if !isHitList {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Rename", systemImage: "pencil") { renaming = true }
+                        Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("List options")
+                }
             }
         }
+        .sheet(isPresented: $renaming) {
+            ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { store.renameList(listID, to: $0) }
+        }
+        .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
         .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete list", role: .destructive) { if let list { store.deleteList(list); dismiss() } }
+        }
+    }
+}
+
+/// Fill a list from your own spots and your hit list, with search.
+struct AddSpotsSheet: View {
+    let listID: String
+    let name: String
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let inList = Set(store.places(inList: listID).map(\.id))
+        var seen = Set<String>()
+        let pool = (store.wantToGo + store.places).filter { seen.insert($0.id).inserted }
+        let shown = query.isEmpty ? pool : pool.filter { [$0.name, $0.area, $0.city].contains { $0.localizedCaseInsensitiveContains(query) } }
+        NavigationStack {
+            List(shown) { p in
+                let on = inList.contains(p.id)
+                Button { withAnimation(.snappy) { store.set(p, inList: listID, on: !on) } } label: {
+                    HStack(spacing: 12) {
+                        PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22)
+                            .foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .listRowBackground(Theme.card)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .searchable(text: $query, prompt: "Search your spots")
+            .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(.secondary) } }
+            .navigationTitle("Add to \(name)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

@@ -545,6 +545,33 @@ final class Store: ObservableObject {
         enqueue(.putList(l.id))
     }
 
+    /// A new, empty list (from Home's New list); returns its ID so the app can open it.
+    @discardableResult
+    func newList(_ name: String, with p: Place? = nil) -> String {
+        let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: "", places: p.map { [$0] } ?? [])
+        lists.insert(l, at: 0)
+        enqueue(.putList(l.id))
+        return l.id
+    }
+
+    func renameList(_ id: String, to name: String) {
+        guard let i = lists.firstIndex(where: { $0.id == id }), !name.isEmpty else { return }
+        lists[i].name = name
+        enqueue(.putList(id))
+    }
+
+    /// Adds or takes away a spot on any list, the Hit list included.
+    func set(_ p: Place, inList id: String, on: Bool) {
+        if id == Self.hitListKey { setHitList(p, on: on); return }
+        guard let l = lists.first(where: { $0.id == id }) else { return }
+        if l.placeIDs.contains(p.id) != on { toggle(p, in: l) }
+    }
+
+    /// The spots on a list, the Hit list included.
+    func places(inList id: String) -> [Place] {
+        id == Self.hitListKey ? wantToGo : (lists.first { $0.id == id }?.places ?? [])
+    }
+
     func deleteList(_ l: SpotList) {
         lists.removeAll { $0.id == l.id }
         enqueue(.deleteList(l.id))

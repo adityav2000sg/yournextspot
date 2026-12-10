@@ -29,6 +29,7 @@ import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
 import { showdownRouter } from "./routes/showdown.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
+import { primeAppVersion } from "./lib/appVersion.js";
 
 // A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
 process.on("unhandledRejection", (reason) => {
@@ -129,6 +130,8 @@ app.use(finalErrorHandler);
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();
+// Must-update: know the App Store version before the first /me.
+primeAppVersion().catch(() => {});
 
 if (env.isProd && env.jwtSecret === DEFAULT_JWT_SECRET) {
   console.error("\n  !! JWT_SECRET is not set. Anyone could sign tokens as any account. Set a long random JWT_SECRET in Railway.\n");

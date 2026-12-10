@@ -108,7 +108,8 @@ struct RootView: View {
             return AppNews.newer(min, than: AppNews.version)
         }, set: { _ in })) { UpdateRequiredView() }
         .task { await session.refresh(); await store.pullEverything() }
-        .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn() } }
+        .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() } }
+        .onChange(of: onboarding) { _, on in if !on { showWaitingInvite() } }
         .modifier(SocialHooks())
         // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
         .task(id: phase) {
@@ -210,11 +211,26 @@ struct RootView: View {
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
         guard let code else { return }
         tab = "friends"
-        if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
         // The owner's own link carries a key (?k=): with it, Accept makes you friends straight away.
         let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "k" }?.value
+        // Not signed in yet, or still in onboarding: the request waits and shows the moment you're in.
+        if API.token == nil || onboarding {
+            UserDefaults.standard.set([code, key ?? ""], forKey: "invite.waiting")
+            if API.token == nil, !onboarding { store.banner = "Sign in from your profile and their request will be waiting." }
+            return
+        }
         if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { store.banner = "That's your own invite. Send it to a friend."; return }
         pendingInvite = InviteAsk(code: code, key: key)
+    }
+
+    /// A link opened before you were signed in: show its friend request now.
+    private func showWaitingInvite() {
+        guard API.token != nil, !onboarding, pendingInvite == nil,
+              let saved = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let code = saved.first else { return }
+        UserDefaults.standard.removeObject(forKey: "invite.waiting")
+        if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { return }
+        tab = "friends"
+        pendingInvite = InviteAsk(code: code, key: saved.count > 1 && !saved[1].isEmpty ? saved[1] : nil)
     }
 }
 

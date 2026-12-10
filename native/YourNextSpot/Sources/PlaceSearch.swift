@@ -91,14 +91,40 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         async let wide = run(text, region: nil)
         let (a, b) = await (near, wide)
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }   // the query moved on
-        var seen = Set<String>(), out: [MKMapItem] = []
-        for i in a + b {
-            let c = i.placemark.coordinate
-            let k = i.identifier?.rawValue ?? "\(i.name ?? "")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))"
-            if seen.insert(k).inserted { out.append(i) }
-        }
-        items = out
+        items = Self.merged(a + b)
         loading = false
+    }
+
+    /// Apple sometimes lists one venue twice (two map entries, or once from each search), one with a full
+    /// address and one without. The same Apple ID, or the same name within 80 m, is one place: keep the fuller entry.
+    static func merged(_ items: [MKMapItem]) -> [MKMapItem] {
+        var out: [MKMapItem] = []
+        for i in items {
+            if let j = out.firstIndex(where: { sameVenue($0, i) }) {
+                if detail(i) > detail(out[j]) { out[j] = i }
+            } else {
+                out.append(i)
+            }
+        }
+        return out
+    }
+
+    /// "PS.Cafe", "PS Cafe" and "ps café" read the same.
+    nonisolated static func fold(_ s: String?) -> String {
+        (s ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+    }
+
+    static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool {
+        if let x = a.identifier?.rawValue, let y = b.identifier?.rawValue, x == y { return true }
+        let n = fold(a.name)
+        guard !n.isEmpty, n == fold(b.name) else { return false }
+        let ca = a.placemark.coordinate, cb = b.placemark.coordinate
+        return CLLocation(latitude: ca.latitude, longitude: ca.longitude).distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude)) < 80
+    }
+
+    /// How much Apple knows about an entry: its ID, street, district and phone.
+    private static func detail(_ i: MKMapItem) -> Int {
+        (i.identifier != nil ? 4 : 0) + (i.placemark.thoroughfare != nil ? 2 : 0) + (i.placemark.subLocality != nil ? 1 : 0) + (i.phoneNumber != nil ? 1 : 0)
     }
 
     private func run(_ text: String, region: MKCoordinateRegion?) async -> [MKMapItem] {
@@ -115,7 +141,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         loading = true
         let request = MKLocalPointsOfInterestRequest(center: c, radius: radius)
         request.pointOfInterestFilter = Self.nearFilter
-        nearbyItems = Self.clean((try? await MKLocalSearch(request: request).start().mapItems) ?? [])
+        nearbyItems = Self.merged(Self.clean((try? await MKLocalSearch(request: request).start().mapItems) ?? []))
         loading = false
     }
 

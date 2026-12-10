@@ -163,7 +163,11 @@ struct SearchAddView: View {
     /// Apple's results, sorted into places you can actually get to first: near you, then the city
     /// you're browsing, then every other city Apple found (each with its outlets grouped).
     private var sections: [(title: String, groups: [OutletGroup])] {
-        let items = apple.items.filter { filter == nil || Place(item: $0).experience == filter }
+        // A spot already under Your spots isn't listed a second time below it.
+        let mine = indexMatches
+        let items = apple.items.filter { i in
+            (filter == nil || Place(item: i).experience == filter) && !mine.contains { Self.isSame($0, i) }
+        }
         var near: [MKMapItem] = [], byCity: [String: [MKMapItem]] = [:], cityOrder: [String] = []
         for i in items {
             if let here = apple.here, let loc = i.placemark.location, loc.distance(from: here) < 30_000 { near.append(i); continue }
@@ -184,6 +188,15 @@ struct SearchAddView: View {
     }
 
     private var groups: [OutletGroup] { sections.flatMap(\.groups) }
+
+    /// One of your spots that Apple found too: the same Apple ID, or the same name within 80 m.
+    static func isSame(_ p: Place, _ i: MKMapItem) -> Bool {
+        if let id = i.identifier?.rawValue, id == p.id { return true }
+        let n = PlaceSearch.fold(p.name)
+        guard !n.isEmpty, n == PlaceSearch.fold(i.name) else { return false }
+        let c = i.placemark.coordinate
+        return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 80
+    }
 
     /// Every outlet of a chain gathered under one name.
     private func groups(_ items: [MKMapItem]) -> [OutletGroup] {
@@ -478,6 +491,8 @@ extension Place {
     /// The best neighbourhood for a spot on the map: its district, then a named area it sits in, then its street.
     /// Empty when Apple has nothing better than a number.
     static func area(from pm: CLPlacemark, name: String? = nil) -> String {
+        // A precinct people know ("Dempsey") beats the district Apple files it under ("Tanglin").
+        if let c = pm.location?.coordinate, let p = Precinct.name(at: c, street: pm.thoroughfare) { return p }
         let country = pm.isoCountryCode ?? ""
         let skip = Set([pm.locality, name].compactMap { $0?.lowercased() })
         let options: [String?] = [pm.subLocality] + (pm.areasOfInterest ?? []).map { Optional($0) } + [pm.thoroughfare, pm.subAdministrativeArea]
@@ -488,7 +503,7 @@ extension Place {
     }
 
     /// This spot's neighbourhood, tidied (also fixes names saved before the rules above).
-    var areaName: String? { Place.cleanArea(area, country: country) }
+    var areaName: String? { Precinct.name(at: coordinate, street: nil) ?? Place.cleanArea(area, country: country) }
 
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {

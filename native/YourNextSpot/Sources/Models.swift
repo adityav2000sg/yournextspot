@@ -503,6 +503,31 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Re-files a place under another kind everywhere it's saved: it leaves the old ranking and joins the end of the new one.
+    func setExperience(_ e: Experience, forPlace id: String) {
+        var old: Experience?
+        for i in visits.indices where visits[i].place.id == id && visits[i].place.experience != e {
+            old = visits[i].place.experience
+            if visits[i].place.cuisine == visits[i].place.experience.single { visits[i].place.cuisine = e.single }
+            visits[i].place.experience = e
+            enqueue(.putVisit(visits[i].id))
+        }
+        if let i = wantToGo.firstIndex(where: { $0.id == id }), wantToGo[i].experience != e {
+            wantToGo[i].experience = e
+            enqueue(.putList(Self.hitListKey))
+        }
+        for i in lists.indices {
+            guard let j = lists[i].places.firstIndex(where: { $0.id == id }), lists[i].places[j].experience != e else { continue }
+            lists[i].places[j].experience = e
+            enqueue(.putList(lists[i].id))
+        }
+        if let old {
+            rankings[old.rawValue]?.removeAll { $0 == id }
+            if rankings[e.rawValue] != nil, !(rankings[e.rawValue]!.contains(id)) { rankings[e.rawValue]!.append(id) }
+            save()
+        }
+    }
+
     func setHitList(_ p: Place, on: Bool) {
         if on { if !wantToGo.contains(p) { wantToGo.insert(p, at: 0) } } else { wantToGo.removeAll { $0 == p } }
         enqueue(.putList(Self.hitListKey))

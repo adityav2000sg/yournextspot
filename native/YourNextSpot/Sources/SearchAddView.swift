@@ -507,12 +507,7 @@ extension Place {
 
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {
-        let exp: Experience
-        switch item.pointOfInterestCategory {
-        case .some(.cafe), .some(.bakery): exp = .coffee
-        case .some(.nightlife), .some(.brewery), .some(.winery): exp = .bar
-        default: exp = .restaurant
-        }
+        let exp = KindHints.experience(name: item.name ?? "", category: item.pointOfInterestCategory)
         let c = item.placemark.coordinate
         let pm = item.placemark
         self.init(id: item.identifier?.rawValue ?? "\(item.name ?? "place")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))",

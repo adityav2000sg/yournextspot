@@ -23,6 +23,17 @@ struct FriendProfile: Decodable {
     let type: TypeInfo?
     let favourites: [PlaceDTO]?
     let visits: [Item]?
+    /// Places you've both logged: both-loved first, then most recent.
+    struct Both: Decodable {
+        let place: PlaceDTO
+        let mine: Int?
+        let theirs: Int?
+        let myVisits: Int?
+        let theirVisits: Int?
+        let lastAt: Date?
+    }
+    let bothBeenCount: Int?
+    let bothBeen: [Both]?
 
     /// The visits as the app's own type.
     func friendVisits() -> [FriendVisit] {
@@ -43,6 +54,7 @@ struct FriendSummary {
     let type: FriendProfile.TypeInfo?
     let favourites: [Place]
     let visits: [FriendVisit]
+    let bothBeen: [FriendProfile.Both]
     /// True when this came from the feed on the phone, which only holds their latest few.
     let partial: Bool
 
@@ -54,6 +66,7 @@ struct FriendSummary {
         type = p.type
         favourites = (p.favourites ?? []).map(\.place)
         visits = p.friendVisits().sorted { $0.visitDate > $1.visitDate }
+        bothBeen = p.bothBeen ?? []
         partial = false
     }
 
@@ -73,6 +86,7 @@ struct FriendSummary {
         type = nil
         var seen = Set<String>()
         favourites = vs.filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
+        bothBeen = []
         partial = true
     }
 }
@@ -82,6 +96,8 @@ final class FriendProfiles: ObservableObject {
     static let shared = FriendProfiles()
     @Published private(set) var loaded: [String: FriendSummary] = [:]
     private var fetchedAt: [String: Date] = [:]
+    private var bothCounts: [String: Int] = [:]
+    func bothCount(_ f: Friend) -> Int? { bothCounts[f.id] }
 
     func summary(_ f: Friend, store: Store) -> FriendSummary { loaded[f.id] ?? FriendSummary(local: f, store: store) }
 
@@ -96,6 +112,7 @@ final class FriendProfiles: ObservableObject {
             let p: FriendProfile = try await API.call("GET", "/friends/\(f.id)/profile", query: ["tz": TimeZone.current.identifier])
             guard Store.shared.owner == who, API.token != nil else { return }
             loaded[f.id] = FriendSummary(p)
+            bothCounts[f.id] = p.bothBeenCount
             fetchedAt[f.id] = .now
         } catch {
             // Offline, not friends any more, or a server without profiles yet: the screen shows what the feed has.
@@ -121,6 +138,7 @@ struct FriendProfileView: View {
     private func inCity(_ p: Place) -> Bool { city.map { p.cityKey == $0 || p.city == $0 } ?? true }
     @State private var reporting = false
     @State private var blocking = false
+    @State private var camera: MapCameraPosition?
 
     var body: some View {
         let s = profiles.summary(friend, store: store)
@@ -136,6 +154,7 @@ struct FriendProfileView: View {
                     if !s.visits.isEmpty { mapCard(s) }
                     if !s.cityRows.isEmpty { citiesRow(s) }
                     if s.favourites.contains(where: inCity) { favourites(s) }
+                    if !s.bothBeen.isEmpty { bothBeen(s) }
                     recent(s)
                 }
             }
@@ -224,19 +243,34 @@ struct FriendProfileView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func mapCard(_ s: FriendSummary) -> some View {
+    private func pins(_ s: FriendSummary) -> [FriendVisit] {
         var seen = Set<String>()
-        let pins = s.visits.compactMap { seen.insert($0.place.id).inserted ? $0 : nil }
-        // Framed on their busiest city, so one trip abroad doesn't zoom out to the planet.
-        let main = Dictionary(grouping: pins, by: \.place.cityKey).max { $0.value.count < $1.value.count }?.value ?? pins
+        return s.visits.compactMap { seen.insert($0.place.id).inserted ? $0 : nil }
+    }
+
+    /// Framed on the picked city, or on their busiest city so one trip abroad doesn't zoom out to the planet.
+    private func framing(_ s: FriendSummary) -> MapCameraPosition {
+        let all = pins(s)
+        let main = city.map { c in all.filter { inCity($0.place) } }.flatMap { $0.isEmpty ? nil : $0 }
+            ?? Dictionary(grouping: all, by: \.place.cityKey).max { $0.value.count < $1.value.count }?.value ?? all
         let lats = main.map(\.place.lat), lngs = main.map(\.place.lng)
         let span = max(0.04, min(40, max((lats.max() ?? 0) - (lats.min() ?? 0), (lngs.max() ?? 0) - (lngs.min() ?? 0)) * 1.5))
         let centre = CLLocationCoordinate2D(latitude: ((lats.max() ?? 0) + (lats.min() ?? 0)) / 2, longitude: ((lngs.max() ?? 0) + (lngs.min() ?? 0)) / 2)
-        return Map(initialPosition: .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: span, longitudeDelta: span)))) {
-            ForEach(pins) { v in
-                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) { Pin(experience: v.place.experience) }
-                    .annotationTitles(.hidden)
+        return .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: span, longitudeDelta: span)))
+    }
+
+    private func mapCard(_ s: FriendSummary) -> some View {
+        let all = pins(s)
+        return Map(position: Binding(get: { camera ?? framing(s) }, set: { camera = $0 })) {
+            ForEach(all) { v in
+                Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .center) {
+                    Pin(experience: v.place.experience).opacity(inCity(v.place) ? 1 : 0.3)
+                }
+                .annotationTitles(.hidden)
             }
+        }
+        .onChange(of: city) { _, _ in
+            withAnimation(.smooth(duration: 0.8)) { camera = framing(s) }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)
@@ -285,6 +319,30 @@ struct FriendProfileView: View {
                 }
             }
             .scrollClipDisabled()
+        }
+    }
+
+    private func bothBeen(_ s: FriendSummary) -> some View {
+        let total = max(s.bothBeen.count, profiles.bothCount(friend) ?? 0)
+        return VStack(alignment: .leading, spacing: Theme.inside) {
+            HStack {
+                SectionHeader(title: "You've both been")
+                Spacer()
+                if total > 3 {
+                    NavigationLink {
+                        BothBeenList(friend: friend, rows: s.bothBeen)
+                    } label: {
+                        Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                    }
+                }
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
+                    if i > 0 { Divider().padding(.leading, 70) }
+                    ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+                }
+            }
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 
@@ -339,5 +397,61 @@ struct CompactVisitRow: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(Rectangle())
+    }
+}
+
+/// One place you've both been: both verdicts, and how often when it's more than once.
+struct BothBeenRow: View {
+    let friend: Friend
+    let both: FriendProfile.Both
+    private var first: String { friend.name.split(separator: " ").first.map(String.init) ?? friend.name }
+    private var line: String {
+        func part(_ who: String, _ v: Int?, _ n: Int?) -> String? {
+            guard let v, let r = Rating(rawValue: v) else { return nil }
+            return "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")
+        }
+        return [part("You", both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: " · ")
+    }
+    var body: some View {
+        HStack(spacing: 12) {
+            PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(line).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Every place you've both been, searchable.
+struct BothBeenList: View {
+    let friend: Friend
+    let rows: [FriendProfile.Both]
+    @State private var query = ""
+    var body: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let shown = q.isEmpty ? rows : rows.filter {
+            $0.place.name.localizedCaseInsensitiveContains(q) || ($0.place.area ?? "").localizedCaseInsensitiveContains(q)
+                || ($0.place.city ?? "").localizedCaseInsensitiveContains(q) || ($0.place.cuisine ?? "").localizedCaseInsensitiveContains(q)
+        }
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
+                    if i > 0 { Divider().padding(.leading, 70) }
+                    ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
+                }
+            }
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .padding(16)
+            if shown.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(.secondary).padding() }
+        }
+        .background(Theme.ground)
+        .searchable(text: $query, prompt: "Search places")
+        .navigationTitle("You've both been")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

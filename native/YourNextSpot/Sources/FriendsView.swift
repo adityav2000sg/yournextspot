@@ -46,7 +46,6 @@ struct FriendsView: View {
                             .animation(.snappy, value: picked?.id)
                             if picked == nil {
                                 BothWantSection()
-                                BothBeenSection().padding(.horizontal, 16)
                                 league.padding(.horizontal, 16)
                             }
                             FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)

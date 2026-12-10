@@ -2,42 +2,128 @@ import SwiftUI
 
 // MARK: - Money: what you spend, per currency, from your own visits' "What did it cost?"
 
+/// Exchange rates from GET /fx, kept for 12 hours on the phone. No rates (offline, a 503): per-currency only.
+@MainActor
+final class FXRates: ObservableObject {
+    static let shared = FXRates()
+    struct Table: Codable {
+        let base: String
+        let rates: [String: Double]
+        let updatedAt: Date?
+        let credit: String?
+        let creditUrl: String?
+    }
+    @Published private(set) var table: Table?
+    private var fetchedAt: Date?
+    private static let key = "fx.table", atKey = "fx.at"
+
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: Self.key), let t = try? JSONDecoder.api.decode(Table.self, from: d) { table = t }
+        fetchedAt = UserDefaults.standard.object(forKey: Self.atKey) as? Date
+    }
+
+    func load() async {
+        guard API.token != nil, !AppConfig.demo else { return }
+        if let fetchedAt, Date.now.timeIntervalSince(fetchedAt) < 12 * 3600, table != nil { return }
+        guard let t: Table = try? await API.call("GET", "/fx"), !t.rates.isEmpty else { return }
+        table = t; fetchedAt = .now
+        UserDefaults.standard.set(try? JSONEncoder.api.encode(t), forKey: Self.key)
+        UserDefaults.standard.set(Date.now, forKey: Self.atKey)
+    }
+
+    /// amount / rates[from] * rates[to]; nil when either rate is missing.
+    func convert(_ v: Double, from: String, to: String) -> Double? {
+        if from == to { return v }
+        guard let r = table?.rates, let a = r[from], let b = r[to], a > 0 else { return nil }
+        return v / a * b
+    }
+}
+
 struct MoneyData {
     struct Spend: Identifiable { let visit: Visit; let value: Double; var id: String { visit.id } }
-    struct Currency: Identifiable {
-        let symbol: String
+    /// One currency's spends, by ISO code ("S$", "SGD" and a "$" in Singapore are all SGD). "" is a cost with no currency.
+    struct Pot: Identifiable {
+        let code: String
         let spends: [Spend]
-        var id: String { symbol }
+        var id: String { code }
+        var symbol: String { code.isEmpty ? "" : Currency.symbol(code) }
     }
-    let currencies: [Currency]
-    var costed: Int { currencies.reduce(0) { $0 + $1.spends.count } }
+    let pots: [Pot]
+    /// The currency totals are shown in.
+    let home: String
+    var costed: Int { pots.reduce(0) { $0 + $1.spends.count } }
 
-    /// Never mixes currencies: S$40 and £30 don't add up to anything. A cost with no symbol counts in the
-    /// currency of the country the place is in.
+    /// The currency a cost is in: its own symbol or code, else the place's country.
+    static func code(_ symbol: String, _ country: String) -> String {
+        if symbol.isEmpty { return Currency.code(forCountry: country) ?? "" }
+        return Currency.code(forSymbol: symbol, country: country) ?? symbol
+    }
+
     @MainActor static func make(_ store: Store) -> MoneyData {
         var groups: [String: [Spend]] = [:]
         for v in store.visits {
             guard let raw = v.answer("cost"), let m = Money.parse(raw), m.value > 0 else { continue }
-            var sym = m.symbol
-            if sym.isEmpty, !v.place.country.isEmpty {
-                sym = Locale(identifier: Locale.identifier(fromComponents: [NSLocale.Key.countryCode.rawValue: v.place.country])).currencySymbol ?? ""
-            }
-            groups[sym, default: []].append(Spend(visit: v, value: m.value))
+            groups[code(m.symbol, v.place.country), default: []].append(Spend(visit: v, value: m.value))
         }
-        let list = groups.map { Currency(symbol: $0.key, spends: $0.value) }
-            .sorted { $0.spends.count != $1.spends.count ? $0.spends.count > $1.spends.count : $0.symbol < $1.symbol }
-        return MoneyData(currencies: list)
+        let home = homeCurrency(groups)
+        let fx = FXRates.shared
+        func weight(_ p: Pot) -> Double {
+            p.spends.reduce(0) { $0 + (fx.convert($1.value, from: p.code, to: home) ?? 0) }
+        }
+        let pots = groups.map { Pot(code: $0.key, spends: $0.value) }
+            .sorted { a, b in
+                let (wa, wb) = (weight(a), weight(b))
+                if wa != wb { return wa > wb }
+                return a.spends.count != b.spends.count ? a.spends.count > b.spends.count : a.code < b.code
+            }
+        return MoneyData(pots: pots, home: home)
+    }
+
+    /// Your pick in Money; else where most of your costed visits in the last 90 days were (at least 3), so a
+    /// two-week trip doesn't flip it; else the phone's own currency.
+    @MainActor static func homeCurrency(_ groups: [String: [Spend]]) -> String {
+        if let picked = UserDefaults.standard.string(forKey: "money.home"), !picked.isEmpty { return picked }
+        let since = Date.now.addingTimeInterval(-90 * 86400)
+        var byCountry: [String: Int] = [:]
+        for s in groups.values.joined() where s.visit.visitDate >= since && !s.visit.place.country.isEmpty {
+            byCountry[s.visit.place.country.uppercased(), default: 0] += 1
+        }
+        if let top = byCountry.max(by: { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }), top.value >= 3,
+           let c = Currency.code(forCountry: top.key) { return c }
+        return Currency.home
+    }
+
+    /// Everything in the home currency, or nil without rates. Costs with no known rate are left out.
+    @MainActor var converted: (spends: [Spend], approx: Bool)? {
+        guard FXRates.shared.table != nil else { return nil }
+        var out: [Spend] = [], approx = false
+        for p in pots where !p.code.isEmpty {
+            for s in p.spends {
+                guard let v = FXRates.shared.convert(s.value, from: p.code, to: home) else { continue }
+                if p.code != home { approx = true }
+                out.append(Spend(visit: s.visit, value: v))
+            }
+        }
+        return (out, approx)
     }
 }
 
 /// Passport's way in: shown once three visits have a cost.
 struct MoneyEntryCard: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var fx = FXRates.shared
     var body: some View {
         let d = MoneyData.make(store)
-        if d.costed >= 3, let main = d.currencies.first {
-            let year = Calendar.current.component(.year, from: .now)
-            let thisYear = main.spends.filter { Calendar.current.component(.year, from: $0.visit.visitDate) == year }.map(\.value).reduce(0, +)
+        if d.costed >= 3, let first = d.pots.first {
+            let cal = Calendar.current
+            let year = cal.component(.year, from: .now)
+            let inYear: (MoneyData.Spend) -> Bool = { cal.component(.year, from: $0.visit.visitDate) == year }
+            let yearCodes = Set(d.pots.filter { $0.spends.contains(where: inYear) && !$0.code.isEmpty }.map(\.code))
+            let all = d.converted
+            let main = d.pots.first { $0.code == d.home } ?? first
+            let total = all.map { $0.spends.filter(inYear).map(\.value).reduce(0, +) } ?? main.spends.filter(inYear).map(\.value).reduce(0, +)
+            let sym = all != nil ? Currency.symbol(d.home) : main.symbol
+            let approx = all != nil && yearCodes.contains { $0 != d.home }
             NavigationLink { MoneyView() } label: {
                 Block(fill: Theme.card) {
                     HStack(alignment: .firstTextBaseline) {
@@ -45,56 +131,149 @@ struct MoneyEntryCard: View {
                         Spacer()
                         Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.4)
                     }
-                    Text(Money.format(main.symbol, thisYear)).font(Typo.display(40))
-                    Text(thisYear > 0 ? "on food and drink in \(String(year)). Worth every bite. Mostly." : "Nothing costed this year yet.")
+                    Text((approx ? "≈ " : "") + Money.format(sym, total)).font(Typo.display(40))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text(total <= 0 ? "Nothing costed this year yet."
+                         : all != nil && yearCodes.count > 1 ? "spent in \(String(year)) across \(yearCodes.count) currencies."
+                         : "on food and drink in \(String(year)). Worth every bite. Mostly.")
                         .scaledFont(15).opacity(0.7)
                 }
             }
             .buttonStyle(.pressable)
+            .task { await fx.load() }
         }
     }
 }
 
 struct MoneyView: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var fx = FXRates.shared
+    /// nil is All (when rates are in), otherwise a currency code.
     @State private var picked: String?
+    @State private var choosingHome = false
+    @State private var allCountries = false
+    @AppStorage("money.home") private var homePick = ""
 
     var body: some View {
         let d = MoneyData.make(store)
-        let cur = d.currencies.first { $0.symbol == picked } ?? d.currencies.first
+        let all = d.converted
+        let showAll = all != nil && picked == nil
+        let cur = picked.flatMap { p in d.pots.first { $0.code == p } } ?? (all == nil ? d.pots.first : nil)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if d.currencies.count > 1 {
+                Button { choosingHome = true } label: {
+                    HStack {
+                        Text("Show totals in").font(Typo.body).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Text("\(Currency.symbol(d.home)) · \(d.home)").font(Typo.body).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 50)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                if d.pots.count > 1 || all != nil {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(d.currencies) { c in
-                                Button { picked = c.symbol } label: {
-                                    TagChip(text: c.symbol.isEmpty ? "No currency" : c.symbol, selected: c.symbol == cur?.symbol)
+                            if all != nil {
+                                Button { picked = nil } label: { TagChip(text: "All (\(Currency.symbol(d.home)))", selected: showAll) }
+                                    .buttonStyle(.plain)
+                            }
+                            ForEach(d.pots) { c in
+                                Button { picked = c.code } label: {
+                                    TagChip(text: c.code.isEmpty ? "No currency" : c.code, selected: !showAll && c.code == cur?.code)
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
+                    .scrollClipDisabled()
                 }
-                if let cur { page(cur) }
+                if showAll, let all {
+                    page(MoneyData.Pot(code: d.home, spends: all.spends), approx: all.approx)
+                    whereItWent(d)
+                    if let t = fx.table, let credit = t.credit {
+                        let line = credit + (t.updatedAt.map { ", updated \($0.formatted(.dateTime.day().month(.abbreviated)))" } ?? "")
+                        if let s = t.creditUrl, let u = URL(string: s) {
+                            Link(line, destination: u).font(Typo.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text(line).font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                } else if let cur { page(cur, approx: false) }
             }
             .padding(16)
         }
         .background(Theme.ground)
         .navigationTitle("Money")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await fx.load() }
+        .sheet(isPresented: $choosingHome) {
+            CurrencyPicker(selected: Binding(get: { d.home }, set: { homePick = $0 }), local: nil)
+                .presentationDetents([.medium, .large])
+        }
     }
 
-    @ViewBuilder private func page(_ c: MoneyData.Currency) -> some View {
+    /// Per country this year: the local total and, in another currency, about what it came to in yours.
+    @ViewBuilder private func whereItWent(_ d: MoneyData) -> some View {
+        let cal = Calendar.current
+        let year = cal.component(.year, from: .now)
+        let rows: [(country: String, local: String, home: Double, needsHome: Bool)] = {
+            var by: [String: [String: Double]] = [:]
+            for p in d.pots where !p.code.isEmpty {
+                for s in p.spends where cal.component(.year, from: s.visit.visitDate) == year {
+                    by[s.visit.place.country.uppercased(), default: [:]][p.code, default: 0] += s.value
+                }
+            }
+            return by.map { country, perCode in
+                let home = perCode.reduce(0.0) { $0 + (FXRates.shared.convert($1.value, from: $1.key, to: d.home) ?? 0) }
+                let local = perCode.sorted { $0.value > $1.value }.map { Money.format(Currency.symbol($0.key), $0.value) }.joined(separator: " + ")
+                return (country, local, home, perCode.keys.contains { $0 != d.home })
+            }
+            .sorted { $0.home > $1.home }
+        }()
+        if rows.count > 1 {
+            Block(fill: Theme.card) {
+                Kicker(text: "Where it went")
+                VStack(spacing: 0) {
+                    let shown = allCountries ? rows : Array(rows.prefix(5))
+                    ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
+                        if i > 0 { Divider().padding(.vertical, 8) }
+                        HStack(spacing: 10) {
+                            let flag = City.flag(r.country)
+                            Text(flag.isEmpty ? "·" : flag).font(.title3)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(Locale.current.localizedString(forRegionCode: r.country) ?? (r.country.isEmpty ? "Somewhere" : r.country))
+                                    .font(Typo.headline).lineLimit(1)
+                                Text(r.local).font(Typo.caption).opacity(0.6).lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            Spacer(minLength: 8)
+                            if r.needsHome {
+                                Text("≈ " + Money.format(Currency.symbol(d.home), r.home)).font(Typo.headline).monospacedDigit()
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if rows.count > 5 {
+                    Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(.snappy) { allCountries.toggle() } }
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func page(_ c: MoneyData.Pot, approx: Bool) -> some View {
         let cal = Calendar.current
         let year = cal.component(.year, from: .now)
         let thisYear = c.spends.filter { cal.component(.year, from: $0.visit.visitDate) == year }
         let total = thisYear.map(\.value).reduce(0, +)
+        let pre = approx ? "≈ " : ""
 
         Block(fill: Theme.primary, ink: .white) {
             Kicker(text: "Spent in \(String(year))")
-            Text(Money.format(c.symbol, total)).font(Typo.display(48))
-            Text("\(thisYear.count) costed \(thisYear.count == 1 ? "visit" : "visits"), \(Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
+            Text(pre + Money.format(c.symbol, total)).font(Typo.display(48)).lineLimit(1).minimumScaleFactor(0.5)
+            Text("\(thisYear.count) costed \(thisYear.count == 1 ? "visit" : "visits"), \(pre)\(Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
                 .scaledFont(15).opacity(0.85)
         }
 

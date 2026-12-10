@@ -352,12 +352,13 @@ struct RankCompare: View {
     @State private var hi: Int? = nil
 
     private var rivals: [Place] { store.ranked(place.experience).filter { !Outlet.same($0, place) } }
-    /// Who to ask about: a tea, dessert or bakery spot is compared with its own sort first (when there are 3 or
-    /// more of them), not with espresso bars. Everyone else against the whole list.
+    /// Who to ask about: a tea, dessert or bakery spot is compared with its own sort (as soon as you have one),
+    /// not with espresso bars; a coffee shop only with coffee shops. Everyone else against the whole list.
     private func pool(_ rivals: [Place]) -> [Place] {
-        guard place.experience == .coffee, KindHints.cafeKind(place.name) != .coffee else { return rivals }
-        let alike = rivals.filter { KindHints.cafeKind($0.name) != .coffee }
-        return alike.count >= 3 ? alike : rivals
+        guard place.experience == .coffee else { return rivals }
+        let mine = KindHints.cafeKind(place.name)
+        let alike = rivals.filter { (KindHints.cafeKind($0.name) == .coffee) == (mine == .coffee) }
+        return alike.isEmpty ? rivals : alike
     }
     /// A place in the pool back to a position in the whole ranking.
     private func fullIndex(_ i: Int, pool: [Place], rivals: [Place]) -> Int {

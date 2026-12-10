@@ -269,8 +269,23 @@ struct FriendProfileView: View {
                 .annotationTitles(.hidden)
             }
         }
-        .onChange(of: city) { _, _ in
-            withAnimation(.smooth(duration: 0.8)) { camera = framing(s) }
+        .onChange(of: city) { _, c in
+            // Their pins in that city, when we have them. Only their latest visits come with the profile, so a city
+            // they logged a while ago may have none here: then fly to the city itself.
+            if let c, !all.contains(where: { inCity($0.place) }) {
+                let country = s.cityRows.first { $0.name == c }?.country ?? ""
+                Task {
+                    let r = MKLocalSearch.Request()
+                    r.naturalLanguageQuery = country.isEmpty ? c : "\(c), \(Locale.current.localizedString(forRegionCode: country) ?? country)"
+                    r.resultTypes = .address
+                    guard let item = try? await MKLocalSearch(request: r).start().mapItems.first else { return }
+                    withAnimation(.smooth(duration: 0.8)) {
+                        camera = .region(MKCoordinateRegion(center: item.placemark.coordinate, span: .init(latitudeDelta: 0.25, longitudeDelta: 0.25)))
+                    }
+                }
+            } else {
+                withAnimation(.smooth(duration: 0.8)) { camera = framing(s) }
+            }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)

@@ -10,10 +10,12 @@ struct InviteShareLink<Label: View>: View {
 
     var body: some View {
         if let s = session.user?.inviteUrl, let url = URL(string: s) {
-            // Instagram gets the invite card (it can't take a link); everything else gets the link and the words.
-            RichShareButton(image: { card(url) }, url: url,
-                            text: "Add me on Chili, where I keep my best restaurants, cafés and bars.",
-                            title: first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili", label: label)
+            // The link itself, with the words: opens Chili (and the friend request) if they have it, the App Store if not.
+            ShareLink(item: url,
+                      subject: Text(first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili"),
+                      message: Text("Add me on Chili, where I keep my best restaurants, cafés and bars."),
+                      preview: SharePreview(first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili", image: Image("Logo")),
+                      label: label)
         } else {
             ShareLink(item: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore?.absoluteString ?? "")", label: label)
         }

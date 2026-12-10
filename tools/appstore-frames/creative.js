@@ -32,10 +32,10 @@ p{color:rgba(255,245,234,.74);font-family:Inter,sans-serif;font-weight:400;text-
 const header = base(3840, 1646, 820, `
   ${phone(shot('08-home.png'), 260, 640, 560)}
   ${phone(shot('05-place-burnt-ends.png'), 790, 300, 600)}
-  ${phone(shot('06-log-burnt-ends.png'), 3050, 300, 600)}
-  ${phone(shot('passport.png'), 3580, 640, 560)}
+  ${phone(shot('place-atlas-bar.png'), 3050, 300, 600)}
+  ${phone(shot('passport-coffee.png'), 3580, 640, 560)}
   <div class="copy" style="top:540px">
-    <h1 style="font-size:212px">Never forget<br>a good meal.</h1>
+    <h1 style="font-size:212px">Never forget<br>a good spot.</h1>
     <p style="font-size:66px;margin-top:44px">Restaurants, cafés and bars, in any city.</p>
   </div>`);
 
@@ -45,9 +45,9 @@ const search = base(3840, 2560, 1000, `
   <div class="copy" style="top:790px">
     <h1 style="font-size:176px">Every spot. Logged.</h1>
   </div>
-  ${phone(shot('05-place-burnt-ends.png'), x0, 1030, pw)}
+  ${phone(shot('place-atlas-bar.png'), x0, 1030, pw)}
   ${phone(shot('06-log-burnt-ends.png'), x0 + pw + 34 + gap, 985, pw)}
-  ${phone(shot('08-home.png'), x0 + 2 * (pw + 34 + gap), 1030, pw)}`);
+  ${phone(shot('08b-home-scrolled.png'), x0 + 2 * (pw + 34 + gap), 1030, pw)}`);
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });

@@ -11,6 +11,11 @@ export const pagesRouter = Router();
 
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 
+// Chili on the App Store. Override with APP_STORE_ID if the listing ever changes.
+const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
+const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+const storeButton = `<a class="btn ghost" href="${APP_STORE_URL}">Get Chili on the App Store</a>`;
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 function page(title: string, body: string, meta = "") {
@@ -23,6 +28,7 @@ function page(title: string, body: string, meta = "") {
   h1{font-size:34px;line-height:1.1;margin:0 0 8px} h2{font-size:21px;margin:32px 0 6px}
   a{color:#8E0F1E} .muted{color:#6b625a} .btn{display:inline-block;background:#8E0F1E;color:#fff;
   padding:15px 22px;border-radius:14px;text-decoration:none;font-weight:600;margin-top:18px}
+  .btn.ghost{background:transparent;color:#8E0F1E;box-shadow:inset 0 0 0 2px #8E0F1E;margin-left:8px}
 </style></head><body><main>${body}</main></body></html>`;
 }
 
@@ -118,12 +124,12 @@ pagesRouter.get("/invite/:code", async (req, res) => {
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="apple-itunes-app" content="app-argument=yournextspot://invite/${code}">`;
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://invite/${code}">`;
   res.type("html").send(page(title, `
 <h1>${title}</h1>
 <p>${desc}</p>
-<a class="btn" href="yournextspot://invite/${code}">Open in the app</a>
-<p class="muted" style="margin-top:22px">Don't have it yet? Get Chili from the App Store, then tap this link again. Your invite code is <b>${code}</b>.</p>`, meta));
+<a class="btn" href="yournextspot://invite/${code}">Open in the app</a>${storeButton}
+<p class="muted" style="margin-top:22px">New to Chili? Get it from the App Store, then tap this link again, or type the code <b>${code}</b> in Friends.</p>`, meta));
 });
 
 pagesRouter.get("/showdown/:code", (req, res) => {
@@ -131,6 +137,6 @@ pagesRouter.get("/showdown/:code", (req, res) => {
   res.type("html").send(page("Showdown", `
 <h1>Where are we eating?</h1>
 <p>You've been pulled into a Chili Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
-<a class="btn" href="yournextspot://showdown/${code}">Join the game</a>
-<p class="muted" style="margin-top:22px">Don't have Chili yet? Get it from the App Store, then tap this link again. Your game code is <b>${code}</b>.</p>`));
+<a class="btn" href="yournextspot://showdown/${code}">Join the game</a>${storeButton}
+<p class="muted" style="margin-top:22px">Don't have Chili yet? Get it from the App Store, then tap this link again. Your game code is <b>${code}</b>.</p>`, `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://showdown/${code}">`));
 });

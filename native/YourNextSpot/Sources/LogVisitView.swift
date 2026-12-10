@@ -206,7 +206,7 @@ struct LogVisitView: View {
                     .background(.bar)
             }
             .sheet(isPresented: $picking) {
-                ContactPicker { names in with.append(contentsOf: names.filter { !with.contains($0) }) }
+                WhoWasThereSheet(selected: $with).environmentObject(store)
                     .ignoresSafeArea()
             }
             .fullScreenCover(item: $savedVisit) { v in
@@ -356,7 +356,7 @@ struct LogVisitView: View {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(tint)
                                 .frame(width: 52, height: 52)
                                 .background(tint.opacity(0.12), in: Circle())
-                            Text("Contacts").font(Typo.caption).foregroundStyle(.secondary)
+                            Text("Add").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         .frame(width: 62)
                     }

@@ -239,7 +239,7 @@ private struct WelcomeStep: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     Text("Chili").font(Typo.display(26))
                 }
-                Text("Never forget\na good meal.").font(Typo.display(46)).lineSpacing(-6)
+                Text("Never forget\na good spot.").font(Typo.display(46)).lineSpacing(-6)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Restaurants, coffee and bars, logged in seconds, in any city. Your own food map, growing with every bite.")
                     .font(Typo.body).opacity(0.9).fixedSize(horizontal: false, vertical: true)

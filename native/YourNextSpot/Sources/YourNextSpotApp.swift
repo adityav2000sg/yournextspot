@@ -3,11 +3,13 @@ import MapKit
 import ActivityKit
 import CoreSpotlight
 
+#if !APPCLIP
 @main
+#endif
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // dark first
-    init() { BrandFonts.register(); ReviewMoment.noteLaunch(); SpotlightIndex.refresh(Store.shared) }
+    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -93,6 +95,7 @@ struct RootView: View {
         }
         .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
         .task { await session.refresh(); await store.pullEverything() }
+        .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn() } }
         .modifier(SocialHooks())
         .onChange(of: phase) { _, p in
             if p == .active {

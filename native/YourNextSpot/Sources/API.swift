@@ -182,6 +182,9 @@ struct MeUser: Codable, Equatable {
     var avatarVersion: Int64?
     /// Editors can hand-pick venue cover photos for everyone.
     var admin: Bool?
+    /// Your top ten spots on a public web page, names and areas only. Off unless you turn it on.
+    var publicList: Bool?
+    var publicListUrl: String?
 }
 
 struct AuthResponse: Decodable { let token: String; let user: MeUser }
@@ -294,10 +297,10 @@ final class Session: NSObject, ObservableObject {
         do { await adopt(try await call()) } catch { self.error = error.localizedDescription }
     }
 
-    func update(displayName: String? = nil, shareVisits: Bool? = nil) async {
-        struct Body: Encodable { let displayName: String?; let shareVisits: Bool? }
+    func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil) async {
+        struct Body: Encodable { let displayName: String?; let shareVisits: Bool?; let publicList: Bool? }
         struct R: Decodable { let user: MeUser }
-        if let r: R = try? await API.call("PATCH", "/me", body: Body(displayName: displayName, shareVisits: shareVisits)) { save(r.user) }
+        if let r: R = try? await API.call("PATCH", "/me", body: Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList)) { save(r.user) }
     }
 
     /// Shrinks the photo to a 400 px square JPEG and saves it to the account.
@@ -350,6 +353,7 @@ enum LocalData {
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
+        ReviewAsk.reset()
         // Things learned about this person, not this phone: taste and every "Not for me", their Showdown code
         // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",

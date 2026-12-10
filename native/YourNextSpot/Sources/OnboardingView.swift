@@ -1,85 +1,65 @@
 import SwiftUI
 import MapKit
+import EventKit
 import UserNotifications
 
-// MARK: - Onboarding: build your map before you ever see an empty screen
+// MARK: - Onboarding: the magic first, questions never
 //
-// The old flow was five slides about features, then a sign-in wall. This one gets you to the moment
-// Chili clicks (your own spots on your own map) inside a minute, then asks for the two things that
-// bring you back: a nudge after you eat, and an account so the map is safe.
+// Six screens, about a minute and a half. You see your own spots on your own map before Chili asks for anything:
 //
-//   welcome → what you're into → how you keep track now → name the places you love
-//   → rate your favourite → your map → nudges → save
+//   hook → bring your spots in (calendar, a pasted list, or name a few) → which one wins? → your passport
+//   → friends → keep it (sign in)
 //
-// Every step past the first two can be skipped. Sign-in comes last, once there is something to keep.
-// Screenshots: -demo -onboarding -step <name>, names as in Step below.
+// Restaurant, café or bar comes from the place itself, never a question. Notifications are asked after your
+// first real log (NudgeAsk, on the celebration screen), location only when a screen needs it.
+// Screenshots: -demo -onboarding -step <name>, names as in OnboardStep.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, into, taste, habit, manual, rate, reveal, nudges, save
+    case welcome, bring, rank, reveal, friends, save
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
 }
 
-/// How people keep track today. Asked once; it makes the payoff personal ("Goodbye, Notes app").
-enum TrackHabit: String, CaseIterable, Identifiable {
-    case notes, maps, sheet, screenshots, memory
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .notes: "A list in my Notes app"
-        case .maps: "Starred in Google Maps"
-        case .sheet: "A spreadsheet, honestly"
-        case .screenshots: "Screenshots, everywhere"
-        case .memory: "In my head, mostly"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .notes: "note.text"
-        case .maps: "star"
-        case .sheet: "tablecells"
-        case .screenshots: "photo.on.rectangle"
-        case .memory: "brain"
-        }
-    }
-    var goodbye: String {
-        switch self {
-        case .notes: "Goodbye, Notes app."
-        case .maps: "Better than a sea of stars."
-        case .sheet: "Retire the spreadsheet."
-        case .screenshots: "Your screenshots can rest now."
-        case .memory: "Now you'll never forget."
-        }
-    }
+/// A spot brought in during onboarding: from a calendar booking (with its date), a pasted list or a search.
+struct OnboardFind: Identifiable, Equatable {
+    let id: String
+    let place: Place
+    var date: Date = Calendar.current.startOfDay(for: .now)
+    /// Already on your map (rated from the import screen, or demo data): shown and ranked, never logged twice.
+    var logged = false
+}
+
+@MainActor private func buzz(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+    UIImpactFeedbackGenerator(style: style).impactOccurred()
 }
 
 struct OnboardingView: View {
     var onFinish: () -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
-    @StateObject private var search = PlaceSearch()
 
     @State private var step: OnboardStep = OnboardStep(rawValue: Launch.value("-step") ?? "") ?? .welcome
     @State private var history: [OnboardStep] = []
-    @AppStorage("interests") private var interestsRaw = "restaurant,coffee,bar"
-    @AppStorage("trackHabit") private var habitRaw = ""
-    @State private var manual: [Place] = []
-    @State private var favouriteID: String?
+    @State private var found: [OnboardFind] = []
+    /// Best first, after "Which one wins?". At most three.
+    @State private var podium: [Place] = []
     @State private var rating: Rating = .obsessed
-    @State private var mapped: [Place] = []          // what landed on your map, for the reveal
+    @State private var committed = Set<String>()
+    @State private var mapped: [Place] = []
     @State private var signIn = false
 
-    private var interests: Set<Experience> {
-        Set(interestsRaw.split(separator: ",").compactMap { Experience(rawValue: String($0)) })
+    /// One entry per place, the ones you've been to most first (several bookings at one spot say a lot).
+    private var places: [Place] {
+        var count: [String: Int] = [:], first: [String: Place] = [:], order: [String] = []
+        for f in found {
+            count[f.place.id, default: 0] += 1
+            if first[f.place.id] == nil { first[f.place.id] = f.place; order.append(f.place.id) }
+        }
+        return order.enumerated().sorted { a, b in
+            let ca = count[a.element]!, cb = count[b.element]!
+            return ca != cb ? ca > cb : a.offset < b.offset
+        }.compactMap { first[$0.element] }
     }
-    private var habit: TrackHabit? { TrackHabit(rawValue: habitRaw) }
-    /// Everything you've said you've been to so far in this flow.
-    private var candidates: [Place] {
-        var seen = Set<String>(), out: [Place] = []
-        for p in manual where seen.insert(p.id).inserted { out.append(p) }
-        return out
-    }
-    private var favourite: Place? { candidates.first { $0.id == favouriteID } ?? candidates.first }
 
     var body: some View {
         ZStack {
@@ -88,13 +68,11 @@ struct OnboardingView: View {
                 if step != .welcome { topBar.transition(.opacity) }
                 page
                     .id(step)
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                                            removal: .move(edge: .leading).combined(with: .opacity)))
+                    .transition(.opacity)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .simultaneousGesture(
                         DragGesture(minimumDistance: 24)
                             .onEnded { v in
-                                // Swipe right from the left edge to go back, like everywhere else in iOS.
                                 if v.startLocation.x < 40 && v.translation.width > 80 && abs(v.translation.height) < 80 { back() }
                             }
                     )
@@ -102,11 +80,11 @@ struct OnboardingView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: step)
         .sensoryFeedback(.selection, trigger: step)
-        // Signed in: from the last step, or from "I already have an account" on the first (your map is coming
-        // back from the account, so there's nothing to set up again).
         .onChange(of: session.user) { _, u in
-            guard u != nil, step == .save || step == .welcome else { return }
-            finish()
+            guard u != nil else { return }
+            signIn = false
+            // From the last step, or "I already have an account" on the first: your map comes back from the account.
+            if step == .save || step == .welcome { finish() }
         }
         .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(300)]) }
         .task { prepareForScreenshot() }
@@ -114,11 +92,11 @@ struct OnboardingView: View {
 
     // MARK: Chrome
 
+    private static let night = Color(uiColor: UIColor(hex: 0x1E1A16))
     private var background: Color {
         switch step {
         case .welcome: Theme.primary
-        case .reveal: Color(uiColor: UIColor(hex: 0x1E1A16))
-        case .nudges: Theme.peach.opacity(0.55)
+        case .reveal: Self.night
         default: Theme.ground
         }
     }
@@ -126,13 +104,16 @@ struct OnboardingView: View {
 
     private var topBar: some View {
         HStack(spacing: 14) {
-            Button { back() } label: {
+            // The passport is built by then: going back would log the same spots twice.
+            Button { buzz(); back() } label: {
                 Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35)
                     .frame(width: 40, height: 40)
                     .foregroundStyle(onDark ? .white : Theme.ink)
                     .background(onDark ? Color.white.opacity(0.12) : Theme.card, in: Circle())
             }
             .accessibilityLabel("Back")
+            .opacity(step == .reveal ? 0 : 1)
+            .disabled(step == .reveal)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(onDark ? Color.white.opacity(0.18) : Theme.ink.opacity(0.1))
@@ -145,25 +126,19 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Theme.margin)
         .padding(.top, 6)
-        .animation(.spring(duration: 0.5), value: step)
+        .animation(.easeInOut(duration: 0.4), value: step)
     }
 
     @ViewBuilder private var page: some View {
         switch step {
-        case .welcome: WelcomeStep(start: { go(.into) }, signIn: { signIn = true })
-        case .into: IntoStep(selected: Binding(get: { interests }, set: { interestsRaw = $0.map(\.rawValue).sorted().joined(separator: ",") }),
-                             next: { go(.taste) })
-        case .taste: TasteStep(next: { go(.habit) })
-        case .habit: HabitStep(selected: habit) { h in
-                habitRaw = h.rawValue
-                Task { try? await Task.sleep(for: .milliseconds(320)); go(.manual) }
-            }
-        case .manual: ManualStep(search: search, added: $manual,
-                                 next: { go(candidates.isEmpty ? .nudges : .rate) })
-        case .rate: RateStep(candidates: candidates, favouriteID: Binding(get: { favourite?.id }, set: { favouriteID = $0 }),
-                             rating: $rating, next: { Task { await commit(); go(.reveal) } })
-        case .reveal: RevealStep(places: mapped, goodbye: habit?.goodbye ?? "Your map, started.", next: { go(.nudges) })
-        case .nudges: NudgeStep(example: favourite?.name ?? mapped.first?.name ?? "Kiln", next: { go(session.user == nil ? .save : nil) })
+        case .welcome: HookStep(start: { go(.bring) }, signIn: { signIn = true })
+        case .bring: BringStep(found: $found, places: places, next: {
+                if places.isEmpty { go(.friends) } else { go(.rank) }
+            })
+        case .rank: RankStep(pool: Array(places.prefix(3)), podium: $podium, rating: $rating,
+                             next: { commit(); go(.reveal) })
+        case .reveal: RevealStep(places: mapped, podium: podium, next: { go(.friends) })
+        case .friends: FriendsStep(next: { go(session.user == nil ? .save : nil) }, signIn: { signIn = true })
         case .save: SaveStep(count: mapped.count, done: finish)
         }
     }
@@ -172,36 +147,47 @@ struct OnboardingView: View {
 
     private func go(_ next: OnboardStep?) {
         guard let next else { finish(); return }
-        withAnimation(.spring(duration: 0.45)) {
+        withAnimation(.easeInOut(duration: 0.35)) {
             history.append(step)
             step = next
         }
     }
 
     private func back() {
+        guard step != .reveal else { return }
         let all = OnboardStep.allCases
         guard let prev = history.popLast() ?? all.firstIndex(of: step).flatMap({ $0 > 0 ? all[$0 - 1] : nil }) else { return }
-        withAnimation(.spring(duration: 0.45)) { step = prev }
+        withAnimation(.easeInOut(duration: 0.35)) { step = prev == .reveal ? .friends : prev }
     }
 
-    /// Puts the spots you kept on your map. Your favourite gets the verdict you slid to; the rest start at Solid
-    /// (photographed it, went, liked it enough), and you can change any of them later.
-    private func commit() async {
-        // Safe to run again after going back and adding more: only new places are logged.
-        let fav = favourite
-        for p in manual where !mapped.contains(p) {
-            let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
-                          rating: p.id == fav?.id ? rating : .goBack, rank: nil, vibes: [], answers: [:], note: "", with: [])
-            store.log(v, rankPosition: nil)
+    /// Puts what you brought in on your map. The winner gets the verdict you slid to, the other two on the podium
+    /// Would go back, the rest Solid (you went, it was fine); any of them can change later. Calendar finds keep
+    /// their booking's date, so the calendar marks them done.
+    private func commit() {
+        let winner = podium.first?.id
+        var rankedNext: [Experience: Int] = [:]
+        var placedRank = Set<String>()
+        // The podium goes in last, each at its place in its own list (restaurants, cafés and bars rank apart).
+        let ordered = found.filter { f in !podium.contains { $0.id == f.place.id } } + found.filter { f in podium.contains { $0.id == f.place.id } }
+            .sorted { a, b in (podium.firstIndex { $0.id == a.place.id } ?? 0) < (podium.firstIndex { $0.id == b.place.id } ?? 0) }
+        for f in ordered where !f.logged && !committed.contains(f.id) {
+            committed.insert(f.id)
+            let onPodium = podium.contains { $0.id == f.place.id }
+            let r: Rating = f.place.id == winner ? rating : onPodium ? .goBack : .solid
+            var position: Int?
+            if onPodium, placedRank.insert(f.place.id).inserted {
+                position = rankedNext[f.place.experience, default: 0]
+                rankedNext[f.place.experience, default: 0] += 1
+            }
+            let v = Visit(id: UUID().uuidString.lowercased(), place: f.place, visitDate: f.date, moment: "",
+                          rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
+            store.log(v, rankPosition: position)
+            RateQueue.shared.remove(f.place)
         }
-        mapped = Self.unique(mapped + manual)
-        let busiest = Dictionary(grouping: mapped.filter { !$0.city.isEmpty }, by: \.city).max { $0.value.count < $1.value.count }?.key
-        if let busiest { store.cityID = busiest }
-    }
-
-    private static func unique(_ places: [Place]) -> [Place] {
-        var seen = Set<String>()
-        return places.filter { seen.insert($0.id).inserted }
+        mapped = places
+        if let busiest = Dictionary(grouping: mapped.filter { !$0.city.isEmpty }, by: \.city).max(by: { $0.value.count < $1.value.count })?.key {
+            store.cityID = busiest
+        }
     }
 
     private func finish() {
@@ -211,26 +197,28 @@ struct OnboardingView: View {
 
     /// For `-demo -onboarding -step X`: fill in what the earlier steps would have produced.
     private func prepareForScreenshot() {
-        guard AppConfig.demo else { return }
-        if step == .manual { search.query = "candlenut"; return }
-        guard step.progress > OnboardStep.manual.progress else { return }
-        habitRaw = TrackHabit.notes.rawValue
-        manual = Array(Self.unique(store.visits.map(\.place)).filter { $0.city == "Singapore" }.prefix(5))
-        if step.progress > OnboardStep.rate.progress { mapped = manual }
+        guard AppConfig.demo, step != .welcome else { return }
+        var seen = Set<String>()
+        let mine = store.visits.map(\.place).filter { $0.city == "Singapore" && seen.insert($0.id).inserted }
+        found = mine.prefix(step == .bring ? 9 : 6).map { OnboardFind(id: $0.id, place: $0, logged: true) }
+        if step.progress > OnboardStep.rank.progress {
+            podium = Array(places.prefix(3))
+            mapped = places
+        }
     }
 }
 
-// MARK: - 1. Welcome
+// MARK: - 1. The hook
 
-private struct WelcomeStep: View {
+private struct HookStep: View {
     var start: () -> Void
     var signIn: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            TicketWall()
+            FadingTickets()
                 .frame(maxHeight: .infinity)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-                                             .init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                                             .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
                                      startPoint: .top, endPoint: .bottom))
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 14) {
@@ -241,7 +229,7 @@ private struct WelcomeStep: View {
                 }
                 Text("Never forget\na good spot.").font(Typo.display(46)).lineSpacing(-6)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Restaurants, cafés and bars, logged in seconds, in any city. Your own food map, growing with every bite.")
+                Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
                     .font(Typo.body).opacity(0.9).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.white)
@@ -249,15 +237,17 @@ private struct WelcomeStep: View {
             .padding(.horizontal, Theme.margin + 4)
             .padding(.bottom, 24)
             VStack(spacing: 4) {
-                Button(action: start) {
-                    Text("Build my map").font(Typo.headline)
+                Button { buzz(.medium); start() } label: {
+                    Text("Start my list").font(Typo.headline)
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .foregroundStyle(Theme.primaryOnWhite)
                         .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 .buttonStyle(.pressable)
-                Button("I already have an account", action: signIn)
-                    .font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.85)).frame(height: 44)
+                Button { buzz(); signIn() } label: {
+                    Text("I already have an account").font(Typo.secondary.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.85)).frame(maxWidth: .infinity, minHeight: 44)
+                }
             }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, 8)
@@ -265,202 +255,204 @@ private struct WelcomeStep: View {
     }
 }
 
-/// Three columns of spot tickets drifting past at different speeds. Real places, real verdicts, nothing tilted.
-private struct TicketWall: View {
-    private static let columns: [[(String, String, Experience, Rating)]] = [
-        [("Kiln", "Soho, London", .restaurant, .obsessed), ("Atlas Coffeehouse", "Bukit Timah, Singapore", .coffee, .goBack),
-         ("Bar Termini", "Soho, London", .bar, .obsessed), ("Burnt Ends", "Dempsey, Singapore", .restaurant, .goBack)],
-        [("Monmouth", "Borough, London", .coffee, .solid), ("Candlenut", "Dempsey, Singapore", .restaurant, .obsessed),
-         ("Satan's Whiskers", "Bethnal Green, London", .bar, .goBack), ("Tiong Bahru Bakery", "Tiong Bahru, Singapore", .coffee, .goBack)],
-        [("Jigger & Pony", "Tanjong Pagar, Singapore", .bar, .obsessed), ("Brat", "Shoreditch, London", .restaurant, .goBack),
-         ("Prufrock", "Farringdon, London", .coffee, .obsessed), ("Bao", "Soho, London", .restaurant, .solid)],
+/// Real spots with their verdicts, fading in one by one, then quietly swapping for others. Nothing moves or tilts.
+private struct FadingTickets: View {
+    private static let spots: [(String, String, Experience, Rating)] = [
+        ("Kiln", "Soho, London", .restaurant, .obsessed), ("Atlas Coffeehouse", "Bukit Timah, Singapore", .coffee, .goBack),
+        ("Bar Termini", "Soho, London", .bar, .obsessed), ("Monmouth", "Borough, London", .coffee, .solid),
+        ("Candlenut", "Dempsey, Singapore", .restaurant, .obsessed), ("Jigger & Pony", "Tanjong Pagar, Singapore", .bar, .goBack),
+        ("Burnt Ends", "Dempsey, Singapore", .restaurant, .goBack), ("Prufrock", "Farringdon, London", .coffee, .obsessed),
+        ("Satan's Whiskers", "Bethnal Green, London", .bar, .goBack), ("Tiong Bahru Bakery", "Tiong Bahru, Singapore", .coffee, .goBack),
+        ("Brat", "Shoreditch, London", .restaurant, .obsessed), ("Bao", "Soho, London", .restaurant, .solid),
     ]
+    @State private var slots: [Int] = Array(0..<6)
+    @State private var shown = 0
+    @Environment(\.accessibilityReduceMotion) private var still
+
     var body: some View {
-        TimelineView(.animation) { t in
-            let time = t.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(0..<3, id: \.self) { c in
-                    let speed = [16.0, 11.0, 14.0][c]
-                    let cycle = Double(Self.columns[c].count) * 146
-                    let y = -(time * speed).truncatingRemainder(dividingBy: cycle) - (c == 1 ? 60 : 0)
-                    VStack(spacing: 12) {
-                        ForEach(0..<(Self.columns[c].count * 2), id: \.self) { i in
-                            let s = Self.columns[c][i % Self.columns[c].count]
-                            Ticket(name: s.0, area: s.1, experience: s.2, rating: s.3)
-                        }
-                    }
-                    .offset(y: y)
-                    .frame(maxWidth: .infinity)
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            ForEach(0..<6, id: \.self) { i in
+                let s = Self.spots[slots[i]]
+                ZStack {
+                    Ticket(name: s.0, area: s.1, experience: s.2, rating: s.3)
+                        .id(slots[i])
+                        .transition(.opacity)
                 }
+                .opacity(i < shown ? 1 : 0)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-            .clipped()
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 30)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .clipped()
+        .task {
+            if AppConfig.demo || still { shown = 6; return }
+            for i in 1...6 {
+                try? await Task.sleep(for: .milliseconds(i == 1 ? 250 : 320))
+                withAnimation(.easeOut(duration: 0.6)) { shown = i }
+            }
+            var next = 6
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2.2))
+                let slot = Int.random(in: 0..<6)
+                withAnimation(.easeInOut(duration: 0.8)) { slots[slot] = next % Self.spots.count }
+                next += 1
+                while slots.filter({ $0 == next % Self.spots.count }).count > 0 { next += 1 }
+            }
         }
     }
 }
 
-private struct Ticket: View {
-    let name: String, area: String, experience: Experience, rating: Rating
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ExperienceIcon(experience: experience, color: .white)
-                .frame(width: 16, height: 16)
-                .frame(width: 32, height: 32)
-                .background(experience.color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            Text(name).font(Typo.display(17)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
-            Text(area.components(separatedBy: ",").first ?? area).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.55)).lineLimit(1)
-            Text(rating.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
-                .padding(.horizontal, 9).padding(.vertical, 4)
-                .background(rating.color, in: Capsule())
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
-        .background(Color(uiColor: UIColor(hex: 0xFFF5EA)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .environment(\.colorScheme, .light)
-    }
-}
+// MARK: - 2. Bring your spots in
 
-// MARK: - 2. What you're into
-
-private struct IntoStep: View {
-    @Binding var selected: Set<Experience>
+private struct BringStep: View {
+    @Binding var found: [OnboardFind]
+    let places: [Place]
     var next: () -> Void
-    var body: some View {
-        StepScaffold(title: "What are you hunting for?", text: "Pick any. Chili keeps each one separate, with its own stats.") {
-            VStack(spacing: 12) {
-                ForEach(Array(Experience.allCases.enumerated()), id: \.element) { i, e in
-                    let on = selected.contains(e)
-                    Button {
-                        withAnimation(.snappy) { if on { selected.remove(e) } else { selected.insert(e) } }
-                    } label: {
-                        HStack(spacing: 16) {
-                            ExperienceIcon(experience: e, color: on ? e.color : .white)
-                                .frame(width: 26, height: 26)
-                                .frame(width: 56, height: 56)
-                                .background(on ? Color.white : e.color, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(e.name).font(Typo.display(24))
-                                Text(e.onboardLine).font(Typo.secondary).opacity(0.75)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .scaledFont(24, .medium)
-                                .opacity(on ? 1 : 0.3)
-                        }
-                        .foregroundStyle(on ? .white : Theme.ink)
-                        .padding(16)
-                        .background(on ? e.color : Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    }
-                    .buttonStyle(.pressable)
-                    .sensoryFeedback(.selection, trigger: on)
-                    .modifier(StaggerIn(index: i, step: 0.07))
-                }
-            }
-        } footer: {
-            StepButton(title: "Continue", enabled: !selected.isEmpty, action: next)
-        }
-    }
-}
-
-extension Experience {
-    var onboardLine: String {
-        switch self {
-        case .restaurant: "Long lunches to 3am noodles"
-        case .coffee: "Coffee, tea, matcha, bakes and the rest"
-        case .bar: "Negronis to natural wine"
-        }
-    }
-}
-
-// MARK: - 3. How you keep track now
-
-private struct HabitStep: View {
-    let selected: TrackHabit?
-    var pick: (TrackHabit) -> Void
-    var body: some View {
-        StepScaffold(title: "Where do your spots live right now?", text: "No judgement. Most people say a Notes list.") {
-            VStack(spacing: 10) {
-                ForEach(Array(TrackHabit.allCases.enumerated()), id: \.element) { i, h in
-                    let on = selected == h
-                    Button { pick(h) } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: h.icon).scaledFont(18, .medium, cap: 1.35)
-                                .frame(width: 28).foregroundStyle(on ? .white : Theme.primaryText)
-                            Text(h.label).font(Typo.body.weight(.medium))
-                            Spacer()
-                        }
-                        .foregroundStyle(on ? .white : Theme.ink)
-                        .padding(.horizontal, 18).frame(minHeight: 60)
-                        .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                    .buttonStyle(.pressable)
-                    .sensoryFeedback(.selection, trigger: on)
-                    .modifier(StaggerIn(index: i, step: 0.05))
-                }
-            }
-        } footer: { EmptyView() }
-    }
-}
-
-/// Three quick answers that make day-one picks good: budget, gems or classics, and whether you're new in town.
-private struct TasteStep: View {
-    @ObservedObject private var taste = TastePrefs.shared
-    var next: () -> Void
-    var body: some View {
-        StepScaffold(title: "How do you like to eat out?", text: "So your first picks already feel like yours.") {
-            VStack(alignment: .leading, spacing: 18) {
-                row("Usually") {
-                    ForEach(TastePrefs.Budget.allCases, id: \.self) { b in pill(b.title, on: taste.budget == b) { taste.budget = b } }
-                }
-                row("I'm into") {
-                    ForEach(TastePrefs.Style.allCases, id: \.self) { st in pill(st.title, on: taste.style == st) { taste.style = st } }
-                }
-                row("In this city I'm") {
-                    pill("A local", on: !taste.newcomer) { taste.newcomer = false }
-                    pill("New in town", on: taste.newcomer) { taste.newcomer = true }
-                }
-            }
-        } footer: {
-            StepButton(title: "Continue", enabled: true, action: next)
-        }
-    }
-    private func row<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-            HStack(spacing: 8) { c() }
-        }
-    }
-    private func pill(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { tap() } } label: {
-            Text(t).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.pressable)
-        .sensoryFeedback(.selection, trigger: on)
-    }
-}
-
-// MARK: - 4. Add the places you love
-
-private struct ManualStep: View {
-    @ObservedObject var search: PlaceSearch
-    @Binding var added: [Place]
-    var next: () -> Void
+    @EnvironmentObject var store: Store
+    @ObservedObject private var calendar = CalendarWatch.shared
+    @StateObject private var search = PlaceSearch()
+    @State private var mode: Mode = .choose
+    @State private var calendarOff = false
+    @State private var usingCalendar = false
+    @State private var importing = false
+    @State private var before: (visits: Set<String>, queued: Set<String>) = ([], [])
+    @State private var shownCount = 0
     @FocusState private var focused: Bool
+
+    enum Mode { case choose, calendar, search }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Name three places you love.").font(Typo.display(32)).foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Anywhere in the world. The first ones that come to mind are usually the right ones.")
-                    .font(Typo.body).foregroundStyle(Theme.ink.opacity(0.7))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(mode == .search ? "Name a few you love." : "Where are your spots now?")
+                    .font(Typo.display(32)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                Text(mode == .search ? "Anywhere in the world. The first ones that come to mind are usually the right ones."
+                                     : "Bring them in. Chili works out what's a restaurant, a café or a bar.")
+                    .font(Typo.body).foregroundStyle(Theme.ink.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, Theme.margin + 4).padding(.top, 20)
+            .padding(.horizontal, Theme.margin + 4).padding(.top, 18)
 
+            if !found.isEmpty {
+                FindsMap(places: places, count: shownCount)
+                    .frame(height: mode == .search ? 150 : 210)
+                    .padding(.horizontal, Theme.margin).padding(.top, 16)
+                    .transition(.opacity)
+            }
+
+            if mode == .search {
+                searchPanel
+            } else {
+                ScrollView {
+                    VStack(spacing: 10) {
+                        option(icon: "calendar", title: "Check my calendar", text: calendarLine, busy: calendar.scanning, action: checkCalendar)
+                        option(icon: "doc.on.clipboard", title: "Paste a Google Maps or Notes list",
+                               text: "Or a screenshot of one. We'll match every spot.", busy: false) {
+                            before = (Set(store.visits.map(\.place.id)), Set(RateQueue.shared.places.map(\.id)))
+                            importing = true
+                        }
+                        option(icon: "magnifyingglass", title: "Name a few", text: "Search for the ones you'd send a friend to.", busy: false) {
+                            withAnimation(.easeInOut(duration: 0.3)) { mode = .search }
+                            focused = true
+                        }
+                    }
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 16)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            }
+
+            VStack(spacing: 4) {
+                StepButton(title: places.isEmpty ? "Bring in at least one" : "Put \(places.count) on my map", enabled: !places.isEmpty) { buzz(.medium); next() }
+                Button { buzz(); if mode == .search { withAnimation(.easeInOut(duration: 0.3)) { mode = .choose } } else { next() } } label: {
+                    Text(mode == .search ? "Other ways to bring them in" : "Skip for now").font(Typo.secondary.weight(.medium))
+                        .foregroundStyle(Theme.ink.opacity(0.7)).frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+            .padding(.horizontal, Theme.margin).padding(.bottom, 8)
+        }
+        .animation(.easeInOut(duration: 0.3), value: found.isEmpty)
+        .onChange(of: places.count, initial: true) { _, n in
+            withAnimation(.snappy) { shownCount = n }
+        }
+        .onReceive(calendar.$unlogged) { bookings in
+            guard usingCalendar else { return }
+            let have = Set(found.map(\.id))
+            let new = bookings.filter { !have.contains("cal-" + $0.id) }
+            guard !new.isEmpty else { return }
+            withAnimation(.easeOut(duration: 0.5)) {
+                found += new.reversed().map { OnboardFind(id: "cal-" + $0.id, place: $0.place, date: $0.date) }
+            }
+        }
+        .sheet(isPresented: $importing, onDismiss: collectImport) { ImportHistoryView() }
+        .sensoryFeedback(.increase, trigger: shownCount)
+    }
+
+    private var calendarLine: String {
+        if calendarOff { return "Calendar's off for Chili. Try a list, or name a few." }
+        if calendar.scanning { return calendar.total > 0 ? "Looking through \(calendar.total) events. Keep going whenever you like." : "Looking through your calendar." }
+        if mode == .calendar { return places.isEmpty ? "No bookings found. Try a list, or name a few." : "Done. The rest turn up on Home as we find them." }
+        return "Bookings you've made, found on your phone. Nothing leaves it."
+    }
+
+    private func checkCalendar() {
+        mode = .calendar
+        usingCalendar = true
+        calendarOff = false
+        Task {
+            if EKEventStore.authorizationStatus(for: .event) == .fullAccess {
+                await CalendarWatch.shared.scan(store: store)
+            } else {
+                await CalendarWatch.shared.connect(store: store)
+            }
+            if EKEventStore.authorizationStatus(for: .event) != .fullAccess { calendarOff = true; mode = .choose; return }
+            // Anything found on an earlier look is already here.
+            let have = Set(found.map(\.id))
+            let old = calendar.unlogged.filter { !have.contains("cal-" + $0.id) }
+            withAnimation(.easeOut(duration: 0.5)) {
+                found += old.map { OnboardFind(id: "cal-" + $0.id, place: $0.place, date: $0.date) }
+            }
+        }
+    }
+
+    /// After the import screen: what it queued to rate (new), and anything you rated there (already logged).
+    private func collectImport() {
+        var add: [OnboardFind] = []
+        for p in RateQueue.shared.places where !before.queued.contains(p.id) {
+            add.append(OnboardFind(id: "imp-" + p.id, place: p))
+        }
+        for v in store.visits where !before.visits.contains(v.place.id) && !add.contains(where: { $0.place.id == v.place.id }) {
+            add.append(OnboardFind(id: "imp-" + v.id, place: v.place, date: v.visitDate, logged: true))
+        }
+        let have = Set(found.map(\.id))
+        withAnimation(.easeOut(duration: 0.5)) { found += add.filter { !have.contains($0.id) } }
+    }
+
+    private func option(icon: String, title: String, text: String, busy: Bool, action: @escaping () -> Void) -> some View {
+        Button { buzz(); action() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon).scaledFont(19, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                    .frame(width: 46, height: 46)
+                    .background(Theme.peach, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(Typo.headline).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                    Text(text).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.65)).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                }
+                Spacer(minLength: 0)
+                if busy { ProgressView().controlSize(.small) } else {
+                    Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Theme.ink.opacity(0.35))
+                }
+            }
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private var searchPanel: some View {
+        VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.primaryText)
                 TextField("Search restaurants, cafés, bars", text: $search.query)
@@ -469,38 +461,18 @@ private struct ManualStep: View {
             }
             .padding(.horizontal, 16).frame(height: 52)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.horizontal, Theme.margin).padding(.top, 18)
-
-            if !added.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(added) { p in
-                            Button { withAnimation(.snappy) { added.removeAll { $0.id == p.id } } } label: {
-                                HStack(spacing: 6) {
-                                    Text(p.name).lineLimit(1)
-                                    Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35)
-                                }
-                                .font(Typo.secondary.weight(.semibold)).foregroundStyle(.white)
-                                .padding(.horizontal, 12).frame(height: 34)
-                                .background(p.experience.color, in: Capsule())
-                            }
-                            .buttonStyle(.pressable)
-                            .transition(.scale.combined(with: .opacity))
-                        }
-                    }
-                    .padding(.horizontal, Theme.margin)
-                }
-                .scrollIndicators(.hidden)
-                .padding(.top, 12)
-            }
+            .padding(.horizontal, Theme.margin).padding(.top, 14)
 
             ScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(Array(search.items.prefix(12).enumerated()), id: \.offset) { i, item in
                         let p = Place(item: item)
-                        let on = added.contains(p)
+                        let on = found.contains { $0.place.id == p.id }
                         Button {
-                            withAnimation(.snappy) { if on { added.removeAll { $0.id == p.id } } else { added.append(p) } }
+                            buzz()
+                            withAnimation(.easeOut(duration: 0.4)) {
+                                if on { found.removeAll { $0.place.id == p.id && !$0.logged } } else { found.append(OnboardFind(id: "s-" + p.id, place: p)) }
+                            }
                         } label: {
                             HStack(spacing: 12) {
                                 PlaceThumb(place: p, item: item, size: CGSize(width: 100, height: 100), corner: 10)
@@ -526,116 +498,225 @@ private struct ManualStep: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-
-            VStack(spacing: 4) {
-                StepButton(title: added.isEmpty ? "Add at least one" : "Put \(added.count) on my map", enabled: !added.isEmpty, action: next)
-                Button("Skip for now", action: next)
-                    .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7)).frame(height: 44)
-            }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
-        .onAppear { if search.query.isEmpty { focused = true } }
     }
 }
 
-// MARK: - 6. Rate your favourite
+/// Your spots landing on a small map: the first few as their photos, the rest as pins, with the running count.
+private struct FindsMap: View {
+    let places: [Place]
+    let count: Int
+    @State private var camera: MapCameraPosition = .automatic
 
-private struct RateStep: View {
-    let candidates: [Place]
-    @Binding var favouriteID: String?
+    var body: some View {
+        Map(position: $camera) {
+            ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    // Photos for the first six only: each is a Google photo, and those are rationed.
+                    if i < 6 { PhotoPin(place: p) } else { Pin(experience: p.experience) }
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .allowsHitTesting(false)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(alignment: .bottomLeading) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("We found").font(Typo.secondary.weight(.medium))
+                Text("\(count)").font(Typo.display(22)).contentTransition(.numericText(value: Double(count)))
+                Text(count == 1 ? "place" : "places").font(Typo.secondary.weight(.medium))
+            }
+            .foregroundStyle(Theme.onWhite)
+            .padding(.horizontal, 14).frame(height: 40)
+            .background(.white, in: Capsule())
+            .padding(12)
+            .environment(\.colorScheme, .light)
+        }
+        .onChange(of: places.map(\.id), initial: true) { _, _ in
+            withAnimation(.easeInOut(duration: 0.6)) { camera = .region(RevealStep.region(places)) }
+        }
+    }
+}
+
+private struct PhotoPin: View {
+    let place: Place
+    @State private var on = false
+    var body: some View {
+        PlaceThumb(place: place, size: CGSize(width: 90, height: 90), corner: 22, hero: true)
+            .frame(width: 40, height: 40)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
+            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+            .opacity(on ? 1 : 0)
+            .onAppear { withAnimation(.easeOut(duration: 0.5)) { on = true } }
+    }
+}
+
+// MARK: - 3. Which one wins?
+
+/// Chili's Better or worse, taught by doing it: two of your spots, tap the better one. Three spots take two or
+/// three taps. Then the verdict slider on the winner.
+private struct RankStep: View {
+    let pool: [Place]
+    @Binding var podium: [Place]
     @Binding var rating: Rating
     var next: () -> Void
 
+    @State private var sorted: [Place] = []
+    @State private var waiting: [Place] = []
+    @State private var lo = 0
+    @State private var hi = 0
+    @State private var picked: String?
+    @State private var started = false
+
+    private var challenger: Place? { waiting.first }
+    private var rival: Place? { sorted.indices.contains((lo + hi) / 2) && lo < hi ? sorted[(lo + hi) / 2] : nil }
+    private var deciding: Bool { challenger != nil && rival != nil }
+
     var body: some View {
-        let fav = candidates.first { $0.id == favouriteID } ?? candidates.first
-        StepScaffold(title: "Now, your favourite.", text: "Every spot gets a verdict. Slide it, and feel the difference between Solid and Obsessed.") {
-            VStack(alignment: .leading, spacing: 14) {
-                if candidates.count > 1 {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(candidates) { p in
-                                let on = p.id == fav?.id
-                                Button { withAnimation(.snappy) { favouriteID = p.id } } label: {
-                                    Text(p.name).font(Typo.secondary.weight(.semibold)).lineLimit(1)
-                                        .foregroundStyle(on ? .white : Theme.ink)
-                                        .padding(.horizontal, 14).frame(height: 38)
-                                        .background(on ? Theme.primary : Theme.card, in: Capsule())
-                                }
-                                .buttonStyle(.pressable)
-                            }
-                        }
+        Group {
+            if deciding, let a = challenger, let b = rival {
+                StepScaffold(title: "Which one wins?", text: "Tap the one you'd go back to first. This is how Chili ranks your spots.") {
+                    HStack(spacing: 12) {
+                        contender(b)
+                        contender(a)
                     }
-                    .scrollIndicators(.hidden)
-                }
-                if let fav, candidates.count == 1 {
-                    HStack(spacing: 6) {
-                        ExperienceIcon(experience: fav.experience, color: fav.experience.color).frame(width: 16, height: 16)
-                        Text(fav.name).font(Typo.display(22)).foregroundStyle(Theme.ink).lineLimit(1)
-                    }
-                    .id(fav.id)
+                    .id(a.id + b.id)
                     .transition(.opacity)
+                } footer: { EmptyView() }
+            } else if let winner = sorted.first {
+                StepScaffold(title: "Now, how good is \(winner.name)?", text: "Every spot gets a verdict. Slide it, and feel Solid turn into Obsessed.") {
+                    VStack(alignment: .leading, spacing: 18) {
+                        PlaceThumb(place: winner, size: CGSize(width: 600, height: 400), corner: 22, hero: true)
+                            .frame(height: 190).frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        RatingSlider(rating: $rating)
+                    }
+                } footer: {
+                    PrimaryButton(title: "Build my passport") { buzz(.medium); podium = sorted; next() }
                 }
-                RatingSlider(rating: $rating)
+                .transition(.opacity)
             }
-        } footer: {
-            PrimaryButton(title: "Show me my map", action: next)
+        }
+        .animation(.easeInOut(duration: 0.35), value: sorted.map(\.id))
+        .onAppear {
+            guard !started else { return }
+            started = true
+            sorted = Array(pool.prefix(1))
+            waiting = Array(pool.dropFirst())
+            lo = 0; hi = sorted.count
+        }
+    }
+
+    private func contender(_ p: Place) -> some View {
+        Button { choose(p) } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                PlaceThumb(place: p, size: CGSize(width: 400, height: 520), corner: 18, hero: true)
+                    .frame(maxWidth: .infinity).frame(height: 210)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                HStack(spacing: 6) {
+                    ExperienceIcon(experience: p.experience, color: p.experience.color).frame(width: 14, height: 14)
+                    Text(p.experience.single).font(Typo.caption.weight(.semibold)).foregroundStyle(p.experience.color)
+                }
+                Text(p.name).font(Typo.display(20)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(p.areaName ?? p.city).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.6)).lineLimit(1)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Theme.primary, lineWidth: picked == p.id ? 3 : 0))
+            .opacity(picked != nil && picked != p.id ? 0.45 : 1)
+        }
+        .buttonStyle(.pressable)
+        .disabled(picked != nil)
+    }
+
+    /// One step of a binary insertion: the challenger beats the rival (moves up) or doesn't (moves down).
+    private func choose(_ p: Place) {
+        guard let a = challenger, rival != nil else { return }
+        buzz(.medium)
+        withAnimation(.easeOut(duration: 0.2)) { picked = p.id }
+        Task {
+            try? await Task.sleep(for: .milliseconds(380))
+            let mid = (lo + hi) / 2
+            if p.id == a.id { hi = mid } else { lo = mid + 1 }
+            if lo >= hi {
+                sorted.insert(a, at: lo)
+                waiting.removeFirst()
+                lo = 0; hi = sorted.count
+            }
+            picked = nil
         }
     }
 }
 
-// MARK: - 7. The payoff: your map
+// MARK: - 4. Your passport builds itself
 
 private struct RevealStep: View {
     let places: [Place]
-    let goodbye: String
+    let podium: [Place]
     var next: () -> Void
     @State private var count = 0
-    @State private var camera: MapCameraPosition = .automatic
+    @State private var cityCount = 0
+    @State private var areaCount = 0
+    @State private var mixOn = false
+    @State private var typeOn = false
+    @State private var cardOn = false
 
     private var cities: Int { Set(places.map(\.city).filter { !$0.isEmpty }).count }
-    private var areas: Int { Set(places.map { $0.city + "|" + $0.area }.filter { $0.count > 1 }).count }
+    private var areas: Int { Set(places.compactMap { p in p.areaName.map { p.city + "|" + $0 } }).count }
+    private var mix: [(Experience, Int)] {
+        Experience.allCases.map { e in (e, places.filter { $0.experience == e }.count) }
+    }
+    private var type: (String, String) { Self.earlyType(places) }
 
     var body: some View {
         VStack(spacing: 0) {
-            Map(position: $camera) {
-                ForEach(places) { p in
-                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    Text("Your passport").font(Typo.secondary.weight(.semibold)).foregroundStyle(Color(uiColor: UIColor(hex: 0xF6D5D1)))
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(count)").font(Typo.display(84)).contentTransition(.numericText(value: Double(count)))
+                        Text(count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2)
+                    }
+                    HStack(spacing: 24) {
+                        stat(cityCount, cities == 1 ? "city" : "cities")
+                        stat(areaCount, areas == 1 ? "neighbourhood" : "neighbourhoods")
+                    }
+                    mixBar
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Early read").font(Typo.caption.weight(.semibold)).opacity(0.6)
+                        Text(type.0).font(Typo.display(28))
+                        Text(type.1).font(Typo.body).opacity(0.8)
+                    }
+                    .opacity(typeOn ? 1 : 0)
+                    if !podium.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            TopThreeCard(podium: podium, fixed: false)
+                            if let img = Self.render(podium) {
+                                ShareLink(item: Image(uiImage: img), preview: SharePreview("My top three, so far", image: Image(uiImage: img))) {
+                                    Label("Share it", systemImage: "square.and.arrow.up").font(Typo.headline)
+                                        .frame(maxWidth: .infinity, minHeight: 48)
+                                        .foregroundStyle(.white)
+                                        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                }
+                                .simultaneousGesture(TapGesture().onEnded { buzz() })
+                            }
+                        }
+                        .opacity(cardOn ? 1 : 0)
+                    }
                 }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.margin + 4).padding(.top, 18).padding(.bottom, 16)
             }
-            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-            .environment(\.colorScheme, .dark)
-            .allowsHitTesting(false)
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(alignment: .topLeading) {
-                if let city = Self.mainCity(places) {
-                    Text(city).font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 12).frame(height: 32)
-                        .background(.white, in: Capsule())
-                        .environment(\.colorScheme, .light)
-                        .padding(14)
-                }
-            }
-            .padding(.horizontal, 14).padding(.top, 14)
-            .frame(maxHeight: .infinity)
+            .scrollIndicators(.hidden)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(goodbye).font(Typo.body.weight(.medium)).foregroundStyle(Color(uiColor: UIColor(hex: 0xF6D5D1)))
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(count)").font(Typo.display(84)).contentTransition(.numericText(value: Double(count)))
-                    Text(places.count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2)
-                }
-                HStack(spacing: 24) {
-                    stat(cities, cities == 1 ? "city" : "cities")
-                    stat(areas, areas == 1 ? "neighbourhood" : "neighbourhoods")
-                }
-                .padding(.top, 4)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.margin + 4).padding(.top, 22).padding(.bottom, 20)
-
-            Button(action: next) {
-                Text("Keep it growing").font(Typo.headline)
+            Button { buzz(.medium); next() } label: {
+                Text("Keep going").font(Typo.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .foregroundStyle(Theme.onWhite)
                     .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -643,25 +724,71 @@ private struct RevealStep: View {
             .buttonStyle(.pressable)
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
-        .task(id: places.count) {
-            camera = .region(Self.region(places))
-            for i in 0...places.count {
+        .task {
+            if AppConfig.demo { count = places.count; cityCount = cities; areaCount = areas; mixOn = true; typeOn = true; cardOn = true; return }
+            let n = places.count
+            for i in 0...n {
                 withAnimation(.snappy) { count = i }
-                try? await Task.sleep(for: .milliseconds(places.count > 12 ? 40 : 90))
+                try? await Task.sleep(for: .milliseconds(n > 20 ? 35 : 80))
             }
+            for i in 0...cities { withAnimation(.snappy) { cityCount = i }; try? await Task.sleep(for: .milliseconds(120)) }
+            for i in 0...areas { withAnimation(.snappy) { areaCount = i }; try? await Task.sleep(for: .milliseconds(70)) }
+            withAnimation(.easeOut(duration: 0.8)) { mixOn = true }
+            try? await Task.sleep(for: .milliseconds(600))
+            withAnimation(.easeOut(duration: 0.6)) { typeOn = true }
+            buzz(.medium)
+            try? await Task.sleep(for: .milliseconds(500))
+            withAnimation(.easeOut(duration: 0.6)) { cardOn = true }
         }
         .sensoryFeedback(.increase, trigger: count)
     }
 
+    private var mixBar: some View {
+        let total = max(1, places.count)
+        return VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { g in
+                HStack(spacing: 3) {
+                    ForEach(mix.filter { $0.1 > 0 }, id: \.0) { e, n in
+                        Capsule().fill(e.color)
+                            .frame(width: max(8, (g.size.width - 6) * CGFloat(n) / CGFloat(total) * (mixOn ? 1 : 0.02)))
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(height: 10)
+            HStack(spacing: 14) {
+                ForEach(mix.filter { $0.1 > 0 }, id: \.0) { e, n in
+                    HStack(spacing: 5) {
+                        Circle().fill(e.color).frame(width: 8, height: 8)
+                        Text("\(n) \(n == 1 ? e.single.lowercased() : e.name.lowercased())").font(Typo.caption).opacity(0.8)
+                    }
+                }
+            }
+            .opacity(mixOn ? 1 : 0)
+        }
+    }
+
     private func stat(_ n: Int, _ label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text("\(n)").font(Typo.display(26))
+            Text("\(n)").font(Typo.display(26)).contentTransition(.numericText(value: Double(n)))
             Text(label).font(Typo.secondary).opacity(0.7)
         }
     }
 
-    static func mainCity(_ places: [Place]) -> String? {
-        Dictionary(grouping: places.filter { !$0.city.isEmpty }, by: \.city).max { $0.value.count < $1.value.count }?.key
+    /// A first guess from the mix, before the server has enough to name your real eating type.
+    static func earlyType(_ places: [Place]) -> (String, String) {
+        let n = Double(max(1, places.count))
+        let share = { (e: Experience) in Double(places.filter { $0.experience == e }.count) / n }
+        if places.count >= 2, share(.bar) >= 0.5 { return ("The Night Owl", "Always knows where the second round is.") }
+        if places.count >= 2, share(.coffee) >= 0.5 { return ("The Café Regular", "On first-name terms with a barista or three.") }
+        if share(.restaurant) >= 0.7 { return ("The Table Hunter", "Has the booking before anyone asks.") }
+        return ("The All-Rounder", "Coffee at nine, a table at eight, a nightcap after.")
+    }
+
+    @MainActor static func render(_ podium: [Place]) -> UIImage? {
+        let r = ImageRenderer(content: TopThreeCard(podium: podium, fixed: true).frame(width: 360, height: 450))
+        r.scale = 3
+        return r.uiImage
     }
 
     /// Frames the busiest city, so one trip abroad doesn't zoom the map out to the whole planet.
@@ -676,68 +803,204 @@ private struct RevealStep: View {
     }
 }
 
-// MARK: - 8. Nudges
+/// "My top three, so far": burgundy, cream type, no photos. On screen and as the picture you share.
+private struct TopThreeCard: View {
+    let podium: [Place]
+    let fixed: Bool
+    private let cream = Color(uiColor: UIColor(hex: 0xF6EEE6))
+    private func display(_ s: CGFloat) -> Font { fixed ? Typo.fixedDisplay(s) : Typo.display(s) }
 
-private struct NudgeStep: View {
-    let example: String
-    var next: () -> Void
-    @State private var shown = false
     var body: some View {
-        StepScaffold(title: "We'll check in after you go.", text: "One gentle nudge after you've been out, so nothing good slips away. Never more than that.") {
-            VStack(spacing: 10) {
-                notification(title: "How was \(example)?", body: "Two taps and it's on your map.", time: "now")
-                    .opacity(shown ? 1 : 0).offset(y: shown ? 0 : -16)
-                notification(title: "Been anywhere good lately?", body: "Dinner, a café, a round of drinks: log the next one in ten seconds.", time: "Sun")
-                    .scaleEffect(0.95).opacity(shown ? 0.75 : 0).offset(y: shown ? 0 : -16)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Image("Logo").resizable().scaledToFill().frame(width: 26, height: 26)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text("chili").font(display(18))
+                Spacer()
             }
-            .padding(.top, 10)
-            .task {
-                try? await Task.sleep(for: .milliseconds(AppConfig.demo ? 0 : 300))
-                withAnimation(.spring(duration: 0.6, bounce: 0.35)) { shown = true }
-            }
-        } footer: {
-            PrimaryButton(title: "Turn on nudges", icon: "bell") {
-                Task {
-                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-                    next()
+            Text("My top three,\nso far").font(display(30)).lineSpacing(-4)
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(podium.prefix(3).enumerated()), id: \.element.id) { i, p in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("\(i + 1)").font(display(26)).frame(width: 24, alignment: .leading).opacity(0.6)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).font(display(21)).lineLimit(1).minimumScaleFactor(0.7)
+                            Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(fixed ? .system(size: 13) : Typo.caption).opacity(0.65).lineLimit(1)
+                        }
+                    }
                 }
             }
-            Button("Not now", action: next)
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7)).frame(height: 44)
+            if fixed { Spacer(minLength: 0) }
         }
-    }
-
-    private func notification(title: String, body: String, time: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image("Logo").resizable().scaledToFit().frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(title).font(.system(.subheadline, weight: .semibold)).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(time).font(Typo.caption).foregroundStyle(.secondary)
-                }
-                Text(body).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(Theme.ink)
-        }
-        .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
+        .foregroundStyle(cream)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(Color(uiColor: UIColor(hex: 0x5C1A1F)), in: RoundedRectangle(cornerRadius: fixed ? 0 : 24, style: .continuous))
+        .environment(\.colorScheme, .dark)
     }
 }
 
-// MARK: - 9. Save
+// MARK: - 5. Friends
+
+private struct FriendsStep: View {
+    var next: () -> Void
+    var signIn: () -> Void
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @StateObject private var contacts = FindFriendsModel()
+    @State private var wantContacts = false
+    @State private var code = ""
+    @State private var codeNote: String?
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        StepScaffold(title: "Chili's better with friends who have taste.", text: "See their spots, swap verdicts, settle the where-should-we-go debate.") {
+            VStack(spacing: 12) {
+                contactsCard
+                codeCard
+                InviteShareLink {
+                    row(icon: "paperplane", title: "Invite someone", text: "Send your invite card. They land straight on your profile.")
+                }
+                .simultaneousGesture(TapGesture().onEnded { buzz() })
+                .buttonStyle(.pressable)
+            }
+        } footer: {
+            PrimaryButton(title: "Continue") { buzz(.medium); next() }
+            Button { buzz(); next() } label: {
+                Text("Skip for now").font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .onChange(of: session.user) { _, u in
+            // Signed in to look through contacts: carry on where you were.
+            if u != nil, wantContacts { Task { await contacts.start(allowed: true) } }
+        }
+    }
+
+    @ViewBuilder private var contactsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                buzz()
+                wantContacts = true
+                if session.user == nil { signIn() } else { Task { await contacts.start(allowed: true) } }
+            } label: {
+                row(icon: "person.crop.circle.badge.checkmark", title: "Who's already here?",
+                    text: session.user == nil ? "Sign in, then we'll check your contacts. Only a scrambled code leaves your phone."
+                                              : "We'll check your contacts. Only a scrambled code leaves your phone.",
+                    busy: contacts.state == .loading || contacts.state == .asking)
+            }
+            .buttonStyle(.pressable)
+            switch contacts.state {
+            case .denied:
+                note("Contacts are off for Chili. You can switch them on in Settings, or use a code.")
+            case .failed:
+                note("Couldn't check just now. Try again in a moment.")
+            case .ready where contacts.onChili.isEmpty:
+                note("Nobody yet. You could be the one who brings them.")
+            case .ready:
+                VStack(spacing: 8) {
+                    ForEach(contacts.onChili.prefix(8), id: \.match.id) { c, m in
+                        HStack(spacing: 12) {
+                            Avatar(friend: m.friend, size: 38)
+                            Text(c).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                            Spacer()
+                            Button {
+                                buzz()
+                                Task { await contacts.add(m) }
+                            } label: {
+                                Text(m.status == "none" ? "Add" : m.status == "friends" ? "Friends" : "Sent")
+                                    .font(Typo.secondary.weight(.semibold))
+                                    .foregroundStyle(m.status == "none" ? Theme.onPrimary : Theme.ink)
+                                    .padding(.horizontal, 14).frame(height: 34)
+                                    .background(m.status == "none" ? Theme.primary : Theme.peach, in: Capsule())
+                            }
+                            .disabled(m.status != "none")
+                            .buttonStyle(.pressable)
+                        }
+                    }
+                }
+                .padding(12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            default: EmptyView()
+            }
+        }
+    }
+
+    private var codeCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "number").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                    .frame(width: 46, height: 46)
+                    .background(Theme.peach, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                TextField("Got a friend's code?", text: $code)
+                    .font(Typo.body).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    .focused($typing).submitLabel(.send).onSubmit(sendCode)
+                if !code.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Button { sendCode() } label: {
+                        Text("Add").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 14).frame(height: 34)
+                            .background(Theme.primary, in: Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            .padding(14)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            if let codeNote { note(codeNote) }
+        }
+    }
+
+    private func sendCode() {
+        let c = code.trimmingCharacters(in: .whitespaces)
+        guard !c.isEmpty else { return }
+        buzz(.medium)
+        code = ""
+        typing = false
+        if session.user != nil {
+            Task { await store.acceptInvite(c) }
+            withAnimation { codeNote = "Request sent to \(c)." }
+        } else {
+            // The same place an invite link opened before sign-in waits: it lands once you're in.
+            UserDefaults.standard.set([c, ""], forKey: "invite.waiting")
+            withAnimation { codeNote = "Saved. It goes through the moment you sign in." }
+        }
+    }
+
+    private func note(_ t: String) -> some View {
+        Text(t).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.65)).padding(.horizontal, 6)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func row(icon: String, title: String, text: String, busy: Bool = false) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                .frame(width: 46, height: 46)
+                .background(Theme.peach, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+                Text(text).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.65)).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if busy { ProgressView().controlSize(.small) }
+        }
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+// MARK: - 6. Keep it
 
 private struct SaveStep: View {
     let count: Int
     var done: () -> Void
     var body: some View {
-        StepScaffold(title: count > 0 ? "Keep your \(count) \(count == 1 ? "spot" : "spots") safe." : "Keep your spots safe.",
-                     text: "Sign in to back up your map and photos, pick up on a new phone, and swap spots with friends.") {
+        StepScaffold(title: count > 0 ? "Keep your \(count) \(count == 1 ? "spot" : "spots")." : "Keep your spots.",
+                     text: "Sign in and they're backed up, on any phone you pick up next, and ready to swap with friends.") {
             VStack(alignment: .leading, spacing: 14) {
                 perk("lock.shield", "Backed up to your account, private to you")
-                perk("iphone.gen3", "Restore everything on a new phone")
+                perk("iphone.gen3", "Everything back on a new phone")
                 perk("person.2", "See where your friends love")
             }
             .padding(18)
@@ -745,8 +1008,10 @@ private struct SaveStep: View {
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         } footer: {
             SignInButtons()
-            Button("Not now, just let me log", action: done)
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7)).frame(height: 44)
+            Button { buzz(); done() } label: {
+                Text("Not now").font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
         }
     }
 
@@ -757,6 +1022,75 @@ private struct SaveStep: View {
         }
     }
 }
+
+// MARK: - After your first real log: the nudge, asked when it makes sense
+
+/// On the celebration screen, until notifications are answered one way or the other.
+struct NudgeAsk: View {
+    var tint: Color
+    @AppStorage("nudge.ask.dismissed") private var dismissed = false
+    @State private var undecided = false
+
+    var body: some View {
+        Group {
+            if undecided && !dismissed && !AppConfig.demo {
+                HStack(spacing: 12) {
+                    Image(systemName: "bell").scaledFont(17, .semibold, cap: 1.35)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Want a nudge next time you're out?").font(Typo.headline)
+                        Text("One check-in after you've been somewhere. Never more.").font(.footnote).opacity(0.7)
+                    }
+                    Spacer(minLength: 4)
+                    Button {
+                        buzz()
+                        Task {
+                            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                            withAnimation { undecided = false }
+                        }
+                    } label: {
+                        Text("Yes").font(Typo.secondary.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(height: 34)
+                            .background(tint, in: Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    Button { buzz(); withAnimation { dismissed = true } } label: {
+                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 34)
+                    }
+                    .accessibilityLabel("No thanks")
+                }
+                .foregroundStyle(tint)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .transition(.opacity)
+            }
+        }
+        .task {
+            undecided = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+        }
+    }
+}
+
+private struct Ticket: View {
+    let name: String, area: String, experience: Experience, rating: Rating
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ExperienceIcon(experience: experience, color: .white)
+                .frame(width: 16, height: 16)
+                .frame(width: 32, height: 32)
+                .background(experience.color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            Text(name).font(Typo.display(17)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
+            Text(area.components(separatedBy: ",").first ?? area).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.55)).lineLimit(1)
+            Text(rating.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background(rating.color, in: Capsule())
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
+        .background(Color(uiColor: UIColor(hex: 0xFFF5EA)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .environment(\.colorScheme, .light)
+    }
+}
+
 
 /// "I already have an account" from the first screen.
 private struct SignInSheet: View {
@@ -771,6 +1105,7 @@ private struct SignInSheet: View {
         .presentationBackground(Theme.ground)
     }
 }
+
 
 // MARK: - Layout shared by the steps
 

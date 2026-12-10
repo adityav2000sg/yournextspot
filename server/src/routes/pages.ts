@@ -117,6 +117,9 @@ const pageMisses = slidingWindow(30, 3_600_000);
 
 pagesRouter.get("/invite/:code", async (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();
+  // The owner's signature (see lib/inviteKey.ts), passed on to the app so Accept makes you friends at once.
+  const k = typeof req.query.k === "string" && /^[A-Za-z0-9_-]{16}$/.test(req.query.k) ? req.query.k : "";
+  const appLink = `yournextspot://invite/${code}${k ? `?k=${k}` : ""}`;
   const ip = req.ip || "unknown";
   // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
   const inviter = pageMisses.allowed(ip)
@@ -138,11 +141,11 @@ pagesRouter.get("/invite/:code", async (req, res) => {
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://invite/${code}">`;
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
   res.type("html").send(page(title, `
 <h1>${title}</h1>
 <p>${desc}</p>
-<a class="btn" href="yournextspot://invite/${code}">Open in the app</a>${storeButton}
+<a class="btn" href="${appLink}">Open in the app</a>${storeButton}
 <p class="muted" style="margin-top:22px">New to Chili? Get it from the App Store, then tap this link again, or type the code <b>${code}</b> in Friends.</p>`, meta));
 });
 

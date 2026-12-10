@@ -172,16 +172,16 @@ struct FriendProfileView: View {
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("Report or block \(friend.name)")
+                    .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
+                        ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                            Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
+                        }
+                    }
+                    .confirmationDialog("Block \(friend.name)? You'll stop being friends and won't see each other's visits.", isPresented: $blocking, titleVisibility: .visible) {
+                        Button("Block", role: .destructive) { Task { await store.block(friend); dismiss() } }
+                    }
                 }
             }
-        }
-        .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
-            ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
-                Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
-            }
-        }
-        .confirmationDialog("Block \(friend.name)? You'll stop being friends and won't see each other's visits.", isPresented: $blocking, titleVisibility: .visible) {
-            Button("Block", role: .destructive) { Task { await store.block(friend); dismiss() } }
         }
         .task { await profiles.load(friend) }
         .refreshable { await profiles.load(friend, force: true) }

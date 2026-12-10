@@ -19,6 +19,8 @@ struct WrappedData {
     let critic: String
     let crew: (name: String, visits: Int)?
     let split: [(Experience, Int)]
+    /// The year's best three: best verdict, then most visits, then the latest. For the share card.
+    var top3: [(place: Place, visits: Int, rating: Rating)] = []
 
     @MainActor
     static func make(store: Store, year: Int) -> WrappedData {
@@ -57,6 +59,16 @@ struct WrappedData {
         let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
         let crew = top(vs.flatMap(\.with))
         let split = Experience.allCases.map { e in (e, vs.filter { $0.place.experience == e }.count) }
+        let top3: [(place: Place, visits: Int, rating: Rating)] = byPlace.values.compactMap { g in
+            guard let latest = g.max(by: { $0.visitDate < $1.visitDate }) else { return nil }
+            return (place: latest.place, visits: g.count, rating: g.map(\.rating).max { $0.rawValue < $1.rawValue } ?? latest.rating)
+        }
+        .sorted { a, b in
+            if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
+            if a.visits != b.visits { return a.visits > b.visits }
+            return a.place.name < b.place.name
+        }
+        .prefix(3).map { $0 }
 
         return WrappedData(
             year: year, visits: vs.count, spots: spotIDs.count, firstTimers: spotIDs.subtracting(before).count,
@@ -67,7 +79,8 @@ struct WrappedData {
             month: month.map { (name: cal.monthSymbols[$0.0 - 1], visits: $0.1) },
             obsessed: obsessed, critic: critic,
             crew: crew.map { (name: $0.0, visits: $0.1) },
-            split: split
+            split: split,
+            top3: top3
         )
     }
 
@@ -269,7 +282,7 @@ struct WrappedView: View {
                     Spacer()
                     Text("Your cuisine of the year").font(Typo.display(28))
                     Text(c.name).font(Typo.display(76)).minimumScaleFactor(0.5).lineLimit(2)
-                    Text("\(c.count) \(c.count == 1 ? "meal" : "meals"). At this point it's a personality trait.").font(Typo.body).opacity(0.75)
+                    Text("\(c.count) \(c.count == 1 ? "visit" : "visits"). At this point it's a personality trait.").font(Typo.body).opacity(0.75)
                     Spacer(); Spacer()
                 }
             }
@@ -347,10 +360,10 @@ struct WrappedView: View {
             VStack(spacing: 18) {
                 Spacer()
                 // The preview is the share card itself, at its own 9:16 shape, scaled down: nothing cut off.
-                WrappedSummaryCard(d: d).frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
+                (d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d)) : AnyView(WrappedSummaryCard(d: d))).frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
                 Button {
-                    let r = ImageRenderer(content: WrappedSummaryCard(d: d).frame(width: 360, height: 640))
+                    let r = ImageRenderer(content: (d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d)) : AnyView(WrappedSummaryCard(d: d))).frame(width: 360, height: 640))
                     r.scale = 3
                     shareImage = r.uiImage
                 } label: {
@@ -403,8 +416,62 @@ struct WrappedSplit: View {
     }
 }
 
-/// The poster that gets shared: story-sized, on cream, with the year's headline numbers.
+/// The poster that gets shared: story-sized, burgundy, your top three of the year as big ranked rows.
 struct WrappedSummaryCard: View {
+    let d: WrappedData
+    private let burgundy = Color(uiColor: UIColor(hex: 0x5C1A1F))
+    private let cream = Color(uiColor: UIColor(hex: 0xFFF5EA))
+    private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
+    private func number(_ s: CGFloat) -> Font { .custom("FrauncesDisplay-SemiBold", fixedSize: s) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image("Logo").resizable().scaledToFit().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text("Chili \(WrappedData.name)").font(heading(18))
+                Spacer()
+                Text(String(d.year)).font(number(20))
+            }
+            Spacer(minLength: 18)
+            Text(d.top3.count > 1 ? "My top \(d.top3.count == 2 ? "two" : "three")" : "My number one").font(heading(40)).lineLimit(1).minimumScaleFactor(0.6)
+            Text("of \(String(d.year))").font(heading(40)).opacity(0.55)
+            Spacer(minLength: 22)
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(Array(d.top3.enumerated()), id: \.offset) { i, t in
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Text("\(i + 1)").font(number(i == 0 ? 64 : 48)).frame(width: 44, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(t.place.name).font(heading(i == 0 ? 28 : 23)).lineLimit(2).minimumScaleFactor(0.6)
+                            Text([t.place.realCuisine ?? t.place.experience.single, t.place.area.ifEmpty(t.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.system(size: 14, weight: .medium)).opacity(0.7).lineLimit(1)
+                            Text(t.visits > 1 ? "\(t.rating.word) · \(t.visits) visits" : t.rating.word)
+                                .font(.system(size: 14, weight: .semibold)).opacity(0.9)
+                        }
+                    }
+                    if i < d.top3.count - 1 { Rectangle().fill(cream.opacity(0.18)).frame(height: 1) }
+                }
+            }
+            Spacer(minLength: 18)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(d.spots)").font(number(26))
+                Text(d.spots == 1 ? "spot" : "spots").font(.system(size: 15, weight: .medium)).opacity(0.75)
+                if !d.cities.isEmpty {
+                    Text("·").opacity(0.5)
+                    Text("\(d.cities.count)").font(number(26))
+                    Text(d.cities.count == 1 ? "city" : "cities").font(.system(size: 15, weight: .medium)).opacity(0.75)
+                }
+            }
+            Text("What's your top three? Get Chili.").font(.system(size: 14, weight: .medium)).opacity(0.6).padding(.top, 6)
+        }
+        .foregroundStyle(cream)
+        .padding(26)
+        .background(burgundy)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+}
+
+/// The earlier cream poster, kept for a year with no spots to rank.
+struct WrappedFactsCard: View {
     let d: WrappedData
     var body: some View {
         let chilli = Color(uiColor: UIColor(hex: 0xC21E2B)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))

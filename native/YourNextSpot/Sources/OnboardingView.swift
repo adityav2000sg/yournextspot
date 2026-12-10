@@ -683,7 +683,7 @@ private struct NudgeStep: View {
     var next: () -> Void
     @State private var shown = false
     var body: some View {
-        StepScaffold(title: "We'll check in after you eat.", text: "One gentle nudge after a meal out, so nothing good slips away. Never more than that.") {
+        StepScaffold(title: "We'll check in after you go.", text: "One gentle nudge after you've been out, so nothing good slips away. Never more than that.") {
             VStack(spacing: 10) {
                 notification(title: "How was \(example)?", body: "Two taps and it's on your map.", time: "now")
                     .opacity(shown ? 1 : 0).offset(y: shown ? 0 : -16)

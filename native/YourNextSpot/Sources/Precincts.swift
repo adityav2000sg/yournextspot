@@ -17,7 +17,8 @@ enum Precinct {
     }
 
     private static let singapore: [Zone] = [
-        Zone(name: "Dempsey", lat: 1.3047, lng: 103.8107, radius: 420, streets: ["dempsey r", "harding r", "loewen r"]),
+        // Dempsey Hill runs from Loewen Road to Harding Road: about 1.2 km end to end.
+        Zone(name: "Dempsey", lat: 1.3045, lng: 103.8122, radius: 650, streets: ["dempsey r", "harding r", "loewen r", "minden r", "dempsey hill"]),
         Zone(name: "Tiong Bahru", lat: 1.2850, lng: 103.8312, radius: 400,
              streets: ["yong siak", "eng hoon", "seng poh", "eng watt", "moh guan", "chay yan", "guan chuan", "kim pong", "lim liak"]),
         Zone(name: "Keong Saik", lat: 1.2804, lng: 103.8417, radius: 150, streets: ["keong saik", "jiak chuan", "teck lim"]),

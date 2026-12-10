@@ -172,10 +172,28 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool {
         if let x = a.identifier?.rawValue, let y = b.identifier?.rawValue, x == y { return true }
-        let n = fold(a.name)
-        guard !n.isEmpty, n == fold(b.name) else { return false }
         let ca = a.placemark.coordinate, cb = b.placemark.coordinate
-        return CLLocation(latitude: ca.latitude, longitude: ca.longitude).distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude)) < 80
+        let d = CLLocation(latitude: ca.latitude, longitude: ca.longitude).distance(from: CLLocation(latitude: cb.latitude, longitude: cb.longitude))
+        // One phone number, one venue, even when Apple names the two entries differently.
+        if let p = digits(a.phoneNumber), p.count >= 7, p == digits(b.phoneNumber), d < 300 { return true }
+        // Apple often has a venue twice: once with an address, once pinned to the building or street.
+        return sameName(a.name, b.name) && d < 200
+    }
+
+    /// "Baker & Cook", "Baker and Cook" and "Baker & Cook - Dempsey" are one name; the branch suffix doesn't count.
+    nonisolated static func sameName(_ a: String?, _ b: String?) -> Bool {
+        func core(_ s: String?) -> String {
+            var n = (s ?? "").replacingOccurrences(of: " and ", with: " & ", options: .caseInsensitive)
+            for sep in [" - ", " – ", " — ", " | ", " (", " @ "] { if let r = n.range(of: sep) { n = String(n[..<r.lowerBound]) } }
+            return fold(n)
+        }
+        let x = core(a), y = core(b)
+        return !x.isEmpty && x == y
+    }
+
+    private static func digits(_ s: String?) -> String? {
+        let d = (s ?? "").filter(\.isNumber)
+        return d.isEmpty ? nil : String(d.suffix(8))
     }
 
     /// How much Apple knows about an entry: its ID, street, district and phone.

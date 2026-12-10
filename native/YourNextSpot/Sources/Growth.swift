@@ -234,9 +234,10 @@ final class AppNews: ObservableObject {
     /// The best two or three changes in each version, written for people who'll skim them.
     private static let notes: [String: [String]] = [
         "1.3": [
-            "Your spots: every place you've been, sliced by verdict, city, vibe or who you went with.",
-            "Friend requests: nobody sees your spots until you say yes.",
-            "Showdown without the app: friends join from your link, no download needed.",
+            "All your spots in one list: restaurants, cafés and bars, filtered and grouped any way you like.",
+            "Friend requests land on Home: add a code or tap a link, they say yes.",
+            "Smart nudges ask how it was after you've been, so nothing goes unrated.",
+            "Your verdicts and your spending, month by month, in Passport.",
         ],
     ]
 

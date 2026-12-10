@@ -178,11 +178,11 @@ struct MoneyView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             if all != nil {
-                                Button { picked = nil } label: { TagChip(text: "All (\(Currency.symbol(d.home)))", selected: showAll) }
+                                Button { withAnimation(.snappy(duration: 0.5)) { picked = nil } } label: { TagChip(text: "All (\(Currency.symbol(d.home)))", selected: showAll) }
                                     .buttonStyle(.plain)
                             }
                             ForEach(d.pots) { c in
-                                Button { picked = c.code } label: {
+                                Button { withAnimation(.snappy(duration: 0.5)) { picked = c.code } } label: {
                                     TagChip(text: c.code.isEmpty ? "No currency" : c.code, selected: !showAll && c.code == cur?.code)
                                 }
                                 .buttonStyle(.plain)
@@ -293,11 +293,14 @@ struct MoneyView: View {
             HStack(spacing: 8) {
                 ForEach(Experience.allCases) { e in
                     let s = (month == nil ? c.spends : thisYear).filter { $0.visit.place.experience == e }
+                    let avg = s.isEmpty ? 0 : s.map(\.value).reduce(0, +) / Double(s.count)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.name).font(Typo.caption).opacity(0.6)
-                        Text(s.isEmpty ? "–" : Money.format(c.symbol, s.map(\.value).reduce(0, +) / Double(s.count)))
+                        // Counts up and down when you switch currency or tap a month, like the total.
+                        Text(s.isEmpty ? "–" : Money.format(c.symbol, avg))
                             .font(Typo.display(22)).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.color)
                             .lineLimit(1).minimumScaleFactor(0.6)
+                            .contentTransition(.numericText(value: avg))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

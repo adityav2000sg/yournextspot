@@ -21,6 +21,7 @@ import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
 import { compareTaste, pickTwin, sharedPlaces } from "../lib/tasteTwin.js";
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
+import { fxTable } from "../lib/fx.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -107,6 +108,13 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     minVersion: minAppVersion(),
   };
 }
+
+/** Exchange rates per 1 USD, for the Money total across currencies. 503 when we have none yet. */
+nativeRouter.get("/fx", requireAuth, async (_req, res) => {
+  const t = await fxTable();
+  if (!t) return res.status(503).json({ error: "Exchange rates aren't available right now." });
+  res.set("Cache-Control", "private, max-age=3600").json(t);
+});
 
 /** What version must-update is asking for, for checking a deploy. No sign-in needed; nothing personal. */
 nativeRouter.get("/app/version", (_req, res) => {

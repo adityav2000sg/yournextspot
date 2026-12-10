@@ -3,6 +3,20 @@ import AppIntents
 import UserNotifications
 import Foundation
 
+/// The old "on your way" Live Activity from 1.2. Nothing starts it any more: the type stays only so the app can
+/// find any still on a Lock Screen after updating and take it down. The widget no longer draws it.
+struct TripAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var arrived: Date?
+    }
+    let placeID: String
+    let name: String
+    let area: String
+    let experience: String
+    let colour: UInt32
+    let placeJSON: Data
+}
+
 enum TripNudge {
     static let category = "how-was-it"
 

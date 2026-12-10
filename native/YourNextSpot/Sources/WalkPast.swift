@@ -286,7 +286,7 @@ struct WalkPastSettings: View {
     @ObservedObject private var walk = WalkPast.shared
     var body: some View {
         Section {
-            Toggle("Walk-past nudges", isOn: Binding(get: { walk.enabled }, set: { walk.setEnabled($0) }))
+            Toggle("Smart nudges", isOn: Binding(get: { walk.enabled }, set: { walk.setEnabled($0) }))
                 .tint(Theme.primary)
             if walk.needsSettings {
                 Button("Allow location “Always” in Settings") {
@@ -295,7 +295,7 @@ struct WalkPastSettings: View {
                 .foregroundStyle(Theme.primaryText)
             }
         } header: { Text("Nudges") } footer: {
-            Text("A heads-up when you're steps from a spot on your hit list or an old favourite in another city, and a hello when you land somewhere new. Your phone does the watching; where you are never leaves it.")
+            Text("How was it? after you've settled into a restaurant, café or bar. A heads-up when you're steps from a spot on your hit list or an old favourite in another city, and a hello when you land somewhere new. Your phone does the watching; where you are never leaves it.")
         }
     }
 }
@@ -307,12 +307,12 @@ struct WalkPastPrimer: View {
     @AppStorage("walkPastPrimerDismissed") private var dismissed = false
     @State private var leaving = false
     var body: some View {
-        if !walk.enabled && !dismissed && !leaving && store.wantToGo.count >= 3 && !AppConfig.demo {
+        if !walk.enabled && !dismissed && !leaving && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "location.north.circle.fill").scaledFont(26, cap: 1.35).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Never walk past a hit-list spot again").font(Typo.headline)
-                    Text("Get a nudge when you're a couple of minutes from one. Your location stays on your phone.")
+                    Text("Let Chili do the remembering").font(Typo.headline)
+                    Text("After you've been somewhere, a nudge to rate it. Near a hit-list spot, a heads-up. Your location stays on your phone.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
                         Button { walk.setEnabled(true) } label: {

@@ -91,6 +91,7 @@ struct RootView: View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
+                .badge(store.incoming.count)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
         .environment(\.zoomSpace, zoomSpace)
@@ -109,6 +110,15 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn() } }
         .modifier(SocialHooks())
+        // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
+        .task(id: phase) {
+            guard phase == .active, !AppConfig.demo else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                if Task.isCancelled { break }
+                if API.token != nil { await store.pullFriends() }
+            }
+        }
         .onChange(of: phase) { _, p in
             if p == .active {
                 trips.endStale()

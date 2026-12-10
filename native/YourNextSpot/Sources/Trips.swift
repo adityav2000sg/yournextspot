@@ -44,6 +44,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     /// Takes down any Live Activity left from older builds' trips. The Showdown one is its own type and stays.
     func endStale() {
         for a in Activity<ShowdownAttributes>.activities where a.activityState == .stale { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        // The 1.2 "on your way" one, with its timer: gone, every one of them.
+        for a in Activity<TripAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     /// Logged it: no need to ask, and the trip is over.

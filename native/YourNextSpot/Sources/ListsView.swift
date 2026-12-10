@@ -135,6 +135,8 @@ struct ListRow: View {
 struct ListCard: View {
     let name: String
     let places: [Place]
+    /// The number shown, when the collage is only a sample (All your spots).
+    var count: Int? = nil
     var tint: Color = Theme.primary
     var icon = "folder.fill"
     var body: some View {
@@ -166,7 +168,8 @@ struct ListCard: View {
                 Image(systemName: icon).scaledFont(11, .bold, cap: 1.35).foregroundStyle(tint)
                 Text(name).font(Typo.headline).lineLimit(1)
             }
-            Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+            let n = count ?? places.count
+            Text(n == 1 ? "1 spot" : "\(n) spots").font(Typo.secondary).foregroundStyle(.secondary)
         }
         .frame(width: 150, alignment: .leading)
         .foregroundStyle(Theme.ink)

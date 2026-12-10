@@ -41,6 +41,16 @@ struct LogVisitView: View {
     @State private var receiptPeople = 1
     /// Whether the receipt split the bill evenly (rather than you picking what you had), so a new table size can re-split it.
     @State private var receiptEven = false
+    /// What the form looked like once filled in, so Cancel can tell whether anything changed.
+    @State private var baseline: String?
+    @State private var confirmDiscard = false
+
+    private var fingerprint: String {
+        [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
+         answers.joined(separator: "\u{1}"), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
+         String(costIsTable), String(tableSize)].joined(separator: "\u{2}")
+    }
+    private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
 
     private var dayWord: String {
         let cal = Calendar.current
@@ -197,7 +207,13 @@ struct LogVisitView: View {
             .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }
+                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { dismiss() }
+                            Button("Keep editing", role: .cancel) {}
+                        }
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
@@ -234,8 +250,13 @@ struct LogVisitView: View {
             .onChange(of: visitDate) { _, d in
                 if !momentTouched { withAnimation(.snappy) { moment = place.experience.moment(at: d) } }
             }
-            .onAppear(perform: prefill)
+            .onAppear {
+                prefill()
+                // After the form settles (a moment picked from the date and so on), that's the starting point.
+                Task { @MainActor in if baseline == nil { baseline = fingerprint } }
+            }
         }
+        .interactiveDismissDisabled(changed && savedVisit == nil)
         .sessionErrors()
     }
 

@@ -13,6 +13,24 @@ struct MySpotsView: View {
     @State private var filter = SpotFilter()
     @State private var filtering = false
     @State private var query = ""
+    @State private var group: GroupBy = .none
+
+    /// Spots broken down by one thing at a time, each section with its count.
+    enum GroupBy: String, CaseIterable, Identifiable {
+        case none, verdict, kind, city, area, cuisine, month
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .none: "No groups"
+            case .verdict: "Verdict"
+            case .kind: "Restaurant, café, bar"
+            case .city: "City"
+            case .area: "Area"
+            case .cuisine: "Cuisine"
+            case .month: "Month you last went"
+            }
+        }
+    }
 
     /// Opened from your spots count: newest first. Opened from Your best: the full ranking, of the kind you picked.
     init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil) {
@@ -149,12 +167,25 @@ struct MySpotsView: View {
                 .pickerStyle(.segmented)
 
                 if kinds.count > 1 { pills }
+                verdictBar
                 if !filter.isEmpty { activeChips }
 
                 if mode == .spots {
                     let list = rows(visits)
                     Text(summary(list.count, one: "spot", many: "spots")).font(Typo.secondary).foregroundStyle(.secondary)
-                    if list.isEmpty { empty } else { spotList(list, lead: lead) }
+                    if list.isEmpty { empty }
+                    else if group == .none { spotList(list, lead: lead) }
+                    else {
+                        ForEach(sections(list), id: \.title) { s in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(s.title).font(Typo.headline)
+                                Spacer()
+                                Text(s.rows.count == 1 ? "1 spot" : "\(s.rows.count) spots").font(Typo.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(.top, 6)
+                            spotList(s.rows, lead: lead)
+                        }
+                    }
                 } else {
                     Text(summary(visits.count, one: "visit", many: "visits")).font(Typo.secondary).foregroundStyle(.secondary)
                     if visits.isEmpty { empty } else { visitList(visits) }
@@ -176,6 +207,8 @@ struct MySpotsView: View {
                 Menu {
                     if mode == .spots {
                         Picker("Order", selection: $order) { ForEach(Order.allCases) { Text($0.title).tag($0) } }
+                        Picker("Group by", selection: $group) { ForEach(GroupBy.allCases) { Text($0.title).tag($0) } }
+                            .pickerStyle(.menu)
                     } else {
                         Picker("Order", selection: $visitOrder) { ForEach(VisitOrder.allCases) { Text($0.title).tag($0) } }
                     }
@@ -188,6 +221,65 @@ struct MySpotsView: View {
         .sheet(isPresented: $filtering) {
             SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind })
         }
+    }
+
+    /// Every verdict, on screen with its count: tap to show only those, tap more to add them.
+    private var verdictBar: some View {
+        var counts: [Rating: Int] = [:]
+        for r in rows(store.visits.filter { kind == nil || $0.place.experience == kind }) { counts[r.rating, default: 0] += 1 }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(Rating.allCases.reversed())) { r in
+                    let on = filter.ratings.contains(r)
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
+                    } label: {
+                        HStack(spacing: 5) {
+                            RatingMark(rating: r, size: 13)
+                            Text("\(r.word) \(counts[r] ?? 0)").font(Typo.caption.weight(.medium)).monospacedDigit()
+                        }
+                        .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+                        .padding(.horizontal, 10).frame(minHeight: 32)
+                        .background(on ? Theme.primary : Theme.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    struct Section_: Identifiable { var id: String { title }; let title: String; let rows: [Row] }
+
+    private func sections(_ list: [Row]) -> [Section_] {
+        func key(_ r: Row) -> String {
+            switch group {
+            case .none: ""
+            case .verdict: r.rating.word
+            case .kind: r.place.experience.name
+            case .city: r.place.cityKey
+            case .area: (r.place.areaName ?? r.place.area).ifEmpty(r.place.cityKey)
+            case .cuisine: r.place.realCuisine ?? r.place.experience.single
+            case .month: r.last.formatted(.dateTime.month(.wide).year())
+            }
+        }
+        var order: [String] = [], by: [String: [Row]] = [:]
+        for r in list { let k = key(r); if by[k] == nil { order.append(k) }; by[k, default: []].append(r) }
+        switch group {
+        case .verdict:
+            let rank = Dictionary(uniqueKeysWithValues: Rating.allCases.map { ($0.word, $0.rawValue) })
+            order.sort { (rank[$0] ?? 0) > (rank[$1] ?? 0) }
+        case .month:
+            let latest = Dictionary(uniqueKeysWithValues: order.map { k in (k, by[k]!.map(\.last).max()!) })
+            order.sort { latest[$0]! > latest[$1]! }
+        case .kind:
+            let pos = Dictionary(uniqueKeysWithValues: Experience.allCases.enumerated().map { ($1.name, $0) })
+            order.sort { (pos[$0] ?? 9) < (pos[$1] ?? 9) }
+        default:
+            order.sort { by[$0]!.count != by[$1]!.count ? by[$0]!.count > by[$1]!.count : $0 < $1 }
+        }
+        return order.map { Section_(title: $0, rows: by[$0]!) }
     }
 
     private var pills: some View {
@@ -325,6 +417,10 @@ struct SpotFilter: Equatable {
     var with: Set<String> = []
     var beenBack = false
     var hasPhotos = false
+    var cuisines: Set<String> = []
+    var areas: Set<String> = []
+    var prices: Set<String> = []
+    var withNotes = false
 
     var isEmpty: Bool { self == SpotFilter() }
     var count: Int { chips.count }
@@ -341,10 +437,14 @@ struct SpotFilter: Equatable {
         if !with.isEmpty, with.isDisjoint(with: v.with) { return false }
         if beenBack, visitsHere < 2 { return false }
         if hasPhotos, v.photos == 0 { return false }
+        if !cuisines.isEmpty, !cuisines.contains(v.place.realCuisine ?? v.place.experience.single) { return false }
+        if !areas.isEmpty, !areas.contains(v.place.areaName ?? v.place.area) { return false }
+        if !prices.isEmpty, !prices.contains(v.place.price) { return false }
+        if withNotes, v.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
         return true
     }
 
-    enum Chip: Hashable { case rating(Rating), city, area, when, vibe(String), with(String), beenBack, photos }
+    enum Chip: Hashable { case rating(Rating), city, area, when, vibe(String), with(String), beenBack, photos, cuisine(String), areaPick(String), price(String), notes }
     struct Shown: Identifiable { let id: Chip; let label: String }
 
     var chips: [Shown] {
@@ -356,6 +456,10 @@ struct SpotFilter: Equatable {
         out += with.sorted().map { Shown(id: .with($0), label: "With \($0)") }
         if beenBack { out.append(Shown(id: .beenBack, label: "Been back")) }
         if hasPhotos { out.append(Shown(id: .photos, label: "Has photos")) }
+        out += cuisines.sorted().map { Shown(id: .cuisine($0), label: $0) }
+        out += areas.sorted().map { Shown(id: .areaPick($0), label: $0) }
+        out += prices.sorted { $0.count < $1.count }.map { Shown(id: .price($0), label: $0) }
+        if withNotes { out.append(Shown(id: .notes, label: "Has a note")) }
         return out
     }
 
@@ -369,6 +473,10 @@ struct SpotFilter: Equatable {
         case .with(let w): with.remove(w)
         case .beenBack: beenBack = false
         case .photos: hasPhotos = false
+        case .cuisine(let c): cuisines.remove(c)
+        case .areaPick(let a): areas.remove(a)
+        case .price(let p): prices.remove(p)
+        case .notes: withNotes = false
         }
     }
 }
@@ -388,6 +496,9 @@ struct SpotFilterSheet: View {
         let cities = Self.top(visits.map(\.place.cityKey).filter { !$0.isEmpty }, 30)
         let vibes = Self.top(visits.flatMap(\.vibes), 24)
         let people = Self.top(visits.flatMap(\.with), 24)
+        let cuisines = Self.top(visits.map { $0.place.realCuisine ?? $0.place.experience.single }, 30)
+        let areas = Self.top(visits.filter { filter.city == nil || $0.place.cityKey == filter.city }.map { $0.place.areaName ?? $0.place.area }.filter { !$0.isEmpty }, 30)
+        let prices = Array(Set(visits.map(\.place.price).filter { !$0.isEmpty })).sorted { $0.count < $1.count }
         let verdicts = Array(Rating.allCases.reversed())
         NavigationStack {
             Form {
@@ -409,6 +520,27 @@ struct SpotFilterSheet: View {
                         }
                     }
                 }
+                if areas.count > 1 {
+                    Section("Area") {
+                        chips(areas, on: { filter.areas.contains(areas[$0]) }) { i in
+                            if filter.areas.contains(areas[i]) { filter.areas.remove(areas[i]) } else { filter.areas.insert(areas[i]) }
+                        }
+                    }
+                }
+                if cuisines.count > 1 {
+                    Section("Cuisine") {
+                        chips(cuisines, on: { filter.cuisines.contains(cuisines[$0]) }) { i in
+                            if filter.cuisines.contains(cuisines[i]) { filter.cuisines.remove(cuisines[i]) } else { filter.cuisines.insert(cuisines[i]) }
+                        }
+                    }
+                }
+                if prices.count > 1 {
+                    Section("Price") {
+                        chips(prices, on: { filter.prices.contains(prices[$0]) }) { i in
+                            if filter.prices.contains(prices[i]) { filter.prices.remove(prices[i]) } else { filter.prices.insert(prices[i]) }
+                        }
+                    }
+                }
                 if !vibes.isEmpty {
                     Section("Vibes") {
                         chips(vibes, on: { filter.vibes.contains(vibes[$0]) }) { i in
@@ -426,6 +558,7 @@ struct SpotFilterSheet: View {
                 Section {
                     Toggle("Been back (2+ visits)", isOn: $filter.beenBack).tint(Theme.primary)
                     Toggle("Has photos", isOn: $filter.hasPhotos).tint(Theme.primary)
+                    Toggle("Has a note", isOn: $filter.withNotes).tint(Theme.primary)
                 }
             }
             .navigationTitle("Filter")

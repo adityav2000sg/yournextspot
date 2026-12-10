@@ -528,11 +528,12 @@ final class Store: ObservableObject {
     // MARK: Friends and safety
 
     /// Sends a friend request by code (or says yes, if they'd already asked you) and says how it went in the banner.
-    func acceptInvite(_ code: String) async {
-        struct Body: Encodable { let code: String }
+    /// `key` comes with someone's own invite link: with it, saying yes makes you friends at once.
+    func acceptInvite(_ code: String, key: String? = nil) async {
+        struct Body: Encodable { let code: String; let key: String? }
         struct R: Decodable { let friend: Friend; let status: String? }
         do {
-            let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code))
+            let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key))
             await pullFriends()
             let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
             banner = r.status == "requested" ? "Request sent to \(name). You'll see their spots once they say yes."

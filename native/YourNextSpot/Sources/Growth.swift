@@ -138,3 +138,61 @@ struct ChiliStatsView: View {
         return d?.formatted(.relative(presentation: .named)) ?? iso
     }
 }
+
+// MARK: - Someone's invite link, opened
+
+struct InviteAsk: Identifiable, Hashable {
+    let code: String
+    let key: String?
+    var id: String { code }
+}
+
+/// "Maya wants to be friends on Chili": a request card, not a bare alert. The name comes from the invite page.
+struct InviteAskCard: View {
+    let ask: InviteAsk
+    var done: (Bool) -> Void
+    @State private var name: String?
+
+    private var who: String { name ?? "Someone" }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Avatar(friend: Friend(id: ask.code, name: name ?? "?"), size: 64)
+            VStack(spacing: 6) {
+                Text("\(who) wants to be friends on Chili").font(Typo.display(24)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                Text("Say yes and you'll see each other's spots. You can remove a friend any time.")
+                    .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            VStack(spacing: 8) {
+                Button { done(true) } label: {
+                    Text("Accept").font(Typo.headline).foregroundStyle(Theme.onPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.pressable)
+                Button("Not now") { done(false) }
+                    .font(Typo.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .padding(24)
+        .presentationDetents([.height(360)])
+        .presentationBackground(Theme.ground)
+        .task { name = await Self.inviter(ask.code) }
+    }
+
+    /// The invite page's title reads "<Name> invited you to Chili".
+    static func inviter(_ code: String) async -> String? {
+        guard let enc = code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        let url = AppConfig.apiBase.appendingPathComponent("invite/\(enc)")
+        guard let (data, resp) = try? await URLSession.shared.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let html = String(data: data, encoding: .utf8),
+              let r = html.range(of: "og:title\" content=\""),
+              let end = html[r.upperBound...].firstIndex(of: "\"") else { return nil }
+        let title = String(html[r.upperBound..<end])
+        guard let cut = title.range(of: " invited you to Chili") else { return nil }
+        let n = String(title[..<cut.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let decoded = n.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&quot;", with: "\"")
+        return decoded.isEmpty ? nil : decoded.split(separator: " ").first.map(String.init)
+    }
+}

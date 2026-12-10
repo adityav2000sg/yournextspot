@@ -8,8 +8,8 @@ enum ShareLinks {
     static let appStore: URL? = URL(string: "https://apps.apple.com/app/id6843389615")
 
     @MainActor static func download(_ session: Session) -> URL {
+        // Posters are public: never your invite link (it carries a key that makes whoever opens it a friend).
         if let appStore { return appStore }
-        if let s = session.user?.inviteUrl, let u = URL(string: s) { return u }
         return AppConfig.apiBase
     }
 }

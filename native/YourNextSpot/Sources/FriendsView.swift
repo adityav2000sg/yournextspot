@@ -32,9 +32,9 @@ struct FriendsView: View {
                                      button: "Sign in") { showProfile = true }
                             .padding(.horizontal, 16)
                     } else {
-                        if !store.incoming.isEmpty { requests.padding(.horizontal, 16) }
+                        if !store.incoming.isEmpty || !store.outgoing.isEmpty { requests.padding(.horizontal, 16) }
                         if store.friends.isEmpty {
-                            FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it, you're friends and their spots show up here.",
+                            FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it and say yes, their spots show up here.",
                                          share: "invite")
                                 .padding(.horizontal, 16)
                             FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
@@ -110,19 +110,40 @@ struct FriendsView: View {
 
     private var requests: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Want to be friends")
-            ForEach(store.incoming) { f in
-                CardBox {
-                    HStack(spacing: 12) {
-                        Avatar(friend: f, size: 36)
-                        Text(f.name).font(Typo.headline)
-                        Spacer()
-                        Button("Accept") { Task { await store.acceptRequest(f) } }
-                            .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.primary, in: Capsule())
-                            .buttonStyle(.plain)
+            if !store.incoming.isEmpty {
+                SectionHeader(title: "Want to be friends")
+                ForEach(store.incoming) { f in
+                    CardBox {
+                        HStack(spacing: 12) {
+                            Avatar(friend: f, size: 36)
+                            Text(f.name).font(Typo.headline).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Button("Not now") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                                .scaledFont(15, .medium).foregroundStyle(.secondary)
+                                .frame(minHeight: 36).buttonStyle(.plain)
+                            Button("Accept") { Task { await store.acceptRequest(f) } }
+                                .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
+                                .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.primary, in: Capsule())
+                                .buttonStyle(.plain)
+                        }
                     }
                 }
+            }
+            if !store.outgoing.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(store.outgoing) { f in
+                        HStack(spacing: 10) {
+                            Avatar(friend: f, size: 28)
+                            Text("Waiting for \(first(f.name))").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Button("Cancel") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                                .font(Typo.secondary).foregroundStyle(Theme.primaryText)
+                                .frame(minHeight: 36).buttonStyle(.plain)
+                                .accessibilityLabel("Cancel your request to \(first(f.name))")
+                        }
+                    }
+                }
+                .padding(.top, store.incoming.isEmpty ? 0 : 4)
             }
         }
     }

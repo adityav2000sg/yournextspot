@@ -301,6 +301,8 @@ final class Store: ObservableObject {
     @Published private(set) var lists: [SpotList] = []
     @Published private(set) var friends: [Friend] = []
     @Published private(set) var incoming: [Friend] = []
+    /// Requests you've sent that they haven't said yes to yet.
+    @Published private(set) var outgoing: [Friend] = []
     @Published private(set) var friendVisits: [FriendVisit] = []
     @Published private(set) var blocked: [Friend] = []
     @Published private(set) var indexes: [String: CityIndex] = [:]
@@ -525,15 +527,24 @@ final class Store: ObservableObject {
 
     // MARK: Friends and safety
 
-    /// Adds a friend by code and says how it went in the banner.
+    /// Sends a friend request by code (or says yes, if they'd already asked you) and says how it went in the banner.
     func acceptInvite(_ code: String) async {
         struct Body: Encodable { let code: String }
-        struct R: Decodable { let friend: Friend }
+        struct R: Decodable { let friend: Friend; let status: String? }
         do {
             let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code))
             await pullFriends()
-            banner = "You and \(r.friend.name) are now friends."
+            let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
+            banner = r.status == "requested" ? "Request sent to \(name). You'll see their spots once they say yes."
+                                             : "You and \(name) are now friends."
         } catch { fail(error.localizedDescription) }
+    }
+
+    /// "Not now" on a request, or taking back one you sent: the request goes, nobody is told.
+    func dropRequest(_ f: Friend) {
+        incoming.removeAll { $0.id == f.id }
+        outgoing.removeAll { $0.id == f.id }
+        enqueue(.unfriend(f.id))
     }
 
     func acceptRequest(_ f: Friend) async {
@@ -756,7 +767,7 @@ final class Store: ObservableObject {
 
     func pullFriends() async {
         guard !demo, API.token != nil else { return }
-        struct FR: Decodable { let friends: [Friend]; let incoming: [Friend] }
+        struct FR: Decodable { let friends: [Friend]; let incoming: [Friend]; let outgoing: [Friend]? }
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
         let who = owner
@@ -771,6 +782,7 @@ final class Store: ObservableObject {
         if let fr {
             friends = fr.friends.filter { !gone.contains($0.id) }
             incoming = fr.incoming.filter { !gone.contains($0.id) }
+            outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
         }
         if let feed { friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) } }
         if let br {
@@ -811,7 +823,7 @@ final class Store: ObservableObject {
     /// Sign-out: forget this account's data on this phone (photos stay, in case you sign back in).
     func wipeLocal() {
         retryTask?.cancel(); retryTask = nil
-        visits = []; wantToGo = []; lists = []; friends = []; incoming = []; friendVisits = []; blocked = []
+        visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)

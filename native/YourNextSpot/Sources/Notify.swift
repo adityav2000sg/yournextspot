@@ -46,11 +46,13 @@ enum Notify {
     }
 
     /// One a day at most, never at night, and only kinds you've left on. "How was it?" is exempt from the daily
-    /// limit and the quiet hours (it follows something you just did).
-    static func mayPost(_ k: NotifyKind, at date: Date = .now) -> Bool {
+    /// limit and the quiet hours (it follows something you just did). A friend request (or a yes to yours) skips the
+    /// daily limit too, since someone is waiting on you, but still keeps to the quiet hours.
+    static func mayPost(_ k: NotifyKind, at date: Date = .now, request: Bool = false) -> Bool {
         guard enabled(k) else { return false }
         if k == .howWasIt { return true }
         if quiet(date) { return false }
+        if request { return true }
         if let last = d.object(forKey: "notify-last") as? Date, Calendar.current.isDate(last, inSameDayAs: date) { return false }
         return true
     }
@@ -189,6 +191,7 @@ enum FriendWatch {
     private struct Seen: Codable {
         var friends: Set<String> = []
         var incoming: Set<String> = []
+        var outgoing: Set<String>? = []
         var matches: Set<String> = []
         var feed: Set<String> = []
         var primed = false
@@ -204,6 +207,7 @@ enum FriendWatch {
         var s = seen
         s.friends = Set(store.friends.map(\.id))
         s.incoming = Set(store.incoming.map(\.id))
+        s.outgoing = Set(store.outgoing.map(\.id))
         s.matches = Set(social.bothWant.map(\.id))
         s.feed = Set(store.friendVisits.map(\.id))
         s.primed = true
@@ -217,17 +221,33 @@ enum FriendWatch {
         await social.refresh()
         let s = seen
         defer { markSeen(store: store, social: social) }
-        guard s.primed, Notify.mayPost(.friends), await Notify.allowed else { return }
+        guard s.primed, await Notify.allowed else { return }
 
         let c = UNMutableNotificationContent()
         c.sound = .default
         c.threadIdentifier = "friends"
         c.userInfo = ["kind": "friends"]
         let hitList = Set(store.wantToGo.map(\.id))
-        if let r = store.incoming.first(where: { !s.incoming.contains($0.id) }) {
-            c.title = "\(first(r.name)) wants to swap spots"
-            c.body = "Accept and you'll see each other's favourites."
-        } else if let v = store.friendVisits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
+        // Someone's waiting on you, or said yes to you: these skip the one-a-day limit.
+        let newRequest = store.incoming.first { !s.incoming.contains($0.id) }
+        let saidYes = store.friends.first { (s.outgoing ?? []).contains($0.id) }
+        if newRequest != nil || saidYes != nil {
+            // Found at 2am: it's said at 8 instead of being lost.
+            let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
+            guard Notify.mayPost(.friends, at: when ?? .now, request: true) else { return }
+            if let r = newRequest {
+                c.title = "\(first(r.name)) wants to be friends on Chili"
+                c.body = "Say yes and you'll see each other's spots."
+            } else if let f = saidYes {
+                c.title = "\(first(f.name)) said yes. See their spots."
+                c.body = "Your maps just got bigger."
+            }
+            let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friends-\(UUID().uuidString.prefix(6))", content: c, trigger: trigger))
+            return
+        }
+        guard Notify.mayPost(.friends) else { return }
+        if let v = store.friendVisits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
             c.title = "\(first(v.friend.name)) went to \(v.place.name)"
             c.body = "And called it \(v.rating.word). It's on your hit list. Your move."
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]

@@ -613,7 +613,10 @@ struct PickCard: View {
         case "PRICE_LEVEL_MODERATE": return "$$"
         case "PRICE_LEVEL_EXPENSIVE": return "$$$"
         case "PRICE_LEVEL_VERY_EXPENSIVE": return "$$$$"
-        default: return nil
+        default:
+            // Apple's own price band, when Google didn't say.
+            let p = place.price.filter { "$£€¥₹".contains($0) }
+            return p.isEmpty ? nil : String(repeating: "$", count: min(4, p.count))
         }
     }
 
@@ -633,7 +636,10 @@ struct PickCard: View {
                 Spacer(minLength: 0)
             }
             let open = info?.hours.flatMap(OpeningHours.init)?.status(in: item?.timeZone)?.text
-            let line = [place.area.isEmpty ? nil : place.area, away, open].compactMap { $0 }.joined(separator: " · ")
+            let line = [away, open].compactMap { $0 }.joined(separator: " · ")
+            if let address = item?.placemark.title ?? (place.area.isEmpty ? nil : place.area) {
+                Label(address, systemImage: "mappin.and.ellipse").font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
             if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(.secondary) }
         }
     }

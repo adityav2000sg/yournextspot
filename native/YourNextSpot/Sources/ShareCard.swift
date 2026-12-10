@@ -53,6 +53,8 @@ struct ShareCardContent: Identifiable {
 enum CardPaint: String, CaseIterable, Identifiable {
     // Only colours that sit well under the photo's dark fade: the rating's own, chilli red and burgundy.
     case rating, chilli, burgundy
+    /// Unlocked by bringing three friends.
+    case ember, saffron
     var id: String { rawValue }
     func fill(for r: Rating?) -> Color {
         switch self {
@@ -60,6 +62,8 @@ enum CardPaint: String, CaseIterable, Identifiable {
         case .rating: (r.map { $0.rawValue >= Rating.goBack.rawValue } ?? false) ? r!.color : Color(uiColor: UIColor(hex: 0xC21E2B))
         case .chilli: Color(uiColor: UIColor(hex: 0xC21E2B))
         case .burgundy: Color(uiColor: UIColor(hex: 0x8E0F1E))
+        case .ember: Color(uiColor: UIColor(hex: 0x3A1410))
+        case .saffron: Color(uiColor: UIColor(hex: 0x8A4A0C))
         }
     }
     var lightPaper: Bool { false }
@@ -269,7 +273,7 @@ struct ShareComposer: View {
 
     /// Obsessed already paints the card chilli red, so don't offer the same red twice.
     private var swatches: [CardPaint] {
-        CardPaint.allCases.filter { !($0 == .burgundy && content.rating == .obsessed) }
+        CardPaint.allCases.filter { !($0 == .burgundy && content.rating == .obsessed) && (InviteReward.unlocked || ($0 != .ember && $0 != .saffron)) }
     }
 
     private var message: String {

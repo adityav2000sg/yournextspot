@@ -46,6 +46,13 @@ struct ChiliStats: Decodable {
     let d7Retention: Double?
     let weeks: [Week]
     let topCities: [City]
+    // Growth numbers, shown when the server sends them.
+    struct Source: Decodable, Identifiable { let source: String; let users: Int; var id: String { source } }
+    var firstWeekThreePlus: Double? = nil   // new people who logged 3+ spots in their first week
+    var invitesSent7d: Int? = nil
+    var invitesJoined7d: Int? = nil
+    var d28Retention: Double? = nil
+    var sources: [Source]? = nil
 }
 
 struct ChiliStatsView: View {
@@ -65,6 +72,16 @@ struct ChiliStatsView: View {
                     .padding(.vertical, 6)
                     if let r = s.d7Retention {
                         LabeledContent("Back within 7 days", value: r.formatted(.percent.precision(.fractionLength(0))))
+                    }
+                }
+                if s.firstWeekThreePlus != nil || s.invitesSent7d != nil || s.d28Retention != nil || !(s.sources ?? []).isEmpty {
+                    Section("Growth") {
+                        if let v = s.firstWeekThreePlus { LabeledContent("3+ spots in their first week", value: v.formatted(.percent.precision(.fractionLength(0)))) }
+                        if let sent = s.invitesSent7d {
+                            LabeledContent("Invites this week", value: "\(sent) sent · \(s.invitesJoined7d ?? 0) joined")
+                        }
+                        if let r = s.d28Retention { LabeledContent("Still active after 4 weeks", value: r.formatted(.percent.precision(.fractionLength(0)))) }
+                        ForEach(s.sources ?? []) { src in LabeledContent("From \(src.source)", value: src.users.formatted()) }
                     }
                 }
                 Section("Last 8 weeks") {

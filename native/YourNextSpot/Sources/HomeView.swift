@@ -124,6 +124,19 @@ struct HomeView: View {
                             .buttonStyle(.plain)
                             .padding(.horizontal, 16)
                             LatelyCarousel()
+                            NavigationLink(value: Route.visits) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "calendar").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                                    Text("Every visit, day by day").font(Typo.headline).foregroundStyle(Theme.ink)
+                                    Spacer()
+                                    Text("\(store.visits.count)").font(Typo.headline).monospacedDigit().foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, 16).frame(minHeight: 52)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                            }
+                            .buttonStyle(.pressable)
+                            .padding(.horizontal, 16)
                         }
                         .gapAbove(Theme.homeSection)
                     }

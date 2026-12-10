@@ -50,6 +50,10 @@ enum Route: Hashable {
     case spots
     /// Your best's full ranking, optionally of one kind.
     case ranking(Experience?)
+    /// Your spots, narrowed: one kind, one city or one area (from Passport).
+    case spotsIn(SpotsScope)
+    /// Your verdicts, charted.
+    case verdicts(Experience?)
     case friend(Friend)
     case coverage
     case eatingType
@@ -285,6 +289,8 @@ extension View {
                 case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()
                 case .ranking(let e): MySpotsView(order: .ranked, kind: e)
+                case .spotsIn(let s): MySpotsView(order: .recent, kind: s.kind, scope: s)
+                case .verdicts(let e): VerdictsView(kind: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
                 case .friend(let f): FriendProfileView(friend: f)

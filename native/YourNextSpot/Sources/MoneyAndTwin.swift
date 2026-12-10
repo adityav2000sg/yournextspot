@@ -152,6 +152,8 @@ struct MoneyView: View {
     @State private var picked: String?
     @State private var choosingHome = false
     @State private var allCountries = false
+    /// A month picked in By month (1-12): the whole page narrows to it. nil is the year.
+    @State private var month: Int?
     @AppStorage("money.home") private var homePick = ""
 
     var body: some View {
@@ -203,6 +205,7 @@ struct MoneyView: View {
                 } else if let cur { page(cur, approx: false) }
             }
             .padding(16)
+            .padding(.bottom, 24)
         }
         .background(Theme.ground)
         .navigationTitle("Money")
@@ -221,7 +224,8 @@ struct MoneyView: View {
         let rows: [(country: String, local: String, home: Double, needsHome: Bool)] = {
             var by: [String: [String: Double]] = [:]
             for p in d.pots where !p.code.isEmpty {
-                for s in p.spends where cal.component(.year, from: s.visit.visitDate) == year {
+                for s in p.spends where cal.component(.year, from: s.visit.visitDate) == year
+                    && (month == nil || cal.component(.month, from: s.visit.visitDate) == month) {
                     by[s.visit.place.country.uppercased(), default: [:]][p.code, default: 0] += s.value
                 }
             }
@@ -250,6 +254,7 @@ struct MoneyView: View {
                             Spacer(minLength: 8)
                             if r.needsHome {
                                 Text("≈ " + Money.format(Currency.symbol(d.home), r.home)).font(Typo.headline).monospacedDigit()
+                                    .lineLimit(1).fixedSize().contentTransition(.numericText(value: r.home))
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -266,23 +271,28 @@ struct MoneyView: View {
     @ViewBuilder private func page(_ c: MoneyData.Pot, approx: Bool) -> some View {
         let cal = Calendar.current
         let year = cal.component(.year, from: .now)
-        let thisYear = c.spends.filter { cal.component(.year, from: $0.visit.visitDate) == year }
+        let wholeYear = c.spends.filter { cal.component(.year, from: $0.visit.visitDate) == year }
+        // The year, or just the month you tapped in By month.
+        let thisYear = month.map { m in wholeYear.filter { cal.component(.month, from: $0.visit.visitDate) == m } } ?? wholeYear
         let total = thisYear.map(\.value).reduce(0, +)
         let pre = approx ? "≈ " : ""
+        let scopeName = month.map { cal.monthSymbols[$0 - 1] } ?? String(year)
 
         Block(fill: Theme.primary, ink: .white) {
-            Kicker(text: "Spent in \(String(year))")
+            Kicker(text: "Spent in \(scopeName)")
             Text(pre + Money.format(c.symbol, total)).font(Typo.display(48)).lineLimit(1).minimumScaleFactor(0.5)
+                .contentTransition(.numericText(value: total))
             Text("\(thisYear.count) costed \(thisYear.count == 1 ? "visit" : "visits"), \(pre)\(Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
-                .scaledFont(15).opacity(0.85)
+                .scaledFont(15).opacity(0.85).contentTransition(.numericText(value: total))
         }
+        .animation(.snappy(duration: 0.5), value: total)
 
         // Average a visit, by kind.
         Block(fill: Theme.card) {
             Kicker(text: "Average a visit")
             HStack(spacing: 8) {
                 ForEach(Experience.allCases) { e in
-                    let s = c.spends.filter { $0.visit.place.experience == e }
+                    let s = (month == nil ? c.spends : thisYear).filter { $0.visit.place.experience == e }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.name).font(Typo.caption).opacity(0.6)
                         Text(s.isEmpty ? "–" : Money.format(c.symbol, s.map(\.value).reduce(0, +) / Double(s.count)))
@@ -295,34 +305,50 @@ struct MoneyView: View {
         }
 
         // Spend by month, this year.
-        let months = (1...12).map { m in thisYear.filter { cal.component(.month, from: $0.visit.visitDate) == m }.map(\.value).reduce(0, +) }
-        if total > 0 {
+        let months = (1...12).map { m in wholeYear.filter { cal.component(.month, from: $0.visit.visitDate) == m }.map(\.value).reduce(0, +) }
+        if months.contains(where: { $0 > 0 }) {
             let top = months.max() ?? 1
             let now = cal.component(.month, from: .now)
             Block(fill: Theme.card) {
                 Kicker(text: "By month")
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(0..<12, id: \.self) { i in
-                        VStack(spacing: 4) {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(i + 1 == now ? Theme.primary : Theme.primary.opacity(i + 1 > now ? 0.1 : 0.45))
-                                .frame(height: max(3, 90 * months[i] / max(top, 1)))
-                            Text(cal.veryShortMonthSymbols[i]).font(.system(.caption2, weight: .medium)).opacity(0.5)
+                        let picked = month == i + 1
+                        let fill: Double = month != nil ? (picked ? 1 : 0.18) : (i + 1 == now ? 1 : i + 1 > now ? 0.1 : 0.45)
+                        Button {
+                            withAnimation(.snappy(duration: 0.4)) { month = picked || months[i] == 0 ? nil : i + 1 }
+                        } label: {
+                            VStack(spacing: 4) {
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Theme.primary.opacity(fill))
+                                    .frame(height: max(3, 90 * months[i] / max(top, 1)))
+                                Text(cal.veryShortMonthSymbols[i]).font(.system(.caption2, weight: picked ? .bold : .medium))
+                                    .opacity(picked ? 1 : 0.5)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .contentShape(Rectangle())
                         }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
+                        .buttonStyle(.plain)
+                        .disabled(months[i] == 0 && !picked)
                         .accessibilityLabel("\(cal.monthSymbols[i]): \(Money.format(c.symbol, months[i]))")
+                        .accessibilityAddTraits(picked ? .isSelected : [])
                     }
                 }
                 .frame(height: 110, alignment: .bottom)
-                if let peak = months.indices.max(by: { months[$0] < months[$1] }), months[peak] > 0 {
-                    Text("\(cal.monthSymbols[peak]) did the damage: \(Money.format(c.symbol, months[peak])).").font(.subheadline).opacity(0.7)
+                .sensoryFeedback(.selection, trigger: month)
+                Group {
+                    if let m = month {
+                        Text("\(cal.monthSymbols[m - 1]): \(Money.format(c.symbol, months[m - 1])). Tap it again for the year.")
+                    } else if let peak = months.indices.max(by: { months[$0] < months[$1] }), months[peak] > 0 {
+                        Text("\(cal.monthSymbols[peak]) did the damage: \(Money.format(c.symbol, months[peak])). Tap a month to see it.")
+                    }
                 }
+                .font(.subheadline).opacity(0.7).contentTransition(.opacity)
             }
         }
 
         // Per place: averaged, so three cheap coffees don't outrank one big dinner.
-        let places = Dictionary(grouping: c.spends, by: { Outlet.key($0.visit.place) }).map { _, s in
+        let places = Dictionary(grouping: month == nil ? c.spends : thisYear, by: { Outlet.key($0.visit.place) }).map { _, s in
             (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count), best: s.map(\.visit.rating.rawValue).max() ?? 0)
         }
         let priciest = places.sorted { $0.avg > $1.avg }.prefix(3)
@@ -339,12 +365,16 @@ struct MoneyView: View {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     if i > 0 { Divider().padding(.vertical, 8) }
-                    ZoomLink(value: Route.place(r.place)) {
-                        HStack {
-                            Text(r.place.name).font(Typo.headline).lineLimit(1)
-                            Spacer()
-                            Text(Money.format(sym, r.avg)).font(Typo.headline).monospacedDigit()
+                    // A plain link: the zoom source clipped this short row to a rounded card, cutting the
+                    // first and last letters ("ampania", "S$12(").
+                    NavigationLink(value: Route.place(r.place)) {
+                        HStack(spacing: 12) {
+                            Text(r.place.name).font(Typo.headline).lineLimit(1).truncationMode(.tail)
+                            Spacer(minLength: 8)
+                            Text(Money.format(sym, r.avg)).font(Typo.headline).monospacedDigit().lineLimit(1).fixedSize()
+                                .contentTransition(.numericText(value: r.avg))
                         }
+                        .frame(minHeight: 32)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

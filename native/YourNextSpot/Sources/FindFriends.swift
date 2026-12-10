@@ -180,7 +180,7 @@ struct FindFriendsView: View {
                         .font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 if model.onChili.count < 3 {
-                    Text("Friends show up here once they add their number in Chili.")
+                    Text("Friends show up here once they join Chili with an email in your contacts.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 ForEach(model.onChili, id: \.match.id) { item in

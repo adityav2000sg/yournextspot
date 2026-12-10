@@ -15,8 +15,11 @@ struct MySpotsView: View {
     @State private var query = ""
 
     /// Opened from your spots count: newest first. Opened from Your best: the full ranking, of the kind you picked.
-    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil) {
+    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil) {
         _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
+        var f = SpotFilter()
+        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity
+        _filter = State(initialValue: f)
     }
 
     enum Order: String, CaseIterable, Identifiable {
@@ -115,6 +118,12 @@ struct MySpotsView: View {
             Day(id: d.ISO8601Format(), title: Self.dayTitle(d),
                 visits: grouped[d]!.sorted { newest ? $0.visitDate > $1.visitDate : $0.visitDate < $1.visitDate })
         }
+    }
+
+    /// "Last 12 Nov", with the year only when it isn't this one.
+    static func lastLine(_ d: Date) -> String {
+        let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
+        return "Last " + d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
     }
 
     static func dayTitle(_ d: Date) -> String {
@@ -278,7 +287,7 @@ struct MySpotsView: View {
                     .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                 HStack(spacing: 5) {
                     RatingMark(rating: r.rating, size: 14)
-                    Text(r.visits > 1 ? "\(r.rating.word) · \(r.visits) visits" : r.rating.word)
+                    Text([r.rating.word, r.visits > 1 ? "\(r.visits) visits" : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -308,6 +317,9 @@ struct SpotFilter: Equatable {
 
     var ratings: Set<Rating> = []
     var city: String? = nil
+    /// One area (as Passport names it), in one city.
+    var area: String? = nil
+    var areaCity: String? = nil
     var when: When = .all
     var vibes: Set<String> = []
     var with: Set<String> = []
@@ -320,6 +332,7 @@ struct SpotFilter: Equatable {
     func admits(_ v: Visit, visitsHere: Int) -> Bool {
         if !ratings.isEmpty, !ratings.contains(v.rating) { return false }
         if let city, v.place.cityKey != city { return false }
+        if let area, (v.place.areaName ?? v.place.area) != area || (areaCity != nil && v.place.city != areaCity) { return false }
         if when != .all {
             let unit: Calendar.Component = when == .week ? .weekOfYear : when == .month ? .month : .year
             if !Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: unit) { return false }
@@ -331,12 +344,13 @@ struct SpotFilter: Equatable {
         return true
     }
 
-    enum Chip: Hashable { case rating(Rating), city, when, vibe(String), with(String), beenBack, photos }
+    enum Chip: Hashable { case rating(Rating), city, area, when, vibe(String), with(String), beenBack, photos }
     struct Shown: Identifiable { let id: Chip; let label: String }
 
     var chips: [Shown] {
         var out: [Shown] = Rating.allCases.reversed().filter { ratings.contains($0) }.map { Shown(id: .rating($0), label: $0.word) }
         if let city { out.append(Shown(id: .city, label: city)) }
+        if let area { out.append(Shown(id: .area, label: area)) }
         if when != .all { out.append(Shown(id: .when, label: when.title)) }
         out += vibes.sorted().map { Shown(id: .vibe($0), label: $0) }
         out += with.sorted().map { Shown(id: .with($0), label: "With \($0)") }
@@ -349,6 +363,7 @@ struct SpotFilter: Equatable {
         switch c {
         case .rating(let r): ratings.remove(r)
         case .city: city = nil
+        case .area: area = nil; areaCity = nil
         case .when: when = .all
         case .vibe(let v): vibes.remove(v)
         case .with(let w): with.remove(w)
@@ -435,4 +450,12 @@ struct SpotFilterSheet: View {
         }
         .padding(.vertical, 4)
     }
+}
+
+/// Where Passport sends you into your spots: a kind, a city or an area.
+struct SpotsScope: Hashable {
+    var kind: Experience? = nil
+    var city: String? = nil
+    var area: String? = nil
+    var areaCity: String? = nil
 }

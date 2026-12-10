@@ -56,10 +56,10 @@ struct PassportView: View {
                     } else {
                         Group {
                             HeroBlock(accent: accent, filter: filter, d: d)
-                            CriticBlock(d: d, accent: accent)
-                            if !d.crave.isEmpty { CraveBlock(d: d, accent: accent) }
+                            CriticBlock(d: d, accent: accent, filter: filter)
+                            if !d.orders.isEmpty { CraveBlock(d: d, accent: accent, filter: filter) }
                             HungerBlock(d: d, accent: accent)
-                            if !d.cities.isEmpty { CitiesBlock(d: d, accent: accent) }
+                            if !d.cities.isEmpty { CitiesBlock(d: d, filter: filter, accent: accent) }
                             if d.areas > 0 { StampsBlock(filter: filter) }
                             if !d.bests.isEmpty { BestsBlock(d: d) }
                             CrewBlock(d: d, accent: accent)
@@ -140,6 +140,8 @@ struct PassportData {
     var crewFoot: String
     /// Everyone sharing the top spot, when it's a tie (shown as a stack of faces).
     var crewTied: [Friend] = []
+    /// What you order, kept apart: food at restaurants, café orders, drinks at bars.
+    var orders: [(kind: Experience, dishes: [Dish])] = []
 
     /// The rating you give most; a tie goes to the higher one.
     var topRating: Rating { Rating(rawValue: (critic.indices.max { (critic[$0], $0) < (critic[$1], $1) } ?? 3) + 1) ?? .goBack }
@@ -294,7 +296,11 @@ struct PassportData {
             critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? "Not sure yet" : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, bests: bests,
-            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied)
+            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
+            orders: Experience.allCases.compactMap { x in
+                let d = Dishes.tally(vs.filter { $0.place.experience == x })
+                return d.isEmpty ? nil : (x, d)
+            })
     }
 }
 
@@ -305,8 +311,18 @@ struct HeroBlock: View {
     let filter: Experience?
     let d: PassportData
     var body: some View {
+        ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) { card }
+            .buttonStyle(.pressable)
+            .accessibilityHint("Shows every spot")
+    }
+
+    private var card: some View {
         Block(fill: accent, ink: .white) {
-            Kicker(text: filter == nil ? "Everything so far" : "Your \(filter!.name.lowercased()) so far")
+            HStack {
+                Kicker(text: filter == nil ? "Everything so far" : "Your \(filter!.name.lowercased()) so far")
+                Spacer()
+                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.7)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 CountUp(value: d.spots, font: Typo.display(104))
                 Text("spots").font(Typo.display(30))
@@ -335,12 +351,23 @@ struct HeroFact: View {
 struct CriticBlock: View {
     let d: PassportData
     let accent: Color
+    var filter: Experience? = nil
     @State private var grown = false
     var body: some View {
+        ZoomLink(value: Route.verdicts(filter)) { card }
+            .buttonStyle(.pressable)
+            .accessibilityHint("Opens your verdicts")
+    }
+
+    private var card: some View {
         let top = d.topRating
         let maxC = max(1, d.critic.max() ?? 1)
-        Block(fill: Theme.peach) {
-            Kicker(text: "Critic type")
+        return Block(fill: Theme.peach) {
+            HStack {
+                Kicker(text: "Critic type")
+                Spacer()
+                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.6)
+            }
             Text("You're \("aeiou".contains(top.word.lowercased().prefix(1)) ? "an" : "a") \u{201C}\(top.word.lowercased())\u{201D} kind of person").font(Typo.display(28))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .bottom, spacing: 8) {
@@ -366,34 +393,54 @@ struct CriticBlock: View {
 struct CraveBlock: View {
     let d: PassportData
     let accent: Color
-    @State private var showAll = false
+    var filter: Experience? = nil
+    @State private var open: Experience?
+
+    private func label(_ e: Experience) -> String { e == .restaurant ? "Food" : e == .coffee ? "Café" : "Drinks" }
+    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? "Food you order" : e == .coffee ? "Your café orders" : "Your drinks" }
+
     var body: some View {
+        let groups = d.orders.filter { filter == nil || $0.kind == filter }
         Block(fill: Theme.card) {
-            Kicker(text: d.craveTitle)
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(d.crave.enumerated()), id: \.offset) { i, r in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(r.0).font(Typo.display(i == 0 ? 40 : 26))
-                            .foregroundStyle(i == 0 ? accent : Theme.ink.opacity(1 - Double(i) * 0.15))
-                            .lineLimit(2).minimumScaleFactor(0.7)
-                        Text(r.1).font(.subheadline).opacity(0.55)
-                    }
-                    
+            Kicker(text: "What you order")
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(groups, id: \.kind) { g in
+                    Button { open = g.kind } label: { group(g.kind, g.dishes) }
+                        .buttonStyle(.pressable)
+                        .accessibilityHint("Shows everything in \(label(g.kind).lowercased())")
                 }
-            }
-            if let foot = d.craveFoot { Text(foot).font(.subheadline).opacity(0.6) }
-            if d.dishes.count > d.crave.count {
-                Button { showAll = true } label: {
-                    HStack(spacing: 6) {
-                        Text("See all \(d.dishes.count)")
-                        Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35)
-                    }
-                    .font(Typo.secondary.weight(.semibold)).foregroundStyle(accent)
-                }
-                .buttonStyle(.pressable)
             }
         }
-        .sheet(isPresented: $showAll) { AllDishesView(title: "Everything you've ordered", dishes: d.dishes) }
+        .sheet(item: $open) { e in
+            AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? [])
+        }
+    }
+
+    private func group(_ e: Experience, _ dishes: [Dish]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: e.icon).scaledFont(12, .bold, cap: 1.35).foregroundStyle(e.color)
+                    .frame(width: 26, height: 26).background(e.color.opacity(0.14), in: Circle())
+                Text(label(e)).font(Typo.headline).foregroundStyle(Theme.ink)
+                Spacer()
+                Text(dishes.count == 1 ? "1 thing" : "\(dishes.count) things").font(Typo.secondary).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+            }
+            ForEach(Array(dishes.prefix(3).enumerated()), id: \.element.id) { i, x in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(x.name).font(Typo.display(i == 0 ? 24 : 19)).foregroundStyle(i == 0 ? accent : Theme.ink)
+                        .lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Text("\(x.count)×").font(Typo.secondary.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.ink).fixedSize()
+                }
+                if !x.topPlace.isEmpty {
+                    Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(Typo.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).padding(.top, -6)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -430,12 +477,14 @@ struct CitiesBlock: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     let d: PassportData
+    var filter: Experience? = nil
     let accent: Color
     var body: some View {
         Block(fill: Theme.card) {
             Kicker(text: d.citiesTitle)
             ForEach(d.cities, id: \.id) { row in
                 let c = store.cities.first { $0.id == row.id } ?? .anywhere
+                ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: row.id))) {
                 let share = min(1, Double(row.spots) / Double(max(row.index, 1)))
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
@@ -458,6 +507,9 @@ struct CitiesBlock: View {
                         .frame(height: 8)
                     }
                 }
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 .task { await store.loadIndex(for: c) }
             }
             Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
@@ -484,6 +536,7 @@ struct CitiesBlock: View {
 struct StampsBlock: View {
     @EnvironmentObject var store: Store
     let filter: Experience?
+    @State private var showAll = false
     var body: some View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         Block(fill: Theme.peach.opacity(0.55)) {
@@ -495,6 +548,7 @@ struct StampsBlock: View {
             // A tidy two-column grid that always fits the card: the newest six, then a count of the rest.
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                 ForEach(stamps.prefix(6)) { st in
+                    ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: st.area, areaCity: st.city))) {
                     VStack(alignment: .leading, spacing: 4) {
                         Circle().fill(st.experience.color).frame(width: 8, height: 8)
                         Text(st.area).font(Typo.headline).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
@@ -507,12 +561,20 @@ struct StampsBlock: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .foregroundStyle(Theme.ink)
+                    }
+                    .buttonStyle(.pressable)
                 }
             }
             if stamps.count > 6 {
-                Text("And \(stamps.count - 6) more").font(Typo.secondary).opacity(0.7)
+                Button { showAll = true } label: {
+                    HStack(spacing: 6) { Text("All \(stamps.count) areas"); Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35) }
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
+                }
+                .buttonStyle(.pressable)
             }
         }
+        .sheet(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }
     }
 }
 
@@ -672,6 +734,8 @@ struct Dish: Identifiable {
     var last: Date
     var lastPlace: String
     var spots: [String]
+    /// Where you have it most.
+    var topPlace: String = ""
 }
 
 enum Dishes {
@@ -695,12 +759,14 @@ enum Dishes {
     static func tally(_ visits: [Visit]) -> [Dish] {
         var out: [String: Dish] = [:]
         var spellings: [String: [String: Int]] = [:]
+        var at: [String: [String: Int]] = [:]
         for v in visits {
             guard let order = v.order else { continue }
             for item in items(order) {
                 let k = key(item)
                 guard !k.isEmpty else { continue }
                 spellings[k, default: [:]][item, default: 0] += 1
+                at[k, default: [:]][v.place.name, default: 0] += 1
                 if var d = out[k] {
                     d.count += 1
                     if !d.spots.contains(v.place.id) { d.spots.append(v.place.id); d.places += 1 }
@@ -710,6 +776,9 @@ enum Dishes {
                     out[k] = Dish(id: k, name: item, count: 1, places: 1, last: v.visitDate, lastPlace: v.place.name, spots: [v.place.id])
                 }
             }
+        }
+        for (k, places) in at {
+            out[k]?.topPlace = places.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
         }
         for (k, sp) in spellings {
             if let best = sp.max(by: { $0.value < $1.value })?.key {
@@ -739,7 +808,7 @@ struct AllDishesView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(d.name).font(Typo.headline)
-                            Text(d.places > 1 ? "At \(d.places) spots" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
+                            Text(d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primaryText)
@@ -753,6 +822,35 @@ struct AllDishesView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+}
+
+/// Every area you've been to, newest first; each opens your spots there.
+struct AllAreasSheet: View {
+    @EnvironmentObject var store: Store
+    let stamps: [AreaStamp]
+    let filter: Experience?
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            List(stamps) { st in
+                NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter, area: st.area, areaCity: st.city))) {
+                    HStack(spacing: 12) {
+                        Circle().fill(st.experience.color).frame(width: 8, height: 8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(st.area).font(Typo.headline)
+                            Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(st.spots == 1 ? "1 spot" : "\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Your areas")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .appDestinations()
         }
     }
 }

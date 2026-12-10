@@ -136,6 +136,8 @@ struct PassportData {
     var crewFriend: Friend?      // nil = you, solo
     var crewDetail: String
     var crewFoot: String
+    /// Everyone sharing the top spot, when it's a tie (shown as a stack of faces).
+    var crewTied: [Friend] = []
 
     /// The rating you give most; a tie goes to the higher one.
     var topRating: Rating { Rating(rawValue: (critic.indices.max { (critic[$0], $0) < (critic[$1], $1) } ?? 3) + 1) ?? .goBack }
@@ -190,7 +192,7 @@ struct PassportData {
             for x in Experience.allCases {
                 let d = Dishes.tally(vs.filter { $0.place.experience == x })
                 if let top = d.first, top.count > 1 {
-                    let label = x == .restaurant ? "Top dish" : x == .coffee ? "Top coffee order" : "Top drink"
+                    let label = x == .restaurant ? "Top dish" : x == .coffee ? "Top café order" : "Top drink"
                     crave.append((top.name, "\(label) · " + plural(top.count, "times")))
                 }
             }
@@ -242,18 +244,46 @@ struct PassportData {
         if best > 1 { bests.append(("Longest streak", "\(best) weeks", "Out every single week")) }
 
         // Crew
-        let withs = top(vs.flatMap(\.with))
+        // A stable order: most outings, then the most recent one, then the name, so ties never shuffle.
+        var crewCount: [String: (name: String, n: Int, last: Date)] = [:]
+        for v in vs {
+            for raw in Set(v.with.map { $0.trimmingCharacters(in: .whitespaces) }) where !raw.isEmpty {
+                let k = raw.lowercased()
+                let c = crewCount[k] ?? (raw, 0, .distantPast)
+                crewCount[k] = (c.name, c.n + 1, max(c.last, v.visitDate))
+            }
+        }
+        let withs: [(String, Int)] = crewCount.values.sorted {
+            $0.n != $1.n ? $0.n > $1.n : $0.last != $1.last ? $0.last > $1.last : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }.map { ($0.name, $0.n) }
         let solo = vs.filter { $0.with.isEmpty }.count
-        let crewTitle = e == .coffee ? "Coffee companion" : e == .bar ? "Drinking buddy" : e == .restaurant ? "Dinner date" : "Partner in crime"
-        let together = e == .coffee ? "coffees" : e == .bar ? "rounds" : e == .restaurant ? "meals" : "outings"
-        let crewName = withs.first?.0 ?? "Just you"
-        let crewFriend = withs.first.map { name in store.friends.first { $0.name == name.0 } ?? Friend(id: name.0, name: name.0) }
-        let crewDetail = withs.first.map { "\($0.1) \(together) together" } ?? "\(solo) solo \(together)"
-        let crewFoot: String = {
+        let crewTitle = e == .coffee ? "Café companion" : e == .bar ? "Drinking buddy" : e == .restaurant ? "Dinner date" : "Partner in crime"
+        let together = e == .coffee ? "café visits" : e == .bar ? "rounds" : e == .restaurant ? "meals" : "outings"
+        let one = e == .coffee ? "café visit" : e == .bar ? "round" : e == .restaurant ? "meal" : "outing"
+        func friend(_ n: String) -> Friend { store.friends.first { $0.name == n } ?? Friend(id: n, name: n) }
+        let tied = withs.filter { $0.1 == withs.first?.1 }
+        var crewName = withs.first?.0 ?? "Just you"
+        var crewFriend = withs.first.map { friend($0.0) }
+        var crewDetail = withs.first.map { "\($0.1) \(together) together" } ?? "\(solo) solo \(together)"
+        var crewFoot: String = {
             if withs.count > 1 { return "\(withs[1].0) is close behind on \(withs[1].1)." }
             if withs.isEmpty { return vs.isEmpty ? "Add who came along when you log a spot." : "Your me time. Respect." }
             return solo == 1 ? "You flew solo once." : "You flew solo \(solo) times."
         }()
+        var crewTied: [Friend] = []
+        if tied.count > 1, let n = tied.first?.1 {
+            crewTied = tied.prefix(3).map { friend($0.0) }
+            crewFriend = nil
+            if n == 1 {
+                crewName = "Up for grabs"
+                crewDetail = "\(tied.count) people, 1 \(one) each"
+                crewFoot = "Lots of people vying for the title. Your next outing decides it."
+            } else {
+                crewName = tied.count == 2 ? "\(tied[0].0) and \(tied[1].0)" : "A \(tied.count)-way tie"
+                crewDetail = "\(n) \(together) each"
+                crewFoot = "One more round settles it."
+            }
+        }
 
         return PassportData(
             // Same count as Home: a place with several outlets is one spot.
@@ -262,7 +292,7 @@ struct PassportData {
             critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? "Not sure yet" : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, bests: bests,
-            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot)
+            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied)
     }
 }
 
@@ -456,7 +486,7 @@ struct StampsBlock: View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         Block(fill: Theme.peach.opacity(0.55)) {
             HStack(alignment: .firstTextBaseline) {
-                Kicker(text: filter == .coffee ? "Areas you've had coffee in" : filter == .bar ? "Areas you've drunk in" : "Areas you've eaten in")
+                Kicker(text: filter == .coffee ? "Cafés you've tried, by area" : filter == .bar ? "Areas you've drunk in" : "Areas you've eaten in")
                 Spacer()
                 Text("\(stamps.count)").font(Typo.display(24))
             }
@@ -515,7 +545,8 @@ struct CrewBlock: View {
             Kicker(text: d.crewTitle)
             HStack(spacing: 14) {
                 Group {
-                    if let f = d.crewFriend { Avatar(friend: f, size: 56) }
+                    if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 44) }
+                    else if let f = d.crewFriend { Avatar(friend: f, size: 56) }
                     else {
                         Text("A").font(.system(.title2, weight: .semibold)).foregroundStyle(accent)
                             .frame(width: 56, height: 56).background(.white, in: Circle())
@@ -538,7 +569,7 @@ struct EmptyPassport: View {
     let filter: Experience?
     let accent: Color
     var onSearch: () -> Void
-    private var noun: String { filter == .coffee ? "coffee" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
+    private var noun: String { filter == .coffee ? "café" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
     var body: some View {
         VStack(spacing: 14) {
             Block(fill: accent, ink: .white) {

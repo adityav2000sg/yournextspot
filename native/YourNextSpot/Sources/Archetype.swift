@@ -46,34 +46,46 @@ struct ArchetypeCard: View {
     var body: some View {
         Group {
             if let a = types.current {
-                let f = CardFinish.of(a.key, card: a.card)
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 6) {
-                        Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 14)
-                        Text("Your eating type").font(.system(.caption, weight: .semibold))
-                    }
-                    .foregroundStyle(f.sub)
-                    Text(a.title).font(Typo.display(30)).foregroundStyle(f.ink).fixedSize(horizontal: false, vertical: true)
-                    Text(a.line).font(Typo.secondary).foregroundStyle(f.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-                    if let m = a.mix { mixBar(m, ink: f.ink) }
-                    if let facts = a.facts, !facts.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(facts.prefix(3), id: \.self) { fact in
-                                Text(fact).font(Typo.caption).foregroundStyle(f.sub)
-                            }
-                        }
-                    }
-                }
-                .padding(22)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background { f.background() }
-                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .cardSheen(corner: 30)
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                ZoomLink(value: Route.eatingType) { ArchetypeFace(a: a) }
+                    .buttonStyle(.pressable)
+                    .transition(.opacity)
             }
         }
-        .animation(.snappy, value: types.current)
+        .animation(.easeOut(duration: 0.3), value: types.current)
         .task(id: store.spotCount) { await types.load() }
+    }
+}
+
+/// The card itself: flat, never tilted, with a faint sheen.
+struct ArchetypeFace: View {
+    let a: Archetype
+    var allFacts = false
+    var body: some View {
+        let f = CardFinish.of(a.key, card: a.card)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 14)
+                Text("Your eating type").font(.system(.caption, weight: .semibold))
+                Spacer()
+                if !allFacts { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35) }
+            }
+            .foregroundStyle(f.sub)
+            Text(a.title).font(Typo.display(30)).foregroundStyle(f.ink).fixedSize(horizontal: false, vertical: true)
+            Text(a.line).font(Typo.secondary).foregroundStyle(f.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            if let m = a.mix { mixBar(m, ink: f.ink) }
+            if !allFacts, let facts = a.facts, !facts.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(facts.prefix(3), id: \.self) { fact in
+                        Text(fact).font(Typo.caption).foregroundStyle(f.sub)
+                    }
+                }
+            }
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { f.background() }
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .cardSheen(corner: 30)
     }
 
     private func mixBar(_ m: Archetype.Mix, ink: Color) -> some View {

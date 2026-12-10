@@ -602,13 +602,13 @@ struct PosterCard: View {
     }
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0)).frame(width: 168, height: 220).clipped()
+            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, poster: true)).frame(width: 168, height: 220).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 3) {
                 Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
                 Text(subline).font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
             }
-            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 30)   // clear of Apple's Maps mark on street views
+            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 18)
         }
         .frame(width: 168, height: 220)
         .overlay(alignment: .topLeading) {
@@ -820,7 +820,7 @@ struct PickRow: View {
         switch RightNow.hour {
         case 5..<11: "Breakfast near you"
         case 11..<15: "Lunch near you"
-        case 15..<18: "Coffee near you"
+        case 15..<18: "Cafés near you"
         case 18..<22: "Dinner near you"
         default: "Drinks near you"
         }

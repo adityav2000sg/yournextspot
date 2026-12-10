@@ -246,15 +246,10 @@ struct PlacePage: View {
             }
             if place.experience != .coffee {
                 ActionTile(icon: "calendar.badge.plus", title: "Book") { if let l = bookLink, l.platform != "their website" { sheet = .web(l.url) } else { booking = true } }
-                    .confirmationDialog("Book \(place.name)", isPresented: $booking, titleVisibility: .visible) {
-                        if let l = bookLink { Button("Book on \(l.platform)") { sheet = .web(l.url) } }
-                        if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") {
-                            Button("Call to book") { UIApplication.shared.open(url) }
-                        }
-                        if let site = item?.url, site != bookLink?.url { Button("Their \(siteLabel.lowercased())") { sheet = .web(site) } }
-                        if let g = TableBooking.google(place, near: item?.placemark.locality ?? place.area) { Button("Find a table on Google") { UIApplication.shared.open(g) } }
-                    } message: {
-                        Text(bookLink == nil ? "They don't list an online booking page we can find." : "Opens their booking page. Chili never charges for this.")
+                    .sheet(isPresented: $booking) {
+                        BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
+                                  google: TableBooking.google(place, near: item?.placemark.locality ?? place.area)) { url in sheet = .web(url) }
+                            .presentationDetents([.medium])
                     }
             }
             ActionTile(icon: "phone.fill", title: "Call", disabled: item?.phoneNumber == nil) {

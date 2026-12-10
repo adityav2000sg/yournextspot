@@ -50,6 +50,7 @@ enum Route: Hashable {
     case spots
     case friend(Friend)
     case coverage
+    case eatingType
 }
 
 struct RootView: View {
@@ -67,6 +68,7 @@ struct RootView: View {
     @State private var pendingInvite: InviteAsk?
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
+    @State private var lastMeRefresh = Date.now
 
     var body: some View {
         if Launch.has("-logos") {
@@ -104,6 +106,11 @@ struct RootView: View {
         .onChange(of: phase) { _, p in
             if p == .active {
                 trips.endStale()
+                // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
+                if Date.now.timeIntervalSince(lastMeRefresh) > 300 {
+                    lastMeRefresh = .now
+                    Task { await session.refresh() }
+                }
                 Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) }
             }
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
@@ -276,6 +283,7 @@ extension View {
                 case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()
                 case .coverage: CoverageView()
+                case .eatingType: EatingTypeView()
                 case .friend(let f): FriendProfileView(friend: f)
                 }
             }

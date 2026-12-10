@@ -41,6 +41,27 @@ struct LogVisitView: View {
     @State private var receiptPeople = 1
     /// Whether the receipt split the bill evenly (rather than you picking what you had), so a new table size can re-split it.
     @State private var receiptEven = false
+    /// What the form looked like once filled in, so Cancel can tell whether anything changed.
+    @State private var baseline: String?
+    @State private var confirmDiscard = false
+    /// The kind you corrected it to (Apple files some tea shops as restaurants), or nil for the place's own.
+    @State private var kind: Experience?
+    @State private var choosingKind = false
+    /// The place as it'll be saved: with your corrected kind.
+    private var spot: Place {
+        guard let kind, kind != place.experience else { return place }
+        var p = place
+        if p.cuisine == p.experience.single { p.cuisine = kind.single }
+        p.experience = kind
+        return p
+    }
+
+    private var fingerprint: String {
+        [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
+         answers.joined(separator: "\u{1}"), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
+         String(costIsTable), String(tableSize), kind?.rawValue ?? ""].joined(separator: "\u{2}")
+    }
+    private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
 
     private var dayWord: String {
         let cal = Calendar.current
@@ -56,7 +77,7 @@ struct LogVisitView: View {
     }
     private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
 
-    private var tint: Color { place.experience.color }
+    private var tint: Color { spot.experience.color }
     /// Ten photos a visit.
     private var photoRoom: Int { max(0, 10 - photos.count - keptPhotos.count - loadingPhotos) }
     private var isEdit: Bool { editing != nil }
@@ -95,7 +116,7 @@ struct LogVisitView: View {
                                 .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
                         }
                         FlowLayout(spacing: 8) {
-                            ForEach(place.experience.moments, id: \.self) { m in
+                            ForEach(spot.experience.moments, id: \.self) { m in
                                 Button { momentTouched = true; moment = m } label: { TagChip(text: m, color: tint, selected: moment == m) }
                                     .buttonStyle(.pressable)
                             }
@@ -105,7 +126,7 @@ struct LogVisitView: View {
                     // What kind of outing: every kind of spot asks, so a date night at a bar counts as one too.
                     field("What was it?") {
                         FlowLayout(spacing: 8) {
-                            ForEach(VibeWords.occasions(place.experience), id: \.self) { v in vibeChip(v) }
+                            ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
                             ForEach(vibes.sorted().filter { VibeWords.oldOccasions.contains($0) }, id: \.self) { v in vibeChip(v) }
                         }
                     }
@@ -113,14 +134,14 @@ struct LogVisitView: View {
                     // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
                     field(VibeWords.low(rating) ? "What let it down?" : "The vibe") {
                         FlowLayout(spacing: 8) {
-                            ForEach(VibeWords.vibes(place.experience, rating: rating), id: \.self) { v in vibeChip(v) }
+                            ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                             // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
-                            ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(place.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
+                            ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(spot.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
                         }
                     }
                     .onChange(of: rating) { _, r in
                         // Praise on a bad score (or gripes on a good one) no longer fits, so it comes off.
-                        let fits = Set(VibeWords.vibes(place.experience, rating: r))
+                        let fits = Set(VibeWords.vibes(spot.experience, rating: r))
                         withAnimation(.snappy) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) } }
                     }
                     field("The bill") {
@@ -147,19 +168,19 @@ struct LogVisitView: View {
                             }
                         }
                         // What it cost sits with the bill and the receipt, not further down the page.
-                        if let i = place.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
-                            Text(place.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
-                            CostField(text: $answers[i], country: place.country, tint: tint)
+                        if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
+                            Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                            CostField(text: $answers[i], country: spot.country, tint: tint)
                             if costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
                                 Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
                                     .font(Typo.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
-                    ForEach(Array(place.experience.questions.enumerated()).filter { $0.element.key != "cost" && $0.offset < answers.count }, id: \.offset) { i, q in
+                    ForEach(Array(spot.experience.questions.enumerated()).filter { $0.element.key != "cost" && $0.offset < answers.count }, id: \.offset) { i, q in
                         field(q.label) {
                             if q.key == "cost" {
-                                CostField(text: $answers[i], country: place.country, tint: tint)
+                                CostField(text: $answers[i], country: spot.country, tint: tint)
                             } else {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
@@ -197,7 +218,13 @@ struct LogVisitView: View {
             .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }
+                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { dismiss() }
+                            Button("Keep editing", role: .cancel) {}
+                        }
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
@@ -206,7 +233,7 @@ struct LogVisitView: View {
                     .background(.bar)
             }
             .sheet(isPresented: $picking) {
-                ContactPicker { names in with.append(contentsOf: names.filter { !with.contains($0) }) }
+                WhoWasThereSheet(selected: $with).environmentObject(store)
                     .ignoresSafeArea()
             }
             .fullScreenCover(item: $savedVisit) { v in
@@ -232,10 +259,15 @@ struct LogVisitView: View {
                 }
             }
             .onChange(of: visitDate) { _, d in
-                if !momentTouched { withAnimation(.snappy) { moment = place.experience.moment(at: d) } }
+                if !momentTouched { withAnimation(.snappy) { moment = spot.experience.moment(at: d) } }
             }
-            .onAppear(perform: prefill)
+            .onAppear {
+                prefill()
+                // After the form settles (a moment picked from the date and so on), that's the starting point.
+                Task { @MainActor in if baseline == nil { baseline = fingerprint } }
+            }
         }
+        .interactiveDismissDisabled(changed && savedVisit == nil)
         .sessionErrors()
     }
 
@@ -243,10 +275,10 @@ struct LogVisitView: View {
         guard !loaded else { return }
         loaded = true
         // Came from checking a calendar booking's place page: it's that booking being logged, on its date.
-        let booked = date ?? CalendarWatch.shared.checkingDate(for: place)
+        let booked = date ?? CalendarWatch.shared.checkingDate(for: spot)
         if editing == nil, let booked {
             visitDate = min(booked, .now)
-            moment = place.experience.moment(at: booked)
+            moment = spot.experience.moment(at: booked)
         }
         if let v = editing {
             visitDate = v.visitDate
@@ -254,18 +286,29 @@ struct LogVisitView: View {
             moment = v.moment
             momentTouched = true
             vibes = Set(v.vibes)
-            answers = place.experience.questions.map { v.answer($0.key) ?? "" }
+            answers = spot.experience.questions.map { v.answer($0.key) ?? "" }
             note = v.note
             with = v.with
             keptPhotos = v.photoFiles
-            rank = store.ranked(place.experience).firstIndex { Outlet.same($0, place) }
+            rank = store.ranked(spot.experience).firstIndex { Outlet.same($0, spot) }
         } else {
-            answers = place.experience.questions.map { _ in "" }
-            moment = place.experience.defaultMoment
+            answers = spot.experience.questions.map { _ in "" }
+            moment = spot.experience.defaultMoment
             if Launch.has("-moment") {
-                savedVisit = Visit(id: "demo-moment", place: place, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
+                savedVisit = Visit(id: "demo-moment", place: spot, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
                                    vibes: ["Date night", "Worth the wait"], answers: [:], note: "", with: ["Priya"])
             }
+        }
+    }
+
+    /// A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list.
+    private func setKind(_ e: Experience) {
+        let old = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
+        withAnimation(.snappy) {
+            kind = e
+            answers = e.questions.map { old[$0.key] ?? "" }
+            rank = nil
+            if !momentTouched { moment = e.moment(at: visitDate) }
         }
     }
 
@@ -285,10 +328,10 @@ struct LogVisitView: View {
         var a: [String: String] = [:]
         // Keep answers to questions older builds asked, so editing never loses anything.
         if let editing {
-            let current = Set(place.experience.questions.flatMap { [$0.key] + $0.legacy })
+            let current = Set(spot.experience.questions.flatMap { [$0.key] + $0.legacy })
             for (k, v) in editing.answers where !current.contains(k) { a[k] = v }
         }
-        for (i, q) in place.experience.questions.enumerated() where i < answers.count && !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
+        for (i, q) in spot.experience.questions.enumerated() where i < answers.count && !answers[i].trimmingCharacters(in: .whitespaces).isEmpty {
             a[q.key] = answers[i].trimmingCharacters(in: .whitespaces)
             // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
             if q.key == "cost", let t = receiptTable {
@@ -300,15 +343,16 @@ struct LogVisitView: View {
                 a["cost"] = Money.format(m.symbol, m.value / Double(people))
             }
         }
-        let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: place, visitDate: visitDate, moment: moment, rating: rating,
+        let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
+        if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
         result = store.log(visit, rankPosition: rank)
         // Logged somewhere today in another city: you're there, so Home follows you.
-        if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != place.cityKey { store.cityID = place.cityKey }
+        if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
         if isEdit {
-            store.banner = "Updated \(place.name)."
+            store.banner = "Updated \(spot.name)."
             dismiss()
         } else {
             savedVisit = visit
@@ -317,10 +361,20 @@ struct LogVisitView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            PlaceThumb(place: place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
+            PlaceThumb(place: spot, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
-                Text(place.name).font(Typo.title)
-                Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                Text(spot.name).font(Typo.title)
+                Text(spot.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                Button { choosingKind = true } label: {
+                    Text("\(spot.experience.single.capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                        .frame(minHeight: 30)
+                }
+                .accessibilityLabel("Kind of place: \(spot.experience.single). Change")
+            }
+            .confirmationDialog("What kind of place is it?", isPresented: $choosingKind, titleVisibility: .visible) {
+                ForEach(Experience.allCases, id: \.self) { e in
+                    Button(e.single.capitalized) { setKind(e) }
+                }
             }
         }
     }
@@ -328,7 +382,13 @@ struct LogVisitView: View {
     private var scoreCard: some View {
         VStack(alignment: .leading, spacing: 20) {
             RatingSlider(rating: $rating)
-            CardBox(padding: 18) { RankCompare(place: place, rank: $rank) }
+            CardBox(padding: 18) {
+                VStack(alignment: .leading, spacing: 10) {
+                    RankCompare(place: spot, rank: $rank).id(spot.experience)
+                    Button("Not the same kind of place?") { choosingKind = true }
+                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 32)
+                }
+            }
         }
     }
 
@@ -356,7 +416,7 @@ struct LogVisitView: View {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(tint)
                                 .frame(width: 52, height: 52)
                                 .background(tint.opacity(0.12), in: Circle())
-                            Text("Contacts").font(Typo.caption).foregroundStyle(.secondary)
+                            Text("Add").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         .frame(width: 62)
                     }
@@ -366,7 +426,7 @@ struct LogVisitView: View {
             }
             let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
             if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
-                ShareLink(item: "I just logged \(place.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
+                ShareLink(item: "I just logged \(spot.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
                     Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
                           systemImage: "paperplane.fill")
                         .scaledFont(15, .semibold).foregroundStyle(tint)
@@ -477,8 +537,8 @@ struct LogVisitView: View {
                         }
                     }
                 }
-                CoverChoice(placeID: place.id, tint: tint)
-                if photos.count + keptPhotos.count > 1, !CoverPrefs.shared.usesVenue(place.id) {
+                CoverChoice(placeID: spot.id, tint: tint)
+                if photos.count + keptPhotos.count > 1, !CoverPrefs.shared.usesVenue(spot.id) {
                     Text("The first photo is the cover. Swipe the photo after you save to pick another.")
                         .font(Typo.caption).foregroundStyle(.secondary)
                 }

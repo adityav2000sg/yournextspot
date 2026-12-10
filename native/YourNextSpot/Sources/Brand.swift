@@ -352,6 +352,18 @@ struct RankCompare: View {
     @State private var hi: Int? = nil
 
     private var rivals: [Place] { store.ranked(place.experience).filter { !Outlet.same($0, place) } }
+    /// Who to ask about: a tea, dessert or bakery spot is compared with its own sort first (when there are 3 or
+    /// more of them), not with espresso bars. Everyone else against the whole list.
+    private func pool(_ rivals: [Place]) -> [Place] {
+        guard place.experience == .coffee, KindHints.cafeKind(place.name) != .coffee else { return rivals }
+        let alike = rivals.filter { KindHints.cafeKind($0.name) != .coffee }
+        return alike.count >= 3 ? alike : rivals
+    }
+    /// A place in the pool back to a position in the whole ranking.
+    private func fullIndex(_ i: Int, pool: [Place], rivals: [Place]) -> Int {
+        if i < pool.count { return rivals.firstIndex { $0.id == pool[i].id } ?? i }
+        return (pool.last.flatMap { last in rivals.firstIndex { $0.id == last.id } }).map { $0 + 1 } ?? rivals.count
+    }
 
     var body: some View {
         let rivals = self.rivals
@@ -363,19 +375,20 @@ struct RankCompare: View {
                     Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
                 if !rivals.isEmpty {
-                    Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = rivals.count } }
+                    Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = nil } }
                         .font(Typo.secondary).foregroundStyle(Theme.primaryText)
                 }
             } else if rivals.isEmpty {
                 Text("Your first \(place.experience.single.lowercased()). Straight in at #1.").font(Typo.display(22))
                     .onAppear { rank = 0 }
             } else {
-                let h = hi ?? rivals.count
-                let rival = rivals[min((lo + h) / 2, rivals.count - 1)]
+                let pool = self.pool(rivals)
+                let h = hi ?? pool.count
+                let rival = pool[min((lo + h) / 2, pool.count - 1)]
                 Text("Better or worse than \(rival.name)?").font(Typo.display(22)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
-                    CompareButton(title: "Better") { answer(better: true, total: rivals.count) }
-                    CompareButton(title: "Worse") { answer(better: false, total: rivals.count) }
+                    CompareButton(title: "Better") { answer(better: true, pool: pool, rivals: rivals) }
+                    CompareButton(title: "Worse") { answer(better: false, pool: pool, rivals: rivals) }
                 }
                 Text("A few taps and it's ranked against everything you've rated.").font(Typo.caption).foregroundStyle(.secondary)
             }
@@ -385,11 +398,12 @@ struct RankCompare: View {
         .animation(.snappy, value: rank)
     }
 
-    private func answer(better: Bool, total: Int) {
+    private func answer(better: Bool, pool: [Place], rivals: [Place]) {
+        let total = pool.count
         let h = hi ?? total
         let mid = (lo + h) / 2
         if better { hi = mid } else { lo = mid + 1; hi = h }
-        if lo >= (hi ?? total) { rank = lo }
+        if lo >= (hi ?? total) { rank = fullIndex(lo, pool: pool, rivals: rivals) }
     }
 }
 

@@ -121,3 +121,52 @@ struct WebPage: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
 }
+
+/// "Book <place>": one big, readable row per way to book, only the ones that exist.
+struct BookSheet: View {
+    let place: Place
+    let link: BookingLink?
+    let phone: String?
+    let site: URL?
+    let google: URL?
+    var openWeb: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Book \(place.name)").font(Typo.display(24)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+            Text(link == nil ? "They don't list an online booking page we can find." : "Chili never charges for this.")
+                .font(Typo.secondary).foregroundStyle(.secondary).padding(.bottom, 4)
+            if let link { row("calendar.badge.plus", "Book on \(link.platform)", link.url.host() ?? "") { dismiss(); openWeb(link.url) } }
+            if let phone, let url = URL(string: "tel:\(phone.filter { "+0123456789".contains($0) })") {
+                row("phone.fill", "Call to book", phone) { dismiss(); UIApplication.shared.open(url) }
+            }
+            if let site, site != link?.url {
+                row("safari.fill", "Their website", (site.host() ?? site.absoluteString).replacingOccurrences(of: "www.", with: "")) { dismiss(); openWeb(site) }
+            }
+            if let google { row("magnifyingglass", "Find a table on Google", "See open times") { dismiss(); UIApplication.shared.open(google) } }
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.margin).padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.ground)
+    }
+
+    private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 14) {
+                Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
+                    .frame(width: 40, height: 40).background(Theme.primary, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+                    if !sub.isEmpty { Text(sub).font(Typo.secondary).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 56)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+    }
+}

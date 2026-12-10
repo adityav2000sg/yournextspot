@@ -71,7 +71,7 @@ final class MessagesModel: ObservableObject {
 
             let layout = MSMessageTemplateLayout()
             layout.image = Self.bubble(code: r.room.code, host: name)
-            layout.caption = "Where are we eating?"
+            layout.caption = "Where are we going?"
             layout.subcaption = "Chili Showdown · tap to join"
             layout.trailingCaption = r.room.code
             let msg = MSMessage(session: MSSession())
@@ -128,7 +128,7 @@ struct MessagesRoot: View {
                         .foregroundStyle(.white).background(red, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             } else {
-                Text("Where are we eating?").font(.system(size: 22, weight: .bold))
+                Text("Where are we going?").font(.system(size: 22, weight: .bold))
                 TextField("Your name", text: $model.name)
                     .font(.system(size: 17)).padding(12)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

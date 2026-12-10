@@ -110,8 +110,7 @@ struct FindFriendsView: View {
     @State private var texting: PhoneContact?
 
     private var inviteText: String {
-        let code = session.user?.inviteCode.map { " My code is \($0)." } ?? ""
-        return "Come on Chili with me, it's where I keep every spot I eat and drink at.\(code) \(session.user?.inviteUrl ?? "")"
+        "Add me on Chili, where I keep my best restaurants, cafés and bars. \(session.user?.inviteUrl ?? "")"
     }
 
     var body: some View {
@@ -178,6 +177,10 @@ struct FindFriendsView: View {
             Section {
                 if model.onChili.isEmpty {
                     Text("None of your contacts are on Chili yet. Be the first: invite a few below.")
+                        .font(Typo.secondary).foregroundStyle(.secondary)
+                }
+                if model.onChili.count < 3 {
+                    Text("Friends show up here once they add their number in Chili.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 ForEach(model.onChili, id: \.match.id) { item in

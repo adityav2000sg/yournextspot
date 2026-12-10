@@ -153,10 +153,25 @@ struct SearchAddView: View {
     }
 
     private var indexMatches: [Place] {
-        let q = apple.query.lowercased().trimmingCharacters(in: .whitespaces)
-        return store.places.filter {
-            (filter == nil || $0.experience == filter) &&
-            ($0.name.lowercased().contains(q) || $0.cuisine.lowercased().contains(q) || $0.area.lowercased().contains(q) || $0.city.lowercased().contains(q))
+        let raw = apple.query.trimmingCharacters(in: .whitespaces)
+        let q = raw.lowercased()
+        guard !q.isEmpty else { return [] }
+        let expanded = SearchWords.expand(raw)
+        let found = SearchWords.area(in: expanded)
+        // Yours, then friends' spots (so "baker cook dempsey" finds the Dempsey outlet a friend saved).
+        var seen = Set<String>()
+        let pool = (store.places + store.friendVisits.map(\.place)).filter { seen.insert($0.id).inserted }
+        return pool.filter { p in
+            guard filter == nil || p.experience == filter else { return false }
+            if let f = found {
+                let c = CLLocation(latitude: f.area.center.latitude, longitude: f.area.center.longitude)
+                let inArea = CLLocation(latitude: p.lat, longitude: p.lng).distance(from: c) <= f.area.radius * 1.5
+                    || (p.areaName ?? p.area).lowercased() == f.area.name.lowercased()
+                return inArea && SearchWords.nameMatches(p.name, f.rest)
+            }
+            let mine = store.places.contains { $0.id == p.id }
+            return SearchWords.nameMatches(p.name, expanded) || p.name.lowercased().contains(q)
+                || (mine && (p.cuisine.lowercased().contains(q) || p.area.lowercased().contains(q) || p.city.lowercased().contains(q)))
         }
     }
 
@@ -218,10 +233,17 @@ struct SearchAddView: View {
         }
         return order.map { k in
             var list = byKey[k]!
+            // Outlets in the area you named first, then nearest you.
+            let zone = apple.zone
+            func inZone(_ i: MKMapItem) -> Bool {
+                guard let zone, let l = i.placemark.location else { return false }
+                return l.distance(from: CLLocation(latitude: zone.center.latitude, longitude: zone.center.longitude)) <= zone.radius
+            }
             if let here = apple.here {
                 list.sort { CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude).distance(from: here)
                     < CLLocation(latitude: $1.placemark.coordinate.latitude, longitude: $1.placemark.coordinate.longitude).distance(from: here) }
             }
+            if zone != nil { list = list.filter(inZone) + list.filter { !inZone($0) } }
             return OutletGroup(id: k, items: list)
         }
     }
@@ -507,12 +529,7 @@ extension Place {
 
     /// A place found on Apple Maps that isn't in our index yet.
     init(item: MKMapItem) {
-        let exp: Experience
-        switch item.pointOfInterestCategory {
-        case .some(.cafe), .some(.bakery): exp = .coffee
-        case .some(.nightlife), .some(.brewery), .some(.winery): exp = .bar
-        default: exp = .restaurant
-        }
+        let exp = KindHints.experience(name: item.name ?? "", category: item.pointOfInterestCategory)
         let c = item.placemark.coordinate
         let pm = item.placemark
         self.init(id: item.identifier?.rawValue ?? "\(item.name ?? "place")@\(String(format: "%.4f,%.4f", c.latitude, c.longitude))",
@@ -611,7 +628,9 @@ struct PlaceResultRow: View {
     private var line: String {
         let pm = item?.placemark
         let street = [pm?.subThoroughfare, pm?.thoroughfare].compactMap { $0 }.joined(separator: " ")
-        let bits = outlet ? [place.area, street.isEmpty ? nil : street] : [place.area.isEmpty ? nil : place.area, place.city]
+        // The area people say ("Dempsey", not Apple's "Tanglin"), then the street so the right outlet is clear.
+        let area = place.areaName ?? place.area
+        let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? nil : area, street]
         var seen = Set<String>()
         return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: " · ")
     }

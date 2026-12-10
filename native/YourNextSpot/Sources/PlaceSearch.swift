@@ -87,12 +87,68 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// (your location, or a city named in the query). So "saddle" finds every outlet, wherever you are.
     func search(_ text: String) async {
         loading = true
-        async let near = run(text, region: region)
-        async let wide = run(text, region: nil)
-        let (a, b) = await (near, wide)
+        let expanded = SearchWords.expand(text)
+        let found = SearchWords.area(in: expanded)
+        async let near = run(expanded, region: region)
+        async let wide = run(expanded, region: nil)
+        // "baker and cook dempsey": search "baker and cook" in and around Dempsey too, since Apple's address says Tanglin.
+        async let zoned: [MKMapItem] = inArea(found)
+        let (a, b, z) = await (near, wide, zoned)
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }   // the query moved on
-        items = Self.merged(a + b)
+        var inZone: [MKMapItem] = []
+        if let f = found {
+            let c = CLLocation(latitude: f.area.center.latitude, longitude: f.area.center.longitude)
+            inZone = z.filter { ($0.placemark.location?.distance(from: c) ?? .infinity) <= f.area.radius * 1.5 }
+        }
+        var all = Self.merged(inZone + a + b + z)
+        zone = found.map { ($0.area.center, $0.area.radius * 1.5) }
+        // Anywhere else: "dishoom shoreditch", "zuma difc". Nothing named like the leading words? Then the last
+        // one to three words may be a neighbourhood: find it, and search the rest around it.
+        if found == nil, !all.contains(where: { SearchWords.nameMatches($0.name ?? "", Self.leading(expanded)) }) {
+            if let (spot, rest) = await placeAtEnd(expanded) {
+                guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+                let there = await run(rest, region: MKCoordinateRegion(center: spot, latitudinalMeters: 3000, longitudinalMeters: 3000))
+                all = Self.merged(there + all)
+                zone = (spot, 1500)
+            }
+        }
+        guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+        items = all
         loading = false
+    }
+
+    private func inArea(_ f: (area: SearchWords.Area, rest: String)?) async -> [MKMapItem] {
+        guard let f, !f.rest.isEmpty else { return [] }
+        return await run(f.rest, region: MKCoordinateRegion(center: f.area.center, latitudinalMeters: f.area.radius * 2, longitudinalMeters: f.area.radius * 2))
+    }
+
+    /// The area being searched in, when the query named one: its outlets go first.
+    private(set) var zone: (center: CLLocationCoordinate2D, radius: Double)?
+
+    private static func leading(_ q: String) -> String {
+        let w = q.split(separator: " ")
+        return w.prefix(max(1, w.count - 1)).joined(separator: " ")
+    }
+
+    /// The last 1-3 words as a neighbourhood near where you're looking (within 50 km), and the words before it.
+    private func placeAtEnd(_ q: String) async -> (CLLocationCoordinate2D, String)? {
+        let words = q.split(separator: " ").map(String.init)
+        guard words.count >= 2 else { return nil }
+        let centre = here?.coordinate ?? region.center
+        let origin = CLLocation(latitude: centre.latitude, longitude: centre.longitude)
+        for n in stride(from: min(3, words.count - 1), through: 1, by: -1) {
+            let r = MKLocalSearch.Request()
+            r.naturalLanguageQuery = words.suffix(n).joined(separator: " ")
+            r.resultTypes = .address
+            r.region = MKCoordinateRegion(center: centre, latitudinalMeters: 100_000, longitudinalMeters: 100_000)
+            guard let hit = try? await MKLocalSearch(request: r).start().mapItems.first,
+                  let loc = hit.placemark.location, loc.distance(from: origin) < 50_000 else { continue }
+            // A neighbourhood or a street, not a whole city or country.
+            let pm = hit.placemark
+            guard pm.subLocality != nil || pm.thoroughfare != nil || pm.areasOfInterest?.isEmpty == false else { continue }
+            return (loc.coordinate, words.dropLast(n).joined(separator: " "))
+        }
+        return nil
     }
 
     /// Apple sometimes lists one venue twice (two map entries, or once from each search), one with a full

@@ -360,7 +360,7 @@ enum LocalData {
         // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
-                    "friends.phoneCardHidden", "league.month", "interests", "trackHabit"] {
+                    "friends.phoneCardHidden", "league.month", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.

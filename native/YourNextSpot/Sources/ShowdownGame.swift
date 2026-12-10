@@ -104,7 +104,7 @@ struct SDVibe: Identifiable, Hashable {
         .init(id: "Sushi", query: "sushi", experience: .restaurant),
         .init(id: "Healthy", query: "healthy food", experience: .restaurant),
         .init(id: "Late night", query: "late night food", experience: .restaurant),
-        .init(id: "Coffee", query: "coffee", experience: .coffee),
+        .init(id: "Cafés", query: "cafe", experience: .coffee),
         .init(id: "Dessert", query: "dessert", experience: .coffee),
         .init(id: "Drinks", query: "cocktail bar", experience: .bar),
     ]
@@ -707,7 +707,7 @@ struct ShowdownActivity: GroupActivity {
     var metadata: GroupActivityMetadata {
         var m = GroupActivityMetadata()
         m.title = "Chili Showdown"
-        m.subtitle = "\(host) wants to pick where to eat"
+        m.subtitle = "\(host) wants to pick where to go"
         m.type = .generic
         m.previewImage = UIImage(named: "Logo")?.cgImage
         return m

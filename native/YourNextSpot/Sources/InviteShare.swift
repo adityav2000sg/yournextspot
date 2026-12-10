@@ -10,13 +10,22 @@ struct InviteShareLink<Label: View>: View {
 
     var body: some View {
         if let s = session.user?.inviteUrl, let url = URL(string: s) {
-            ShareLink(item: url, subject: Text("Add me on Chili"),
-                      message: Text("Add me on Chili, where I keep my best restaurants, cafés and bars."),
-                      preview: SharePreview(first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili", image: Image("Logo")),
-                      label: label)
+            // Instagram gets the invite card (it can't take a link); everything else gets the link and the words.
+            RichShareButton(image: { card(url) }, url: url,
+                            text: "Add me on Chili, where I keep my best restaurants, cafés and bars.",
+                            title: first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili", label: label)
         } else {
             ShareLink(item: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore?.absoluteString ?? "")", label: label)
         }
+    }
+
+    @MainActor private func card(_ url: URL) -> UIImage? {
+        let store = Store.shared
+        let best = store.visits.filter { $0.rating == .obsessed }.first.map { ($0.place.name, $0.rating.word) }
+        let r = ImageRenderer(content: InviteCard(name: first, spots: store.spotCount, cities: Set(store.visits.map(\.place.cityKey)).count,
+                                                  best: best, code: session.user?.inviteCode ?? "", link: url.absoluteString))
+        r.scale = 3
+        return r.uiImage
     }
 }
 
@@ -44,7 +53,7 @@ struct InviteCard: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 6) {
-                Text(name.isEmpty ? "Come eat with me" : "\(name) wants you on Chili")
+                Text(name.isEmpty ? "Come out with me" : "\(name) wants you on Chili")
                     .font(Typo.display(40)).foregroundStyle(ink).lineLimit(2).minimumScaleFactor(0.6)
                 Text("Swap the spots worth going back to.").font(.title3).foregroundStyle(ink.opacity(0.7))
             }

@@ -150,6 +150,7 @@ struct SocialHooks: ViewModifier {
                 await social.refresh()
                 FriendWatch.markSeen(store: store, social: social)
                 await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                KindRepair.run(store)
                 await AreaRepair.run(store)
             }
             .onChange(of: store.wantToGo) { _, _ in WalkPast.shared.sync(store) }

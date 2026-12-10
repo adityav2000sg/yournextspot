@@ -4,7 +4,7 @@ import UserNotifications
 import MapKit
 import CoreLocation
 
-// MARK: - Trips: Directions starts a Live Activity; afterwards Chili asks how it was
+// MARK: - Trips: after Directions, Chili asks how it was
 
 @MainActor
 final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
@@ -14,14 +14,14 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     @Published var logPlace: Place?
     /// The day to log it on, when the nudge was about a calendar booking (not today).
     @Published var logDate: Date?
-    /// A place to show, from tapping the Live Activity.
+    /// A place to show, from tapping a nudge.
     @Published var showPlace: Place?
 
     func setUp() {
         UNUserNotificationCenter.current().delegate = self
     }
 
-    /// Called when you tap Directions. Starts the Live Activity and sets a fallback nudge.
+    /// Called when you tap Directions: "How was it?" a couple of hours later, unless you log it first.
     func start(_ place: Place) {
         guard !AppConfig.demo, let json = try? JSONEncoder().encode(place) else { return }
         // Looking up somewhere in another city or country isn't a trip there: no "on your way" and no "how was it?".
@@ -37,29 +37,20 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: 2.5 * 3600,
                                attachment: NotificationArt.howWasItArt(place))
         }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        for a in Activity<TripAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-        let attrs = TripAttributes(placeID: place.id, name: place.name, area: place.area, experience: place.experience.rawValue,
-                                   colour: place.experience.hex, placeJSON: json)
-        _ = try? Activity.request(attributes: attrs,
-                                  content: ActivityContent(state: .init(arrived: nil), staleDate: Date.now.addingTimeInterval(4 * 3600)),
-                                  pushType: nil)
+        // The old "on your way" Live Activity (builds before 1.3) is gone: clear any still on the Lock Screen.
+        endStale()
     }
 
-    /// A trip you never logged or ended: once it's gone stale (4 hours), take it off the Lock Screen.
+    /// Takes down any Live Activity left from older builds' trips. The Showdown one is its own type and stays.
     func endStale() {
-        for a in Activity<TripAttributes>.activities where (a.content.staleDate ?? .distantFuture) < .now {
-            Task { await a.end(nil, dismissalPolicy: .immediate) }
-        }
+        for a in Activity<ShowdownAttributes>.activities where a.activityState == .stale { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     /// Logged it: no need to ask, and the trip is over.
     func logged(_ place: Place) {
         TripNudge.cancel(placeID: place.id)
         NotificationArt.cancelDwell(place.id)
-        for a in Activity<TripAttributes>.activities where a.attributes.placeID == place.id {
-            Task { await a.end(nil, dismissalPolicy: .after(.now + 5)) }
-        }
+        MorningAfter.cancel(placeID: place.id)
     }
 
     // Show nudges even with the app open, and open the log screen when tapped.

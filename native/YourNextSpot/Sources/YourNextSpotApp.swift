@@ -9,7 +9,7 @@ import CoreSpotlight
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // dark first
-    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); SpotlightIndex.refresh(Store.shared) }
+    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -64,7 +64,7 @@ struct RootView: View {
     @State private var tab = Launch.value("-tab") ?? "home"
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
-    @State private var pendingInvite: String?
+    @State private var pendingInvite: InviteAsk?
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
 
@@ -94,6 +94,10 @@ struct RootView: View {
                 .tint(Theme.primary)
         }
         .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
+        .fullScreenCover(isPresented: Binding(get: {
+            guard let min = session.user?.minVersion else { return false }
+            return AppNews.newer(min, than: AppNews.version)
+        }, set: { _ in })) { UpdateRequiredView() }
         .task { await session.refresh(); await store.pullEverything() }
         .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn() } }
         .modifier(SocialHooks())
@@ -137,13 +141,12 @@ struct RootView: View {
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
-        .alert("Add a friend?", isPresented: Binding(get: { pendingInvite != nil }, set: { if !$0 { pendingInvite = nil } })) {
-            Button("Add friend") {
-                if let code = pendingInvite { Task { await store.acceptInvite(code) } }
+        .sheet(item: $pendingInvite) { ask in
+            InviteAskCard(ask: ask) { yes in
                 pendingInvite = nil
+                if yes { Task { await store.acceptInvite(ask.code, key: ask.key) } }
             }
-            Button("Not now", role: .cancel) { pendingInvite = nil }
-        } message: { Text("This invite link adds its owner to your friends. You'll see each other's spots.") }
+        }
     }
 
     @ViewBuilder private var banners: some View {
@@ -176,15 +179,17 @@ struct RootView: View {
             return
         }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
-            trips.showPlace = store.place(id) ?? Activity<TripAttributes>.activities.first { $0.attributes.placeID == id }
-                .flatMap { try? JSONDecoder().decode(Place.self, from: $0.attributes.placeJSON) }
+            trips.showPlace = store.place(id)
             return
         }
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
         guard let code else { return }
         tab = "friends"
         if API.token == nil { store.banner = "Sign in from your profile to accept invites."; return }
-        pendingInvite = code
+        // The owner's own link carries a key (?k=): with it, Accept makes you friends straight away.
+        let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "k" }?.value
+        if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { store.banner = "That's your own invite. Send it to a friend."; return }
+        pendingInvite = InviteAsk(code: code, key: key)
     }
 }
 
@@ -266,7 +271,7 @@ extension View {
                 case .place(let p): PlacePage(place: p)
                 case .map: FullMapView()
                 case .list(let id): ListDetailView(listID: id)
-                case .visits: AllVisitsView()
+                case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()
                 case .coverage: CoverageView()
                 case .friend(let f): FriendProfileView(friend: f)

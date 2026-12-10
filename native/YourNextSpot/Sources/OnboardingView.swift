@@ -687,7 +687,7 @@ private struct NudgeStep: View {
             VStack(spacing: 10) {
                 notification(title: "How was \(example)?", body: "Two taps and it's on your map.", time: "now")
                     .opacity(shown ? 1 : 0).offset(y: shown ? 0 : -16)
-                notification(title: "Eaten anywhere good lately?", body: "Your map's looking hungry. Log the next one in ten seconds.", time: "Sun")
+                notification(title: "Been anywhere good lately?", body: "Dinner, coffee, a round of drinks: log the next one in ten seconds.", time: "Sun")
                     .scaleEffect(0.95).opacity(shown ? 0.75 : 0).offset(y: shown ? 0 : -16)
             }
             .padding(.top, 10)

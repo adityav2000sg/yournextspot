@@ -13,7 +13,7 @@ struct ShowdownView: View {
             Group {
                 switch sd.room?.phase {
                 case nil:
-                    if sd.opening { SDLoading(text: "Setting the table…") } else { SDStartScreen() }
+                    if sd.opening { SDLoading(text: "Shuffling the deck…") } else { SDStartScreen() }
                 case .lobby?: SDLobbyScreen()
                 case .swipe?:
                     if sd.me?.swiped == true || (sd.room.map { sd.swipedIDs.count >= $0.deck.count } ?? false) { SDWaitingScreen() }
@@ -22,9 +22,10 @@ struct ShowdownView: View {
                 case .done?: SDWinnerScreen()
                 }
             }
-            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            // A plain, quick fade between steps: a slide plus fade made the winner screen lag mid-way.
+            .transition(.opacity)
         }
-        .animation(.spring(duration: 0.5, bounce: 0.2), value: sd.room?.phase)
+        .animation(.easeOut(duration: 0.3), value: sd.room?.phase)
         .overlay(alignment: .topTrailing) {
             if sd.room?.phase != .done {
                 Button { sd.close() } label: {
@@ -93,7 +94,7 @@ struct SDStartScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: sd.busy ? "Setting the table…" : "Start a game", icon: "flame.fill") { Task { await sd.create() } }
+            PrimaryButton(title: sd.busy ? "Shuffling the deck…" : "Start a game", icon: "flame.fill") { Task { await sd.create() } }
                 .disabled(sd.busy)
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
                 .background(Theme.ground)
@@ -278,7 +279,7 @@ struct SDLobbyScreen: View {
             .animation(.easeInOut(duration: 0.25), value: room.players.count == 1)
             .animation(.easeInOut(duration: 0.25), value: nearby.games)
         } else {
-            SDLoading(text: "Setting the table…")
+            SDLoading(text: "Shuffling the deck…")
         }
     }
 
@@ -354,7 +355,7 @@ struct SDLobbyScreen: View {
     private func players(_ room: SDRoom) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(room.players.count == 1 ? "Just you so far" : "\(room.players.count) at the table").font(Typo.display(22))
+                Text(room.players.count == 1 ? "Just you so far" : "\(room.players.count) in the game").font(Typo.display(22))
                 Spacer()
                 Text(deckLine(room)).font(Typo.secondary).foregroundStyle(.secondary)
             }
@@ -381,6 +382,8 @@ struct SDLobbyScreen: View {
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: room.players.count)
+        // Covers for the first cards, as soon as the deck is known, so the first swipes show photos.
+        .task(id: room.deck.count) { await PlaceImages.shared.prefetchCovers(room.deck.prefix(4).map(\.place)) }
     }
 
     private func deckLine(_ room: SDRoom) -> String {
@@ -534,6 +537,8 @@ struct SDSwipeScreen: View {
             }
             .padding(.top, 52)
             .sensoryFeedback(.impact(weight: .medium), trigger: sd.swipedIDs.count)
+            // The next few cards' photos, fetched while this one is up.
+            .task(id: left.first?.id) { await PlaceImages.shared.prefetchCovers(left.prefix(4).map(\.place)) }
         }
     }
 
@@ -903,32 +908,33 @@ struct SDWinnerScreen: View {
                 w.colour.ignoresSafeArea()
                 VStack(spacing: 0) {
                     Spacer(minLength: 40)
-                    Text("Tonight, you're going to").font(Typo.headline).foregroundStyle(.white.opacity(0.85))
+                    Text(Self.when()).font(Typo.headline).foregroundStyle(.white.opacity(0.85))
                         .opacity(shown ? 1 : 0)
-                    ZStack {
-                        Celebration(on: fire)
-                        PlaceThumb(place: place, size: CGSize(width: 260, height: 300), corner: 30, hero: true)
-                            .frame(width: 250, height: 290)
-                            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 5))
-                            .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
-                            .scaleEffect(shown ? 1 : 0.6).opacity(shown ? 1 : 0)
-                    }
-                    .padding(.vertical, 22)
+                    PlaceThumb(place: place, size: CGSize(width: 520, height: 600), corner: 30, hero: true)
+                        .frame(width: 250, height: 290)
+                        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white, lineWidth: 5))
+                        .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
+                        .opacity(shown ? 1 : 0)
+                        // Fireworks behind the photo, never part of the layout or in the way of a tap.
+                        .background { Celebration(on: fire).frame(width: 400).allowsHitTesting(false) }
+                        .padding(.vertical, 22)
                     Text(w.name).font(Typo.display(40)).foregroundStyle(.white).multilineTextAlignment(.center)
-                        .padding(.horizontal, 20).opacity(shown ? 1 : 0).offset(y: shown ? 0 : 16)
+                        .lineLimit(3).minimumScaleFactor(0.6)
+                        .padding(.horizontal, 20).opacity(shown ? 1 : 0)
                     Text(subline(room, w)).font(Typo.body).foregroundStyle(.white.opacity(0.85))
                         .multilineTextAlignment(.center).padding(.horizontal, 30).padding(.top, 6).opacity(shown ? 1 : 0)
                     Spacer(minLength: 20)
                     actions(place, w)
-                        .opacity(shown ? 1 : 0).offset(y: shown ? 0 : 30)
+                        .opacity(shown ? 1 : 0)
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.bottom, 12)
             }
             .sensoryFeedback(.success, trigger: fire)
             .task {
-                try? await Task.sleep(for: .milliseconds(150))
-                withAnimation(.spring(duration: 0.6, bounce: 0.4)) { shown = true }
-                try? await Task.sleep(for: .milliseconds(200))
+                // A quick fade in; the fireworks only once the screen has settled, so the two never compete.
+                withAnimation(.easeOut(duration: 0.3)) { shown = true }
+                try? await Task.sleep(for: .milliseconds(700))
                 fire = true
             }
             .fullScreenCover(item: $sharing) { ShareComposer(content: $0) }
@@ -947,10 +953,18 @@ struct SDWinnerScreen: View {
         }
     }
 
+    /// "Tonight" only after 5 pm.
+    static func when(_ now: Date = .now) -> String {
+        let h = Calendar.current.component(.hour, from: now)
+        return h < 11 ? "This morning, you're going to" : h < 17 ? "This afternoon, you're going to" : "Tonight, you're going to"
+    }
+
     private func subline(_ room: SDRoom, _ w: SDCard) -> String {
         let final = room.matches.last
         let score = final.map { "\(max($0.votesA, $0.votesB)) to \(min($0.votesA, $0.votesB))" } ?? ""
         if final?.coinFlip == true { return "Won the final on a coin flip. Fate has spoken." }
+        // One voter: no score to speak of.
+        if room.players.count <= 1 || (final.map { $0.votesA + $0.votesB <= 1 } ?? true) { return "Your call. No take-backs." }
         if let r = w.verdict, r.rawValue >= Rating.goBack.rawValue { return "Won the final \(score). Someone here already rates it \(r.word.lowercased())." }
         return "Won the final \(score). No take-backs."
     }

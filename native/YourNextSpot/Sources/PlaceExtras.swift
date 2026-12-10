@@ -480,6 +480,13 @@ final class PlaceImages {
     /// The Google cover for a place: downloaded once at full width and kept on the phone, then cropped for each size.
     /// The server picks a big landscape shot from Google's list for free; if it still turns out to be a logo, a menu
     /// or a screenshot, we ask once for the runner-up. A place with no Google photo isn't asked again for a week.
+    /// Fetches (or finds on disk) the shared Google cover ahead of time, so a card has its photo the moment it shows.
+    func prefetchCovers(_ places: [Place]) async {
+        await withTaskGroup(of: Void.self) { g in
+            for p in places { g.addTask { @MainActor in _ = await self.googleCover(p) } }
+        }
+    }
+
     private func googleCover(_ p: Place) async -> (image: UIImage, credit: String)? {
         guard !AppConfig.demo || Launch.has("-google"), API.token != nil || Launch.has("-google") else { return nil }
         let k = Self.gKey(p)

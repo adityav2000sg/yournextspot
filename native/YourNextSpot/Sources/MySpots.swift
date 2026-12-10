@@ -1,13 +1,20 @@
 import SwiftUI
 
-/// Every spot you've been, one row each. A brand's outlets count once (as the one you went to last), so the number
-/// here matches Home and Passport. Filter by kind with the pills, sort and pick a city from the menu, or search.
+/// The master list: every spot you've been (one row each), or every visit you've logged, day by day. Kind pills,
+/// a Filter sheet (verdict, city, when, vibes, who with, been back, photos), search, and sorting in the menu.
 struct MySpotsView: View {
+    enum Mode: String, CaseIterable, Identifiable { case spots = "Spots", visits = "Visits"; var id: String { rawValue } }
+
     @EnvironmentObject var store: Store
+    @State private var mode: Mode
     @State private var kind: Experience? = nil
     @State private var order: Order = .ranked
-    @State private var city: String? = nil
+    @State private var visitOrder: VisitOrder = .recent
+    @State private var filter = SpotFilter()
+    @State private var filtering = false
     @State private var query = ""
+
+    init(mode: Mode = .spots) { _mode = State(initialValue: mode) }
 
     enum Order: String, CaseIterable, Identifiable {
         case ranked, recent, most, name
@@ -22,6 +29,18 @@ struct MySpotsView: View {
         }
     }
 
+    enum VisitOrder: String, CaseIterable, Identifiable {
+        case recent, oldest, best
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .recent: "Newest first"
+            case .oldest: "Oldest first"
+            case .best: "Best verdict first"
+            }
+        }
+    }
+
     struct Row: Identifiable {
         let id: String          // the brand (Outlet.key)
         var place: Place
@@ -30,10 +49,27 @@ struct MySpotsView: View {
         var last: Date
     }
 
-    /// One row per spot, with its best verdict, every visit counted, and the outlet you went to last.
-    private var all: [Row] {
+    // MARK: Working out what shows
+
+    /// Visits that pass the pills, the filter sheet and the search.
+    private func matching() -> [Visit] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        var counts: [String: Int] = [:]
+        for v in store.visits { counts[Outlet.key(v.place), default: 0] += 1 }
+        return store.visits.filter { v in
+            guard kind == nil || v.place.experience == kind else { return false }
+            guard filter.admits(v, visitsHere: counts[Outlet.key(v.place)] ?? 1) else { return false }
+            if q.isEmpty { return true }
+            return [v.place.name, v.place.area, v.place.city, v.place.cuisine, v.note].contains { $0.localizedCaseInsensitiveContains(q) }
+                || v.vibes.contains { $0.localizedCaseInsensitiveContains(q) }
+                || v.with.contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+    }
+
+    /// One row per spot: its best verdict, every visit counted, and the outlet you went to last.
+    private func rows(_ visits: [Visit]) -> [Row] {
         var byKey: [String: Row] = [:]
-        for v in store.visits {
+        for v in visits {
             let k = Outlet.key(v.place)
             if var r = byKey[k] {
                 r.visits += 1
@@ -44,26 +80,10 @@ struct MySpotsView: View {
                 byKey[k] = Row(id: k, place: v.place, rating: v.rating, visits: 1, last: v.visitDate)
             }
         }
-        return Array(byKey.values)
-    }
-
-    private var cities: [String] {
-        let counts = Dictionary(grouping: all, by: \.place.cityKey).mapValues(\.count)
-        return counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }
-    }
-
-    private var kinds: [Experience] { Experience.allCases.filter { e in all.contains { $0.place.experience == e } } }
-
-    private func shown(_ rows: [Row]) -> [Row] {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        var list = rows.filter { r in
-            (kind == nil || r.place.experience == kind) && (city == nil || r.place.cityKey == city)
-                && (q.isEmpty || [r.place.name, r.place.area, r.place.city, r.place.cuisine].contains { $0.localizedCaseInsensitiveContains(q) })
-        }
+        var list = Array(byKey.values)
         switch order {
         case .ranked:
-            // Your own rankings: one kind reads exactly as its list; All puts the best verdict first, then each
-            // list's own order (the same as Your best's Overall on Home).
+            // One kind reads exactly as its list; All puts the best verdict first, then each list's own order.
             var pos: [String: Int] = [:]
             for e in Experience.allCases { for (i, p) in store.ranked(e).enumerated() { pos[Outlet.key(p)] = i } }
             list.sort { a, b in
@@ -78,72 +98,168 @@ struct MySpotsView: View {
         return list
     }
 
+    struct Day: Identifiable { let id: String; let title: String; let visits: [Visit] }
+
+    /// Visits by day (Today, Yesterday, then the date), or one block when sorted by verdict.
+    private func days(_ visits: [Visit]) -> [Day] {
+        if visitOrder == .best {
+            return [Day(id: "all", title: "", visits: visits.sorted { $0.rating != $1.rating ? $0.rating.rawValue > $1.rating.rawValue : $0.visitDate > $1.visitDate })]
+        }
+        let cal = Calendar.current
+        let newest = visitOrder == .recent
+        let grouped = Dictionary(grouping: visits) { cal.startOfDay(for: $0.visitDate) }
+        return grouped.keys.sorted { newest ? $0 > $1 : $0 < $1 }.map { d in
+            Day(id: d.ISO8601Format(), title: Self.dayTitle(d),
+                visits: grouped[d]!.sorted { newest ? $0.visitDate > $1.visitDate : $0.visitDate < $1.visitDate })
+        }
+    }
+
+    static func dayTitle(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return "Today" }
+        if cal.isDateInYesterday(d) { return "Yesterday" }
+        let sameYear = cal.isDate(d, equalTo: .now, toGranularity: .year)
+        return d.formatted(sameYear ? .dateTime.weekday(.wide).day().month(.wide) : .dateTime.weekday(.abbreviated).day().month(.wide).year())
+    }
+
+    private var kinds: [Experience] { Experience.allCases.filter { e in store.visits.contains { $0.place.experience == e } } }
+
+    // MARK: The screen
+
     var body: some View {
-        let rows = shown(all)
+        let visits = matching()
         let lead = kind?.color ?? Theme.primary
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if kinds.count > 1 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            Button { kind = nil } label: { TagChip(text: "All", color: Theme.primary, selected: kind == nil) }
-                                .buttonStyle(.pressable)
-                                .accessibilityAddTraits(kind == nil ? .isSelected : [])
-                            ForEach(kinds) { e in
-                                Button { kind = kind == e ? nil : e } label: { TagChip(text: e.name, color: e.color, selected: kind == e) }
-                                    .buttonStyle(.pressable)
-                                    .accessibilityAddTraits(kind == e ? .isSelected : [])
-                            }
-                        }
-                    }
-                    .scrollClipDisabled()
+                Picker("Show", selection: $mode) {
+                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                 }
-                Text(summary(rows.count)).font(Typo.secondary).foregroundStyle(.secondary)
-                if rows.isEmpty {
-                    Text(store.visits.isEmpty ? "No spots yet. Log your first one from Search." : "Nothing matches that.")
-                        .font(Typo.secondary).foregroundStyle(.secondary).padding(.top, 8)
+                .pickerStyle(.segmented)
+
+                if kinds.count > 1 { pills }
+                if !filter.isEmpty { activeChips }
+
+                if mode == .spots {
+                    let list = rows(visits)
+                    Text(summary(list.count, one: "spot", many: "spots")).font(Typo.secondary).foregroundStyle(.secondary)
+                    if list.isEmpty { empty } else { spotList(list, lead: lead) }
                 } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
-                            ZoomLink(value: Route.place(r.place)) { row(r, number: order == .ranked ? i + 1 : nil, lead: lead) }
-                                .buttonStyle(.pressable)
-                            if i < rows.count - 1 { Divider().padding(.leading, order == .ranked ? 106 : 66) }
-                        }
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 4)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    Text(summary(visits.count, one: "visit", many: "visits")).font(Typo.secondary).foregroundStyle(.secondary)
+                    if visits.isEmpty { empty } else { visitList(visits) }
                 }
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
         }
         .background(Theme.ground)
-        .searchable(text: $query, prompt: "Search your spots")
-        .navigationTitle("Your spots")
+        .searchable(text: $query, prompt: mode == .spots ? "Search your spots" : "Search your visits")
+        .navigationTitle(mode == .spots ? "Your spots" : "Your visits")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { filtering = true } label: {
+                    Image(systemName: filter.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                        .foregroundStyle(filter.isEmpty ? Theme.primaryText : Theme.primary)
+                }
+                .accessibilityLabel(filter.isEmpty ? "Filter" : "Filter, \(filter.count) on")
                 Menu {
-                    Picker("Order", selection: $order) {
-                        ForEach(Order.allCases) { Text($0.title).tag($0) }
-                    }
-                    if cities.count > 1 {
-                        Picker("City", selection: $city) {
-                            Text("Everywhere").tag(String?.none)
-                            ForEach(cities, id: \.self) { Text($0).tag(Optional($0)) }
-                        }
+                    if mode == .spots {
+                        Picker("Order", selection: $order) { ForEach(Order.allCases) { Text($0.title).tag($0) } }
+                    } else {
+                        Picker("Order", selection: $visitOrder) { ForEach(VisitOrder.allCases) { Text($0.title).tag($0) } }
                     }
                 } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                        .foregroundStyle(city == nil && order == .ranked ? Theme.primaryText : Theme.primary)
+                    Image(systemName: "arrow.up.arrow.down.circle").foregroundStyle(Theme.primaryText)
                 }
-                .accessibilityLabel("Sort and filter")
+                .accessibilityLabel("Sort")
             }
+        }
+        .sheet(isPresented: $filtering) {
+            SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind })
         }
     }
 
-    private func summary(_ n: Int) -> String {
-        let spots = n == 1 ? "1 spot" : "\(n) spots"
-        return [spots, city, order == .ranked ? nil : order.title].compactMap { $0 }.joined(separator: " · ")
+    private var pills: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { kind = nil } label: { TagChip(text: "All", color: Theme.primary, selected: kind == nil) }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(kind == nil ? .isSelected : [])
+                ForEach(kinds) { e in
+                    Button { kind = kind == e ? nil : e } label: { TagChip(text: e.name, color: e.color, selected: kind == e) }
+                        .buttonStyle(.pressable)
+                        .accessibilityAddTraits(kind == e ? .isSelected : [])
+                }
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    /// What's on, as chips you can knock off one by one.
+    private var activeChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(filter.chips) { c in
+                    Button { withAnimation(.easeOut(duration: 0.2)) { filter.remove(c.id) } } label: {
+                        HStack(spacing: 4) {
+                            Text(c.label).font(Typo.caption.weight(.medium))
+                            Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35)
+                        }
+                        .foregroundStyle(Theme.primaryText)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Theme.primary.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove filter: \(c.label)")
+                }
+                Button("Clear all") { withAnimation(.easeOut(duration: 0.2)) { filter = SpotFilter() } }
+                    .font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).frame(minHeight: 30)
+            }
+        }
+        .scrollClipDisabled()
+        .transition(.opacity)
+    }
+
+    private var empty: some View {
+        Text(store.visits.isEmpty ? "No spots yet. Log your first one from Search." : "Nothing matches that. Loosen a filter or two.")
+            .font(Typo.secondary).foregroundStyle(.secondary).padding(.top, 8)
+    }
+
+    private func summary(_ n: Int, one: String, many: String) -> String {
+        let count = n == 1 ? "1 \(one)" : "\(n) \(many)"
+        let sort: String? = mode == .spots ? (order == .ranked ? nil : order.title) : (visitOrder == .recent ? nil : visitOrder.title)
+        return [count, sort].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func spotList(_ rows: [Row], lead: Color) -> some View {
+        let numbered = order == .ranked && filter.isEmpty && query.isEmpty
+        return LazyVStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, lead: lead) }
+                    .buttonStyle(.pressable)
+                if i < rows.count - 1 { Divider().padding(.leading, numbered ? 106 : 66) }
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+
+    private func visitList(_ visits: [Visit]) -> some View {
+        LazyVStack(alignment: .leading, spacing: 10) {
+            ForEach(days(visits)) { day in
+                if !day.title.isEmpty {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(day.title).font(Typo.headline)
+                        Spacer()
+                        if day.visits.count > 1 { Text("\(day.visits.count) visits").font(Typo.caption).foregroundStyle(.secondary) }
+                    }
+                    .padding(.top, 8)
+                }
+                ForEach(day.visits) { v in
+                    ZoomLink(value: Route.place(v.place)) { VisitCard(visit: v) }.buttonStyle(.pressable)
+                }
+            }
+        }
     }
 
     private func row(_ r: Row, number: Int?, lead: Color) -> some View {
@@ -168,5 +284,152 @@ struct MySpotsView: View {
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Filters
+
+struct SpotFilter: Equatable {
+    enum When: String, CaseIterable, Identifiable {
+        case all, week, month, year
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: "All time"
+            case .week: "This week"
+            case .month: "This month"
+            case .year: "This year"
+            }
+        }
+    }
+
+    var ratings: Set<Rating> = []
+    var city: String? = nil
+    var when: When = .all
+    var vibes: Set<String> = []
+    var with: Set<String> = []
+    var beenBack = false
+    var hasPhotos = false
+
+    var isEmpty: Bool { self == SpotFilter() }
+    var count: Int { chips.count }
+
+    func admits(_ v: Visit, visitsHere: Int) -> Bool {
+        if !ratings.isEmpty, !ratings.contains(v.rating) { return false }
+        if let city, v.place.cityKey != city { return false }
+        if when != .all {
+            let unit: Calendar.Component = when == .week ? .weekOfYear : when == .month ? .month : .year
+            if !Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: unit) { return false }
+        }
+        if !vibes.isEmpty, vibes.isDisjoint(with: v.vibes) { return false }
+        if !with.isEmpty, with.isDisjoint(with: v.with) { return false }
+        if beenBack, visitsHere < 2 { return false }
+        if hasPhotos, v.photos == 0 { return false }
+        return true
+    }
+
+    enum Chip: Hashable { case rating(Rating), city, when, vibe(String), with(String), beenBack, photos }
+    struct Shown: Identifiable { let id: Chip; let label: String }
+
+    var chips: [Shown] {
+        var out: [Shown] = Rating.allCases.reversed().filter { ratings.contains($0) }.map { Shown(id: .rating($0), label: $0.word) }
+        if let city { out.append(Shown(id: .city, label: city)) }
+        if when != .all { out.append(Shown(id: .when, label: when.title)) }
+        out += vibes.sorted().map { Shown(id: .vibe($0), label: $0) }
+        out += with.sorted().map { Shown(id: .with($0), label: "With \($0)") }
+        if beenBack { out.append(Shown(id: .beenBack, label: "Been back")) }
+        if hasPhotos { out.append(Shown(id: .photos, label: "Has photos")) }
+        return out
+    }
+
+    mutating func remove(_ c: Chip) {
+        switch c {
+        case .rating(let r): ratings.remove(r)
+        case .city: city = nil
+        case .when: when = .all
+        case .vibe(let v): vibes.remove(v)
+        case .with(let w): with.remove(w)
+        case .beenBack: beenBack = false
+        case .photos: hasPhotos = false
+        }
+    }
+}
+
+struct SpotFilterSheet: View {
+    @Binding var filter: SpotFilter
+    let visits: [Visit]
+    @Environment(\.dismiss) private var dismiss
+
+    /// Most-used first, so the long tail doesn't crowd out what you actually use.
+    private static func top(_ values: [String], _ n: Int) -> [String] {
+        let counts = Dictionary(values.map { ($0, 1) }, uniquingKeysWith: +)
+        return Array(counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }.prefix(n))
+    }
+
+    var body: some View {
+        let cities = Self.top(visits.map(\.place.cityKey).filter { !$0.isEmpty }, 30)
+        let vibes = Self.top(visits.flatMap(\.vibes), 24)
+        let people = Self.top(visits.flatMap(\.with), 24)
+        let verdicts = Array(Rating.allCases.reversed())
+        NavigationStack {
+            Form {
+                Section("Verdict") {
+                    chips(verdicts.map(\.word), on: { filter.ratings.contains(verdicts[$0]) }) { i in
+                        let r = verdicts[i]
+                        if filter.ratings.contains(r) { filter.ratings.remove(r) } else { filter.ratings.insert(r) }
+                    }
+                }
+                Section("When") {
+                    Picker("When", selection: $filter.when) { ForEach(SpotFilter.When.allCases) { Text($0.title).tag($0) } }
+                        .pickerStyle(.segmented)
+                }
+                if cities.count > 1 {
+                    Section("City") {
+                        Picker("City", selection: $filter.city) {
+                            Text("Everywhere").tag(String?.none)
+                            ForEach(cities, id: \.self) { Text($0).tag(Optional($0)) }
+                        }
+                    }
+                }
+                if !vibes.isEmpty {
+                    Section("Vibes") {
+                        chips(vibes, on: { filter.vibes.contains(vibes[$0]) }) { i in
+                            if filter.vibes.contains(vibes[i]) { filter.vibes.remove(vibes[i]) } else { filter.vibes.insert(vibes[i]) }
+                        }
+                    }
+                }
+                if !people.isEmpty {
+                    Section("Who you went with") {
+                        chips(people, on: { filter.with.contains(people[$0]) }) { i in
+                            if filter.with.contains(people[i]) { filter.with.remove(people[i]) } else { filter.with.insert(people[i]) }
+                        }
+                    }
+                }
+                Section {
+                    Toggle("Been back (2+ visits)", isOn: $filter.beenBack).tint(Theme.primary)
+                    Toggle("Has photos", isOn: $filter.hasPhotos).tint(Theme.primary)
+                }
+            }
+            .navigationTitle("Filter")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Clear all") { filter = SpotFilter() }.disabled(filter.isEmpty)
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func chips(_ labels: [String], on: @escaping (Int) -> Bool, toggle: @escaping (Int) -> Void) -> some View {
+        FlowLayout(spacing: 8) {
+            ForEach(labels.indices, id: \.self) { i in
+                Button { toggle(i) } label: { TagChip(text: labels[i], color: Theme.primary, selected: on(i)) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on(i) ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

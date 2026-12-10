@@ -267,7 +267,7 @@ extension View {
                 case .place(let p): PlacePage(place: p)
                 case .map: FullMapView()
                 case .list(let id): ListDetailView(listID: id)
-                case .visits: AllVisitsView()
+                case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()
                 case .coverage: CoverageView()
                 case .friend(let f): FriendProfileView(friend: f)

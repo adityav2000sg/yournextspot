@@ -85,14 +85,12 @@ struct HomeView: View {
                     // Where you've been lately, as pictures.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: Theme.inside) {
-                            Group {
-                                if store.visits.count > 12 {
-                                    NavigationLink(value: Route.visits) { SectionHeader(title: "Lately", action: "All \(store.visits.count) visits") }
-                                        .buttonStyle(.plain)
-                                } else {
-                                    SectionHeader(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)")
-                                }
+                            // Always a way into every visit, day by day: ten logs in one day are all there.
+                            NavigationLink(value: Route.visits) {
+                                SectionHeader(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)",
+                                              action: "See all")
                             }
+                            .buttonStyle(.plain)
                             .padding(.horizontal, 16)
                             LatelyCarousel()
                         }
@@ -417,33 +415,6 @@ struct GlobeHero: View {
                 try? await Task.sleep(for: .seconds(20))
             }
         }
-    }
-}
-
-/// Every visit, newest first, by month: where Lately's "All visits" goes.
-struct AllVisitsView: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        let months = Dictionary(grouping: store.visits) { Calendar.current.dateInterval(of: .month, for: $0.visitDate)?.start ?? $0.visitDate }
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10, pinnedViews: .sectionHeaders) {
-                ForEach(months.keys.sorted(by: >), id: \.self) { m in
-                    Section {
-                        ForEach(months[m]!.sorted { $0.visitDate > $1.visitDate }) { v in
-                            ZoomLink(value: Route.place(v.place)) { VisitCard(visit: v) }.buttonStyle(.pressable)
-                        }
-                    } header: {
-                        Text(m.formatted(.dateTime.month(.wide).year())).font(Typo.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-                            .background(Theme.ground)
-                    }
-                }
-            }
-            .padding(.horizontal, 16).padding(.bottom, 32)
-        }
-        .background(Theme.ground)
-        .navigationTitle(store.visits.count == 1 ? "1 visit" : "\(store.visits.count) visits")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

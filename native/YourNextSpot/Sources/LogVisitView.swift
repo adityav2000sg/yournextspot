@@ -234,7 +234,6 @@ struct LogVisitView: View {
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: $with).environmentObject(store)
-                    .ignoresSafeArea()
             }
             .fullScreenCover(item: $savedVisit) { v in
                 MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {

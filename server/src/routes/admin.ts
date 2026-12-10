@@ -26,7 +26,7 @@ adminRouter.get("/admin/stats", requireAuth, async (req, res) => {
   const since7 = new Date(now - 7 * DAY);
   const since30 = new Date(now - 30 * DAY);
 
-  const [users, newUsers7d, visits, visits7d, friendships, publicLists, active7d, active30d, weeks, cities, retention] = await Promise.all([
+  const [users, newUsers7d, visits, visits7d, friendships, publicLists, active7d, active30d, weeks, cities, retention, findable] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: since7 } } }),
     prisma.visitEntry.count(),
@@ -69,6 +69,12 @@ adminRouter.get("/admin/stats", requireAuth, async (req, res) => {
              ))::int AS kept
       FROM "User" u
       WHERE u."createdAt" <= ${new Date(now - 7 * DAY)} AND u."createdAt" >= ${new Date(now - 90 * DAY)}`),
+    // Who friends can find from their contacts: by a confirmed phone number, by a real (not hidden) email, or not at all.
+    prisma.$queryRaw<{ phone: number; email: number; neither: number }[]>`
+      SELECT COUNT(*) FILTER (WHERE "phoneHash" IS NOT NULL)::int AS phone,
+             COUNT(*) FILTER (WHERE "emailHash" IS NOT NULL)::int AS email,
+             COUNT(*) FILTER (WHERE "phoneHash" IS NULL AND "emailHash" IS NULL)::int AS neither
+      FROM "User"`,
   ]);
 
   const r = retention[0];
@@ -87,5 +93,6 @@ adminRouter.get("/admin/stats", requireAuth, async (req, res) => {
     d7Cohort: r?.cohort ?? 0,
     weeks,
     topCities: cities.map((c) => ({ city: c.city as string, visits: c._count.city })),
+    findable: { byPhone: findable[0]?.phone ?? 0, byEmail: findable[0]?.email ?? 0, neither: findable[0]?.neither ?? 0 },
   });
 });

@@ -41,3 +41,23 @@ test("a twin needs 3 shared places, and a few lucky matches don't beat many clos
   assert.equal(pickTwin([{ friend: "few", match: few }, { friend: "many", match: many }])?.friend, "many");
   assert.equal(pickTwin([{ friend: "two", match: two }]), null);
 });
+
+test("sharedPlaces: every place both logged, latest verdicts and counts, both-loved first", async () => {
+  const { sharedPlaces } = await import("../server/src/lib/tasteTwin.ts");
+  const d = (s: string) => new Date(`2026-${s}T12:00:00Z`);
+  const mine = [v("Candlenut", 5, { visitDate: d("11-01") }), v("Candlenut", 3, { visitDate: d("10-01") }),
+                v("Atlas", 2, { visitDate: d("12-01") }), v("Only mine", 5)];
+  const theirs = [v("Candlenut", 4, { visitDate: d("09-01") }), v("Atlas", 3, { visitDate: d("12-05") }), v("Only theirs", 5)];
+  const s = sharedPlaces(mine, theirs);
+  assert.deepEqual(s.map((x) => x.mine.customName), ["Candlenut", "Atlas"]);
+  assert.equal(s[0].mine.verdict, 5);       // my latest, not my first
+  assert.equal(s[0].myCount, 2);
+  assert.equal(s[0].theirCount, 1);
+  assert.equal(s[1].at.toISOString(), d("12-05").toISOString());
+});
+
+test("sharedPlaces: the same venue by Apple ID even with different names", async () => {
+  const { sharedPlaces } = await import("../server/src/lib/tasteTwin.ts");
+  const s = sharedPlaces([v("Burnt Ends", 5, { applePlaceId: "I1" })], [v("Burnt Ends SG", 4, { applePlaceId: "I1" })]);
+  assert.equal(s.length, 1);
+});

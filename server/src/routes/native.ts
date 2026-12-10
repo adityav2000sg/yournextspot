@@ -19,7 +19,7 @@ import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
-import { compareTaste, pickTwin } from "../lib/tasteTwin.js";
+import { compareTaste, pickTwin, sharedPlaces } from "../lib/tasteTwin.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -516,10 +516,12 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   if (!friend || !link || blocked.has(other)) return notFound();
   if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false });
 
-  const visits = await prisma.visitEntry.findMany({
-    where: { userId: other, verdict: { not: null } },
-    orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }],
-  });
+  const [visits, mine] = await Promise.all([
+    prisma.visitEntry.findMany({ where: { userId: other, verdict: { not: null } }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }] }),
+    prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }], take: 3000 }),
+  ]);
+  // "You've both been": only on this friend's page, every place the two of you have logged.
+  const both = sharedPlaces(mine, visits);
   // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
   const { a } = await archetypeFor(other, validTimeZone(friend.timeZone) ?? "UTC");
   res.json({
@@ -529,6 +531,15 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
     cities: cityBreakdown(visits),
     type: { key: a.key, name: a.title, card: cardFor(a.key) },
     favourites: favouritePlaces(visits, 12).map(visitPlace),
+    bothBeenCount: both.length,
+    bothBeen: both.slice(0, 200).map((b) => ({
+      place: serializeVisit(b.mine).place,
+      mine: b.mine.verdict,
+      theirs: b.theirs.verdict,
+      myVisits: b.myCount,
+      theirVisits: b.theirCount,
+      lastAt: b.at,
+    })),
     visits: visits.slice(0, 300).map((v) => ({
       visitId: v.id,
       place: serializeVisit(v).place,

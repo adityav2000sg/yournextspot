@@ -476,13 +476,32 @@ struct FullMapView: View {
     @State private var fresh: Set<String> = []
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
-    @State private var weights: [(Place, Double)] = []
+    @State private var samples: [Heat.Sample] = []
+    @State private var grid: Heat.Grid?
+    @State private var region: MKCoordinateRegion?
+    @AppStorage("map.heatMetric") private var metricRaw = Heat.Metric.visits.rawValue
+    @State private var hotArea: Heat.Grid.Hot?
     @State private var framed = false
+
+    private var metric: Binding<Heat.Metric> {
+        Binding(get: { Heat.Metric(rawValue: metricRaw) ?? .visits }, set: { metricRaw = $0.rawValue })
+    }
 
     private func recompute() {
         var seen = Set<String>()
         placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
-        weights = Heat.weights(visits)
+        samples = Heat.samples(visits, metric: metric.wrappedValue)
+        regrid()
+    }
+
+    /// The density grid for what's on screen, worked out off the main thread once the camera settles.
+    private func regrid() {
+        guard heat, let region else { return }
+        let s = samples
+        Task {
+            let g = await Task.detached(priority: .userInitiated) { Heat.grid(s, region: region) }.value
+            withAnimation(.easeOut(duration: 0.3)) { grid = g }
+        }
     }
 
     /// Every spot you have, wherever it is: the map is the one place that never hides a city.
@@ -494,12 +513,10 @@ struct FullMapView: View {
             map.overlay {
                 if heat {
                     let _ = camera
-                    let pts: [(CGPoint, Double)] = weights.compactMap { p, w in proxy.convert(p.coordinate, to: .local).map { ($0, w) } }
                     ZStack {
-                        Color.black.opacity(0.28)
-                        HeatLayer(points: pts)
+                        Color.black.opacity(0.22).allowsHitTesting(false)
+                        if let grid { HeatOverlay(grid: grid, proxy: proxy, metric: metric.wrappedValue) { hotArea = $0 } }
                     }
-                    .allowsHitTesting(false)
                     .transition(.opacity)
                 }
             }
@@ -509,13 +526,22 @@ struct FullMapView: View {
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) {
                 if store.cities.count > 1 { fitButton }
-                HeatToggle(on: $heat)
+                HeatToggle(on: $heat, metric: metric)
             }
             .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
             .padding(.leading, 12)
             .padding(.top, 6)
         }
+        .overlay(alignment: .bottomLeading) {
+            if heat, let grid, grid.top > 0, selected == nil {
+                HeatLegend(top: grid.top, metric: metric.wrappedValue).padding(12).transition(.opacity)
+            }
+        }
         .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
+        .onMapCameraChange(frequency: .onEnd) { ctx in region = ctx.region; regrid() }
+        .onChange(of: heat) { _, on in if on { regrid() } else { grid = nil } }
+        .onChange(of: metricRaw) { _, _ in recompute() }
+        .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]) }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.

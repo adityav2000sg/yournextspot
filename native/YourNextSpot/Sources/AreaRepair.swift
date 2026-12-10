@@ -12,6 +12,10 @@ enum AreaRepair {
         guard !AppConfig.demo, !running else { return }
         running = true
         defer { running = false }
+        // Spots in a known precinct need no lookup: "Tanglin" becomes "Dempsey" straight away.
+        for p in store.places {
+            if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area { store.setArea(precinct, forPlace: p.id) }
+        }
         var tried = Set(UserDefaults.standard.stringArray(forKey: triedKey) ?? [])
         let todo = store.places.filter { $0.areaName != $0.area && !tried.contains($0.id) }
         guard !todo.isEmpty else { return }

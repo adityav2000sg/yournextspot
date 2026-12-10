@@ -357,8 +357,12 @@ final class PlaceImages {
     /// Never more than three lookups at once; results are cached on the phone.
     func image(for p: Place, item: MKMapItem? = nil, size: CGSize) async -> UIImage? {
         if let c = cached(p, size: size) { return c }
-        await acquire()
+        // The big picture on a place page you just opened goes to the front of the queue: it used to wait behind
+        // every search thumbnail and Home prefetch, and sat on the placeholder for ages.
+        await acquire(first: size.width >= 600)
         defer { release() }
+        // A row that scrolled away (or a search that moved on) gives its turn straight back.
+        if Task.isCancelled { return nil }
         if let c = cached(p, size: size) { return c }
         var mapItem = item
         if mapItem == nil, let id = MKMapItem.Identifier(rawValue: p.id) {
@@ -673,9 +677,11 @@ final class PlaceImages {
         }
     }
 
-    private func acquire() async {
+    private func acquire(first: Bool = false) async {
         if running < 3 { running += 1; return }
-        await withCheckedContinuation { waiting.append($0) }
+        await withCheckedContinuation { c in
+            if first { waiting.insert(c, at: 0) } else { waiting.append(c) }
+        }
     }
 
     private func release() {

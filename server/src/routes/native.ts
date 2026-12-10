@@ -82,7 +82,7 @@ async function ensureInviteCode(userId: string, rename = false) {
   return user;
 }
 
-function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date }) {
+function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date }) {
   return {
     id: user.id,
     email: user.email.endsWith("@users.yournextspot.app") ? null : user.email,
@@ -90,6 +90,9 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     inviteCode: user.friendCode ?? user.inviteCode,
     inviteUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/invite/${user.friendCode ?? user.inviteCode}` : null,
     shareVisits: user.shareVisits,
+    // Opt-in public page of their top 10 places (pages.ts /u/:code). The link only shows the list while this is on.
+    publicList: user.publicList ?? false,
+    publicListUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/u/${user.friendCode ?? user.inviteCode}` : null,
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -197,6 +200,7 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   const body = z.object({
     displayName: z.string().trim().min(1).max(40).optional(),
     shareVisits: z.boolean().optional(),
+    publicList: z.boolean().optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });

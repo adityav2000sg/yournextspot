@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  cityBreakdown, distinctPlaces, favouritePlaces, monthKey, monthWindow, placeKey, profileStats, safeTimeZone,
+  bestPlaces, cityBreakdown, distinctPlaces, favouritePlaces, monthKey, monthWindow, placeKey, profileStats, safeTimeZone,
   thisMonthPlaces, visitPlace, type StatVisit,
 } from "../server/src/lib/friendStats.ts";
 
@@ -88,4 +88,20 @@ test("profile numbers: spots, visits, cities, this month and since", () => {
 test("a place is shaped the way the app reads it in the feed", () => {
   const p = visitPlace(v({ id: "v9", applePlaceId: null, googlePlaceId: "G1", customName: "Kopi", customCategory: "coffee", customArea: "Tiong Bahru", lat: 1.28, lng: 103.83 }));
   assert.deepEqual(p, { key: "G1", name: "Kopi", experience: "coffee", cuisine: null, area: "Tiong Bahru", city: "Singapore", country: "SG", lat: 1.28, lng: 103.83, applePlaceId: null });
+});
+
+test("best places: Obsessed first, then most visited, never anything under Would go back", () => {
+  const visits = [
+    v({ applePlaceId: "MEH", verdict: 3 }),
+    v({ applePlaceId: "GOOD", verdict: 4 }), v({ applePlaceId: "GOOD", verdict: 4 }), v({ applePlaceId: "GOOD", verdict: 4 }),
+    v({ applePlaceId: "LOVE", verdict: 5, visitDate: new Date("2026-10-01T12:00:00Z") }),
+    v({ applePlaceId: "LOVE", verdict: 3, visitDate: new Date("2026-12-01T12:00:00Z") }),   // a worse later visit keeps its best
+    v({ applePlaceId: "ONCE", verdict: 4 }),
+  ];
+  const best = bestPlaces(visits, 10);
+  assert.deepEqual(best.map((b) => b.visit.applePlaceId), ["LOVE", "GOOD", "ONCE"]);
+  assert.equal(best[0].best, 5);
+  assert.equal(best[0].visit.visitDate.toISOString(), "2026-12-01T12:00:00.000Z");
+  assert.equal(best[1].visits, 3);
+  assert.equal(bestPlaces(visits, 2).length, 2);
 });

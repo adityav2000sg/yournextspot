@@ -80,6 +80,8 @@ model User {
   // Sign in with Apple refresh token, encrypted (lib/appleRevoke.ts). Revoked when the account is deleted.
   appleRefreshToken      String?
   shareVisits            Boolean         @default(true)
+  // Opt-in public page of their top 10 places (/u/<friendCode>): names and areas only, never dates, notes or companions.
+  publicList             Boolean         @default(false)
   homeCity               String?
   // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.
   timeZone               String?

@@ -102,14 +102,20 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         }
         var all = Self.merged(inZone + a + b + z)
         zone = found.map { ($0.area.center, $0.area.radius * 1.5) }
-        // Anywhere else: "dishoom shoreditch", "zuma difc". Nothing named like the leading words? Then the last
-        // one to three words may be a neighbourhood: find it, and search the rest around it.
-        if found == nil, !all.contains(where: { SearchWords.nameMatches($0.name ?? "", Self.leading(expanded)) }) {
-            if let (spot, rest) = await placeAtEnd(expanded) {
-                guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+        // Anywhere else: "dishoom shoreditch", "holland v dtf", "din tai fung jewel". People search by the area
+        // they know, not the address line, so whenever a query has two or more words, try its last or first one
+        // to three words as a neighbourhood, street, mall or landmark, and search the rest around it. The first
+        // place where the rest really turns up wins, and its outlets go first.
+        if found == nil {
+            for (spot, rest) in await anchors(expanded).prefix(3) {
                 let there = await run(rest, region: MKCoordinateRegion(center: spot, latitudinalMeters: 3000, longitudinalMeters: 3000))
-                all = Self.merged(there + all)
+                guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+                let c = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
+                let hits = there.filter { SearchWords.nameMatches($0.name ?? "", rest) && ($0.placemark.location?.distance(from: c) ?? .infinity) <= 2000 }
+                guard !hits.isEmpty else { continue }
+                all = Self.merged(hits + there + all)
                 zone = (spot, 1500)
+                break
             }
         }
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }
@@ -125,28 +131,44 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// The area being searched in, when the query named one: its outlets go first.
     private(set) var zone: (center: CLLocationCoordinate2D, radius: Double)?
 
-    private static func leading(_ q: String) -> String {
-        let w = q.split(separator: " ")
-        return w.prefix(max(1, w.count - 1)).joined(separator: " ")
+    /// Every way to read the query as "a place, in an area": the last 1-3 words as the area, then the first
+    /// 1-3, longest first. Each area is looked up at once; the ones found within 50 km come back in that order.
+    private func anchors(_ q: String) async -> [(CLLocationCoordinate2D, String)] {
+        let words = q.split(separator: " ").map(String.init)
+        guard words.count >= 2 else { return [] }
+        var splits: [(area: String, rest: String)] = []
+        for n in stride(from: min(3, words.count - 1), through: 1, by: -1) {
+            splits.append((words.suffix(n).joined(separator: " "), words.dropLast(n).joined(separator: " ")))
+        }
+        for n in stride(from: min(3, words.count - 1), through: 1, by: -1) {
+            splits.append((words.prefix(n).joined(separator: " "), words.dropFirst(n).joined(separator: " ")))
+        }
+        splits = splits.filter { $0.area.count >= 2 && $0.rest.count >= 2 }
+        let centre = here?.coordinate ?? region.center
+        let found = await withTaskGroup(of: (Int, CLLocationCoordinate2D?).self) { group in
+            for (i, s) in splits.enumerated() { group.addTask { (i, await Self.anchor(s.area, near: centre)) } }
+            var out: [Int: CLLocationCoordinate2D] = [:]
+            for await (i, c) in group { if let c { out[i] = c } }
+            return out
+        }
+        return splits.indices.compactMap { i in found[i].map { ($0, splits[i].rest) } }
     }
 
-    /// The last 1-3 words as a neighbourhood near where you're looking (within 50 km), and the words before it.
-    private func placeAtEnd(_ q: String) async -> (CLLocationCoordinate2D, String)? {
-        let words = q.split(separator: " ").map(String.init)
-        guard words.count >= 2 else { return nil }
-        let centre = here?.coordinate ?? region.center
+    /// Where an area word points: a neighbourhood or street, or a mall or landmark (Jewel, ION Orchard), within
+    /// 50 km. Never a whole city or country, and never another restaurant, café or bar.
+    private nonisolated static func anchor(_ area: String, near centre: CLLocationCoordinate2D) async -> CLLocationCoordinate2D? {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = area
+        r.resultTypes = [.address, .pointOfInterest]
+        r.pointOfInterestFilter = MKPointOfInterestFilter(excluding: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket])
+        r.region = MKCoordinateRegion(center: centre, latitudinalMeters: 100_000, longitudinalMeters: 100_000)
         let origin = CLLocation(latitude: centre.latitude, longitude: centre.longitude)
-        for n in stride(from: min(3, words.count - 1), through: 1, by: -1) {
-            let r = MKLocalSearch.Request()
-            r.naturalLanguageQuery = words.suffix(n).joined(separator: " ")
-            r.resultTypes = .address
-            r.region = MKCoordinateRegion(center: centre, latitudinalMeters: 100_000, longitudinalMeters: 100_000)
-            guard let hit = try? await MKLocalSearch(request: r).start().mapItems.first,
-                  let loc = hit.placemark.location, loc.distance(from: origin) < 50_000 else { continue }
-            // A neighbourhood or a street, not a whole city or country.
+        guard let items = try? await MKLocalSearch(request: r).start().mapItems else { return nil }
+        for hit in items.prefix(3) {
+            guard let loc = hit.placemark.location, loc.distance(from: origin) < 50_000 else { continue }
+            if hit.pointOfInterestCategory != nil { return loc.coordinate }
             let pm = hit.placemark
-            guard pm.subLocality != nil || pm.thoroughfare != nil || pm.areasOfInterest?.isEmpty == false else { continue }
-            return (loc.coordinate, words.dropLast(n).joined(separator: " "))
+            if pm.subLocality != nil || pm.thoroughfare != nil || pm.areasOfInterest?.isEmpty == false { return loc.coordinate }
         }
         return nil
     }

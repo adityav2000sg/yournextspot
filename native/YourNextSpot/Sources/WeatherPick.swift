@@ -76,7 +76,7 @@ final class WeatherPicks: ObservableObject {
             line = place?.experience == .bar ? "Too hot to cook. Cold drinks, then." : "Too hot to cook. Let them do it."
         } else if w.hot {
             place = pool.first { $0.experience == .coffee } ?? pool.first
-            line = place?.experience == .coffee ? "Iced coffee weather." : "Too hot out. Somewhere with proper aircon."
+            line = place?.experience == .coffee ? "Iced drink weather." : "Too hot out. Somewhere with proper aircon."
         } else if w.cold {
             place = pool.first { $0.experience == .restaurant } ?? pool.first
             line = place?.experience == .restaurant ? "Something warm and very carby." : "Cold out. Somewhere cosy, then."

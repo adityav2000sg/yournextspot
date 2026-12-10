@@ -278,7 +278,14 @@ struct PassportData {
         if tied.count > 1, let n = tied.first?.1 {
             crewTied = tied.prefix(3).map { friend($0.0) }
             crewFriend = nil
-            if n == 1 {
+            let names = Set(tied.map { $0.0.lowercased() })
+            let oneOuting = vs.contains { v in names.isSubset(of: Set(v.with.map { $0.lowercased() })) }
+            if n == 1, oneOuting {
+                // Everyone came to the same one: nobody's ahead, and saying so beats picking one at random.
+                crewName = "Too close to call"
+                crewDetail = "\(tied.count) people, the same one \(one)"
+                crewFoot = "One big night out doesn't crown anyone. Whoever's at the next one takes the lead."
+            } else if n == 1 {
                 crewName = "Up for grabs"
                 crewDetail = "\(tied.count) people, 1 \(one) each"
                 crewFoot = "Lots of people vying for the title. Your next outing decides it."

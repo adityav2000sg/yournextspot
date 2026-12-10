@@ -109,6 +109,8 @@ struct RootView: View {
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
         }
         .onOpenURL { url in handle(url) }
+        // An invite or Showdown link tapped in Messages opens Chili itself (universal link), keeping its ?k= key.
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { handle(u) } }
         // A spot picked from iPhone search opens its place page.
         .onContinueUserActivity(CSSearchableItemActionType) { a in
             guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String,

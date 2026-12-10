@@ -1,44 +1,22 @@
 import SwiftUI
 
-/// "Bring a friend", done properly: a picture card (your numbers, your best spot, a scan code; never your photo) plus the
-/// link, so it lands in WhatsApp or iMessage as something worth opening rather than a bare URL.
+/// "Bring a friend": your invite link itself, not a picture. Messages and WhatsApp show the invite page's rich preview;
+/// tapping it opens Chili when it's installed (universal link) and the App Store when it isn't.
 struct InviteShareLink<Label: View>: View {
     @EnvironmentObject var session: Session
-    @EnvironmentObject var store: Store
     @ViewBuilder var label: () -> Label
-    @State private var card: UIImage?
 
     private var first: String { session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "" }
-    private var link: String { session.user?.inviteUrl ?? "" }
-    private var message: String {
-        let n = store.spotCount
-        let lead = n >= 3 ? "I've logged \(n) spots on Chili" : "I'm logging every spot I eat and drink at on Chili"
-        let code = session.user?.inviteCode.map { " (or add me with \($0))" } ?? ""
-        return "\(lead). Add me and we can swap the good ones: \(link)\(code)"
-    }
 
     var body: some View {
-        Group {
-            if let card {
-                ShareLink(item: Image(uiImage: card), subject: Text("Join me on Chili"), message: Text(message),
-                          preview: SharePreview("Join me on Chili", image: Image(uiImage: card)), label: label)
-            } else {
-                ShareLink(item: message, label: label)
-            }
+        if let s = session.user?.inviteUrl, let url = URL(string: s) {
+            ShareLink(item: url, subject: Text("Add me on Chili"),
+                      message: Text("Add me on Chili, where I keep my best restaurants, cafés and bars."),
+                      preview: SharePreview(first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili", image: Image("Logo")),
+                      label: label)
+        } else {
+            ShareLink(item: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore?.absoluteString ?? "")", label: label)
         }
-        .task(id: "\(store.spotCount)-\(first)") { render() }
-    }
-
-    @MainActor private func render() {
-        guard !link.isEmpty else { return }
-        let best = store.visits.sorted { $0.rating.rawValue > $1.rating.rawValue || ($0.rating == $1.rating && $0.visitDate > $1.visitDate) }.first
-        let view = InviteCard(name: first, spots: store.spotCount,
-                              cities: store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count,
-                              best: best.map { ($0.place.name, $0.rating.word) },
-                              code: session.user?.inviteCode ?? "", link: link)
-        let r = ImageRenderer(content: view)
-        r.scale = 3
-        card = r.uiImage
     }
 }
 

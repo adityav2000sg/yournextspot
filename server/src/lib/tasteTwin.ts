@@ -31,7 +31,7 @@ export type TasteMatch = {
 /** Fewer shared places than this and a percentage would mean nothing. */
 export const MIN_SHARED = 3;
 
-function asPlace(v: TwinVisit): MatchPlace {
+export function asPlace(v: TwinVisit): MatchPlace {
   const name = (v.customName ?? "").trim();
   return {
     key: v.applePlaceId || `name:${name.toLowerCase()}|${(v.city ?? "").trim().toLowerCase()}`,
@@ -90,4 +90,32 @@ export function pickTwin<F>(matches: { friend: F; match: TasteMatch }[]) {
   const score = (m: TasteMatch) => (m.agreement * m.shared + 50 * 3) / (m.shared + 3);
   eligible.sort((a, b) => score(b.match) - score(a.match) || b.match.shared - a.match.shared);
   return eligible[0] ?? null;
+}
+
+export type SharedPlace<V> = { mine: V; theirs: V; myCount: number; theirCount: number; at: Date };
+
+/**
+ * Every place you and one friend have both logged, the same venue however each of you saved it. Each side carries
+ * its latest visit (what you each think now) and how many times you've each been. Places you both loved come first,
+ * then the most recent.
+ */
+export function sharedPlaces<V extends TwinVisit>(mine: V[], theirs: V[]): SharedPlace<V>[] {
+  const index = new PlaceIndex<{ who: "me" | "them"; v: V }>();
+  for (const [who, vs] of [["me", mine], ["them", theirs]] as const) {
+    for (const v of vs) {
+      if (v.verdict == null || v.verdict < 1 || v.verdict > 5 || !(v.customName ?? "").trim()) continue;
+      index.add(asPlace(v), { who, v });
+    }
+  }
+  const out: SharedPlace<V>[] = [];
+  for (const g of index.groups) {
+    const a = g.items.filter((i) => i.who === "me").map((i) => i.v);
+    const b = g.items.filter((i) => i.who === "them").map((i) => i.v);
+    if (!a.length || !b.length) continue;
+    const newest = (xs: V[]) => xs.reduce((x, y) => (y.visitDate > x.visitDate ? y : x));
+    const m = newest(a), t = newest(b);
+    out.push({ mine: m, theirs: t, myCount: a.length, theirCount: b.length, at: m.visitDate > t.visitDate ? m.visitDate : t.visitDate });
+  }
+  const loved = (s: SharedPlace<V>) => ((s.mine.verdict ?? 0) >= 4 ? 1 : 0) + ((s.theirs.verdict ?? 0) >= 4 ? 1 : 0);
+  return out.sort((x, y) => loved(y) - loved(x) || y.at.getTime() - x.at.getTime());
 }

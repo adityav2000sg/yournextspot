@@ -32,7 +32,7 @@ test("going back to the same few places makes a Loyalist, with a go-to and a usu
   assert.equal(a.key, "loyalist");
   assert.ok(["Burnt Ends", "Candlenut"].includes(a.goTo));
   assert.ok(["Sanger", "Buah keluak"].includes(a.usual));
-  assert.match(a.facts[0], /^Restaurants 100% · Coffee 0% · Bars 0%$/);
+  assert.match(a.facts[0], /^Restaurants 100% · Cafés 0% · Bars 0%$/);
 });
 
 test("good-looking places make an Aesthete", () => {

@@ -18,6 +18,7 @@ import { validTimeZone } from "../lib/archetype.js";
 import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
+import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
 import { compareTaste, pickTwin } from "../lib/tasteTwin.js";
 
 /**
@@ -89,7 +90,8 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     email: user.email.endsWith("@users.yournextspot.app") ? null : user.email,
     displayName: user.displayName,
     inviteCode: user.friendCode ?? user.inviteCode,
-    inviteUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/invite/${user.friendCode ?? user.inviteCode}` : null,
+    // Signed, so whoever opens it can say yes and be friends at once (see /friends/invite). A typed code sends a request.
+    inviteUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/invite/${user.friendCode ?? user.inviteCode}?k=${inviteKey(user.id)}` : null,
     shareVisits: user.shareVisits,
     // Opt-in public page of their top 10 places (pages.ts /u/:code). The link only shows the list while this is on.
     publicList: user.publicList ?? false,
@@ -546,10 +548,11 @@ const requestTries = slidingWindow(60, 24 * 3_600_000); // 60 friend requests a 
 const reportTries = slidingWindow(30, 24 * 3_600_000);  // 30 reports a day
 
 /**
- * Typing someone's friend code, or opening their invite link, sends them a friend request: they say yes before
- * either of you sees the other's spots. If they'd already asked you, it's a yes straight away. The demo friend
+ * Typing someone's friend code sends them a friend request: they say yes before either of you sees the other's
+ * spots. If they'd already asked you, it's a yes straight away. Opening someone's own invite link (signed `key`, from
+ * their Share invite) after tapping Accept makes you friends at once: they sent it, you said yes. The demo friend
  * (CHILIDEMO, for App Review and new accounts) always says yes.
- * `status` is "friends" or "requested". Apps before 1.3 read only `friend`.
+ * `status` is "friends" or "requested". Apps before 1.3 (38) read only `friend` and send no key.
  */
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   const userId = me(req).userId;
@@ -564,7 +567,7 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   if (!inviter) return noOne();
   if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
   if ((await blockedIds(userId)).has(inviter.id)) return noOne();
-  if (inviter.friendCode === DEMO_FRIEND_CODE) {
+  if (inviter.friendCode === DEMO_FRIEND_CODE || validInviteKey(inviter.id, req.body?.key)) {
     await befriend(inviter.id, userId);
     return res.json({ friend: person(inviter), status: "friends" });
   }

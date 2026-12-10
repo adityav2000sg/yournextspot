@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreLocation
+import MapKit
 import UserNotifications
 
 // MARK: - Walk-past nudges
@@ -35,7 +36,10 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         #if APPCLIP
         return
         #endif
-        if enabled, manager.authorizationStatus == .authorizedAlways { manager.startMonitoringSignificantLocationChanges() }
+        if enabled, manager.authorizationStatus == .authorizedAlways {
+            manager.startMonitoringSignificantLocationChanges()
+            manager.startMonitoringVisits()
+        }
     }
 
     var needsSettings: Bool { enabled && (status == .denied || status == .restricted || status == .authorizedWhenInUse) }
@@ -56,6 +60,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         } else {
             manager.stopMonitoringSignificantLocationChanges()
+            manager.stopMonitoringVisits()
             for r in manager.monitoredRegions where r.identifier.hasPrefix(Self.prefix) { manager.stopMonitoring(for: r) }
         }
         #endif
@@ -64,6 +69,8 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func start() {
         #if !APPCLIP
         manager.startMonitoringSignificantLocationChanges()
+        // iOS tells us when you've settled somewhere: if it's a restaurant, café or bar, "How was it?" follows.
+        manager.startMonitoringVisits()
         refreshRegions(around: manager.location)
         #endif
     }
@@ -190,7 +197,47 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    // MARK: Settled somewhere: "How was it?"
+
+    /// iOS says you arrived somewhere. If it's a restaurant, café or bar (within 50 m), ask how it was 45 minutes
+    /// after you got there. Leaving within 20 minutes takes the question back (you walked through, or it was full).
+    private func arrived(at visit: CLVisit) async {
+        guard enabled, Notify.enabled(.howWasIt), visit.horizontalAccuracy < 120 else { return }
+        let d = UserDefaults.standard
+        if visit.departureDate != .distantFuture {
+            if let id = d.string(forKey: "visit-dwell-place"), visit.departureDate.timeIntervalSince(visit.arrivalDate) < 20 * 60 {
+                NotificationArt.cancelDwell(id)
+            }
+            return
+        }
+        let here = CLLocation(latitude: visit.coordinate.latitude, longitude: visit.coordinate.longitude)
+        let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: 60)
+        req.pointOfInterestFilter = PlaceSearch.nearFilter
+        guard let items = try? await MKLocalSearch(request: req).start().mapItems,
+              let item = items.compactMap({ i -> (MKMapItem, Double)? in
+                  guard let l = i.placemark.location else { return nil }
+                  return (i, l.distance(from: here))
+              }).filter({ $0.1 <= 50 }).min(by: { $0.1 < $1.1 })?.0 else { return }
+        let p = Place(item: item)
+        guard Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: visit.arrivalDate)) else { return }
+        // Already logged today, or asked about this spot in the last fortnight: leave it.
+        if Store.shared.visits.contains(where: { $0.place.id == p.id && Calendar.current.isDateInToday($0.visitDate) }) { return }
+        if let last = d.object(forKey: "dwell-last-" + p.id) as? Date, Date.now.timeIntervalSince(last) < 14 * 86400 { return }
+        d.set(Date.now, forKey: "dwell-last-" + p.id)
+        d.set(p.id, forKey: "visit-dwell-place")
+        let wait = max(60, visit.arrivalDate.addingTimeInterval(45 * 60).timeIntervalSinceNow)
+        NotificationArt.scheduleDwell(p, after: wait)
+    }
+
     // MARK: CLLocationManagerDelegate
+
+    nonisolated func locationManager(_ m: CLLocationManager, didVisit visit: CLVisit) {
+        Task { @MainActor in
+            let bg = UIApplication.shared.beginBackgroundTask(withName: "visit")
+            await self.arrived(at: visit)
+            UIApplication.shared.endBackgroundTask(bg)
+        }
+    }
 
     nonisolated func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         let s = m.authorizationStatus

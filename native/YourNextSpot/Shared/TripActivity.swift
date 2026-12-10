@@ -3,24 +3,6 @@ import AppIntents
 import UserNotifications
 import Foundation
 
-/// "Off to Bar Cicheti": a Live Activity from the moment you tap Directions until you've eaten.
-/// Shared by the app and the widget extension.
-struct TripAttributes: ActivityAttributes {
-    struct ContentState: Codable, Hashable {
-        /// Set when you tap "I'm here".
-        var arrived: Date?
-    }
-    let placeID: String
-    let name: String
-    let area: String
-    /// restaurant, coffee or bar
-    let experience: String
-    /// The experience colour, as 0xRRGGBB.
-    let colour: UInt32
-    /// The place, encoded, so the "how was it?" nudge can open the log screen for it.
-    let placeJSON: Data
-}
-
 enum TripNudge {
     static let category = "how-was-it"
 
@@ -42,25 +24,6 @@ enum TripNudge {
 
     static func cancel(placeID: String) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["nudge-" + placeID])
-    }
-}
-
-/// The "I'm here" button on the Live Activity.
-struct ArrivedIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "I'm here"
-    static var description = IntentDescription("Marks that you've arrived, so Chili can ask how it was later.")
-
-    @Parameter(title: "Place") var placeID: String
-
-    init() {}
-    init(placeID: String) { self.placeID = placeID }
-
-    func perform() async throws -> some IntentResult {
-        for a in Activity<TripAttributes>.activities where a.attributes.placeID == placeID {
-            await a.update(ActivityContent(state: .init(arrived: .now), staleDate: Date.now.addingTimeInterval(3 * 3600)))
-            TripNudge.schedule(name: a.attributes.name, placeID: placeID, placeJSON: a.attributes.placeJSON, after: 75 * 60)
-        }
-        return .result()
     }
 }
 

@@ -59,7 +59,7 @@ enum NotificationArt {
         let lines: [(String, String)] = [
             ("\(p.name) is right here", "It's on your hit list. Today could be the day."),
             ("Psst. \(p.name) is round the corner", "You saved it for a reason. Go and find out why."),
-            ("You're steps from \(p.name)", "The one on your hit list. Hungry?"),
+            ("You're steps from \(p.name)", "The one on your hit list. Got a minute?"),
         ]
         let pick = lines[Int(UInt(bitPattern: p.id.hashValue) % UInt(lines.count))]
         c.title = pick.0
@@ -96,17 +96,21 @@ enum NotificationArt {
     }
 
     /// Still there 45 minutes later: you probably went in. Cancelled if you leave sooner or log it.
-    static func scheduleDwell(_ p: Place) {
+    static func scheduleDwell(_ p: Place, after seconds: TimeInterval = 45 * 60) {
         let c = UNMutableNotificationContent()
         c.title = "So... how was \(p.name)?"
-        c.body = "Rate it before the food coma wins."
+        c.body = switch p.experience {
+        case .restaurant: "Rate it before the food coma wins."
+        case .coffee: "Rate it while the caffeine's still talking."
+        case .bar: "Rate it while you still remember the order."
+        }
         c.sound = .default
         c.categoryIdentifier = TripNudge.category
         c.threadIdentifier = "nudges"
         c.userInfo = ["placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
         c.attachments = attachment(howWasItArt(p))
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "dwell-" + p.id, content: c,
-                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: 45 * 60, repeats: false)))
+                                                                     trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, seconds), repeats: false)))
     }
 
     static func cancelDwell(_ placeID: String) {
@@ -144,7 +148,7 @@ enum NotificationArt {
             for v in mine where seen.insert(v.place.id).inserted && lines.count < 3 { lines.append((v.place.name, v.place.experience.color, v.rating.word)) }
         } else if let trip {
             c.title = "Welcome to \(city)."
-            c.body = "\(who) left you \(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") worth eating at. Your list is ready."
+            c.body = "\(who) left you \(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") worth the trip. Your list is ready."
             for p in trip.places.prefix(3) { lines.append((p.place.name, p.place.experience.color, p.friends.first?.first ?? "")) }
         } else {
             c.title = "Landed in \(city)."

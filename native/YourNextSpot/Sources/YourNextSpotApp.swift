@@ -175,8 +175,7 @@ struct RootView: View {
             return
         }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
-            trips.showPlace = store.place(id) ?? Activity<TripAttributes>.activities.first { $0.attributes.placeID == id }
-                .flatMap { try? JSONDecoder().decode(Place.self, from: $0.attributes.placeJSON) }
+            trips.showPlace = store.place(id)
             return
         }
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)

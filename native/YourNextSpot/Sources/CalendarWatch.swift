@@ -319,6 +319,8 @@ final class CalendarWatch: ObservableObject {
             if !store.visited(place) { store.setHitList(place, on: true) }
             if let json = try? JSONEncoder().encode(place) {
                 TripNudge.schedule(name: place.name, placeID: place.id, placeJSON: json, after: e.endDate.timeIntervalSinceNow + 3600)
+                // Still not logged the next morning: one more go, opening the log on the booking's date.
+                MorningAfter.schedule(place: place, json: json, booked: e.startDate, ended: e.endDate, booking: c.id)
             }
         }
     }

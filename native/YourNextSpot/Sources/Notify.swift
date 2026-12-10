@@ -288,3 +288,30 @@ struct NotificationSettings: View {
         }
     }
 }
+
+// MARK: - The morning after a booking
+
+/// A calendar booking you haven't logged by the next morning: "How was X last night?" at 9:30, opening the log on
+/// the booking's date. Logging the place takes it back.
+enum MorningAfter {
+    static func schedule(place: Place, json: Data, booked: Date, ended: Date, booking: String) {
+        guard Notify.enabled(.howWasIt) else { return }
+        let cal = Calendar.current
+        guard let nextDay = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: ended)),
+              let when = cal.date(bySettingHour: 9, minute: 30, second: 0, of: nextDay), when > .now else { return }
+        let c = UNMutableNotificationContent()
+        let hour = cal.component(.hour, from: booked)
+        let when_ = hour >= 17 ? "last night" : hour >= 11 ? "yesterday" : "yesterday morning"
+        c.title = "How was \(place.name) \(when_)?"
+        c.body = "Give it a verdict before the details go fuzzy."
+        c.sound = .default
+        c.threadIdentifier = "nudges"
+        c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": booked.timeIntervalSince1970, "booking": booking]
+        let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "morning-" + place.id, content: c, trigger: trigger))
+    }
+
+    static func cancel(placeID: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["morning-" + placeID])
+    }
+}

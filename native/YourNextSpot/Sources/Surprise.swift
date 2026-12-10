@@ -19,6 +19,7 @@ enum Surprise {
         var signature: String? = nil
         var buzz: SmartPicks.Buzz? = nil
         var mapsUri: String? = nil
+        var priceLevel: String? = nil
     }
 
     private static let junk = ["mart", "minimart", "mini mart", "supermarket", "grocer", "provision", "convenience", "7-eleven", "7 eleven",
@@ -171,14 +172,17 @@ enum Surprise {
             for r in proven + unknown {
                 guard let c = byID[r.key] else { continue }
                 if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
+                // Within the distance you chose, as the crow flies.
+                guard CLLocation(latitude: c.place.lat, longitude: c.place.lng).distance(from: here) <= radius else { continue }
                 return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
-                            signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri)
+                            signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri, priceLevel: r.google?.priceLevel)
             }
         }
 
         // No server ranking: fall back to our own scores. The press picks go first (someone reviewed them),
         // and only places with a real signal behind them (own website, like what you love, a friend's) after.
-        scored = talked + scored.filter { $0.score >= 2 }
+        scored = (talked + scored.filter { $0.score >= 2 })
+            .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) <= radius }
         guard !scored.isEmpty else { return nil }
         // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
         if let limit {
@@ -261,22 +265,17 @@ struct SurpriseSheet: View {
     var instant = false
     var onPick: (Place) -> Void
 
-    enum Reach: Double, CaseIterable { case walk = 1500, ride = 6000, trip = 15000
-        var title: String { switch self { case .walk: "A short walk"; case .ride: "A quick ride"; case .trip: "Worth the trip" } }
-        var sub: String { switch self { case .walk: "Up to 15 minutes on foot"; case .ride: "Up to 15 minutes by car"; case .trip: "Up to 35 minutes by car" } }
-        /// Checked against Apple Maps travel times from where you are, not a straight line.
-        var limit: (minutes: Double, transport: MKDirectionsTransportType) {
-            switch self { case .walk: (15, .walking); case .ride: (15, .automobile); case .trip: (35, .automobile) }
-        }
-        var icon: String { switch self { case .walk: "figure.walk"; case .ride: "car.fill"; case .trip: "map.fill" } }
-    }
-    @State private var reach: Reach = .walk
+    /// How far you'll go, as the crow flies: the slider's stops. The last one is anywhere in the city.
+    static let stops: [Double] = [500, 1000, 2000, 3000, 5000, 8000, 12000, 20000, 40000]
+    static func label(_ m: Double) -> String { m >= 1000 ? "\(Int(m / 1000)) km" : "\(Int(m)) m" }
+    @AppStorage("surprise.reach") private var stop = 2
+    @State private var skipped: Set<String> = []
+    @State private var recent: [RecentPick] = RecentPick.load()
     @State private var kind: Experience? = nil
     @State private var familiar = false
     @State private var working = false
     @State private var note: String?
     @State private var pick: Surprise.Pick?
-    @State private var askWhy = false
     @State private var article: WebPage?
     @ObservedObject private var taste = TastePrefs.shared
 
@@ -286,11 +285,7 @@ struct SurpriseSheet: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Text(instant ? "Choose how far and what you're after, then press Pick for me." : "Three quick taps and we'll pick for you.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
-                    group("How far will you go?") {
-                        ForEach(Reach.allCases, id: \.self) { r in
-                            option(r.title, r.sub, r.icon, on: reach == r) { reach = r }
-                        }
-                    }
+                    group("How far will you go?") { distance }
                     group("What are you after?") {
                         HStack(spacing: 8) {
                             chip("Anything", on: kind == nil) { kind = nil }
@@ -329,13 +324,12 @@ struct SurpriseSheet: View {
                         }
                     }
                     if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
+                    if !recent.isEmpty { recentRow }
                 }
                 .padding(Theme.margin)
             }
             .background(Theme.ground)
             .navigationTitle(instant ? "Recommend me" : "Surprise me")
-            // Recommend me starts on a quick ride and the kinds of place that suit the hour; you still choose, then press the button.
-            .onAppear { if instant && pick == nil && !working { reach = .ride } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
@@ -343,69 +337,71 @@ struct SurpriseSheet: View {
                     .disabled(working)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
-            .overlay { if let pick { reveal(pick).transition(.opacity.combined(with: .scale(scale: 0.96))) } }
-            .animation(.spring(duration: 0.4), value: pick?.place.id)
+            .overlay { if let pick { reveal(pick).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.3), value: pick?.place.id)
             .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
         }
     }
 
-    /// The pick, with why we chose it, and a one-tap way to say it's wrong (which teaches the next pick).
-    private func reveal(_ p: Surprise.Pick) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(p.place.name).font(Typo.display(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
-                Text(p.place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
-                if let r = p.rating {
-                    let label = Label("\(String(format: "%.1f", r)) on Google\(p.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
-                        .font(Typo.secondary).foregroundStyle(Theme.ink)
-                    if let s = p.mapsUri, let u = URL(string: s) {
-                        Link(destination: u) { HStack(spacing: 4) { label; Image(systemName: "arrow.up.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary) } }
-                    } else { label }
-                }
-                if let sig = p.signature, !sig.isEmpty {
-                    Label("Get the \(sig)", systemImage: "fork.knife").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
-                }
-                if let tags = p.tags {
-                    Text(([String(repeating: "$", count: tags.priceTier)] + tags.vibes.map { $0.replacingOccurrences(of: "-", with: " ").capitalized }).joined(separator: " · "))
-                        .font(Typo.caption).foregroundStyle(.secondary)
-                }
-                Text(p.reason).font(Typo.body).foregroundStyle(Theme.ink).padding(.top, 4)
-                if let b = p.buzz, let u = URL(string: b.url) {
-                    Button { article = WebPage(url: u) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\u{201C}\(b.line)\u{201D}").font(Typo.secondary).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                            Label(b.source, systemImage: "newspaper").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText)
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.pressable)
-                }
+    /// The distance slider, with what it means in minutes.
+    private var distance: some View {
+        let metres = Self.stops[min(max(stop, 0), Self.stops.count - 1)]
+        let anywhere = stop >= Self.stops.count - 1
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(anywhere ? "Anywhere in \(store.city.name)" : "Within \(Self.label(metres))").font(Typo.headline).foregroundStyle(Theme.ink)
+                Spacer()
             }
-            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            if askWhy {
-                Text("What was off?").font(Typo.headline)
-                FlowChips(items: TastePrefs.NotForMe.allCases.map { ($0.id, $0.title) }) { id in
-                    guard let why = TastePrefs.NotForMe(rawValue: id) else { return }
-                    taste.notForMe(p.place, because: why)
-                    if why == .far, let r = Reach(rawValue: reach.rawValue), r != .walk { reach = r == .trip ? .ride : .walk }
-                    // Back to the form, not straight to another pick: change anything, then press the button.
-                    askWhy = false; pick = nil
-                    note = "Got it, we'll skip places like that. Change anything, then pick again."
-                }
-            }
-            Spacer(minLength: 0)
-            VStack(spacing: 10) {
-                PrimaryButton(title: "Let's go", icon: "arrow.right") { dismiss(); onPick(p.place) }
-                Button(askWhy ? "Never mind" : "Not for me") { withAnimation(.snappy) { askWhy.toggle() } }
-                    .font(Typo.headline).foregroundStyle(Theme.primaryText).frame(height: 44)
+            Slider(value: Binding(get: { Double(stop) }, set: { stop = Int($0.rounded()) }), in: 0...Double(Self.stops.count - 1), step: 1)
+                .tint(Theme.primary)
+                .accessibilityValue(anywhere ? "Anywhere in \(store.city.name)" : Self.label(metres))
+            if !anywhere {
+                let walk = Int((metres / 80).rounded()), car = Int((metres / 350).rounded()) + 3
+                Text(walk <= 60 ? "About \(walk) min on foot · \(car) min by car" : "About \(car) min by car")
+                    .font(Typo.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Wherever the best pick is, across town if need be.").font(Typo.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(Theme.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.ground)
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .sensoryFeedback(.selection, trigger: stop)
+    }
+
+    /// The last few picks, so closing the card never loses a spot.
+    private var recentRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Recent picks").font(Typo.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(recent) { r in
+                        Button { pick = Surprise.Pick(place: r.place, reason: r.reason) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PlaceThumb(place: r.place, size: CGSize(width: 260, height: 180), corner: 12, hero: true).frame(width: 130, height: 90)
+                                Text(r.place.name).font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text(r.place.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .frame(width: 130, alignment: .leading)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    /// The pick as a proper card: photo, facts, why, what to order, and everything you'd do next.
+    private func reveal(_ p: Surprise.Pick) -> some View {
+        PickCard(pick: p, onOpen: { dismiss(); onPick(p.place) }, onAnother: {
+            skipped.insert(p.place.id); pick = nil; go()
+        }, onNotForMe: { why in
+            taste.notForMe(p.place, because: why)
+            if why == .far { stop = max(0, min(stop, Self.stops.count - 1) - 1) }
+            // Back to the form, not straight to another pick: change anything, then press the button.
+            pick = nil
+            note = "Got it, we'll skip places like that. Change anything, then pick again."
+        }, onClose: { pick = nil }, article: $article)
     }
 
     private func go() {
@@ -417,14 +413,15 @@ struct SurpriseSheet: View {
                 note = "Turn on location in Settings so we know where you're starting from."; return
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-            let (filter, radius, favourite, limit, skip) = (kind, reach.rawValue, familiar, reach.limit, !taste.rejected.isEmpty)
+            let radius = Self.stops[min(max(stop, 0), Self.stops.count - 1)]
+            let (filter, favourite, skip, also) = (kind, familiar, !taste.rejected.isEmpty, skipped)
             // However slow the network or Apple Maps is, the button never sits on "Picking…" for more than 40 s.
             enum Outcome { case found(Surprise.Pick), none, slow }
             let outcome: Outcome = await withTaskGroup(of: Outcome.self) { g in
                 g.addTask { @MainActor in
                     await TalkedAbout.shared.load(city: store.city, store: store)
                     return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
-                                               within: limit, skipHitList: skip).map(Outcome.found) ?? .none
+                                               within: nil, skipHitList: skip, alsoSkip: also).map(Outcome.found) ?? .none
                 }
                 g.addTask { try? await Task.sleep(for: .seconds(40)); return .slow }
                 let first = await g.next() ?? .none
@@ -433,10 +430,11 @@ struct SurpriseSheet: View {
             }
             if case .found(let found) = outcome {
                 pick = found
+                recent = RecentPick.remember(found)
             } else if case .slow = outcome {
                 note = "That took too long. Check your connection and try again."
             } else {
-                note = familiar ? "None of your favourites are that close. Try a longer reach." : "Nothing new worth it in that range. Try a longer reach."
+                note = familiar ? "None of your favourites are that close. Slide the distance out a bit." : "Nothing new worth it in that range. Slide the distance out a bit."
             }
         }
     }
@@ -493,3 +491,219 @@ struct FlowChips: View {
     }
 }
 
+
+// MARK: - Recent picks
+
+struct RecentPick: Codable, Identifiable {
+    let place: Place
+    let reason: String
+    var id: String { place.id }
+    private static let key = "surprise.recent"
+
+    static func load() -> [RecentPick] {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([RecentPick].self, from: $0) } ?? []
+    }
+
+    /// Newest first, ten at most, each spot once.
+    static func remember(_ p: Surprise.Pick) -> [RecentPick] {
+        let list = Array(([RecentPick(place: p.place, reason: p.reason)] + load().filter { $0.place.id != p.place.id }).prefix(10))
+        UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: key)
+        return list
+    }
+}
+
+// MARK: - The pick, as a card worth acting on
+
+struct PickCard: View {
+    let pick: Surprise.Pick
+    var onOpen: () -> Void
+    var onAnother: () -> Void
+    var onNotForMe: (TastePrefs.NotForMe) -> Void
+    var onClose: () -> Void
+    @Binding var article: WebPage?
+    @EnvironmentObject var store: Store
+    @State private var askWhy = false
+    @State private var info: PlaceInfo?
+    @State private var item: MKMapItem?
+    @State private var away: String?
+    @State private var book: BookingLink?
+    @State private var listing = false
+    @State private var shown = false
+
+    private var place: Place { pick.place }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                hero
+                facts
+                Text(pick.reason).font(Typo.body).foregroundStyle(Theme.ink)
+                if let sig = pick.signature, !sig.isEmpty {
+                    Label("Get the \(sig)", systemImage: "star.bubble").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                }
+                if let b = pick.buzz, let u = URL(string: b.url) {
+                    Button { article = WebPage(url: u) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\u{201C}\(b.line)\u{201D}").font(Typo.secondary).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                            Label(b.source, systemImage: "newspaper").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.pressable)
+                }
+                actions
+                save
+                if askWhy {
+                    Text("What was off?").font(Typo.headline)
+                    FlowChips(items: TastePrefs.NotForMe.allCases.map { ($0.id, $0.title) }) { id in
+                        if let why = TastePrefs.NotForMe(rawValue: id) { onNotForMe(why) }
+                    }
+                }
+            }
+            .padding(Theme.margin)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                PrimaryButton(title: "Open full page", icon: "arrow.right", action: onOpen)
+                HStack {
+                    Button("Pick another", action: onAnother)
+                    Spacer()
+                    Button(askWhy ? "Never mind" : "Not for me") { withAnimation(.easeOut(duration: 0.2)) { askWhy.toggle() } }
+                }
+                .font(Typo.headline).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+            }
+            .padding(.horizontal, Theme.margin).padding(.vertical, 10)
+            .background(Theme.ground)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ground)
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
+        .sheet(isPresented: $listing) { SaveToListSheet(place: place).environmentObject(store) }
+        .task(id: place.id) { await load() }
+    }
+
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 24, hero: true, googleMark: true)
+                .frame(height: 230)
+            LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .allowsHitTesting(false)
+            Text(place.name).font(Typo.display(30)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                .padding(18).padding(.bottom, 4)
+        }
+        .frame(height: 230)
+        .overlay(alignment: .topTrailing) {
+            Button(action: onClose) {
+                Image(systemName: "xmark").scaledFont(13, .bold, cap: 1.35).foregroundStyle(.white)
+                    .frame(width: 32, height: 32).background(.black.opacity(0.35), in: Circle())
+            }
+            .accessibilityLabel("Back to the questions")
+            .padding(12)
+        }
+    }
+
+    private var price: String? {
+        if let t = pick.tags?.priceTier, t > 0 { return String(repeating: "$", count: min(t, 4)) }
+        switch pick.priceLevel {
+        case "PRICE_LEVEL_INEXPENSIVE": return "$"
+        case "PRICE_LEVEL_MODERATE": return "$$"
+        case "PRICE_LEVEL_EXPENSIVE": return "$$$"
+        case "PRICE_LEVEL_VERY_EXPENSIVE": return "$$$$"
+        default: return nil
+        }
+    }
+
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(place.experience.single.capitalized).font(Typo.caption.weight(.semibold)).foregroundStyle(place.experience.color)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(place.experience.color.opacity(0.14), in: Capsule())
+                let bits = [place.realCuisine, price].compactMap { $0 }
+                if !bits.isEmpty { Text(bits.joined(separator: " · ")).font(Typo.secondary).foregroundStyle(Theme.ink) }
+                if let r = pick.rating {
+                    let label = Label("\(String(format: "%.1f", r))\(pick.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
+                        .font(Typo.secondary).foregroundStyle(Theme.ink).labelStyle(.titleAndIcon)
+                    if let s = pick.mapsUri, let u = URL(string: s) { Link(destination: u) { label } } else { label }
+                }
+                Spacer(minLength: 0)
+            }
+            let open = info?.hours.flatMap(OpeningHours.init)?.status(in: item?.timeZone)?.text
+            let line = [place.area.isEmpty ? nil : place.area, away, open].compactMap { $0 }.joined(separator: " · ")
+            if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    private var phone: URL? {
+        let n = (item?.phoneNumber ?? info?.phone)?.filter { $0.isNumber || $0 == "+" }
+        return n.flatMap { $0.isEmpty ? nil : URL(string: "tel:\($0)") }
+    }
+    private var site: URL? {
+        item?.url ?? info?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 18) {
+            round("Directions", "arrow.triangle.turn.up.right.diamond.fill") {
+                let m = item ?? { let i = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate)); i.name = place.name; return i }()
+                m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
+            }
+            if let phone { round("Call", "phone.fill") { UIApplication.shared.open(phone) } }
+            if let book { round("Book", "calendar.badge.plus") { article = WebPage(url: book.url) } }
+            if let site { round("Website", "safari.fill") { article = WebPage(url: site) } }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func round(_ title: String, _ icon: String, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            VStack(spacing: 6) {
+                Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
+                    .frame(width: 48, height: 48).background(Theme.primary, in: Circle())
+                Text(title).font(Typo.caption).foregroundStyle(Theme.ink)
+            }
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private var save: some View {
+        let saved = store.isSaved(place)
+        return HStack(spacing: 10) {
+            Button { if !saved { store.setHitList(place, on: true) } } label: {
+                Label(saved ? "On your hit list" : "Save for later", systemImage: saved ? "bookmark.fill" : "bookmark")
+                    .font(Typo.secondary.weight(.semibold)).foregroundStyle(saved ? Theme.primaryText : Theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+            Button { listing = true } label: {
+                Label("Add to a list", systemImage: "list.bullet").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+        }
+    }
+
+    private func load() async {
+        if let id = MKMapItem.Identifier(rawValue: place.id) { item = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem }
+        info = await PlaceInfoStore.shared.info(for: place)
+        if let c = await Here.shared.coordinate() {
+            let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+            let metres = here.distance(from: CLLocation(latitude: place.lat, longitude: place.lng))
+            let dist = metres >= 1000 ? String(format: "%.1f km", metres / 1000) : "\(Int(metres / 10) * 10) m"
+            async let walk = Surprise.minutes(from: here, to: place, by: .walking)
+            async let car = Surprise.minutes(from: here, to: place, by: .automobile)
+            let (w, d) = await (walk, car)
+            var bits = [dist]
+            if let w, w <= 45 { bits.append("\(max(1, Int(w.rounded()))) min walk") }
+            if let d { bits.append("\(max(1, Int(d.rounded()))) min drive") }
+            away = bits.joined(separator: " · ")
+        }
+        if place.experience != .coffee { book = await TableBooking.find(place, site: site) }
+    }
+}

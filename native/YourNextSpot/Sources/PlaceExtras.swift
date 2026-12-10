@@ -767,7 +767,9 @@ struct PlaceThumb: View {
             @MainActor func isReal() -> Bool {
                 let s = PlaceImages.shared.source(place, size: size)
                 fromGoogle = s == .google
-                return s.map(PlaceImages.isReal) ?? true
+                // A picture from an older build that never noted where it came from: a hero assumes the worst (it
+                // may be a street view) and asks for the Google photo.
+                return s.map(PlaceImages.isReal) ?? !hero
             }
             if let c = PlaceImages.shared.cached(place, size: size) {
                 real = isReal(); image = c

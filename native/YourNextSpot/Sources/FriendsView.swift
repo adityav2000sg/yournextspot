@@ -40,7 +40,23 @@ struct FriendsView: View {
                             FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
                         } else {
                             VStack(alignment: .leading, spacing: 16) {
+                                // Remove, block and report open from the chips (or the friend's panel just below),
+                                // so their dialogs come from there, not the middle of the screen.
                                 chips
+                                    .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
+                                                        isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
+                                        Button("Block", role: .destructive) { if let b = blocking { picked = nil; Task { await store.block(b) } } }
+                                    }
+                                    .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
+                                                        isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                                        Button("Remove", role: .destructive) { if let f = removing { picked = nil; Task { await store.removeFriend(f) } } }
+                                    }
+                                    .confirmationDialog(reportingFriend.map { "What's wrong with \(first($0.name))'s account?" } ?? "",
+                                                        isPresented: Binding(get: { reportingFriend != nil }, set: { if !$0 { reportingFriend = nil } }), titleVisibility: .visible) {
+                                        ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                                            Button(label) { if let f = reportingFriend { Task { await store.report(visit: nil, user: f, reason: reason) } } }
+                                        }
+                                    }
                                 if let f = picked { friendPanel(f).padding(.horizontal, 16) } else { summary.padding(.horizontal, 16) }
                             }
                             .animation(.snappy, value: picked?.id)
@@ -81,20 +97,6 @@ struct FriendsView: View {
             .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
                     Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
-                }
-            }
-            .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
-                                isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
-                Button("Block", role: .destructive) { if let b = blocking { picked = nil; Task { await store.block(b) } } }
-            }
-            .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
-                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-                Button("Remove", role: .destructive) { if let f = removing { picked = nil; Task { await store.removeFriend(f) } } }
-            }
-            .confirmationDialog(reportingFriend.map { "What's wrong with \(first($0.name))'s account?" } ?? "",
-                                isPresented: Binding(get: { reportingFriend != nil }, set: { if !$0 { reportingFriend = nil } }), titleVisibility: .visible) {
-                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
-                    Button(label) { if let f = reportingFriend { Task { await store.report(visit: nil, user: f, reason: reason) } } }
                 }
             }
         }

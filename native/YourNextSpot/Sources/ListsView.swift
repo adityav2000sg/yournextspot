@@ -250,6 +250,9 @@ struct ListDetailView: View {
                         Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("List options")
+                    .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete list", role: .destructive) { if let list { store.deleteList(list); dismiss() } }
+                    }
                 }
             }
         }
@@ -257,9 +260,6 @@ struct ListDetailView: View {
             ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { store.renameList(listID, to: $0) }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
-        .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete list", role: .destructive) { if let list { store.deleteList(list); dismiss() } }
-        }
     }
 }
 

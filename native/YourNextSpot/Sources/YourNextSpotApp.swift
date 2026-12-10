@@ -96,7 +96,8 @@ struct RootView: View {
         }
         .environment(\.zoomSpace, zoomSpace)
         .environment(\.zoomSources, zoomSources)
-        .overlay(alignment: .top) { banners }
+        // Banners sit in a window of their own, above any sheet.
+        .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         .fullScreenCover(isPresented: $onboarding) {
             OnboardingView { onboarded = true; onboarding = false }
                 .environmentObject(store).environmentObject(session)
@@ -173,23 +174,6 @@ struct RootView: View {
                 if yes { Task { await store.acceptInvite(ask.code, key: ask.key) } }
             }
         }
-    }
-
-    @ViewBuilder private var banners: some View {
-        VStack(spacing: 8) {
-            if !net.online {
-                Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
-            }
-            if let b = store.banner {
-                Toast(icon: store.bannerIsError ? "exclamationmark.circle.fill" : "checkmark.circle.fill", text: b)
-                    // Keyed to the text: a newer banner gets its own 3.5 s instead of the old one's timer clearing it.
-                    .task(id: b) { try? await Task.sleep(for: .seconds(3.5)); if !Task.isCancelled { withAnimation { store.banner = nil } } }
-                    .onTapGesture { withAnimation { store.banner = nil } }
-            }
-        }
-        .padding(.horizontal, 16)
-        .animation(.snappy, value: net.online)
-        .animation(.snappy, value: store.banner)
     }
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
@@ -326,3 +310,29 @@ extension View {
     }
 }
 
+/// The offline notice and the banner, at the top of the screen (in ToastWindow, above any sheet).
+struct BannerStack: View {
+    @ObservedObject private var store = Store.shared
+    @ObservedObject private var net = Connectivity.shared
+    var body: some View {
+        VStack(spacing: 8) {
+            if !net.online {
+                Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
+            }
+            if let b = store.banner {
+                Toast(icon: store.bannerIsError ? "exclamationmark.circle.fill" : "checkmark.circle.fill", text: b)
+                    // Keyed to the text: a newer banner gets its own 3.5 s instead of the old one's timer clearing it.
+                    .task(id: b) { try? await Task.sleep(for: .seconds(3.5)); if !Task.isCancelled { withAnimation { store.banner = nil } } }
+                    .onTapGesture { withAnimation { store.banner = nil } }
+            }
+        }
+        .padding(.horizontal, 16)
+        .animation(.snappy, value: net.online)
+        .animation(.snappy, value: store.banner)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: store.banner != nil || !net.online, initial: true) { _, on in
+            if on { ToastWindow.shared.show(true) }
+            else { Task { try? await Task.sleep(for: .seconds(0.4)); if Store.shared.banner == nil && Connectivity.shared.online { ToastWindow.shared.show(false) } } }
+        }
+    }
+}

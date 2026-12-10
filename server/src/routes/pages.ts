@@ -145,8 +145,8 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   res.type("html").send(page(title, `
 <h1>${title}</h1>
 <p>${desc}</p>
-<a class="btn" href="${appLink}">Open in the app</a>${storeButton}
-<p class="muted" style="margin-top:22px">New to Chili? Get it from the App Store, then tap this link again, or type the code <b>${code}</b> in Friends.</p>`, meta));
+<a class="btn" href="${APP_STORE_URL}">Get Chili on the App Store</a><a class="btn ghost" href="${appLink}">Already have it? Open Chili</a>
+<p class="muted" style="margin-top:22px">Once Chili's on your phone, tap this link again to add ${first ? who : "them"}. Or type the code <b>${code}</b> in Friends.</p>`, meta));
 });
 
 pagesRouter.get("/showdown/:code", (req, res) => {

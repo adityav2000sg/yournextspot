@@ -17,6 +17,7 @@ import { archetypeFor, cardFor } from "../lib/archetypeData.js";
 import { validTimeZone } from "../lib/archetype.js";
 import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
+import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { compareTaste, pickTwin } from "../lib/tasteTwin.js";
 
 /**
@@ -544,7 +545,12 @@ const matchTries = slidingWindow(10, 24 * 3_600_000);   // 10 contact lookups a 
 const requestTries = slidingWindow(60, 24 * 3_600_000); // 60 friend requests a day
 const reportTries = slidingWindow(30, 24 * 3_600_000);  // 30 reports a day
 
-/** Opening someone's invite link, or typing their friend code, makes you friends straight away: sharing it is their consent. */
+/**
+ * Typing someone's friend code, or opening their invite link, sends them a friend request: they say yes before
+ * either of you sees the other's spots. If they'd already asked you, it's a yes straight away. The demo friend
+ * (CHILIDEMO, for App Review and new accounts) always says yes.
+ * `status` is "friends" or "requested". Apps before 1.3 read only `friend`.
+ */
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!codeMisses.allowed(userId) || !inviteTries.take(userId)) return res.status(429).json(TOO_MANY);
@@ -558,9 +564,26 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   if (!inviter) return noOne();
   if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
   if ((await blockedIds(userId)).has(inviter.id)) return noOne();
-  await befriend(inviter.id, userId);
-  res.json({ friend: person(inviter) });
+  if (inviter.friendCode === DEMO_FRIEND_CODE) {
+    await befriend(inviter.id, userId);
+    return res.json({ friend: person(inviter), status: "friends" });
+  }
+  res.json({ friend: person(inviter), status: await requestOrAccept(userId, inviter.id) });
 });
+
+/** Asks `other` to be friends, or says yes if they already asked. "friends" or "requested". */
+async function requestOrAccept(userId: string, other: string): Promise<"friends" | "requested"> {
+  const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId }, data: { status: "accepted" } });
+  if (theirs.count > 0) return "friends";
+  const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
+  if (mine) return mine.status === "accepted" ? "friends" : "requested";
+  try {
+    await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+  } catch (e) {
+    if (!isDuplicate(e)) throw e;   // a double tap already sent it
+  }
+  return "requested";
+}
 
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -616,17 +639,7 @@ nativeRouter.post("/friends/:userId/request", requireAuth, async (req, res) => {
   if (!requestTries.take(userId)) return res.status(429).json(TOO_MANY);
   const target = await prisma.user.findUnique({ where: { id: other }, select: { id: true } });
   if (!target || (await blockedIds(userId)).has(other)) return res.status(404).json({ error: "That person isn't on Chili any more." });
-  const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId }, data: { status: "accepted" } });
-  if (theirs.count > 0) return res.json({ status: "friends" });
-  const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
-  if (!mine) {
-    try {
-      await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
-    } catch (e) {
-      if (!isDuplicate(e)) throw e;   // a double tap already sent it
-    }
-  }
-  res.json({ status: mine?.status === "accepted" ? "friends" : "requested" });
+  res.json({ status: await requestOrAccept(userId, other) });
 });
 
 nativeRouter.post("/friends/:userId/accept", requireAuth, async (req, res) => {

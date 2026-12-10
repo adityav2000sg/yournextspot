@@ -269,6 +269,10 @@ struct PrivacyPage: View {
                         ShareLink(item: url, message: Text("My best spots, on Chili")) {
                             Label("Share my best spots", systemImage: "square.and.arrow.up")
                         }
+                        // A link that lives in your Instagram or TikTok bio: every visitor sees your spots and the app.
+                        Button { UIPasteboard.general.url = url; Store.shared.banner = "Link copied. Paste it in your bio." } label: {
+                            Label("Copy link for your bio", systemImage: "link")
+                        }
                     }
                 } footer: { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") }
                 if PhoneCheck.available {

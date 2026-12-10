@@ -88,7 +88,16 @@ struct PlacePage: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store) } label: { Image(systemName: "square.and.arrow.up") }
+                Menu {
+                    Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
+                        sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
+                    }
+                    // For the venue: print it, or send it to them. It points people to Chili.
+                    Button("Table card for the venue", systemImage: "qrcode") {
+                        RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
+                                          text: "\(enriched.name) on Chili", title: "\(enriched.name) table card")
+                    }
+                } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share")
             }
             ToolbarItem(placement: .topBarTrailing) {

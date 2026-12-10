@@ -51,6 +51,7 @@ struct FriendsView: View {
                             FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
                         }
                         PhoneFindCard().padding(.horizontal, 16)
+                        InviteRewardCard().padding(.horizontal, 16)
                         ShowdownEntryCard().padding(.horizontal, 16)
                     }
                 }

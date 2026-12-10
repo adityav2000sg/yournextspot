@@ -78,6 +78,10 @@ struct HomeView: View {
                     PickRow(onNow: { showNow = true }, onSurprise: { showSurprise = true })
                         .padding(.horizontal, 16).staggerIn(1)
 
+                    // A new account's first restaurant, café and bar.
+                    FirstThreeCard(onSearch: { e in searchFilter = e; showSearch = true })
+                        .padding(.horizontal, 16).gapAbove(Theme.homeSection)
+
                     // New accounts only: its own section, gone for good once done or closed (it stays in Profile).
                     SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, titled: true)
                         .padding(.horizontal, 16).gapAbove(Theme.homeSection)

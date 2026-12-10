@@ -119,6 +119,9 @@ struct ProfileView: View {
                     }
                     page("square.and.arrow.up.on.square.fill", "Your data", "Export or bring your lists") { DataPage() }
                     page("info.circle.fill", "About", nil) { AboutPage() }
+                    if session.user?.admin == true {
+                        page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
+                    }
                 }
 
                 if session.user != nil {
@@ -257,6 +260,17 @@ struct PrivacyPage: View {
                         set: { v in Task { await session.update(shareVisits: v) } }))
                         .tint(Theme.primary)
                 } footer: { Text("When it's off, friends can't see where you've been.") }
+                Section {
+                    Toggle("Public best-spots page", isOn: Binding(
+                        get: { session.user?.publicList ?? false },
+                        set: { v in Task { await session.update(publicList: v) } }))
+                        .tint(Theme.primary)
+                    if session.user?.publicList == true, let s = session.user?.publicListUrl, let url = URL(string: s) {
+                        ShareLink(item: url, message: Text("My best spots, on Chili")) {
+                            Label("Share my best spots", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                } footer: { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") }
                 if PhoneCheck.available {
                     Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
                 }

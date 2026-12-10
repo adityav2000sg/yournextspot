@@ -93,6 +93,7 @@ struct RootView: View {
         }
         .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
         .task { await session.refresh(); await store.pullEverything() }
+        .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn() } }
         .modifier(SocialHooks())
         .onChange(of: phase) { _, p in
             if p == .active {

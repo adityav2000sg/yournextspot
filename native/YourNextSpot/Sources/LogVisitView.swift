@@ -522,6 +522,7 @@ struct MomentView: View {
     @State private var count = 0
     @State private var sharing = false
     @State private var breathe = false
+    @Environment(\.requestReview) private var requestReview
 
     private var place: Place { visit.place }
     private var bg: Color { visit.rating.color }
@@ -783,7 +784,14 @@ struct MomentView: View {
         withAnimation(.spring(duration: 0.6, bounce: 0.25)) { count = result.spotNumber }
         try? await Task.sleep(for: .milliseconds(200))
         withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 3 }
-        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true }
+        if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
+        // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
+        if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
+            try? await Task.sleep(for: .milliseconds(550))
+            guard !Task.isCancelled, !sharing else { return }
+            ReviewAsk.asked()
+            requestReview()
+        }
     }
 }
 

@@ -4,8 +4,8 @@ import CoreImage.CIFilterBuiltins
 // MARK: - Share cards: a story-sized poster of a spot, coloured by how much you loved it
 
 enum ShareLinks {
-    /// Set this to the App Store link once Apple approves the app (App Store Connect › App Information › Apple ID).
-    static let appStore: URL? = nil
+    /// Chili on the App Store: every poster, card and recap carries it, so whoever sees one can get the app.
+    static let appStore: URL? = URL(string: "https://apps.apple.com/app/id6843389615")
 
     @MainActor static func download(_ session: Session) -> URL {
         if let appStore { return appStore }

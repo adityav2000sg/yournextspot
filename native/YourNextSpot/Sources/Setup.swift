@@ -141,6 +141,13 @@ struct PhoneFindCard: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                Button { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true } } label: {
+                    Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Close")
+            }
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }

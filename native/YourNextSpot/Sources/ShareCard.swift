@@ -25,9 +25,11 @@ struct ShareCardContent: Identifiable {
 
     @MainActor
     static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
-        let ranked = store.ranked(place.experience)
+        // The kind it's saved as (a tea house re-filed as a café), not whatever the map said.
+        let kind = visit?.place.experience ?? store.places.first { $0.id == place.id }?.experience ?? place.experience
+        let ranked = store.ranked(kind)
         let pos = ranked.firstIndex { Outlet.same($0, place) }
-        let rank = pos.map { "#\($0 + 1) of my \(ranked.count) \(place.experience.name.lowercased())" }
+        let rank = pos.map { "#\($0 + 1) of my \(ranked.count) \(kind.name.lowercased())" }
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
                                 rankLine: ranked.count > 1 ? rank : nil,
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
@@ -69,8 +71,10 @@ struct ShareCardView: View {
     var paint: CardPaint = .rating
     var showOrder = true
     var link: URL
+    /// A colour picked from the photo, in place of the paint.
+    var custom: UIColor? = nil
 
-    private var bg: Color { paint.fill(for: content.rating) }
+    private var bg: Color { custom.map(Color.init(uiColor:)) ?? paint.fill(for: content.rating) }
     private var ink: Color { paint.lightPaper ? Color(uiColor: UIColor(hex: 0x1E1A16)) : .white }
 
     var body: some View {
@@ -246,6 +250,9 @@ struct ShareComposer: View {
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var paint: CardPaint = .rating
+    /// One of the photo's own colours, when picked (nil is a Chili red).
+    @State private var custom: UIColor?
+    @State private var photoColours: [UIColor] = []
     @State private var showOrder = true
     @State private var streetPhoto: UIImage?
     @State private var usePhoto = true
@@ -278,15 +285,29 @@ struct ShareComposer: View {
                     // Colour and what's on it, as one quiet row of controls.
                     HStack(spacing: 8) {
                         ForEach(swatches) { p in
-                            Button { withAnimation(.snappy) { paint = p } } label: {
+                            Button { withAnimation(.snappy) { custom = nil; paint = p } } label: {
                                 Circle().fill(p.fill(for: content.rating))
                                     .frame(width: 26, height: 26)
                                     .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
                                     .padding(3)
-                                    .overlay(Circle().strokeBorder(paint == p ? Theme.ink : .clear, lineWidth: 2))
+                                    .overlay(Circle().strokeBorder(custom == nil && paint == p ? Theme.ink : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.pressable)
                             .accessibilityLabel(p == .rating ? "Match the rating" : p.rawValue.capitalized)
+                        }
+                        if !photoColours.isEmpty {
+                            Rectangle().fill(Theme.ink.opacity(0.15)).frame(width: 1, height: 22)
+                            ForEach(Array(photoColours.enumerated()), id: \.offset) { i, c in
+                                Button { withAnimation(.snappy) { custom = c } } label: {
+                                    Circle().fill(Color(uiColor: c))
+                                        .frame(width: 26, height: 26)
+                                        .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
+                                        .padding(3)
+                                        .overlay(Circle().strokeBorder(custom == c ? Theme.ink : .clear, lineWidth: 2))
+                                }
+                                .buttonStyle(.pressable)
+                                .accessibilityLabel("Colour \(i + 1) from the photo")
+                            }
                         }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
@@ -298,7 +319,7 @@ struct ShareComposer: View {
                         if content.order != nil { ToggleChip(title: "What I had", on: $showOrder) }
                     }
                     .buttonStyle(.pressable)
-                    ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session))
+                    ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session), custom: custom)
                         .scaleEffect(0.74)
                         .frame(width: 360 * 0.74, height: 640 * 0.74)
                         // Scaling doesn't shrink what a view catches: the full-size card sat over the colour dots and
@@ -309,6 +330,7 @@ struct ShareComposer: View {
                         .scaleEffect(appear ? 1 : 0.9)
                         .opacity(appear ? 1 : 0)
                         .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
+                        .animation(.easeOut(duration: 0.3), value: custom)
 
                 }
                 .frame(maxWidth: .infinity)
@@ -362,6 +384,7 @@ struct ShareComposer: View {
                 render()
             }
             .onChange(of: paint) { _, _ in render() }
+            .onChange(of: custom) { _, _ in render() }
             .onChange(of: usePhoto) { _, _ in render() }
             .onChange(of: showOrder) { _, _ in render() }
         }
@@ -374,7 +397,14 @@ struct ShareComposer: View {
         renderTask = Task {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            let r = ImageRenderer(content: ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session)))
+            // The photo's own colours, worked out again whenever the photo changes.
+            let photo = effective.photo
+            let colours = photo.map { PhotoPalette.colors(from: $0) } ?? []
+            if colours.map(\.description) != photoColours.map(\.description) {
+                photoColours = colours
+                if let c = custom, !colours.contains(c) { custom = nil }
+            }
+            let r = ImageRenderer(content: ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session), custom: custom))
             r.scale = 3
             rendered = r.uiImage
         }

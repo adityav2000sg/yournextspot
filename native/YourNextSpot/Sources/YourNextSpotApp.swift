@@ -48,6 +48,8 @@ enum Route: Hashable {
     case list(String)
     case visits
     case spots
+    /// Your best's full ranking, optionally of one kind.
+    case ranking(Experience?)
     case friend(Friend)
     case coverage
     case eatingType
@@ -282,6 +284,7 @@ extension View {
                 case .list(let id): ListDetailView(listID: id)
                 case .visits: MySpotsView(mode: .visits)
                 case .spots: MySpotsView()
+                case .ranking(let e): MySpotsView(order: .ranked, kind: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
                 case .friend(let f): FriendProfileView(friend: f)

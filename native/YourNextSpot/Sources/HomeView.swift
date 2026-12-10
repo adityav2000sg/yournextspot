@@ -64,8 +64,7 @@ struct HomeView: View {
                     // in it isn't there at all.
 
                     // Your map and your numbers.
-                    ZoomLink(value: Route.map) { HomeHero() }
-                        .buttonStyle(.pressable)
+                    HomeHero()
                         .padding(.horizontal, 16)
                         .staggerIn(0)
                         .gapAbove(16)

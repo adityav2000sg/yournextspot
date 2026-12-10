@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import CryptoKit
 import FirebaseCore
@@ -9,8 +10,11 @@ import FirebaseAuth
 // number (never the number), then signs straight back out of Firebase.
 
 enum PhoneCheck {
+    /// Off until texting works inside the app (Firebase falls back to reCAPTCHA here and has nothing to show it on).
+    /// The code stays; flip this back once that's fixed. Contacts still match by email meanwhile.
+    static let enabled = false
     /// Firebase needs GoogleService-Info.plist in the app. Without it the feature stays hidden.
-    static var available: Bool { FirebaseApp.app() != nil }
+    static var available: Bool { enabled && FirebaseApp.app() != nil }
 
     static func configure() {
         guard FirebaseApp.app() == nil, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return }
@@ -159,6 +163,8 @@ struct PhoneVerifyView: View {
             verificationID = try await PhoneAuthProvider.provider().verifyPhoneNumber(full, uiDelegate: nil)
             focus = true
         } catch {
+            let e = error as NSError
+            os_log(.error, "Phone verify failed: %{public}@ %d %{public}@", e.domain, e.code, String(describing: e.userInfo))
             self.error = "Couldn't text that number. Check it and try again."
         }
     }

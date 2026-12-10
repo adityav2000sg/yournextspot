@@ -151,6 +151,7 @@ struct WrappedView: View {
     /// Built once: the progress bar ticks on its own, so the slides never rebuild 20 times a second.
     @State private var built: [WrappedSlide] = []
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @ObservedObject private var music = RecapMusic.shared
 
     var body: some View {
         let s = built.isEmpty ? makeSlides() : built
@@ -179,6 +180,14 @@ struct WrappedView: View {
                 HStack {
                     Text("Chili \(WrappedData.name)").font(Typo.headline)
                     Spacer()
+                    if RecapMusic.available {
+                        Button { music.toggleMute() } label: {
+                            Image(systemName: music.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                .font(.system(size: 16, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                        .accessibilityLabel(music.muted ? "Turn music on" : "Turn music off")
+                    }
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
@@ -190,7 +199,12 @@ struct WrappedView: View {
         }
         .animation(.spring(duration: 0.45, bounce: 0.15), value: index)
         .sensoryFeedback(.impact(weight: .light), trigger: index)
-        .onAppear { if built.isEmpty { built = makeSlides() } }
+        .onAppear {
+            if built.isEmpty { built = makeSlides() }
+            RecapMusic.shared.start()
+            if let p = d.number1?.place { Task { await PlaceImages.shared.prefetchCovers([p]) } }
+        }
+        .onDisappear { RecapMusic.shared.stop() }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Next slide") { go(1, count: s.count) }
         .accessibilityAction(named: "Previous slide") { go(-1, count: s.count) }
@@ -266,7 +280,7 @@ struct WrappedView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Spacer()
                     Text("Your number one").font(Typo.display(28))
-                    PlaceThumb(place: n1.place, size: CGSize(width: 340, height: 260), corner: 26)
+                    PlaceThumb(place: n1.place, size: CGSize(width: 340, height: 260), corner: 26, hero: true)
                         .frame(height: 240)
                         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white, lineWidth: 4))
                     Text(n1.place.name).font(Typo.display(42)).minimumScaleFactor(0.6).lineLimit(2)

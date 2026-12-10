@@ -9,7 +9,7 @@ import CoreSpotlight
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // dark first
-    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); SpotlightIndex.refresh(Store.shared) }
+    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -94,6 +94,10 @@ struct RootView: View {
                 .tint(Theme.primary)
         }
         .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
+        .fullScreenCover(isPresented: Binding(get: {
+            guard let min = session.user?.minVersion else { return false }
+            return AppNews.newer(min, than: AppNews.version)
+        }, set: { _ in })) { UpdateRequiredView() }
         .task { await session.refresh(); await store.pullEverything() }
         .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn() } }
         .modifier(SocialHooks())

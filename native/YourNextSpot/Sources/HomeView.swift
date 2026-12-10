@@ -54,6 +54,9 @@ struct HomeView: View {
                     TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                         .padding(.horizontal, 16)
 
+                    // A newer Chili on the App Store, or what's new in this one.
+                    AppNewsCards().padding(.horizontal, 16)
+
                     if store.visits.isEmpty && store.wantToGo.isEmpty {
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, 16)
                         SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)

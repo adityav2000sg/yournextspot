@@ -196,3 +196,158 @@ struct InviteAskCard: View {
         return decoded.isEmpty ? nil : decoded.split(separator: " ").first.map(String.init)
     }
 }
+
+// MARK: - Updates: "Chili 1.4 is out", what's new, and a hard minimum
+
+@MainActor
+final class AppNews: ObservableObject {
+    static let shared = AppNews()
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+    static let storeURL = URL(string: "https://apps.apple.com/app/id6843389615")!
+
+    /// The newer version on the App Store, when there is one you haven't waved away.
+    @Published private(set) var available: String?
+    /// This version's highlights, the first time someone who already had Chili opens it.
+    @Published private(set) var whatsNew: [String] = []
+
+    private let d = UserDefaults.standard
+    /// Had Chili before this launch (finished onboarding): a fresh install isn't told what's "new".
+    private let hadChili = UserDefaults.standard.bool(forKey: "onboarded")
+
+    /// The best two or three changes in each version, written for people who'll skim them.
+    private static let notes: [String: [String]] = [
+        "1.3": [
+            "Your spots: every place you've been, sliced by verdict, city, vibe or who you went with.",
+            "Friend requests: nobody sees your spots until you say yes.",
+            "Showdown without the app: friends join from your link, no download needed.",
+        ],
+    ]
+
+    init() {
+        if d.object(forKey: "install.firstSeen") == nil { d.set(Date.now, forKey: "install.firstSeen") }
+        let v = Self.version
+        if d.string(forKey: "whatsnew.seen") != v {
+            if hadChili, !AppConfig.demo, let n = Self.notes[v] { whatsNew = n } else { d.set(v, forKey: "whatsnew.seen") }
+        }
+    }
+
+    func dismissWhatsNew() {
+        d.set(Self.version, forKey: "whatsnew.seen")
+        whatsNew = []
+    }
+
+    func dismissUpdate() {
+        if let available { d.set(available, forKey: "update.dismissed") }
+        available = nil
+    }
+
+    /// At most once a day: what the App Store has, compared with this build.
+    func check() async {
+        guard !AppConfig.demo else { return }
+        if let first = d.object(forKey: "install.firstSeen") as? Date, Date.now.timeIntervalSince(first) < 86_400 { return }
+        if let last = d.object(forKey: "update.checked") as? Date, Date.now.timeIntervalSince(last) < 86_400 {
+            if let v = d.string(forKey: "update.latest"), Self.newer(v, than: Self.version), d.string(forKey: "update.dismissed") != v { available = v }
+            return
+        }
+        let country = (Locale.current.region?.identifier ?? "us").lowercased()
+        guard let url = URL(string: "https://itunes.apple.com/lookup?id=6843389615&country=\(country)") else { return }
+        struct R: Decodable { struct App: Decodable { let version: String }; let results: [App] }
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let v = (try? JSONDecoder().decode(R.self, from: data))?.results.first?.version else { return }
+        d.set(Date.now, forKey: "update.checked")
+        d.set(v, forKey: "update.latest")
+        if Self.newer(v, than: Self.version), d.string(forKey: "update.dismissed") != v { available = v }
+    }
+
+    /// "1.10" is newer than "1.9".
+    static func newer(_ a: String, than b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+}
+
+/// Home's top cards: an update waiting on the App Store, then what's new in this one. Each fades away when closed.
+struct AppNewsCards: View {
+    @ObservedObject private var news = AppNews.shared
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let v = news.available {
+                card(icon: "arrow.down.app.fill", title: "Chili \(v) is out", close: { news.dismissUpdate() }) {
+                    Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Button { openURL(AppNews.storeURL) } label: {
+                        Text("Update").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
+                            .padding(.horizontal, 16).frame(height: 34).background(Theme.primary, in: Capsule())
+                    }
+                    .buttonStyle(.pressable).padding(.top, 4)
+                }
+            }
+            if !news.whatsNew.isEmpty {
+                card(icon: "sparkles", title: "New in Chili \(AppNews.version)", close: { news.dismissWhatsNew() }) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(news.whatsNew, id: \.self) { line in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Circle().fill(Theme.primary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                                Text(line).font(Typo.secondary).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: news.available)
+        .animation(.easeOut(duration: 0.3), value: news.whatsNew)
+        .task { await news.check() }
+    }
+
+    private func card<C: View>(icon: String, title: String, close: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon).scaledFont(22, cap: 1.35).foregroundStyle(Theme.primaryText)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(Typo.headline)
+                content()
+            }
+            Spacer(minLength: 0)
+            Button(action: close) {
+                Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
+                    .frame(width: 30, height: 30).background(Theme.fill, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .transition(.opacity)
+    }
+}
+
+/// When the server says this version is too old to keep working: one screen, one button.
+struct UpdateRequiredView: View {
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Image("Logo").resizable().scaledToFill().frame(width: 72, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            Text("Update Chili to keep going").font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+            Text("This version's had a good run. The new one has everything you've logged, waiting where you left it.")
+                .font(Typo.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Spacer()
+            Button { openURL(AppNews.storeURL) } label: {
+                Text("Update on the App Store").font(Typo.headline).foregroundStyle(Theme.onPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ground.ignoresSafeArea())
+        .interactiveDismissDisabled()
+    }
+}

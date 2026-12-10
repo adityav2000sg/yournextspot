@@ -185,6 +185,8 @@ struct MeUser: Codable, Equatable {
     /// Your top ten spots on a public web page, names and areas only. Off unless you turn it on.
     var publicList: Bool?
     var publicListUrl: String?
+    /// Set by the server when versions older than this must update to keep working.
+    var minVersion: String?
 }
 
 struct AuthResponse: Decodable { let token: String; let user: MeUser }

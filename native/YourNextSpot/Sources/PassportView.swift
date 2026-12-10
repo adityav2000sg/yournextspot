@@ -283,7 +283,7 @@ struct PassportData {
             if n == 1, oneOuting {
                 // Everyone came to the same one: nobody's ahead, and saying so beats picking one at random.
                 crewName = "Too close to call"
-                crewDetail = "\(tied.count) people, the same one \(one)"
+                crewDetail = "\(tied.count) people, one outing"
                 crewFoot = "One big night out doesn't crown anyone. Whoever's at the next one takes the lead."
             } else if n == 1 {
                 crewName = "Up for grabs"

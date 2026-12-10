@@ -1,6 +1,7 @@
 import SwiftUI
 import MapKit
 import GroupActivities
+import StoreKit
 
 /// Chili Showdown, full screen. Each phase of the room has its own screen.
 struct ShowdownView: View {
@@ -945,6 +946,26 @@ struct SDWinnerScreen: View {
         return "Won the final \(score). No take-backs."
     }
 
+    #if APPCLIP
+    @State private var getChili = false
+    /// The App Clip ends here: directions to the winner, and the full app to keep it.
+    private func actions(_ place: Place, _ w: SDCard) -> some View {
+        VStack(spacing: 10) {
+            bigButton("Save this spot: get Chili", icon: "arrow.down.app.fill", filled: true) { getChili = true }
+            bigButton("Directions", icon: "arrow.triangle.turn.up.right.diamond.fill", filled: false) {
+                mapItem(place).openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
+            }
+            HStack {
+                Spacer()
+                Button("Done") { sd.close() }
+            }
+            .font(Typo.headline).foregroundStyle(.white)
+            .padding(.horizontal, 8).padding(.top, 6)
+        }
+        .padding(.horizontal, 16)
+        .appStoreOverlay(isPresented: $getChili) { SKOverlay.AppClipConfiguration(position: .bottom) }
+    }
+    #else
     private func actions(_ place: Place, _ w: SDCard) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -972,6 +993,7 @@ struct SDWinnerScreen: View {
         }
         .padding(.horizontal, 16)
     }
+    #endif
 
     private func bigButton(_ title: String, icon: String, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

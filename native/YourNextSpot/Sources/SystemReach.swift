@@ -65,36 +65,3 @@ enum SpotlightIndex {
     }
 }
 
-// MARK: - Asking for a rating, once, at a good moment
-// Only after a visit you loved (Would go back or Obsessed), once you've logged 5 spots and had the app
-// for 3 days, never twice in the same version. Apple also caps it at three times a year.
-
-@MainActor
-enum ReviewMoment {
-    private static let firstSeenKey = "review.firstSeen"
-    private static let askedVersionKey = "review.askedVersion"
-
-    /// Call once at launch: remembers when the app was first opened.
-    static func noteLaunch() {
-        if UserDefaults.standard.object(forKey: firstSeenKey) == nil {
-            UserDefaults.standard.set(Date.now, forKey: firstSeenKey)
-        }
-    }
-
-    static func logged(_ visit: Visit, spots: Int) {
-        guard !AppConfig.demo, visit.rating.rawValue >= Rating.goBack.rawValue, spots >= 5 else { return }
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        guard UserDefaults.standard.string(forKey: askedVersionKey) != version else { return }
-        let first = UserDefaults.standard.object(forKey: firstSeenKey) as? Date ?? .now
-        guard Date.now.timeIntervalSince(first) > 3 * 86_400 else { return }
-        UserDefaults.standard.set(version, forKey: askedVersionKey)
-        // After the logging moment has had its say, not on top of it.
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            guard let scene = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive }) else { return }
-            AppStore.requestReview(in: scene)
-        }
-    }
-}

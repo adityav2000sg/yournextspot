@@ -3,11 +3,13 @@ import MapKit
 import ActivityKit
 import CoreSpotlight
 
+#if !APPCLIP
 @main
+#endif
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // dark first
-    init() { BrandFonts.register(); ReviewMoment.noteLaunch(); SpotlightIndex.refresh(Store.shared) }
+    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
             RootView()

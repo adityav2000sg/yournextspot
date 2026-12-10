@@ -6,6 +6,10 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>appclips:server-production-86e3bd3e.up.railway.app</string>
+	</array>
 	<key>com.apple.developer.group-session</key>
 	<true/>
 	<key>com.apple.developer.weatherkit</key>

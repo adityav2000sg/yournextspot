@@ -294,7 +294,7 @@ struct HomeEmpty: View {
             .staggerIn(1)
             HStack(spacing: 10) {
                 QuickStart(experience: .restaurant, title: "Last meal", sub: "Restaurants") { onSearch(.restaurant) }
-                QuickStart(experience: .coffee, title: "Last coffee", sub: "Cafés") { onSearch(.coffee) }
+                QuickStart(experience: .coffee, title: "Last café", sub: "Cafés") { onSearch(.coffee) }
                 QuickStart(experience: .bar, title: "Last drink", sub: "Bars") { onSearch(.bar) }
             }
             .fixedSize(horizontal: false, vertical: true)

@@ -25,7 +25,7 @@ enum Retention {
             let content = UNMutableNotificationContent()
             if spots < 3 {
                 content.title = "Your map's looking a bit empty"
-                content.body = "Last dinner, coffee or round of drinks out? Log it in ten seconds."
+                content.body = "Last dinner, café or round of drinks out? Log it in ten seconds."
             } else {
                 content.title = "Been anywhere good lately?"
                 content.body = "\(spots) spots on your map so far. Add the next one before it slips your mind."

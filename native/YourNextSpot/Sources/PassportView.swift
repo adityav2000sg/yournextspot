@@ -192,7 +192,7 @@ struct PassportData {
             for x in Experience.allCases {
                 let d = Dishes.tally(vs.filter { $0.place.experience == x })
                 if let top = d.first, top.count > 1 {
-                    let label = x == .restaurant ? "Top dish" : x == .coffee ? "Top coffee order" : "Top drink"
+                    let label = x == .restaurant ? "Top dish" : x == .coffee ? "Top café order" : "Top drink"
                     crave.append((top.name, "\(label) · " + plural(top.count, "times")))
                 }
             }
@@ -257,9 +257,9 @@ struct PassportData {
             $0.n != $1.n ? $0.n > $1.n : $0.last != $1.last ? $0.last > $1.last : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }.map { ($0.name, $0.n) }
         let solo = vs.filter { $0.with.isEmpty }.count
-        let crewTitle = e == .coffee ? "Coffee companion" : e == .bar ? "Drinking buddy" : e == .restaurant ? "Dinner date" : "Partner in crime"
-        let together = e == .coffee ? "coffees" : e == .bar ? "rounds" : e == .restaurant ? "meals" : "outings"
-        let one = e == .coffee ? "coffee" : e == .bar ? "round" : e == .restaurant ? "meal" : "outing"
+        let crewTitle = e == .coffee ? "Café companion" : e == .bar ? "Drinking buddy" : e == .restaurant ? "Dinner date" : "Partner in crime"
+        let together = e == .coffee ? "café visits" : e == .bar ? "rounds" : e == .restaurant ? "meals" : "outings"
+        let one = e == .coffee ? "café visit" : e == .bar ? "round" : e == .restaurant ? "meal" : "outing"
         func friend(_ n: String) -> Friend { store.friends.first { $0.name == n } ?? Friend(id: n, name: n) }
         let tied = withs.filter { $0.1 == withs.first?.1 }
         var crewName = withs.first?.0 ?? "Just you"
@@ -486,7 +486,7 @@ struct StampsBlock: View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         Block(fill: Theme.peach.opacity(0.55)) {
             HStack(alignment: .firstTextBaseline) {
-                Kicker(text: filter == .coffee ? "Areas you've had coffee in" : filter == .bar ? "Areas you've drunk in" : "Areas you've eaten in")
+                Kicker(text: filter == .coffee ? "Cafés you've tried, by area" : filter == .bar ? "Areas you've drunk in" : "Areas you've eaten in")
                 Spacer()
                 Text("\(stamps.count)").font(Typo.display(24))
             }
@@ -569,7 +569,7 @@ struct EmptyPassport: View {
     let filter: Experience?
     let accent: Color
     var onSearch: () -> Void
-    private var noun: String { filter == .coffee ? "coffee" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
+    private var noun: String { filter == .coffee ? "café" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
     var body: some View {
         VStack(spacing: 14) {
             Block(fill: accent, ink: .white) {

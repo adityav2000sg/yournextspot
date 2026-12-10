@@ -820,7 +820,7 @@ struct PickRow: View {
         switch RightNow.hour {
         case 5..<11: "Breakfast near you"
         case 11..<15: "Lunch near you"
-        case 15..<18: "Coffee near you"
+        case 15..<18: "Cafés near you"
         case 18..<22: "Dinner near you"
         default: "Drinks near you"
         }

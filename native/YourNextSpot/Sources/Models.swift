@@ -9,7 +9,7 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
     var id: String { rawValue }
 
     var name: String {
-        switch self { case .restaurant: "Restaurants"; case .coffee: "Coffee"; case .bar: "Bars" }
+        switch self { case .restaurant: "Restaurants"; case .coffee: "Cafés"; case .bar: "Bars" }
     }
     var single: String {
         switch self { case .restaurant: "Restaurant"; case .coffee: "Café"; case .bar: "Bar" }

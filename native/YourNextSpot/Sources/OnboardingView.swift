@@ -241,7 +241,7 @@ private struct WelcomeStep: View {
                 }
                 Text("Never forget\na good spot.").font(Typo.display(46)).lineSpacing(-6)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Restaurants, coffee and bars, logged in seconds, in any city. Your own food map, growing with every bite.")
+                Text("Restaurants, cafés and bars, logged in seconds, in any city. Your own food map, growing with every bite.")
                     .font(Typo.body).opacity(0.9).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.white)
@@ -367,7 +367,7 @@ extension Experience {
     var onboardLine: String {
         switch self {
         case .restaurant: "Long lunches to 3am noodles"
-        case .coffee: "Flat whites, filter, the lot"
+        case .coffee: "Coffee, tea, bakes and the rest"
         case .bar: "Negronis to natural wine"
         }
     }
@@ -687,7 +687,7 @@ private struct NudgeStep: View {
             VStack(spacing: 10) {
                 notification(title: "How was \(example)?", body: "Two taps and it's on your map.", time: "now")
                     .opacity(shown ? 1 : 0).offset(y: shown ? 0 : -16)
-                notification(title: "Been anywhere good lately?", body: "Dinner, coffee, a round of drinks: log the next one in ten seconds.", time: "Sun")
+                notification(title: "Been anywhere good lately?", body: "Dinner, a café, a round of drinks: log the next one in ten seconds.", time: "Sun")
                     .scaleEffect(0.95).opacity(shown ? 0.75 : 0).offset(y: shown ? 0 : -16)
             }
             .padding(.top, 10)

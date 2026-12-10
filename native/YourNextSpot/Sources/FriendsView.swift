@@ -222,6 +222,29 @@ struct FriendsView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
 
+            // Only here, with one friend picked: the places you've both been, three at a time, the rest a tap away.
+            if s.sharing, !s.bothBeen.isEmpty {
+                let total = max(s.bothBeen.count, profiles.bothCount(f) ?? 0)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        SectionHeader(title: "You've both been")
+                        Spacer()
+                        if total > 3 {
+                            NavigationLink { BothBeenList(friend: f, rows: s.bothBeen) } label: {
+                                Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                            }
+                        }
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
+                            if i > 0 { Divider().padding(.leading, 70) }
+                            ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: f, both: b) }.buttonStyle(.plain)
+                        }
+                    }
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
+                SectionHeader(title: "\(first(f.name))'s latest")
+            }
             if !s.sharing {
                 Text("\(first(f.name)) keeps their visits to themselves.").font(Typo.secondary).foregroundStyle(.secondary)
             } else if s.visits.isEmpty {

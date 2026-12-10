@@ -165,7 +165,7 @@ export function archetype(visits: ArchVisit[], opts: { timeZone?: string } = {})
 
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const facts = [
-    n ? `Restaurants ${pct(mix.restaurant)} · Coffee ${pct(mix.coffee)} · Bars ${pct(mix.bar)}` : "",
+    n ? `Restaurants ${pct(mix.restaurant)} · Cafés ${pct(mix.coffee)} · Bars ${pct(mix.bar)}` : "",
     places.size ? `${places.size} ${places.size === 1 ? "spot" : "spots"} in ${Math.max(1, cities.size)} ${cities.size === 1 ? "city" : "cities"}, ${areas.size} ${areas.size === 1 ? "area" : "areas"}` : "",
     peak ? `Usually out: ${peak}` : "",
     usual ? `Your usual: ${usual}` : "",

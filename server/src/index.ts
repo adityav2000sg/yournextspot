@@ -16,6 +16,7 @@ import { lockersRouter } from "./routes/lockers.js";
 import { photosRouter } from "./routes/photos.js";
 import { reportsRouter } from "./routes/reports.js";
 import { nativeRouter } from "./routes/native.js";
+import { adminRouter } from "./routes/admin.js";
 import { cloudPhotosRouter } from "./routes/cloudPhotos.js";
 import { placePhotosRouter } from "./routes/placePhotos.js";
 import { receiptReadRouter } from "./routes/receiptRead.js";
@@ -96,6 +97,7 @@ api.get("/places", requireAuth, async (req, res) => {
 api.use("/native/showdown", showdownRouter);
 api.use("/native", friendMatchesRouter);
 api.use("/native", nativeRouter);
+api.use("/native", adminRouter);
 api.use("/native", cloudPhotosRouter);
 api.use("/native", placePhotosRouter);
 api.use("/native", receiptReadRouter);

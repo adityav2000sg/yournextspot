@@ -134,6 +134,29 @@ export function favouritePlaces<V extends Keyed & { verdict: number | null; visi
     .map((p) => p.latest);
 }
 
+/**
+ * Their best places for the public list: every place whose top verdict is 4 ("Would go back") or 5 ("Obsessed"),
+ * Obsessed first, then the ones they've been to most, then the most recent. Each comes as its latest visit (for
+ * the place details), its top verdict and how many times they've been.
+ */
+export function bestPlaces<V extends Keyed & { verdict: number | null; visitDate: Date }>(vs: V[], max = 10) {
+  const places = new Map<string, { visit: V; visits: number; best: number }>();
+  for (const v of vs) {
+    const k = placeKey(v);
+    const p = places.get(k);
+    if (!p) places.set(k, { visit: v, visits: 1, best: v.verdict ?? 0 });
+    else {
+      p.visits++;
+      p.best = Math.max(p.best, v.verdict ?? 0);
+      if (v.visitDate.getTime() > p.visit.visitDate.getTime()) p.visit = v;
+    }
+  }
+  return [...places.values()]
+    .filter((p) => p.best >= 4)
+    .sort((a, b) => b.best - a.best || b.visits - a.visits || b.visit.visitDate.getTime() - a.visit.visitDate.getTime())
+    .slice(0, max);
+}
+
 export type ProfileStats = { spots: number; visits: number; cities: number; thisMonthSpots: number; since: string | null };
 
 /** The headline numbers. `since` is their first logged visit (ISO), or null with none. */

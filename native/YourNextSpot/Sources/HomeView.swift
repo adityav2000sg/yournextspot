@@ -3,7 +3,7 @@ import MapKit
 
 struct HomeView: View {
     @EnvironmentObject var store: Store
-    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place("cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : [])
+    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : [])
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
     @State private var showAll = false

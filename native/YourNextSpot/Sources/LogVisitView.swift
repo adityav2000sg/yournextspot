@@ -264,7 +264,7 @@ struct LogVisitView: View {
             moment = place.experience.defaultMoment
             if Launch.has("-moment") {
                 savedVisit = Visit(id: "demo-moment", place: place, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
-                                   vibes: ["Date night", "Worth the wait"], answers: ["order": "Crab spaghettini"], note: "", with: ["Priya"])
+                                   vibes: ["Date night", "Worth the wait"], answers: [:], note: "", with: ["Priya"])
             }
         }
     }

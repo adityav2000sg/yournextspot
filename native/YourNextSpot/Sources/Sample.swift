@@ -27,6 +27,8 @@ enum Sample {
         let prufrock = p("prufrock", "Prufrock Coffee", .coffee, "Specialty coffee", "Farringdon", 51.5197, -0.1093, ldn: true)
         let satans = p("satans", "Satan's Whiskers", .bar, "Cocktails", "Bethnal Green", 51.5296, -0.0565, ldn: true)
         let termini = p("termini", "Bar Termini", .bar, "Negronis and coffee", "Soho", 51.5136, -0.1320, ldn: true)
+        let atlasBar = p("atlas-bar", "Atlas", .bar, "Gin and champagne", "Bugis", 1.2995, 103.8576)
+        let odette = p("odette", "Odette", .restaurant, "Modern French", "Civic District", 1.2903, 103.8515)
         let brat = p("brat", "Brat", .restaurant, "Basque grill", "Shoreditch", 51.5241, -0.0774, ldn: true)
 
         func v(_ place: Place, _ daysAgo: Int, _ moment: String, _ r: Rating, _ vibes: [String], _ note: String, _ with: [String] = [], order: String = "") -> Visit {
@@ -36,6 +38,7 @@ enum Sample {
         }
         let visits = [
             v(cicheti, 2, "Dinner", .obsessed, ["Date night", "Worth the wait"], "Crab spaghettini was unreal. Sit at the counter next time.", ["Priya"], order: "Crab spaghettini"),
+            v(atlasBar, 4, "Evening", .obsessed, ["Cocktails", "Buzzy"], "The room alone is worth it. Martini from the trolley.", ["Priya"], order: "Atlas martini"),
             v(atlasCoffee, 6, "Morning", .goBack, ["Quiet", "Good food"], "Big windows, slow Sunday.", order: "Oat flat white"),
             v(jigger, 8, "Evening", .goBack, ["Buzzy", "Cocktails"], "Ask for the off-menu sour.", ["Arjun", "Mei"], order: "Negroni"),
             v(maxwell, 11, "Lunch", .goBack, ["Great value"], "Tian Tian queue was 20 minutes. Worth it.", order: "Chicken rice"),
@@ -60,7 +63,7 @@ enum Sample {
             SpotList(id: "l3", name: "Cheap and cheerful", emoji: "🍜", places: [maxwell, bao, dishoom]),
             SpotList(id: "l4", name: "Laptop cafés", emoji: "💻", places: [commonMan, prufrock, atlasCoffee]),
         ]
-        store.seedDemo(visits: visits, wants: [burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: friends, feed: feed,
+        store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: friends, feed: feed,
                        indexes: ["Singapore": CityIndex(restaurant: 9_800, coffee: 2_600, bar: 1_800), "London": CityIndex(restaurant: 15_000, coffee: 4_600, bar: 4_200)])
     }
 }

@@ -75,9 +75,9 @@ struct FriendsView: View {
             .sheet(isPresented: $findingFriends, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
             .alert("Add a friend by code", isPresented: $enteringCode) {
                 TextField("MAYA4821", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button("Add friend") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
+                Button("Send request") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
                 Button("Cancel", role: .cancel) { code = "" }
-            } message: { Text("Their friend code is their name and a number, like MAYA4821. It's on their profile in Chili.") }
+            } message: { Text("Their code is their name and a number, like MAYA4821, on their profile in Chili. They get a request and say yes. They don't need yours.") }
             .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
                     Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }

@@ -1,6 +1,7 @@
 import SwiftUI
 import BackgroundTasks
 import UserNotifications
+import CoreLocation
 
 // MARK: - House rules for every notification Chili sends
 
@@ -25,8 +26,8 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .arrival: "Your spots and your friends' picks when you land in another city."
         case .walkPast: "A heads-up when you're steps from a spot you saved."
         case .favourites: "Places you loved, when you're back in their city after a while."
-        case .howWasIt: "A nudge to rate a spot after you've been."
-        case .friends: "New friends, requests, and when you both want the same place."
+        case .howWasIt: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on)."
+        case .friends: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want."
         case .recap: "On the 1st: last month in numbers."
         case .comeback: "If you haven't logged anything for a few days."
         }
@@ -255,6 +256,14 @@ enum FriendWatch {
             c.title = "You and \(m.friends.first?.first ?? "a friend") both want to try \(m.place.name)"
             c.body = "That's not a coincidence, that's a reservation."
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(m.place.place))?.base64EncodedString() ?? ""]
+        } else if let v = store.friendVisits.first(where: { v in
+            !s.feed.contains(v.id) && v.rating.rawValue >= Rating.goBack.rawValue && store.visits(at: v.place).isEmpty
+                && Social.home(store).map { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < 50_000 } ?? true
+        }) {
+            // A friend loved somewhere near you that you haven't been to.
+            c.title = v.rating == .obsessed ? "\(first(v.friend.name)) is obsessed with \(v.place.name)" : "\(first(v.friend.name)) would go back to \(v.place.name)"
+            c.body = "You haven't been. That's fixable."
+            c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
         } else if let f = store.friends.first(where: { !s.friends.contains($0.id) }) {
             c.title = "\(first(f.name))'s in"
             c.body = "Your maps are officially an item. Go and see where they've been."

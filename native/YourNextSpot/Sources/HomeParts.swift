@@ -710,17 +710,49 @@ struct BestOfCard: View {
     }
 }
 
+/// A friend request on Home: one tap to say yes.
+struct FriendRequestRow: View {
+    let friend: Friend
+    @ObservedObject private var store = Store.shared
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(friend: friend, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(friend.name) wants to be friends").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(2)
+                Text("Say yes and you see each other's spots.").font(Typo.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) } } label: {
+                Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.secondary)
+                    .frame(width: 36, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("Not now")
+            Button { Task { await store.acceptRequest(friend) } } label: {
+                Text("Yes").scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
+                    .padding(.horizontal, 16).frame(minHeight: 36).background(Theme.primary, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .transition(.opacity)
+    }
+}
+
 /// Home: things waiting on you, under one title. The section isn't there at all when nothing is.
 struct OnYourPlate: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @ObservedObject private var queue = RateQueue.shared
     @ObservedObject private var social = Social.shared
+    @ObservedObject private var store = Store.shared
     var onRate: () -> Void
     var body: some View {
         // The same tests each card makes for itself, so the title never sits over an empty section.
-        if !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
+        if !store.incoming.isEmpty || !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
             TidyStack {
                 SectionHeader(title: "On your plate")
+                // Someone added your code: say yes right here.
+                ForEach(store.incoming) { f in FriendRequestRow(friend: f) }
                 // Landed somewhere new, or you and a friend both want the same spot.
                 SocialHomeCards()
                 // Bookings your calendar remembers and you haven't logged.
@@ -792,7 +824,7 @@ struct MakeItYours: View {
     var onImport: () -> Void
     var body: some View {
         let importing = ImportSuggestion.shows(store: store, queue: queue)
-        let walking = !walk.enabled && !walkDismissed && store.wantToGo.count >= 3 && !AppConfig.demo
+        let walking = !walk.enabled && !walkDismissed && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo
         let wallet = !walletClosed && WalletPromo.showsOnHome(card, signedIn: session.user != nil)
         Group {
             if importing || walking || wallet {

@@ -31,6 +31,8 @@ final class FindFriendsModel: ObservableObject {
     @Published var state: State = .idle
     @Published var onChili: [(contact: String, match: ContactMatch)] = []
     @Published var others: [PhoneContact] = []
+    /// iOS 18 "limited" access: Chili sees only the contacts you picked, so most friends can't be found.
+    @Published var limited = false
 
     nonisolated static func hash(_ email: String) -> String {
         SHA256.hash(data: Data(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
@@ -50,6 +52,7 @@ final class FindFriendsModel: ObservableObject {
             let ok = (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
             if !ok { state = .denied; return }
         }
+        limited = CNContactStore.authorizationStatus(for: .contacts) == .limited
         state = .loading
         let cc = PhoneNumbers.homeCode
         let contacts = await Task.detached(priority: .userInitiated) { () -> [PhoneContact] in
@@ -163,6 +166,14 @@ struct FindFriendsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { if model.state == .idle { await model.start() } }
+            // Back from Settings with more access: look again.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                let s = CNContactStore.authorizationStatus(for: .contacts)
+                if (model.state == .denied && s != .denied) || (model.limited && s == .authorized) {
+                    model.state = .idle
+                    Task { await model.start(allowed: true) }
+                }
+            }
             .sheet(item: $texting) { c in
                 MessageComposer(recipient: c.phone ?? "", body: inviteText).ignoresSafeArea()
             }
@@ -174,13 +185,22 @@ struct FindFriendsView: View {
         let q = search.trimmingCharacters(in: .whitespaces)
         let others = q.isEmpty ? model.others : model.others.filter { $0.name.localizedCaseInsensitiveContains(q) }
         return List {
+            if model.limited {
+                Section {
+                    Text("Chili can only see the few contacts you picked, so it can't find most of your friends. Give it full access in Settings, then come back.")
+                        .font(Typo.secondary).foregroundStyle(Theme.ink)
+                    Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                        .font(Typo.headline).foregroundStyle(Theme.primaryText)
+                }
+                .listRowBackground(Theme.card)
+            }
             Section {
                 if model.onChili.isEmpty {
                     Text("None of your contacts are on Chili yet. Be the first: invite a few below.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 if model.onChili.count < 3 {
-                    Text("Friends show up here once they join Chili with an email in your contacts.")
+                    Text("Friends show up here when the email they joined Chili with is in your contacts. If someone's missing, send them your link: one tap and you're friends.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 ForEach(model.onChili, id: \.match.id) { item in

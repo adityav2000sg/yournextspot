@@ -14,7 +14,9 @@ struct WhoWasThereSheet: View {
     @State private var contacts: [(full: String, first: String)] = []
     @FocusState private var searching: Bool
 
-    private var canReadContacts: Bool { CNContactStore.authorizationStatus(for: .contacts) == .authorized }
+    @State private var access = CNContactStore.authorizationStatus(for: .contacts)
+    /// Full access, or the contacts you chose to share (iOS 18's limited access): either way, they're searchable here.
+    private var canReadContacts: Bool { access == .authorized || access == .limited }
 
     private func matches(_ name: String) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -90,6 +92,18 @@ struct WhoWasThereSheet: View {
                             }
                         }
                     }
+                } else if access == .notDetermined {
+                    Section {
+                        Button {
+                            Task {
+                                _ = try? await CNContactStore().requestAccess(for: .contacts)
+                                access = CNContactStore.authorizationStatus(for: .contacts)
+                                if canReadContacts { contacts = await Self.loadContacts() }
+                            }
+                        } label: {
+                            Label("Search your contacts here", systemImage: "magnifyingglass").foregroundStyle(Theme.primaryText)
+                        }
+                    } footer: { Text("Names stay on your phone. Only the first name is saved with the visit.") }
                 } else {
                     Section {
                         Button { ContactsPresenter.pick { names in for n in names where !selected.contains(n) { selected.append(n) } } } label: {

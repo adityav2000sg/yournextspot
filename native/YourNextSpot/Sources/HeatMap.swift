@@ -167,11 +167,12 @@ struct HeatOverlay: View {
 
 /// What the colours mean, with real numbers.
 struct HeatLegend: View {
-    let top: Double
+    let grid: Heat.Grid
     let metric: Heat.Metric
-    @MainActor private var high: String {
-        if metric == .spend { return Money.format(Currency.symbol(MoneyData.make(Store.shared).home), top) }
-        let n = max(1, Int(top.rounded()))
+    /// The hottest spot's real count (the visits in the busiest area on screen), not the smoothed density.
+    private var high: String {
+        if metric == .spend { return "Most spent" }
+        let n = max(1, grid.hot.first.map { $0.places.map(\.1).reduce(0, +) } ?? Int(grid.top.rounded()))
         return "\(n) \(n == 1 ? "visit" : "visits")"
     }
     var body: some View {

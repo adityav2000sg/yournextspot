@@ -561,7 +561,7 @@ struct FullMapView: View {
         }
         .overlay(alignment: .bottomLeading) {
             if heat, let grid, grid.top > 0, selected == nil {
-                HeatLegend(top: grid.top, metric: metric.wrappedValue).padding(12).transition(.opacity)
+                HeatLegend(grid: grid, metric: metric.wrappedValue).padding(12).transition(.opacity)
             }
         }
         .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }

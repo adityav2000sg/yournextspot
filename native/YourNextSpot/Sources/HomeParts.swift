@@ -63,7 +63,12 @@ struct HomeHero: View {
             }
 
             HStack(spacing: 0) {
-                HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
+                // Tapping your spot count opens the full list of them.
+                NavigationLink(value: Route.spots) {
+                    HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows every spot you've been")
                 Divider().frame(height: 34)
                 // City and country coverage lives on Passport; Home keeps it simple.
                 HeroStat(value: Double(store.monthCount), label: "this month")
@@ -639,7 +644,11 @@ struct BestOfCard: View {
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(5))
             let lead = current?.color ?? Theme.primary
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Your best")
+                // Every spot, not just the top five: the full list, sortable and searchable.
+                NavigationLink(value: Route.spots) {
+                    SectionHeader(title: "Your best", action: store.spotCount > top.count ? "All \(store.spotCount) spots" : nil)
+                }
+                .buttonStyle(.plain)
                 if kinds.count > 1 {
                     // Scrolls sideways on a small phone or with large text, rather than squashing the pills.
                     ScrollView(.horizontal, showsIndicators: false) {

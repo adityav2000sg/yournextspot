@@ -20,6 +20,7 @@ import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
 import { compareTaste, pickTwin, sharedPlaces } from "../lib/tasteTwin.js";
+import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -102,8 +103,15 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     memberSince: user.createdAt,
     // Editors can hand-pick venue cover photos for everyone (see placePhotos.ts).
     admin: env.adminEmails.includes(user.email.toLowerCase()),
+    // Apps older than this show "Update Chili to keep going" (lib/appVersion.ts). Null: any version is fine.
+    minVersion: minAppVersion(),
   };
 }
+
+/** What version must-update is asking for, for checking a deploy. No sign-in needed; nothing personal. */
+nativeRouter.get("/app/version", (_req, res) => {
+  res.set("Cache-Control", "no-store").json(appVersionStatus());
+});
 
 async function signInWith(provider: "apple" | "google", sub: string, email: string | undefined, name: string | undefined) {
   const subField = provider === "apple" ? "appleSub" : "googleSub";

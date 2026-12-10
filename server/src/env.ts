@@ -17,6 +17,12 @@ export const env = {
   // Railway's production environment counts even if NODE_ENV was never set, so dev-only sign-ins and codes stay off there.
   isProd: process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT_NAME === "production",
 
+  // Must-update (lib/appVersion.ts): older apps are asked to update once the App Store has a newer version.
+  forceStoreUpdate: (process.env.FORCE_STORE_UPDATE ?? "on").toLowerCase() !== "off",
+  forceUpdateGraceMin: Math.max(0, Number(process.env.FORCE_UPDATE_GRACE_MIN ?? 30) || 0),
+  minAppVersion: process.env.MIN_APP_VERSION ?? "",
+  appStoreCountry: (process.env.APP_STORE_COUNTRY ?? "sg").toLowerCase(),
+
   resendApiKey: process.env.RESEND_API_KEY ?? "",
   otpFromEmail: process.env.OTP_FROM_EMAIL ?? "YourNextSpot <onboarding@resend.dev>",
 

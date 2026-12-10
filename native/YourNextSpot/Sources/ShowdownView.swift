@@ -55,7 +55,7 @@ struct SDStartScreen: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
-                    Text("Can't decide where to eat?").font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
+                    Text("Can't decide where to go?").font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
                     Text("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.")
                         .font(Typo.body).foregroundStyle(.secondary)
                 }
@@ -285,7 +285,7 @@ struct SDLobbyScreen: View {
     private func header(_ room: SDRoom) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
-            Text(room.players.count == 1 ? "Can't decide where to eat?" : "Where are we eating?")
+            Text(room.players.count == 1 ? "Can't decide where to go?" : "Where are we going?")
                 .font(Typo.display(34)).fixedSize(horizontal: false, vertical: true)
             if room.players.count == 1 {
                 Text("Give friends your code, or type theirs. Everyone swipes, the top four face off, and Chili names a winner. About two minutes.")
@@ -307,10 +307,12 @@ struct SDLobbyScreen: View {
                         .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(Array(room.code.enumerated()), id: \.offset) { i, ch in
+                    // Flexible: six fixed 62 pt boxes came to 412 pt, wider than a phone, and pushed the whole lobby off-screen.
                     Text(String(ch)).font(Typo.display(44)).foregroundStyle(Theme.ink)
-                        .frame(width: 62, height: 74)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity).frame(height: 64)
                         .background(Theme.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .staggerIn(i, step: 0.07)
                 }
@@ -326,7 +328,7 @@ struct SDLobbyScreen: View {
                     }
                 }
                 HStack(spacing: 10) {
-                    ShareLink(item: url, message: Text("Where are we eating? Join my Chili Showdown, code \(room.code)")) {
+                    ShareLink(item: url, message: Text("Where are we going? Join my Chili Showdown, code \(room.code)")) {
                         Label("Send link", systemImage: "paperplane.fill").font(Typo.headline)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .foregroundStyle(Theme.primaryText)
@@ -412,13 +414,19 @@ struct SDLobbyScreen: View {
 
     @ViewBuilder private var picks: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Your picks").font(Typo.display(22))
-                Spacer()
-                if !sd.pickable.isEmpty { Text("\(sd.myPicks.count) of 8").font(Typo.secondary).foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Stack the deck").font(Typo.display(22))
+                    Spacer()
+                    if !sd.pickable.isEmpty { Text("\(sd.myPicks.count) of 8 in").font(Typo.secondary).foregroundStyle(.secondary) }
+                }
+                if !sd.pickable.isEmpty {
+                    Text("Tick spots from your list to sneak them into the game. Everyone still swipes, so no promises.")
+                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             if sd.pickable.isEmpty {
-                Text("Nothing on your hit list yet, so we'll lean on places nearby. Save spots you want to try and they'll show up here next time.")
+                Text("Nothing on your list to sneak in yet. Save spots you want to try and you can stack the deck next time.")
                     .font(Typo.secondary).foregroundStyle(.secondary)
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -442,6 +450,7 @@ struct SDLobbyScreen: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(on ? "Take \(p.name) out of the deck" : "Add \(p.name) to the deck")
                         .sensoryFeedback(.selection, trigger: on)
                     }
                 }
@@ -1038,7 +1047,7 @@ struct ShowdownEntryCard: View {
                 Image(systemName: "bolt.fill").scaledFont(20, .black, cap: 1.35).foregroundStyle(.white)
                     .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Where are we eating?").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text("Where are we going?").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)

@@ -707,7 +707,7 @@ struct ShowdownActivity: GroupActivity {
     var metadata: GroupActivityMetadata {
         var m = GroupActivityMetadata()
         m.title = "Chili Showdown"
-        m.subtitle = "\(host) wants to pick where to eat"
+        m.subtitle = "\(host) wants to pick where to go"
         m.type = .generic
         m.previewImage = UIImage(named: "Logo")?.cgImage
         return m

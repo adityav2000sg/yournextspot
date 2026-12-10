@@ -63,7 +63,7 @@ struct LogSpotIntent: AppIntent {
 
 struct StartShowdownIntent: AppIntent {
     static var title: LocalizedStringResource = "Start a Showdown"
-    static var description = IntentDescription("Start a quick game with friends to decide where to eat.")
+    static var description = IntentDescription("Start a quick game with friends to decide where to go: restaurants, cafés or bars.")
     static var openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
         Showdown.shared.open()

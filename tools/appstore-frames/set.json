@@ -1,0 +1,9 @@
+[{"shot":"native/screenshots/raw-1.2/01-onboarding-welcome.png","title":"Meet Chili.","sub":"Every spot you've loved, finally in one place.","theme":"char","out":"01-welcome.png"},
+ {"shot":"native/screenshots/raw-1.2/05-place-burnt-ends.png","title":"Every spot,<br>looking its best.","sub":"Photos, hours and booking, in any city.","theme":"burgundy","out":"02-place.png"},
+ {"shot":"native/screenshots/raw-1.2/06-log-burnt-ends.png","title":"Rate it like<br>you mean it.","sub":"From Never again to Obsessed in one swipe.","theme":"burgundy","out":"03-log.png"},
+ {"shot":"native/screenshots/raw-1.2/07-moment-burnt-ends.png","title":"Every meal<br>is a moment.","sub":"Turn it into a poster for your story.","theme":"char","out":"04-moment.png"},
+ {"shot":"native/screenshots/raw-1.2/08-home.png","title":"Your city,<br>pinned.","sub":"Every restaurant, café and bar on one map.","theme":"burgundy","out":"05-home.png"},
+ {"shot":"native/screenshots/raw-1.2/passport.png","title":"Know your<br>own taste.","sub":"What kind of critic are you, really?","theme":"burgundy","out":"06-passport.png"},
+ {"shot":"native/screenshots/raw-1.2/09-surprise.png","title":"Can't decide?<br>Surprise me.","sub":"A spot worth the trip, picked for your taste.","theme":"char","out":"07-surprise.png"},
+ {"shot":"native/screenshots/raw-1.2/friends.png","title":"Where are<br>friends eating?","sub":"Steal their best finds.","theme":"burgundy","out":"08-friends.png"},
+ {"shot":"native/screenshots/raw-1.2/04-onboarding-reveal.png","title":"Goodbye,<br>Notes app.","sub":"Bring your lists in and watch the map grow.","theme":"burgundy","out":"09-reveal.png"}]

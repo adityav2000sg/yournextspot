@@ -654,13 +654,18 @@ struct FullMapView: View {
 struct VisitPhoto: View {
     let visit: Visit
     var corner: CGFloat = 16
+    /// A Lately poster: the venue's real (Google) photo, never a street view. Your own photo still wins.
+    var poster = false
     @ObservedObject private var cover = CoverPrefs.shared
     var body: some View {
         if !cover.usesVenue(visit.place.id), let f = visit.photoFiles.first, let img = PhotoCache.thumb(f) {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill())
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        } else if poster {
+            PlaceThumb(place: visit.place, size: CGSize(width: 336, height: 440), corner: corner, hero: true, googleMark: true)
         } else {
             PlaceThumb(place: visit.place, size: CGSize(width: 200, height: 200), corner: corner)
         }
     }
+
 }

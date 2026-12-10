@@ -161,6 +161,9 @@ enum FriendWatch {
     private static let d = UserDefaults.standard
 
     static func register() {
+        #if APPCLIP
+        return
+        #else
         BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
             let work = Task { @MainActor in
@@ -170,12 +173,17 @@ enum FriendWatch {
             task.expirationHandler = { work.cancel() }
             Task { @MainActor in FriendWatch.schedule() }
         }
+        #endif
     }
 
     static func schedule() {
+        #if APPCLIP
+        return
+        #else
         let r = BGAppRefreshTaskRequest(identifier: taskID)
         r.earliestBeginDate = Date.now.addingTimeInterval(3 * 3600)
         try? BGTaskScheduler.shared.submit(r)
+        #endif
     }
 
     private struct Seen: Codable {

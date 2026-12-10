@@ -39,6 +39,9 @@ final class FindFriendsModel: ObservableObject {
     /// `allowed` is a tap on "Find my friends": before that, say what happens before iOS asks.
     func start(allowed: Bool = false) async {
         if state == .loading || state == .asking { return }   // a second tap while it's already looking
+        #if APPCLIP
+        state = .denied; return
+        #else
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .denied || status == .restricted { state = .denied; return }
         if status == .notDetermined && !allowed { state = .explain; return }
@@ -77,6 +80,7 @@ final class FindFriendsModel: ObservableObject {
         }
         others = contacts.filter { !matched.contains($0.id) && $0.phone != nil }
         state = .ready
+        #endif
     }
 
     func add(_ m: ContactMatch) async {

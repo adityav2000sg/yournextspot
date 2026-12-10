@@ -346,7 +346,12 @@ struct FriendsView: View {
                         if let f = r.friend {
                             ZoomLink(value: Route.friend(f)) { LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: f) }.buttonStyle(.plain)
                         } else {
-                            LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: nil)
+                            // You too: your own Passport.
+                            Button { AppRouter.shared.tab = "passport" } label: {
+                                LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: nil).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens your Passport")
                         }
                     }
                 }
@@ -527,7 +532,7 @@ struct LeaderRow: View {
             Text(name).font(friend == nil ? Typo.headline : Typo.body).foregroundStyle(Theme.ink)
             Spacer()
             Text("\(count) \(count == 1 ? "spot" : "spots")").scaledFont(17, .semibold).monospacedDigit().foregroundStyle(Theme.ink)
-            if friend != nil { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
+            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
         }
     }
 }

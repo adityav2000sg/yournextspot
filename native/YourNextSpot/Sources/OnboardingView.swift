@@ -881,9 +881,18 @@ private struct RevealStep: View {
                 .aura(0.5, size: 460)
             }
             .scrollIndicators(.hidden)
-
-            PrimaryButton(title: "Keep going") { buzz(.medium); next() }
-                .padding(.horizontal, Theme.margin).padding(.bottom, 8)
+            // What's below scrolls softly under the button: the ground fades up behind it over 80pt.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PrimaryButton(title: "Keep going") { buzz(.medium); next() }
+                    .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 24)
+                    .background {
+                        LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground, location: 0.4)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -56)
+                            .ignoresSafeArea(edges: .bottom)
+                            .allowsHitTesting(false)
+                    }
+            }
         }
         .task(id: places.count) {
             if AppConfig.demo { count = places.count; cityCount = cities; areaCount = areas; mixOn = true; typeOn = true; cardOn = true; return }

@@ -588,7 +588,7 @@ struct CalendarBookingRow: View {
             Spacer()
             Button("Log it", action: log)
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
+                .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
                 .buttonStyle(.plain)
             Button(action: hide) {
                 Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.secondary)

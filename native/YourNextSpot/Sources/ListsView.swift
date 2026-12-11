@@ -23,7 +23,7 @@ struct SaveToListSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
-                                .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), shadow: false)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
                                 Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)

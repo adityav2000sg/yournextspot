@@ -127,7 +127,7 @@ struct FriendsView: View {
                                 .frame(minHeight: 36).buttonStyle(.plain)
                             Button("Accept") { Task { await store.acceptRequest(f) } }
                                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                                .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.primary, in: Capsule())
+                                .padding(.horizontal, 14).frame(minHeight: 36).emberFill(Capsule())
                                 .buttonStyle(.plain)
                         }
                     }
@@ -417,13 +417,13 @@ struct FriendCodeCard: View {
                     } label: {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc").scaledFont(16, .semibold, cap: 1.35)
                             .contentTransition(.symbolEffect(.replace))
-                            .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
+                            .frame(width: 44, height: 44).glass(Circle(), shadow: false)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(copied ? "Copied" : "Copy your code")
                     InviteShareLink {
                         Image(systemName: "square.and.arrow.up").scaledFont(16, .semibold, cap: 1.35)
-                            .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
+                            .frame(width: 44, height: 44).glass(Circle(), shadow: false)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Share your invite")
@@ -453,7 +453,7 @@ struct FaceButton: View {
             Image(systemName: icon).scaledFont(22, .medium, cap: 1.35)
                 .foregroundStyle(Theme.primaryText)
                 .frame(width: 60, height: 60)
-                .background(Theme.primary.opacity(0.12), in: Circle())
+                .glass(Circle(), shadow: false)
             Text(label).font(Typo.caption).foregroundStyle(Theme.primaryText)
         }
     }
@@ -555,7 +555,7 @@ struct LeaderRow: View {
                 .foregroundStyle(.secondary).frame(width: 18)
             if let friend { Avatar(friend: friend, size: 32) } else {
                 Image(systemName: "person.fill").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 32, height: 32).background(Theme.primary, in: Circle())
+                    .frame(width: 32, height: 32).emberFill(Circle(), glow: false)
             }
             Text(name).font(friend == nil ? Typo.headline : Typo.body).foregroundStyle(Theme.ink)
             Spacer()

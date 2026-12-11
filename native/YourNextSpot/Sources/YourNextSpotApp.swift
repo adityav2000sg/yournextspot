@@ -20,7 +20,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
                 .tint(Theme.primaryText)
-                .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
+                .preferredColorScheme(.dark)   // Ember is a dark design
         }
     }
 }
@@ -279,7 +279,7 @@ struct TopBar: View {
                     .scaledFont(16, .semibold)
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(Theme.primary, in: Circle())
+                    .emberFill(Circle())
                 }
             }
             .accessibilityLabel("Profile")

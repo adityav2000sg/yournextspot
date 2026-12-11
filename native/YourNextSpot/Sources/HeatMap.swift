@@ -244,7 +244,7 @@ struct HeatToggle: View {
                     }
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 12).frame(height: 32)
-                    .background(Theme.card, in: Capsule())
+                    .glass(Capsule(), shadow: false)
                     .padding(.vertical, 6).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Heat shows \(metric.title)")

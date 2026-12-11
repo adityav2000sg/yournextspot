@@ -247,7 +247,7 @@ struct BothWantCard: View {
                 Label("Plan it", systemImage: "paperplane.fill")
                     .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                     .frame(maxWidth: .infinity, minHeight: 38)
-                    .background(Theme.primary, in: Capsule())
+                    .emberFill(Capsule())
             }
             .padding(14)
         }
@@ -326,7 +326,7 @@ struct MatchBanner: View {
                 Spacer(minLength: 0)
                 ShareLink(item: Social.planMessage(match)) {
                     Text("Plan it").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                        .padding(.horizontal, 14).frame(height: 34).background(Theme.primary, in: Capsule())
+                        .padding(.horizontal, 14).frame(height: 34).emberFill(Capsule())
                 }
             }
             .padding(14)
@@ -342,7 +342,7 @@ struct TripBanner: View {
         Button { Social.shared.showTrip = true } label: {
             HStack(spacing: 14) {
                 Image(systemName: "airplane.arrival").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: 14, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
                     Text("\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") your friends love here").font(Typo.secondary).foregroundStyle(.secondary)
@@ -377,7 +377,7 @@ struct TripListView: View {
                         Label("Save them all as a list", systemImage: "bookmark.fill")
                             .font(Typo.headline).foregroundStyle(Theme.onPrimary)
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(Theme.primary, in: Capsule())
+                            .emberFill(Capsule())
                     }
                     .buttonStyle(.pressable)
                     VStack(spacing: 12) {

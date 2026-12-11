@@ -315,7 +315,7 @@ struct ShareComposer: View {
                         }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Theme.card, in: Capsule())
+                    .glass(Capsule(), shadow: false)
                     .sensoryFeedback(.selection, trigger: paint)
 
                     HStack(spacing: 8) {
@@ -353,7 +353,7 @@ struct ShareComposer: View {
                             Label("Share to your story", systemImage: "square.and.arrow.up")
                                 .font(Typo.headline).foregroundStyle(.white)
                                 .frame(maxWidth: .infinity, minHeight: 52)
-                                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .emberFill(Capsule())
                         }
                         .buttonStyle(.pressable)
                         HStack(spacing: 10) {

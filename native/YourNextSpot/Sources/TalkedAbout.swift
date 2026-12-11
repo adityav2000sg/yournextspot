@@ -122,7 +122,7 @@ struct TalkedAboutShelf: View {
                 Button { article = url } label: {
                     Label(credit, systemImage: "newspaper.fill").scaledFont(12, .semibold).lineLimit(1)
                         .padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(Theme.fill, in: Capsule())
+                        .glass(Capsule(), shadow: false)
                         .foregroundStyle(Theme.ink.opacity(0.8))
                 }
                 .buttonStyle(.plain)

@@ -679,7 +679,7 @@ struct PickCard: View {
     private var save: some View {
         let saved = store.isSaved(place)
         return HStack(spacing: 10) {
-            Button { if !saved { store.setHitList(place, on: true) } } label: {
+            Button { if !saved { store.undoable("Added \(place.name) to your Hit list") { store.setHitList(place, on: true) } } } label: {
                 Label(saved ? "On your hit list" : "Save for later", systemImage: saved ? "bookmark.fill" : "bookmark")
                     .font(Typo.secondary.weight(.semibold)).foregroundStyle(saved ? Theme.primaryText : Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)

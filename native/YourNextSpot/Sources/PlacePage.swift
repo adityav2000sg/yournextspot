@@ -141,7 +141,7 @@ struct PlacePage: View {
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         .task { await load() }
         .confirmationDialog("Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.deleteVisit(d) } } }
+            Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable("Deleted your visit to \(d.place.name)") { store.deleteVisit(d) } } } }
         }
         .fullScreenCover(item: Binding(get: { viewing.map(IdentifiedImage.init) }, set: { viewing = $0?.image })) { p in
             ZStack(alignment: .topTrailing) {

@@ -595,7 +595,7 @@ private struct HTMonths: View {
 
 /// Every verdict you gave this year as one heat bar, coldest (Never again) to hottest (Obsessed).
 private struct HTVerdicts: View {
-    /// Never again first, Obsessed last.
+    /// Counts indexed Never again first, Obsessed last. Drawn Obsessed first.
     let counts: [Int]
     @State private var grow = false
     private static let fills: [UInt32] = [0x5A4A46, 0x8E0F1E, 0xE5303F, 0xFF6A3D, 0xFFC46B]
@@ -606,7 +606,8 @@ private struct HTVerdicts: View {
         VStack(alignment: .leading, spacing: 14) {
             GeometryReader { g in
                 HStack(spacing: 4) {
-                    ForEach(given) { r in
+                    // Hottest first, so the bar reads in the same order as the numbers under it.
+                    ForEach(given.reversed()) { r in
                         Capsule().fill(Ember.c(Self.fills[r.rawValue - 1]))
                             .frame(width: max(8, (g.size.width - 4 * CGFloat(max(0, given.count - 1))) * CGFloat(counts[r.rawValue - 1]) / CGFloat(total) * (grow ? 1 : 0.02)))
                     }
@@ -648,15 +649,19 @@ struct WrappedSummaryCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(Array(d.top3.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 14) {
-                        Text("\(i + 1)").font(heading(i == 0 ? 66 : 48)).tracking(-2).foregroundStyle(Ember.hotNight)
+                        Text("\(i + 1)").font(heading(i == 0 ? 60 : 44)).tracking(-2).foregroundStyle(Ember.hotNight)
                             .frame(width: 46, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(t.place.name).font(heading(i == 0 ? 28 : 23)).tracking(-0.6).lineLimit(2).minimumScaleFactor(0.6)
-                            Text([t.place.realCuisine ?? t.place.experience.single, t.place.area.ifEmpty(t.place.cityName)]
-                                    .filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream2).lineLimit(1)
-                            Text(t.visits > 1 ? "\(t.rating.word) · \(t.visits) visits" : t.rating.word)
-                                .font(.system(size: 14, weight: .semibold)).foregroundStyle(HT.kicker)
+                        // Names never shrink to fit the height (they did, and came out smaller than the line under them):
+                        // only a long name narrows, and the facts sit on one line.
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(t.place.name).font(heading(i == 0 ? 28 : 23)).tracking(-0.6)
+                                .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                            let meta = [t.place.realCuisine ?? t.place.experience.single, t.place.area.ifEmpty(t.place.cityName)]
+                                .filter { !$0.isEmpty }.joined(separator: " · ")
+                            (Text(meta.isEmpty ? "" : meta + " · ").foregroundStyle(HT.cream2)
+                             + Text(t.visits > 1 ? "\(t.rating.word), \(t.visits) visits" : t.rating.word).foregroundStyle(HT.kicker))
+                                .font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if i < d.top3.count - 1 { Rectangle().fill(HT.line).frame(height: 1) }

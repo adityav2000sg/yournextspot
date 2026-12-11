@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 /// Save a spot to one or more of your lists, or start a new one.
 struct SaveToListSheet: View {
@@ -213,35 +214,38 @@ struct ListDetailView: View {
         let list = store.lists.first { $0.id == listID }
         let places = store.places(inList: listID)
         let name = isHitList ? "Hit list" : (list?.name ?? "List")
+        // Only places in the city Home is showing get hours: that's the clock we know.
+        let zone: TimeZone? = RightNow.zone
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 18) {
                 if isHitList || list != nil {
                     if places.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Nothing here yet.").font(Typo.title)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Poster(line: "Nothing here yet.", size: 30)
                             Text(isHitList ? "Spots you want to try land here." : "Fill it with spots you've been to or want to try.")
-                                .font(Typo.body).foregroundStyle(.secondary)
+                                .font(.system(.body)).foregroundStyle(Ember.ink2)
                         }
                         .padding(.top, 24)
                     } else {
-                        Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(Typo.secondary).foregroundStyle(.secondary)
-                        VStack(spacing: 0) {
-                            ForEach(places) { p in
+                        Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
                                 ZoomLink(value: Route.place(p)) {
-                                    ResultRow(experience: p.experience, title: p.name, subtitle: p.subtitle, badge: store.visited(p) ? "Been" : nil)
+                                    ListSpotRow(place: p, been: store.visited(p),
+                                                zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.row)
                                 .contextMenu {
                                     Button("Remove from \(name)", systemImage: "minus.circle") { withAnimation(.snappy) { store.undoable("Took \(p.name) off \(name)") { store.set(p, inList: listID, on: false) } } }
                                 }
+                                if i < places.count - 1 { EmberHairline(inset: ListSpotRow.thumb + 16) }
                             }
                         }
-                        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                     }
-                    PrimaryButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 8)
+                    EmberButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 6)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
         }
         .background(Theme.ground)
         .navigationTitle(name)
@@ -266,6 +270,79 @@ struct ListDetailView: View {
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
     }
+}
+
+/// A spot on a list page, straight on the page: its photo, its name, what and where it is, then what's useful
+/// right now (open or not, from hours already on the phone; price; how far). Never a network call per row.
+struct ListSpotRow: View {
+    static let thumb: CGFloat = 72
+    let place: Place
+    var been = false
+    /// The clock to read hours on. Nil skips hours (a place in another city).
+    var zone: TimeZone? = nil
+
+    var body: some View {
+        HStack(spacing: 16) {
+            PlaceThumb(place: place, size: CGSize(width: Self.thumb * 2, height: Self.thumb * 2), corner: 16)
+                .frame(width: Self.thumb, height: Self.thumb)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                facts
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            EmberChevron()
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var what: String {
+        let area = (place.areaName ?? place.area).ifEmpty(place.city)
+        return [place.realCuisine ?? place.experience.single, area].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// "Open · closes 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
+    private var hours: (open: Bool, state: String, detail: String?)? {
+        guard let zone, let raw = PlaceInfoStore.shared.cached(place)?.hours, let oh = OpeningHours(raw),
+              let st = oh.status(in: zone) else { return nil }
+        let bits = st.text.components(separatedBy: " · ")
+        return (st.open, bits.first ?? st.text, bits.count > 1 ? bits[1] : nil)
+    }
+
+    private var distance: String? {
+        guard let me = Here.shared.last else { return nil }
+        let m = CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: place.lat, longitude: place.lng))
+        guard m < 200_000 else { return nil }
+        return Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+    }
+
+    @ViewBuilder private var facts: some View {
+        let h = hours
+        let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance].compactMap { $0 }
+        if been || h != nil || !rest.isEmpty {
+            HStack(spacing: 6) {
+                if been {
+                    Label("Been", systemImage: "checkmark").labelStyle(TightLabel())
+                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
+                }
+                if let h {
+                    if been { dot }
+                    Text(h.state).font(.system(.footnote, weight: .semibold)).foregroundStyle(h.open ? Ember.ink : Ember.ink3)
+                }
+                ForEach(Array(rest.enumerated()), id: \.offset) { i, t in
+                    if i > 0 || been || h != nil { dot }
+                    Text(t).font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                }
+            }
+            .lineLimit(1)
+            .padding(.top, 1)
+        }
+    }
+
+    private var dot: some View { Text("·").font(.system(.footnote)).foregroundStyle(Ember.ink3) }
 }
 
 /// Fill a list from your own spots and your hit list, with search.

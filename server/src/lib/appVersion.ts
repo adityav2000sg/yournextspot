@@ -37,7 +37,11 @@ export function pickMinVersion(opts: { floor: string; force: boolean; graceMin: 
 
 async function refresh() {
   try {
-    const r = await fetch(`https://itunes.apple.com/lookup?id=${APP_ID}&country=${env.appStoreCountry}`, { signal: AbortSignal.timeout(5000) });
+    // Apple's lookup sits behind a CDN that can serve the old version for many hours after a release
+    // (1.3 went live 10 Dec 20:44 UTC; this URL still said 1.2 seven hours later). A throwaway query
+    // parameter gets a fresh answer every time.
+    const url = `https://itunes.apple.com/lookup?id=${APP_ID}&country=${env.appStoreCountry}&_=${Date.now()}`;
+    const r = await fetch(url, { headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(5000) });
     if (!r.ok) return;
     const j = (await r.json()) as { results?: { version?: string; currentVersionReleaseDate?: string }[] };
     const a = j.results?.[0];

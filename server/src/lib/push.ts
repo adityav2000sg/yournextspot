@@ -121,30 +121,37 @@ export function friendAlert(ev: FriendEvent, fromName: string | null | undefined
   }
 }
 
+export type Alert = { title: string; body: string };
+
+/** The Showdown invite, in the app's voice. Opens the game when tapped. */
+export function showdownInviteAlert(fromName: string | null | undefined): Alert {
+  return { title: `${firstName(fromName)} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." };
+}
+
 /**
- * Tells `toUserId`'s phones that `fromUserId` asked to be friends, said yes, or added them through their invite
- * link. Only phones with the Friends switch on. Apple's "this phone is gone" answers remove the address.
+ * Sends one alert to every phone `toUserId` has signed in on, if that phone has the Friends switch on (everything
+ * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
+ * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: FriendEvent): Promise<void> {
-  if (!hasPush) return;
+export async function pushToUser(toUserId: string, alert: Alert, opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string> }): Promise<boolean> {
+  if (!hasPush) return false;
   try {
-    const [from, to, tokens] = await Promise.all([
-      prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } }),
+    const [to, tokens] = await Promise.all([
       prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
       prisma.pushToken.findMany({ where: { userId: toUserId, friends: true }, select: { token: true, sandbox: true } }),
     ]);
-    if (!from || !to || tokens.length === 0) return;
-    const { title, body } = friendAlert(ev, from.displayName);
+    if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);
     const payload = {
       aps: {
-        alert: { title, body },
-        "thread-id": "friends",
+        alert,
+        "thread-id": opts.thread,
         ...(quiet ? { "interruption-level": "passive" } : { sound: "default" }),
       },
-      kind: "friends",
+      kind: opts.kind,
+      ...(opts.data ?? {}),
     };
-    const results = await Promise.all(tokens.map(async (t) => ({ t, r: await send(t.token, t.sandbox, payload, `friend-${ev}-${fromUserId}`) })));
+    const results = await Promise.all(tokens.map(async (t) => ({ t, r: await send(t.token, t.sandbox, payload, opts.collapseId) })));
     const isGone = (r: Sent) => r.status === 410 || (r.status === 400 && (r.reason === "BadDeviceToken" || r.reason === "DeviceTokenNotForTopic"));
     const gone = results.filter(({ r }) => isGone(r)).map(({ t }) => t.token);
     if (gone.length) await prisma.pushToken.deleteMany({ where: { token: { in: gone } } });
@@ -153,6 +160,23 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
       console.warn(r.status === 403 ? `Apple refused our push key (${r.reason ?? ""}): check APNS_KEY_ID and APNS_KEY.`
                                     : `Push not delivered (${r.status} ${r.reason ?? ""})`);
     }
+    return results.some(({ r }) => r.status === 200);
+  } catch (e) {
+    console.warn("Push failed:", e);
+    return false;
+  }
+}
+
+/**
+ * Tells `toUserId`'s phones that `fromUserId` asked to be friends, said yes, or added them through their invite
+ * link. Only phones with the Friends switch on.
+ */
+export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: FriendEvent): Promise<void> {
+  if (!hasPush) return;
+  try {
+    const from = await prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } });
+    if (!from) return;
+    await pushToUser(toUserId, friendAlert(ev, from.displayName), { thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}` });
   } catch (e) {
     console.warn("Friend push failed:", e);
   }

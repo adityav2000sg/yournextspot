@@ -79,6 +79,11 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             }
             return
         }
+        // A friend asked you into their Showdown: straight into the game.
+        if kind == "showdown", let code = info["code"] as? String, !code.isEmpty {
+            await MainActor.run { Showdown.shared.open(code: code) }
+            return
+        }
         if kind == "recap" || kind == "friends" {
             await MainActor.run {
                 AppRouter.shared.tab = kind == "recap" ? "passport" : "friends"

@@ -1,0 +1,1 @@
+Build 62 (claude/build-62-1796969387 at e9fcf33), demo Singapore, iPhone 17 Pro sim. Passport card and eating type use a demo archetype (The Explorer) and a -route arg added only for these shots, not committed. Never merge.

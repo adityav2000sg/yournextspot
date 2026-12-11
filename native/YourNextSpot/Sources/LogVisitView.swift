@@ -203,7 +203,7 @@ struct LogVisitView: View {
                             // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
                             .confirmationDialog("Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {
-                                    if let editing { withAnimation { store.deleteVisit(editing) } }
+                                    if let editing { withAnimation { store.undoable("Deleted your visit to \(editing.place.name)") { store.deleteVisit(editing) } } }
                                     dismiss()
                                 }
                             }
@@ -345,8 +345,10 @@ struct LogVisitView: View {
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
-        if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
-        result = store.log(visit, rankPosition: rank)
+        result = store.undoable(isEdit ? "Saved your changes to \(spot.name)" : "Logged \(spot.name)") {
+            if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
+            return store.log(visit, rankPosition: rank)
+        }
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false

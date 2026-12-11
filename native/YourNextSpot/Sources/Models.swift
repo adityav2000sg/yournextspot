@@ -317,6 +317,53 @@ final class Store: ObservableObject {
     @Published private(set) var bannerIsError = false
     func fail(_ message: String) { banner = message; bannerIsError = true }
 
+    // MARK: Undo: five seconds to take back a log, a delete or a list change
+
+    struct UndoOffer: Equatable { let id = UUID(); let text: String }
+    @Published private(set) var undoOffer: UndoOffer?
+    private var undoRevert: (() -> Void)?
+    private struct Snap { let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
+
+    /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
+    @discardableResult
+    func undoable<T>(_ text: String, _ change: () -> T) -> T {
+        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+        let out = change()
+        undoRevert = { [weak self] in self?.restore(snap) }
+        undoOffer = UndoOffer(text: text)
+        return out
+    }
+
+    func undo() {
+        guard let r = undoRevert else { return }
+        undoRevert = nil
+        undoOffer = nil
+        r()
+    }
+
+    func dropUndo(_ offer: UndoOffer) {
+        guard undoOffer == offer else { return }
+        undoOffer = nil
+        undoRevert = nil
+    }
+
+    /// Puts things back as they were, and syncs only what differs.
+    private func restore(_ snap: Snap) {
+        let now = Dictionary(visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let then = Dictionary(snap.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        visits = snap.visits
+        for id in now.keys where then[id] == nil { enqueue(.deleteVisit(id)) }
+        for (id, v) in then where now[id] != v { enqueue(.putVisit(id)) }
+        if wantToGo != snap.wantToGo { wantToGo = snap.wantToGo; enqueue(.putList(Self.hitListKey)) }
+        let nowL = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let thenL = Dictionary(snap.lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        lists = snap.lists
+        for id in nowL.keys where thenL[id] == nil { enqueue(.deleteList(id)) }
+        for (id, l) in thenL where nowL[id] != l { enqueue(.putList(id)) }
+        rankings = snap.rankings
+        save()
+    }
+
     private var pending: [PendingOp] = []
     /// Changes the server refused as they were. Kept on this phone (never wiped by a sync) and offered again next launch.
     private var rejected: Set<String> = []
@@ -482,8 +529,14 @@ final class Store: ObservableObject {
 
     func deleteVisit(_ v: Visit) {
         visits.removeAll { $0.id == v.id }
-        Photos.delete(v.photoFiles)
         enqueue(.deleteVisit(v.id))
+        // The photos go once Undo has had its chance, and only if the visit didn't come back.
+        let files = v.photoFiles, id = v.id
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard let self, !self.visits.contains(where: { $0.id == id }) else { return }
+            Photos.delete(files)
+        }
     }
 
     /// Gives a place a better neighbourhood name everywhere it's saved, and syncs what changed.

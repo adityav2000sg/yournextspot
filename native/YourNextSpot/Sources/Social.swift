@@ -121,6 +121,7 @@ final class Social: ObservableObject {
         let places = t.places.map(\.place.place)
         guard let first = places.first else { return }
         let name = "\(t.city), from friends"
+        store.undoable("Saved \(places.count) spots to \(name)") {
         if let existing = store.lists.first(where: { $0.name == name }) {
             for p in places where !existing.places.contains(p) { store.toggle(p, in: existing) }
         } else {
@@ -129,7 +130,7 @@ final class Social: ObservableObject {
                 for p in places.dropFirst() { store.toggle(p, in: l) }
             }
         }
-        store.banner = "Saved \(places.count) spots to \(name)"
+        }
     }
 }
 

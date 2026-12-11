@@ -220,6 +220,28 @@ struct RootView: View {
     }
 }
 
+/// "Logged Kiln. Undo": a dark glass pill with five seconds to take it back.
+struct UndoToast: View {
+    let text: String
+    var undo: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink).lineLimit(2)
+            Spacer(minLength: 8)
+            Button { undo() } label: {
+                Text("Undo").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
+                    .padding(.horizontal, 14).frame(minHeight: 36)
+            }
+            .buttonStyle(.pressable)
+            .sensoryFeedback(.impact(weight: .medium), trigger: text)
+        }
+        .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 6)
+        .glass(Capsule(), dark: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Undo") { undo() }
+    }
+}
+
 /// A small floating notice at the top of the screen.
 struct Toast: View {
     let icon: String
@@ -321,6 +343,10 @@ struct BannerStack: View {
             if !net.online {
                 Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
             }
+            if let u = store.undoOffer {
+                UndoToast(text: u.text) { store.undo() }
+                    .task(id: u.id) { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { withAnimation { store.dropUndo(u) } } }
+            }
             if let b = store.banner {
                 Toast(icon: store.bannerIsError ? "exclamationmark.circle.fill" : "checkmark.circle.fill", text: b)
                     // Keyed to the text: a newer banner gets its own 3.5 s instead of the old one's timer clearing it.
@@ -331,10 +357,11 @@ struct BannerStack: View {
         .padding(.horizontal, 16)
         .animation(.snappy, value: net.online)
         .animation(.snappy, value: store.banner)
+        .animation(.snappy, value: store.undoOffer)
         .frame(maxHeight: .infinity, alignment: .top)
-        .onChange(of: store.banner != nil || !net.online, initial: true) { _, on in
+        .onChange(of: store.banner != nil || store.undoOffer != nil || !net.online, initial: true) { _, on in
             if on { ToastWindow.shared.show(true) }
-            else { Task { try? await Task.sleep(for: .seconds(0.4)); if Store.shared.banner == nil && Connectivity.shared.online { ToastWindow.shared.show(false) } } }
+            else { Task { try? await Task.sleep(for: .seconds(0.4)); if Store.shared.banner == nil && Store.shared.undoOffer == nil && Connectivity.shared.online { ToastWindow.shared.show(false) } } }
         }
     }
 }

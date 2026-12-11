@@ -12,11 +12,16 @@ struct SaveToListSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     ListRow(icon: "bookmark.fill", name: "Hit list", count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
-                        withAnimation(.snappy) { store.setHitList(place, on: !store.wantToGo.contains(place)) }
+                        withAnimation(.snappy) {
+                            let on = !store.wantToGo.contains(place)
+                            store.undoable(on ? "Added \(place.name) to your Hit list" : "Took \(place.name) off your Hit list") { store.setHitList(place, on: on) }
+                        }
                     }
                     ForEach(store.lists) { l in
                         ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
-                            withAnimation(.snappy) { store.toggle(place, in: l) }
+                            withAnimation(.snappy) {
+                                store.undoable(l.placeIDs.contains(place.id) ? "Took \(place.name) off \(l.name)" : "Added \(place.name) to \(l.name)") { store.toggle(place, in: l) }
+                            }
                         }
                     }
                     Button { naming = true } label: {
@@ -43,7 +48,7 @@ struct SaveToListSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: "New list", action: "Create") { name in
-                    withAnimation(.snappy) { _ = store.newList(name, with: place) }
+                    withAnimation(.snappy) { _ = store.undoable("Made \(name) with \(place.name) in it") { store.newList(name, with: place) } }
                 }
             }
         }
@@ -227,7 +232,7 @@ struct ListDetailView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
-                                    Button("Remove from \(name)", systemImage: "minus.circle") { withAnimation(.snappy) { store.set(p, inList: listID, on: false) } }
+                                    Button("Remove from \(name)", systemImage: "minus.circle") { withAnimation(.snappy) { store.undoable("Took \(p.name) off \(name)") { store.set(p, inList: listID, on: false) } } }
                                 }
                             }
                         }
@@ -251,13 +256,13 @@ struct ListDetailView: View {
                     } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("List options")
                     .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button("Delete list", role: .destructive) { if let list { store.deleteList(list); dismiss() } }
+                        Button("Delete list", role: .destructive) { if let list { store.undoable("Deleted \(list.name)") { store.deleteList(list) }; dismiss() } }
                     }
                 }
             }
         }
         .sheet(isPresented: $renaming) {
-            ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { store.renameList(listID, to: $0) }
+            ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { new in store.undoable("Renamed it \(new)") { store.renameList(listID, to: new) } }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
     }
@@ -279,7 +284,7 @@ struct AddSpotsSheet: View {
         NavigationStack {
             List(shown) { p in
                 let on = inList.contains(p.id)
-                Button { withAnimation(.snappy) { store.set(p, inList: listID, on: !on) } } label: {
+                Button { withAnimation(.snappy) { store.undoable(on ? "Took \(p.name) off" : "Added \(p.name)") { store.set(p, inList: listID, on: !on) } } } label: {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 2) {

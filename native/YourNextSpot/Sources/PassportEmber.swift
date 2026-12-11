@@ -369,7 +369,7 @@ struct EmberCities: View {
                    line: "\(rows.count) \(rows.count == 1 ? "city" : "cities")" + (countries > 1 ? ", \(countries) countries." : "."), size: 32)
             WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
-                .padding(.horizontal, -Theme.margin)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
                     let share = min(1, Double(r.row.spots) / Double(max(r.row.index, 1)))
@@ -413,8 +413,6 @@ struct EmberCities: View {
 /// The globe: still, muted, with your cities glowing and labelled on glass.
 struct WorldGlobe: View {
     let cities: [(City, Int)]
-    /// Night: the satellite globe, warmed. Day: Apple's muted standard globe, a cream sphere with warm land.
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let pts = cities.map { $0.0.center }
         let lat = pts.isEmpty ? 15 : pts.map(\.latitude).reduce(0, +) / Double(pts.count)
@@ -435,11 +433,9 @@ struct WorldGlobe: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(scheme == .light ? .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll) : .imagery(elevation: .realistic))
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .allowsHitTesting(false)
-        .overlay(RadialGradient(colors: [.clear, Ember.char.opacity(0.25), Ember.char], center: .center, startRadius: 90, endRadius: 220).allowsHitTesting(false))
-        .overlay(Color(red: 0.3, green: 0.02, blue: 0.04).opacity(scheme == .light ? 0 : 0.28).blendMode(.multiply).allowsHitTesting(false))
         .accessibilityHidden(true)
     }
 }

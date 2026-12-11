@@ -356,7 +356,7 @@ struct QuickStart: View {
 
 /// A little city of blocks; pins drop in one by one and the first one keeps pulsing.
 /// First launch: the planet, spinning slowly, then a flight down to wherever you are right now, landing on a
-/// glowing pin. Apple's satellite globe (free, no assets to ship), so it's real imagery of your own city.
+/// glowing pin. Apple's own standard map, the same style as the rest of the app.
 struct EmptyMapHero: View {
     var body: some View { GlobeHero(height: 220) }
 }
@@ -398,7 +398,7 @@ struct GlobeHero: View {
                 }
             }
         }
-        .mapStyle(.imagery(elevation: .realistic))
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -478,155 +478,135 @@ struct WantCard: View {
     }
 }
 
-/// Full-screen map with experience filters.
+/// Full-screen map with experience filters. Its own Ember header (back, title, kind pills), so nothing the system
+/// does to a navigation bar over a map can hide it.
 struct FullMapView: View {
     @EnvironmentObject var store: Store
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
     @State private var filter: Experience? = nil
     @State private var position: MapCameraPosition = .automatic
     @State private var selected: Place?
     /// Held a pin: its verdicts are up at the foot of the map.
     @State private var rating: Place?
-    @AppStorage("map.heat") private var heat = false
     /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
     @State private var fresh: Set<String> = []
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
-    @State private var samples: [Heat.Sample] = []
-    @State private var grid: Heat.Grid?
-    @AppStorage("map.heatMetric") private var metricRaw = Heat.Metric.visits.rawValue
-    @State private var hotArea: Heat.Grid.Hot?
     @State private var framed = false
-
-    private var metric: Binding<Heat.Metric> {
-        Binding(get: { Heat.Metric(rawValue: metricRaw) ?? .visits }, set: { metricRaw = $0.rawValue })
-    }
+    @State private var taps = 0
 
     private func recompute() {
         var seen = Set<String>()
         placesVisited = visits.sorted { $0.visitDate > $1.visitDate }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
-        samples = Heat.samples(visits, metric: metric.wrappedValue)
-        regrid()
-    }
-
-    /// The heat per neighbourhood. Doesn't depend on the camera: the glows are map annotations and move with it.
-    private func regrid() {
-        guard heat else { return }
-        let g = Heat.grid(samples)
-        withAnimation(.easeOut(duration: 0.3)) { grid = g }
     }
 
     /// Every spot you have, wherever it is: the map is the one place that never hides a city.
     private var visits: [Visit] { store.visits.filter { filter == nil || $0.place.experience == filter } }
     private var wants: [Place] { store.wantToGo.filter { filter == nil || $0.experience == filter } }
+    private var kinds: [Experience] { Experience.allCases.filter { e in store.visits.contains { $0.place.experience == e } || store.wantToGo.contains { $0.experience == e } } }
 
     var body: some View {
         map
-        // Everywhere and Heat float on the map, top left (Apple's own controls sit top right), so the filter
-        // row above never gets squeezed and cut off.
+        // Everywhere floats on the map, top left (Apple's own controls sit top right).
         .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 0) {
-                if store.cities.count > 1 { fitButton }
-                HeatToggle(on: $heat, metric: metric)
-            }
-            .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
-            .padding(.leading, 12)
-            .padding(.top, 6)
-        }
-        .overlay(alignment: .bottomLeading) {
-            if heat, let grid, grid.top > 0, selected == nil {
-                HeatLegend(grid: grid, metric: metric.wrappedValue).padding(12).transition(.opacity)
+            if store.cities.count > 1 {
+                fitButton
+                    .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
+                    .padding(.leading, 12)
+                    .padding(.top, 6)
             }
         }
-        .onChange(of: heat) { _, on in if on { regrid() } else { grid = nil } }
-        .onChange(of: metricRaw) { _, _ in recompute() }
-        .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
             framed = true
             position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
-            let seen = Heat.seenPins
+            let seen = MapPins.seen
             let all = Set(store.visits.map(\.place.id))
             // The very first time it's all new, so nothing pulses; pins just drop in.
             fresh = seen.isEmpty ? [] : all.subtracting(seen)
-            Heat.seenPins = seen.union(all)
+            MapPins.seen = seen.union(all)
         }
-        .safeAreaInset(edge: .top) {
-            HStack(spacing: 8) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
-                        ForEach(Experience.allCases) { e in
-                            Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 16)
-                }
-            }
-            .padding(.vertical, 8)
-            .background(.bar)
-        }
+        .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom) {
             if let p = rating {
                 PinVerdictBar(place: p) { withAnimation(.easeOut(duration: 0.25)) { rating = nil } }
                     .id(p.id)
                     .transition(.opacity)
-            } else if let p = selected { card(p).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            } else if let p = selected { card(p).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.25), value: rating?.id)
-        .animation(.spring(duration: 0.35), value: selected?.id)
-        .animation(.easeInOut(duration: 0.4), value: heat)
-        .navigationTitle(store.cities.count > 1 ? "Your spots" : store.city.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .animation(.easeOut(duration: 0.3), value: selected?.id)
+        .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .sensoryFeedback(.selection, trigger: taps)
+    }
+
+    /// Back, the title, and the kind pills on the Ember ground, always there.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                Text(store.cities.count > 1 ? "Your spots" : store.city.name)
+                    .font(Typo.display(20)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(1)
+                    .padding(.horizontal, 60)
+                HStack {
+                    Button { taps += 1; dismiss() } label: {
+                        Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                            .frame(width: 44, height: 44).glass(Circle(), dark: false)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Back")
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 14)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button { taps += 1; withAnimation(.snappy) { filter = nil; selected = nil } } label: { Chip(text: "All", selected: filter == nil) }
+                        .accessibilityAddTraits(filter == nil ? .isSelected : [])
+                    ForEach(kinds.count > 1 ? kinds : []) { e in
+                        Button { taps += 1; withAnimation(.snappy) { filter = filter == e ? nil : e; selected = nil } } label: { Chip(text: e.name, selected: filter == e) }
+                            .accessibilityAddTraits(filter == e ? .isSelected : [])
+                    }
+                }
+                .buttonStyle(.pressable)
+                .padding(.horizontal, 14)
+            }
+            .scrollClipDisabled()
+        }
+        .padding(.top, 4).padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .background(Theme.ground.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 1) }
     }
 
     private var map: some View {
         Map(position: $position) {
-            // Heat first, so the pins sit on top of their glow.
-            if heat, let grid {
-                ForEach(grid.areas) { a in
-                    Annotation("", coordinate: a.coord, anchor: .center) { HeatGlow(strength: a.strength) }
-                        .annotationTitles(.hidden)
-                }
-            }
             ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {
                         Pin(experience: p.experience)
                             .scaleEffect(selected?.id == p.id ? 1.5 : 1)
-                            .opacity(heat ? 0.6 : 1)
                     }
-                    .onTapGesture { focus(p) }
+                    .onTapGesture { taps += 1; focus(p) }
                     .pinHold(p) { rating = $0; selected = nil }
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
-            if heat, let grid {
-                ForEach(grid.hot) { h in
-                    Annotation("", coordinate: h.coord, anchor: .center) {
-                        HeatLabel(hot: h, metric: metric.wrappedValue) { hotArea = h }
-                    }
-                    .annotationTitles(.hidden)
+            ForEach(wants) { p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    Pin(experience: p.experience, hollow: true)
+                        .scaleEffect(selected?.id == p.id ? 1.5 : 1)
+                        .onTapGesture { taps += 1; focus(p) }
+                        .pinHold(p) { rating = $0; selected = nil }
                 }
-            }
-            if !heat {
-                ForEach(wants) { p in
-                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                        Pin(experience: p.experience, hollow: true)
-                            .scaleEffect(selected?.id == p.id ? 1.5 : 1)
-                            .onTapGesture { focus(p) }
-                            .pinHold(p) { rating = $0; selected = nil }
-                    }
-                    .annotationTitles(selected?.id == p.id ? .visible : .hidden)
-                }
+                .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
         }
+        // Apple's own map, light by day and dark at night, the same as Home's.
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, heat ? .dark : scheme)
         .mapControls { MapUserLocationButton(); MapCompass() }
     }
 
@@ -682,12 +662,14 @@ struct FullMapView: View {
                 Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
             }
             .padding(12).padding(.trailing, 24)
-            .emberSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .shadow(color: Ember.shadow.opacity(0.18), radius: 16, y: 6)
           }
           .buttonStyle(.plain)
-          Button { withAnimation { selected = nil } } label: {
-              Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary)
-                  .frame(width: 26, height: 26).glass(Circle(), shadow: false)
+          Button { taps += 1; withAnimation { selected = nil } } label: {
+              Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
+                  .frame(width: 26, height: 26).background(Ember.ink.opacity(0.08), in: Circle())
                   .frame(width: 44, height: 44).contentShape(Rectangle())
           }
           .buttonStyle(.plain)

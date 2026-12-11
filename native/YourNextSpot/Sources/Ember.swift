@@ -56,7 +56,7 @@ enum Ember {
     /// The ember glow under a fill: a touch softer on cream.
     static let glowShadow = d(u(0xF0433A, 0.45), u(0xF0433A, 0.32))
     /// Under the status bar on the Home map: dark at night, a cream veil by day.
-    static let mapTop = d(u(0x000000, 0.55), u(0xFFF5EA, 0.6))
+    static let mapTop = d(u(0x000000, 0.5), u(0xFFF5EA, 0))
     /// The top of a photo band: clear at night, fading in from cream by day.
     static let dayFade = d(u(0x0B0807, 0), u(0xFFF5EA))
     static let spectrum: [Color] = [0xFFF1E2, 0xFFC46B, 0xFF6A3D, 0xE5303F, 0x8E0F1E, 0x3A0710].map(c)

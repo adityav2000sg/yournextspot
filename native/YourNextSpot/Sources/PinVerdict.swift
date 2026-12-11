@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Press and hold a map pin: the five verdicts come up on glass at the foot of the map. Tap one to log it, with
+/// Press and hold a map pin: the five verdicts come up on a solid card at the foot of the map. Tap one to log it, with
 /// Undo. A tick as each verdict lights, a thump when it's logged.
 extension View {
     func pinHold(_ place: Place, _ hold: @escaping (Place) -> Void) -> some View {
@@ -52,7 +52,10 @@ struct PinVerdictBar: View {
             }
         }
         .padding(16)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        // Solid, so the map never shows through and the name always reads.
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        .shadow(color: Ember.shadow.opacity(0.18), radius: 16, y: 6)
         .padding(.horizontal, 12).padding(.bottom, 8)
         .sensoryFeedback(.impact(weight: .medium), trigger: place.id)
         .sensoryFeedback(.success, trigger: logged)

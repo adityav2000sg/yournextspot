@@ -10,27 +10,14 @@ struct HomeHero: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var where_ = Whereabouts.shared
-    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
     /// The status bar's height: the map runs up under it, the controls sit below it.
     var top: CGFloat
     @Binding var showSearch: Bool
     @Binding var showProfile: Bool
-    @State private var flying = false
-    @State private var flight = 0
     /// The filter chips: they filter the pins on the map.
     @State private var kind: Experience? = nil
-    /// When the globe last played. Coming back to Home plays it again, but not on every quick hop to a spot and back.
-    private static var lastFlight = Date.distantPast
     static let height: CGFloat = 560
-
-    private func flyIfDue(force: Bool = false) {
-        guard !still, !AppConfig.demo else { return }
-        guard force || Date.now.timeIntervalSince(Self.lastFlight) > 30 else { return }
-        Self.lastFlight = .now
-        flight += 1
-        flying = true
-    }
 
     private func locate() async { await Whereabouts.shared.update(store: store) }
 
@@ -71,28 +58,13 @@ struct HomeHero: View {
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .allowsHitTesting(false)
                 .id("\(city.id)|\(where_.nearby == true)")
-                // The world turns to your city and dives in, then fades to your map with its pins.
-                .overlay {
-                    if flying {
-                        GlobeFlight(target: city.center, span: city.span) {
-                            withAnimation(.easeOut(duration: 0.7)) { flying = false }
-                        }
-                        .id(flight)
-                        .transition(.opacity)
-                    }
-                }
-                // Darker under the status bar at night (a cream veil by day), fading into the ground at the bottom.
-                .overlay {
-                    VStack(spacing: 0) {
-                        LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 120)
-                        Spacer()
-                        // A short fade, so the map runs on behind Tonight's pick and right down to the round actions.
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: Theme.ground.opacity(0.7), location: 0.6),
-                                               .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 96)
-                    }
-                    .allowsHitTesting(false)
+                // Night only: a little darkness under the status bar. By day the map runs clean to the top.
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
+                        .allowsHitTesting(false)
                 }
                 .frame(height: Self.height)
+                .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 34, bottomTrailingRadius: 34, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -146,10 +118,8 @@ struct HomeHero: View {
         }
         .frame(height: Self.height)
         .task { await locate() }
-        .onAppear { flyIfDue() }
-        .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
-        .onChange(of: phase) { _, p in if p == .active { flyIfDue(); Task { await locate() } } }
-        .onChange(of: store.city.id) { kind = nil; flyIfDue() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
+        .onChange(of: store.city.id) { kind = nil }
     }
 }
 
@@ -177,45 +147,6 @@ struct ProfileCircle: View {
         }
         .buttonStyle(.circle)
         .accessibilityLabel("Profile")
-    }
-}
-
-/// The satellite globe, turning towards a city and diving down to the same view as the Home map underneath.
-/// It ends exactly where that map sits, so the fade between them doesn't jump.
-private struct GlobeFlight: View {
-    let target: CLLocationCoordinate2D
-    let span: Double
-    var landed: () -> Void
-    @State private var camera: MapCameraPosition
-
-    init(target: CLLocationCoordinate2D, span: Double, landed: @escaping () -> Void) {
-        self.target = target
-        self.span = span
-        self.landed = landed
-        // Start with the world turned a little away, so it visibly rotates towards you.
-        let start = CLLocationCoordinate2D(latitude: max(-50, min(50, target.latitude * 0.5 + 8)), longitude: target.longitude - 75)
-        _camera = State(initialValue: .camera(MapCamera(centerCoordinate: start, distance: 26_000_000)))
-    }
-
-    var body: some View {
-        Map(position: $camera, interactionModes: [])
-            .mapStyle(.imagery(elevation: .realistic))
-            .mapControlVisibility(.hidden)
-            .allowsHitTesting(false)
-            .task {
-                try? await Task.sleep(for: .milliseconds(250))
-                withAnimation(.easeInOut(duration: 1.8)) {
-                    camera = .camera(MapCamera(centerCoordinate: target, distance: 17_000_000))
-                }
-                try? await Task.sleep(for: .seconds(1.85))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 2.4)) {
-                    camera = .region(MKCoordinateRegion(center: target, span: .init(latitudeDelta: span, longitudeDelta: span)))
-                }
-                try? await Task.sleep(for: .seconds(2.5))
-                guard !Task.isCancelled else { return }
-                landed()
-            }
     }
 }
 
@@ -825,28 +756,28 @@ struct BestOfCard: View {
                     .scrollClipDisabled()
                 }
                 if let first = top.first {
-                    // Number one, full-bleed: the photo, a giant hot "1", and the name on the fade.
+                    // Number one: its photo as a card with clean edges, a giant hot "1", and the name on the shade.
                     ZoomLink(value: Route.place(first)) {
                         ZStack(alignment: .bottomLeading) {
-                            Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 560), corner: 0, hero: true))
-                                .frame(height: 280).clipped()
-                            LinearGradient(stops: [.init(color: Ember.dayFade, location: 0), .init(color: .clear, location: 0.22),
-                                                   .init(color: .clear, location: 0.35), .init(color: Theme.ground.opacity(0.7), location: 0.75),
-                                                   .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                            Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 600), corner: 0, hero: true))
+                            LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.45), location: 0.65),
+                                                   .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
                             HStack(alignment: .bottom, spacing: 10) {
                                 Text("1").font(Typo.display(96)).tracking(-3).hotText()
-                                    .shadow(color: Ember.glow.opacity(0.5), radius: 16)
+                                    .shadow(color: Ember.glow.opacity(0.6), radius: 16)
                                     .padding(.bottom, -14)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(first.name).font(Typo.display(36)).tracking(-1.1).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.7)
-                                    Text(caption(first)).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                                    Text(first.name).font(Typo.display(34)).tracking(-1.1).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+                                    Text(caption(first)).font(.system(size: 13.5)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
                                 }
-                                .padding(.bottom, 4)
+                                .padding(.bottom, 6)
                             }
-                            .padding(.horizontal, Theme.margin)
+                            .padding(.horizontal, 20).padding(.bottom, 14)
                         }
-                        .frame(height: 280)
-                        .contentShape(Rectangle())
+                        .frame(height: 300)
+                        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                        .padding(.horizontal, Theme.margin)
                     }
                     .buttonStyle(.pressable)
                 }

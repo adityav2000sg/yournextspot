@@ -81,6 +81,8 @@ struct FriendsView: View {
                     }
                 }
                 .padding(.bottom, session.signedIn ? 0 : 40)
+                // The page itself is cream (or char); only past the end, under the tab bar, is the Showdown red.
+                .background(Theme.ground)
             }
             .refreshable {
                 await store.pullFriends(); await Social.shared.refresh()

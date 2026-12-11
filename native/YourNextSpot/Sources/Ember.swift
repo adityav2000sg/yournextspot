@@ -527,7 +527,9 @@ struct CloseButton: View {
     @State private var taps = 0
     var body: some View {
         if #available(iOS 26, *) {
+            // Ink, not the app's red: a close is never the main action.
             Button(role: .close) { taps += 1; action() }.accessibilityLabel(label)
+                .tint(Ember.ink)
                 .sensoryFeedback(.impact(weight: .light), trigger: taps)
         } else {
             Button(action: action) {

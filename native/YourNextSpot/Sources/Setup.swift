@@ -51,7 +51,7 @@ struct SetupCard: View {
                     Text(steps.count == 1 ? "1 thing left" : "\(steps.count) quick things").font(Typo.caption).foregroundStyle(.secondary)
                     Button(action: close) {
                         Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28).background(Theme.fill, in: Circle())
+                            .frame(width: 28, height: 28).glass(Circle(), shadow: false)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -66,7 +66,7 @@ struct SetupCard: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
@@ -85,7 +85,7 @@ struct SetupCard: View {
             Button { act(s) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 42, height: 42).background(Theme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(width: 42, height: 42).emberFill(RoundedRectangle(cornerRadius: 12, style: .continuous), glow: false)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                         Text(sub).font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -120,7 +120,7 @@ struct PhoneFindCard: View {
         if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "person.crop.circle.badge.checkmark").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 44, height: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .frame(width: 44, height: 44).emberFill(RoundedRectangle(cornerRadius: 13, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Let friends find you").font(Typo.headline)
                     Text("Friends who have your number can add you in one tap. We never keep the number itself.")
@@ -128,7 +128,7 @@ struct PhoneFindCard: View {
                     HStack(spacing: 10) {
                         Button("Add my number") { verifying = true }
                             .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.primary, in: Capsule())
+                            .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
                         Button("Not now") {
                             // A saved setting changes outside the animation, so the card used to blink out.
                             withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true }
@@ -140,7 +140,7 @@ struct PhoneFindCard: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 Button { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true } } label: {
                     Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
@@ -213,7 +213,7 @@ struct SetupSection: View {
         Button(action: tap) {
             HStack(spacing: 12) {
                 Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 32, height: 32).background(Theme.primary, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .frame(width: 32, height: 32).emberFill(RoundedRectangle(cornerRadius: 9, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(.secondary)

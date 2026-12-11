@@ -90,45 +90,49 @@ struct TalkedAboutShelf: View {
         let items = talked.places(in: store.city)
         Group {
             if !items.isEmpty {
-                VStack(alignment: .leading, spacing: Theme.inside) {
-                    SectionHeader(title: "Talked about in \(store.city.name)").padding(.horizontal, 16)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: 12) {
-                            ForEach(items.prefix(12)) { f in card(f) }
-                        }
-                        .padding(.horizontal, 16)
+                VStack(alignment: .leading, spacing: 8) {
+                    EmberTitle(title: "\(store.city.name)'s talking about").padding(.bottom, 8)
+                    ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { i, f in
+                        if i > 0 { Hairline() }
+                        row(f)
                     }
                 }
+                .padding(.horizontal, Theme.margin)
             }
         }
         .task(id: store.city.id) { await talked.load(city: store.city, store: store) }
         .sheet(item: Binding(get: { article.map(WebPage.init) }, set: { article = $0?.url })) { SafariView(url: $0.url).ignoresSafeArea() }
     }
 
-    private func card(_ f: TalkedAbout.Found) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZoomLink(value: Route.place(f.place)) {
-                VStack(alignment: .leading, spacing: 6) {
-                    PlaceThumb(place: f.place, item: f.mapItem, size: CGSize(width: 440, height: 300), corner: 16).frame(width: 220, height: 140)
-                    Text(f.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                    if let why = f.item.why, !why.isEmpty {
-                        Text(why).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+    /// A headline row: who wrote it and when, the headline in Bricolage, and the spot's photo.
+    private func row(_ f: TalkedAbout.Found) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
+                    Button { article = url } label: {
+                        Text(credit).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                     }
+                    .buttonStyle(.textLink)
+                    .accessibilityHint("Opens the article")
                 }
+                ZoomLink(value: Route.place(f.place)) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(f.item.top?.title ?? f.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
+                            .lineLimit(3).multilineTextAlignment(.leading)
+                        if f.item.top != nil {
+                            Text(f.place.name).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.row)
+            }
+            ZoomLink(value: Route.place(f.place)) {
+                PlaceThumb(place: f.place, item: f.mapItem, size: CGSize(width: 180, height: 160), corner: 16).frame(width: 80, height: 72)
             }
             .buttonStyle(.pressable)
-            if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
-                Button { article = url } label: {
-                    Label(credit, systemImage: "newspaper.fill").scaledFont(12, .semibold).lineLimit(1)
-                        .padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(Theme.fill, in: Capsule())
-                        .foregroundStyle(Theme.ink.opacity(0.8))
-                }
-                .buttonStyle(.plain)
-            }
         }
-        .frame(width: 220, alignment: .leading)
+        .padding(.vertical, 14)
     }
 }
 
@@ -151,13 +155,17 @@ struct WordOnTheStreet: View {
         VStack(alignment: .leading, spacing: 12) {
             switch state {
             case .idle:
+                // A hairline row, like the spot page's others: tap to read what people are saying.
                 Button { Task { await fetch() } } label: {
-                    Label("What people are saying", systemImage: "text.bubble.fill")
-                        .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(Theme.primaryText)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    HStack {
+                        Text("What people are saying").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        Spacer()
+                        Text("Read").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                    }
+                    .padding(.vertical, 16)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.row)
             case .loading:
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary)
@@ -199,7 +207,7 @@ struct WordOnTheStreet: View {
         }
         .padding(state.isIdle ? 0 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(state.isIdle ? Color.clear : Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .background(Color.clear, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .sheet(item: Binding(get: { open.map(WebPage.init) }, set: { open = $0?.url })) { SafariView(url: $0.url).ignoresSafeArea() }
     }
 

@@ -473,7 +473,7 @@ struct ImportHistoryView: View {
                         }
                     }
                     .padding(10)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     HStack {
                         PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
                             .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Theme.primary)
@@ -542,7 +542,7 @@ struct ImportHistoryView: View {
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
-            .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(on ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(on ? 0 : 0.1)))
         }
         .buttonStyle(.pressable)
@@ -611,7 +611,7 @@ struct ImportHistoryView: View {
             }
             if !missed.isEmpty {
                 Section {
-                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary).listRowBackground(Theme.card) }
+                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary).listRowBackground(emberRow) }
                 } header: { Text("Couldn't find \(missed.count)").textCase(nil) } footer: {
                     Text("Add these from Search with the name as it shows on Maps.")
                 }
@@ -690,7 +690,7 @@ private struct SourceTile: View {
             Group {
                 if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35) }
             }
-            .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+            .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).emberFill(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -699,7 +699,7 @@ private struct SourceTile: View {
             Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
         }
         .padding(12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -759,7 +759,7 @@ private struct ImportRowView: View {
             .sensoryFeedback(.selection, trigger: row.kind)
         }
         .opacity(row.on ? 1 : 0.55)
-        .listRowBackground(Theme.card)
+        .listRowBackground(emberRow)
     }
 }
 
@@ -810,7 +810,7 @@ struct QuickRateView: View {
                                     Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 74)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             }
                             .buttonStyle(.pressable)
                         }
@@ -844,6 +844,7 @@ struct QuickRateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
         }
+        .plainPushes()
         .sessionErrors()
     }
 
@@ -865,7 +866,7 @@ struct RateImportsRow: View {
             Button(action: onRate) {
                 HStack(spacing: 12) {
                     Image(systemName: "hand.thumbsup.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+                        .frame(width: 42, height: 42).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(queue.places.count) \(queue.places.count == 1 ? "spot" : "spots") to rate").font(Typo.headline).foregroundStyle(Theme.ink)
                         Text("One tap each and they're on your map").font(Typo.caption).foregroundStyle(.secondary)
@@ -874,7 +875,7 @@ struct RateImportsRow: View {
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .buttonStyle(.pressable)
         }
@@ -897,7 +898,7 @@ struct ImportSuggestion: View {
             Button(action: onImport) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
+                        .frame(width: 38, height: 38).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
@@ -906,7 +907,7 @@ struct ImportSuggestion: View {
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .buttonStyle(.pressable)
         }

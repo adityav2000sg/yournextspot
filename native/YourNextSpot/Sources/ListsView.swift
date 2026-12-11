@@ -23,7 +23,7 @@ struct SaveToListSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
-                                .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), shadow: false)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
                                 Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
@@ -31,7 +31,7 @@ struct SaveToListSheet: View {
                             Spacer()
                         }
                         .padding(12)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     .buttonStyle(.pressable)
                 }
@@ -40,7 +40,7 @@ struct SaveToListSheet: View {
             .background(Theme.ground)
             .navigationTitle("Save \(place.name) to…")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: "New list", action: "Create") { name in
                     withAnimation(.snappy) { _ = store.newList(name, with: place) }
@@ -67,7 +67,7 @@ struct ListNameSheet: View {
                 TextField("Name your list", text: $name)
                     .font(Typo.display(26)).focused($focused).submitLabel(.done).onSubmit(done)
                     .padding(16)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 if initial.isEmpty {
                     Text("Or start with one of these").font(Typo.secondary).foregroundStyle(.secondary)
                     FlowLayout(spacing: 8) {
@@ -91,7 +91,7 @@ struct ListNameSheet: View {
             }
             .onAppear { name = initial; focused = true }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium]).presentationBackground(Theme.ground)
         .presentationCornerRadius(28)
     }
 
@@ -125,7 +125,7 @@ struct ListRow: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -231,7 +231,7 @@ struct ListDetailView: View {
                                 }
                             }
                         }
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                     }
                     PrimaryButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 8)
                 }
@@ -292,7 +292,7 @@ struct AddSpotsSheet: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
@@ -300,7 +300,7 @@ struct AddSpotsSheet: View {
             .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(.secondary) } }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
         }
     }
 }

@@ -185,7 +185,7 @@ struct InviteAskCard: View {
                 Button { done(true) } label: {
                     Text("Accept").font(Typo.headline).foregroundStyle(Theme.onPrimary)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .emberFill(Capsule())
                 }
                 .buttonStyle(.pressable)
                 Button("Not now") { done(false) }
@@ -193,7 +193,7 @@ struct InviteAskCard: View {
             }
         }
         .padding(24)
-        .presentationDetents([.height(360)])
+        .presentationDetents([.height(360)]).presentationBackground(Theme.ground)
         .presentationBackground(Theme.ground)
         .task { name = await Self.inviter(ask.code) }
     }
@@ -300,7 +300,7 @@ struct AppNewsCards: View {
                     Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(.secondary)
                     Button { openURL(AppNews.storeURL) } label: {
                         Text("Update").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 16).frame(height: 34).background(Theme.primary, in: Capsule())
+                            .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
                     }
                     .buttonStyle(.pressable).padding(.top, 4)
                 }
@@ -333,13 +333,13 @@ struct AppNewsCards: View {
             Spacer(minLength: 0)
             Button(action: close) {
                 Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30).background(Theme.fill, in: Circle())
+                    .frame(width: 30, height: 30).glass(Circle(), shadow: false)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss")
         }
         .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .transition(.opacity)
     }
 }
@@ -359,7 +359,7 @@ struct UpdateRequiredView: View {
             Button { openURL(AppNews.storeURL) } label: {
                 Text("Update on the App Store").font(Typo.headline).foregroundStyle(Theme.onPrimary)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .emberFill(Capsule())
             }
             .buttonStyle(.pressable)
         }

@@ -78,7 +78,7 @@ struct SearchAddView: View {
             .background(Theme.ground)
             .navigationTitle("Find a spot")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
@@ -126,7 +126,7 @@ struct SearchAddView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 54)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Theme.primary : .clear, lineWidth: 1.5))
         .shadow(color: Theme.primary.opacity(focused ? 0.18 : 0), radius: 14, y: 4)
         .animation(.easeOut(duration: 0.25), value: focused)
@@ -143,7 +143,7 @@ struct SearchAddView: View {
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
+                    .frame(width: 40, height: 38).glass(Capsule(), shadow: false)
                     .frame(height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Near me")
@@ -381,7 +381,7 @@ struct SearchAddView: View {
                                 Label(r, systemImage: "arrow.counterclockwise")
                                     .scaledFont(15, .medium)
                                     .padding(.horizontal, 14).padding(.vertical, 9)
-                                    .background(Theme.card, in: Capsule())
+                                    .glass(Capsule(), shadow: false)
                             }
                             .buttonStyle(.pressable)
                         }
@@ -408,7 +408,7 @@ struct SearchAddView: View {
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
                 }
                 .padding(16)
-                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .emberFill(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
             .staggerIn(0)
             HStack(spacing: 10) {
@@ -553,7 +553,7 @@ struct ResultGroup<Content: View>: View {
             Text(title).font(Typo.headline)
             VStack(spacing: 0) { content }
                 .padding(.bottom, -1)   // hide the last row's divider under the card's edge
-                .background(Theme.card)
+                .background(Ember.ink.opacity(0.045))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
@@ -595,7 +595,7 @@ struct BadgePill: View {
     var body: some View {
         Text(text).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.primaryText)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Theme.primary.opacity(0.12), in: Capsule())
+            .glass(Capsule(), shadow: false)
     }
 }
 
@@ -756,7 +756,7 @@ struct SearchingPulse: View {
                 }
             }
             .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .frame(maxWidth: .infinity)
         .onAppear { breathe = true }
@@ -780,6 +780,6 @@ struct WayTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hero ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(hero ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

@@ -6,10 +6,10 @@ import MapKit
 enum Theme {
     // Colour roles
     // Brand: Chilli
-    static let primary = dynamic(light: 0x8E0F1E, dark: 0xA3172B)      // burgundy chilli: buttons, links, the brand
+    static let primary = dynamic(light: 0x8E0F1E, dark: 0xF0433A)   // Ember: the chili in the heat spectrum      // burgundy chilli: buttons, links, the brand
     /// Chilli red for text, icons and links. The burgundy fill is too dark to read on charred black
     /// (about 2.5:1), so dark mode lifts text to a brighter red that clears 4.5:1 on the ground and on cards.
-    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xF2606B)
+    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xFF8E7E)   // Ember link
     /// Red text on a surface that stays white in both modes.
     static let primaryOnWhite = Color(uiColor: UIColor(hex: 0x8E0F1E))
     static let green = dynamic(light: 0x2F7D32, dark: 0x35803D)        // chilli stem green, the partner colour
@@ -19,7 +19,7 @@ enum Theme {
     static let avatars: [UInt32] = [0xC21E2B, 0x2F7D32, 0x7A4A2E, 0x7C9A2E, 0x8E1B22, 0x5E554D, 0x3F6B4A, 0xA8452F]
     static func avatar(_ seed: Double) -> Color { Color(uiColor: UIColor(hex: avatars[min(avatars.count - 1, Int(seed * Double(avatars.count)))])) }
     static let peach = dynamic(light: 0xF6D5D1, dark: 0x3A1A1C)        // soft blush for quiet fills
-    static let ink = dynamic(light: 0x1E1A16, dark: 0xF6EEE6)
+    static let ink = dynamic(light: 0x1E1A16, dark: 0xF7EEE6)
     static let restaurant = dynamic(light: 0xC21E2B, dark: 0xD42F38)   // chilli, the brand's home turf
     static let coffee = dynamic(light: 0x7A4A2E, dark: 0x7E4B31)       // dark roast
     static let bar = dynamic(light: 0x2F7D32, dark: 0x35803D)          // lime and jalapeño green
@@ -33,8 +33,8 @@ enum Theme {
     // Contrast rule: every fill that carries white text (primary, restaurant, coffee, bar, green, the rating
     // colours) holds 4.5:1 or better in both modes; red text on the ground or a card uses primaryText.
 
-    static let ground = dynamic(light: 0xFFF5EA, dark: 0x0F0C0B)     // cream / charred black
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x1D1716)
+    static let ground = dynamic(light: 0xFFF5EA, dark: 0x0B0807)     // Ember char     // cream / charred black
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x181211)
     static let fill = Color(uiColor: .tertiarySystemFill)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -86,7 +86,7 @@ struct CardBox<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -95,9 +95,9 @@ struct SectionHeader: View {
     var action: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(Typo.display(22))
+            Text(title).font(Typo.display(24)).tracking(-0.5).foregroundStyle(Ember.ink)
             Spacer()
-            if let action { Text(action).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
+            if let action { Text(action).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
         }
     }
 }
@@ -106,65 +106,30 @@ struct RoundIconButton: View {
     let icon: String
     let label: String
     var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.primaryText)
-                .frame(width: 40, height: 40)
-                .background(Theme.card, in: Circle())
-                .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
-        }
-        .accessibilityLabel(label)
-    }
+    var body: some View { IconCircle(icon: icon, label: label, action: action) }
 }
 
+/// The screen's main action, in Ember: an ember capsule that glows.
 struct PrimaryButton: View {
     let title: String
     var icon: String? = nil
     var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
-                .font(Typo.headline)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(Theme.onPrimary)
-                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.pressable)
-    }
+    var body: some View { EmberButton(title: title, icon: icon, action: action) }
 }
 
 struct SecondaryButton: View {
     let title: String
     var icon: String? = nil
     var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
-                .font(Typo.headline)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(Theme.primaryText)
-                .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.pressable)
-    }
+    var body: some View { GlassButton(title: title, icon: icon, height: 52, wide: true, action: action) }
 }
 
+/// A filter chip, in Ember (see Chip). `color` is kept for callers; the selected look is always solid white.
 struct TagChip: View {
     let text: String
     var color: Color = Theme.primaryText
     var selected = false
-    var body: some View {
-        Text(text)
-            .font(.system(.subheadline, weight: .medium))   // 15 pt, and grows with the reader's text size
-            .padding(.horizontal, 14).padding(.vertical, 9)
-            .foregroundStyle(selected ? color : .primary)
-            .background(selected ? color.opacity(0.15) : Theme.fill, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? color.opacity(0.5) : .clear, lineWidth: 1))
-            .animation(.snappy(duration: 0.2), value: selected)
-            .sensoryFeedback(.selection, trigger: selected) { _, new in new }
-    }
+    var body: some View { Chip(text: text, selected: selected) }
 }
 
 /// A verdict's badge: its symbol in a filled roundel of its colour. The same mark everywhere a verdict shows.
@@ -260,8 +225,9 @@ struct PressableStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.92 : 1)
+            .environment(\.emberPressed, configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(!enabled ? 0.45 : 1)
             .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
     }
 }

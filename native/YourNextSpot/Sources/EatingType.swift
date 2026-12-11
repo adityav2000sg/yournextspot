@@ -260,7 +260,7 @@ struct EatingTypeView: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             SectionHeader(title: title)
             c().padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 }

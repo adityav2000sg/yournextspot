@@ -127,7 +127,7 @@ struct VerdictsView: View {
                 .font(Typo.caption).foregroundStyle(.secondary)
         }
         .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     // MARK: The spots behind the bar
@@ -170,7 +170,7 @@ struct VerdictsView: View {
                         }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 4)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
             }
             .transition(.opacity)
@@ -217,7 +217,7 @@ struct VerdictsView: View {
             }
         }
         .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     // MARK: Over time
@@ -255,7 +255,7 @@ struct VerdictsView: View {
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 
@@ -278,7 +278,7 @@ struct VerdictsView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 }

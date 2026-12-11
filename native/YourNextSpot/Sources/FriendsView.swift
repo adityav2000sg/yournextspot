@@ -20,29 +20,39 @@ struct FriendsView: View {
     @State private var open: Set<String> = []
     @AppStorage("league.month") private var leagueMonth = false
 
+    @State private var codingShowdown = false
+    @State private var showdownCode = ""
+    @EnvironmentObject var sd: Showdown
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.section) {
-                    TopBar(title: "Friends", subtitle: subtitle, showSearch: $showSearch, showProfile: $showProfile)
-                        .padding(.horizontal, 16)
+                TidyStack(spacing: 0) {
+                    // Header: the title, a glass search circle and an ember plus, over a soft red aura.
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
+                        Spacer()
+                        IconCircle(icon: "magnifyingglass", label: "Search and add", size: 44) { showSearch = true }
+                        IconCircle(icon: "plus", label: "Add people", size: 44, ember: true) { findingFriends = true }
+                    }
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.top, 8)
 
                     if !session.signedIn {
                         FriendsEmpty(title: "Eating's better with friends", text: "Sign in to swap spots with friends. Your visits stay private until you add someone.",
                                      button: "Sign in") { showProfile = true }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
-                        if !store.incoming.isEmpty || !store.outgoing.isEmpty { requests.padding(.horizontal, 16) }
+                        if !store.incoming.isEmpty || !store.outgoing.isEmpty { requests.padding(.horizontal, Theme.margin).gapAbove(20) }
                         if store.friends.isEmpty {
                             FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it and say yes, their spots show up here.",
                                          share: "invite")
-                                .padding(.horizontal, 16)
-                            FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
+                                .padding(.horizontal, Theme.margin).gapAbove(28)
                         } else {
-                            VStack(alignment: .leading, spacing: 16) {
-                                // Remove, block and report open from the chips (or the friend's panel just below),
+                            VStack(alignment: .leading, spacing: 20) {
+                                // Remove, block and report open from a friend's card (hold it) or the ••• in their panel,
                                 // so their dialogs come from there, not the middle of the screen.
-                                chips
+                                friendCards
                                     .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
                                                         isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
                                         Button("Block", role: .destructive) { if let b = blocking { picked = nil; Task { await store.block(b) } } }
@@ -57,22 +67,25 @@ struct FriendsView: View {
                                             Button(label) { if let f = reportingFriend { Task { await store.report(visit: nil, user: f, reason: reason) } } }
                                         }
                                     }
-                                if let f = picked { friendPanel(f).padding(.horizontal, 16) } else { summary.padding(.horizontal, 16) }
+                                if let f = picked { friendPanel(f).padding(.horizontal, Theme.margin).transition(.opacity) }
                             }
                             .animation(.snappy, value: picked?.id)
+                            .gapAbove(20)
                             if picked == nil {
-                                BothWantSection()
-                                league.padding(.horizontal, 16)
+                                league.padding(.horizontal, Theme.margin).gapAbove(44)
+                                summary.padding(.horizontal, Theme.margin).gapAbove(28)
+                                BothWantSection().gapAbove(48)
                             }
-                            FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true }).padding(.horizontal, 16)
                         }
-                        PhoneFindCard().padding(.horizontal, 16)
-                        InviteRewardCard().padding(.horizontal, 16)
-                        ShowdownEntryCard().padding(.horizontal, 16)
+                        FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true })
+                            .padding(.horizontal, Theme.margin).gapAbove(52)
+                        PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
+                        InviteRewardCard().padding(.horizontal, Theme.margin).gapAbove(20)
+                        ShowdownEntryCard(onCode: { codingShowdown = true }).gapAbove(52)
                     }
                 }
-                .padding(.top, 8)
                 .padding(.bottom, 40)
+                .aura(0.5, size: 460)
             }
             .refreshable {
                 await store.pullFriends(); await Social.shared.refresh()
@@ -94,6 +107,11 @@ struct FriendsView: View {
                 Button("Send request") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
                 Button("Cancel", role: .cancel) { code = "" }
             } message: { Text("Their code is their name and a number, like MAYA4821, on their profile in Chili. They get a request and say yes. They don't need yours.") }
+            .alert("Join a Showdown", isPresented: $codingShowdown) {
+                TextField("Game code", text: $showdownCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Button("Join") { let c = showdownCode; showdownCode = ""; if !c.isEmpty { sd.open(code: c) } }
+                Button("Cancel", role: .cancel) { showdownCode = "" }
+            } message: { Text("Type the code from whoever started it.") }
             .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
                 ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
                     Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
@@ -102,87 +120,66 @@ struct FriendsView: View {
         }
     }
 
-    private var subtitle: String {
-        switch store.friends.count {
-        case 0: "Better with company"
-        case 1: "1 friend, very hungry"
-        default: "\(store.friends.count) friends, all hungry"
-        }
-    }
-
     private func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
 
+    /// Requests as dark glass rows: avatar, name, an ember Accept and a glass close.
     private var requests: some View {
-        VStack(alignment: .leading, spacing: Theme.inside) {
-            if !store.incoming.isEmpty {
-                SectionHeader(title: "Want to be friends")
-                ForEach(store.incoming) { f in
-                    CardBox {
-                        HStack(spacing: 12) {
-                            Avatar(friend: f, size: 36)
-                            Text(f.name).font(Typo.headline).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Button("Not now") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
-                                .scaledFont(15, .medium).foregroundStyle(.secondary)
-                                .frame(minHeight: 36).buttonStyle(.plain)
-                            Button("Accept") { Task { await store.acceptRequest(f) } }
-                                .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                                .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.primary, in: Capsule())
-                                .buttonStyle(.plain)
-                        }
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(store.incoming) { f in
+                HStack(spacing: 12) {
+                    Avatar(friend: f, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                        Text("Wants to be friends").font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
+                    Spacer(minLength: 8)
+                    EmberButton(title: "Accept", height: 36, wide: false) { Task { await store.acceptRequest(f) } }
+                    IconCircle(icon: "xmark", label: "Not now", size: 36) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
                 }
+                .padding(12)
+                .glass(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .transition(.opacity)
             }
-            if !store.outgoing.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(store.outgoing) { f in
-                        HStack(spacing: 10) {
-                            Avatar(friend: f, size: 28)
-                            Text("Waiting for \(first(f.name))").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Button("Cancel") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
-                                .font(Typo.secondary).foregroundStyle(Theme.primaryText)
-                                .frame(minHeight: 36).buttonStyle(.plain)
-                                .accessibilityLabel("Cancel your request to \(first(f.name))")
-                        }
-                    }
+            ForEach(store.outgoing) { f in
+                HStack(spacing: 10) {
+                    Avatar(friend: f, size: 28)
+                    Text("Waiting for \(first(f.name))").font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Spacer(minLength: 8)
+                    TextLink(title: "Cancel", chevron: false) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                        .frame(minHeight: 36)
+                        .accessibilityLabel("Cancel your request to \(first(f.name))")
                 }
-                .padding(.top, store.incoming.isEmpty ? 0 : 4)
+                .padding(.horizontal, 4)
             }
         }
     }
 
-    // MARK: Chips: Everyone, then each friend (hold one to remove, report or block)
+    // MARK: Friends' latest spots: a big photo card each. Tap one to open their panel; hold it to remove, report or block.
 
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { picked = nil } label: { chip(nil, on: picked == nil) }.buttonStyle(.pressable)
-                ForEach(store.friends) { f in
-                    Button { picked = f } label: { chip(f, on: picked?.id == f.id) }
-                        .buttonStyle(.pressable)
-                        .contextMenu {
-                            Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(.friend(f)) }
-                            Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
-                            Button("Report", systemImage: "flag") { reportingFriend = f }
-                            Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
-                        }
+    private var friendCards: some View {
+        let latest = Dictionary(grouping: store.friendVisits, by: \.friend.id).compactMapValues { $0.max { $0.createdAt < $1.createdAt } }
+        let order = store.friends.sorted { (latest[$0.id]?.createdAt ?? .distantPast) > (latest[$1.id]?.createdAt ?? .distantPast) }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(order) { f in
+                    Button { withAnimation(.snappy) { picked = picked?.id == f.id ? nil : f } } label: {
+                        FriendSpotCard(friend: f, visit: latest[f.id], selected: picked?.id == f.id)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(picked?.id == f.id ? .isSelected : [])
+                    .accessibilityHint(picked?.id == f.id ? "Closes their spots" : "Shows their spots below")
+                    .contextMenu {
+                        Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(.friend(f)) }
+                        Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
+                        Button("Report", systemImage: "flag") { reportingFriend = f }
+                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
+                    }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.margin)
         }
+        .scrollClipDisabled()
         .sensoryFeedback(.selection, trigger: picked?.id)
-    }
-
-    private func chip(_ f: Friend?, on: Bool) -> some View {
-        HStack(spacing: 8) {
-            if let f { Avatar(friend: f, size: 28) }
-            Text(f.map { first($0.name) } ?? "Everyone").font(.system(.callout, weight: .semibold)).lineLimit(1)
-        }
-        .foregroundStyle(on ? Theme.ink : Theme.ink.opacity(0.7))
-        .padding(.leading, f == nil ? 16 : 6).padding(.trailing, 16).frame(height: 44)
-        .background(on ? Theme.card : .clear, in: Capsule())
-        .overlay(Capsule().strokeBorder(on ? Theme.ink.opacity(0.12) : .clear, lineWidth: 1))
     }
 
     // MARK: One friend: their Passport, then their latest
@@ -191,83 +188,76 @@ struct FriendsView: View {
         let s = profiles.summary(f, store: store)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-            ZoomLink(value: Route.friend(f)) {
-                HStack(spacing: 14) {
-                    Image(systemName: "person.text.rectangle").scaledFont(20, .medium, cap: 1.35).foregroundStyle(Theme.primaryText)
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(first(f.name))'s Passport").font(Typo.headline).foregroundStyle(Theme.ink)
-                        if s.sharing {
-                            Text("\(s.spots) \(s.spots == 1 ? "spot" : "spots") · \(s.cities) \(s.cities == 1 ? "city" : "cities")")
-                                .font(Typo.caption).foregroundStyle(.secondary)
+                ZoomLink(value: Route.friend(f)) {
+                    HStack(spacing: 14) {
+                        Avatar(friend: f, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(first(f.name))'s Passport").font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
+                            if s.sharing {
+                                Text("\(s.spots) \(s.spots == 1 ? "spot" : "spots") · \(s.cities) \(s.cities == 1 ? "city" : "cities")")
+                                    .font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+                            }
                         }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Ember.ink3)
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    .padding(.vertical, 6)
                 }
-                .padding(16)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            }
-            .buttonStyle(.pressable)
-                // Report, block and remove, in plain sight (also on a long press of their photo above).
+                .buttonStyle(.row)
+                // Report, block and remove, in plain sight (also on a long press of their card above).
                 Menu {
                     Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(.friend(f)) }
                     Button("Report \(first(f.name))", systemImage: "flag") { reportingFriend = f }
                     Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
                     Button("Block \(first(f.name))", systemImage: "hand.raised", role: .destructive) { blocking = f }
                 } label: {
-                    Image(systemName: "ellipsis").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.ink)
-                        .frame(width: 52).frame(maxHeight: .infinity)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    IconCircleLabel(icon: "ellipsis", size: 44)
                 }
                 .accessibilityLabel("More")
             }
-            .fixedSize(horizontal: false, vertical: true)
 
             // Only here, with one friend picked: the places you've both been, three at a time, the rest a tap away.
             if s.sharing, !s.bothBeen.isEmpty {
                 let total = max(s.bothBeen.count, profiles.bothCount(f) ?? 0)
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        SectionHeader(title: "You've both been")
+                        Text("You've both been").font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
                         Spacer()
                         if total > 3 {
                             NavigationLink { BothBeenList(friend: f, rows: s.bothBeen) } label: {
-                                Text("See all \(total)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                                HStack(spacing: 3) { Text("See all \(total)"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                                    .frame(minHeight: 44)
                             }
+                            .buttonStyle(.textLink)
                         }
                     }
-                    VStack(spacing: 0) {
-                        ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
-                            if i > 0 { Divider().padding(.leading, 70) }
-                            ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: f, both: b) }.buttonStyle(.plain)
-                        }
+                    ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
+                        if i > 0 { Hairline() }
+                        ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: f, both: b) }.buttonStyle(.row)
                     }
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
-                SectionHeader(title: "\(first(f.name))'s latest")
+                Text("\(first(f.name))'s latest").font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).padding(.top, 8)
             }
             if !s.sharing {
-                Text("\(first(f.name)) keeps their visits to themselves.").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("\(first(f.name)) keeps their visits to themselves.").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
             } else if s.visits.isEmpty {
-                Text("\(first(f.name)) hasn't logged anything yet.").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("\(first(f.name)) hasn't logged anything yet.").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(s.visits.prefix(10).enumerated()), id: \.element.id) { i, v in
-                        if i > 0 { Divider().padding(.leading, 70) }
+                        if i > 0 { Hairline() }
                         ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.row)
                             .contextMenu {
                                 Button("Report post", systemImage: "flag") { reporting = v }
                             }
                     }
                 }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
     }
 
-    // MARK: Everyone: one line per friend, opened on tap, instead of a wall of big cards
+    // MARK: The feed: one plain row per friend, opened on tap
 
     private var summary: some View {
         let cal = Calendar.current
@@ -278,20 +268,14 @@ struct FriendsView: View {
         let span = week.isEmpty ? "this month" : "this week"
         let byFriend = Dictionary(grouping: recent, by: \.friend.id)
         let order = byFriend.values.sorted { ($0.map(\.createdAt).max() ?? .distantPast) > ($1.map(\.createdAt).max() ?? .distantPast) }
-        return VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: week.isEmpty ? "Lately" : "This week")
+        return VStack(alignment: .leading, spacing: 0) {
             if order.isEmpty {
-                Text("Quiet in here. Nobody's logged anything in the last month.").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("Quiet in here. Nobody's logged anything in the last month.").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(order.enumerated()), id: \.offset) { i, vs in
-                        if i > 0 { Divider().padding(.leading, 62) }
-                        summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, span: span)
-                    }
+                ForEach(Array(order.enumerated()), id: \.offset) { i, vs in
+                    if i > 0 { Hairline() }
+                    summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, span: span)
                 }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                // Opening a friend's week grows the card; the rows never spill outside it while it does.
-                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
     }
@@ -307,40 +291,38 @@ struct FriendsView: View {
             Button {
                 withAnimation(.snappy) { if isOpen { open.remove(f.id) } else { open.insert(f.id) } }
             } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    Avatar(friend: f, size: 36)
+                HStack(alignment: .center, spacing: 12) {
+                    Avatar(friend: f, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(first(f.name)) logged \(spots) \(spots == 1 ? "spot" : "spots") \(span)").font(Typo.headline).foregroundStyle(Theme.ink)
-                        Text(listed).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(2)
+                        (Text(first(f.name)).fontWeight(.bold) + Text(" logged \(spots) \(spots == 1 ? "spot" : "spots") \(span)"))
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink)
+                        Text(listed).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(isOpen ? 180 : 0)).padding(.top, 4)
+                    PlaceThumb(place: vs[0].place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
+                        .rotationEffect(.zero)
                 }
-                .padding(14)
+                .padding(.vertical, 12)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.row)
             .accessibilityHint(isOpen ? "Hides their spots" : "Shows their spots")
             if isOpen {
                 VStack(spacing: 0) {
                     ForEach(vs) { v in
                         ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.row)
                             .contextMenu { Button("Report post", systemImage: "flag") { reporting = v } }
                     }
-                    Button { picked = f } label: {
-                        Text("See all of \(first(f.name))'s spots").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.plain)
+                    TextLink(title: "See all of \(first(f.name))'s spots") { withAnimation(.snappy) { picked = f } }
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .transition(.opacity)
             }
         }
     }
 
-    // MARK: League: all time by default, or this month
+    // MARK: League: a podium for the top three, plain rows after
 
     private var league: some View {
         let cal = Calendar.current
@@ -358,27 +340,34 @@ struct FriendsView: View {
         rows.sort { a, b in a.count != b.count ? a.count > b.count : (a.friend == nil) != (b.friend == nil) ? a.friend == nil : a.name < b.name }
         let leader = rows.first
         let tied = rows.count > 1 && rows[1].count == leader?.count
-        return VStack(alignment: .leading, spacing: Theme.inside) {
-            HStack {
-                Text("League").font(Typo.display(22))
-                Spacer()
-                Picker("Period", selection: $leagueMonth) {
-                    Text("All time").tag(false)
-                    Text("This month").tag(true)
-                }
-                .pickerStyle(.segmented).frame(width: 200)
+        let podium = Array(rows.prefix(3))
+        // Second, first, third: the leader stands in the middle, tallest.
+        let stand: [Int] = podium.count == 3 ? [1, 0, 2] : podium.count == 2 ? [1, 0] : [0]
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .center) {
+                Text(leagueMonth ? "This month's league" : "The league").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 8)
+                Segment(options: [(true, "Month"), (false, "All time")], selection: $leagueMonth)
             }
-            CardBox {
-                VStack(spacing: 14) {
-                    ForEach(Array(rows.prefix(8).enumerated()), id: \.offset) { i, r in
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(stand, id: \.self) { i in
+                    let r = podium[i]
+                    podiumStep(rank: i, name: r.friend == nil ? "You" : first(r.name), count: r.count, friend: r.friend)
+                }
+            }
+            .animation(.spring(duration: 0.45, bounce: 0.25), value: leagueMonth)
+            if rows.count > 3 {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.dropFirst(3).prefix(5).enumerated()), id: \.offset) { i, r in
+                        if i > 0 { Hairline() }
                         if let f = r.friend {
-                            ZoomLink(value: Route.friend(f)) { LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: f) }.buttonStyle(.plain)
+                            ZoomLink(value: Route.friend(f)) { LeaderRow(rank: i + 4, name: r.name, count: r.count, friend: f).padding(.vertical, 10) }.buttonStyle(.row)
                         } else {
-                            // You too: your own Passport.
                             Button { AppRouter.shared.tab = "passport" } label: {
-                                LeaderRow(rank: i + 1, name: r.name, count: r.count, friend: nil).contentShape(Rectangle())
+                                LeaderRow(rank: i + 4, name: r.name, count: r.count, friend: nil).padding(.vertical, 10)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.row)
                             .accessibilityHint("Opens your Passport")
                         }
                     }
@@ -389,60 +378,148 @@ struct FriendsView: View {
                  : tied ? "Every spot you've each logged. Neck and neck."
                  : leader?.friend == nil ? "Every spot you've each logged. You're top."
                  : "Every spot you've each logged. \(first(leader?.name ?? "A friend")) leads.")
-                .font(Typo.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
+                .font(.system(size: 13.5)).foregroundStyle(Ember.ink3)
+        }
+    }
+
+    /// One step of the podium: the face, the name, then the block with the count. Yours is ember when you lead.
+    @ViewBuilder private func podiumStep(rank: Int, name: String, count: Int, friend: Friend?) -> some View {
+        let hot = rank == 0 && friend == nil
+        let height: CGFloat = rank == 0 ? 128 : rank == 1 ? 98 : 80
+        let label = VStack(spacing: 8) {
+            Group {
+                if let friend { Avatar(friend: friend, size: 60) } else { MyFace(size: 60) }
+            }
+            .padding(3)
+            .overlay(Circle().strokeBorder(rank == 0 ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Ember.ink.opacity(0.7)), lineWidth: 2.5))
+            Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+            VStack(spacing: 0) {
+                Text("\(count)").font(Typo.display(rank == 0 ? 38 : 32)).tracking(-1).foregroundStyle(Ember.ink)
+                    .contentTransition(.numericText(value: Double(count)))
+                Text(count == 1 ? "spot" : "spots").font(.system(size: 13)).foregroundStyle(hot ? .white.opacity(0.85) : Ember.ink2)
+            }
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background {
+                if hot { EmberFill(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+                else { GlassFill(shape: RoundedRectangle(cornerRadius: 22, style: .continuous), shadow: false) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        if let friend {
+            ZoomLink(value: Route.friend(friend)) { label }.buttonStyle(.pressable)
+        } else {
+            Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.pressable).accessibilityHint("Opens your Passport")
         }
     }
 }
 
-/// Your friend code where people need it: "Add people. Your code is MAYA4821", with copy and share, plus Contacts and Add code.
+/// A friend's latest spot as a big photo card: their face and name on top, the spot and their verdict on the fade.
+struct FriendSpotCard: View {
+    let friend: Friend
+    let visit: FriendVisit?
+    var selected = false
+    private var first: String { friend.name.split(separator: " ").first.map(String.init) ?? friend.name }
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let visit {
+                    Color.clear.overlay(PlaceThumb(place: visit.place, size: CGSize(width: 320, height: 420), corner: 0, hero: true))
+                } else {
+                    Ember.band
+                }
+            }
+            .frame(width: 152, height: 200).clipped()
+            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
+                                   .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(visit?.place.name ?? "Nothing yet").font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                if let visit {
+                    Text(visit.rating.short).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .background {
+                            if visit.rating == .obsessed { EmberFill(shape: Capsule(), glow: false) }
+                            else { GlassFill(shape: Capsule(), dark: false, shadow: false) }
+                        }
+                }
+            }
+            .padding(12)
+        }
+        .frame(width: 152, height: 200)
+        .overlay(alignment: .topLeading) {
+            HStack(spacing: 6) {
+                Avatar(friend: friend, size: 28).overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                Text(first).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+            }
+            .padding(10)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(selected ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Color.white.opacity(0.08)), lineWidth: selected ? 3 : 1))
+        .shadow(color: Ember.glow.opacity(selected ? 0.45 : 0), radius: 14, y: 6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Your own face: your photo, or your initial on ember.
+struct MyFace: View {
+    @EnvironmentObject var session: Session
+    var size: CGFloat = 40
+    var body: some View {
+        if let u = session.user, u.avatarVersion != nil {
+            Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: size)
+        } else {
+            Group {
+                if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
+            }
+            .font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: size, height: size).emberFill(Circle(), glow: false)
+        }
+    }
+}
+
+/// Add people, as a poster: your code big and hot, the invite link in ember, then contacts and codes on glass.
 struct FriendCodeCard: View {
     @EnvironmentObject var session: Session
     var onContacts: () -> Void
     var onEnterCode: () -> Void
     @State private var copied = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Add people").font(Typo.display(22))
+        VStack(alignment: .leading, spacing: 16) {
+            Poster(kicker: "Add people", line: "Bring your people.")
             if let code = session.user?.inviteCode {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Your code").font(Typo.caption).foregroundStyle(.secondary)
-                        Text(code).font(Typo.headline.monospaced()).tracking(1).foregroundStyle(Theme.ink).textSelection(.enabled)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text(code).font(Typo.display(50)).tracking(-1.5).hotText()
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .shadow(color: Ember.glow.opacity(0.35), radius: 18)
+                        .textSelection(.enabled)
+                }
+                HStack(spacing: 10) {
+                    InviteShareLink {
+                        Label("Share invite link", systemImage: "square.and.arrow.up")
                     }
-                    Spacer()
+                    .buttonStyle(EmberButtonStyle(height: 50, wide: false))
                     Button {
                         UIPasteboard.general.string = code
                         withAnimation { copied = true }
                         Task { try? await Task.sleep(for: .seconds(2)); withAnimation { copied = false } }
                     } label: {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc").scaledFont(16, .semibold, cap: 1.35)
+                        IconCircleLabel(icon: copied ? "checkmark" : "doc.on.doc", size: 50)
                             .contentTransition(.symbolEffect(.replace))
-                            .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.circle)
                     .accessibilityLabel(copied ? "Copied" : "Copy your code")
-                    InviteShareLink {
-                        Image(systemName: "square.and.arrow.up").scaledFont(16, .semibold, cap: 1.35)
-                            .frame(width: 44, height: 44).background(Theme.fill, in: Circle())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Share your invite")
                 }
             }
             HStack(spacing: 10) {
-                Button(action: onContacts) { pill("From contacts", "person.crop.circle.badge.plus") }.buttonStyle(.pressable)
-                Button(action: onEnterCode) { pill("Enter a code", "number") }.buttonStyle(.pressable)
+                GlassButton(title: "From contacts", icon: "person.crop.circle.badge.plus", action: onContacts)
+                GlassButton(title: "Enter a code", icon: "number", action: onEnterCode)
             }
+            Text("Anyone with your code can send you a request. You say yes.")
+                .font(.system(size: 13.5)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Theme.ink)
-        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-    }
-    private func pill(_ t: String, _ icon: String) -> some View {
-        Label(t, systemImage: icon).scaledFont(15, .semibold).foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .aura(0.28, size: 380)
     }
 }
 
@@ -453,40 +530,32 @@ struct FaceButton: View {
             Image(systemName: icon).scaledFont(22, .medium, cap: 1.35)
                 .foregroundStyle(Theme.primaryText)
                 .frame(width: 60, height: 60)
-                .background(Theme.primary.opacity(0.12), in: Circle())
+                .glass(Circle(), shadow: false)
             Text(label).font(Typo.caption).foregroundStyle(Theme.primaryText)
         }
     }
 }
 
+/// Signed out or no friends yet: a poster line and one ember button, on the aura. No box.
 struct FriendsEmpty: View {
     let title: String, text: String
     var button: String? = nil
     var share: String? = nil
     var action: () -> Void = {}
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            FriendsCluster().frame(height: 96).padding(.bottom, 4)
-            Text(title).font(Typo.display(30)).fixedSize(horizontal: false, vertical: true)
-            Text(text).font(Typo.body).opacity(0.9)
+        VStack(alignment: .leading, spacing: 16) {
+            Poster(line: title, size: 36)
+            Text(text).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             Group {
                 if share != nil {
-                    InviteShareLink { label("Send your invite") }.buttonStyle(.pressable)
+                    InviteShareLink { Label("Send your invite", systemImage: "square.and.arrow.up") }.buttonStyle(.ember)
                 } else if let button {
-                    Button(action: action) { label(button) }.buttonStyle(.pressable)
+                    EmberButton(title: button, action: action)
                 }
             }
             .padding(.top, 4)
         }
-        .foregroundStyle(.white)
-        .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.deepGreen, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-    }
-    private func label(_ t: String) -> some View {
-        Text(t).font(Typo.headline).foregroundStyle(Theme.deepGreen)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -555,12 +624,12 @@ struct LeaderRow: View {
                 .foregroundStyle(.secondary).frame(width: 18)
             if let friend { Avatar(friend: friend, size: 32) } else {
                 Image(systemName: "person.fill").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 32, height: 32).background(Theme.primary, in: Circle())
+                    .frame(width: 32, height: 32).emberFill(Circle(), glow: false)
             }
-            Text(name).font(friend == nil ? Typo.headline : Typo.body).foregroundStyle(Theme.ink)
+            Text(name).font(.system(.body, weight: friend == nil ? .semibold : .regular)).foregroundStyle(Ember.ink)
             Spacer()
-            Text("\(count) \(count == 1 ? "spot" : "spots")").scaledFont(17, .semibold).monospacedDigit().foregroundStyle(Theme.ink)
-            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+            Text("\(count) \(count == 1 ? "spot" : "spots")").scaledFont(17, .semibold).monospacedDigit().foregroundStyle(Ember.ink)
+            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
         }
     }
 }

@@ -44,7 +44,7 @@ struct AwayCard: View {
         if where_.nearby == false {
             HStack(spacing: 12) {
                 Image(systemName: "location.slash.fill").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 38, height: 38).background(Theme.primary.opacity(0.12), in: Circle())
+                    .frame(width: 38, height: 38).glass(Circle(), shadow: false)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)
                     Text("Showing \(store.city.name), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(.secondary)
@@ -52,12 +52,12 @@ struct AwayCard: View {
                 Spacer(minLength: 0)
                 Button(action: onSearch) {
                     Image(systemName: "plus").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 44, height: 44).background(Theme.primary, in: Circle())
+                        .frame(width: 44, height: 44).emberFill(Circle())
                 }
                 .accessibilityLabel("Add a spot here")
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }
 }
@@ -123,7 +123,7 @@ struct CoverageView: View {
                     stat("\(countries.filter { !$0.code.isEmpty }.count)", countries.count == 1 ? "country" : "countries")
                 }
                 .padding(.vertical, 14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
 
                 ForEach(countries) { c in
                     VStack(alignment: .leading, spacing: 12) {
@@ -187,6 +187,6 @@ struct CoverageView: View {
             }
         }
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }

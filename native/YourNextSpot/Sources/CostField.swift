@@ -95,7 +95,7 @@ struct CostField: View {
                 .scaledFont(26, .semibold, design: .rounded)
                 .monospacedDigit()
                 .padding(.horizontal, 14).frame(minHeight: 52)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .onChange(of: amount) { _, new in
                     let clean = Self.clean(new)
                     if clean != new { amount = clean }
@@ -114,7 +114,7 @@ struct CostField: View {
         .sheet(isPresented: $choosing) {
             CurrencyPicker(selected: Binding(get: { code }, set: { code = $0; Currency.prefer($0, for: country) }),
                            local: Currency.code(forCountry: country))
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
         }
     }
 
@@ -181,7 +181,7 @@ struct CurrencyPicker: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pounds, yen, EUR…")
             .navigationTitle("Paid in")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
     }
 
@@ -201,6 +201,6 @@ struct CurrencyPicker: View {
                 if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }
             }
         }
-        .listRowBackground(Theme.card)
+        .listRowBackground(emberRow)
     }
 }

@@ -312,7 +312,7 @@ struct SurpriseSheet: View {
                                 }
                             }
                             .tint(Theme.primary)
-                            .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             Toggle(isOn: $taste.looks) {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("Good-looking places matter").font(Typo.headline)
@@ -320,7 +320,7 @@ struct SurpriseSheet: View {
                                 }
                             }
                             .tint(Theme.primary)
-                            .padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
                     if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
@@ -331,7 +331,7 @@ struct SurpriseSheet: View {
             .background(Theme.ground)
             .navigationTitle(instant ? "Recommend me" : "Surprise me")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
                     .disabled(working)
@@ -364,7 +364,7 @@ struct SurpriseSheet: View {
             }
         }
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .sensoryFeedback(.selection, trigger: stop)
     }
 
@@ -455,7 +455,7 @@ struct SurpriseSheet: View {
                 if on { Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Theme.primaryText) }
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Theme.primary : .clear, lineWidth: 2))
         }
         .buttonStyle(.pressable)
@@ -466,7 +466,7 @@ struct SurpriseSheet: View {
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(on ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -482,7 +482,7 @@ struct FlowChips: View {
                 Button { tap(it.id) } label: {
                     Text(it.title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Theme.card, in: Capsule())
+                        .glass(Capsule(), shadow: false)
                         .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.12)))
                 }
                 .buttonStyle(.pressable)
@@ -548,7 +548,7 @@ struct PickCard: View {
                             Label(b.source, systemImage: "newspaper").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), shadow: false)
                     }
                     .buttonStyle(.pressable)
                 }
@@ -669,7 +669,7 @@ struct PickCard: View {
         Button(action: tap) {
             VStack(spacing: 6) {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 48, height: 48).background(Theme.primary, in: Circle())
+                    .frame(width: 48, height: 48).emberFill(Circle())
                 Text(title).font(Typo.caption).foregroundStyle(Theme.ink)
             }
         }
@@ -683,13 +683,13 @@ struct PickCard: View {
                 Label(saved ? "On your hit list" : "Save for later", systemImage: saved ? "bookmark.fill" : "bookmark")
                     .font(Typo.secondary.weight(.semibold)).foregroundStyle(saved ? Theme.primaryText : Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.pressable)
             Button { listing = true } label: {
                 Label("Add to a list", systemImage: "list.bullet").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.pressable)
         }

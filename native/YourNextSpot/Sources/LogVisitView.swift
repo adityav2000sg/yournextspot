@@ -104,14 +104,14 @@ struct LogVisitView: View {
                                     .rotationEffect(.degrees(pickingDate ? 180 : 0))
                             }
                             .padding(12)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         .buttonStyle(.pressable)
                         if pickingDate {
                             DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
                                 .datePickerStyle(.graphical).tint(tint)
                                 .padding(8)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                                 .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
                         }
@@ -155,7 +155,7 @@ struct LogVisitView: View {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(.snappy) {
@@ -185,7 +185,7 @@ struct LogVisitView: View {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
                                     .padding(14)
-                                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                         }
                     }
@@ -195,7 +195,7 @@ struct LogVisitView: View {
                             .lineLimit(3...6)
                             .font(Typo.body)
                             .padding(14)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     if isEdit {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
@@ -462,7 +462,7 @@ struct LogVisitView: View {
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(on ? tint : Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(on ? tint : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
         }
         .buttonStyle(.pressable)
@@ -597,13 +597,21 @@ struct MomentView: View {
         ScrollView {
             VStack(spacing: 0) {
                 HStack {
-                    Label("Logged", systemImage: "checkmark.circle.fill")
-                        .scaledFont(15, .semibold)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(.white.opacity(0.18), in: Capsule())
-                    Spacer()
+                    // The running count lives here now: the headline is the news.
+                    HStack(spacing: 0) {
+                        Label("Logged", systemImage: "checkmark.circle.fill")
+                        if result.firstTime {
+                            Text(" · Spot ")
+                            Text("\(count)").contentTransition(.numericText(value: Double(count)))
+                        }
+                    }
+                    .scaledFont(15, .semibold)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(.white.opacity(0.18), in: Capsule())
+                    Spacer(minLength: 8)
                     Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + visit.moment)
                         .scaledFont(15, .medium).opacity(0.85)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .opacity(stage >= 1 ? 1 : 0)
 
@@ -615,18 +623,16 @@ struct MomentView: View {
                     .background { if !VibeWords.low(visit.rating) { Celebration(on: stage >= 1).allowsHitTesting(false) } }
                     .padding(.top, 14)
 
-                VStack(spacing: 4) {
-                    if result.firstTime {
-                        HStack(spacing: 0) {
-                            Text("Spot ")
-                            Text("\(count)").contentTransition(.numericText(value: Double(count)))
-                        }
-                        .font(Typo.display(48))
-                    } else {
-                        Text(result.newOutlet ? "New location" : "Back again").font(Typo.display(48))
-                    }
-                    Text(visit.rating.line).font(.system(.body, weight: .medium)).opacity(0.9)
-                    if result.firstTime, let m = Milestone.line(result.spotNumber) {
+                VStack(spacing: 6) {
+                    Text(shownHeadline.title)
+                        .font(Typo.display(40))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3).minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(shownHeadline.sub).font(.system(.body, weight: .medium)).opacity(0.9)
+                        .multilineTextAlignment(.center)
+                    // A milestone that wasn't the headline (a bad night on spot 50) still gets its moment.
+                    if result.firstTime, shownHeadline.kind != .milestone, let m = Milestone.line(result.spotNumber) {
                         Text(m).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
                             .padding(.horizontal, 14).padding(.vertical, 7)
                             .background(.white.opacity(0.16), in: Capsule())
@@ -794,6 +800,21 @@ struct MomentView: View {
     /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
     @State private var frozen: [Tile] = []
     private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
+    @State private var frozenHeadline: MomentHeadline?
+    private var shownHeadline: MomentHeadline { frozenHeadline ?? headline }
+
+    /// The best news this log made (see MomentHeadline).
+    private var headline: MomentHeadline {
+        let e = place.experience
+        let ranked = store.ranked(e)
+        let c = store.city(for: place)
+        return MomentHeadline.make(.init(
+            rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
+            newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: e,
+            rankPos: ranked.firstIndex(where: { Outlet.same($0, place) }) ?? rank.map { $0 - 1 }, rankedCount: ranked.count,
+            here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
+            moment: visit.moment, with: visit.with, vibes: visit.vibes))
+    }
 
     /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
     private var tiles: [Tile] {
@@ -815,7 +836,8 @@ struct MomentView: View {
         out.append(Tile(value: "\(month)", label: (month == 1 ? "visit in " : "visits in ") + (sameMonth ? "\(monthName) so far" : monthName), icon: "calendar"))
         let c = store.city(for: place)
         let spots = store.spots(in: c)
-        if result.newArea && !place.area.isEmpty {
+        // A new area that's already the headline doesn't need saying twice.
+        if result.newArea && !place.area.isEmpty && headline.kind != .area {
             out.append(Tile(value: place.area, label: "new area unlocked", icon: "map.fill"))
         } else {
             out.append(Tile(value: "\(spots)", label: spots == 1 ? "spot in \(c.name.ifEmpty("this city"))" : "spots in \(c.name.ifEmpty("this city"))", icon: "map.fill"))
@@ -835,6 +857,7 @@ struct MomentView: View {
     private func play() async {
         count = max(0, result.spotNumber - 1)
         frozen = tiles
+        frozenHeadline = headline
         breathe = true
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(.spring(duration: 0.55, bounce: 0.4)) { stage = 1 }

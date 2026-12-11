@@ -43,7 +43,7 @@ struct FirstThreeCard: View {
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .transition(.opacity)
         }
     }
@@ -94,12 +94,12 @@ struct InviteRewardCard: View {
                 if n < InviteReward.goal {
                     InviteShareLink {
                         Text("Invite a friend").font(Typo.headline).foregroundStyle(Theme.onPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(maxWidth: .infinity, minHeight: 44).emberFill(Capsule())
                     }
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .onChange(of: store.friends.count, initial: true) { _, _ in InviteReward.note() }
             .transition(.opacity)
         }

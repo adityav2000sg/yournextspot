@@ -110,7 +110,6 @@ struct ProfileView: View {
                     page("sparkles", "Get set up", setupNote) { SetupPage() }
                     page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
                     page("bell.fill", "Notifications", nil) { NotificationsPage() }
-                    page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
                 }
 
                 Section {
@@ -133,7 +132,7 @@ struct ProfileView: View {
                 }
 
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
 
                 Section {
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
@@ -150,10 +149,9 @@ struct ProfileView: View {
             .presentationBackground(Theme.ground)
             // Sheets keep the look they opened with, and "nil" doesn't reset them, so System is resolved to the
             // phone's actual setting (the screen's trait isn't affected by the app's own override).
-            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
-                                  : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
+            .preferredColorScheme(.dark)   // Ember is a dark design
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
             .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }
@@ -211,7 +209,7 @@ struct SettingsIcon: View {
     init(_ name: String) { self.name = name }
     var body: some View {
         Image(systemName: name).scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-            .frame(width: 30, height: 30).background(Theme.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(width: 30, height: 30).emberFill(RoundedRectangle(cornerRadius: 8, style: .continuous), glow: false)
             .accessibilityHidden(true)
     }
 }
@@ -222,7 +220,7 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: () -> Content
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
     var body: some View {
-        List { Group { content() }.listRowBackground(Theme.card) }
+        List { Group { content() }.listRowBackground(emberRow) }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .foregroundStyle(Theme.ink)
@@ -363,7 +361,7 @@ struct BlockedView: View {
                     Spacer()
                     Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
             }
         }
         .scrollContentBackground(.hidden)
@@ -394,7 +392,7 @@ struct SignInButtons: View {
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
                 }
                 .buttonStyle(.plain)

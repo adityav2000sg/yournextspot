@@ -156,7 +156,7 @@ struct BookSheet: View {
         Button(action: tap) {
             HStack(spacing: 14) {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 40, height: 40).background(Theme.primary, in: Circle())
+                    .frame(width: 40, height: 40).emberFill(Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                     if !sub.isEmpty { Text(sub).font(Typo.secondary).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1) }
@@ -165,7 +165,7 @@ struct BookSheet: View {
                 Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 14).frame(minHeight: 56)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

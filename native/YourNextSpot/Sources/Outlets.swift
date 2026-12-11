@@ -51,7 +51,7 @@ struct OtherOutlets: View {
                             Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                         }
                         .padding(12)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.pressable)
                 }

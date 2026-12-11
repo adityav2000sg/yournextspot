@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
     @State private var refreshes = 0
+    /// The map has scrolled up under the status bar.
+    @State private var scrolled = false
 
     /// Pull far enough and let the chili spin: fresh weather, what's being talked about, friends' latest.
     private func refresh() async {
@@ -32,35 +34,31 @@ struct HomeView: View {
         withAnimation(.snappy) { refreshing = false }
     }
 
-    /// Your lists as folders: the Hit list first, then yours, then a New list. Always there, so making one is obvious.
+    /// Your lists as decks: the Hit list first, then yours. "New list" sits in the heading, so making one is obvious.
     private var listsShelf: some View {
-        VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Your lists", action: nil).padding(.horizontal, 16)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                EmberTitle(title: "Your lists")
+                Spacer()
+                EmberButton(title: "New list", icon: "plus", height: 36, wide: false) { namingList = true }
+            }
+            .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    // Every spot you've been to, as the first folder.
-                    if !store.visits.isEmpty {
-                        ZoomLink(value: Route.spots) {
-                            ListCard(name: "All your spots", places: Array(store.visits.sorted { $0.visitDate > $1.visitDate }.map(\.place)
-                                .reduce(into: [Place]()) { out, p in if !out.contains(where: { Outlet.key($0) == Outlet.key(p) }) && out.count < 4 { out.append(p) } }),
-                                     count: store.spotCount, icon: "list.bullet")
-                        }
-                        .buttonStyle(.pressable)
-                    }
+                HStack(alignment: .top, spacing: 14) {
                     ZoomLink(value: Route.list(Store.hitListKey)) {
                         // This city first, then everywhere else.
-                        ListCard(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
+                        ListDeck(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
                     }
                     .buttonStyle(.pressable)
                     ForEach(store.lists) { l in
-                        ZoomLink(value: Route.list(l.id)) { ListCard(name: l.name, places: l.places) }.buttonStyle(.pressable)
+                        ZoomLink(value: Route.list(l.id)) { ListDeck(name: l.name, places: l.places, icon: "folder.fill") }.buttonStyle(.pressable)
                     }
-                    Button { namingList = true } label: { NewListCard() }.buttonStyle(.pressable)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
             }
+            .scrollClipDisabled()
         }
-        .gapAbove(Theme.homeSection)
+        .gapAbove(Self.section)
         .sheet(isPresented: $namingList) {
             ListNameSheet(title: "New list", action: "Create") { name in
                 let id = store.newList(name)
@@ -70,113 +68,103 @@ struct HomeView: View {
         }
     }
 
+    /// Room between Ember sections.
+    static let section: CGFloat = 48
+
     var body: some View {
         NavigationStack(path: $path) {
+            GeometryReader { geo in
+            let top = geo.safeAreaInsets.top
+            let empty = store.visits.isEmpty && store.wantToGo.isEmpty
             ScrollView {
-                // Cards sit close together; a card with nothing to show leaves no gap (TidyStack).
+                // A section with nothing to show leaves no gap (TidyStack).
                 TidyStack {
-                    TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
-                        .padding(.horizontal, 16)
-
-                    // A newer Chili on the App Store, or what's new in this one.
-                    AppNewsCards().padding(.horizontal, 16)
-
-                    if store.visits.isEmpty && store.wantToGo.isEmpty {
-                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, 16)
-                        SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, 16)
+                    if empty {
+                        TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                            .padding(.horizontal, Theme.margin)
+                            .padding(.top, top + 8)
+                        // A newer Chili on the App Store, or what's new in this one.
+                        AppNewsCards().padding(.horizontal, Theme.margin)
+                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
+                        SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, Theme.margin)
                         listsShelf
                     } else {
-                    // Home, top to bottom: your map, a pick for right now, what's waiting on you, your spots,
-                    // deciding together, then the extras. Every section has a title, and one with nothing
-                    // in it isn't there at all.
+                    // Home, top to bottom (Ember): the map with search, filters and tonight's pick on glass; four
+                    // round actions; then each section its own shape. One with nothing in it isn't there at all.
+                    HomeHero(top: top, showSearch: $showSearch, showProfile: $showProfile)
 
-                    // Your map and your numbers.
-                    HomeHero()
-                        .padding(.horizontal, 16)
-                        .staggerIn(0)
-                        .gapAbove(16)
+                    // A newer Chili on the App Store, or what's new in this one.
+                    AppNewsCards().padding(.horizontal, Theme.margin).gapAbove(20)
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
-                    AwayCard(onSearch: { showSearch = true }).padding(.horizontal, 16)
+                    AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)
 
-                    // Two ways to be told where to go: a pick for the time of day, or the full Surprise me.
-                    PickRow(onNow: { showNow = true }, onSurprise: { showSurprise = true })
-                        .padding(.horizontal, 16).staggerIn(1)
+                    HomeActions(onLog: { showSearch = true }, onRecommend: { showNow = true }, onSurprise: { showSurprise = true })
+                        .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
                     // A new account's first restaurant, café and bar.
                     FirstThreeCard(onSearch: { e in searchFilter = e; showSearch = true })
-                        .padding(.horizontal, 16).gapAbove(Theme.homeSection)
+                        .padding(.horizontal, Theme.margin).gapAbove(Self.section)
 
                     // New accounts only: its own section, gone for good once done or closed (it stays in Profile).
                     SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, titled: true)
-                        .padding(.horizontal, 16).gapAbove(Theme.homeSection)
+                        .padding(.horizontal, Theme.margin).gapAbove(Self.section)
 
-                    // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
-                    OnYourPlate(onRate: { showRate = true }).padding(.horizontal, 16).gapAbove(Theme.homeSection)
-
-                    // Where you've been lately, as pictures.
+                    // Where you've been lately, as photos, then every visit as a strip of days.
                     if !store.visits.isEmpty {
-                        VStack(alignment: .leading, spacing: Theme.inside) {
-                            // Always a way into every visit, day by day: ten logs in one day are all there.
+                        VStack(alignment: .leading, spacing: 16) {
                             NavigationLink(value: Route.visits) {
-                                SectionHeader(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)",
-                                              action: "See all")
+                                EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)",
+                                           count: "\(store.visits.count) \(store.visits.count == 1 ? "visit" : "visits")")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(.plain)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, Theme.margin)
                             LatelyCarousel()
-                            NavigationLink(value: Route.visits) {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "calendar").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                                    Text("Every visit, day by day").font(Typo.headline).foregroundStyle(Theme.ink)
-                                    Spacer()
-                                    Text("\(store.visits.count)").font(Typo.headline).monospacedDigit().foregroundStyle(.secondary)
-                                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
-                                }
-                                .padding(.horizontal, 16).frame(minHeight: 52)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                            }
-                            .buttonStyle(.pressable)
-                            .padding(.horizontal, 16)
+                            VisitStrip().padding(.horizontal, Theme.margin).padding(.top, 14)
                         }
-                        .gapAbove(Theme.homeSection)
+                        .gapAbove(Self.section)
                     }
 
-                    // Your best here.
-                    // The title lives inside the card, so a city with none of your spots shows no empty "Your best".
+                    // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
+                    OnYourPlate(onRate: { showRate = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+
+                    // Your best here: number one full-bleed, then two and three.
                     if !store.visits.isEmpty {
                         BestOfCard()
-                        .padding(.horizontal, 16)
-                        .scrollReveal()
-                        .gapAbove(Theme.homeSection)
+                            .scrollReveal()
+                            .gapAbove(Self.section)
                     }
-
-                    // Deciding where to go: a Showdown with friends, and Surprise me once we know your taste.
-                    DecideSection(onSurprise: { showSurprise = true })
-                        .padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
 
                     listsShelf
 
                     // What the city's food press is writing about (hides itself when we have nothing for this city).
-                    TalkedAboutShelf().scrollReveal().gapAbove(Theme.homeSection)
+                    TalkedAboutShelf().scrollReveal().gapAbove(Self.section)
 
-                    // Suggestions last: bring your history in, get walk-past nudges.
-                    MakeItYours(onImport: { showImport = true }).padding(.horizontal, 16).scrollReveal().gapAbove(Theme.homeSection)
+                    // Suggestions last: bring your history in, find bookings, get walk-past nudges.
+                    MakeItYoursPills(onImport: { showImport = true }).padding(.horizontal, Theme.margin).scrollReveal().gapAbove(Self.section)
                     }
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 24)   // the tab view already lifts content above the tab bar
+                .padding(.bottom, 32)   // the tab view already lifts content above the tab bar
             }
-            .onScrollGeometryChange(for: CGFloat.self) { g in -(g.contentOffset.y + g.contentInsets.top) } action: { _, over in
-                pull = min(1, max(0, over / 90))
-                if over > 90, !refreshing { Task { await refresh() } }
+            .ignoresSafeArea(edges: .top)
+            .onScrollGeometryChange(for: CGFloat.self) { g in g.contentOffset.y + g.contentInsets.top } action: { _, y in
+                pull = min(1, max(0, -y / 90))
+                if -y > 90, !refreshing { Task { await refresh() } }
+                let under = y > HomeHero.height - top - 60
+                if under != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = under } }
             }
             .overlay(alignment: .top) {
                 ChiliRefresh(pull: pull, refreshing: refreshing).offset(y: refreshing ? 6 : max(0, pull * 90 - 44) / 2)
+                    .padding(.top, top)
                     .allowsHitTesting(false)
+            }
+            // Once the map has scrolled away, the clock gets a char backdrop so nothing reads under it.
+            .overlay(alignment: .top) {
+                Theme.ground.frame(height: top).ignoresSafeArea(edges: .top).opacity(scrolled || empty ? 1 : 0).allowsHitTesting(false)
+            }
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: refreshes)
             .background(Theme.ground)
-            .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
@@ -185,10 +173,10 @@ struct HomeView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
             .sheet(isPresented: $showNow) {
-                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28).zoomFrom("recommend")
+                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("recommend")
             }
             .sheet(isPresented: $showSurprise) {
-                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28).zoomFrom("surprise")
+                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("surprise")
             }
             .sheet(isPresented: $showImport) { ImportHistoryView() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }
@@ -243,7 +231,7 @@ struct Pin: View {
         ExperienceIcon(experience: experience, color: hollow ? experience.color : .white)
             .frame(width: 14, height: 14)
             .frame(width: 30, height: 30)
-            .background(hollow ? Theme.card : experience.color, in: Circle())
+            .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
             .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
             .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
     }
@@ -265,7 +253,7 @@ struct MonthLine: View {
             }
         }
         .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -296,7 +284,7 @@ struct UpNextCard: View {
             Spacer(minLength: 0)
         }
         .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
             place.experience.glyph(color: .white, paper: place.experience.color)
                 .frame(width: 22, height: 22)
@@ -335,7 +323,7 @@ struct HomeEmpty: View {
             .staggerIn(4)
         }
         .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 }
 
@@ -473,7 +461,7 @@ struct VisitCard: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -498,14 +486,12 @@ struct FullMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var selected: Place?
     @AppStorage("map.heat") private var heat = false
-    @State private var camera = 0
     /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
     @State private var fresh: Set<String> = []
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
     @State private var samples: [Heat.Sample] = []
     @State private var grid: Heat.Grid?
-    @State private var region: MKCoordinateRegion?
     @AppStorage("map.heatMetric") private var metricRaw = Heat.Metric.visits.rawValue
     @State private var hotArea: Heat.Grid.Hot?
     @State private var framed = false
@@ -521,14 +507,11 @@ struct FullMapView: View {
         regrid()
     }
 
-    /// The density grid for what's on screen, worked out off the main thread once the camera settles.
+    /// The heat per neighbourhood. Doesn't depend on the camera: the glows are map annotations and move with it.
     private func regrid() {
-        guard heat, let region else { return }
-        let s = samples
-        Task {
-            let g = await Task.detached(priority: .userInitiated) { Heat.grid(s, region: region) }.value
-            withAnimation(.easeOut(duration: 0.3)) { grid = g }
-        }
+        guard heat else { return }
+        let g = Heat.grid(samples)
+        withAnimation(.easeOut(duration: 0.3)) { grid = g }
     }
 
     /// Every spot you have, wherever it is: the map is the one place that never hides a city.
@@ -536,18 +519,7 @@ struct FullMapView: View {
     private var wants: [Place] { store.wantToGo.filter { filter == nil || $0.experience == filter } }
 
     var body: some View {
-        MapReader { proxy in
-            map.overlay {
-                if heat {
-                    let _ = camera
-                    ZStack {
-                        Color.black.opacity(0.22).allowsHitTesting(false)
-                        if let grid { HeatOverlay(grid: grid, proxy: proxy, metric: metric.wrappedValue) { hotArea = $0 } }
-                    }
-                    .transition(.opacity)
-                }
-            }
-        }
+        map
         // Everywhere and Heat float on the map, top left (Apple's own controls sit top right), so the filter
         // row above never gets squeezed and cut off.
         .overlay(alignment: .topLeading) {
@@ -564,11 +536,9 @@ struct FullMapView: View {
                 HeatLegend(grid: grid, metric: metric.wrappedValue).padding(12).transition(.opacity)
             }
         }
-        .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
-        .onMapCameraChange(frequency: .onEnd) { ctx in region = ctx.region; regrid() }
         .onChange(of: heat) { _, on in if on { regrid() } else { grid = nil } }
         .onChange(of: metricRaw) { _, _ in recompute() }
-        .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]) }
+        .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.
@@ -609,6 +579,13 @@ struct FullMapView: View {
 
     private var map: some View {
         Map(position: $position) {
+            // Heat first, so the pins sit on top of their glow.
+            if heat, let grid {
+                ForEach(grid.areas) { a in
+                    Annotation("", coordinate: a.coord, anchor: .center) { HeatGlow(strength: a.strength) }
+                        .annotationTitles(.hidden)
+                }
+            }
             ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {
@@ -619,6 +596,14 @@ struct FullMapView: View {
                     .onTapGesture { focus(p) }
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+            }
+            if heat, let grid {
+                ForEach(grid.hot) { h in
+                    Annotation("", coordinate: h.coord, anchor: .center) {
+                        HeatLabel(hot: h, metric: metric.wrappedValue) { hotArea = h }
+                    }
+                    .annotationTitles(.hidden)
+                }
             }
             if !heat {
                 ForEach(wants) { p in
@@ -651,7 +636,7 @@ struct FullMapView: View {
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 12).frame(height: 32)
-            .background(Theme.card, in: Capsule())
+            .glass(Capsule(), shadow: false)
             .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -688,12 +673,12 @@ struct FullMapView: View {
                 Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
             }
             .padding(12).padding(.trailing, 24)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
           }
           .buttonStyle(.plain)
           Button { withAnimation { selected = nil } } label: {
               Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary)
-                  .frame(width: 26, height: 26).background(Theme.fill, in: Circle())
+                  .frame(width: 26, height: 26).glass(Circle(), shadow: false)
                   .frame(width: 44, height: 44).contentShape(Rectangle())
           }
           .buttonStyle(.plain)

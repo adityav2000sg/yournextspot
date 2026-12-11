@@ -545,6 +545,8 @@ private struct PhotoPin: View {
     var body: some View {
         PlaceThumb(place: place, size: CGSize(width: 90, height: 90), corner: 22, hero: true)
             .frame(width: 40, height: 40)
+            // Under the photo while it loads, or if there isn't one: the spot's colour and icon, never an empty ring.
+            .background { Pin(experience: place.experience).frame(width: 40, height: 40).background(place.experience.color, in: Circle()) }
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
             .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
@@ -600,8 +602,8 @@ private struct RankStep: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: sorted.map(\.id))
-        .onAppear {
-            guard !started else { return }
+        .onChange(of: pool.map(\.id), initial: true) { _, _ in
+            guard !started, !pool.isEmpty else { return }
             started = true
             sorted = Array(pool.prefix(1))
             waiting = Array(pool.dropFirst())
@@ -724,7 +726,7 @@ private struct RevealStep: View {
             .buttonStyle(.pressable)
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
-        .task {
+        .task(id: places.count) {
             if AppConfig.demo { count = places.count; cityCount = cities; areaCount = areas; mixOn = true; typeOn = true; cardOn = true; return }
             let n = places.count
             for i in 0...n {

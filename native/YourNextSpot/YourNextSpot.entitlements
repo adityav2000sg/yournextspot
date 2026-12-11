@@ -17,5 +17,9 @@
 	<true/>
 	<key>com.apple.developer.weatherkit</key>
 	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.adityavaidya.chili</string>
+	</array>
 </dict>
 </plist>

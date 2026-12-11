@@ -3,19 +3,21 @@ import MapKit
 import EventKit
 import UserNotifications
 
-// MARK: - Onboarding: the magic first, questions never
+// MARK: - Onboarding, in Ember: seven beats, the magic first, questions never
 //
-// Six screens, about a minute and a half. You see your own spots on your own map before Chili asks for anything:
+//   1 hook (an ember map with spots igniting; your friend's face if their invite brought you)
+//   2 bring them in (three glass doors: calendar, a pasted list, name a few)
+//   3 rate (three cards, the heat slider)      4 which one wins? (up to three rounds)
+//   5 reveal (counts, eating type, the metal card, your top three to share)
+//   6 your people (friends at once if invited, else a code)
+//   7 keep it safe (Apple, Google or later; the camera pulls back into Home's map)
 //
-//   hook → bring your spots in (calendar, a pasted list, or name a few) → which one wins? → your passport
-//   → friends → keep it (sign in)
-//
-// Restaurant, café or bar comes from the place itself, never a question. Notifications are asked after your
-// first real log (NudgeAsk, on the celebration screen), location only when a screen needs it.
+// Restaurant, café or bar comes from the place itself, never a question. No notification prompt here: it's asked
+// after your first real log (NudgeAsk, on the celebration screen). Location only when a screen needs it.
 // Screenshots: -demo -onboarding -step <name>, names as in OnboardStep.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, bring, rank, reveal, friends, save
+    case welcome, bring, rate, rank, reveal, friends, save
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
 }
@@ -43,10 +45,13 @@ struct OnboardingView: View {
     @State private var found: [OnboardFind] = []
     /// Best first, after "Which one wins?". At most three.
     @State private var podium: [Place] = []
-    @State private var rating: Rating = .obsessed
+    /// Your verdicts from the rate step, by place.
+    @State private var ratings: [String: Rating] = [:]
     @State private var committed = Set<String>()
     @State private var mapped: [Place] = []
     @State private var signIn = false
+    /// The last beat: the camera pulling back into Home's map before the cover goes.
+    @State private var leaving = false
 
     /// One entry per place, the ones you've been to most first (several bookings at one spot say a lot).
     private var places: [Place] {
@@ -63,9 +68,9 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
+            Theme.ground.ignoresSafeArea()
             VStack(spacing: 0) {
-                if step != .welcome { topBar.transition(.opacity) }
+                if step != .welcome && step != .save { topBar.transition(.opacity) }
                 page
                     .id(step)
                     .transition(.opacity)
@@ -78,13 +83,14 @@ struct OnboardingView: View {
                     )
             }
         }
+        .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.35), value: step)
         .sensoryFeedback(.selection, trigger: step)
         .onChange(of: session.user) { _, u in
             guard u != nil else { return }
             signIn = false
             // From the last step, or "I already have an account" on the first: your map comes back from the account.
-            if step == .save || step == .welcome { finish() }
+            if step == .save { leave() } else if step == .welcome { finish() }
         }
         .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(300)]) }
         .task { prepareForScreenshot() }
@@ -92,33 +98,18 @@ struct OnboardingView: View {
 
     // MARK: Chrome
 
-    private static let night = Color(uiColor: UIColor(hex: 0x1E1A16))
-    private var background: Color {
-        switch step {
-        case .welcome: Theme.primary
-        case .reveal: Self.night
-        default: Theme.ground
-        }
-    }
-    private var onDark: Bool { step == .welcome || step == .reveal }
-
     private var topBar: some View {
         HStack(spacing: 14) {
             // The passport is built by then: going back would log the same spots twice.
-            Button { buzz(); back() } label: {
-                Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35)
-                    .frame(width: 40, height: 40)
-                    .foregroundStyle(onDark ? .white : Theme.ink)
-                    .background(onDark ? Color.white.opacity(0.12) : Theme.card, in: Circle())
-            }
-            .accessibilityLabel("Back")
-            .opacity(step == .reveal ? 0 : 1)
-            .disabled(step == .reveal)
+            IconCircle(icon: "chevron.left", label: "Back", size: 40) { back() }
+                .opacity(step == .reveal ? 0 : 1)
+                .disabled(step == .reveal)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(onDark ? Color.white.opacity(0.18) : Theme.ink.opacity(0.1))
-                    Capsule().fill(onDark ? Color.white : Theme.primary)
+                    Capsule().fill(Ember.ink.opacity(0.12))
+                    Capsule().fill(Ember.fill)
                         .frame(width: max(10, g.size.width * step.progress / Double(OnboardStep.allCases.count - 1)))
+                        .shadow(color: Ember.glow.opacity(0.6), radius: 6)
                 }
             }
             .frame(height: 6)
@@ -133,13 +124,16 @@ struct OnboardingView: View {
         switch step {
         case .welcome: HookStep(start: { go(.bring) }, signIn: { signIn = true })
         case .bring: BringStep(found: $found, places: places, next: {
-                if places.isEmpty { go(.friends) } else { go(.rank) }
+                if places.isEmpty { go(.friends) } else { go(.rate) }
             })
-        case .rank: RankStep(pool: Array(places.prefix(3)), podium: $podium, rating: $rating,
-                             next: { commit(); go(.reveal) })
+        case .rate: RateStep(pool: Array(places.prefix(3)), ratings: $ratings, next: {
+                if places.count > 1 { go(.rank) } else { podium = Array(places.prefix(1)); commit(); go(.reveal) }
+            })
+        case .rank: RankStep(pool: Array(places.prefix(3)), podium: $podium, next: { commit(); go(.reveal) })
         case .reveal: RevealStep(places: mapped, podium: podium, next: { go(.friends) })
-        case .friends: FriendsStep(next: { go(session.user == nil ? .save : nil) }, signIn: { signIn = true })
-        case .save: SaveStep(count: mapped.count, done: finish)
+        case .friends: FriendsStep(next: { if session.user == nil { go(.save) } else { go(.save) } }, signIn: { signIn = true })
+        case .save: SaveStep(count: mapped.count, places: mapped.isEmpty ? store.visits.map(\.place) : mapped, leaving: leaving,
+                             signedIn: session.user != nil, done: leave)
         }
     }
 
@@ -160,11 +154,9 @@ struct OnboardingView: View {
         withAnimation(.easeInOut(duration: 0.35)) { step = prev == .reveal ? .friends : prev }
     }
 
-    /// Puts what you brought in on your map. The winner gets the verdict you slid to, the other two on the podium
-    /// Would go back, the rest Solid (you went, it was fine); any of them can change later. Calendar finds keep
-    /// their booking's date, so the calendar marks them done.
+    /// Puts what you brought in on your map. The three you rated get your verdicts; the rest Solid (you went, it
+    /// was fine); any of them can change later. Calendar finds keep their booking's date, so the calendar marks them done.
     private func commit() {
-        let winner = podium.first?.id
         var rankedNext: [Experience: Int] = [:]
         var placedRank = Set<String>()
         // The podium goes in last, each at its place in its own list (restaurants, cafés and bars rank apart).
@@ -173,7 +165,7 @@ struct OnboardingView: View {
         for f in ordered where !f.logged && !committed.contains(f.id) {
             committed.insert(f.id)
             let onPodium = podium.contains { $0.id == f.place.id }
-            let r: Rating = f.place.id == winner ? rating : onPodium ? .goBack : .solid
+            let r: Rating = ratings[f.place.id] ?? (onPodium ? .goBack : .solid)
             var position: Int?
             if onPodium, placedRank.insert(f.place.id).inserted {
                 position = rankedNext[f.place.experience, default: 0]
@@ -187,6 +179,16 @@ struct OnboardingView: View {
         mapped = places
         if let busiest = Dictionary(grouping: mapped.filter { !$0.city.isEmpty }, by: \.city).max(by: { $0.value.count < $1.value.count })?.key {
             store.cityID = busiest
+        }
+    }
+
+    /// The camera pulls back, then the cover fades into Home's map.
+    private func leave() {
+        guard !leaving else { return }
+        withAnimation(.easeInOut(duration: 1.1)) { leaving = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(AppConfig.demo ? 0 : 1100))
+            finish()
         }
     }
 
@@ -213,91 +215,166 @@ struct OnboardingView: View {
 private struct HookStep: View {
     var start: () -> Void
     var signIn: () -> Void
+    @State private var invite: (code: String, key: String?)? = HookStep.waiting
+    @State private var inviter: String?
+    @State private var mayPaste = false
+
+    static var waiting: (code: String, key: String?)? {
+        guard let s = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let c = s.first, !c.isEmpty else { return nil }
+        return (c, s.count > 1 && !s[1].isEmpty ? s[1] : nil)
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            FadingTickets()
-                .frame(maxHeight: .infinity)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
-                                             .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
-                                     startPoint: .top, endPoint: .bottom))
-                .allowsHitTesting(false)
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Image("Logo").resizable().scaledToFit().frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Text("Chili").font(Typo.display(26))
+        ZStack(alignment: .bottom) {
+            IgnitingMap()
+                .ignoresSafeArea()
+                .overlay {
+                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0.7), location: 0), .init(color: .clear, location: 0.2),
+                                           .init(color: .clear, location: 0.4), .init(color: Theme.ground.opacity(0.92), location: 0.68),
+                                           .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea().allowsHitTesting(false)
                 }
-                Text("Never forget\na good spot.").font(Typo.display(46)).lineSpacing(-6)
+            VStack(alignment: .leading, spacing: 16) {
+                if let invite {
+                    // Someone sent you: their face first.
+                    HStack(spacing: 12) {
+                        InviterFace(name: inviter, size: 48)
+                        Text("\(inviter ?? "A friend") saved you a seat").font(.system(.headline)).foregroundStyle(Ember.ink)
+                    }
+                    .padding(.leading, 6).padding(.trailing, 18).frame(height: 60)
+                    .glass(Capsule())
+                    .transition(.opacity)
+                    .task(id: invite.code) { inviter = await InviterFace.name(invite.code) }
+                }
+                HStack(spacing: 10) {
+                    Image("Logo").resizable().scaledToFit().frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    Text("Chili").font(Typo.display(22)).foregroundStyle(Ember.ink)
+                }
+                Text("Never forget\na good spot.").font(Typo.display(50)).tracking(-1.6).lineSpacing(-8).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
-                    .font(Typo.body).opacity(0.9).fixedSize(horizontal: false, vertical: true)
+                    .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 6) {
+                    EmberButton(title: invite == nil ? "Start my list" : "Join \(inviter ?? "them")", height: 56) { start() }
+                    if invite == nil && mayPaste {
+                        // A link copied from Messages before the install: one tap to bring it in.
+                        PasteButton(payloadType: String.self) { strings in
+                            guard let found = strings.lazy.compactMap(HookStep.parse).first else { return }
+                            Task { @MainActor in
+                                UserDefaults.standard.set([found.code, found.key ?? ""], forKey: "invite.waiting")
+                                buzz(.medium)
+                                withAnimation(.easeOut(duration: 0.4)) { invite = found }
+                            }
+                        }
+                        .labelStyle(.titleAndIcon)
+                        .buttonBorderShape(.capsule)
+                        .tint(Ember.solidGlass)
+                        .frame(height: 50)
+                        .accessibilityLabel("Use my invite")
+                    }
+                    TextLink(title: "I already have an account") { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .padding(.top, 8)
             }
-            .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin + 4)
-            .padding(.bottom, 24)
-            VStack(spacing: 4) {
-                Button { buzz(.medium); start() } label: {
-                    Text("Start my list").font(Typo.headline)
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .foregroundStyle(Theme.primaryOnWhite)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
-                .buttonStyle(.pressable)
-                Button { buzz(); signIn() } label: {
-                    Text("I already have an account").font(Typo.secondary.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.85)).frame(maxWidth: .infinity, minHeight: 44)
-                }
-            }
-            .padding(.horizontal, Theme.margin)
             .padding(.bottom, 8)
         }
+        .task {
+            // Only ask iOS whether the clipboard might hold a link: nothing is read until you tap Paste.
+            guard invite == nil, UIPasteboard.general.hasURLs || UIPasteboard.general.hasStrings else { return }
+            if let found = try? await UIPasteboard.general.detectedPatterns(for: [\.probableWebURL]), found.contains(\.probableWebURL) {
+                withAnimation(.easeOut(duration: 0.4)) { mayPaste = true }
+            }
+        }
+    }
+
+    /// An invite link (chili's web link or the app's own) to its code and key.
+    static func parse(_ s: String) -> (code: String, key: String?)? {
+        guard let r = s.range(of: #"(https?://\S+/invite/[A-Za-z0-9]+\S*|yournextspot://invite/[A-Za-z0-9]+\S*)"#, options: .regularExpression),
+              let url = URL(string: String(s[r])) else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let code = url.host() == "invite" ? parts.first : parts.firstIndex(of: "invite").flatMap { parts.indices.contains($0 + 1) ? parts[$0 + 1] : nil }
+        guard let code, !code.isEmpty else { return nil }
+        let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "k" }?.value
+        return (code.uppercased(), key)
     }
 }
 
-/// Real spots with their verdicts, fading in one by one, then quietly swapping for others. Nothing moves or tilts.
-private struct FadingTickets: View {
-    private static let spots: [(String, String, Experience, Rating)] = [
-        ("Kiln", "Soho, London", .restaurant, .obsessed), ("Atlas Coffeehouse", "Bukit Timah, Singapore", .coffee, .goBack),
-        ("Bar Termini", "Soho, London", .bar, .obsessed), ("Monmouth", "Borough, London", .coffee, .solid),
-        ("Candlenut", "Dempsey, Singapore", .restaurant, .obsessed), ("Jigger & Pony", "Tanjong Pagar, Singapore", .bar, .goBack),
-        ("Burnt Ends", "Dempsey, Singapore", .restaurant, .goBack), ("Prufrock", "Farringdon, London", .coffee, .obsessed),
-        ("Satan's Whiskers", "Bethnal Green, London", .bar, .goBack), ("Tiong Bahru Bakery", "Tiong Bahru, Singapore", .coffee, .goBack),
-        ("Brat", "Shoreditch, London", .restaurant, .obsessed), ("Bao", "Soho, London", .restaurant, .solid),
+/// The friend who invited you: their initial in an ember circle. Their first name comes from the server.
+struct InviterFace: View {
+    let name: String?
+    var size: CGFloat = 48
+    var body: some View {
+        Text(String((name ?? "").prefix(1)).uppercased().ifEmpty("+"))
+            .font(.system(size: size * 0.42, weight: .bold, design: .rounded)).foregroundStyle(Ember.ink)
+            .frame(width: size, height: size)
+            .emberFill(Circle())
+    }
+
+    /// The first name behind an invite code, or nil (offline, or the server doesn't say yet).
+    static func name(_ code: String) async -> String? {
+        struct R: Decodable { let name: String? }
+        let r: R? = try? await API.call("GET", "/invite/\(code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? code)", timeout: 6)
+        return r?.name?.split(separator: " ").first.map(String.init)
+    }
+}
+
+/// A dark map of real spots, igniting one by one into ember pins. Nothing tilts, nothing zooms.
+private struct IgnitingMap: View {
+    private struct Spot { let name: String; let lat: Double; let lng: Double; let e: Experience; let r: Rating }
+    private static let london: [Spot] = [
+        Spot(name: "Kiln", lat: 51.5126, lng: -0.1357, e: .restaurant, r: .obsessed),
+        Spot(name: "Bar Termini", lat: 51.5140, lng: -0.1316, e: .bar, r: .obsessed),
+        Spot(name: "Monmouth", lat: 51.5055, lng: -0.0910, e: .coffee, r: .goBack),
+        Spot(name: "Prufrock", lat: 51.5197, lng: -0.1095, e: .coffee, r: .obsessed),
+        Spot(name: "Satan's Whiskers", lat: 51.5303, lng: -0.0556, e: .bar, r: .goBack),
+        Spot(name: "Brat", lat: 51.5246, lng: -0.0769, e: .restaurant, r: .obsessed),
+        Spot(name: "St. JOHN", lat: 51.5203, lng: -0.1016, e: .restaurant, r: .goBack),
     ]
-    @State private var slots: [Int] = Array(0..<6)
-    @State private var shown = 0
+    private static let singapore: [Spot] = [
+        Spot(name: "Burnt Ends", lat: 1.3053, lng: 103.8103, e: .restaurant, r: .obsessed),
+        Spot(name: "Atlas", lat: 1.3005, lng: 103.8590, e: .bar, r: .obsessed),
+        Spot(name: "Tiong Bahru Bakery", lat: 1.2840, lng: 103.8326, e: .coffee, r: .goBack),
+        Spot(name: "Jigger & Pony", lat: 1.2770, lng: 103.8460, e: .bar, r: .goBack),
+        Spot(name: "Candlenut", lat: 1.3047, lng: 103.8094, e: .restaurant, r: .obsessed),
+        Spot(name: "Common Man", lat: 1.2905, lng: 103.8380, e: .coffee, r: .solid),
+        Spot(name: "Native", lat: 1.2799, lng: 103.8466, e: .bar, r: .goBack),
+    ]
+    private let spots: [Spot] = TimeZone.current.identifier.hasPrefix("Asia/") || TimeZone.current.identifier.hasPrefix("Australia/") ? Self.singapore : Self.london
+    @State private var lit = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(0..<6, id: \.self) { i in
-                let s = Self.spots[slots[i]]
-                ZStack {
-                    Ticket(name: s.0, area: s.1, experience: s.2, rating: s.3)
-                        .id(slots[i])
-                        .transition(.opacity)
+        let lats = spots.map(\.lat), lngs = spots.map(\.lng)
+        let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - (lats.max()! - lats.min()!) * 0.55, longitude: (lngs.max()! + lngs.min()!) / 2)
+        let span = max(lats.max()! - lats.min()!, lngs.max()! - lngs.min()!) * 2.3
+        Map(initialPosition: .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: span, longitudeDelta: span)))) {
+            ForEach(Array(spots.enumerated()), id: \.offset) { i, s in
+                Annotation(s.name, coordinate: .init(latitude: s.lat, longitude: s.lng), anchor: .center) {
+                    VStack(spacing: 6) {
+                        EmberPin(experience: s.e, rating: s.r)
+                        Text(s.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ember.ink)
+                            .padding(.horizontal, 9).frame(height: 24).glass(Capsule(), dark: true, shadow: false)
+                    }
+                    .opacity(i < lit ? 1 : 0)
+                    .scaleEffect(i < lit ? 1 : 0.6)
                 }
-                .opacity(i < shown ? 1 : 0)
+                .annotationTitles(.hidden)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 30)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .clipped()
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapControlVisibility(.hidden)
+        .environment(\.colorScheme, .dark)
+        .allowsHitTesting(false)
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: lit)
         .task {
-            if AppConfig.demo || still { shown = 6; return }
-            for i in 1...6 {
-                try? await Task.sleep(for: .milliseconds(i == 1 ? 250 : 320))
-                withAnimation(.easeOut(duration: 0.6)) { shown = i }
-            }
-            var next = 6
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2.2))
-                let slot = Int.random(in: 0..<6)
-                withAnimation(.easeInOut(duration: 0.8)) { slots[slot] = next % Self.spots.count }
-                next += 1
-                while slots.filter({ $0 == next % Self.spots.count }).count > 0 { next += 1 }
+            if AppConfig.demo || still { lit = spots.count; return }
+            try? await Task.sleep(for: .milliseconds(500))
+            for i in 1...spots.count {
+                withAnimation(.spring(duration: 0.5, bounce: 0.35)) { lit = i }
+                try? await Task.sleep(for: .milliseconds(420))
             }
         }
     }
@@ -325,11 +402,12 @@ private struct BringStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
+                Text("Bring them in").kicker()
                 Text(mode == .search ? "Name a few you love." : "Where are your spots now?")
-                    .font(Typo.display(32)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                    .font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Text(mode == .search ? "Anywhere in the world. The first ones that come to mind are usually the right ones."
-                                     : "Bring them in. Chili works out what's a restaurant, a café or a bar.")
-                    .font(Typo.body).foregroundStyle(Theme.ink.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
+                                     : "Chili works out what's a restaurant, a café or a bar.")
+                    .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Theme.margin + 4).padding(.top, 18)
 
@@ -344,17 +422,22 @@ private struct BringStep: View {
                 searchPanel
             } else {
                 ScrollView {
-                    VStack(spacing: 10) {
-                        option(icon: "calendar", title: "Check my calendar", text: calendarLine, busy: calendar.scanning, action: checkCalendar)
-                        option(icon: "doc.on.clipboard", title: "Paste a Google Maps or Notes list",
-                               text: "Or a screenshot of one. We'll match every spot.", busy: false) {
-                            before = (Set(store.visits.map(\.place.id)), Set(RateQueue.shared.places.map(\.id)))
-                            importing = true
+                    VStack(alignment: .leading, spacing: 14) {
+                        // Three glass doors, side by side: each one a way in.
+                        HStack(spacing: 10) {
+                            door(icon: "calendar", title: "My calendar", busy: calendar.scanning, action: checkCalendar)
+                            door(icon: "doc.on.clipboard", title: "Paste a list", busy: false) {
+                                before = (Set(store.visits.map(\.place.id)), Set(RateQueue.shared.places.map(\.id)))
+                                importing = true
+                            }
+                            door(icon: "magnifyingglass", title: "Name a few", busy: false) {
+                                withAnimation(.easeInOut(duration: 0.3)) { mode = .search }
+                                focused = true
+                            }
                         }
-                        option(icon: "magnifyingglass", title: "Name a few", text: "Search for the ones you'd send a friend to.", busy: false) {
-                            withAnimation(.easeInOut(duration: 0.3)) { mode = .search }
-                            focused = true
-                        }
+                        Text(calendarLine).font(.system(size: 14)).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+                            .padding(.horizontal, 4)
                     }
                     .padding(.horizontal, Theme.margin).padding(.vertical, 16)
                 }
@@ -364,10 +447,10 @@ private struct BringStep: View {
 
             VStack(spacing: 4) {
                 StepButton(title: places.isEmpty ? "Bring in at least one" : "Put \(places.count) on my map", enabled: !places.isEmpty) { buzz(.medium); next() }
-                Button { buzz(); if mode == .search { withAnimation(.easeInOut(duration: 0.3)) { mode = .choose } } else { next() } } label: {
-                    Text(mode == .search ? "Other ways to bring them in" : "Skip for now").font(Typo.secondary.weight(.medium))
-                        .foregroundStyle(Theme.ink.opacity(0.7)).frame(maxWidth: .infinity, minHeight: 44)
+                TextLink(title: mode == .search ? "Other ways to bring them in" : "Skip for now") {
+                    if mode == .search { withAnimation(.easeInOut(duration: 0.3)) { mode = .choose } } else { next() }
                 }
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
@@ -428,25 +511,23 @@ private struct BringStep: View {
         withAnimation(.easeOut(duration: 0.5)) { found += add.filter { !have.contains($0.id) } }
     }
 
-    private func option(icon: String, title: String, text: String, busy: Bool, action: @escaping () -> Void) -> some View {
+    /// A tall glass door: icon on top, the way in under it.
+    private func door(icon: String, title: String, busy: Bool, action: @escaping () -> Void) -> some View {
         Button { buzz(); action() } label: {
-            HStack(spacing: 14) {
-                Image(systemName: icon).scaledFont(19, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 46, height: 46)
-                    .background(Theme.peach, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(Typo.headline).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                    Text(text).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.65)).multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .contentTransition(.opacity)
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack {
+                    if busy { ProgressView().tint(Ember.ink) } else {
+                        Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundStyle(Ember.ink)
+                    }
                 }
-                Spacer(minLength: 0)
-                if busy { ProgressView().controlSize(.small) } else {
-                    Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Theme.ink.opacity(0.35))
-                }
+                .frame(width: 44, height: 44).emberFill(Circle(), glow: false)
+                Spacer(minLength: 24)
+                Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -454,17 +535,17 @@ private struct BringStep: View {
     private var searchPanel: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.primaryText)
+                Image(systemName: "magnifyingglass").foregroundStyle(Ember.ink2)
                 TextField("Search restaurants, cafés, bars", text: $search.query)
                     .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
                 if search.loading { ProgressView().controlSize(.small) }
             }
-            .padding(.horizontal, 16).frame(height: 52)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 18).frame(height: 50)
+            .glass(Capsule())
             .padding(.horizontal, Theme.margin).padding(.top, 14)
 
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 0) {
                     ForEach(Array(search.items.prefix(12).enumerated()), id: \.offset) { i, item in
                         let p = Place(item: item)
                         let on = found.contains { $0.place.id == p.id }
@@ -479,16 +560,19 @@ private struct BringStep: View {
                                     .frame(width: 48, height: 48)
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
                                     Text([p.subtitle, p.city].filter { !$0.isEmpty }.joined(separator: ", "))
-                                        .font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.6)).lineLimit(1)
+                                        .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
-                                    .scaledFont(24).foregroundStyle(on ? p.experience.color : Theme.primaryText)
+                                Image(systemName: on ? "checkmark" : "plus")
+                                    .font(.system(size: 15, weight: .bold)).foregroundStyle(Ember.ink)
+                                    .frame(width: 34, height: 34)
+                                    .background { if on { Circle().fill(Ember.fill) } else { Circle().fill(Ember.ink.opacity(0.08)) } }
+                                    .contentTransition(.symbolEffect(.replace))
                             }
-                            .padding(10)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(.vertical, 10)
+                            .overlay(alignment: .bottom) { Hairline() }
                         }
                         .buttonStyle(.pressable)
                         .modifier(StaggerIn(index: i, step: 0.03))
@@ -513,25 +597,24 @@ private struct FindsMap: View {
             ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     // Photos for the first six only: each is a Google photo, and those are rationed.
-                    if i < 6 { PhotoPin(place: p) } else { Pin(experience: p.experience) }
+                    if i < 6 { PhotoPin(place: p) } else { EmberPin(experience: p.experience, rating: .goBack, breathe: false) }
                 }
                 .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .environment(\.colorScheme, .dark)
         .allowsHitTesting(false)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("We found").font(Typo.secondary.weight(.medium))
-                Text("\(count)").font(Typo.display(22)).contentTransition(.numericText(value: Double(count)))
-                Text(count == 1 ? "place" : "places").font(Typo.secondary.weight(.medium))
+                Text("We found").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
+                Text("\(count)").font(Typo.display(22)).hotText().contentTransition(.numericText(value: Double(count)))
+                Text(count == 1 ? "place" : "places").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
             }
-            .foregroundStyle(Theme.onWhite)
             .padding(.horizontal, 14).frame(height: 40)
-            .background(.white, in: Capsule())
+            .glass(Capsule(), dark: true)
             .padding(12)
-            .environment(\.colorScheme, .light)
         }
         .onChange(of: places.map(\.id), initial: true) { _, _ in
             withAnimation(.easeInOut(duration: 0.6)) { camera = .region(RevealStep.region(places)) }
@@ -548,21 +631,60 @@ private struct PhotoPin: View {
             // Under the photo while it loads, or if there isn't one: the spot's colour and icon, never an empty ring.
             .background { Pin(experience: place.experience).frame(width: 40, height: 40).background(place.experience.color, in: Circle()) }
             .clipShape(Circle())
-            .overlay(Circle().strokeBorder(.white, lineWidth: 2.5))
-            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+            .overlay(Circle().strokeBorder(Ember.c(0xFF8E5E), lineWidth: 2.5))
+            .shadow(color: Ember.glow.opacity(0.55), radius: 8)
             .opacity(on ? 1 : 0)
             .onAppear { withAnimation(.easeOut(duration: 0.5)) { on = true } }
     }
 }
 
+// MARK: - 3. Rate them
+
+/// Your first three, one card at a time: the photo, the name, and the heat slider. Solid turns into Obsessed under
+/// your thumb.
+private struct RateStep: View {
+    let pool: [Place]
+    @Binding var ratings: [String: Rating]
+    var next: () -> Void
+    @State private var i = 0
+
+    var body: some View {
+        if pool.indices.contains(i) {
+            let p = pool[i]
+            StepScaffold(kicker: pool.count > 1 ? "\(i + 1) of \(pool.count)" : "Your verdict", title: "How good is \(p.name)?",
+                         text: "Every spot gets a verdict. Slide it.") {
+                VStack(alignment: .leading, spacing: 18) {
+                    PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 28, hero: true)
+                        .frame(height: 230).frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .overlay(alignment: .bottomLeading) {
+                            Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.ink)
+                                .padding(.horizontal, 12).frame(height: 30).glass(Capsule(), shadow: false).padding(12)
+                        }
+                    RatingSlider(rating: Binding(get: { ratings[p.id] ?? .goBack }, set: { ratings[p.id] = $0 }))
+                }
+                .id(p.id)
+                .transition(.opacity)
+            } footer: {
+                PrimaryButton(title: i + 1 < pool.count ? "Next" : pool.count > 1 ? "Which one wins?" : "Build my passport") {
+                    buzz(.medium)
+                    if ratings[p.id] == nil { ratings[p.id] = .goBack }
+                    if i + 1 < pool.count { withAnimation(.easeInOut(duration: 0.3)) { i += 1 } } else { next() }
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: i)
+        }
+    }
+}
+
 // MARK: - 3. Which one wins?
 
-/// Chili's Better or worse, taught by doing it: two of your spots, tap the better one. Three spots take two or
-/// three taps. Then the verdict slider on the winner.
+/// Chili's Better or worse, taught by doing it: two of your spots, tap the better one. Three spots take up to
+/// three rounds. The verdicts were set on the step before.
 private struct RankStep: View {
     let pool: [Place]
     @Binding var podium: [Place]
-    @Binding var rating: Rating
     var next: () -> Void
 
     @State private var sorted: [Place] = []
@@ -571,6 +693,7 @@ private struct RankStep: View {
     @State private var hi = 0
     @State private var picked: String?
     @State private var started = false
+    @State private var round = 1
 
     private var challenger: Place? { waiting.first }
     private var rival: Place? { sorted.indices.contains((lo + hi) / 2) && lo < hi ? sorted[(lo + hi) / 2] : nil }
@@ -579,7 +702,8 @@ private struct RankStep: View {
     var body: some View {
         Group {
             if deciding, let a = challenger, let b = rival {
-                StepScaffold(title: "Which one wins?", text: "Tap the one you'd go back to first. This is how Chili ranks your spots.") {
+                StepScaffold(kicker: "Round \(round) of \(max(round, pool.count == 3 ? 3 : pool.count - 1))", title: "Which one wins?",
+                             text: "Tap the one you'd go back to first. This is how Chili ranks your spots.") {
                     HStack(spacing: 12) {
                         contender(b)
                         contender(a)
@@ -587,13 +711,23 @@ private struct RankStep: View {
                     .id(a.id + b.id)
                     .transition(.opacity)
                 } footer: { EmptyView() }
-            } else if let winner = sorted.first {
-                StepScaffold(title: "Now, how good is \(winner.name)?", text: "Every spot gets a verdict. Slide it, and feel Solid turn into Obsessed.") {
-                    VStack(alignment: .leading, spacing: 18) {
-                        PlaceThumb(place: winner, size: CGSize(width: 600, height: 400), corner: 22, hero: true)
-                            .frame(height: 190).frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        RatingSlider(rating: $rating)
+            } else if sorted.count == pool.count, !pool.isEmpty {
+                // Settled: the podium, then on.
+                StepScaffold(kicker: "Your top \(sorted.count)", title: "That's the order.", text: "You can always change it later, a round at a time.") {
+                    VStack(spacing: 0) {
+                        ForEach(Array(sorted.enumerated()), id: \.element.id) { i, p in
+                            HStack(spacing: 14) {
+                                Text("\(i + 1)").font(Typo.display(i == 0 ? 44 : 30)).tracking(-1)
+                                    .foregroundStyle(i == 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3)).frame(width: 40, alignment: .leading)
+                                PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                Text(p.name).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 12)
+                            .overlay(alignment: .bottom) { if i < sorted.count - 1 { Hairline() } }
+                            .staggerIn(i, step: 0.08)
+                        }
                     }
                 } footer: {
                     PrimaryButton(title: "Build my passport") { buzz(.medium); podium = sorted; next() }
@@ -614,22 +748,22 @@ private struct RankStep: View {
     private func contender(_ p: Place) -> some View {
         Button { choose(p) } label: {
             VStack(alignment: .leading, spacing: 10) {
-                PlaceThumb(place: p, size: CGSize(width: 400, height: 520), corner: 18, hero: true)
-                    .frame(maxWidth: .infinity).frame(height: 210)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                HStack(spacing: 6) {
-                    ExperienceIcon(experience: p.experience, color: p.experience.color).frame(width: 14, height: 14)
-                    Text(p.experience.single).font(Typo.caption.weight(.semibold)).foregroundStyle(p.experience.color)
-                }
-                Text(p.name).font(Typo.display(20)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.8)
+                PlaceThumb(place: p, size: CGSize(width: 400, height: 520), corner: 22, hero: true)
+                    .frame(maxWidth: .infinity).frame(height: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                Text(p.name).font(Typo.display(21)).tracking(-0.4).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(p.areaName ?? p.city).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.6)).lineLimit(1)
+                Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
-            .padding(10)
+            .padding(.bottom, 6)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Theme.primary, lineWidth: picked == p.id ? 3 : 0))
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Ember.c(0xFF8E5E), lineWidth: picked == p.id ? 3 : 0)
+                    .frame(height: 260)
+                    .shadow(color: Ember.glow.opacity(picked == p.id ? 0.8 : 0), radius: 16)
+            }
             .opacity(picked != nil && picked != p.id ? 0.45 : 1)
         }
         .buttonStyle(.pressable)
@@ -651,6 +785,7 @@ private struct RankStep: View {
                 lo = 0; hi = sorted.count
             }
             picked = nil
+            if deciding { round += 1 }
         }
     }
 }
@@ -667,6 +802,7 @@ private struct RevealStep: View {
     @State private var mixOn = false
     @State private var typeOn = false
     @State private var cardOn = false
+    @EnvironmentObject var session: Session
 
     private var cities: Int { Set(places.map(\.city).filter { !$0.isEmpty }).count }
     private var areas: Int { Set(places.compactMap { p in p.areaName.map { p.city + "|" + $0 } }).count }
@@ -679,20 +815,29 @@ private struct RevealStep: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    Text("Your passport").font(Typo.secondary.weight(.semibold)).foregroundStyle(Color(uiColor: UIColor(hex: 0xF6D5D1)))
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(count)").font(Typo.display(84)).contentTransition(.numericText(value: Double(count)))
-                        Text(count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2)
+                    Text("Your passport").kicker()
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("\(count)").font(Typo.display(120)).tracking(-4).hotText()
+                            .shadow(color: Ember.glow.opacity(0.45), radius: 24)
+                            .contentTransition(.numericText(value: Double(count)))
+                        Text(count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2).foregroundStyle(Ember.ink)
                     }
                     HStack(spacing: 24) {
                         stat(cityCount, cities == 1 ? "city" : "cities")
                         stat(areaCount, areas == 1 ? "neighbourhood" : "neighbourhoods")
                     }
                     mixBar
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Early read").font(Typo.caption.weight(.semibold)).opacity(0.6)
-                        Text(type.0).font(Typo.display(28))
-                        Text(type.1).font(Typo.body).opacity(0.8)
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your eating type, so far").kicker()
+                            Text(type.0).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                            Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2)
+                        }
+                        MetalCard(a: Self.archetype(places), name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "",
+                                  number: "\(places.count) \(places.count == 1 ? "spot" : "spots")")
+                            .padding(.horizontal, 8)
+                        Text(session.user == nil ? "It goes in Apple Wallet once you're signed in." : "Add it to Apple Wallet from your Passport.")
+                            .font(.system(size: 13)).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
                     }
                     .opacity(typeOn ? 1 : 0)
                     if !podium.isEmpty {
@@ -700,31 +845,24 @@ private struct RevealStep: View {
                             TopThreeCard(podium: podium, fixed: false)
                             if let img = Self.render(podium) {
                                 ShareLink(item: Image(uiImage: img), preview: SharePreview("My top three, so far", image: Image(uiImage: img))) {
-                                    Label("Share it", systemImage: "square.and.arrow.up").font(Typo.headline)
-                                        .frame(maxWidth: .infinity, minHeight: 48)
-                                        .foregroundStyle(.white)
-                                        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    Label("Share my top three", systemImage: "square.and.arrow.up")
                                 }
+                                .buttonStyle(GlassButtonStyle(height: 50, wide: true))
                                 .simultaneousGesture(TapGesture().onEnded { buzz() })
                             }
                         }
                         .opacity(cardOn ? 1 : 0)
                     }
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Ember.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin + 4).padding(.top, 18).padding(.bottom, 16)
+                .aura(0.5, size: 460)
             }
             .scrollIndicators(.hidden)
 
-            Button { buzz(.medium); next() } label: {
-                Text("Keep going").font(Typo.headline)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .foregroundStyle(Theme.onWhite)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.pressable)
-            .padding(.horizontal, Theme.margin).padding(.bottom, 8)
+            PrimaryButton(title: "Keep going") { buzz(.medium); next() }
+                .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
         .task(id: places.count) {
             if AppConfig.demo { count = places.count; cityCount = cities; areaCount = areas; mixOn = true; typeOn = true; cardOn = true; return }
@@ -751,7 +889,7 @@ private struct RevealStep: View {
             GeometryReader { g in
                 HStack(spacing: 3) {
                     ForEach(mix.filter { $0.1 > 0 }, id: \.0) { e, n in
-                        Capsule().fill(e.color)
+                        Capsule().fill(e == .restaurant ? AnyShapeStyle(Ember.fill) : e == .coffee ? AnyShapeStyle(Ember.c(0xFFB25E)) : AnyShapeStyle(Ember.c(0x9E1B2C)))
                             .frame(width: max(8, (g.size.width - 6) * CGFloat(n) / CGFloat(total) * (mixOn ? 1 : 0.02)))
                     }
                     Spacer(minLength: 0)
@@ -761,7 +899,7 @@ private struct RevealStep: View {
             HStack(spacing: 14) {
                 ForEach(mix.filter { $0.1 > 0 }, id: \.0) { e, n in
                     HStack(spacing: 5) {
-                        Circle().fill(e.color).frame(width: 8, height: 8)
+                        Circle().fill(e == .restaurant ? Ember.c(0xF0433A) : e == .coffee ? Ember.c(0xFFB25E) : Ember.c(0x9E1B2C)).frame(width: 8, height: 8)
                         Text("\(n) \(n == 1 ? e.single.lowercased() : e.name.lowercased())").font(Typo.caption).opacity(0.8)
                     }
                 }
@@ -787,6 +925,13 @@ private struct RevealStep: View {
         return ("The All-Rounder", "Coffee at nine, a table at eight, a nightcap after.")
     }
 
+    /// The metal card's colour for the early read, from the server's own palette.
+    static func archetype(_ places: [Place]) -> ArchetypeStore.Archetype {
+        let t = earlyType(places)
+        let key = t.0.contains("Night") ? "night" : t.0.contains("Café") ? "cafe" : t.0.contains("Table") ? "street" : "cocktail"
+        return ArchetypeStore.Archetype(key: key, title: t.0, line: t.1, mix: nil, facts: nil, card: nil)
+    }
+
     @MainActor static func render(_ podium: [Place]) -> UIImage? {
         let r = ImageRenderer(content: TopThreeCard(podium: podium, fixed: true).frame(width: 360, height: 450))
         r.scale = 3
@@ -805,7 +950,7 @@ private struct RevealStep: View {
     }
 }
 
-/// "My top three, so far": burgundy, cream type, no photos. On screen and as the picture you share.
+/// "My top three, so far": char with an ember glow, cream type, the winner in hot ember. On screen and as the picture you share.
 private struct TopThreeCard: View {
     let podium: [Place]
     let fixed: Bool
@@ -824,7 +969,8 @@ private struct TopThreeCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(podium.prefix(3).enumerated()), id: \.element.id) { i, p in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(i + 1)").font(display(26)).frame(width: 24, alignment: .leading).opacity(0.6)
+                        Text("\(i + 1)").font(display(i == 0 ? 34 : 26)).frame(width: 30, alignment: .leading)
+                            .foregroundStyle(i == 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(cream.opacity(0.5)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.name).font(display(21)).lineLimit(1).minimumScaleFactor(0.7)
                             Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -838,7 +984,14 @@ private struct TopThreeCard: View {
         .foregroundStyle(cream)
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Color(uiColor: UIColor(hex: 0x5C1A1F)), in: RoundedRectangle(cornerRadius: fixed ? 0 : 24, style: .continuous))
+        .background {
+            ZStack(alignment: .bottomTrailing) {
+                Ember.char
+                Circle().fill(Ember.glow.opacity(0.45)).frame(width: 260, height: 260).blur(radius: 70).offset(x: 80, y: 80)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: fixed ? 0 : 28, style: .continuous))
+        }
+        .overlay { if !fixed { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
         .environment(\.colorScheme, .dark)
     }
 }
@@ -856,27 +1009,58 @@ private struct FriendsStep: View {
     @State private var codeNote: String?
     @FocusState private var typing: Bool
 
+    /// The invite that brought you here, if one did: (code, key).
+    private var invite: (code: String, key: String?)? {
+        guard let s = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let c = s.first, !c.isEmpty else { return nil }
+        return (c, s.count > 1 && !s[1].isEmpty ? s[1] : nil)
+    }
+    @State private var inviter: String?
+    @State private var befriended = false
+
     var body: some View {
-        StepScaffold(title: "Chili's better with friends who have taste.", text: "See their spots, swap verdicts, settle the where-should-we-go debate.") {
-            VStack(spacing: 12) {
-                contactsCard
-                codeCard
-                InviteShareLink {
-                    row(icon: "paperplane", title: "Invite someone", text: "Send your invite card. They land straight on your profile.")
+        if let invite {
+            // Invited: you're friends with whoever sent it, no code to type.
+            StepScaffold(kicker: "Your people", title: "\(inviter ?? "Your friend")'s already here.",
+                         text: session.user == nil ? "You'll be friends the moment you're signed in. Their spots, verdicts and the where-should-we-go debate, all here."
+                                                   : befriended ? "You're friends now. Their spots are on your map." : "Making you friends…") {
+                HStack(spacing: -16) {
+                    InviterFace(name: inviter, size: 84)
+                    MyFace(size: 84).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 4))
                 }
-                .simultaneousGesture(TapGesture().onEnded { buzz() })
-                .buttonStyle(.pressable)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .aura(0.6, size: 300)
+                codeCard
+            } footer: {
+                PrimaryButton(title: "Continue") { buzz(.medium); next() }
             }
-        } footer: {
-            PrimaryButton(title: "Continue") { buzz(.medium); next() }
-            Button { buzz(); next() } label: {
-                Text("Skip for now").font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+            .task {
+                inviter = await InviterFace.name(invite.code)
+                if session.user != nil, !befriended {
+                    UserDefaults.standard.removeObject(forKey: "invite.waiting")
+                    await store.acceptInvite(invite.code, key: invite.key)
+                    withAnimation { befriended = true }
+                }
             }
-        }
-        .onChange(of: session.user) { _, u in
-            // Signed in to look through contacts: carry on where you were.
-            if u != nil, wantContacts { Task { await contacts.start(allowed: true) } }
+        } else {
+            StepScaffold(kicker: "Your people", title: "Bring your people.", text: "See their spots, swap verdicts, settle the where-should-we-go debate.") {
+                VStack(alignment: .leading, spacing: 18) {
+                    codeCard
+                    InviteShareLink {
+                        Label("Send my invite", systemImage: "paperplane")
+                    }
+                    .buttonStyle(GlassButtonStyle(height: 50, wide: true))
+                    .simultaneousGesture(TapGesture().onEnded { buzz() })
+                    contactsCard
+                }
+            } footer: {
+                PrimaryButton(title: "Continue") { buzz(.medium); next() }
+                TextLink(title: "Skip for now") { next() }.frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .onChange(of: session.user) { _, u in
+                // Signed in to look through contacts: carry on where you were.
+                if u != nil, wantContacts { Task { await contacts.start(allowed: true) } }
+            }
         }
     }
 
@@ -905,25 +1089,17 @@ private struct FriendsStep: View {
                     ForEach(contacts.onChili.prefix(8), id: \.match.id) { c, m in
                         HStack(spacing: 12) {
                             Avatar(friend: m.friend, size: 38)
-                            Text(c).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(c).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
                             Spacer()
-                            Button {
-                                buzz()
-                                Task { await contacts.add(m) }
-                            } label: {
-                                Text(m.status == "none" ? "Add" : m.status == "friends" ? "Friends" : "Sent")
-                                    .font(Typo.secondary.weight(.semibold))
-                                    .foregroundStyle(m.status == "none" ? Theme.onPrimary : Theme.ink)
-                                    .padding(.horizontal, 14).frame(height: 34)
-                                    .background(m.status == "none" ? Theme.primary : Theme.peach, in: Capsule())
+                            if m.status == "none" {
+                                EmberButton(title: "Add", height: 34) { Task { await contacts.add(m) } }.fixedSize()
+                            } else {
+                                Text(m.status == "friends" ? "Friends" : "Sent").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2)
+                                    .padding(.horizontal, 14).frame(height: 34).glass(Capsule(), shadow: false)
                             }
-                            .disabled(m.status != "none")
-                            .buttonStyle(.pressable)
                         }
                     }
                 }
-                .padding(12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             default: EmptyView()
             }
         }
@@ -932,23 +1108,16 @@ private struct FriendsStep: View {
     private var codeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "number").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 46, height: 46)
-                    .background(Theme.peach, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                Image(systemName: "number").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ember.ink2)
                 TextField("Got a friend's code?", text: $code)
                     .font(Typo.body).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .focused($typing).submitLabel(.send).onSubmit(sendCode)
                 if !code.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Button { sendCode() } label: {
-                        Text("Add").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                            .padding(.horizontal, 14).frame(height: 34)
-                            .background(Theme.primary, in: Capsule())
-                    }
-                    .buttonStyle(.pressable)
+                    EmberButton(title: "Add", height: 36) { sendCode() }.fixedSize()
                 }
             }
-            .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.leading, 18).padding(.trailing, 6).frame(height: 50)
+            .glass(Capsule())
             if let codeNote { note(codeNote) }
         }
     }
@@ -970,58 +1139,87 @@ private struct FriendsStep: View {
     }
 
     private func note(_ t: String) -> some View {
-        Text(t).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.65)).padding(.horizontal, 6)
+        Text(t).font(Typo.caption).foregroundStyle(Ember.ink2).padding(.horizontal, 6)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(icon: String, title: String, text: String, busy: Bool = false) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                .frame(width: 46, height: 46)
-                .background(Theme.peach, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            IconCircleLabel(icon: icon, size: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                Text(text).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.65)).multilineTextAlignment(.leading)
+                Text(title).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(text).font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             if busy { ProgressView().controlSize(.small) }
         }
-        .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.vertical, 6)
     }
 }
 
-// MARK: - 6. Keep it
+// MARK: - 7. Keep it safe
 
+/// Your spots on a dark map behind Sign in with Apple, Google, or Later. Either way, the camera pulls back into
+/// Home's map before the cover fades.
 private struct SaveStep: View {
     let count: Int
+    let places: [Place]
+    let leaving: Bool
+    let signedIn: Bool
     var done: () -> Void
+    @State private var camera: MapCameraPosition = .automatic
+
     var body: some View {
-        StepScaffold(title: count > 0 ? "Keep your \(count) \(count == 1 ? "spot" : "spots")." : "Keep your spots.",
-                     text: "Sign in and they're backed up, on any phone you pick up next, and ready to swap with friends.") {
-            VStack(alignment: .leading, spacing: 14) {
-                perk("lock.shield", "Backed up to your account, private to you")
-                perk("iphone.gen3", "Everything back on a new phone")
-                perk("person.2", "See where your friends love")
+        ZStack(alignment: .bottom) {
+            Map(position: $camera) {
+                ForEach(places.prefix(40), id: \.id) { p in
+                    Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, rating: .goBack) }
+                        .annotationTitles(.hidden)
+                }
             }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        } footer: {
-            SignInButtons()
-            Button { buzz(); done() } label: {
-                Text("Not now").font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink.opacity(0.7))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapControlVisibility(.hidden)
+            .environment(\.colorScheme, .dark)
+            .allowsHitTesting(false)
+            .ignoresSafeArea()
+            .overlay {
+                LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: Theme.ground.opacity(0.9), location: 0.55),
+                                       .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea().allowsHitTesting(false)
+                    .opacity(leaving ? 0 : 1)
             }
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Keep it safe").kicker()
+                Text(count > 0 ? "Keep your \(count) \(count == 1 ? "spot" : "spots")." : "Keep your spots.")
+                    .font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Text("Backed up, private to you, back on any phone you pick up next, and ready to swap with friends.")
+                    .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 6) {
+                    if signedIn {
+                        PrimaryButton(title: "Show me my map") { done() }
+                    } else {
+                        SignInButtons()
+                        TextLink(title: "Later") { done() }.frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                }
+                .padding(.top, 6)
+            }
+            .padding(.horizontal, Theme.margin + 4).padding(.bottom, 8)
+            .opacity(leaving ? 0 : 1)
+        }
+        .onAppear { camera = .region(Self.close(places)) }
+        .onChange(of: leaving) { _, l in
+            guard l else { return }
+            withAnimation(.easeInOut(duration: 1.1)) { camera = .region(RevealStep.region(places)) }
         }
     }
 
-    private func perk(_ icon: String, _ text: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon).scaledFont(18, .medium, cap: 1.35).foregroundStyle(Theme.primaryText).frame(width: 28)
-            Text(text).font(Typo.body).foregroundStyle(Theme.ink)
-        }
+    /// Close in on your best spot to start, so pulling back reveals the rest.
+    static func close(_ places: [Place]) -> MKCoordinateRegion {
+        let r = RevealStep.region(places)
+        guard let p = places.first else { return r }
+        return MKCoordinateRegion(center: p.coordinate, span: .init(latitudeDelta: r.span.latitudeDelta / 4, longitudeDelta: r.span.longitudeDelta / 4))
     }
 }
 
@@ -1052,7 +1250,7 @@ struct NudgeAsk: View {
                     } label: {
                         Text("Yes").font(Typo.secondary.weight(.semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 14).frame(height: 34)
-                            .background(tint, in: Capsule())
+                            .emberFill(Capsule(), glow: false)
                     }
                     .buttonStyle(.pressable)
                     Button { buzz(); withAnimation { dismissed = true } } label: {
@@ -1060,9 +1258,9 @@ struct NudgeAsk: View {
                     }
                     .accessibilityLabel("No thanks")
                 }
-                .foregroundStyle(tint)
+                .foregroundStyle(Ember.ink)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .transition(.opacity)
             }
         }
@@ -1072,34 +1270,13 @@ struct NudgeAsk: View {
     }
 }
 
-private struct Ticket: View {
-    let name: String, area: String, experience: Experience, rating: Rating
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ExperienceIcon(experience: experience, color: .white)
-                .frame(width: 16, height: 16)
-                .frame(width: 32, height: 32)
-                .background(experience.color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            Text(name).font(Typo.display(17)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
-            Text(area.components(separatedBy: ",").first ?? area).font(Typo.caption).foregroundStyle(Theme.ink.opacity(0.55)).lineLimit(1)
-            Text(rating.short).font(.system(.footnote, weight: .semibold)).foregroundStyle(.white)
-                .padding(.horizontal, 9).padding(.vertical, 4)
-                .background(rating.color, in: Capsule())
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 134, alignment: .topLeading)
-        .background(Color(uiColor: UIColor(hex: 0xFFF5EA)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .environment(\.colorScheme, .light)
-    }
-}
-
 
 /// "I already have an account" from the first screen.
 private struct SignInSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Welcome back.").font(Typo.display(30))
-            Text("Sign in and your map comes straight back.").font(Typo.body).foregroundStyle(.secondary)
+            Text("Welcome back.").font(Typo.display(32)).tracking(-0.8).foregroundStyle(Ember.ink)
+            Text("Sign in and your map comes straight back.").font(Typo.body).foregroundStyle(Ember.ink2)
             SignInButtons()
         }
         .padding(Theme.margin + 4)
@@ -1112,6 +1289,7 @@ private struct SignInSheet: View {
 // MARK: - Layout shared by the steps
 
 private struct StepScaffold<Content: View, Footer: View>: View {
+    var kicker: String? = nil
     let title: String
     let text: String
     @ViewBuilder var content: Content
@@ -1121,9 +1299,10 @@ private struct StepScaffold<Content: View, Footer: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(title).font(Typo.display(32)).foregroundStyle(Theme.ink)
+                        if let kicker { Text(kicker).kicker() }
+                        Text(title).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(text).font(Typo.body).foregroundStyle(Theme.ink.opacity(0.7))
+                        Text(text).font(Typo.body).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 4)
@@ -1142,8 +1321,8 @@ private struct StepScaffold<Content: View, Footer: View>: View {
     }
 }
 
-/// The main button on a step. When it can't be used yet it turns into a quiet, readable placeholder
-/// (ink on a card) instead of fading white text on faded red.
+/// The main button on a step. When it can't be used yet it turns into a quiet glass placeholder
+/// instead of fading white text on faded red.
 private struct StepButton: View {
     let title: String
     let enabled: Bool
@@ -1154,8 +1333,8 @@ private struct StepButton: View {
         } else {
             Text(title).font(Typo.headline)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(Theme.ink.opacity(0.55))
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .foregroundStyle(Ember.ink3)
+                .glass(Capsule(), shadow: false)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Pick something first")
         }

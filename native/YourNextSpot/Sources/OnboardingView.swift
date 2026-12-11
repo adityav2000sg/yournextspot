@@ -345,10 +345,26 @@ private struct IgnitingMap: View {
     @State private var lit = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
+    /// Which pins get a name: at most four, never two labels close together, and never a label sitting under
+    /// another pin (the label hangs just below its own).
+    private static func labelled(_ spots: [Spot], span: Double) -> Set<Int> {
+        var out: Set<Int> = []
+        for (i, s) in spots.enumerated() where out.count < 4 {
+            let crowded = out.contains { j in abs(spots[j].lat - s.lat) < span * 0.07 && abs(spots[j].lng - s.lng) < span * 0.22 }
+            // The label hangs below its pin and runs about a quarter of the map wide.
+            let pinBelow = spots.indices.contains { j in
+                j != i && spots[j].lat <= s.lat && s.lat - spots[j].lat < span * 0.09 && abs(spots[j].lng - s.lng) < span * 0.25
+            }
+            if !crowded && !pinBelow { out.insert(i) }
+        }
+        return out
+    }
+
     var body: some View {
         let lats = spots.map(\.lat), lngs = spots.map(\.lng)
         let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - (lats.max()! - lats.min()!) * 0.55, longitude: (lngs.max()! + lngs.min()!) / 2)
         let span = max(lats.max()! - lats.min()!, lngs.max()! - lngs.min()!) * 2.3
+        let named = Self.labelled(spots, span: span)
         Map(initialPosition: .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: span, longitudeDelta: span)))) {
             ForEach(Array(spots.enumerated()), id: \.offset) { i, s in
                 Annotation(s.name, coordinate: .init(latitude: s.lat, longitude: s.lng), anchor: .center) {
@@ -356,6 +372,7 @@ private struct IgnitingMap: View {
                         EmberPin(experience: s.e, rating: s.r)
                         Text(s.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 9).frame(height: 24).glass(Capsule(), dark: true, shadow: false)
+                            .opacity(named.contains(i) ? 1 : 0)
                     }
                     .opacity(i < lit ? 1 : 0)
                     .scaleEffect(i < lit ? 1 : 0.6)
@@ -807,14 +824,16 @@ private struct RevealStep: View {
         Experience.allCases.map { e in (e, places.filter { $0.experience == e }.count) }
     }
     private var type: (String, String) { Self.earlyType(places) }
+    /// A 4.7" iPhone (SE): a smaller number and card, so the whole card sits above Keep going.
+    private var compact: Bool { UIScreen.main.bounds.height < 700 }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: compact ? 12 : 18) {
                     Text("Your passport").kicker()
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(count)").font(Typo.display(120)).tracking(-4).hotText()
+                        Text("\(count)").font(Typo.display(compact ? 72 : 96)).tracking(-3).hotText()
                             .shadow(color: Ember.glow.opacity(0.45), radius: 24)
                             .contentTransition(.numericText(value: Double(count)))
                         Text(count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2).foregroundStyle(Ember.ink)
@@ -828,11 +847,16 @@ private struct RevealStep: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Your eating type, so far").kicker()
                             Text(type.0).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
-                            Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2)
+                            if !compact { Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2) }
                         }
                         MetalCard(a: Self.archetype(places), name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "",
                                   number: "\(places.count) \(places.count == 1 ? "spot" : "spots")")
-                            .padding(.horizontal, 8)
+                            // Drawn at full size and scaled down (its type is laid out for a wide card), small enough that the
+                            // whole card sits above Keep going, on the smallest iPhone too.
+                            .frame(width: 340, height: 340 / 1.586)
+                            .scaleEffect(compact ? 0.56 : 0.72)
+                            .frame(width: 340 * (compact ? 0.56 : 0.72), height: 340 / 1.586 * (compact ? 0.56 : 0.72))
+                            .frame(maxWidth: .infinity)
                         Text(session.user == nil ? "It goes in Apple Wallet once you're signed in." : "Add it to Apple Wallet from your Passport.")
                             .font(.system(size: 13)).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
                     }

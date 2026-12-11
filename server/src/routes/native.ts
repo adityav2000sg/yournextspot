@@ -24,6 +24,7 @@ import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent } from "../lib/push.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
+import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -643,6 +644,16 @@ const reportTries = slidingWindow(30, 24 * 3_600_000);  // 30 reports a day
  * (CHILIDEMO, for App Review and new accounts) always says yes.
  * `status` is "friends" or "requested". Apps before 1.3 (38) read only `friend` and send no key.
  */
+/**
+ * Who sent this invite, for the app's first screen ("Anousha saved you a seat"). No sign-in: a new person opens it
+ * before they have an account. Only the first name, the same as the public invite page shows. Wrong codes count
+ * against the same per-IP limit as that page.
+ */
+nativeRouter.get("/invite/:code", async (req, res) => {
+  const inviter = await findInviter(cleanInviteCode(req.params.code), req.ip || "unknown");
+  res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName) });
+});
+
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!codeMisses.allowed(userId) || !inviteTries.take(userId)) return res.status(429).json(TOO_MANY);

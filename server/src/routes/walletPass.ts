@@ -14,10 +14,10 @@ import { colourFor, isLight, rgb } from "../lib/cardColours.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
- * The Chili card for Apple Wallet, in the spirit of Apple Card: a dark brushed-metal strip with the chili mark
- * pressed in and a colour glow mixed from what you eat (drawn per person), your eating type on the front, your
- * go-to and when you usually go out, the rest on the back, and a QR of your invite link (friend code underneath)
- * so a friend can scan it at the table. Never your photo.
+ * The Chili card for Apple Wallet: your eating type's finish (the Chili C as a twist of light in its colour,
+ * covering the whole card on iOS 27, a band on older iPhones), your type on the front, your go-to and when you
+ * usually go out, the rest on the back, and a QR of your invite link (friend code underneath) so a friend can
+ * scan it at the table. Never your photo.
  * The app re-downloads it when your numbers change and swaps it in place (same serial), so no pass web service.
  * Signing needs a Pass Type ID certificate: PASS_CERT_P12 (base64) and PASS_CERT_PASSWORD. Mounted under /native.
  */
@@ -34,14 +34,31 @@ function markMask(): Mask | null {
   return mark;
 }
 
-/** One strip per eating type, in its card colour, cached: there are only 15. */
-const strips = new Map<string, [string, Buffer][]>();
-function stripFiles(a: Archetype): [string, Buffer][] {
-  const hit = strips.get(a.key);
+/**
+ * Each eating type's art, cached: there are only 15. The poster (iOS 27 and later) is the whole face of the card;
+ * the strip (older iPhones) is the band under the header, fading into the card colour. A type with no drawn art
+ * falls back to the pressed-mark strip in its colour.
+ */
+const art = new Map<string, [string, Buffer][]>();
+function artFiles(a: Archetype): [string, Buffer][] {
+  const hit = art.get(a.key);
   if (hit) return hit;
-  const c = colourFor(a.key).bg;
-  const files: [string, Buffer][] = [1, 2, 3].map((sc) => [sc === 1 ? "strip.png" : `strip@${sc}x.png`, renderStrip(sc, c, markMask())]);
-  strips.set(a.key, files);
+  const dir = path.join(assets, "cards");
+  const read = (kind: string, sc: number) => {
+    const f = path.join(dir, `${a.key}-${kind}@${sc}x.png`);
+    return fs.existsSync(f) ? fs.readFileSync(f) : null;
+  };
+  const files: [string, Buffer][] = [];
+  for (const sc of [2, 3]) {
+    const poster = read("poster", sc), strip = read("strip", sc);
+    if (poster) files.push([`artwork@${sc}x.png`, poster]);
+    if (strip) files.push([`strip@${sc}x.png`, strip]);
+  }
+  if (!files.some(([n]) => n.startsWith("strip"))) {
+    const c = colourFor(a.key).bg;
+    files.push(...[1, 2, 3].map((sc): [string, Buffer] => [sc === 1 ? "strip.png" : `strip@${sc}x.png`, renderStrip(sc, c, markMask())]));
+  }
+  art.set(a.key, files);
   return files;
 }
 
@@ -162,7 +179,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const colour = colourFor(a.key);
   const back = [
     { key: "about", label: a.title, value: a.line },
-    { key: "finish", label: "Your card", value: `${colour.name}. Every eating type has its own colour; yours changes if your type does.` },
+    { key: "finish", label: "Your card", value: `${colour.name}. Every eating type has its own finish; yours changes if your type does.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
     { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
@@ -181,6 +198,22 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     backgroundColor: rgb(colour.bg),
     foregroundColor: rgb(colour.fg),
     labelColor: rgb(colour.label),
+    footerBackgroundColor: rgb(colour.bg),
+    // iOS 27 and later: the poster. The art is the whole face; your type is the big title (no label makes it
+    // one), with the essentials over it and the rest under the card.
+    posterGeneric: {
+      headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
+      primaryFields: [{ key: "type", label: "", value: a.title }],
+      footerFields: [{ key: "name", label: "Member", value: name }],
+      additionalInfoFields: [
+        ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : []),
+        ...(a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : []),
+        { key: "cities", label: cities === 1 ? "City" : "Cities", value: Math.max(cities, spots ? 1 : 0) },
+        { key: "since", label: "On Chili since", value: since },
+      ],
+      backFields: back,
+    },
+    // iOS 26 and earlier keep the store card, with the art as its strip.
     storeCard: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
       primaryFields: [{ key: "type", label: "Your type", value: a.title }],
@@ -203,12 +236,12 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   try {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
-      // Light cards (Linen, Champagne, Porcelain, Marigold) get the ink logo; the cream one would vanish.
+      // Light cards (Spark, Mimosa, Opal) get the ink logo; the cream one would vanish.
       const src = f.startsWith("logo") && isLight(colour.bg) ? f.replace("logo", "logo-dark") : f;
       const p = path.join(assets, src);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
-    files.push(...stripFiles(a));
+    files.push(...artFiles(a));
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));

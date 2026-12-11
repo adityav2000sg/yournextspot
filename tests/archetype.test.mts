@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import fs from "node:fs";
 import zlib from "node:zlib";
 import { archetype, type ArchVisit } from "../server/src/lib/archetype.ts";
 import { png, renderStrip } from "../server/src/lib/cardArt.ts";
@@ -79,7 +80,18 @@ test("every eating type has its own card colour, and text reads on it", () => {
     const [r, g, b] = c.bg;
     assert.ok(!(b > r + 10 && b > g), `${k} isn't blue or purple`);
   }
-  assert.equal(colourFor("nope").name, "Burgundy");
+  assert.equal(colourFor("nope").name, "Wine and Rose Gold");
+});
+
+test("every eating type has its card art drawn: the poster, the strip and Passport's wide card", () => {
+  const dir = new URL("../server/assets/pass/cards/", import.meta.url);
+  for (const k of Object.keys(CARD_COLOURS)) {
+    for (const kind of ["poster", "strip", "wide"]) for (const sc of [2, 3]) {
+      const f = new URL(`${k}-${kind}@${sc}x.png`, dir);
+      assert.ok(fs.existsSync(f), `${k}-${kind}@${sc}x.png is there`);
+      assert.ok(fs.statSync(f).size < 400_000, `${k}-${kind}@${sc}x.png stays small enough for a pass`);
+    }
+  }
 });
 
 test("Usually out skips visits with no moment instead of saying \"Friday s\"", () => {

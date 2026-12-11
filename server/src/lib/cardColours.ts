@@ -1,31 +1,32 @@
 /**
- * One card colour per eating type, like a range of premium cards: tone-on-tone, no characters, no levels.
- * Each has a background, the text colour that reads on it, a softer label colour and a finish name for the back.
- * Brand rules: chili reds, greens, warm neutrals and metals. No purple, no blue.
+ * One finish per eating type, like a range of premium cards: the Chili C drawn as a twist of light in the type's
+ * own colour family (art in assets/pass/cards, drawn by tools/card-art). Each finish has the plate colour the art
+ * fades into (the pass background), the text colour that reads on it, a softer label colour, and its name.
+ * Brand rules: chili reds, warm neutrals, greens, gold and neon pinks. No purple, no blue.
  */
 export type RGB = [number, number, number];
 export type CardColour = { name: string; bg: RGB; fg: RGB; label: RGB };
 
 export const CARD_COLOURS: Record<string, CardColour> = {
-  newcomer: { name: "Linen", bg: [236, 228, 214], fg: [42, 22, 20], label: [128, 104, 92] },
-  night: { name: "Midnight", bg: [22, 18, 20], fg: [255, 245, 234], label: [170, 150, 140] },
-  brunch: { name: "Champagne", bg: [226, 205, 160], fg: [48, 32, 18], label: [122, 92, 56] },
-  ritual: { name: "Espresso", bg: [52, 33, 24], fg: [250, 236, 220], label: [196, 160, 130] },
-  cafe: { name: "Caramel", bg: [146, 92, 50], fg: [255, 244, 230], label: [244, 212, 178] },
-  cocktail: { name: "Oxblood", bg: [88, 18, 30], fg: [255, 240, 232], label: [222, 160, 160] },
-  aesthete: { name: "Porcelain", bg: [244, 241, 236], fg: [30, 26, 24], label: [126, 118, 112] },
-  connoisseur: { name: "Black and Gold", bg: [20, 20, 19], fg: [236, 206, 140], label: [168, 144, 98] },
-  street: { name: "Chili", bg: [186, 36, 30], fg: [255, 244, 236], label: [255, 200, 186] },
-  gem: { name: "Emerald", bg: [22, 72, 54], fg: [240, 246, 236], label: [160, 200, 172] },
-  explorer: { name: "Olive", bg: [84, 86, 44], fg: [246, 244, 226], label: [206, 204, 160] },
-  globetrotter: { name: "Terracotta", bg: [172, 82, 50], fg: [255, 242, 232], label: [252, 204, 180] },
-  loyalist: { name: "Burgundy", bg: [104, 20, 36], fg: [255, 242, 234], label: [226, 168, 170] },
-  critic: { name: "Graphite", bg: [58, 56, 54], fg: [244, 242, 238], label: [178, 174, 168] },
-  enthusiast: { name: "Marigold", bg: [226, 160, 48], fg: [44, 26, 10], label: [112, 72, 18] },
+  newcomer: { name: "Spark", bg: [246, 233, 218], fg: [30, 26, 22], label: [138, 110, 94] },
+  night: { name: "Neon Noir", bg: [5, 3, 4], fg: [255, 245, 234], label: [214, 170, 165] },
+  brunch: { name: "Mimosa", bg: [247, 201, 142], fg: [58, 34, 14], label: [140, 92, 46] },
+  ritual: { name: "Crema", bg: [18, 10, 6], fg: [250, 236, 220], label: [214, 170, 130] },
+  cafe: { name: "Honey", bg: [26, 11, 2], fg: [255, 244, 230], label: [255, 196, 120] },
+  cocktail: { name: "Negroni", bg: [21, 2, 6], fg: [255, 240, 232], label: [240, 160, 150] },
+  aesthete: { name: "Opal", bg: [239, 232, 224], fg: [30, 26, 24], label: [120, 112, 106] },
+  connoisseur: { name: "Black Gold", bg: [6, 6, 5], fg: [236, 206, 140], label: [168, 144, 98] },
+  street: { name: "Chili", bg: [74, 5, 7], fg: [255, 244, 236], label: [255, 190, 170] },
+  gem: { name: "Emerald", bg: [2, 16, 9], fg: [240, 246, 236], label: [150, 220, 170] },
+  explorer: { name: "Volt", bg: [7, 10, 3], fg: [246, 244, 226], label: [198, 230, 120] },
+  globetrotter: { name: "Sunset", bg: [28, 5, 4], fg: [255, 242, 232], label: [255, 190, 160] },
+  loyalist: { name: "Wine and Rose Gold", bg: [34, 4, 12], fg: [255, 242, 234], label: [232, 190, 160] },
+  critic: { name: "Titanium", bg: [18, 18, 19], fg: [244, 242, 238], label: [178, 174, 168] },
+  enthusiast: { name: "Flare", bg: [200, 40, 12], fg: [255, 248, 236], label: [255, 214, 180] },
 };
 
 export const colourFor = (typeKey: string): CardColour => CARD_COLOURS[typeKey] ?? CARD_COLOURS.loyalist;
 export const rgb = (c: RGB) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 export const hex = (c: RGB) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
-/** Light cards get a darker emboss, dark cards a lighter one. */
+/** Light cards get the ink logo and a darker emboss, dark cards the cream logo and a lighter one. */
 export const isLight = (c: RGB) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 150;

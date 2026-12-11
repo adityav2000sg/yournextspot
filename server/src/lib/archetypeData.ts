@@ -1,6 +1,7 @@
 import { prisma } from "../prisma.js";
 import { archetype, validTimeZone, type ArchVisit, type Archetype, type Kind } from "./archetype.js";
-import { colourFor, hex } from "./cardColours.js";
+import { CARD_COLOURS, colourFor, hex } from "./cardColours.js";
+import { env } from "../env.js";
 import { brandKey } from "./placeMatch.js";
 
 const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
@@ -30,10 +31,14 @@ export async function archetypeFor(userId: string, timeZone = "UTC"): Promise<{ 
   return { a: archetype(rows, { timeZone }), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size };
 }
 
-/** The card colours for a type, as the app reads them (hex). */
+/** The card for a type, as the app reads it: its finish's colours (hex) and the art for Passport's card. */
 export function cardFor(typeKey: string) {
   const c = colourFor(typeKey);
-  return { name: c.name, background: hex(c.bg), foreground: hex(c.fg), label: hex(c.label) };
+  const key = typeKey in CARD_COLOURS ? typeKey : "loyalist";
+  return {
+    name: c.name, background: hex(c.bg), foreground: hex(c.fg), label: hex(c.label),
+    art: `${env.publicWebBase}/brand/cards/${key}-wide@3x.png`,
+  };
 }
 
 /**

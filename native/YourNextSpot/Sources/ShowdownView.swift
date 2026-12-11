@@ -1153,10 +1153,10 @@ struct ShowdownEntryCard: View {
             Text("Everyone swipes, the top four fight it out, and Chili names a winner.")
                 .font(.system(.body)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                CreamButton(title: "Start one") { sd.open() }
+                EmberButton(title: "Start one", height: 46, wide: false) { sd.open() }
                     .zoomTile("showdown", corner: 23)
                 if let onCode {
-                    GlassButton(title: "Got a code?", height: 46, dark: false, action: onCode)
+                    GlassButton(title: "Got a code?", height: 46, dark: true, action: onCode)
                 }
             }
             .padding(.top, 6)

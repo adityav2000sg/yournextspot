@@ -144,6 +144,7 @@ struct Block<Content: View>: View {
             .background {
                 // No box on char: a card-coloured block is a surface, any other colour keeps its fill.
                 if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Ember.ink.opacity(0.045)) }
+                else if fill == Ember.ember { EmberFill(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
                 else { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(fill) }
             }
             .overlay { if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }

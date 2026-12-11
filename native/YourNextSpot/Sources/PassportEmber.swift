@@ -199,7 +199,7 @@ struct EmberHeroNumbers: View {
     }
 }
 
-/// Hot Takes in season (and the November teaser): a full-bleed wine band with the year faint and giant.
+/// Hot Takes in season (and the November teaser): a full-bleed char band lit by an ember bloom, the year faint and giant.
 struct HotTakesBand: View {
     let year: Int
     var ready: Bool
@@ -217,9 +217,11 @@ struct HotTakesBand: View {
                 }
                 Spacer(minLength: 0)
                 if ready {
-                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Ember.wine)
-                        .frame(width: 56, height: 56).background(Ember.cream, in: Circle())
-                        .scaleEffect(pulse ? 1.05 : 1)
+                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 58, height: 58)
+                        .background(EmberFill(shape: Circle()))
+                        .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1.5))
+                        .shadow(color: Ember.glow.opacity(pulse ? 0.9 : 0.5), radius: pulse ? 18 : 10)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.vertical, 30)
@@ -228,7 +230,14 @@ struct HotTakesBand: View {
                 Text(String(year)).font(Typo.fixedDisplay(150)).tracking(-8).foregroundStyle(.white.opacity(0.07))
                     .fixedSize().offset(x: 60).accessibilityHidden(true)
             }
-            .background(Ember.band)
+            .background {
+                // Char with an ember bloom, not the old wine.
+                ZStack {
+                    Ember.c(0x140A08)
+                    RadialGradient(colors: [Ember.ember.opacity(0.85), Ember.emberLo.opacity(0.45), .clear],
+                                   center: UnitPoint(x: 0.85, y: 0.5), startRadius: 0, endRadius: 320)
+                }
+            }
             .clipped()
             .sameInBothModes()
         }

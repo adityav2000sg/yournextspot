@@ -305,7 +305,7 @@ struct MoneyView: View {
         let pre = approx ? "≈ " : ""
         let scopeName = month.map { cal.monthSymbols[$0 - 1] } ?? String(year)
 
-        Block(fill: Theme.primary, ink: .white) {
+        Block(fill: Ember.ember, ink: .white) {
             Kicker(text: "Spent in \(scopeName)")
             Text(pre + Money.format(c.symbol, total)).font(Typo.display(48)).lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: total))

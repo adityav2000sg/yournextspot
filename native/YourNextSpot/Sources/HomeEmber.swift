@@ -199,7 +199,7 @@ struct ListDeck: View {
                     if let p = places.first {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
                     } else {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.band)
+                        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.fill)
                             .overlay(Image(systemName: icon).font(.system(size: 28, weight: .semibold)).foregroundStyle(.white.opacity(0.85)))
                     }
                 }

@@ -798,6 +798,8 @@ final class Here: NSObject, CLLocationManagerDelegate {
         if let l = manager.location, l.timestamp.timeIntervalSinceNow > -600 { return l.coordinate }
         switch manager.authorizationStatus {
         case .denied, .restricted: return nil
+        // Never ask before or during onboarding: the first ask comes on Home, once you're in.
+        case .notDetermined where !UserDefaults.standard.bool(forKey: "onboarded"): return nil
         default: break
         }
         manager.delegate = self

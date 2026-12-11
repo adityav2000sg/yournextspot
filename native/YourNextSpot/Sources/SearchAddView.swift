@@ -114,7 +114,7 @@ struct SearchAddView: View {
     private var field: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
-                .foregroundStyle(focused ? Theme.primary : .secondary)
+                .foregroundStyle(focused ? Ember.ember : .secondary)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
             TextField("Any spot, any city", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
@@ -127,8 +127,8 @@ struct SearchAddView: View {
         .padding(.horizontal, 16)
         .frame(height: 54)
         .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Theme.primary : .clear, lineWidth: 1.5))
-        .shadow(color: Theme.primary.opacity(focused ? 0.18 : 0), radius: 14, y: 4)
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Ember.ember : .clear, lineWidth: 1.5))
+        .shadow(color: Ember.glow.opacity(focused ? 0.25 : 0), radius: 14, y: 4)
         .animation(.easeOut(duration: 0.25), value: focused)
         .padding(.top, 8)
     }
@@ -397,7 +397,7 @@ struct SearchAddView: View {
             Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
                 HStack(spacing: 14) {
                     Image(systemName: surprising ? "hourglass" : "dice.fill").scaledFont(20, .semibold, cap: 1.35)
-                        .foregroundStyle(Theme.primaryText)
+                        .foregroundStyle(Ember.ember)
                         .frame(width: 46, height: 46).background(.white, in: Circle())
                         .symbolEffect(.bounce, value: surprising)
                     VStack(alignment: .leading, spacing: 2) {
@@ -727,12 +727,12 @@ struct SearchingPulse: View {
             ZStack {
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
-                        .strokeBorder(Theme.primary.opacity(0.32 - Double(i) * 0.09), lineWidth: 2)
+                        .strokeBorder(Ember.ember.opacity(0.32 - Double(i) * 0.09), lineWidth: 2)
                         .frame(width: 64 + CGFloat(i) * 38, height: 64 + CGFloat(i) * 38)
                         .scaleEffect(breathe ? 1.1 : 0.86)
                         .animation(.easeInOut(duration: 1.3).repeatForever().delay(Double(i) * 0.16), value: breathe)
                 }
-                Circle().fill(Theme.primary).frame(width: 56, height: 56)
+                EmberFill(shape: Circle()).frame(width: 56, height: 56)
                     .overlay(Image(systemName: "magnifyingglass").scaledFont(22, .semibold, cap: 1.35).foregroundStyle(.white))
                     .scaleEffect(breathe ? 1.05 : 0.95)
                     .animation(.easeInOut(duration: 1.3).repeatForever(), value: breathe)
@@ -774,9 +774,9 @@ struct WayTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
-                .foregroundStyle(hero ? Theme.primaryOnWhite : .white)
+                .foregroundStyle(hero ? Ember.ember : .white)
                 .frame(width: 34, height: 34)
-                .background(hero ? Color.white : Theme.primary, in: Circle())
+                .background { if hero { Circle().fill(.white) } else { EmberFill(shape: Circle(), glow: false) } }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
@@ -784,6 +784,6 @@ struct WayTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hero ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) } else { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Ember.solidGlass) } }
     }
 }

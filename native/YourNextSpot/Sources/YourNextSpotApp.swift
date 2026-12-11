@@ -147,7 +147,10 @@ struct RootView: View {
                 }
                 Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) }
             }
-            if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
+            if p == .background && onboarded {
+                Retention.schedule(spots: store.spotCount)
+                CheckIn.schedule(visits: store.visits, spots: store.spotCount)
+            }
         }
         .onOpenURL { url in handle(url) }
         // An invite or Showdown link tapped in Messages opens Chili itself (universal link), keeping its ?k= key.

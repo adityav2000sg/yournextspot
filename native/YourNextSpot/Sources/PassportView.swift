@@ -273,16 +273,22 @@ struct PassportData {
             let n = o.value.filter { $0.rating == .obsessed }.count
             bests.append(("Most obsessed with", o.value[0].place.name, n > 1 ? "Obsessed \(n) times running" : "Straight to Obsessed"))
         }
-        let weeks = Set(vs.map { cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: $0.visitDate) })
+        // Weeks run Monday to Sunday, the same as Home's run and the Sunday nudge.
+        let wcal = CheckIn.weeks
+        let weeks = Set(vs.compactMap { wcal.dateInterval(of: .weekOfYear, for: $0.visitDate)?.start })
         var streak = 0, best = 0
-        if let first = vs.map(\.visitDate).min() {
-            var d = first
+        if let first = vs.map(\.visitDate).min(), var d = wcal.dateInterval(of: .weekOfYear, for: first)?.start {
             while d <= .now {
-                if weeks.contains(cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: d)) { streak += 1; best = max(best, streak) } else { streak = 0 }
-                d = cal.date(byAdding: .weekOfYear, value: 1, to: d)!
+                if weeks.contains(d) { streak += 1; best = max(best, streak) } else { streak = 0 }
+                d = wcal.date(byAdding: .weekOfYear, value: 1, to: d)!
             }
         }
-        if best > 1 { bests.append(("Longest streak", "\(best) weeks", "Out every single week")) }
+        let run = CheckIn.streak(vs)
+        if run.weeks >= 2 {
+            bests.append(("Weeks in a row", "\(run.weeks) weeks", best > run.weeks ? "Your best is \(best)" : "Your longest run yet"))
+        } else if best > 1 {
+            bests.append(("Longest streak", "\(best) weeks", "Out every single week"))
+        }
 
         // Crew
         // A stable order: most outings, then the most recent one, then the name, so ties never shuffle.

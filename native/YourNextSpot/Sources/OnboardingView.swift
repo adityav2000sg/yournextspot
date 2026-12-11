@@ -193,6 +193,7 @@ struct OnboardingView: View {
 
     private func finish() {
         Retention.schedule(spots: store.spotCount)
+        CheckIn.schedule(visits: store.visits, spots: store.spotCount)
         onFinish()
     }
 

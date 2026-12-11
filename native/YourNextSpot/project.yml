@@ -34,6 +34,9 @@ targets:
         com.apple.developer.applesignin: [Default]
         com.apple.developer.group-session: true
         com.apple.developer.weatherkit: true
+        # Instant friend alerts (Sources/Push.swift). "development" here; Xcode signs App Store and TestFlight
+        # builds with "production". The App ID needs Push Notifications on (automatic signing turns it on).
+        aps-environment: development
     info:
       path: Info.plist
       properties:

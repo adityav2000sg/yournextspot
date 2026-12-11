@@ -217,6 +217,7 @@ final class Session: NSObject, ObservableObject {
         Keychain.set(r.token, for: "token")
         Store.shared.adopt(owner: r.user.id)
         save(r.user)
+        Push.register()
         await Store.shared.pullEverything()
     }
 
@@ -235,6 +236,7 @@ final class Session: NSObject, ObservableObject {
             if let o = Store.shared.owner, o != r.user.id { LocalData.wipeAccount(parkFor: o) }
             Store.shared.claim(r.user.id)
             save(r.user)
+            Push.sync()
         } catch APIError.unauthorized { signOut() } catch {}
     }
 
@@ -324,6 +326,7 @@ final class Session: NSObject, ObservableObject {
     /// Changes that hadn't synced yet are put aside for this account (not deleted) and come back when it signs in again.
     func signOut(keepUnsynced: Bool = true) {
         let id = user?.id ?? Store.shared.owner
+        Push.forget(bearer: API.token)
         Keychain.set(nil, for: "token")
         save(nil)
         LocalData.wipeAccount(parkFor: keepUnsynced ? id : nil)

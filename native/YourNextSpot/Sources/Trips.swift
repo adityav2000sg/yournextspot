@@ -130,7 +130,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             NotificationArt.registerCategories()
             WalkPast.shared.wake()
             FriendWatch.register()
+            Push.register()
         }
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        MainActor.assumeIsolated { Push.received(deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        // No push (a Simulator, or no network): friend alerts stay with the background check.
+        print("Push registration failed:", error.localizedDescription)
     }
 }

@@ -586,11 +586,27 @@ final class Store: ObservableObject {
         struct R: Decodable { let friend: Friend; let status: String? }
         do {
             let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key))
+            expectedFriends.insert(r.friend.id)
             await pullFriends()
             let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
             banner = r.status == "requested" ? "Request sent. \(name) gets it in Chili and just says yes."
                                              : "You and \(name) are now friends."
         } catch { fail(error.localizedDescription) }
+    }
+
+    /// People you just said yes to, or whose link you just opened: they're friends because of you, not news to you.
+    private var expectedFriends = Set<String>()
+
+    /// Someone opened your invite link: they're your friend now with nothing for you to accept, so say so here.
+    /// Only against a friends list this phone already had for you (not on the first pull after signing in), and
+    /// not when the server is pushing it to this phone already (that shows as a notification, even with Chili open).
+    private func announceAdded(_ added: [Friend], owner who: String?) {
+        let d = UserDefaults.standard
+        defer { d.set(who, forKey: "friends-known-for") }
+        guard let who, d.string(forKey: "friends-known-for") == who, let f = added.first, !Push.live else { return }
+        let name = { (n: String) in n.split(separator: " ").first.map(String.init) ?? n }
+        banner = added.count == 1 ? "\(name(f.name)) added you on Chili. You're friends now."
+                                  : "\(name(f.name)) and \(added.count - 1) more added you on Chili."
     }
 
     /// "Not now" on a request, or taking back one you sent: the request goes, nobody is told.
@@ -603,6 +619,7 @@ final class Store: ObservableObject {
     func acceptRequest(_ f: Friend) async {
         // Off the requests list at once, so a second tap has nothing to accept.
         guard incoming.contains(where: { $0.id == f.id }) else { return }
+        expectedFriends.insert(f.id)
         incoming.removeAll { $0.id == f.id }
         _ = try? await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
         await pullFriends()
@@ -833,9 +850,11 @@ final class Store: ObservableObject {
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
         let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))
         if let fr {
+            let known = Set(friends.map(\.id)).union(incoming.map(\.id)).union(outgoing.map(\.id)).union(expectedFriends)
             friends = fr.friends.filter { !gone.contains($0.id) }
             incoming = fr.incoming.filter { !gone.contains($0.id) }
             outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
+            announceAdded(friends.filter { !known.contains($0.id) }, owner: who)
         }
         if let feed { friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) } }
         if let br {
@@ -879,6 +898,8 @@ final class Store: ObservableObject {
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
         loadBlocked = false
+        expectedFriends = []
+        UserDefaults.standard.removeObject(forKey: "friends-known-for")
         try? FileManager.default.removeItem(at: Self.file)
     }
 

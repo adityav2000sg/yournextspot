@@ -51,6 +51,9 @@ targets:
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.adityavaidya.chili.refresh]
         NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp]
+        UILaunchScreen:
+          UIColorName: LaunchGround
+          UIImageName: LaunchMark
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili
@@ -60,7 +63,6 @@ targets:
         CURRENT_PROJECT_VERSION: "62"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_CFBundleDisplayName: Chili
         SWIFT_VERSION: "5.0"

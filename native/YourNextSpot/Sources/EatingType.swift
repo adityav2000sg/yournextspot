@@ -71,7 +71,7 @@ struct EatingTypeView: View {
                     HStack(spacing: 8) {
                         ForEach(counts, id: \.0) { e, n in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(n)").font(Typo.display(26)).foregroundStyle(e.color)
+                                Text("\(n)").font(Typo.display(26)).foregroundStyle(e.textColor)
                                 Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
                                 Text("\(Int((Double(n) / Double(total) * 100).rounded()))%").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.ink)
                             }

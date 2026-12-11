@@ -463,7 +463,7 @@ struct CraveBlock: View {
     private func group(_ e: Experience, _ dishes: [Dish]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: e.icon).scaledFont(12, .bold, cap: 1.35).foregroundStyle(e.color)
+                Image(systemName: e.icon).scaledFont(12, .bold, cap: 1.35).foregroundStyle(e.textColor)
                     .frame(width: 26, height: 26).background(e.color.opacity(0.14), in: Circle())
                 Text(label(e)).font(Typo.headline).foregroundStyle(Theme.ink)
                 Spacer()

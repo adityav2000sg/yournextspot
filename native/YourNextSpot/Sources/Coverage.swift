@@ -175,7 +175,7 @@ struct CoverageView: View {
                         let n = r.byKind[e] ?? 0
                         VStack(alignment: .leading, spacing: 2) {
                             Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
-                            Text(Coverage.percent(n, of: i.count(e)) ?? "–").font(Typo.headline).foregroundStyle(n > 0 ? e.color : .secondary)
+                            Text(Coverage.percent(n, of: i.count(e)) ?? "–").font(Typo.headline).foregroundStyle(n > 0 ? e.textColor : .secondary)
                             Text("\(n) of \(i.count(e).formatted())").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -663,7 +663,7 @@ struct PlaceResultRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
                     Text(line.ifEmpty(place.experience.single)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                    if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.color) }
+                    if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }

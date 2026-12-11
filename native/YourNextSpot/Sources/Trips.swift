@@ -123,7 +123,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 extension Experience {
     /// Light-mode experience colour as 0xRRGGBB, for the Live Activity.
     var hex: UInt32 {
-        switch self { case .restaurant: 0xC21E2B; case .coffee: 0xC27A06; case .bar: 0xE0207A }
+        switch self { case .restaurant: 0xC21E2B; case .coffee: 0xE09A2A; case .bar: 0x6FA80F }
     }
 }
 

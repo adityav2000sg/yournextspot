@@ -844,6 +844,7 @@ struct QuickRateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
         }
+        .plainPushes()
         .sessionErrors()
     }
 

@@ -43,7 +43,7 @@ struct FirstThreeCard: View {
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .transition(.opacity)
         }
     }

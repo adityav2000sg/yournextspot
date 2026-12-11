@@ -66,7 +66,7 @@ struct SetupCard: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .sheet(isPresented: $verifying) { PhoneVerifyView() }

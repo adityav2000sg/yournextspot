@@ -80,7 +80,7 @@ struct WalletCardSection: View {
                             AddPassToWalletButton([pass]) { ok in
                                 if ok { added = true; card.added() }
                             }
-                            .addPassToWalletButtonStyle(.blackOutline)
+                            .addPassToWalletButtonStyle(.black)
                             .frame(height: 48)
                         }
                     }
@@ -198,12 +198,12 @@ struct WalletPromo: View {
                     AddPassToWalletButton([pass]) { ok in
                         if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
                     }
-                    .addPassToWalletButtonStyle(.blackOutline)
+                    .addPassToWalletButtonStyle(.black)
                     .frame(height: 48)
                 }
             }
             .padding(onHome ? 16 : 0)
-            .background { if onHome { RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card) } }
+            .background { if onHome { GlassFill(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), dark: true) } }
             .transition(.opacity)
         }
     }

@@ -97,7 +97,7 @@ struct WalletCardSection: View {
                     .padding(.vertical, 6)
                     .listRowBackground(Color.clear)
                 } header: { Text("Your Chili card") } footer: {
-                    Text("Friends scan the code to add you, right at the table. It keeps itself up to date when you open Chili.")
+                    Text("Your eating type and spots, in Apple Wallet. It keeps itself up to date when you open Chili.")
                 }
             }
         }

@@ -198,7 +198,7 @@ struct MoneyView: View {
                         Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 50)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 if d.pots.count > 1 || all != nil {
@@ -240,7 +240,7 @@ struct MoneyView: View {
         .task { await fx.load() }
         .sheet(isPresented: $choosingHome) {
             CurrencyPicker(selected: Binding(get: { d.home }, set: { homePick = $0 }), local: nil)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
         }
     }
 

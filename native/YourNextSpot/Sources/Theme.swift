@@ -86,7 +86,7 @@ struct CardBox<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -95,9 +95,9 @@ struct SectionHeader: View {
     var action: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(Typo.display(22))
+            Text(title).font(Typo.display(24)).tracking(-0.5).foregroundStyle(Ember.ink)
             Spacer()
-            if let action { Text(action).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
+            if let action { Text(action).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
         }
     }
 }

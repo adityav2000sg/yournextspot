@@ -104,14 +104,14 @@ struct LogVisitView: View {
                                     .rotationEffect(.degrees(pickingDate ? 180 : 0))
                             }
                             .padding(12)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         .buttonStyle(.pressable)
                         if pickingDate {
                             DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
                                 .datePickerStyle(.graphical).tint(tint)
                                 .padding(8)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                                 .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
                         }
@@ -155,7 +155,7 @@ struct LogVisitView: View {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(.snappy) {
@@ -185,7 +185,7 @@ struct LogVisitView: View {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
                                     .padding(14)
-                                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                         }
                     }
@@ -195,7 +195,7 @@ struct LogVisitView: View {
                             .lineLimit(3...6)
                             .font(Typo.body)
                             .padding(14)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     if isEdit {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
@@ -462,7 +462,7 @@ struct LogVisitView: View {
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(on ? tint : Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(on ? tint : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
         }
         .buttonStyle(.pressable)

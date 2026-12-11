@@ -441,3 +441,37 @@ struct Poster: View {
 struct Hairline: View {
     var body: some View { Rectangle().fill(Ember.line).frame(height: 1).accessibilityHidden(true) }
 }
+
+// MARK: - The sweep: surfaces, sheet close, list rows
+
+extension View {
+    /// A quiet surface for a control or a small group inside a sheet: a breath of warmth on char and a fine line,
+    /// never a white box. Sections themselves sit straight on char.
+    func emberSurface<S: InsettableShape>(_ shape: S) -> some View {
+        background(shape.fill(Ember.ink.opacity(0.045)))
+            .overlay(shape.strokeBorder(Ember.line, lineWidth: 1).allowsHitTesting(false))
+    }
+}
+
+/// A sheet's close: a glass circle with a cross (Liquid Glass's own close on iOS 26).
+struct CloseButton: View {
+    var label = "Close"
+    let action: () -> Void
+    @State private var taps = 0
+    var body: some View {
+        if #available(iOS 26, *) {
+            Button(role: .close) { taps += 1; action() }.accessibilityLabel(label)
+                .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        } else {
+            Button(action: action) {
+                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Ember.ink)
+                    .frame(width: 32, height: 32).glass(Circle(), shadow: false)
+            }
+            .buttonStyle(.circle)
+            .accessibilityLabel(label)
+        }
+    }
+}
+
+/// Rows in a settings list: on char, separated by hairlines, no inset boxes.
+let emberRow = Color.clear

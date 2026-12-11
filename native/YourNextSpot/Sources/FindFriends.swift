@@ -164,7 +164,7 @@ struct FindFriendsView: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Find friends")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .task { if model.state == .idle { await model.start() } }
             // Back from Settings with more access: look again.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
@@ -192,7 +192,7 @@ struct FindFriendsView: View {
                     Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                         .font(Typo.headline).foregroundStyle(Theme.primaryText)
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
             }
             Section {
                 if model.onChili.isEmpty {
@@ -213,7 +213,7 @@ struct FindFriendsView: View {
                         Spacer()
                         statusButton(item.match)
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(emberRow)
                 }
             } header: {
                 Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").textCase(nil)
@@ -236,7 +236,7 @@ struct FindFriendsView: View {
                             .glass(Capsule(), shadow: false)
                             .buttonStyle(.plain)
                         }
-                        .listRowBackground(Theme.card)
+                        .listRowBackground(emberRow)
                     }
                 } header: { Text("Invite by text").textCase(nil) }
             }

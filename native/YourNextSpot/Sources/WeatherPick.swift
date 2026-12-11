@@ -123,7 +123,7 @@ struct WeatherPickCard: View {
                     .buttonStyle(.pressable)
                 }
                 .padding(16)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
         }

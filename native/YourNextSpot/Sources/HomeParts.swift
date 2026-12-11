@@ -522,7 +522,7 @@ struct TonightCard: View {
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func warmHours(_ ps: [Place]) async {
@@ -635,7 +635,7 @@ struct TonightCard: View {
                         }
                         .scaledFont(14, .semibold).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(.regularMaterial, in: Capsule())
+                        .glass(Capsule(), shadow: false)
                         .padding(14)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -651,7 +651,7 @@ struct TonightCard: View {
                         }
                         .foregroundStyle(Theme.ink)
                         .frame(width: 36, height: 34)
-                        .background(.regularMaterial, in: Capsule())
+                        .glass(Capsule(), shadow: false)
                         .padding(8).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
@@ -690,7 +690,7 @@ struct TonightCard: View {
                         else { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
                     }
                     .padding(12)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
                 .buttonStyle(.pressable)
                 .disabled(shuffling)
@@ -760,7 +760,7 @@ struct PosterCard: View {
                 Text(visit.rating.word).font(.system(.caption, weight: .semibold)).foregroundStyle(Theme.ink)
             }
             .padding(.horizontal, 9).padding(.vertical, 5)
-            .background(.regularMaterial, in: Capsule())
+            .glass(Capsule(), shadow: false)
             .padding(10)
         }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -1025,7 +1025,7 @@ struct ToolTile: View {
                 Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -1049,7 +1049,7 @@ struct PickRow: View {
     }
     var body: some View {
         HStack(spacing: 12) {
-            tile("Recommend me", nowSub, "clock.fill", fill: Theme.card, ink: Theme.ink, accent: Theme.primaryText, action: onNow)
+            tile("Recommend me", nowSub, "clock.fill", fill: Ember.solidGlass, ink: Ember.ink, accent: Theme.primaryText, action: onNow)
                 .zoomTile("recommend")
                 .accessibilityHint("Picks one spot near you that suits the time of day")
             tile("Surprise me", "Say how far, we pick", "dice.fill", fill: Theme.primary, ink: .white, accent: .white, action: onSurprise)

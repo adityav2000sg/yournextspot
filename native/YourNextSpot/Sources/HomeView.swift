@@ -173,10 +173,10 @@ struct HomeView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
             .sheet(isPresented: $showNow) {
-                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28).zoomFrom("recommend")
+                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("recommend")
             }
             .sheet(isPresented: $showSurprise) {
-                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationCornerRadius(28).zoomFrom("surprise")
+                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("surprise")
             }
             .sheet(isPresented: $showImport) { ImportHistoryView() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }
@@ -231,7 +231,7 @@ struct Pin: View {
         ExperienceIcon(experience: experience, color: hollow ? experience.color : .white)
             .frame(width: 14, height: 14)
             .frame(width: 30, height: 30)
-            .background(hollow ? Theme.card : experience.color, in: Circle())
+            .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
             .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
             .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
     }
@@ -253,7 +253,7 @@ struct MonthLine: View {
             }
         }
         .padding(16)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -284,7 +284,7 @@ struct UpNextCard: View {
             Spacer(minLength: 0)
         }
         .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
             place.experience.glyph(color: .white, paper: place.experience.color)
                 .frame(width: 22, height: 22)
@@ -323,7 +323,7 @@ struct HomeEmpty: View {
             .staggerIn(4)
         }
         .padding(18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 }
 
@@ -461,7 +461,7 @@ struct VisitCard: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -538,7 +538,7 @@ struct FullMapView: View {
         }
         .onChange(of: heat) { _, on in if on { regrid() } else { grid = nil } }
         .onChange(of: metricRaw) { _, _ in recompute() }
-        .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]) }
+        .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
         .task(id: "\(store.visits.count)-\(store.visits.first?.id ?? "")-\(filter?.rawValue ?? "all")") { recompute() }
         .onAppear {
             // Frame once; coming back from a place page keeps where you were.
@@ -673,7 +673,7 @@ struct FullMapView: View {
                 Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
             }
             .padding(12).padding(.trailing, 24)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
           }
           .buttonStyle(.plain)
           Button { withAnimation { selected = nil } } label: {

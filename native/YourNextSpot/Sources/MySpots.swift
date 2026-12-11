@@ -240,7 +240,7 @@ struct MySpotsView: View {
                         }
                         .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
                         .padding(.horizontal, 10).frame(minHeight: 32)
-                        .background(on ? Theme.primary : Theme.card, in: Capsule())
+                        .background(on ? Theme.primary : Ember.solidGlass, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -345,7 +345,7 @@ struct MySpotsView: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 4)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private func visitList(_ visits: [Visit]) -> some View {
@@ -567,10 +567,10 @@ struct SpotFilterSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Clear all") { filter = SpotFilter() }.disabled(filter.isEmpty)
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
     }
 
     private func chips(_ labels: [String], on: @escaping (Int) -> Bool, toggle: @escaping (Int) -> Void) -> some View {

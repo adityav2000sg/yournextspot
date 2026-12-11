@@ -473,7 +473,7 @@ struct ImportHistoryView: View {
                         }
                     }
                     .padding(10)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     HStack {
                         PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
                             .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Theme.primary)
@@ -542,7 +542,7 @@ struct ImportHistoryView: View {
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
-            .background(on ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(on ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(on ? 0 : 0.1)))
         }
         .buttonStyle(.pressable)
@@ -611,7 +611,7 @@ struct ImportHistoryView: View {
             }
             if !missed.isEmpty {
                 Section {
-                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary).listRowBackground(Theme.card) }
+                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary).listRowBackground(emberRow) }
                 } header: { Text("Couldn't find \(missed.count)").textCase(nil) } footer: {
                     Text("Add these from Search with the name as it shows on Maps.")
                 }
@@ -699,7 +699,7 @@ private struct SourceTile: View {
             Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
         }
         .padding(12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -759,7 +759,7 @@ private struct ImportRowView: View {
             .sensoryFeedback(.selection, trigger: row.kind)
         }
         .opacity(row.on ? 1 : 0.55)
-        .listRowBackground(Theme.card)
+        .listRowBackground(emberRow)
     }
 }
 
@@ -810,7 +810,7 @@ struct QuickRateView: View {
                                     Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 74)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             }
                             .buttonStyle(.pressable)
                         }

@@ -94,6 +94,8 @@ struct RootView: View {
                 .badge(store.incoming.count)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
+        // Ember: the system tab bar (Liquid Glass on iOS 26), selected tab in the link colour.
+        .tint(Ember.link)
         .environment(\.zoomSpace, zoomSpace)
         .environment(\.zoomSources, zoomSources)
         // Banners sit in a window of their own, above any sheet.
@@ -229,7 +231,7 @@ struct Toast: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
         // Fades in and out; nothing drops from the top.
         .transition(.opacity.combined(with: .scale(scale: 0.96)))

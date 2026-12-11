@@ -138,7 +138,12 @@ struct Block<Content: View>: View {
             .foregroundStyle(ink)
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(fill, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .background {
+                // No box on char: a card-coloured block is a surface, any other colour keeps its fill.
+                if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Ember.ink.opacity(0.045)) }
+                else { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(fill) }
+            }
+            .overlay { if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
     }
 }
 
@@ -599,7 +604,7 @@ struct StampsBlock: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .foregroundStyle(Theme.ink)
                     }
                     .buttonStyle(.pressable)
@@ -833,7 +838,7 @@ struct AllDishesView: View {
                 if shown.isEmpty {
                     Text(query.isEmpty ? "Nothing yet. Add what you had when you log a visit." : "Nothing called \"\(query)\".")
                         .font(Typo.secondary).foregroundStyle(.secondary)
-                        .listRowBackground(Theme.card)
+                        .listRowBackground(emberRow)
                 }
                 ForEach(shown) { d in
                     HStack {
@@ -844,7 +849,7 @@ struct AllDishesView: View {
                         Spacer()
                         Text("\(d.count)×").font(Typo.display(20)).foregroundStyle(Theme.primaryText)
                     }
-                    .listRowBackground(Theme.card)
+                    .listRowBackground(emberRow)
                 }
             }
             .searchable(text: $query, prompt: "Find a dish or drink")
@@ -852,7 +857,7 @@ struct AllDishesView: View {
             .background(Theme.ground)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
     }
 }
@@ -880,7 +885,7 @@ struct AllAreasSheet: View {
             }
             .navigationTitle("Your areas")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .appDestinations()
         }
     }

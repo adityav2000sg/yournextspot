@@ -99,7 +99,7 @@ struct InviteRewardCard: View {
                 }
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .onChange(of: store.friends.count, initial: true) { _, _ in InviteReward.note() }
             .transition(.opacity)
         }

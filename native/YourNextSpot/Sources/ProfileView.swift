@@ -291,13 +291,13 @@ struct PrivacyPage: View {
                     Toggle("Let friends see my visits", isOn: Binding(
                         get: { session.user?.shareVisits ?? true },
                         set: { v in Task { await session.update(shareVisits: v) } }))
-                        .tint(Theme.primary)
+                        .tint(Ember.ember)
                 } footer: { Text("When it's off, friends can't see where you've been.") }
                 Section {
                     Toggle("Public best-spots page", isOn: Binding(
                         get: { session.user?.publicList ?? false },
                         set: { v in Task { await session.update(publicList: v) } }))
-                        .tint(Theme.primary)
+                        .tint(Ember.ember)
                     if session.user?.publicList == true, let s = session.user?.publicListUrl, let url = URL(string: s) {
                         ShareLink(item: url, message: Text("My best spots, on Chili")) {
                             Label("Share my best spots", systemImage: "square.and.arrow.up")

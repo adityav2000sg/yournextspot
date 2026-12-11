@@ -672,9 +672,9 @@ struct SpotFilterSheet: View {
                     }
                 }
                 Section {
-                    Toggle("Been back (2+ visits)", isOn: $filter.beenBack).tint(Theme.primary)
-                    Toggle("Has photos", isOn: $filter.hasPhotos).tint(Theme.primary)
-                    Toggle("Has a note", isOn: $filter.withNotes).tint(Theme.primary)
+                    Toggle("Been back (2+ visits)", isOn: $filter.beenBack).tint(Ember.ember)
+                    Toggle("Has photos", isOn: $filter.hasPhotos).tint(Ember.ember)
+                    Toggle("Has a note", isOn: $filter.withNotes).tint(Ember.ember)
                 }
             }
             .navigationTitle("Filter")
@@ -683,7 +683,7 @@ struct SpotFilterSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Clear all") { filter = SpotFilter() }.disabled(filter.isEmpty)
                 }
-                ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)

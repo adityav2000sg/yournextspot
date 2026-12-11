@@ -432,7 +432,7 @@ struct FriendSpotCard: View {
                 if let visit {
                     Color.clear.overlay(PlaceThumb(place: visit.place, size: CGSize(width: 320, height: 420), corner: 0, hero: true))
                 } else {
-                    Ember.band
+                    EmberFill(shape: Rectangle(), glow: false)
                 }
             }
             .frame(width: 152, height: 200).clipped()

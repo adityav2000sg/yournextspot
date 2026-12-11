@@ -46,7 +46,7 @@ struct SaveToListSheet: View {
             .background(Theme.ground)
             .navigationTitle("Save \(place.name) to…")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: "New list", action: "Create") { name in
                     withAnimation(.snappy) { _ = store.undoable("Made \(name) with \(place.name) in it") { store.newList(name, with: place) } }
@@ -382,7 +382,7 @@ struct AddSpotsSheet: View {
             .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(.secondary) } }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
         }
     }
 }

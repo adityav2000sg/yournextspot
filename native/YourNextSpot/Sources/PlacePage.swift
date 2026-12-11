@@ -49,43 +49,36 @@ struct PlacePage: View {
 
     private var history: [Visit] { store.visits(at: place) }
 
+    /// The photo has scrolled away: the bar gets a char backdrop.
+    @State private var pastHero = false
+    static let heroHeight: CGFloat = 470
+
     var body: some View {
         ScrollView {
-            // Cards sit 12 apart, titled sections a little further; anything with nothing to show takes no room.
-            TidyStack {
+            // Ember: the photo edge to edge, the name where it fades, plain round actions, then rows, not boxes.
+            TidyStack(spacing: 0) {
                 hero
-                header
-                actions
-                OtherOutlets(place: place)
-                glance
-                WordOnTheStreet(place: place)
-                friendsSection.gapAbove(Theme.homeSection)
-                goodToKnow.gapAbove(Theme.homeSection)
-                infoCard.gapAbove(Theme.homeSection)
-                if !history.isEmpty { historySection.gapAbove(Theme.homeSection) }
+                actions.padding(.horizontal, Theme.margin).gapAbove(22)
+                rows.padding(.horizontal, Theme.margin).gapAbove(26)
+                OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(28)
+                goodToKnow.padding(.horizontal, Theme.margin).gapAbove(40)
+                infoCard.padding(.horizontal, Theme.margin).gapAbove(40)
+                if !history.isEmpty { historySection.padding(.horizontal, Theme.margin).gapAbove(44) }
             }
-            .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .background(Theme.ground)
-        .overlay(alignment: .top) {
-            // A soft fade under the status bar, so scrolled content slips away instead of hitting a hard edge.
-            GeometryReader { g in
-                LinearGradient(stops: [.init(color: Theme.ground, location: 0), .init(color: Theme.ground, location: 0.55),
-                                       .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: g.safeAreaInsets.top + 28)
-                    .ignoresSafeArea(edges: .top)
-            }
-            .allowsHitTesting(false)
+        .ignoresSafeArea(edges: .top)
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > Self.heroHeight - 140 } action: { _, past in
+            withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
         }
+        .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            if session.user?.admin == true, ownPhoto == nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .cover } label: { Image(systemName: "photo.on.rectangle.angled") }
-                        .accessibilityLabel("Change cover photo")
-                }
+            ToolbarItem(placement: .principal) {
+                Text(place.name).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).opacity(pastHero ? 1 : 0)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -97,8 +90,25 @@ struct PlacePage: View {
                         RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
                                           text: "\(enriched.name) on Chili", title: "\(enriched.name) table card")
                     }
+                    if scene != nil {
+                        Button(showStreet ? "Back to the photo" : "See the street", systemImage: showStreet ? "photo" : "binoculars") {
+                            withAnimation(.snappy) { showStreet.toggle() }
+                        }
+                    }
+                    if history.contains(where: { $0.photos > 0 }) {
+                        // Your photos, and the choice of cover: yours or the venue's.
+                        Button { coverPrefs.set(venue: false, for: place.id) } label: {
+                            Label("Cover: your photo", systemImage: coverPrefs.usesVenue(place.id) ? "person.crop.square" : "checkmark")
+                        }
+                        Button { coverPrefs.set(venue: true, for: place.id) } label: {
+                            Label("Cover: the venue's photo", systemImage: coverPrefs.usesVenue(place.id) ? "checkmark" : "building.2")
+                        }
+                    }
+                    if session.user?.admin == true, ownPhoto == nil {
+                        Button("Change cover photo", systemImage: "photo.on.rectangle.angled") { sheet = .cover }
+                    }
                 } label: { Image(systemName: "square.and.arrow.up") }
-                    .accessibilityLabel("Share")
+                    .accessibilityLabel("Share and more")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { sheet = .lists } label: { Image(systemName: store.isSaved(place) ? "bookmark.fill" : "bookmark") }
@@ -107,11 +117,12 @@ struct PlacePage: View {
                     .contentTransition(.symbolEffect(.replace))
             }
         }
+        .tint(Ember.ink)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : "arrow.trianglehead.counterclockwise") { sheet = .log }
+                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : nil) { sheet = .log }
             }
-            .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
+            .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 6)
             .background {
                 LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -18).ignoresSafeArea()
@@ -136,12 +147,8 @@ struct PlacePage: View {
             ZStack(alignment: .topTrailing) {
                 Color.black.ignoresSafeArea()
                 Image(uiImage: p.image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
-                Button { viewing = nil } label: {
-                    Image(systemName: "xmark").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(.white)
-                        .frame(width: 44, height: 44).background(.white.opacity(0.18), in: Circle())
-                }
-                .padding(16)
-                .accessibilityLabel("Close photo")
+                IconCircle(icon: "xmark", label: "Close photo", size: 44, overImagery: true) { viewing = nil }
+                    .padding(16)
             }
         }
     }
@@ -157,114 +164,126 @@ struct PlacePage: View {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
                 else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
-                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 0, hero: true).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 1000), corner: 0, hero: true).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
             }
-            .frame(height: 340)
-            .parallax(height: 340)
+            .frame(height: Self.heroHeight)
+            .parallax(height: Self.heroHeight)
+            .clipped()
             .overlay {
                 if !showStreet {
-                    LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom)
+                    // Darker under the status bar; fading into char where the name sits.
+                    LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.22),
+                                           .init(color: .clear, location: 0.45), .init(color: Theme.ground.opacity(0.8), location: 0.82),
+                                           .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                if !showStreet {
-                    VStack(alignment: .leading, spacing: 6) {
-                        // One row of badges: what it is, how often you've been, and your verdict.
-                        HStack(spacing: 6) {
-                            HStack(spacing: 6) {
-                                place.experience.glyph(color: .white).frame(width: 14, height: 14)
-                                Text(place.experience.single)
-                            }
-                            .heroBadge(place.experience.color)
-                            if !history.isEmpty {
-                                Text(history.count == 1 ? "Been once" : "Been \(history.count)×").heroBadge(.black.opacity(0.45))
-                                Label(history[0].rating.word, systemImage: history[0].rating.symbol).heroBadge(history[0].rating.color)
-                            }
-                        }
-                        Text(place.name).font(Typo.display(32)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
-                        // Cuisine and city only: "City of Westminster" or "Tower Hamlets" is noise on a hero.
-                        Text([enriched.realCuisine ?? "", place.city.ifEmpty(place.area)].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(Typo.secondary).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
-                    }
-                    .padding(18)
-                    .allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                // Your photos and the street view share one row, on one line.
-                HStack(spacing: 8) {
-                    if !showStreet, history.contains(where: { $0.photos > 0 }) {
-                        // Your photos, and the choice of cover: yours or the venue's.
-                        Menu {
-                            Button { coverPrefs.set(venue: false, for: place.id) } label: {
-                                Label("Cover: your photo", systemImage: coverPrefs.usesVenue(place.id) ? "person.crop.square" : "checkmark")
-                            }
-                            Button { coverPrefs.set(venue: true, for: place.id) } label: {
-                                Label("Cover: the venue's photo", systemImage: coverPrefs.usesVenue(place.id) ? "checkmark" : "building.2")
-                            }
-                        } label: {
-                            Label("\(history.reduce(0) { $0 + $1.photos }) of your photos", systemImage: "lock.fill")
-                                .font(Typo.caption.weight(.semibold))
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(.regularMaterial, in: Capsule())
-                        }
-                        .foregroundStyle(Theme.ink)
-                    }
-                    if scene != nil {
-                        Button { withAnimation(.snappy) { showStreet.toggle() } } label: {
-                            Label(showStreet ? "Back" : "See the street", systemImage: showStreet ? "photo" : "binoculars.fill")
-                                .font(Typo.caption.weight(.semibold))
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(.regularMaterial, in: Capsule())
-                        }
-                        .buttonStyle(.pressable)
-                    }
-                }
-                .padding(12)
-            }
             .overlay(alignment: .bottomTrailing) {
-                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 600)), PlaceImages.isReal(src) {
-                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 600)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
-                        .scaledFont(10, .medium).foregroundStyle(.white.opacity(0.75))
-                        .padding(12)
+                if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 1000)), PlaceImages.isReal(src) {
+                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 1000)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
+                        .scaledFont(10, .medium).foregroundStyle(Ember.ink3)
+                        .padding(.horizontal, Theme.margin).padding(.bottom, 8)
                 }
+            }
+            if !showStreet {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(place.name).font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
+                    Text([place.experience.single, enriched.realCuisine ?? "", place.area.ifEmpty(place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    if let v = history.first {
+                        HStack(spacing: 6) {
+                            Circle().fill(v.rating == .obsessed ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)
+                                .shadow(color: Ember.glow.opacity(v.rating == .obsessed ? 0.7 : 0), radius: 5)
+                            Text(v.rating.word).foregroundStyle(Ember.ink)
+                            Text("· " + (history.count == 1 ? "been once" : "been \(history.count) times")).foregroundStyle(Ember.ink2)
+                        }
+                        .font(.system(.subheadline, weight: .medium))
+                        .padding(.top, 2)
+                    }
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.bottom, 14)
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private var header: some View {
-        HStack(spacing: 8) {
-            if let st = hours?.status(in: item?.timeZone) {
-                Circle().fill(st.open ? Color.green : Theme.primary).frame(width: 8, height: 8)
-                Text(st.text).font(Typo.secondary.weight(.medium))
-                Text("·").foregroundStyle(.secondary)
+    /// Rows with fine lines, not boxes: hours, what you had, what you spend, when you last went, how far, friends.
+    private var rows: some View {
+        let order = usualOrder
+        let fv = store.friendVisits.filter { $0.place.id == place.id }
+        return VStack(spacing: 0) {
+            Hairline()
+            hoursRow
+            if let order { Hairline(); line(order.label, order.text) }
+            if let sp = Usual(history).spend { Hairline(); line(history.count > 1 ? "You spend about" : "You spent", sp) }
+            if let v = history.first { Hairline(); line("Last went", v.date) }
+            if let c = Here.shared.last {
+                let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+                Hairline(); line("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)))
             }
-            Text(history.isEmpty ? "Not been yet" : "Last went \(history[0].date)")
-                .font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+            if let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
+                Hairline(); line("Pay", pay.text)
+            }
+            ForEach(Array(fv.enumerated()), id: \.element.id) { i, f in
+                Hairline()
+                // Tap a friend to see their profile.
+                ZoomLink(value: Route.friend(f.friend)) {
+                    HStack(spacing: 10) {
+                        Text(i == 0 ? "Friends" : "").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        Spacer(minLength: 8)
+                        Avatar(friend: f.friend, size: 28)
+                        Text("\(f.friend.name.split(separator: " ").first.map(String.init) ?? f.friend.name) · \(f.rating.word)")
+                            .font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(1)
+                    }
+                    .padding(.vertical, 14)
+                }
+                .buttonStyle(.row)
+                .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
+            }
+            Hairline()
+            WordOnTheStreet(place: place)
+            Hairline()
         }
+    }
+
+    private func line(_ label: String, _ value: String, color: Color = Ember.ink) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text(label).font(.system(.body)).foregroundStyle(Ember.ink2)
+            Spacer(minLength: 8)
+            Text(value).font(.system(.body)).foregroundStyle(color).multilineTextAlignment(.trailing).lineLimit(3)
+        }
+        .padding(.vertical, 16)
+        .accessibilityElement(children: .combine)
     }
 
     private var actions: some View {
-        HStack(spacing: 10) {
-            ActionTile(icon: "arrow.triangle.turn.up.right.diamond.fill", title: "Directions") { chooseMaps = true }
-            .confirmationDialog("Open in", isPresented: $chooseMaps) {
-                Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
-                Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
-            }
+        HStack(alignment: .top, spacing: 0) {
+            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: "Directions") { chooseMaps = true }
+                .frame(maxWidth: .infinity)
+                .confirmationDialog("Open in", isPresented: $chooseMaps) {
+                    Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
+                    Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
+                }
             if place.experience != .coffee {
-                ActionTile(icon: "calendar.badge.plus", title: "Book") { if let l = bookLink, l.platform != "their website" { sheet = .web(l.url) } else { booking = true } }
+                RoundAction(icon: "calendar", label: "Book") { if let l = bookLink, l.platform != "their website" { sheet = .web(l.url) } else { booking = true } }
+                    .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
                                   google: TableBooking.google(place, near: item?.placemark.locality ?? place.area)) { url in sheet = .web(url) }
                             .presentationDetents([.medium])
                     }
             }
-            ActionTile(icon: "phone.fill", title: "Call", disabled: item?.phoneNumber == nil) {
+            RoundAction(icon: "phone", label: "Call") {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
-            ActionTile(icon: "safari.fill", title: siteLabel, disabled: item?.url == nil) { if let url = item?.url { UIApplication.shared.open(url) } }
+            .disabled(item?.phoneNumber == nil)
+            .frame(maxWidth: .infinity)
+            RoundAction(icon: "globe", label: siteLabel) { if let url = item?.url { UIApplication.shared.open(url) } }
+                .disabled(item?.url == nil)
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -287,7 +306,7 @@ struct PlacePage: View {
 
     private var historySection: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Your visits")
+            EmberTitle(title: "Your visits")
             ForEach(history) { v in
                 VisitPoster(visit: v, onPhoto: { viewing = $0 }) {
                     Button("Edit", systemImage: "pencil") { sheet = .edit(v) }
@@ -338,21 +357,17 @@ struct PlacePage: View {
 
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Details")
+            EmberTitle(title: "Details")
+            Button { chooseMaps = true } label: { smallMap.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)) }.buttonStyle(.pressable)
             VStack(spacing: 0) {
-                Button { chooseMaps = true } label: { smallMap }.buttonStyle(.plain)
                 InfoRow(icon: "mappin.and.ellipse", label: "Address", value: address, chevron: true) {
                     if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }
                 }
-                Divider().padding(.leading, 52)
-                hoursRow
                 if let ig = info?.instagram {
-                    Divider().padding(.leading, 52)
+                    Hairline()
                     InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? "Open" : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
                 }
             }
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 
@@ -420,22 +435,16 @@ struct PlacePage: View {
         let facts = info?.facts ?? []
         if !facts.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: "Good to know")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 14) {
+                EmberTitle(title: "Good to know")
+                FlowLayout(spacing: 8) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
-                        HStack(spacing: 10) {
-                            Image(systemName: f.icon).scaledFont(15, .semibold, cap: 1.35)
-                                .foregroundStyle(place.experience.color)
-                                .frame(width: 32, height: 32)
-                                .background(place.experience.color.opacity(0.12), in: Circle())
-                            Text(f.text).font(Typo.secondary).lineLimit(2)
-                        }
-                        .staggerIn(i, step: 0.04)
+                        Label(f.text, systemImage: f.icon)
+                            .font(.system(size: 14, weight: .medium)).foregroundStyle(Ember.ink)
+                            .padding(.horizontal, 12).frame(minHeight: 34)
+                            .glass(Capsule(), shadow: false)
+                            .staggerIn(i, step: 0.04)
                     }
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .transition(.opacity)
         }
@@ -444,37 +453,45 @@ struct PlacePage: View {
     @ViewBuilder private var hoursRow: some View {
         if let h = hours {
             VStack(spacing: 0) {
-                InfoRow(icon: "clock", label: "Opening hours", value: h.status(in: item?.timeZone)?.text ?? "See the week", chevron: false) {
-                    withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() }
+                Button { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        Text("Hours").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        Spacer(minLength: 8)
+                        let st = h.status(in: item?.timeZone)
+                        Text(st?.text ?? "See the week").font(.system(.body)).foregroundStyle(st?.open == false ? Ember.link : Ember.ink)
+                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                            .rotationEffect(.degrees(showWeek ? 180 : 0))
+                    }
+                    .padding(.vertical, 16)
                 }
-                .overlay(alignment: .trailing) {
-                    Image(systemName: "chevron.down").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(showWeek ? 180 : 0)).padding(.trailing, 16).allowsHitTesting(false)
-                }
+                .buttonStyle(.row)
                 if showWeek {
                     let today = (Calendar.current.component(.weekday, from: .now) + 5) % 7
                     VStack(spacing: 8) {
                         ForEach(Array(h.rows.enumerated()), id: \.offset) { i, row in
                             HStack {
                                 Text(row.day).frame(width: 48, alignment: .leading)
-                                Text(row.hours).foregroundStyle(row.hours == "Closed" ? .secondary : .primary)
                                 Spacer()
+                                Text(row.hours).foregroundStyle(row.hours == "Closed" ? Ember.ink3 : Ember.ink)
                             }
-                            .font(i == today ? Typo.secondary.weight(.semibold) : Typo.secondary)
-                            .foregroundStyle(i == today ? Theme.primary : .primary)
+                            .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
+                            .foregroundStyle(i == today ? Ember.link : Ember.ink2)
                         }
-                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").font(Typo.caption).foregroundStyle(.secondary)
+                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").font(.system(size: 13)).foregroundStyle(Ember.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     }
-                    .padding(.leading, 52).padding(.trailing, 16).padding(.bottom, 14)
+                    .padding(.bottom, 14)
                     .transition(.opacity)
                 }
             }
         } else if let raw = info?.hours {
-            InfoRow(icon: "clock", label: "Opening hours", value: raw.replacingOccurrences(of: "; ", with: "\n")) {}
+            line("Hours", raw.replacingOccurrences(of: "; ", with: "\n"))
         } else {
-            InfoRow(icon: "clock", label: "Opening hours", value: info == nil && loadingInfo ? "Checking…" : item == nil ? "Not listed" : "Not listed. Tap for Apple Maps",
-                    chevron: item != nil) { if let item { placeCard = item } }
+            Button { if let item { placeCard = item } } label: {
+                line("Hours", info == nil && loadingInfo ? "Checking…" : item == nil ? "Not listed" : "Not listed. Tap for Apple Maps")
+            }
+            .buttonStyle(.row)
+            .disabled(item == nil)
         }
     }
 
@@ -565,18 +582,17 @@ struct InfoRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).scaledFont(17, cap: 1.35).frame(width: 22).foregroundStyle(Theme.primaryText)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(Typo.caption).foregroundStyle(.secondary)
-                    Text(value).font(Typo.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                    Text(label).font(.system(size: 13)).foregroundStyle(Ember.ink2)
+                    Text(value).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                if chevron { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
+                if chevron { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3) }
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
     }
 }
 

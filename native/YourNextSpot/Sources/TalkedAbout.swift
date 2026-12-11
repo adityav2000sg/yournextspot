@@ -155,13 +155,17 @@ struct WordOnTheStreet: View {
         VStack(alignment: .leading, spacing: 12) {
             switch state {
             case .idle:
+                // A hairline row, like the spot page's others: tap to read what people are saying.
                 Button { Task { await fetch() } } label: {
-                    Label("What people are saying", systemImage: "text.bubble.fill")
-                        .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(Theme.primaryText)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    HStack {
+                        Text("What people are saying").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        Spacer()
+                        Text("Read").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                    }
+                    .padding(.vertical, 16)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.row)
             case .loading:
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary)

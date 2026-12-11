@@ -4,8 +4,8 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
-import { slidingWindow } from "../lib/rateLimit.js";
 import { bestPlaces } from "../lib/friendStats.js";
+import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -111,22 +111,16 @@ pagesRouter.get("/og/invite.png", (_req, res) => {
   res.set("Cache-Control", "public, max-age=86400").sendFile(ogInvite);
 });
 
-// Wrong codes per IP. The page names whoever owns a code, so without this it would be a free way to find working
-// codes. Link previews (WhatsApp, iMessage) only open real codes, so they never count.
-const pageMisses = slidingWindow(30, 3_600_000);
-
 pagesRouter.get("/invite/:code", async (req, res) => {
-  const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();
+  const code = cleanInviteCode(req.params.code);
   // The owner's signature (see lib/inviteKey.ts), passed on to the app so Accept makes you friends at once.
   const k = typeof req.query.k === "string" && /^[A-Za-z0-9_-]{16}$/.test(req.query.k) ? req.query.k : "";
   const appLink = `yournextspot://invite/${code}${k ? `?k=${k}` : ""}`;
   const ip = req.ip || "unknown";
   // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
-  const inviter = pageMisses.allowed(ip)
-    ? await prisma.user.findFirst({ where: { OR: [{ friendCode: code }, { inviteCode: code }] }, select: { id: true, displayName: true } }).catch(() => null)
-    : null;
-  if (!inviter) pageMisses.hit(ip);
-  const first = inviter?.displayName?.trim().split(/\s+/)[0];
+  // Wrong codes are counted per IP (lib/inviteLookup.ts).
+  const inviter = await findInviter(code, ip);
+  const first = firstNameOf(inviter?.displayName);
   const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";
   const title = first ? `${who} invited you to Chili` : "You're invited to Chili";
@@ -169,14 +163,14 @@ const VERDICT: Record<number, string> = { 5: "Obsessed", 4: "Would go back" };
 pagesRouter.get("/u/:code", async (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();
   const ip = req.ip || "unknown";
-  const owner = pageMisses.allowed(ip)
+  const owner = inviteMisses.allowed(ip)
     ? await prisma.user.findFirst({
         where: { OR: [{ friendCode: code }, { inviteCode: code }] },
         select: { id: true, displayName: true, publicList: true },
       }).catch(() => null)
     : null;
   const unavailable = () => {
-    pageMisses.hit(ip);
+    inviteMisses.hit(ip);
     res.status(404).set("Cache-Control", "no-store").type("html").send(page("Chili", `
 <h1>This list isn't public</h1>
 <p>Its owner may have made it private. Chili keeps every restaurant, café and bar you love, and your own best spots.</p>

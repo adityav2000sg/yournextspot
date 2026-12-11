@@ -10,13 +10,20 @@ enum WEmber {
     static func c(_ hex: UInt32) -> Color {
         Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
-    static let char = c(0x0B0807)
-    static let ink = c(0xF7EEE6)
-    static let ink2 = c(0xF7EEE6).opacity(0.66)
-    static let ink3 = c(0xF7EEE6).opacity(0.42)
-    static let link = c(0xFF8E7E)
+    /// Night and day values, like the app's Ember tokens: widgets follow the system's mode.
+    static func d(_ dark: UInt32, _ light: UInt32, _ a: CGFloat = 1) -> Color {
+        Color(uiColor: UIColor { t in
+            let h = t.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((h >> 16) & 0xFF) / 255, green: CGFloat((h >> 8) & 0xFF) / 255, blue: CGFloat(h & 0xFF) / 255, alpha: a)
+        })
+    }
+    static let char = d(0x0B0807, 0xFFF5EA)
+    static let ink = d(0xF7EEE6, 0x1E1A16)
+    static let ink2 = d(0xF7EEE6, 0x1E1A16, 0.64)
+    static let ink3 = d(0xF7EEE6, 0x1E1A16, 0.42)
+    static let link = d(0xFF8E7E, 0xA3172B)
     static let glow = c(0xF0433A)
-    static let hot = LinearGradient(colors: [c(0xFFD9A0), c(0xFF8E5E), c(0xF0433A)], startPoint: .top, endPoint: .bottom)
+    static let hot = LinearGradient(colors: [d(0xFFD9A0, 0xFF7A45), d(0xFF8E5E, 0xF0433A), d(0xF0433A, 0xA3172B)], startPoint: .top, endPoint: .bottom)
     static let fill = LinearGradient(colors: [c(0xFF6A3D), c(0xF0433A), c(0xB81E2A)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     private static let registered: Bool = {

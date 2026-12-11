@@ -7,7 +7,7 @@ import CoreLocation
 
 /// Every kind of notification, each with its own switch in Profile > Notifications.
 enum NotifyKind: String, CaseIterable, Identifiable {
-    case arrival, walkPast, favourites, howWasIt, friends, recap, comeback
+    case arrival, walkPast, favourites, howWasIt, friends, recap, comeback, fridayPlan, lastCall
     var id: String { rawValue }
 
     var title: String {
@@ -19,6 +19,8 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .friends: "Friends"
         case .recap: "Your month, rated"
         case .comeback: "Gone-quiet reminders"
+        case .fridayPlan: "Friday plan"
+        case .lastCall: "Hot Takes last call"
         }
     }
     var detail: String {
@@ -30,6 +32,8 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .friends: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want."
         case .recap: "On the 1st: last month in numbers."
         case .comeback: "If you haven't logged anything for a few days."
+        case .fridayPlan: "Fridays at 5pm: a spot from your hit list for tonight."
+        case .lastCall: "30 December: your Hot Takes go away on the 31st."
         }
     }
 }
@@ -150,6 +154,52 @@ enum MonthRecap {
         guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth) else { return }
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+    }
+}
+
+// MARK: - Friday plan and Hot Takes last call (local, rescheduled every time you leave the app)
+
+/// Both are scheduled ahead, so the one-a-day limit is kept by never landing on a day that already has one of
+/// Chili's scheduled notes (the 1st's recap), and both sit outside the quiet hours.
+enum WeekNotes {
+    private static let fridayID = "chili-friday-plan"
+    private static let lastCallID = "chili-hottakes-lastcall"
+
+    @MainActor static func schedule(store: Store) {
+        guard !AppConfig.demo else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [fridayID, lastCallID])
+        let cal = Calendar.current
+
+        // Friday plan: the next Friday at 5pm, only with something on the hit list.
+        if Notify.enabled(.fridayPlan), let pick = store.cityWants.first ?? store.wantToGo.first,
+           let friday = cal.nextDate(after: .now, matching: DateComponents(hour: 17, minute: 0, weekday: 6), matchingPolicy: .nextTime),
+           cal.component(.day, from: friday) != 1 {
+            let c = UNMutableNotificationContent()
+            let more = store.wantToGo.count - 1
+            c.title = "Friday plan: \(pick.name)?"
+            c.body = more > 0 ? "It's been on your hit list a while. \(more) more if it's not the night for it." : "It's been on your hit list a while. Tonight could be the night."
+            c.sound = .default
+            c.threadIdentifier = "plans"
+            if let data = try? JSONEncoder().encode(pick) { c.userInfo = ["kind": "friday", "place": data.base64EncodedString()] }
+            let t = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: friday), repeats: false)
+            center.add(UNNotificationRequest(identifier: fridayID, content: c, trigger: t))
+        }
+
+        // Hot Takes last call: 30 December at 6pm, only when this year's Hot Takes are ready.
+        let year = cal.component(.year, from: .now)
+        let ready = store.visits.filter { cal.component(.year, from: $0.visitDate) == year }.count >= 3
+        if Notify.enabled(.lastCall), ready,
+           let when = cal.date(from: DateComponents(year: year, month: 12, day: 30, hour: 18)), when > .now {
+            let c = UNMutableNotificationContent()
+            c.title = "Last call for \(WrappedData.title(year))"
+            c.body = "They go away tomorrow night. Watch them once more, or send them to someone."
+            c.sound = .default
+            c.threadIdentifier = "recap"
+            c.userInfo = ["kind": "recap"]
+            let t = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
+            center.add(UNNotificationRequest(identifier: lastCallID, content: c, trigger: t))
+        }
     }
 }
 

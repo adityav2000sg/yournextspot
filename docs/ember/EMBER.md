@@ -13,6 +13,10 @@ The pictures in `screens/` are the target. The HTML in `source/` has the exact C
 | screens/04-friends-full-page.jpg | Friends, the whole scroll |
 | screens/05-passport-full-page.jpg | Passport, the whole scroll (replaces the old Passport mock) |
 | screens/06-place-page-approved.jpg | The spot page Boss approved (right phone, "Fixed") |
+| screens/07-dark-vs-light.jpg | Home, Friends and Passport first screens, dark next to light |
+| screens/08-home-light-full-page.jpg | Home in Ember Light, the whole scroll |
+| screens/09-friends-light-full-page.jpg | Friends in Ember Light, the whole scroll |
+| screens/10-passport-light-full-page.jpg | Passport in Ember Light, the whole scroll |
 
 Never merge this branch. Code goes to `native-app` in normal PRs. No archive, no upload and no new App Store Connect version until Boss says so.
 
@@ -28,9 +32,43 @@ Never merge this branch. Code goes to `native-app` in normal PRs. No archive, no
 
 Still banned: emoji, tilted elements, thin all-caps or letter-spaced capitals, purple and blue, Ken Burns or slow photo zooms, mascots, stamps, and chili heat levels.
 
-## 2. Appearance
+## 2. Appearance: dark and light (Boss, 11 Dec 11:53 SGT)
 
-Ember is a dark design. Lock the app to dark (`.preferredColorScheme(.dark)` on the root and on sheets) and hide the Appearance row in Profile. The `@AppStorage("appearance")` key stays so nothing breaks. Wallet passes, share images and posters keep their own fixed colours.
+Ember ships in BOTH modes. Dark ("Ember Night") is the hero; light ("Ember Light", screens/07-10) is cream with the same reds, glass and shapes. Keep the Profile Appearance picker (System / Light / Dark) and its `@AppStorage("appearance")` default. Do not lock the app to dark.
+
+Every colour below is a dynamic token: one name, a dark value and a light value, resolved by the trait collection (`Color(UIColor { $0.userInterfaceStyle == .dark ? ... : ... })`). Nothing in a view picks a colour by checking the scheme itself.
+
+These stay the same in both modes: the ember fill, wine bands (cream text on them), the Wallet card, photo tiles and photo cards (white text on their own scrim), the Hot Takes and Showdown bands, share images and posters.
+
+### Light values
+
+| Token | Light | Notes |
+|---|---|---|
+| char (ground) | #FFF5EA | Screens and sheets |
+| ink | #1E1A16 | Main text |
+| ink2 / ink3 | ink at 62% / 42% | |
+| line | ink at 10% | Hairlines |
+| kicker | #C2412A | |
+| link, selected tab | #A3172B | Selected tab sits on wine at 8% |
+| hot text (numbers, the 12) | #FF7A45 to #F0433A to #A3172B | Same idea as dark, deeper at the foot so it reads on cream |
+| glass | white 86% to 66%, blur 22, saturation 180%, a 6% ink inner stroke, a soft warm shadow (rgb 90,30,20 at 12%, y10 blur28) | Ink text and icons on it |
+| chip, selected | ink fill, cream text | Unselected chips are glass |
+| segment | ink-6% track, white thumb with a 12% shadow | |
+| map | Apple Maps standard (light) with muted colours; a cream fade at the top and the foot | Pins keep their kind colours with a white 2.5pt ring and a glow |
+| photo bands (No. 1, both want to try) | fade to cream, ink text on the fade | |
+| rank numerals | ink at 25% | |
+| deck backs | #EADBD0 / #DCC6B8 | |
+| avatar rings | cream (#FFF5EA) | |
+| globe | cream sphere, warm land, ember dots for lit cities | source/globe-light.png |
+| shadows | warm brown (rgb 80,30,20) at 12-20%, never grey | Dark mode has no drop shadows on the ground |
+
+### Checks for both modes
+
+- Every screen, sheet and alert, in Dark, Light and System. Switching mode while the app is open must not reset any screen.
+- Reduce Transparency: glass becomes a solid (dark #241A18 as in Glass below, light #FFFFFF at 96%).
+- Increase Contrast: ink2 and ink3 go up to 80% / 62%; hairlines to 18%.
+- Red text on cream must pass 4.5:1 (use #A3172B or #C2412A, never #F0433A for small text).
+- Widgets, the Live Activity, the Control and notification art follow the system mode.
 
 ## 3. Tokens (put these in Theme.swift, once)
 

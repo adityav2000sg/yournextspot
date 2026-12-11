@@ -6,6 +6,7 @@ import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 import { bestPlaces } from "../lib/friendStats.js";
 import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
+import { CARD_COLOURS } from "../lib/cardColours.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -89,6 +90,12 @@ const brandAsset = (file: string) => (_req: unknown, res: import("express").Resp
 };
 pagesRouter.get("/brand/icon.jpg", brandAsset("app-icon.jpg"));
 pagesRouter.get("/brand/bricolage.ttf", brandAsset("bricolage-semibold.ttf"));
+/** The Chili card art for each eating type (the app's Passport card uses the wide one). Only the files we draw. */
+pagesRouter.get("/brand/cards/:file", (req, res) => {
+  const m = /^([a-z]+)-(wide|poster|strip)@([23])x\.png$/.exec(req.params.file);
+  if (!m || !(m[1] in CARD_COLOURS)) return res.status(404).end();
+  return brandAsset(`pass/cards/${req.params.file}`)(req, res);
+});
 
 /**
  * Universal links: lets https invite and Showdown links open straight in the app (once the app ships with

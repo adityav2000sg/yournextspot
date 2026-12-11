@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><script src="art.js"></script><script src="specs.js"></script></head><body><script>
+window.render = (key, kind, scale) => {
+  const t = TYPES.find(x => x.key === key); const cv = document.createElement('canvas');
+  if (kind === 'poster') drawCard(cv, t, scale, { grain: false });
+  else if (kind === 'wide') drawCard(cv, t, scale, { w: 343, h: 216, arc: { cx: 0.74, cy: 0.46, r: 0.17 }, over: { width: Math.min(t.width, 0.1), lines: 220 }, grain: false });
+  else if (kind === 'strip') drawCard(cv, t, scale, { w: 375, h: 123, arc: { cx: 0.84, cy: 0.5, r: 0.085 }, over: { width: Math.min(t.width, 0.05), lines: 160, pools: [], floorA: 1 }, grain: false });
+  return cv.toDataURL('image/png');
+};
+document.title = 'done';
+</script></body></html>

@@ -6,6 +6,7 @@ struct EatingTypeView: View {
     @ObservedObject private var types = ArchetypeStore.shared
     @ObservedObject private var profiles = FriendProfiles.shared
     @State private var shown = false
+    @Environment(\.colorScheme) private var scheme
 
     private var visits: [Visit] { store.visits }
 
@@ -70,7 +71,7 @@ struct EatingTypeView: View {
                     HStack(spacing: 8) {
                         ForEach(counts, id: \.0) { e, n in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(n)").font(Typo.display(26)).foregroundStyle(e.color)
+                                Text("\(n)").font(Typo.display(26)).foregroundStyle(e.textColor)
                                 Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
                                 Text("\(Int((Double(n) / Double(total) * 100).rounded()))%").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.ink)
                             }
@@ -141,11 +142,12 @@ struct EatingTypeView: View {
         let top = max(1, counts.max() ?? 1)
         return HStack(spacing: 6) {
             ForEach(labels.indices, id: \.self) { i in
+                let tile = heat(counts[i] == 0 ? nil : Double(counts[i]) / Double(top))
                 VStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Theme.primary.opacity(counts[i] == 0 ? 0.08 : 0.2 + 0.8 * Double(counts[i]) / Double(top)))
+                        .fill(tile.fill)
                         .frame(height: 34)
-                        .overlay(Text("\(counts[i])").font(.system(.caption, weight: .semibold)).foregroundStyle(i == peak ? Theme.onPrimary : Theme.ink))
+                        .overlay(Text("\(counts[i])").font(.system(.caption, weight: .semibold)).monospacedDigit().foregroundStyle(tile.ink))
                     Text(labels[i]).font(.system(.caption2, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity)
@@ -153,6 +155,22 @@ struct EatingTypeView: View {
                 .accessibilityLabel("\(labels[i]): \(counts[i])")
             }
         }
+    }
+
+    /// A heat tile: the more you went, the deeper the red. The number takes whichever of white or ink reads
+    /// better on that exact red, so it never sits dark on a dark tile.
+    private func heat(_ t: Double?) -> (fill: Color, ink: Color) {
+        guard let t else { return (Ember.ink.opacity(0.06), Ember.ink3) }
+        let stops: [(Double, Double, Double)] = scheme == .dark
+            ? [(0x3A, 0x1C, 0x16), (0xA3, 0x17, 0x2B), (0xE0, 0x31, 0x2E)]
+            : [(0xFF, 0xE4, 0xD0), (0xFF, 0x8A, 0x5C), (0xC2, 0x1E, 0x2B)]
+        let x = max(0, min(1, t)) * 2, i = min(1, Int(x)), f = x - Double(i)
+        let a = stops[i], b = stops[i + 1]
+        let rgb = [a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f].map { $0 / 255 }
+        func lin(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
+        let onWhite = 1.05 / (lum + 0.05), onInk = (lum + 0.05) / 0.061   // ink is #1E1A16
+        return (Color(red: rgb[0], green: rgb[1], blue: rgb[2]), onWhite >= onInk ? .white : Color(red: 0x1E / 255, green: 0x1A / 255, blue: 0x16 / 255))
     }
 
     // MARK: What you go for
@@ -165,7 +183,7 @@ struct EatingTypeView: View {
     @ViewBuilder private var goesFor: some View {
         let cuisines = tally(visits.compactMap(\.place.realCuisine)).prefix(5)
         let areas = tally(visits.map { $0.place.areaName ?? $0.place.area }).prefix(5)
-        let cities = tally(visits.map(\.place.city)).prefix(5)
+        let cities = tally(visits.map(\.place.cityName)).prefix(5)
         if !cuisines.isEmpty || !areas.isEmpty || !cities.isEmpty {
             section("What you go for") {
                 VStack(alignment: .leading, spacing: 14) {
@@ -184,7 +202,7 @@ struct EatingTypeView: View {
                 ForEach(rows, id: \.0) { name, n in
                     Text("\(name) · \(n)").font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Theme.ground, in: Capsule())
+                        .background(Ember.ink.opacity(0.07), in: Capsule())
                 }
             }
         }
@@ -256,12 +274,15 @@ struct EatingTypeView: View {
         }
     }
 
+    /// Ember: a hairline and a display line, then the content straight on the page. No title over a box.
     private func section<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: title)
-            c().padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        VStack(alignment: .leading, spacing: 14) {
+            Hairline()
+            Text(title).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                .accessibilityAddTraits(.isHeader)
+            c().frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, 4)
     }
 }
 

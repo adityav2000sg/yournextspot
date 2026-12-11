@@ -30,7 +30,7 @@ struct FirstThreeCard: View {
                     Button { if !ok { onSearch(e) } } label: {
                         HStack(spacing: 12) {
                             Image(systemName: ok ? "checkmark" : e.icon).scaledFont(14, .bold, cap: 1.35)
-                                .foregroundStyle(ok ? Theme.onPrimary : e.color)
+                                .foregroundStyle(ok ? Theme.onPrimary : e.textColor)
                                 .frame(width: 34, height: 34).background(ok ? Theme.primary : e.color.opacity(0.14), in: Circle())
                             Text(ok ? "\(e.single) logged" : prompt(e)).font(Typo.body).foregroundStyle(ok ? .secondary : Theme.ink)
                             Spacer()

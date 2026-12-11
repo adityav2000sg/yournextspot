@@ -566,9 +566,9 @@ struct FriendsCluster: View {
     var body: some View {
         HStack(spacing: -14) {
             ForEach(Array(Experience.allCases.enumerated()), id: \.offset) { i, e in
-                e.glyph(color: .white).frame(width: 26, height: 26)
+                e.glyph(color: e.onColor).frame(width: 26, height: 26)
                     .frame(width: 64, height: 64)
-                    .background(Color(uiColor: UIColor(hex: e == .restaurant ? 0xC21E2B : e == .coffee ? 0x6B3F26 : 0x4FA857)), in: Circle())
+                    .background(e.color, in: Circle())
                     .overlay(Circle().strokeBorder(Theme.deepGreen, lineWidth: 4))
                     .offset(y: bob ? (i % 2 == 0 ? -6 : 6) : (i % 2 == 0 ? 6 : -6))
                     .animation(.easeInOut(duration: 1.6).repeatForever().delay(Double(i) * 0.2), value: bob)

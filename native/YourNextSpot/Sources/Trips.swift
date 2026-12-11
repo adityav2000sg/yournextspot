@@ -84,6 +84,15 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             await MainActor.run { Showdown.shared.open(code: code) }
             return
         }
+        // The evening check-in: straight to search, to log today's spot. Last week's note: your Passport.
+        if kind == "checkin" {
+            await MainActor.run { AppRouter.shared.openSearch = true }
+            return
+        }
+        if kind == "week" {
+            await MainActor.run { AppRouter.shared.tab = "passport" }
+            return
+        }
         if kind == "recap" || kind == "friends" {
             await MainActor.run {
                 AppRouter.shared.tab = kind == "recap" ? "passport" : "friends"
@@ -127,7 +136,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
 extension Experience {
     /// Light-mode experience colour as 0xRRGGBB, for the Live Activity.
     var hex: UInt32 {
-        switch self { case .restaurant: 0xC21E2B; case .coffee: 0x7A4A2E; case .bar: 0x2F7D32 }
+        switch self { case .restaurant: 0xC21E2B; case .coffee: 0xE09A2A; case .bar: 0x6FA80F }
     }
 }
 

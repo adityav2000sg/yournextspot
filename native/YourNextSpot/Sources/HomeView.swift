@@ -228,7 +228,7 @@ struct Pin: View {
     let experience: Experience
     var hollow = false
     var body: some View {
-        ExperienceIcon(experience: experience, color: hollow ? experience.color : .white)
+        ExperienceIcon(experience: experience, color: hollow ? experience.color : experience.onColor)
             .frame(width: 14, height: 14)
             .frame(width: 30, height: 30)
             .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
@@ -286,7 +286,7 @@ struct UpNextCard: View {
         .padding(18)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            place.experience.glyph(color: .white, paper: place.experience.color)
+            place.experience.glyph(color: place.experience.onColor, paper: place.experience.color)
                 .frame(width: 22, height: 22)
                 .frame(width: 38, height: 38).background(place.experience.color, in: Circle())
                 .padding(16)
@@ -336,7 +336,7 @@ struct QuickStart: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                experience.glyph(color: .white).frame(width: 18, height: 18)
+                experience.glyph(color: experience.onColor).frame(width: 18, height: 18)
                     .frame(width: 40, height: 40).background(experience.color, in: Circle())
                 Spacer(minLength: 14)
                 // One fixed size for all three so their baselines line up (no per-tile shrinking).
@@ -454,7 +454,7 @@ struct VisitCard: View {
                 Text([visit.date, visit.moment, visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                 ScoreBadge(rating: visit.rating)
                 if let v = visit.vibes.first {
-                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.color).lineLimit(1)
+                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor).lineLimit(1)
                         .accessibilityLabel("Vibe: \(v)")
                 }
             }

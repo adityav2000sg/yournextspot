@@ -2,7 +2,8 @@
  * Numbers for a friend's profile and the friends list: how many places they've been, where, what they love.
  * Pure (no database) so tests can load it on its own.
  *
- * A "place" is a distinct venue: the same Apple place ID, or, without one, the same name in the same city.
+ * Spot counts follow the app: one brand per city (spotKey). Favourites and best places still group by venue
+ * (placeKey): the same Apple place ID, or, without one, the same name in the same city.
  */
 
 export type StatVisit = {
@@ -21,7 +22,7 @@ export type StatVisit = {
   visitDate: Date;
 };
 
-type Keyed = Pick<StatVisit, "applePlaceId" | "customName" | "city">;
+type Keyed = Pick<StatVisit, "applePlaceId" | "customName" | "city"> & { customArea?: string | null };
 
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
@@ -29,8 +30,35 @@ export function placeKey(v: Keyed): string {
   return v.applePlaceId ? `id:${v.applePlaceId}` : `name:${norm(v.customName)}|${norm(v.city)}`;
 }
 
+/**
+ * The brand, as the app's Outlet.brandName has it: the name without branch suffixes ("@ Amoy St", "(Outram)",
+ * " - Tanjong Pagar"), a leading "the", punctuation or case.
+ */
+export function brandName(name: string | null | undefined): string {
+  let n = (name ?? "").toLowerCase();
+  for (const sep of [" @ ", "@", " - ", " – ", " — ", " | "]) {
+    const i = n.indexOf(sep);
+    if (i > 0) n = n.slice(0, i);
+  }
+  n = n.replace(/\s*\([^)]*\)\s*/g, " ");
+  if (n.startsWith("the ")) n = n.slice(4);
+  n = n.replace(/[^\p{L}\p{M}\p{N} ]/gu, "");
+  return n.split(" ").filter(Boolean).join(" ");
+}
+
+/**
+ * A spot, counted the way the app counts its own: one brand per city (the app's Outlet.key), so two outlets, or
+ * the same place logged once with an Apple ID and once without, are one spot on a friend's screen too.
+ */
+export function spotKey(v: Keyed): string {
+  const brand = brandName(v.customName);
+  if (!brand) return placeKey(v);
+  const city = norm(v.city) || norm(v.customArea) || "elsewhere";
+  return `spot:${city}|${brand}`;
+}
+
 export function distinctPlaces(vs: Keyed[]): number {
-  return new Set(vs.map(placeKey)).size;
+  return new Set(vs.map(spotKey)).size;
 }
 
 /** The place as the app reads it everywhere (same shape as a visit's `place` in /visits and /feed). */
@@ -104,7 +132,7 @@ export function cityBreakdown(vs: (Keyed & { country: string | null })[]): CityR
       cities.set(k, c);
     }
     c.country ??= v.country?.trim() || null;
-    c.places.add(placeKey(v));
+    c.places.add(spotKey(v));
   }
   return [...cities.values()]
     .map((c) => ({ name: c.name, country: c.country, spots: c.places.size }))

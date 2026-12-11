@@ -425,10 +425,10 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
     const now = new Date();
     const where = { userId: { in: sharing }, verdict: { not: null } };
     // One row per (person, place): cheap however many visits they've logged.
-    const places = await prisma.visitEntry.groupBy({ by: ["userId", "applePlaceId", "customName", "city"], where });
+    const places = await prisma.visitEntry.groupBy({ by: ["userId", "applePlaceId", "customName", "city", "customArea"], where });
     const recent = await prisma.visitEntry.findMany({
       where: { ...where, visitDate: monthWindow(now) },
-      select: { userId: true, applePlaceId: true, customName: true, city: true, visitDate: true },
+      select: { userId: true, applePlaceId: true, customName: true, city: true, customArea: true, visitDate: true },
     });
     for (const id of sharing) {
       counts.set(id, {

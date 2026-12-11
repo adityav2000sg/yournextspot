@@ -36,81 +36,41 @@ enum Heat {
         }
     }
 
-    /// One density grid over a region: each sample adds a soft kernel (about 350 m, or 6% of the view when zoomed out).
+    /// The heat, one glow per neighbourhood. Each glow is a map annotation pinned to its own coordinate, so it moves
+    /// with the map exactly, at any zoom and while scrolling. (The old version drew one picture over the whole screen
+    /// in plain latitude and longitude; the map is Mercator, so far from the equator the glows landed hundreds of
+    /// kilometres off their pins, and they trailed behind while you scrolled.)
     struct Grid {
-        static let n = 96
-        let region: MKCoordinateRegion
-        let image: CGImage?
-        /// The value at the top of the scale (the 95th percentile of what's on screen).
+        /// The busiest area's real count (visits, or the summed weight for spend).
         let top: Double
-        let hot: [Hot]
-        struct Hot: Identifiable { let id = UUID(); let coord: CLLocationCoordinate2D; let value: Double; let places: [(Place, Int)] }
+        /// Every area with heat, hottest first. The first three get labels.
+        let areas: [Hot]
+        var hot: [Hot] { Array(areas.prefix(3)) }
+        struct Hot: Identifiable {
+            let id: String
+            let coord: CLLocationCoordinate2D
+            /// 0...1 against the hottest area.
+            let strength: Double
+            let places: [(Place, Int)]
+        }
     }
 
-    static func grid(_ samples: [Sample], region: MKCoordinateRegion) -> Grid {
-        let n = Grid.n
-        let latSpan = region.span.latitudeDelta, lngSpan = region.span.longitudeDelta
-        let minLat = region.center.latitude - latSpan / 2, maxLat = region.center.latitude + latSpan / 2
-        let minLng = region.center.longitude - lngSpan / 2
-        let mPerLat = 111_000.0, mPerLng = 111_000.0 * cos(region.center.latitude * .pi / 180)
-        let spanM = max(latSpan * mPerLat, lngSpan * mPerLng)
-        let sigma = max(250, max(350, spanM * 0.06)) / 2
-        var cells = [Double](repeating: 0, count: n * n)
-        let cellLat = latSpan / Double(n), cellLng = lngSpan / Double(n)
-        let reachLat = Int(ceil(3 * sigma / mPerLat / cellLat)), reachLng = Int(ceil(3 * sigma / max(1, mPerLng) / cellLng))
-        for s in samples {
-            let cy = Int((maxLat - s.coord.latitude) / cellLat), cx = Int((s.coord.longitude - minLng) / cellLng)
-            guard cy > -reachLat, cy < n + reachLat, cx > -reachLng, cx < n + reachLng else { continue }
-            for y in max(0, cy - reachLat)...min(n - 1, cy + reachLat) {
-                for x in max(0, cx - reachLng)...min(n - 1, cx + reachLng) {
-                    let dLat = (maxLat - (Double(y) + 0.5) * cellLat - s.coord.latitude) * mPerLat
-                    let dLng = (minLng + (Double(x) + 0.5) * cellLng - s.coord.longitude) * mPerLng
-                    cells[y * n + x] += s.weight * exp(-(dLat * dLat + dLng * dLng) / (2 * sigma * sigma))
-                }
-            }
-        }
-        let lit = cells.filter { $0 > 0.01 }.sorted()
-        guard !lit.isEmpty else { return Grid(region: region, image: nil, top: 0, hot: []) }
-        let top = max(lit[min(lit.count - 1, Int(Double(lit.count) * 0.95))], 0.0001)
-
-        // Pixels: transparent below 8%, then burgundy, chili, orange, cream.
-        let stops: [(Double, (Double, Double, Double))] = [(0.08, (0.38, 0.04, 0.10)), (0.35, (0.86, 0.16, 0.20)), (0.7, (0.98, 0.52, 0.18)), (1.0, (1.0, 0.95, 0.84))]
-        var px = [UInt8](repeating: 0, count: n * n * 4)
-        for i in 0..<(n * n) {
-            let v = min(1, cells[i] / top)
-            guard v >= 0.08 else { continue }
-            var c = stops[0].1
-            for k in 1..<stops.count where v <= stops[k].0 || k == stops.count - 1 {
-                let (a, ca) = stops[k - 1], (b, cb) = stops[k]
-                let t = max(0, min(1, (v - a) / (b - a)))
-                c = (ca.0 + (cb.0 - ca.0) * t, ca.1 + (cb.1 - ca.1) * t, ca.2 + (cb.2 - ca.2) * t)
-                break
-            }
-            let alpha = min(0.85, 0.3 + 0.6 * v)
-            px[i * 4] = UInt8(c.0 * alpha * 255); px[i * 4 + 1] = UInt8(c.1 * alpha * 255); px[i * 4 + 2] = UInt8(c.2 * alpha * 255)
-            px[i * 4 + 3] = UInt8(alpha * 255)
-        }
-        let image = px.withUnsafeMutableBytes { buf -> CGImage? in
-            CGContext(data: buf.baseAddress, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
-                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
-        }
-
-        // The three hottest areas, each at least two kernels apart.
-        var hot: [Grid.Hot] = []
-        for i in cells.indices.sorted(by: { cells[$0] > cells[$1] }) {
-            guard cells[i] >= top * 0.5, hot.count < 3 else { break }
-            let c = CLLocationCoordinate2D(latitude: maxLat - (Double(i / n) + 0.5) * cellLat, longitude: minLng + (Double(i % n) + 0.5) * cellLng)
-            let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
-            guard hot.allSatisfy({ CLLocation(latitude: $0.coord.latitude, longitude: $0.coord.longitude).distance(from: here) > sigma * 4 }) else { continue }
+    static func grid(_ samples: [Sample]) -> Grid {
+        let groups = Dictionary(grouping: samples) { $0.place.cityKey + "|" + ($0.place.areaName ?? $0.place.area) }
+        let weights = groups.mapValues { $0.reduce(0) { $0 + $1.weight } }
+        let maxW = weights.values.max() ?? 0
+        guard maxW > 0 else { return Grid(top: 0, areas: []) }
+        let areas: [Grid.Hot] = groups.map { key, ss in
+            let w = weights[key] ?? 0
+            let lat = ss.reduce(0) { $0 + $1.coord.latitude * $1.weight } / w
+            let lng = ss.reduce(0) { $0 + $1.coord.longitude * $1.weight } / w
             var count: [String: (Place, Int)] = [:]
-            for s in samples where CLLocation(latitude: s.coord.latitude, longitude: s.coord.longitude).distance(from: here) <= sigma * 2.5 {
-                count[s.place.id, default: (s.place, 0)].1 += 1
-            }
-            guard !count.isEmpty else { continue }
-            hot.append(.init(coord: c, value: cells[i], places: count.values.sorted { $0.1 > $1.1 }))
-        }
-        _ = minLat
-        return Grid(region: region, image: image, top: top, hot: hot)
+            for x in ss { count[x.place.id, default: (x.place, 0)].1 += 1 }
+            return Grid.Hot(id: key, coord: .init(latitude: lat, longitude: lng), strength: w / maxW,
+                            places: count.values.sorted { $0.1 > $1.1 })
+        }.sorted { $0.strength > $1.strength }
+        let top = Double(areas.first.map { $0.places.map(\.1).reduce(0, +) } ?? 0)
+        return Grid(top: top, areas: areas)
     }
 
     /// Pins already shown on the map once; anything new gets the pulse.
@@ -120,39 +80,44 @@ enum Heat {
     }
 }
 
-/// Where you go most, as one density picture laid over the map (drawn from a grid, never one blob per pin).
-struct HeatOverlay: View {
-    let grid: Heat.Grid
-    let proxy: MapProxy
-    var metric: Heat.Metric
-    var tapHot: (Heat.Grid.Hot) -> Void
-
+/// One area's heat: a soft thermal glow, bigger and whiter the more you've been. Lives inside the Map as an
+/// annotation, so it sits exactly on its spots.
+struct HeatGlow: View {
+    let strength: Double
     var body: some View {
-        let r = grid.region
-        let nw = CLLocationCoordinate2D(latitude: r.center.latitude + r.span.latitudeDelta / 2, longitude: r.center.longitude - r.span.longitudeDelta / 2)
-        let se = CLLocationCoordinate2D(latitude: r.center.latitude - r.span.latitudeDelta / 2, longitude: r.center.longitude + r.span.longitudeDelta / 2)
-        ZStack(alignment: .topLeading) {
-            if let img = grid.image, let a = proxy.convert(nw, to: .local), let b = proxy.convert(se, to: .local), b.x > a.x, b.y > a.y {
-                Image(decorative: img, scale: 1).resizable().interpolation(.high)
-                    .frame(width: b.x - a.x, height: b.y - a.y)
-                    .blur(radius: 4)
-                    .position(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-                    .allowsHitTesting(false)
-            }
-            ForEach(grid.hot) { h in
-                if let p = proxy.convert(h.coord, to: .local) {
-                    Button { tapHot(h) } label: {
-                        Text(Self.label(h, metric)).font(.system(.caption, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(.black.opacity(0.6), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .position(x: p.x, y: p.y - 26)
-                }
-            }
-        }
+        let s = max(0.15, strength)
+        Circle()
+            .fill(RadialGradient(stops: [
+                .init(color: HeatLayer.cream.opacity(s > 0.6 ? 0.95 : 0), location: 0),
+                .init(color: HeatLayer.orange.opacity(0.4 + 0.5 * s), location: 0.22),
+                .init(color: HeatLayer.chili.opacity(0.35 + 0.4 * s), location: 0.5),
+                .init(color: HeatLayer.burgundy.opacity(0.3), location: 0.75),
+                .init(color: .clear, location: 1),
+            ], center: .center, startRadius: 0, endRadius: 50 + 60 * s))
+            .frame(width: 100 + 120 * s, height: 100 + 120 * s)
+            .blendMode(.plusLighter)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
+}
 
+/// The label over one of the three hottest areas. Tap for its spots.
+struct HeatLabel: View {
+    let hot: Heat.Grid.Hot
+    let metric: Heat.Metric
+    var tap: () -> Void
+    var body: some View {
+        Button(action: tap) {
+            Text(HeatOverlay.label(hot, metric)).font(.system(.caption, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.black.opacity(0.6), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .offset(y: -34)
+    }
+}
+
+enum HeatOverlay {
     static func area(_ h: Heat.Grid.Hot) -> String {
         Precinct.name(at: h.coord, street: nil)
             ?? Dictionary(grouping: h.places.map { $0.0.areaName ?? $0.0.area }.filter { !$0.isEmpty }, by: { $0 }).max { $0.value.count < $1.value.count }?.key
@@ -172,15 +137,16 @@ struct HeatLegend: View {
     /// The hottest spot's real count (the visits in the busiest area on screen), not the smoothed density.
     private var high: String {
         if metric == .spend { return "Most spent" }
-        let n = max(1, grid.hot.first.map { $0.places.map(\.1).reduce(0, +) } ?? Int(grid.top.rounded()))
-        return "\(n) \(n == 1 ? "visit" : "visits")"
+        let n = Int(grid.top.rounded())
+        return n > 1 ? "\(n) visits" : "More"
     }
+    private var low: String { metric == .spend || Int(grid.top.rounded()) <= 1 ? "Less" : "1 visit" }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             LinearGradient(colors: [HeatLayer.burgundy, HeatLayer.chili, HeatLayer.orange, HeatLayer.cream], startPoint: .leading, endPoint: .trailing)
                 .frame(width: 150, height: 8).clipShape(Capsule())
             HStack {
-                Text(metric == .spend ? "Less" : "1 visit")
+                Text(low)
                 Spacer()
                 Text(high)
             }

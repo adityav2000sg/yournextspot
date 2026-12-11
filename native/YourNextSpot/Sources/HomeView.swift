@@ -498,14 +498,12 @@ struct FullMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var selected: Place?
     @AppStorage("map.heat") private var heat = false
-    @State private var camera = 0
     /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
     @State private var fresh: Set<String> = []
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
     @State private var samples: [Heat.Sample] = []
     @State private var grid: Heat.Grid?
-    @State private var region: MKCoordinateRegion?
     @AppStorage("map.heatMetric") private var metricRaw = Heat.Metric.visits.rawValue
     @State private var hotArea: Heat.Grid.Hot?
     @State private var framed = false
@@ -521,14 +519,11 @@ struct FullMapView: View {
         regrid()
     }
 
-    /// The density grid for what's on screen, worked out off the main thread once the camera settles.
+    /// The heat per neighbourhood. Doesn't depend on the camera: the glows are map annotations and move with it.
     private func regrid() {
-        guard heat, let region else { return }
-        let s = samples
-        Task {
-            let g = await Task.detached(priority: .userInitiated) { Heat.grid(s, region: region) }.value
-            withAnimation(.easeOut(duration: 0.3)) { grid = g }
-        }
+        guard heat else { return }
+        let g = Heat.grid(samples)
+        withAnimation(.easeOut(duration: 0.3)) { grid = g }
     }
 
     /// Every spot you have, wherever it is: the map is the one place that never hides a city.
@@ -536,18 +531,7 @@ struct FullMapView: View {
     private var wants: [Place] { store.wantToGo.filter { filter == nil || $0.experience == filter } }
 
     var body: some View {
-        MapReader { proxy in
-            map.overlay {
-                if heat {
-                    let _ = camera
-                    ZStack {
-                        Color.black.opacity(0.22).allowsHitTesting(false)
-                        if let grid { HeatOverlay(grid: grid, proxy: proxy, metric: metric.wrappedValue) { hotArea = $0 } }
-                    }
-                    .transition(.opacity)
-                }
-            }
-        }
+        map
         // Everywhere and Heat float on the map, top left (Apple's own controls sit top right), so the filter
         // row above never gets squeezed and cut off.
         .overlay(alignment: .topLeading) {
@@ -564,8 +548,6 @@ struct FullMapView: View {
                 HeatLegend(grid: grid, metric: metric.wrappedValue).padding(12).transition(.opacity)
             }
         }
-        .onMapCameraChange(frequency: .continuous) { if heat { camera &+= 1 } }
-        .onMapCameraChange(frequency: .onEnd) { ctx in region = ctx.region; regrid() }
         .onChange(of: heat) { _, on in if on { regrid() } else { grid = nil } }
         .onChange(of: metricRaw) { _, _ in recompute() }
         .sheet(item: $hotArea) { HeatAreaSheet(hot: $0).presentationDetents([.medium, .large]) }
@@ -609,6 +591,13 @@ struct FullMapView: View {
 
     private var map: some View {
         Map(position: $position) {
+            // Heat first, so the pins sit on top of their glow.
+            if heat, let grid {
+                ForEach(grid.areas) { a in
+                    Annotation("", coordinate: a.coord, anchor: .center) { HeatGlow(strength: a.strength) }
+                        .annotationTitles(.hidden)
+                }
+            }
             ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {
@@ -619,6 +608,14 @@ struct FullMapView: View {
                     .onTapGesture { focus(p) }
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
+            }
+            if heat, let grid {
+                ForEach(grid.hot) { h in
+                    Annotation("", coordinate: h.coord, anchor: .center) {
+                        HeatLabel(hot: h, metric: metric.wrappedValue) { hotArea = h }
+                    }
+                    .annotationTitles(.hidden)
+                }
             }
             if !heat {
                 ForEach(wants) { p in

@@ -37,6 +37,10 @@ struct ZoomLink<Label: View>: View {
 }
 
 extension View {
+    /// Pages pushed inside a sheet slide in the ordinary way. Zooming there blinked the whole sheet out and popped
+    /// it back in (Boss, on calendar bookings), going in and coming back.
+    func plainPushes() -> some View { environment(\.zoomSpace, nil) }
+
     /// A tile that opens a sheet or full-screen page, which grows out of it (see zoomFrom).
     func zoomTile(_ key: String, corner: CGFloat = 20) -> some View { modifier(ZoomTile(key: key, corner: corner)) }
     /// A sheet or full-screen page that grows out of the tile with this key, when that tile is what was tapped.

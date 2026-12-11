@@ -297,7 +297,7 @@ struct MakeItYoursPills: View {
                     .buttonStyle(.row)
                 }
                 if wallet, let pass = card.pass {
-                    EmberRowLabel(icon: "wallet.pass", title: "Chili card in Wallet", subtitle: "Friends scan it to add you") {
+                    EmberRowLabel(icon: "wallet.pass", title: "Chili card in Wallet", subtitle: "Your eating type and spots, always on you") {
                         AddPassToWalletButton([pass]) { ok in
                             if ok { withAnimation(.easeOut(duration: 0.3)) { walletAdded = true }; card.added() }
                         }

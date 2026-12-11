@@ -77,7 +77,7 @@ struct ProfileView: View {
                         }
                     }
                     if card.pass != nil, card.canAdd {
-                        EmberSection(title: "Your Chili card", footer: "Friends scan the code to add you, right at the table. It keeps itself up to date.") {
+                        EmberSection(title: "Your Chili card", footer: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.") {
                             WalletRow()
                         }
                     }

@@ -6,8 +6,10 @@ import PassKit
 // No title over a card. The metal card is the hero; the numbers sit on the page in big type; every section is
 // its own shape (a wine band, capsule bars, orbs, menu rows, a globe, a chip cloud, a 2×2 grid, a ring).
 
-/// The eating type as a metal card: the server's card colour with grain, an edge light, a sheen and the chili
-/// mark pressed in. No map on it. Tapping it opens the eating type screen.
+/// The eating type as a card: its finish, the Chili C drawn as a twist of light in the type's colour (the same art
+/// as the Wallet card, bundled so it shows offline and in shared images). A type without art gets the metal plate:
+/// the card colour with grain, an edge light, a sheen and the chili mark pressed in. No map on it. Tapping it opens
+/// the eating type screen.
 struct MetalCard: View {
     let a: Archetype
     var name: String
@@ -15,6 +17,39 @@ struct MetalCard: View {
     var body: some View {
         let f = CardFinish.of(a.key, card: a.card)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            if let art = UIImage(named: "Card-\(a.key)") {
+                f.base
+                Image(uiImage: art).resizable().scaledToFill().accessibilityHidden(true)
+            } else {
+                plate(f)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("chili").font(Typo.fixedDisplay(24)).tracking(-0.8).foregroundStyle(f.ink)
+                    Spacer()
+                    Text(number).font(.system(size: 12.5, weight: .semibold).monospacedDigit()).foregroundStyle(f.sub)
+                }
+                Spacer(minLength: 20)
+                Text(a.title).font(Typo.display(27)).tracking(-0.8).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 190, alignment: .leading)   // stays left of the C
+                if !name.isEmpty {
+                    Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub).padding(.top, 4)
+                }
+            }
+            .padding(20)
+        }
+        .aspectRatio(1.586, contentMode: .fit)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: f.sub.opacity(0.35), radius: 30, y: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your eating type: \(a.title)")
+    }
+
+    /// The plate for a type with no art: colour, edge light, sheen, grain and the pressed mark.
+    @ViewBuilder private func plate(_ f: CardFinish) -> some View {
         ZStack(alignment: .topLeading) {
             f.base
             // A warm edge light at the top right, and a soft diagonal sheen.
@@ -29,27 +64,7 @@ struct MetalCard: View {
                 .shadow(color: Ember.shadow.opacity(0.35), radius: 0, x: -1, y: 1)
                 .offset(x: 190, y: -10)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("chili").font(Typo.fixedDisplay(24)).tracking(-0.8).foregroundStyle(f.ink)
-                    Spacer()
-                    Text(number).font(.system(size: 12.5, weight: .semibold).monospacedDigit()).foregroundStyle(f.sub)
-                }
-                Spacer(minLength: 20)
-                Text(a.title).font(Typo.display(27)).tracking(-0.8).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !name.isEmpty {
-                    Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub).padding(.top, 4)
-                }
-            }
-            .padding(20)
         }
-        .aspectRatio(1.586, contentMode: .fit)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        .shadow(color: f.base.opacity(0.65), radius: 30, y: 16)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your eating type: \(a.title)")
     }
 }
 

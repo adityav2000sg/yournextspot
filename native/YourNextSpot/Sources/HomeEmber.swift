@@ -205,6 +205,8 @@ struct ListDeck: View {
                 }
                 .frame(width: 136, height: 150)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .shadow(color: Ember.shadow.opacity(0.16), radius: 12, y: 6)
             }
             .padding(.top, 12)
             VStack(alignment: .leading, spacing: 2) {

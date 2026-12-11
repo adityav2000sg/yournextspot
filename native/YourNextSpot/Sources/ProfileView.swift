@@ -46,11 +46,11 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 36) {
+                VStack(alignment: .leading, spacing: 28) {
                     header
                     if session.user == nil && !AppConfig.demo {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Back up and add friends").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
+                            Text("Back up and add friends").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
                             SignInButtons()
                             Text("Everything you've logged so far comes with you, photos included.").font(.system(.footnote)).foregroundStyle(Ember.ink3)
                         }

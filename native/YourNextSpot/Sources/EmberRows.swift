@@ -66,16 +66,20 @@ struct EmberRowGroup<Content: View>: View {
     }
 }
 
-/// A section of the You sheet: a quiet label, then its rows.
+/// A section of the You sheet: a title, then its rows on one card.
 struct EmberSection<Content: View>: View {
     let title: String
     var footer: String? = nil
     @ViewBuilder var content: () -> Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                .accessibilityAddTraits(.isHeader)
             EmberRowGroup(content: content)
-            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.top, 2) }
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
         }
     }
 }

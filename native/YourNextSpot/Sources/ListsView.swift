@@ -280,6 +280,8 @@ struct ListSpotRow: View {
     var been = false
     /// The clock to read hours on. Nil skips hours (a place in another city).
     var zone: TimeZone? = nil
+    /// Fetched on first show so a row carries hours and a fact, not just a name.
+    @State private var info: PlaceInfo?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -297,6 +299,9 @@ struct ListSpotRow: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .task(id: place.id) {
+            if let c = PlaceInfoStore.shared.cached(place) { info = c } else { info = await PlaceInfoStore.shared.info(for: place) }
+        }
     }
 
     private var what: String {
@@ -306,7 +311,7 @@ struct ListSpotRow: View {
 
     /// "Open · closes 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
     private var hours: (open: Bool, state: String, detail: String?)? {
-        guard let zone, let raw = PlaceInfoStore.shared.cached(place)?.hours, let oh = OpeningHours(raw),
+        guard let raw = (info ?? PlaceInfoStore.shared.cached(place))?.hours, let zone = zone ?? (distance != nil ? TimeZone.current : nil), let oh = OpeningHours(raw),
               let st = oh.status(in: zone) else { return nil }
         let bits = st.text.components(separatedBy: " · ")
         return (st.open, bits.first ?? st.text, bits.count > 1 ? bits[1] : nil)
@@ -321,7 +326,8 @@ struct ListSpotRow: View {
 
     @ViewBuilder private var facts: some View {
         let h = hours
-        let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance].compactMap { $0 }
+        let fact = h == nil ? (info ?? PlaceInfoStore.shared.cached(place))?.facts.first?.text : nil
+        let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance, fact].compactMap { $0 }
         if been || h != nil || !rest.isEmpty {
             HStack(spacing: 6) {
                 if been {

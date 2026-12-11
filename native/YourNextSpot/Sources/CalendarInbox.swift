@@ -4,12 +4,13 @@ import SwiftUI
 struct CalendarHomeRow: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var watch = CalendarWatch.shared
-    @State private var open = false
 
     var body: some View {
         if !watch.unlogged.isEmpty {
             let n = watch.unlogged.count
-            Button { open = true } label: {
+            // The list opens from the app's root, not from this row: logging the last booking takes this row away,
+            // and a sheet hung on it went too, taking the log screen and its "Logged" moment with it.
+            Button { AppRouter.shared.openCalendar = true } label: {
                 HStack(spacing: 12) {
                     ZStack(alignment: .leading) {
                         ForEach(Array(watch.unlogged.prefix(3).enumerated()), id: \.element.id) { i, b in
@@ -34,7 +35,6 @@ struct CalendarHomeRow: View {
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("\(n) calendar \(n == 1 ? "booking" : "bookings") to log")
-            .sheet(isPresented: $open) { CalendarInboxView() }
         }
     }
 }

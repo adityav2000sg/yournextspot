@@ -764,7 +764,7 @@ struct MomentView: View {
                     .padding(.top, 12)
                     .allowsHitTesting(false)
                 }
-                .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
+                .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
             } else {
                 VisitHeroCard(visit: visit, corner: 30)
             }
@@ -913,7 +913,7 @@ struct VisitHeroCard: View {
         }
         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .shadow(color: .black.opacity(0.25), radius: 24, y: 14)
+        .shadow(color: Ember.shadow.opacity(0.25), radius: 24, y: 14)
     }
 }
 

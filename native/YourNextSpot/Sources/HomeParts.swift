@@ -828,7 +828,8 @@ struct BestOfCard: View {
                         ZStack(alignment: .bottomLeading) {
                             Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 560), corner: 0, hero: true))
                                 .frame(height: 280).clipped()
-                            LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: Theme.ground.opacity(0.7), location: 0.75),
+                            LinearGradient(stops: [.init(color: Ember.dayFade, location: 0), .init(color: .clear, location: 0.22),
+                                                   .init(color: .clear, location: 0.35), .init(color: Theme.ground.opacity(0.7), location: 0.75),
                                                    .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
                             HStack(alignment: .bottom, spacing: 10) {
                                 Text("1").font(Typo.display(96)).tracking(-3).hotText()

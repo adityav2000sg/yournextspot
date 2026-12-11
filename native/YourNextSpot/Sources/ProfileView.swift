@@ -110,6 +110,7 @@ struct ProfileView: View {
                     page("sparkles", "Get set up", setupNote) { SetupPage() }
                     page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
                     page("bell.fill", "Notifications", nil) { NotificationsPage() }
+                    page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
                 }
 
                 Section {
@@ -149,7 +150,8 @@ struct ProfileView: View {
             .presentationBackground(Theme.ground)
             // Sheets keep the look they opened with, and "nil" doesn't reset them, so System is resolved to the
             // phone's actual setting (the screen's trait isn't affected by the app's own override).
-            .preferredColorScheme(.dark)   // Ember is a dark design
+            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
+                                  : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
@@ -307,7 +309,7 @@ struct AppearancePage: View {
     var body: some View {
         SettingsPage("Appearance") {
             Picker("Appearance", selection: $appearance) {
-                Text("Match the phone").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
+                Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
             }
             .pickerStyle(.inline)
             .labelsHidden()

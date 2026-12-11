@@ -131,7 +131,7 @@ struct RatingPlate: View {
             let s = min(g.size.width, g.size.height)
             ZStack {
                 Circle().fill(paper)
-                    .shadow(color: .black.opacity(0.08), radius: s * 0.06, y: s * 0.03)
+                    .shadow(color: Ember.shadow.opacity(0.08), radius: s * 0.06, y: s * 0.03)
                 Circle().strokeBorder(Theme.ink.opacity(0.08), lineWidth: max(1, s * 0.012))
                 Circle().strokeBorder(Theme.ink.opacity(0.06), lineWidth: max(1, s * 0.01)).padding(s * 0.12)
                 Wedge(fraction: left).fill(color).padding(s * 0.2)

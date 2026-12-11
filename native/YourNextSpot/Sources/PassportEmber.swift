@@ -26,7 +26,7 @@ struct MetalCard: View {
             Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit()
                 .frame(height: 230)
                 .foregroundStyle(f.ink.opacity(0.07))
-                .shadow(color: .black.opacity(0.35), radius: 0, x: -1, y: 1)
+                .shadow(color: Ember.shadow.opacity(0.35), radius: 0, x: -1, y: 1)
                 .offset(x: 190, y: -10)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
@@ -184,6 +184,7 @@ struct HotTakesBand: View {
             }
             .background(Ember.band)
             .clipped()
+            .sameInBothModes()
         }
         .buttonStyle(.pressable)
         .disabled(!ready)
@@ -243,7 +244,7 @@ struct VerdictBar: View {
         Group {
             switch rating {
             case .never: shape.strokeBorder(Ember.ink.opacity(0.16), lineWidth: 1.5)
-            case .meh: shape.fill(Ember.c(0x4A3D38))
+            case .meh: shape.fill(Ember.d(UIColor(hex: 0x4A3D38), UIColor(hex: 0xD9C8BE)))
             case .solid: shape.fill(LinearGradient(colors: [Ember.c(0xFFD28A), Ember.c(0xFFB25A)], startPoint: .top, endPoint: .bottom))
             case .goBack: shape.fill(LinearGradient(colors: [Ember.c(0xFF8E5E), Ember.c(0xF0603A)], startPoint: .top, endPoint: .bottom))
             case .obsessed: shape.fill(Ember.fill)
@@ -293,7 +294,7 @@ struct EmberHunger: View {
         } else if peak {
             Circle().fill(Ember.fill).shadow(color: Ember.glow.opacity(0.7), radius: 16)
         } else {
-            Circle().fill(share > 0.6 ? Ember.c(0xFF6A3D) : share > 0.3 ? Ember.c(0xFF9A5E) : Ember.c(0x5A4640))
+            Circle().fill(share > 0.6 ? Ember.c(0xFF6A3D) : share > 0.3 ? Ember.c(0xFF9A5E) : Ember.d(UIColor(hex: 0x5A4640), UIColor(hex: 0xD9C8BE)))
         }
     }
 }
@@ -394,6 +395,8 @@ struct EmberCities: View {
 /// The globe: still, muted, with your cities glowing and labelled on glass.
 struct WorldGlobe: View {
     let cities: [(City, Int)]
+    /// Night: the satellite globe, warmed. Day: Apple's muted standard globe, a cream sphere with warm land.
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let pts = cities.map { $0.0.center }
         let lat = pts.isEmpty ? 15 : pts.map(\.latitude).reduce(0, +) / Double(pts.count)
@@ -414,11 +417,11 @@ struct WorldGlobe: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(.imagery(elevation: .realistic))
+        .mapStyle(scheme == .light ? .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll) : .imagery(elevation: .realistic))
         .mapControlVisibility(.hidden)
         .allowsHitTesting(false)
         .overlay(RadialGradient(colors: [.clear, Ember.char.opacity(0.25), Ember.char], center: .center, startRadius: 90, endRadius: 220).allowsHitTesting(false))
-        .overlay(Color(red: 0.3, green: 0.02, blue: 0.04).opacity(0.28).blendMode(.multiply).allowsHitTesting(false))
+        .overlay(Color(red: 0.3, green: 0.02, blue: 0.04).opacity(scheme == .light ? 0 : 0.28).blendMode(.multiply).allowsHitTesting(false))
         .accessibilityHidden(true)
     }
 }

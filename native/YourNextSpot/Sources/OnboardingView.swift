@@ -723,7 +723,7 @@ private struct NudgeStep: View {
         }
         .padding(14)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
+        .shadow(color: Ember.shadow.opacity(0.08), radius: 14, y: 6)
     }
 }
 

@@ -27,8 +27,10 @@ struct ZoomLink<Label: View>: View {
 
     var body: some View {
         if let space, let sources {
+            // No clip on the source: a rounded clip shaved the ends off text links ("By country…", "verdicts").
+            // Tiles and photos round their own corners.
             NavigationLink(value: value, label: label)
-                .matchedTransitionSource(id: id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)) }
+                .matchedTransitionSource(id: id, in: space)
                 .simultaneousGesture(TapGesture().onEnded { sources.last[value] = id })
         } else {
             NavigationLink(value: value, label: label)

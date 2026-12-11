@@ -10,14 +10,28 @@ import SwiftUI
 enum Ember {
     static func c(_ hex: UInt32) -> Color { Color(uiColor: UIColor(hex: hex)) }
 
-    static let char = c(0x0B0807)
-    static let ink = c(0xF7EEE6)
-    static let ink2 = ink.opacity(0.62)
-    static let ink3 = ink.opacity(0.40)
-    static let line = Color(red: 1, green: 236 / 255, blue: 220 / 255).opacity(0.10)
-    static let kicker = c(0xFF9A6E)
-    static let link = c(0xFF8E7E)
-    static let saffronText = c(0xFFC49A)
+    /// One token, two values: Ember Night (dark) and Ember Light, resolved by the trait collection. Views never
+    /// check the scheme to pick a colour. `hc` values apply with Increase Contrast.
+    static func d(_ dark: UIColor, _ light: UIColor, hcDark: UIColor? = nil, hcLight: UIColor? = nil) -> Color {
+        Color(uiColor: UIColor { t in
+            let hc = t.accessibilityContrast == .high
+            if t.userInterfaceStyle == .dark { return hc ? (hcDark ?? dark) : dark }
+            return hc ? (hcLight ?? light) : light
+        })
+    }
+    private static func u(_ hex: UInt32, _ a: CGFloat = 1) -> UIColor { UIColor(hex: hex).withAlphaComponent(a) }
+    private static let inkD: UInt32 = 0xF7EEE6, inkL: UInt32 = 0x1E1A16
+
+    static let char = d(u(0x0B0807), u(0xFFF5EA))
+    static let ink = d(u(inkD), u(inkL))
+    static let ink2 = d(u(inkD, 0.62), u(inkL, 0.62), hcDark: u(inkD, 0.80), hcLight: u(inkL, 0.80))
+    static let ink3 = d(u(inkD, 0.40), u(inkL, 0.42), hcDark: u(inkD, 0.62), hcLight: u(inkL, 0.62))
+    static let line = d(u(0xFFECDC, 0.10), u(inkL, 0.10), hcDark: u(0xFFECDC, 0.18), hcLight: u(inkL, 0.18))
+    /// A breath of ink, for tracks, empty bars and quiet fills.
+    static let wash = d(u(inkD, 0.06), u(inkL, 0.06))
+    static let kicker = d(u(0xFF9A6E), u(0xC2412A))
+    static let link = d(u(0xFF8E7E), u(0xA3172B))
+    static let saffronText = d(u(0xFFC49A), u(0xC2412A))
     static let emberHi = c(0xFF8A5C)
     static let ember = c(0xF0433A)
     static let emberLo = c(0xA3172B)
@@ -25,8 +39,24 @@ enum Ember {
     static let wine = c(0x8E0F1E)
     static let bandA = c(0x3E0710), bandB = c(0x7A0D1C), bandC = c(0xB71C31)
     static let cream = c(0xFFF3E8)
-    static let selectedText = c(0x2A060C)
-    static let solidGlass = c(0x241A18)
+    /// Selected chips: white with wine text at night, ink with cream text by day.
+    static let selectedFill = d(u(0xFFFFFF), u(inkL))
+    static let selectedText = d(u(0x2A060C), u(0xFFF5EA))
+    /// Segment thumbs are white in both; their text is deep wine at night, ink by day.
+    static let thumbText = d(u(0x2A060C), u(inkL))
+    static let solidGlass = d(u(0x241A18), u(0xFFFFFF, 0.96))
+    /// Drop shadows: black at night, warm brown by day (never grey).
+    static let shadow = d(u(0x000000), u(0x501E14))
+    /// Rank numerals and other ghost numbers.
+    static let ghost = d(u(inkD, 0.25), u(inkL, 0.25))
+    /// Deck backs behind a stack of photos.
+    static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
+    /// The pressed highlight across a row.
+    static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
+    /// The ember glow under a fill: a touch softer on cream.
+    static let glowShadow = d(u(0xF0433A, 0.45), u(0xF0433A, 0.32))
+    /// The top of a photo band: clear at night, fading in from cream by day.
+    static let dayFade = d(u(0x0B0807, 0), u(0xFFF5EA))
     static let spectrum: [Color] = [0xFFF1E2, 0xFFC46B, 0xFF6A3D, 0xE5303F, 0x8E0F1E, 0x3A0710].map(c)
 
     /// The ember fill: a radial light from the top-left.
@@ -34,8 +64,14 @@ enum Ember {
         RadialGradient(stops: [.init(color: emberHi, location: 0), .init(color: ember, location: 0.42), .init(color: emberLo, location: 1)],
                        center: UnitPoint(x: 0.3, y: 0), startRadius: 0, endRadius: 260)
     }
-    /// Hot text: big numbers and poster accents.
+    /// Hot text: big numbers and poster accents. Deeper at the foot by day, so it reads on cream.
     static var hot: LinearGradient {
+        LinearGradient(stops: [.init(color: d(u(0xFFE6CF), u(0xFF7A45)), location: 0), .init(color: d(u(0xFFB37A), u(0xF55A3E)), location: 0.38),
+                               .init(color: d(u(0xFF6A3D), u(0xF0433A)), location: 0.62), .init(color: d(u(0xE5303F), u(0xA3172B)), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+    /// Hot text that stays the night version, for bands, posters and photos that look the same in both modes.
+    static var hotNight: LinearGradient {
         LinearGradient(stops: [.init(color: c(0xFFE6CF), location: 0), .init(color: c(0xFFB37A), location: 0.38),
                                .init(color: c(0xFF6A3D), location: 0.70), .init(color: c(0xE5303F), location: 1)],
                        startPoint: .top, endPoint: .bottom)
@@ -72,18 +108,40 @@ struct EmberFill<S: InsettableShape>: View {
         shape.fill(Ember.fill)
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.38), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
             .brightness(pressed ? -0.05 : 0)
-            .shadow(color: Ember.glow.opacity(glow && enabled ? 0.45 : 0), radius: pressed ? 6.5 : 13, y: pressed ? 4 : 8)
+            .shadow(color: glow && enabled ? Ember.glowShadow : .clear, radius: pressed ? 6.5 : 13, y: pressed ? 4 : 8)
     }
 }
 
-/// Glass. Over imagery it's clear; on the char ground (`dark`) it's tinted warm. Solid with Reduce Transparency.
+/// Glass. At night: clear over imagery, warm-tinted (`dark`) on the char ground. By day: frosted white with ink on it,
+/// a fine ink line and a warm shadow. Solid with Reduce Transparency.
 struct GlassFill<S: InsettableShape>: View {
     let shape: S
     var dark = false
     var shadow = true
     @Environment(\.emberPressed) private var pressed
     @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
+        if scheme == .light { day } else { night }
+    }
+
+    private var day: some View {
+        Group {
+            if solid {
+                shape.fill(Ember.solidGlass)
+            } else if #available(iOS 26, *) {
+                Color.clear.glassEffect(.regular.tint(.white.opacity(0.62)), in: shape)
+            } else {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.86), .white.opacity(0.66)], startPoint: .top, endPoint: .bottom))
+                    .background(.ultraThinMaterial, in: shape)
+            }
+        }
+        .overlay(shape.strokeBorder(Ember.ink.opacity(0.06), lineWidth: 1))
+        .overlay(shape.fill(Ember.ink.opacity(pressed ? 0.05 : 0)))
+        .shadow(color: Ember.shadow.opacity(shadow ? 0.12 : 0), radius: 14, y: 10)
+    }
+
+    private var night: some View {
         Group {
             if solid {
                 shape.fill(Ember.solidGlass)
@@ -102,7 +160,7 @@ struct GlassFill<S: InsettableShape>: View {
         .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.30), .white.opacity(dark ? 0.08 : 0.10)],
                                                    startPoint: .top, endPoint: .bottom), lineWidth: 1))
         .overlay(shape.fill(.white.opacity(pressed ? 0.10 : 0)))
-        .shadow(color: .black.opacity(shadow ? (dark ? 0.5 : 0.35) : 0), radius: dark ? 20 : 15, y: dark ? 16 : 10)
+        .shadow(color: Ember.shadow.opacity(shadow ? (dark ? 0.5 : 0.35) : 0), radius: dark ? 20 : 15, y: dark ? 16 : 10)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -127,6 +185,8 @@ extension View {
                 .accessibilityHidden(true)
         }
     }
+    /// Photo cards, wine bands and posters look the same in both modes: everything on them resolves to night.
+    func sameInBothModes() -> some View { environment(\.colorScheme, .dark) }
     /// A small sentence-case kicker colour line above a poster line.
     func kicker() -> some View { font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker) }
 }
@@ -211,7 +271,7 @@ struct RowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
-            .background(Color.white.opacity(configuration.isPressed ? 0.06 : 0).padding(.horizontal, -Theme.margin))
+            .background(Ember.press.opacity(configuration.isPressed ? 1 : 0).padding(.horizontal, -Theme.margin))
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
             .sensoryFeedback(.selection, trigger: configuration.isPressed) { _, new in new }
     }
@@ -326,6 +386,9 @@ struct RoundAction: View {
                     .foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
+            // Wide enough for "Recommend" and "Directions": a zoom source clips to this frame.
+            .frame(width: max(size + 30, 84))
+            .contentShape(Rectangle())
         }
         .buttonStyle(CircleButtonStyle(weight: primary ? .medium : .light))
         .accessibilityLabel(label)
@@ -367,7 +430,7 @@ struct IconCircleLabel: View {
     }
 }
 
-/// A filter chip: glass; selected is solid white with deep wine text.
+/// A filter chip: glass; selected is solid white with deep wine text at night, ink with cream text by day.
 struct Chip: View {
     let text: String
     var selected = false
@@ -380,7 +443,7 @@ struct Chip: View {
             .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
             .background {
                 if selected {
-                    Capsule().fill(Color.white).shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                    Capsule().fill(Ember.selectedFill).shadow(color: Ember.shadow.opacity(0.22), radius: 6, y: 3)
                 } else {
                     GlassFill(shape: Capsule(), dark: !overImagery, shadow: false)
                 }
@@ -396,17 +459,19 @@ struct Segment<T: Hashable>: View {
     let options: [(T, String)]
     @Binding var selection: T
     @Namespace private var ns
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { value, title in
                 Button { withAnimation(.spring(duration: 0.3, bounce: 0.3)) { selection = value } } label: {
                     Text(title)
                         .font(.system(.footnote, weight: .semibold))
-                        .foregroundStyle(selection == value ? Ember.selectedText : Ember.ink2)
+                        .foregroundStyle(selection == value ? Ember.thumbText : Ember.ink2)
                         .padding(.horizontal, 14).frame(minHeight: 30)
                         .background {
                             if selection == value {
-                                Capsule().fill(Color.white).matchedGeometryEffect(id: "thumb", in: ns)
+                                Capsule().fill(Color.white).shadow(color: Ember.shadow.opacity(scheme == .light ? 0.12 : 0), radius: 4, y: 2)
+                                    .matchedGeometryEffect(id: "thumb", in: ns)
                             }
                         }
                         .contentShape(Capsule())
@@ -416,7 +481,7 @@ struct Segment<T: Hashable>: View {
             }
         }
         .padding(3)
-        .glass(Capsule(), shadow: false)
+        .background { if scheme == .light { Capsule().fill(Ember.wash) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

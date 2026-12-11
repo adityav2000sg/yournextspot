@@ -456,6 +456,7 @@ struct FriendSpotCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(selected ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Color.white.opacity(0.08)), lineWidth: selected ? 3 : 1))
         .shadow(color: Ember.glow.opacity(selected ? 0.45 : 0), radius: 14, y: 6)
+        .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
 }

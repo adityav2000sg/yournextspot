@@ -311,7 +311,13 @@ final class PlaceImages {
     }
 
     /// Maps are drawn to match the app: dark unless you picked Light (or System while your phone is in light mode).
-    static var darkUI: Bool { true }   // Ember: the app is always dark
+    static var darkUI: Bool {
+        switch UserDefaults.standard.object(forKey: "appearance") as? Int ?? 2 {
+        case 1: false
+        case 2: true
+        default: UIScreen.main.traitCollection.userInterfaceStyle == .dark
+        }
+    }
 
     /// The Google cover file for a place, shared by every size.
     private static func gKey(_ p: Place) -> String {

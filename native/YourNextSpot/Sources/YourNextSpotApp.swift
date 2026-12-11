@@ -8,7 +8,7 @@ import CoreSpotlight
 #endif
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @AppStorage("appearance") private var appearance = 2   // dark first
+    @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
     init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
@@ -20,7 +20,7 @@ struct YourNextSpotApp: App {
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
                 .tint(Theme.primaryText)
-                .preferredColorScheme(.dark)   // Ember is a dark design
+                .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
         }
     }
 }
@@ -254,7 +254,7 @@ struct Toast: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
         // Fades in and out; nothing drops from the top.
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }

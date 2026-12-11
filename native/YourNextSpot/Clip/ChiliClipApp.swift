@@ -15,7 +15,7 @@ struct ChiliClipApp: App {
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
                 .tint(Theme.primaryText)
-                .preferredColorScheme(.dark)
+                // Follows the phone: Ember Night or Ember Light.
         }
     }
 }

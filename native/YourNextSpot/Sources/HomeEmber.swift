@@ -11,10 +11,10 @@ extension Rating {
     var emberText: Color {
         switch self {
         case .never: Ember.ink3
-        case .meh: Ember.c(0xA89892)
-        case .solid: Ember.c(0xFFC46B)
-        case .goBack: Ember.c(0xFF9A6E)
-        case .obsessed: Ember.c(0xFF6A5A)
+        case .meh: Ember.d(UIColor(hex: 0xA89892), UIColor(hex: 0x7A6A62))
+        case .solid: Ember.d(UIColor(hex: 0xFFC46B), UIColor(hex: 0x9A5B0E))
+        case .goBack: Ember.d(UIColor(hex: 0xFF9A6E), UIColor(hex: 0xC2412A))
+        case .obsessed: Ember.d(UIColor(hex: 0xFF6A5A), UIColor(hex: 0xA3172B))
         }
     }
 }
@@ -125,6 +125,7 @@ struct LatelyTile: View {
         }
         .frame(width: 132, height: 168)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
 }
@@ -183,8 +184,8 @@ struct ListDeck: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.c(0x2A1A17)).frame(width: 112, height: 140).offset(y: -12)
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.c(0x3A2420)).frame(width: 124, height: 140).offset(y: -6)
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)

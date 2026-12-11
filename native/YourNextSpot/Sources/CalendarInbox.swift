@@ -37,10 +37,10 @@ struct CalendarHomeRow: View {
                 .background(alignment: .bottom) {
                     if n > 1 {
                         ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ember.c(0x161010))
+                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ember.deckA)
                                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                                 .padding(.horizontal, 28).offset(y: n > 2 ? 16 : 8).opacity(n > 2 ? 1 : 0)
-                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ember.c(0x1E1614))
+                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ember.deckB)
                                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                                 .padding(.horizontal, 14).offset(y: 8)
                         }

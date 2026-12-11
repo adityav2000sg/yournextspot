@@ -689,17 +689,17 @@ struct EmptyPassport: View {
             }
             .padding(.bottom, 10)
 
-            LockedBlock(fill: Ember.c(0x1A1311), ink: Ember.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
                 Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
             
-            LockedBlock(fill: Ember.c(0x1A1311), ink: Ember.ink, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
                 Text("Friday dinner").font(Typo.display(30))
                 FakeBars(count: 7, color: accent, height: 60)
             }
             
-            LockedBlock(fill: Ember.c(0x1A1311), ink: Ember.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
                 Text("Your city  0.4%").font(Typo.display(24))
                 Capsule().fill(Theme.ink.opacity(0.08)).frame(height: 8)
                     .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 60, height: 8) }

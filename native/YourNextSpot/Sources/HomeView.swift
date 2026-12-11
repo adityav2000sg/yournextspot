@@ -233,7 +233,7 @@ struct Pin: View {
             .frame(width: 30, height: 30)
             .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
             .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
-            .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
+            .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
     }
 }
 
@@ -527,7 +527,7 @@ struct FullMapView: View {
                 if store.cities.count > 1 { fitButton }
                 HeatToggle(on: $heat, metric: metric)
             }
-            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
             .padding(.leading, 12)
             .padding(.top, 6)
         }

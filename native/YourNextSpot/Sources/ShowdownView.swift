@@ -31,7 +31,7 @@ struct ShowdownView: View {
                 Button { sd.close() } label: {
                     Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.secondary)
                         .frame(width: 36, height: 36).glass(Circle(), shadow: false)
-                        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+                        .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2)
                 }
                 .accessibilityLabel("Leave the game")
                 .padding(.trailing, 16).padding(.top, 6)
@@ -230,7 +230,7 @@ struct SDFaceOffArt: View {
         .frame(width: 150)
         .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 14, y: 8)
+        .shadow(color: Ember.shadow.opacity(0.12), radius: 14, y: 8)
     }
 }
 
@@ -670,7 +670,7 @@ struct SDSwipeCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.c(0xFF8E5E), lineWidth: 3).opacity(Double(max(0, hint))))
             .shadow(color: Ember.glow.opacity(0.7 * Double(max(0, hint))), radius: 24)
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+            .shadow(color: Ember.shadow.opacity(0.18), radius: 18, y: 10)
         }
         .aspectRatio(0.72, contentMode: .fit)
     }
@@ -824,7 +824,7 @@ struct SDMatchResult: View {
             if let w = room.card(match.winner) {
                 PlaceThumb(place: w.place, size: CGSize(width: 220, height: 220), corner: 30, hero: true)
                     .frame(width: 220, height: 220)
-                    .shadow(color: .black.opacity(0.15), radius: 18, y: 10)
+                    .shadow(color: Ember.shadow.opacity(0.15), radius: 18, y: 10)
                 Text(w.name).font(Typo.display(30)).multilineTextAlignment(.center)
                 Text(match.coinFlip ? "Dead heat. The coin flip says this one goes through." : "Goes through, \(max(match.votesA, match.votesB)) to \(min(match.votesA, match.votesB)).")
                     .font(Typo.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -926,8 +926,9 @@ struct SDWinnerScreen: View {
         if let room = sd.room, let w = room.card(room.winner) {
             let place = w.place
             ZStack {
-                Ember.char.ignoresSafeArea()
-                Circle().fill(Ember.glow.opacity(0.5)).frame(width: 520, height: 520).blur(radius: 120).offset(y: -120).ignoresSafeArea()
+                // The glow sits in an overlay so its 520pt circle never widens the screen's layout.
+                Ember.char.overlay { Circle().fill(Ember.glow.opacity(0.5)).frame(width: 520, height: 520).blur(radius: 120).offset(y: -120) }
+                    .ignoresSafeArea()
                 VStack(spacing: 0) {
                     Spacer(minLength: 40)
                     Text(Self.when()).kicker()
@@ -1166,6 +1167,7 @@ struct ShowdownEntryCard: View {
         }
         .background(Ember.band)
         .clipped()
+        .sameInBothModes()
     }
 }
 

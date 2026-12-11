@@ -241,7 +241,7 @@ struct RatingSlider: View {
                     }
                     Circle().fill(.white)
                         .frame(width: thumb, height: thumb)
-                        .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+                        .shadow(color: Ember.shadow.opacity(0.2), radius: 6, y: 2)
                         .scaleEffect(drag == nil ? 1 : 1.25)
                         .offset(x: x)
                 }

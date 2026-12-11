@@ -97,6 +97,10 @@ struct PassportCardHero: View {
         let n = id.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31 &+ $1.value) % 10_000 }
         return String(format: "No. %04d", n)
     }
+    /// Once the card is in Wallet it doesn't need the room here: Passport opens on your numbers instead, and the
+    /// card lives in the You sheet.
+    static func hidden(_ card: WalletCard) -> Bool { card.canAdd && card.inWallet }
+
     var body: some View {
         VStack(spacing: 14) {
             if let a = types.current {
@@ -125,6 +129,33 @@ struct PassportCardHero: View {
         .animation(.easeOut(duration: 0.3), value: types.current)
         .task(id: store.spotCount) { await types.load() }
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+    }
+}
+
+/// With the card in Wallet: a slim line to your eating type under the numbers.
+struct EatingTypeRow: View {
+    @ObservedObject private var types = ArchetypeStore.shared
+    @EnvironmentObject var store: Store
+    var body: some View {
+        Group {
+            if let a = types.current {
+                ZoomLink(value: Route.eatingType) {
+                    HStack(spacing: 6) {
+                        Text("Your type:").foregroundStyle(Ember.ink2)
+                        Text(a.title).fontWeight(.semibold).foregroundStyle(Ember.ink)
+                        Spacer(minLength: 0)
+                        EmberChevron()
+                    }
+                    .font(.system(.body))
+                    .padding(.vertical, 14)
+                    .overlay(alignment: .top) { Rectangle().fill(Ember.line).frame(height: 1) }
+                    .overlay(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 1) }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.row)
+            }
+        }
+        .task(id: store.spotCount) { await types.load() }
     }
 }
 

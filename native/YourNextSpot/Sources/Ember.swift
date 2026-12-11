@@ -542,3 +542,10 @@ struct CloseButton: View {
 
 /// Rows in a settings list: on char, separated by hairlines, no inset boxes.
 let emberRow = Color.clear
+
+extension View {
+    /// Turns off iOS 26's soft blur under the navigation bar where content runs behind it (a photo, a map).
+    @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
+    }
+}

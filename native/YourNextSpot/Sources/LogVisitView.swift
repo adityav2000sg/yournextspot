@@ -211,7 +211,7 @@ struct LogVisitView: View {
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 8)
-                .padding(.bottom, 200)
+                .padding(.bottom, 24)
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
@@ -230,7 +230,7 @@ struct LogVisitView: View {
                 PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
                     .disabled(saving)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                    .background(.bar)
+                    .background(Theme.ground)
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: $with).environmentObject(store)

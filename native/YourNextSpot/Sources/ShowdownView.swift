@@ -1143,6 +1143,8 @@ struct SDInviteSheet: View {
 struct ShowdownEntryCard: View {
     @EnvironmentObject var sd: Showdown
     var onCode: (() -> Void)? = nil
+    /// The last thing on the page: the red runs on under the tab bar and deepens to the bottom of the screen.
+    var closing = false
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Showdown").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.saffronText)
@@ -1159,13 +1161,21 @@ struct ShowdownEntryCard: View {
             }
             .padding(.top, 6)
         }
-        .padding(.horizontal, Theme.margin).padding(.vertical, 36)
+        .padding(.horizontal, Theme.margin).padding(.top, 36).padding(.bottom, closing ? 64 : 36)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .topTrailing) {
             Text("VS").font(Typo.fixedDisplay(170)).tracking(-8).foregroundStyle(.white.opacity(0.06))
                 .offset(x: 30, y: -10).accessibilityHidden(true)
         }
-        .background(Ember.band)
+        .background {
+            Ember.band
+                .overlay {
+                    if closing {
+                        LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: Ember.bandA, location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                }
+        }
         .clipped()
         .sameInBothModes()
     }

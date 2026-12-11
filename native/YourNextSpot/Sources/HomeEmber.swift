@@ -1,6 +1,8 @@
 import SwiftUI
 import MapKit
 import EventKit
+import PassKit
+import UserNotifications
 
 // MARK: - Home, in Ember (docs/ember/EMBER.md, screens 01 and 03)
 // The map is the screen. Search, filters and Tonight's pick float on glass over it; four round actions sit under it;
@@ -228,36 +230,89 @@ struct EmberTitle: View {
     }
 }
 
-/// "Make it yours": a wrap of glass pills, each one doing the thing it says.
+/// "Make it yours": every set-up step that's still useful, as full-width rows with a line saying what each does.
+/// A step that's done drops out; Invite friends always stays.
 struct MakeItYoursPills: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var queue = RateQueue.shared
     @ObservedObject private var walk = WalkPast.shared
-    @AppStorage("walkPastPrimerDismissed") private var walkDismissed = false
     @EnvironmentObject var session: Session
     @ObservedObject private var card = WalletCard.shared
     @State private var calendar = EKEventStore.authorizationStatus(for: .event)
+    @State private var notifications: UNAuthorizationStatus? = nil
+    @State private var walletAdded = false
+    @State private var taps = 0
     @ObservedObject private var router = AppRouter.shared
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
     var onImport: () -> Void
+
+    private func checkNotifications() async {
+        notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
     var body: some View {
         let importing = ImportSuggestion.shows(store: store, queue: queue)
-        let walking = !walk.enabled && !walkDismissed && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo
+        let walking = !walk.enabled && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo
         let bookings = calendar != .fullAccess && store.spotCount >= 1
-        let wallet = WalletPromo.showsOnHome(card, signedIn: session.user != nil)
-        Group {
-            if importing || walking || bookings || wallet {
-                VStack(alignment: .leading, spacing: 16) {
-                    EmberTitle(title: "Make it yours")
-                    FlowLayout(spacing: 10) {
-                        if importing { GlassButton(title: "Bring in Google Maps", icon: "mappin.and.ellipse", action: onImport) }
-                        if bookings { GlassButton(title: "Find bookings", icon: "calendar") { AppRouter.shared.openCalendar = true } }
-                        if walking { GlassButton(title: "Walk-past nudges", icon: "bell") { walk.setEnabled(true) } }
+        let alerts = notifications == .notDetermined || notifications == .denied
+        let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet
+        VStack(alignment: .leading, spacing: 8) {
+            EmberTitle(title: "Make it yours")
+            EmberRowGroup {
+                if importing {
+                    Button { taps += 1; onImport() } label: {
+                        EmberRowLabel(icon: "square.and.arrow.down", title: "Bring in your lists", subtitle: "From Google Maps, Apple Maps or Notes")
                     }
-                    WalletPromo(onHome: true)
+                    .buttonStyle(.row)
                 }
+                if bookings {
+                    Button { taps += 1; AppRouter.shared.openCalendar = true } label: {
+                        EmberRowLabel(icon: "calendar", title: "Find bookings in your calendar", subtitle: "Chili asks how it was after you go")
+                    }
+                    .buttonStyle(.row)
+                }
+                if alerts {
+                    Button {
+                        taps += 1
+                        if notifications == .denied {
+                            if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
+                        } else {
+                            Task {
+                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                                await checkNotifications()
+                            }
+                        }
+                    } label: {
+                        EmberRowLabel(icon: "bell.badge", title: "Evening check-in", subtitle: "One nudge on days you haven't logged, and your Monday recap")
+                    }
+                    .buttonStyle(.row)
+                }
+                if walking {
+                    Button { taps += 1; walk.setEnabled(true) } label: {
+                        EmberRowLabel(icon: "figure.walk", title: "Walk-past nudges", subtitle: "A heads-up when you pass a spot on your hit list")
+                    }
+                    .buttonStyle(.row)
+                }
+                if wallet, let pass = card.pass {
+                    EmberRowLabel(icon: "wallet.pass", title: "Chili card in Wallet", subtitle: "Friends scan it to add you") {
+                        AddPassToWalletButton([pass]) { ok in
+                            if ok { withAnimation(.easeOut(duration: 0.3)) { walletAdded = true }; card.added() }
+                        }
+                        .addPassToWalletButtonStyle(.black)
+                        .frame(width: 120, height: 38)
+                    }
+                }
+                InviteShareLink {
+                    EmberRowLabel(icon: "person.2", title: "Invite friends", subtitle: "See each other's spots and settle where to go")
+                }
+                .buttonStyle(.row)
             }
         }
+        .sensoryFeedback(.selection, trigger: taps)
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+        .task { await checkNotifications() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await checkNotifications() } } }
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
     }
 }

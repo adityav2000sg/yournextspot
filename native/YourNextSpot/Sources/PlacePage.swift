@@ -68,6 +68,8 @@ struct PlacePage: View {
             .padding(.bottom, 24)
         }
         .ignoresSafeArea(edges: .top)
+        // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
+        .noTopEdgeEffect(!pastHero)
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > Self.heroHeight - 140 } action: { _, past in
             withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
         }

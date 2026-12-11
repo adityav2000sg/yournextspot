@@ -28,7 +28,7 @@ struct FriendsView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 TidyStack(spacing: 0) {
-                    // Header: the title, a glass search circle and an ember plus, over a soft red aura.
+                    // Header: the title, a glass search circle and an ember plus.
                     HStack(alignment: .center, spacing: 10) {
                         Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
                         Spacer()
@@ -81,11 +81,10 @@ struct FriendsView: View {
                             .padding(.horizontal, Theme.margin).gapAbove(52)
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         InviteRewardCard().padding(.horizontal, Theme.margin).gapAbove(20)
-                        ShowdownEntryCard(onCode: { codingShowdown = true }).gapAbove(52)
+                        ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(52)
                     }
                 }
-                .padding(.bottom, 40)
-                .aura(0.5, size: 460)
+                .padding(.bottom, session.signedIn ? 0 : 40)
             }
             .refreshable {
                 await store.pullFriends(); await Social.shared.refresh()
@@ -93,7 +92,14 @@ struct FriendsView: View {
             }
             .task(id: store.friends.map(\.id)) { await profiles.loadAll(store.friends) }
             .onChange(of: store.friends.map(\.id)) { _, ids in if let p = picked, !ids.contains(p.id) { picked = nil } }
-            .background(Theme.ground)
+            // Pulled past the end, the Showdown red carries on rather than a strip of cream.
+            .background {
+                VStack(spacing: 0) {
+                    Theme.ground
+                    if session.signedIn { Ember.bandA } else { Theme.ground }
+                }
+                .ignoresSafeArea()
+            }
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()

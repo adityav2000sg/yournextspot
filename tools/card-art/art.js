@@ -122,7 +122,13 @@ function drawCard(cv, spec0, scale = 2, opts = {}) {
     ctx.fillStyle = fl; ctx.fillRect(0, H * 0.55, W, H * 0.45);
   }
 
-  // 6. Grain.
+  // 6. The Chili logo, top left. Wallet's poster style has no logo slot, so it is part of the art.
+  if (opts.logo) {
+    const lh = 30 * scale, lw = lh * opts.logo.width / opts.logo.height;
+    ctx.drawImage(opts.logo, 16 * scale, 16 * scale, lw, lh);
+  }
+
+  // 7. Grain.
   const img = ctx.getImageData(0, 0, W, H), d = img.data;
   const gr = opts.grain === false ? 0 : (light ? 5 : 7);
   for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * gr; d[i] += n; d[i + 1] += n; d[i + 2] += n; }

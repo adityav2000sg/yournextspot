@@ -70,6 +70,12 @@ export const env = {
   // the first 10 a day are free, then about US$0.01-0.09 each, so this daily allowance is the spending cap.
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? "chili-516914",
   phoneVerifyDailyCap: Number(process.env.PHONE_VERIFY_DAILY_CAP ?? 15),
+  // Instant friend alerts (Apple push, lib/push.ts). An APNs key from Developer account > Keys, with "Apple Push
+  // Notifications service" ticked: APNS_KEY_ID is its Key ID, APNS_KEY the whole text of its .p8 file. Unset: no push,
+  // and phones fall back to their own background check.
+  apnsKeyId: (process.env.APNS_KEY_ID ?? "").trim(),
+  apnsKey: process.env.APNS_KEY ?? "",
+  apnsTopic: process.env.APNS_TOPIC ?? "com.adityavaidya.chili",
   // Apple Wallet "Chili card". A Pass Type ID certificate (.p12, base64) from the Apple Developer account.
   passTypeId: process.env.PASS_TYPE_ID ?? "pass.com.adityavaidya.chili",
   passTeamId: process.env.PASS_TEAM_ID ?? "6KVBPSZ3WS",

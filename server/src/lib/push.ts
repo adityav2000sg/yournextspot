@@ -1,0 +1,159 @@
+import http2 from "node:http2";
+import crypto from "node:crypto";
+import { env } from "../env.js";
+import { prisma } from "../prisma.js";
+
+/**
+ * Instant friend alerts through Apple's push service (APNs), so "Maya wants to be friends on Chili" arrives the
+ * moment she asks, not whenever iOS next wakes the app for its background check.
+ *
+ * Needs APNS_KEY_ID and APNS_KEY (the .p8 text) in the environment. Without them nothing is sent and every call
+ * here is a no-op, so phones keep their own background check. Sending never fails or slows the request that
+ * caused it: callers fire and forget.
+ */
+
+/** The .p8 as PEM, whether Railway kept its line breaks, got them as "\n", or had them flattened to spaces. */
+export function pemFrom(raw: string): string {
+  const text = raw.replace(/\\n/g, "\n").trim();
+  const body = text.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "").replace(/\s+/g, "");
+  if (!body) return "";
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
+
+let key: crypto.KeyObject | null = null;
+try {
+  const pem = pemFrom(env.apnsKey);
+  if (pem && env.apnsKeyId) key = crypto.createPrivateKey(pem);
+} catch (e) {
+  console.warn("APNS_KEY isn't a readable .p8 key, so friend alerts won't be pushed:", (e as Error).message);
+}
+
+export const hasPush = key !== null;
+
+const b64url = (b: Buffer | string) => Buffer.from(b).toString("base64url");
+
+let cached: { jwt: string; at: number } | null = null;
+/** Apple wants a fresh signed token at most every hour and no more than every 20 minutes: we renew at 50. */
+export function providerToken(k: crypto.KeyObject, keyId: string, teamId: string, now = Math.floor(Date.now() / 1000)): string {
+  const head = b64url(JSON.stringify({ alg: "ES256", kid: keyId }));
+  const claims = b64url(JSON.stringify({ iss: teamId, iat: now }));
+  const sig = crypto.sign("sha256", Buffer.from(`${head}.${claims}`), { key: k, dsaEncoding: "ieee-p1363" });
+  return `${head}.${claims}.${b64url(sig)}`;
+}
+function bearer(): string {
+  const now = Math.floor(Date.now() / 1000);
+  if (!cached || now - cached.at > 50 * 60) cached = { jwt: providerToken(key!, env.apnsKeyId, env.appleTeamId, now), at: now };
+  return cached.jwt;
+}
+
+export const hosts = { production: "https://api.push.apple.com", sandbox: "https://api.sandbox.push.apple.com" };
+const sessions = new Map<string, http2.ClientHttp2Session>();
+/** One long-lived HTTP/2 connection per Apple host, as Apple asks; reopened if it drops. */
+function session(host: string): http2.ClientHttp2Session {
+  const open = sessions.get(host);
+  if (open && !open.closed && !open.destroyed) return open;
+  const s = http2.connect(host);
+  s.on("error", () => sessions.delete(host));
+  s.on("close", () => sessions.delete(host));
+  s.on("goaway", () => sessions.delete(host));
+  s.unref();
+  sessions.set(host, s);
+  return s;
+}
+
+type Sent = { status: number; reason?: string };
+export function send(token: string, sandbox: boolean, payload: object, collapseId: string): Promise<Sent> {
+  return new Promise((resolve) => {
+    let req: http2.ClientHttp2Stream;
+    try {
+      req = session(sandbox ? hosts.sandbox : hosts.production).request({
+        ":method": "POST",
+        ":path": `/3/device/${token}`,
+        authorization: `bearer ${bearer()}`,
+        "apns-topic": env.apnsTopic,
+        "apns-push-type": "alert",
+        "apns-priority": "10",
+        "apns-expiration": String(Math.floor(Date.now() / 1000) + 24 * 3600),
+        "apns-collapse-id": collapseId.slice(0, 64),
+        "content-type": "application/json",
+      });
+    } catch {
+      return resolve({ status: 0 });
+    }
+    let status = 0;
+    let body = "";
+    req.setEncoding("utf8");
+    req.setTimeout(10_000, () => req.close(http2.constants.NGHTTP2_CANCEL));
+    req.on("response", (h) => { status = Number(h[":status"] ?? 0); });
+    req.on("data", (c: string) => { body += c; });
+    req.on("close", () => {
+      let reason: string | undefined;
+      try { reason = body ? JSON.parse(body).reason : undefined; } catch { /* not JSON */ }
+      resolve({ status, reason });
+    });
+    req.on("error", () => resolve({ status: 0 }));
+    req.end(JSON.stringify(payload));
+  });
+}
+
+/** 10pm to 8am where they are: the alert still lands, but silently, like the app's own quiet hours. */
+export function quietFor(timeZone: string | null | undefined, at = new Date()): boolean {
+  let hour = at.getUTCHours();
+  if (timeZone) {
+    try {
+      hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", hourCycle: "h23" }).format(at));
+    } catch { /* unknown zone: UTC */ }
+  }
+  return hour >= 22 || hour < 8;
+}
+
+export type FriendEvent = "request" | "yes" | "added";
+
+const firstName = (n: string | null | undefined) => (n ?? "").trim().split(/\s+/)[0] || "Someone";
+
+/** Same words as the app's own background check (Notify.swift), so it reads the same whichever one says it. */
+export function friendAlert(ev: FriendEvent, fromName: string | null | undefined): { title: string; body: string } {
+  const who = firstName(fromName);
+  switch (ev) {
+    case "request": return { title: `${who} wants to be friends on Chili`, body: "Say yes and you'll see each other's spots." };
+    case "yes": return { title: `${who} said yes. See their spots.`, body: "Your maps just got bigger." };
+    case "added": return { title: `${who} added you on Chili`, body: "Your maps are officially an item. Go and see where they've been." };
+  }
+}
+
+/**
+ * Tells `toUserId`'s phones that `fromUserId` asked to be friends, said yes, or added them through their invite
+ * link. Only phones with the Friends switch on. Apple's "this phone is gone" answers remove the address.
+ */
+export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: FriendEvent): Promise<void> {
+  if (!hasPush) return;
+  try {
+    const [from, to, tokens] = await Promise.all([
+      prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } }),
+      prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
+      prisma.pushToken.findMany({ where: { userId: toUserId, friends: true }, select: { token: true, sandbox: true } }),
+    ]);
+    if (!from || !to || tokens.length === 0) return;
+    const { title, body } = friendAlert(ev, from.displayName);
+    const quiet = quietFor(to.timeZone);
+    const payload = {
+      aps: {
+        alert: { title, body },
+        "thread-id": "friends",
+        ...(quiet ? { "interruption-level": "passive" } : { sound: "default" }),
+      },
+      kind: "friends",
+    };
+    const results = await Promise.all(tokens.map(async (t) => ({ t, r: await send(t.token, t.sandbox, payload, `friend-${ev}-${fromUserId}`) })));
+    const isGone = (r: Sent) => r.status === 410 || (r.status === 400 && (r.reason === "BadDeviceToken" || r.reason === "DeviceTokenNotForTopic"));
+    const gone = results.filter(({ r }) => isGone(r)).map(({ t }) => t.token);
+    if (gone.length) await prisma.pushToken.deleteMany({ where: { token: { in: gone } } });
+    for (const { r } of results) {
+      if (r.status === 200 || isGone(r)) continue;
+      console.warn(r.status === 403 ? `Apple refused our push key (${r.reason ?? ""}): check APNS_KEY_ID and APNS_KEY.`
+                                    : `Push not delivered (${r.status} ${r.reason ?? ""})`);
+    }
+  } catch (e) {
+    console.warn("Friend push failed:", e);
+  }
+}

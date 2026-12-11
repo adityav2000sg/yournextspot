@@ -132,10 +132,19 @@ struct RootView: View {
                     Task { await session.refresh() }
                 }
                 Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) }
+                #if !APPCLIP
+                // The Log a spot control, spots shared in from other apps, and a fresh feed for the widgets.
+                GroupBridge.shared.answerControl()
+                Task { await GroupBridge.shared.takeShared(store) }
+                GroupBridge.shared.refreshSoon(store)
+                #endif
             }
             if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
         }
         .onOpenURL { url in handle(url) }
+        #if !APPCLIP
+        .onReceive(store.$visits.combineLatest(store.$wantToGo).dropFirst()) { _ in GroupBridge.shared.refreshSoon(store) }
+        #endif
         // An invite or Showdown link tapped in Messages opens Chili itself (universal link), keeping its ?k= key.
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { handle(u) } }
         // A spot picked from iPhone search opens its place page.
@@ -190,6 +199,8 @@ struct RootView: View {
             } else { showdown.open(code: game) }
             return
         }
+        // yournextspot://log, from the Log a spot control: straight to search.
+        if url.host() == "log" { AppRouter.shared.openSearch = true; return }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
             trips.showPlace = store.place(id)
             return

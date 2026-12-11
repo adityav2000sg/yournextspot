@@ -541,7 +541,11 @@ extension Place {
                   name: item.name ?? "Place",
                   experience: exp, cuisine: exp.single, area: Place.area(from: pm, name: item.name),
                   lat: c.latitude, lng: c.longitude,
-                  city: pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "", country: pm.isoCountryCode ?? "")
+                  // A city-state's spots belong to the country: Apple often gives Singapore spots no city at all,
+                  // which kept Cé La Vi off Singapore's Home.
+                  city: Place.cityState(country: pm.isoCountryCode ?? "", lat: c.latitude, lng: c.longitude)
+                      ?? pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "",
+                  country: pm.isoCountryCode ?? "")
     }
 }
 

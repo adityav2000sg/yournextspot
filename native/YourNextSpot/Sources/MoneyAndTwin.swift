@@ -124,22 +124,49 @@ struct MoneyEntryCard: View {
             let total = all.map { $0.spends.filter(inYear).map(\.value).reduce(0, +) } ?? main.spends.filter(inYear).map(\.value).reduce(0, +)
             let sym = all != nil ? Currency.symbol(d.home) : main.symbol
             let approx = all != nil && yearCodes.contains { $0 != d.home }
-            NavigationLink { MoneyView() } label: {
-                Block(fill: Theme.card) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Kicker(text: "Money")
-                        Spacer()
-                        Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).opacity(0.4)
+            let spends = (all?.spends ?? main.spends).filter(inYear)
+            let months: [Double] = (1...12).map { m in spends.filter { cal.component(.month, from: $0.visit.visitDate) == m }.map(\.value).reduce(0, +) }
+            let peak = months.indices.max { months[$0] < months[$1] } ?? 0
+            let maxM = max(1, months.max() ?? 1)
+            let each = spends.isEmpty ? 0 : total / Double(spends.count)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Money").kicker()
+                HStack(alignment: .center, spacing: 14) {
+                    Text((approx ? "≈ " : "") + Money.format(sym, total)).font(Typo.display(76)).tracking(-2.5).hotText()
+                        .shadow(color: Ember.glow.opacity(0.4), radius: 20)
+                        .lineLimit(1).minimumScaleFactor(0.4)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year")
+                        if each > 0 { Text("\(Money.format(sym, each)) a go") }
                     }
-                    Text((approx ? "≈ " : "") + Money.format(sym, total)).font(Typo.display(40))
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(total <= 0 ? "Nothing costed this year yet."
-                         : all != nil && yearCodes.count > 1 ? "spent in \(String(year)) across \(yearCodes.count) currencies."
-                         : "on food and drink in \(String(year)). Worth every bite. Mostly.")
-                        .scaledFont(15).opacity(0.7)
+                    .font(.system(size: 14)).foregroundStyle(Ember.ink2).fixedSize()
+                }
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(0..<12, id: \.self) { m in
+                        VStack(spacing: 6) {
+                            Capsule()
+                                .fill(m == peak && months[m] > 0 ? AnyShapeStyle(Ember.fill) : months[m] > 0 ? AnyShapeStyle(Ember.c(0xFF8E5E).opacity(0.35 + 0.5 * months[m] / maxM)) : AnyShapeStyle(Ember.ink.opacity(0.12)))
+                                .frame(height: 6 + 84 * months[m] / maxM)
+                                .shadow(color: Ember.glow.opacity(m == peak && months[m] > 0 ? 0.6 : 0), radius: 10)
+                            Text(cal.veryShortStandaloneMonthSymbols[m]).font(.system(size: 11, weight: m == peak ? .semibold : .regular))
+                                .foregroundStyle(m == peak ? Ember.link : Ember.ink3)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: 110, alignment: .bottom)
+                HStack(alignment: .firstTextBaseline) {
+                    if months[peak] > 0 {
+                        Text("\(cal.standaloneMonthSymbols[peak]) did the damage: \(Money.format(sym, months[peak])).")
+                            .font(.system(size: 14.5)).foregroundStyle(Ember.ink2)
+                    }
+                    Spacer(minLength: 8)
+                    NavigationLink { MoneyView() } label: {
+                        HStack(spacing: 3) { Text("Money"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                    }
+                    .buttonStyle(.textLink)
                 }
             }
-            .buttonStyle(.pressable)
             .task { await fx.load() }
         }
     }
@@ -432,50 +459,53 @@ final class TasteTwins: ObservableObject {
 
 struct TasteTwinCard: View {
     @EnvironmentObject var session: Session
+    @EnvironmentObject var store: Store
+    private func twinSpot(_ label: String, _ name: String, _ line: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.system(size: 13)).foregroundStyle(Ember.ink3)
+            HStack(spacing: 10) {
+                if let p = store.visits.first(where: { $0.place.name == name })?.place {
+                    PlaceThumb(place: p, size: CGSize(width: 100, height: 100), corner: 12).frame(width: 44, height: 44)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(line).font(.system(size: 12.5)).foregroundStyle(Ember.ink2).lineLimit(2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
     @ObservedObject private var twins = TasteTwins.shared
     var body: some View {
         Group {
             if let t = twins.twin {
                 let first = t.friend.name.split(separator: " ").first.map(String.init) ?? t.friend.name
-                ZoomLink(value: Route.friend(t.friend)) {
-                    Block(fill: Theme.card) {
-                        Kicker(text: "Your taste twin")
-                        HStack(spacing: 14) {
-                            Avatar(friend: t.friend, size: 56)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(t.friend.name).font(Typo.display(28)).lineLimit(1).minimumScaleFactor(0.7)
-                                Text("You agree on \(t.agreement)% of the \(t.shared) spots you've both been to.")
-                                    .scaledFont(15).opacity(0.7).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Taste twin").kicker()
+                    ZoomLink(value: Route.friend(t.friend)) {
+                        HStack(alignment: .center, spacing: 16) {
+                            HStack(spacing: -14) {
+                                MyFace(size: 52).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
+                                Avatar(friend: t.friend, size: 52).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
                             }
+                            Text("\(t.agreement)%").font(Typo.display(76)).tracking(-2.5).hotText()
+                                .shadow(color: Ember.glow.opacity(0.4), radius: 20)
+                                .lineLimit(1).minimumScaleFactor(0.5)
                         }
-                        if !t.bothLoved.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("You both love").font(Typo.caption).opacity(0.6)
-                                ForEach(Array(t.bothLoved.prefix(3).enumerated()), id: \.offset) { _, s in
-                                    HStack(spacing: 8) {
-                                        RatingMark(rating: .obsessed, size: 18)
-                                        Text(s.name).font(Typo.headline).lineLimit(1)
-                                        if let c = s.city, !c.isEmpty { Text(c).font(Typo.caption).opacity(0.6) }
-                                    }
-                                }
-                            }
+                    }
+                    .buttonStyle(.pressable)
+                    Text("You and \(first) agree on \(t.agreement)% of the \(t.shared) spots you've both been to.")
+                        .font(.system(size: 14.5)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top, spacing: 16) {
+                        if let s = t.bothLoved.first {
+                            twinSpot("You both love", s.name, "Obsessed, both")
                         }
                         if let s = t.splits.max(by: { abs($0.mine - $0.theirs) < abs($1.mine - $1.theirs) }), s.mine != s.theirs,
                            let mine = Rating(rawValue: s.mine), let theirs = Rating(rawValue: s.theirs) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Where you part ways: \(s.name)").font(Typo.caption).opacity(0.6)
-                                HStack(spacing: 6) {
-                                    RatingMark(rating: mine, size: 18)
-                                    Text("You: \(mine.word).").font(Typo.headline)
-                                    RatingMark(rating: theirs, size: 18).padding(.leading, 6)
-                                    Text("\(first): \(theirs.word).").font(Typo.headline)
-                                }
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                            }
+                            twinSpot("Where you part ways", s.name, "You: \(mine.short). \(first): \(theirs.short).")
                         }
                     }
                 }
-                .buttonStyle(.pressable)
             }
         }
         .task(id: session.user?.id) { if session.user != nil { await twins.load() } }

@@ -26,59 +26,76 @@ struct PassportView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    TopBar(title: "Passport", subtitle: since, showSearch: $showSearch, showProfile: $showProfile)
-                        .padding(.bottom, 6)
+                TidyStack(spacing: 0) {
+                    // No title over a card: a filter pill on the left, share and profile on the right.
+                    HStack(spacing: 10) {
+                        Menu {
+                            Picker("Show", selection: $filter) {
+                                Text("Everything").tag(Experience?.none)
+                                ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(filter?.name ?? "Everything")
+                                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                            }
+                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                            .padding(.horizontal, 16).frame(height: 40)
+                            .glass(Capsule())
+                        }
+                        .sensoryFeedback(.selection, trigger: filter)
+                        Spacer()
+                        if let shareImage {
+                            ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) {
+                                IconCircleLabel(icon: "square.and.arrow.up", size: 40)
+                            }
+                            .buttonStyle(.circle)
+                            .accessibilityLabel("Share your Passport")
+                        }
+                        ProfileCircle(showProfile: $showProfile)
+                    }
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.top, 8)
 
                     // Your eating type is about all of you, so it stays put whatever the filter.
-                    if !store.visits.isEmpty { ArchetypeCard().padding(.bottom, 6) }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            Button { filter = nil } label: { TagChip(text: "Everything", selected: filter == nil) }.buttonStyle(.plain)
-                            ForEach(Experience.allCases) { e in
-                                Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }.buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .scrollClipDisabled()
-                    .padding(.bottom, 6)
-
-                    if WrappedData.season && recapReady {
-                        WrappedEntryCard(year: WrappedData.wrappedYear) { showWrapped = true }.zoomTile("hottakes").padding(.bottom, 6)
-                    } else if WrappedData.teaser {
-                        RecapTeaserCard(year: Calendar.current.component(.year, from: .now)).padding(.bottom, 6)
+                    if !store.visits.isEmpty {
+                        PassportCardHero(since: since).padding(.horizontal, 28).gapAbove(20)
                     }
 
                     let d = data.flatMap { $0.key == dataKey ? $0.d : nil } ?? PassportData.make(filter, store: store)
                     if d.visits == 0 {
-                        EmptyPassport(filter: filter, accent: accent) { showSearch = true }
+                        EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
+                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(36)
+                        if WrappedData.season && recapReady {
+                            HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(44)
+                        } else if WrappedData.teaser {
+                            HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(44)
+                        }
                         Group {
-                            HeroBlock(accent: accent, filter: filter, d: d)
-                            CriticBlock(d: d, accent: accent, filter: filter)
-                            if !d.orders.isEmpty { CraveBlock(d: d, accent: accent, filter: filter) }
-                            HungerBlock(d: d, accent: accent)
-                            if !d.cities.isEmpty { CitiesBlock(d: d, filter: filter, accent: accent) }
-                            if d.areas > 0 { StampsBlock(filter: filter) }
-                            if !d.bests.isEmpty { BestsBlock(d: d) }
-                            CrewBlock(d: d, accent: accent)
+                            EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if !d.cities.isEmpty { EmberCities(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if !d.bests.isEmpty { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            EmberCrew(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                         }
                         .id(filter?.rawValue ?? "all")
                         // About all of you, not one kind of spot: shown on Everything only.
                         if filter == nil {
-                            TasteTwinCard()
-                            MoneyEntryCard()
+                            TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, 40)
+                .aura(0.4, size: 520)
                 .animation(.snappy, value: filter)
             }
             .background(Theme.ground)
             .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
+            .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
                 if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }
             }
@@ -91,6 +108,21 @@ struct PassportView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)).zoomFrom("hottakes") }
         }
+    }
+
+    static let section: CGFloat = 56
+    @State private var shareImage: Image?
+    @EnvironmentObject var session: Session
+
+    /// The metal card as a picture, for the share button.
+    @MainActor private func renderShare() {
+        guard let a = ArchetypeStore.shared.current else { shareImage = nil; return }
+        let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
+        let view = MetalCard(a: a, name: first, number: "\(store.spotCount) spots").frame(width: 340).padding(30).background(Ember.char)
+            .environment(\.colorScheme, .dark)
+        let r = ImageRenderer(content: view)
+        r.scale = 3
+        shareImage = r.uiImage.map { Image(uiImage: $0) }
     }
 }
 
@@ -643,34 +675,26 @@ struct EmptyPassport: View {
     private var noun: String { filter == .coffee ? "café" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
     var body: some View {
         VStack(spacing: 14) {
-            Block(fill: accent, ink: .white) {
-                Kicker(text: filter == nil ? "Your Passport" : "Your \(filter!.name.lowercased())")
-                Text(filter == nil ? "Blank pages. For now." : filter == .coffee ? "Not a single cup. Yet." : filter == .bar ? "Not a single round. Yet." : "Not a single meal. Yet.")
-                    .font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 14) {
+                Poster(kicker: filter == nil ? "Your Passport" : "Your \(filter!.name.lowercased())",
+                       line: filter == nil ? "Blank pages. For now." : filter == .coffee ? "Not a single cup. Yet." : filter == .bar ? "Not a single round. Yet." : "Not a single meal. Yet.", size: 40)
                 Text("Every \(noun) you log unlocks a page. Here's what's waiting.")
-                    .scaledFont(17).opacity(0.9)
-                Button(action: onSearch) {
-                    Text("Log your first \(noun)").font(Typo.headline).foregroundStyle(accent)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .environment(\.colorScheme, .light) // the accent's light shade reads on white
-                }
-                .buttonStyle(.pressable)
-                .padding(.top, 6)
+                    .font(.system(.body)).foregroundStyle(Ember.ink2)
+                EmberButton(title: "Log your first \(noun)", action: onSearch).padding(.top, 6)
             }
-            
+            .padding(.bottom, 10)
 
-            LockedBlock(fill: Theme.peach, ink: Theme.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
+            LockedBlock(fill: Ember.c(0x1A1311), ink: Ember.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
                 Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
             
-            LockedBlock(fill: Color(uiColor: UIColor(hex: 0x1E1A16)), ink: .white, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
+            LockedBlock(fill: Ember.c(0x1A1311), ink: Ember.ink, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
                 Text("Friday dinner").font(Typo.display(30))
                 FakeBars(count: 7, color: accent, height: 60)
             }
             
-            LockedBlock(fill: Theme.card, ink: Theme.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
+            LockedBlock(fill: Ember.c(0x1A1311), ink: Ember.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
                 Text("Your city  0.4%").font(Typo.display(24))
                 Capsule().fill(Theme.ink.opacity(0.08)).frame(height: 8)
                     .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 60, height: 8) }

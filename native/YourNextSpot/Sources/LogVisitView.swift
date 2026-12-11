@@ -696,6 +696,7 @@ struct MomentView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
                 .buttonStyle(.pressable)
+                NudgeAsk(tint: bg)
                 Button(action: onDone) {
                     Text("Done").font(Typo.headline).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 50)

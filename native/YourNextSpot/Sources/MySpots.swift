@@ -428,7 +428,7 @@ struct SpotFilter: Equatable {
     func admits(_ v: Visit, visitsHere: Int) -> Bool {
         if !ratings.isEmpty, !ratings.contains(v.rating) { return false }
         if let city, v.place.cityKey != city { return false }
-        if let area, (v.place.areaName ?? v.place.area) != area || (areaCity != nil && v.place.city != areaCity) { return false }
+        if let area, (v.place.areaName ?? v.place.area) != area || (areaCity.map { !$0.isEmpty && v.place.areaCityLine != $0 } ?? false) { return false }
         if when != .all {
             let unit: Calendar.Component = when == .week ? .weekOfYear : when == .month ? .month : .year
             if !Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: unit) { return false }

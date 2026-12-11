@@ -21,8 +21,10 @@ enum Theme {
     static let peach = dynamic(light: 0xF6D5D1, dark: 0x3A1A1C)        // soft blush for quiet fills
     static let ink = dynamic(light: 0x1E1A16, dark: 0xF7EEE6)
     static let restaurant = dynamic(light: 0xC21E2B, dark: 0xD42F38)   // chilli, the brand's home turf
-    static let coffee = dynamic(light: 0x7A4A2E, dark: 0x7E4B31)       // dark roast
-    static let bar = dynamic(light: 0x2F7D32, dark: 0x35803D)          // lime and jalapeño green
+    static let coffee = dynamic(light: 0xE09A2A, dark: 0xF2A93B)       // honey
+    static let coffeeText = dynamic(light: 0xA86A10, dark: 0xF2A93B)   // honey, deep enough to read on cream
+    static let bar = dynamic(light: 0x6FA80F, dark: 0xB6F03C)          // electric lime
+    static let barText = dynamic(light: 0x4E7A0A, dark: 0xB6F03C)      // lime, deep enough to read on cream
     static let onPrimary = Color.white
     /// Warnings ("Check this"): a warm amber that reads in both modes.
     static let amber = Color(uiColor: UIColor(hex: 0xD99A1E))
@@ -172,7 +174,7 @@ struct PhotoTile: View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(LinearGradient(colors: [experience.color.opacity(0.85), experience.color.opacity(0.55 + Double(seed % 3) * 0.1)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(experience.glyph(color: .white.opacity(0.92), paper: .clear).frame(width: 28, height: 28))
+            .overlay(experience.glyph(color: experience.onColor.opacity(0.92), paper: .clear).frame(width: 28, height: 28))
     }
 }
 

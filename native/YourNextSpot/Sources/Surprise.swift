@@ -623,7 +623,7 @@ struct PickCard: View {
     private var facts: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(place.experience.single.capitalized).font(Typo.caption.weight(.semibold)).foregroundStyle(place.experience.color)
+                Text(place.experience.single.capitalized).font(Typo.caption.weight(.semibold)).foregroundStyle(place.experience.textColor)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(place.experience.color.opacity(0.14), in: Capsule())
                 let bits = [place.realCuisine, price].compactMap { $0 }

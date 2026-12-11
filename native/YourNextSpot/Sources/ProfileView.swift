@@ -348,6 +348,13 @@ struct AboutPage: View {
             }
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
+            } footer: {
+                // OpenStreetMap's licence asks for this credit wherever its data shows. City counts, opening hours
+                // and the "good to know" details come from it.
+                Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
+                    Text("City counts, opening hours and spot details © OpenStreetMap contributors.")
+                }
+                .font(Typo.caption).foregroundStyle(.secondary)
             }
         }
     }

@@ -774,7 +774,7 @@ struct VisitPoster<Actions: View>: View {
                     Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()
                 }
                 if !visit.vibes.isEmpty {
-                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.color)
+                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor)
                 }
             }
             .padding(16)

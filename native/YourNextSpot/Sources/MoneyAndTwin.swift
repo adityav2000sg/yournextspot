@@ -325,7 +325,7 @@ struct MoneyView: View {
                         Text(e.name).font(Typo.caption).opacity(0.6)
                         // Counts up and down when you switch currency or tap a month, like the total.
                         Text(s.isEmpty ? "–" : Money.format(c.symbol, avg))
-                            .font(Typo.display(22)).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.color)
+                            .font(Typo.display(22)).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.textColor)
                             .lineLimit(1).minimumScaleFactor(0.6)
                             .contentTransition(.numericText(value: avg))
                     }

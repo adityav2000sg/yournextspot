@@ -7,7 +7,7 @@ import CoreLocation
 
 /// Every kind of notification, each with its own switch in Profile > Notifications.
 enum NotifyKind: String, CaseIterable, Identifiable {
-    case arrival, walkPast, favourites, howWasIt, friends, recap, comeback, fridayPlan, lastCall
+    case arrival, walkPast, favourites, howWasIt, checkIn, friends, recap, comeback, fridayPlan, lastCall
     var id: String { rawValue }
 
     var title: String {
@@ -16,8 +16,9 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .walkPast: "Walking past your hit list"
         case .favourites: "Old favourites when you're away"
         case .howWasIt: "How was it?"
+        case .checkIn: "Evening check-in"
         case .friends: "Friends"
-        case .recap: "Your month, rated"
+        case .recap: "Your week and month, rated"
         case .comeback: "Gone-quiet reminders"
         case .fridayPlan: "Friday plan"
         case .lastCall: "Hot Takes last call"
@@ -30,7 +31,8 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .favourites: "Places you loved, when you're back in their city after a while."
         case .howWasIt: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on)."
         case .friends: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want."
-        case .recap: "On the 1st: last month in numbers."
+        case .checkIn: "Once a day around when you usually log, only on days you haven't. On Sundays, a heads-up if your weekly run is about to end."
+        case .recap: "Mondays: last week in one line. On the 1st: last month in numbers."
         case .comeback: "If you haven't logged anything for a few days."
         case .fridayPlan: "Fridays at 5pm: a spot from your hit list for tonight."
         case .lastCall: "30 December: your Hot Takes go away on the 31st."
@@ -129,8 +131,8 @@ enum MonthRecap {
         let before = visits.filter { $0.visitDate < month.start }
         let spots = Set(this.map(\.place.id)).count
         let newPlaces = Set(this.map(\.place.id)).subtracting(before.map(\.place.id)).count
-        let oldAreas = Set(before.map { $0.place.city + "|" + $0.place.area })
-        let newAreas = Set(this.filter { !$0.place.area.isEmpty }.map { $0.place.city + "|" + $0.place.area }).subtracting(oldAreas).count
+        let oldAreas = Set(before.map { $0.place.cityKey + "|" + $0.place.area })
+        let newAreas = Set(this.filter { !$0.place.area.isEmpty }.map { $0.place.cityKey + "|" + $0.place.area }).subtracting(oldAreas).count
         let obsessed = this.filter { $0.rating == .obsessed }.count
         let never = this.filter { $0.rating == .never }.count
 

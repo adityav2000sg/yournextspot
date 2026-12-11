@@ -694,7 +694,7 @@ final class PlaceImages {
         opts.traitCollection = UITraitCollection(userInterfaceStyle: Self.darkUI ? .dark : .light)
         guard let shot = try? await MKMapSnapshotter(options: opts).start() else { return nil }
         let pt = shot.point(for: p.coordinate)
-        let color = UIColor(hex: p.experience == .coffee ? 0x7A4A2E : p.experience == .bar ? 0x2F7D32 : 0xC21E2B)
+        let color = UIColor(hex: p.experience.hex)
         return UIGraphicsImageRenderer(size: size).image { _ in
             shot.image.draw(at: .zero)
             let r: CGFloat = 13

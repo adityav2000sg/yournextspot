@@ -541,7 +541,11 @@ extension Place {
                   name: item.name ?? "Place",
                   experience: exp, cuisine: exp.single, area: Place.area(from: pm, name: item.name),
                   lat: c.latitude, lng: c.longitude,
-                  city: pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "", country: pm.isoCountryCode ?? "")
+                  // A city-state's spots belong to the country: Apple often gives Singapore spots no city at all,
+                  // which kept Cé La Vi off Singapore's Home.
+                  city: Place.cityState(country: pm.isoCountryCode ?? "", lat: c.latitude, lng: c.longitude)
+                      ?? pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? "",
+                  country: pm.isoCountryCode ?? "")
     }
 }
 
@@ -655,7 +659,7 @@ struct PlaceResultRow: View {
                 PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12)
                     .frame(width: 56, height: 56)
                     .overlay(alignment: .bottomTrailing) {
-                        place.experience.glyph(color: .white).frame(width: 11, height: 11)
+                        place.experience.glyph(color: place.experience.onColor).frame(width: 11, height: 11)
                             .frame(width: 22, height: 22).background(place.experience.color, in: Circle())
                             .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
                             .offset(x: 5, y: 5)
@@ -663,7 +667,7 @@ struct PlaceResultRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
                     Text(line.ifEmpty(place.experience.single)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                    if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.color) }
+                    if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }

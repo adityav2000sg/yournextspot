@@ -656,10 +656,10 @@ struct SDSwipeCard: View {
             .overlay(alignment: .top) {
                 // What it is, always: the kind of spot and its cuisine, so nobody swipes blind.
                 HStack(spacing: 6) {
-                    card.experience.glyph(color: .white).frame(width: 14, height: 14)
+                    card.experience.glyph(color: card.experience.onColor).frame(width: 14, height: 14)
                     Text([card.experience.single, card.cuisine].compactMap { $0 }.joined(separator: " · "))
                 }
-                .scaledFont(14, .semibold).foregroundStyle(.white)
+                .scaledFont(14, .semibold).foregroundStyle(card.experience.onColor)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(card.experience.color, in: Capsule())
                 .padding(.top, 16)

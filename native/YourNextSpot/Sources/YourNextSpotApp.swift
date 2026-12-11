@@ -76,14 +76,29 @@ struct RootView: View {
     @State private var zoomSources = ZoomSources()
     @State private var lastMeRefresh = Date.now
 
+    /// A first launch opens straight onto the onboarding, decided before the first frame: Home never flashes behind it.
+    @State private var firstRun = !UserDefaults.standard.bool(forKey: "onboarded") && !AppConfig.demo && !Launch.has("-onboarding")
+
     var body: some View {
         if Launch.has("-logos") {
             LogoBoardView()
+        } else if firstRun {
+            OnboardingView {
+                onboarded = true
+                withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
+                // Now that you're in, Home may ask where you are (the first time it asks), and a waiting invite shows.
+                Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
+            }
+            .tint(Theme.primary)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+            .transition(.opacity)
         } else {
             tabs
                 // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
                 // tiles built around a photo or a map can't hold it.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .transition(.opacity)
         }
     }
 
@@ -105,7 +120,6 @@ struct RootView: View {
                 .environmentObject(store).environmentObject(session)
                 .tint(Theme.primary)
         }
-        .onAppear { if !onboarded && !AppConfig.demo { onboarding = true } }
         .fullScreenCover(isPresented: Binding(get: {
             guard let min = session.user?.minVersion else { return false }
             return AppNews.newer(min, than: AppNews.version)
@@ -133,7 +147,10 @@ struct RootView: View {
                 }
                 Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) }
             }
-            if p == .background && onboarded { Retention.schedule(spots: store.spotCount) }
+            if p == .background && onboarded {
+                Retention.schedule(spots: store.spotCount)
+                CheckIn.schedule(visits: store.visits, spots: store.spotCount)
+            }
         }
         .onOpenURL { url in handle(url) }
         // An invite or Showdown link tapped in Messages opens Chili itself (universal link), keeping its ?k= key.

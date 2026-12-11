@@ -16,21 +16,21 @@ struct CardFinish: Equatable {
 
     /// The server's palette (also on the Wallet pass), kept here for when we're offline. background, foreground, label.
     static let palette: [String: (UInt32, UInt32, UInt32)] = [
-        "newcomer": (0xECE4D6, 0x2A1614, 0x80685C),      // Linen
-        "night": (0x161214, 0xFFF5EA, 0xAA968C),         // Midnight
-        "brunch": (0xE2CDA0, 0x302012, 0x7A5C38),        // Champagne
-        "ritual": (0x342118, 0xFAECDC, 0xC4A082),        // Espresso
-        "cafe": (0x925C32, 0xFFF4E6, 0xF4D4B2),          // Caramel
-        "cocktail": (0x58121E, 0xFFF0E8, 0xDEA0A0),      // Oxblood
-        "aesthete": (0xF4F1EC, 0x1E1A18, 0x7E7670),      // Porcelain
-        "connoisseur": (0x141413, 0xECCE8C, 0xA89062),   // Black and Gold
-        "street": (0xBA241E, 0xFFF4EC, 0xFFC8BA),        // Chili
-        "gem": (0x164836, 0xF0F6EC, 0xA0C8AC),           // Emerald
-        "explorer": (0x54562C, 0xF6F4E2, 0xCECCA0),      // Olive
-        "globetrotter": (0xAC5232, 0xFFF2E8, 0xFCCCB4),  // Terracotta
-        "loyalist": (0x681424, 0xFFF2EA, 0xE2A8AA),      // Burgundy
-        "critic": (0x3A3836, 0xF4F2EE, 0xB2AEA8),        // Graphite
-        "enthusiast": (0xE2A030, 0x2C1A0A, 0x704812),    // Marigold
+        "newcomer": (0xF6E9DA, 0x1E1A16, 0x8A6E5E),      // Spark
+        "night": (0x050304, 0xFFF5EA, 0xD6AAA5),         // Neon Noir
+        "brunch": (0xF7C98E, 0x3A220E, 0x8C5C2E),        // Mimosa
+        "ritual": (0x120A06, 0xFAECDC, 0xD6AA82),        // Crema
+        "cafe": (0x1A0B02, 0xFFF4E6, 0xFFC478),          // Honey
+        "cocktail": (0x150206, 0xFFF0E8, 0xF0A096),      // Negroni
+        "aesthete": (0xEFE8E0, 0x1E1A18, 0x78706A),      // Opal
+        "connoisseur": (0x060605, 0xECCE8C, 0xA89062),   // Black Gold
+        "street": (0x4A0507, 0xFFF4EC, 0xFFBEAA),        // Chili
+        "gem": (0x021009, 0xF0F6EC, 0x96DCAA),           // Emerald
+        "explorer": (0x070A03, 0xF6F4E2, 0xC6E678),      // Volt
+        "globetrotter": (0x1C0504, 0xFFF2E8, 0xFFBEA0),  // Sunset
+        "loyalist": (0x22040C, 0xFFF2EA, 0xE8BEA0),      // Wine and Rose Gold
+        "critic": (0x121213, 0xF4F2EE, 0xB2AEA8),        // Titanium
+        "enthusiast": (0xC8280C, 0xFFF8EC, 0xFFD6B4),    // Flare
     ]
 
     private static func make(_ bg: Color, _ fg: Color, _ label: Color) -> CardFinish {

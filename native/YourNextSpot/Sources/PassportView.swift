@@ -273,16 +273,22 @@ struct PassportData {
             let n = o.value.filter { $0.rating == .obsessed }.count
             bests.append(("Most obsessed with", o.value[0].place.name, n > 1 ? "Obsessed \(n) times running" : "Straight to Obsessed"))
         }
-        let weeks = Set(vs.map { cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: $0.visitDate) })
+        // Weeks run Monday to Sunday, the same as Home's run and the Sunday nudge.
+        let wcal = CheckIn.weeks
+        let weeks = Set(vs.compactMap { wcal.dateInterval(of: .weekOfYear, for: $0.visitDate)?.start })
         var streak = 0, best = 0
-        if let first = vs.map(\.visitDate).min() {
-            var d = first
+        if let first = vs.map(\.visitDate).min(), var d = wcal.dateInterval(of: .weekOfYear, for: first)?.start {
             while d <= .now {
-                if weeks.contains(cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: d)) { streak += 1; best = max(best, streak) } else { streak = 0 }
-                d = cal.date(byAdding: .weekOfYear, value: 1, to: d)!
+                if weeks.contains(d) { streak += 1; best = max(best, streak) } else { streak = 0 }
+                d = wcal.date(byAdding: .weekOfYear, value: 1, to: d)!
             }
         }
-        if best > 1 { bests.append(("Longest streak", "\(best) weeks", "Out every single week")) }
+        let run = CheckIn.streak(vs)
+        if run.weeks >= 2 {
+            bests.append(("Weeks in a row", "\(run.weeks) weeks", best > run.weeks ? "Your best is \(best)" : "Your longest run yet"))
+        } else if best > 1 {
+            bests.append(("Longest streak", "\(best) weeks", "Out every single week"))
+        }
 
         // Crew
         // A stable order: most outings, then the most recent one, then the name, so ties never shuffle.
@@ -463,7 +469,7 @@ struct CraveBlock: View {
     private func group(_ e: Experience, _ dishes: [Dish]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: e.icon).scaledFont(12, .bold, cap: 1.35).foregroundStyle(e.color)
+                Image(systemName: e.icon).scaledFont(12, .bold, cap: 1.35).foregroundStyle(e.textColor)
                     .frame(width: 26, height: 26).background(e.color.opacity(0.14), in: Circle())
                 Text(label(e)).font(Typo.headline).foregroundStyle(Theme.ink)
                 Spacer()
@@ -556,7 +562,6 @@ struct CitiesBlock: View {
                 .buttonStyle(.plain)
                 .task { await store.loadIndex(for: c) }
             }
-            Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
             ZoomLink(value: Route.coverage) {
                 Label("By country, and by kind", systemImage: "chart.pie.fill").font(Typo.headline).foregroundStyle(accent)
                     .frame(minHeight: 44)
@@ -573,6 +578,7 @@ struct CitiesBlock: View {
             return "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush."
         }
         if !session.signedIn { return "\(n) so far. Sign in and we'll count the rest of \(c.name)." }
+        if store.indexUnavailable.contains(c.id) { return "\(n) so far." }
         return "\(n) so far. Counting the rest of \(c.name)…"
     }
 }

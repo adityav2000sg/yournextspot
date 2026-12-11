@@ -20,6 +20,15 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
     var color: Color {
         switch self { case .restaurant: Theme.restaurant; case .coffee: Theme.coffee; case .bar: Theme.bar }
     }
+    /// Text and small icons in the kind's colour, straight on the page: honey and lime are deepened by day so
+    /// they read on cream.
+    var textColor: Color {
+        switch self { case .restaurant: Theme.restaurant; case .coffee: Theme.coffeeText; case .bar: Theme.barText }
+    }
+    /// The glyph or text colour on a fill of `color`: honey and lime are too bright for white, so they get ink.
+    var onColor: Color {
+        switch self { case .coffee, .bar: Theme.inkOnLight; case .restaurant: .white }
+    }
     /// Tags that make sense anywhere in the world, at any hour, for any kind of spot (drive-thrus and kiosks included).
     var vibes: [String] {
         switch self {
@@ -223,7 +232,38 @@ extension String {
 extension Place {
     /// Which city a spot belongs to. Apple sometimes gives no city for a place (a highway service stop, a
     /// private address), and a spot with no city used to belong to no city at all, so it showed up nowhere.
-    var cityKey: String { city.ifEmpty(area.ifEmpty("Elsewhere")) }
+    /// A spot with no city falls back to its area only as a last resort: in a city-state that made Dempsey and
+    /// Tiong Bahru look like cities of their own.
+    var cityKey: String { cityName.ifEmpty(area.ifEmpty("Elsewhere")) }
+
+    /// The city to show and group by. In a city-state the country is the city, whatever Apple put in the city
+    /// field (often nothing, sometimes the neighbourhood).
+    var cityName: String {
+        if let state = Self.cityState(country: country, lat: lat, lng: lng) { return state }
+        return city
+    }
+
+    /// The line under an area's name: its city, or the country where there's no city to name (or the city is
+    /// the area). Area cards and the spots they open both go by it.
+    var areaCityLine: String {
+        let name = cityName
+        if !name.isEmpty, name != (areaName ?? area) { return name }
+        return country.isEmpty ? "" : (Locale.current.localizedString(forRegionCode: country.uppercased()) ?? "")
+    }
+
+    /// Countries that are one city. Apple's answers for these give a neighbourhood or nothing as the city.
+    static let cityStates: [String: String] = ["SG": "Singapore", "HK": "Hong Kong", "MO": "Macau", "MC": "Monaco", "VA": "Vatican City", "GI": "Gibraltar"]
+    /// Spots saved before the country was kept still need placing, so the two busiest city-states go by map too.
+    private static let cityStateBoxes: [(name: String, lat: ClosedRange<Double>, lng: ClosedRange<Double>)] = [
+        ("Singapore", 1.15...1.48, 103.59...104.10),
+        ("Hong Kong", 22.13...22.57, 113.82...114.45),
+    ]
+    static func cityState(country: String, lat: Double, lng: Double) -> String? {
+        let cc = country.uppercased()
+        if let name = cityStates[cc] { return name }
+        guard cc.isEmpty, lat != 0 || lng != 0 else { return nil }
+        return cityStateBoxes.first { $0.lat.contains(lat) && $0.lng.contains(lng) }?.name
+    }
 }
 
 // MARK: - Reading saved data forgivingly
@@ -306,6 +346,8 @@ final class Store: ObservableObject {
     @Published private(set) var friendVisits: [FriendVisit] = []
     @Published private(set) var blocked: [Friend] = []
     @Published private(set) var indexes: [String: CityIndex] = [:]
+    /// Cities whose count couldn't be had this launch.
+    @Published private(set) var indexUnavailable: Set<String> = []
     @Published private(set) var rankings: [String: [String]] = [:]   // experience → place ids, best first
     @Published var cityID: String = Launch.value("-city") ?? UserDefaults.standard.string(forKey: "city") ?? "" {
         didSet { UserDefaults.standard.set(cityID, forKey: "city") }
@@ -458,11 +500,12 @@ final class Store: ObservableObject {
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
         let named = visits.compactMap { v in v.place.areaName.map { (visit: v, area: $0) } }
-        let groups = Dictionary(grouping: named, by: { $0.visit.place.city + "|" + $0.area })
+        let groups = Dictionary(grouping: named, by: { $0.visit.place.cityKey + "|" + $0.area })
         return groups.values.compactMap { rows -> AreaStamp? in
             let vs = rows.map(\.visit)
             guard let first = vs.min(by: { $0.visitDate < $1.visitDate }), let area = rows.first?.area else { return nil }
-            return AreaStamp(area: area, city: first.place.city,
+            // Every area card carries a second line, so the cards come out the same size.
+            return AreaStamp(area: area, city: first.place.areaCityLine,
                              date: first.visitDate.formatted(.dateTime.month(.abbreviated).year()), earned: first.visitDate,
                              spots: Set(vs.map(\.place.id)).count, experience: first.place.experience)
         }
@@ -513,6 +556,7 @@ final class Store: ObservableObject {
         if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.cityKey }
         enqueue(.putVisit(visit.id))
         Trips.shared.logged(visit.place)
+        CheckIn.noteLog()
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
@@ -554,6 +598,24 @@ final class Store: ObservableObject {
         for i in lists.indices {
             guard let j = lists[i].places.firstIndex(where: { $0.id == id }), lists[i].places[j].area != area else { continue }
             lists[i].places[j].area = area
+            enqueue(.putList(lists[i].id))
+        }
+    }
+
+    /// Gives a place its city (and country, if it had none) everywhere it's saved, and syncs what changed.
+    func setCity(_ city: String, country: String, forPlace id: String) {
+        func fix(_ p: inout Place) -> Bool {
+            var changed = false
+            if p.city != city { p.city = city; changed = true }
+            if p.country.isEmpty, !country.isEmpty { p.country = country; changed = true }
+            return changed
+        }
+        for i in visits.indices where visits[i].place.id == id {
+            if fix(&visits[i].place) { enqueue(.putVisit(visits[i].id)) }
+        }
+        if let i = wantToGo.firstIndex(where: { $0.id == id }), fix(&wantToGo[i]) { enqueue(.putList(Self.hitListKey)) }
+        for i in lists.indices {
+            guard let j = lists[i].places.firstIndex(where: { $0.id == id }), fix(&lists[i].places[j]) else { continue }
             enqueue(.putList(lists[i].id))
         }
     }
@@ -699,11 +761,16 @@ final class Store: ObservableObject {
     // MARK: City index (how much of a city you've covered)
 
     func loadIndex(for c: City) async {
-        guard !demo, !c.id.isEmpty, indexes[c.id] == nil else { return }
+        guard !demo, !c.id.isEmpty, indexes[c.id] == nil, !indexUnavailable.contains(c.id) else { return }
         struct R: Decodable { let index: CityIndex }
-        if let r: R = try? await API.call("GET", "/index", query: ["name": c.name, "lat": "\(c.lat)", "lng": "\(c.lng)"]) {
+        if let r: R = try? await API.call("GET", "/index", query: ["name": c.name, "lat": "\(c.lat)", "lng": "\(c.lng)"]),
+           r.index.total > 0 {
             indexes[c.id] = r.index
             save()
+        } else {
+            // No count this time (a village OpenStreetMap barely covers, or the counter is busy). Say so plainly
+            // instead of "Counting…" forever; the next launch tries again.
+            indexUnavailable.insert(c.id)
         }
     }
 

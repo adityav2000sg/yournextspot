@@ -227,6 +227,8 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         d.set(p.id, forKey: "visit-dwell-place")
         let wait = max(60, visit.arrivalDate.addingTimeInterval(45 * 60).timeIntervalSinceNow)
         NotificationArt.scheduleDwell(p, after: wait)
+        // This one names the place, so today's plain evening check-in stands down.
+        CheckIn.standDown(today: Date.now.addingTimeInterval(wait))
     }
 
     // MARK: CLLocationManagerDelegate

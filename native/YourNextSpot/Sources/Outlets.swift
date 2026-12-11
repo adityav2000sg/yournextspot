@@ -41,7 +41,7 @@ struct OtherOutlets: View {
                 ForEach(others) { o in
                     ZoomLink(value: Route.place(o)) {
                         HStack(spacing: 10) {
-                            Image(systemName: "mappin.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(place.experience.color)
+                            Image(systemName: "mappin.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(place.experience.textColor)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(o.area.ifEmpty(o.name)).font(Typo.headline).foregroundStyle(Theme.ink)
                                 let n = store.visits(at: o).count

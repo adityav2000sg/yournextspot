@@ -190,7 +190,7 @@ struct FaceStack: View {
     var body: some View {
         HStack(spacing: -size * 0.32) {
             ForEach(people.prefix(3), id: \.id) { f in
-                Avatar(friend: f, size: size).overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
+                Avatar(friend: f, size: size).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
             }
         }
     }
@@ -203,15 +203,52 @@ struct BothWantSection: View {
         // Only spots a friend wants too: a match with nobody else on it isn't "both".
         let shared = social.bothWant.filter { !$0.friends.isEmpty }
         if !shared.isEmpty {
-            VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: "You both want to try").padding(.horizontal, 16)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(shared) { m in BothWantCard(match: m) }
+            VStack(spacing: 28) {
+                ForEach(shared.prefix(3)) { m in BothWantBand(match: m) }
+            }
+        }
+    }
+}
+
+/// "You and Priya both want to try": a full-bleed photo band, the spot in big type, and an ember Make a plan.
+struct BothWantBand: View {
+    let match: Social.Want
+    private var who: String {
+        let names = match.friends.map(\.first)
+        switch names.count {
+        case 0: return "You"
+        case 1: return "You and \(names[0])"
+        case 2: return "You, \(names[0]) and \(names[1])"
+        default: return "You, \(names[0]) and \(names.count - 1) others"
+        }
+    }
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            ZoomLink(value: Route.place(match.place.place)) {
+                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true))
+                    .frame(height: 320).clipped()
+                    .overlay(LinearGradient(stops: [.init(color: Theme.ground, location: 0), .init(color: .clear, location: 0.22),
+                                                    .init(color: .clear, location: 0.4), .init(color: Theme.ground.opacity(0.85), location: 0.78),
+                                                    .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom))
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    FaceStack(people: match.friends.map(\.friend))
+                    Text("\(who) both want to try").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
+                }
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(match.place.name).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
+                        Text(match.place.place.subtitle).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
-                    .padding(.horizontal, 16)
+                    Spacer(minLength: 8)
+                    ShareLink(item: Social.planMessage(match)) { Text("Make a plan") }
+                        .buttonStyle(EmberButtonStyle(height: 46, wide: false))
                 }
             }
+            .padding(.horizontal, Theme.margin)
+            .padding(.bottom, 4)
         }
     }
 }

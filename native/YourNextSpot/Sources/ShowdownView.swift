@@ -1059,27 +1059,36 @@ struct SDWinnerScreen: View {
 
 // MARK: - The way in, from Home and Friends
 
+/// Friends: the Showdown as a full-bleed wine band with a faint giant "VS".
 struct ShowdownEntryCard: View {
     @EnvironmentObject var sd: Showdown
+    var onCode: (() -> Void)? = nil
     var body: some View {
-        Button { sd.open() } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "bolt.fill").scaledFont(20, .black, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: 14, style: .continuous), glow: false)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Where are we going?").font(Typo.headline).foregroundStyle(Theme.ink)
-                    Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Showdown").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.saffronText)
+            Text("Can't decide where to go?").font(Typo.display(36)).tracking(-1.1).foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Everyone swipes, the top four fight it out, and Chili names a winner.")
+                .font(.system(.body)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                CreamButton(title: "Start one") { sd.open() }
+                    .zoomTile("showdown", corner: 23)
+                if let onCode {
+                    GlassButton(title: "Got a code?", height: 46, dark: false, action: onCode)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
             }
-            .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .padding(.top, 6)
         }
-        .buttonStyle(.pressable)
+        .padding(.horizontal, Theme.margin).padding(.vertical, 36)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topTrailing) {
+            Text("VS").font(Typo.fixedDisplay(170)).tracking(-8).foregroundStyle(.white.opacity(0.06))
+                .offset(x: 30, y: -10).accessibilityHidden(true)
+        }
+        .background(Ember.band)
+        .clipped()
     }
 }
-
 
 /// While a game is being set up or joined: the bolt, breathing, and a line saying what's happening.
 struct SDLoading: View {

@@ -1,0 +1,611 @@
+<!doctype html><html><head><meta charset="utf-8"><style>@font-face { font-family: Bric; src: url(BricolageDisplay-SemiBold.ttf); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #120C0B; font-family: Inter, sans-serif; }
+#sheet { width: 1520px; padding: 44px 60px 60px; background: radial-gradient(70% 30% at 30% 0%, #3A0C12 0%, #120C0B 70%); color: #F7EEE6; }
+#sheet h1 { font-family: Bric; font-size: 56px; letter-spacing: -1.8px; line-height: 1; }
+#sheet .lede { font-size: 18px; line-height: 1.45; color: rgba(247,238,230,.72); margin-top: 12px; max-width: 1100px; }
+.phones { display: flex; gap: 70px; margin-top: 40px; align-items: flex-start; }
+figure { width: 393px; position: relative; }
+figcaption { font-size: 18px; font-weight: 600; color: #F7EEE6; margin-bottom: 14px; height: 24px; }
+figcaption span { color: rgba(247,238,230,.55); font-weight: 500; }
+.fold { position: absolute; left: -54px; width: 44px; top: calc(38px + 852px); border-top: 2px solid #FF8E5E; }
+.fold::before { content: 'First screen'; position: absolute; right: 0; bottom: 6px; width: 50px; font-size: 11px; line-height: 1.15; font-weight: 600; color: #FF8E5E; text-align: right; }
+.phone { position: relative; width: 393px; border-radius: 52px; overflow: hidden; background: #0B0807; box-shadow: 0 0 0 7px #2a2220, 0 30px 70px rgba(0,0,0,.55); }
+.notes { margin-top: 22px; font-size: 15px; line-height: 1.5; color: rgba(247,238,230,.72); }
+.notes b { color: #F7EEE6; }
+.notes p + p { margin-top: 10px; }
+
+.app { --char:#0B0807; --ink:#F7EEE6; --ink2:rgba(247,238,230,.62); --ink3:rgba(247,238,230,.40); --line:rgba(255,236,220,.10);
+  position: relative; background: var(--char); color: var(--ink); font-family: Inter, sans-serif; letter-spacing: -0.15px; overflow: hidden; padding-bottom: 120px; }
+.disp { font-family: Bric; letter-spacing: -0.8px; line-height: 1; }
+.num { font-feature-settings: 'tnum' 1; }
+.ico { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 30; color: #fff; }
+.status .t { position: absolute; left: 50px; top: 17px; font-weight: 600; font-size: 17px; letter-spacing: -0.3px; }
+.status .isl { position: absolute; left: 134px; top: 11px; width: 125px; height: 36px; border-radius: 18px; background: #000; }
+.status .r { position: absolute; right: 30px; top: 19px; display: flex; gap: 6px; align-items: center; }
+.glass { background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.07)); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 0 0 0 1px rgba(255,255,255,.10), 0 10px 30px rgba(0,0,0,.35); }
+.glass-dark { background: linear-gradient(180deg, rgba(44,31,29,.78), rgba(24,17,16,.78)); backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.5); }
+.ember { background: radial-gradient(130% 150% at 30% 0%, #FF8A5C 0%, #F0433A 42%, #A3172B 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 8px 26px rgba(240,67,58,.45); color: #fff; }
+.hot { background: linear-gradient(180deg, #FFE6CF 0%, #FFB37A 38%, #FF6A3D 70%, #E5303F 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tabbar { position: absolute; left: 66px; right: 66px; bottom: 24px; height: 62px; border-radius: 31px; z-index: 25; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; }
+.tab { width: 78px; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; font-weight: 600; color: rgba(247,238,230,.7); }
+.tab.on { background: rgba(255,255,255,.14); color: #FF8E7E; }
+.bfade { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; z-index: 20; background: linear-gradient(180deg, rgba(11,8,7,0), rgba(11,8,7,.94) 70%); }
+.circ { width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+.circ .ico { width: 20px; height: 20px; }
+.pill { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 20px; font-size: 15px; font-weight: 600; color: #fff; white-space: nowrap; }
+.pill .ico { width: 18px; height: 18px; }
+.link { display: inline-flex; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; color: #FF8E7E; }
+.link .ico { width: 15px; height: 15px; stroke-width: 2.6; }
+
+/* flow sections */
+.sec { position: relative; padding: 0 20px; margin-top: 52px; }
+.kick { font-size: 14px; font-weight: 700; color: #FF9A6E; letter-spacing: -0.1px; }
+.poster { font-family: Bric; font-size: 36px; letter-spacing: -1.1px; line-height: 1.02; margin-top: 8px; }
+.say { font-size: 15px; color: var(--ink2); line-height: 1.42; margin-top: 10px; }
+.sh { display: flex; justify-content: space-between; align-items: baseline; }
+.sh b { font-family: Bric; font-size: 26px; letter-spacing: -0.7px; font-weight: normal; }
+.av { border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; flex: none; }
+.hair { height: 1px; background: var(--line); }
+.vpill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12px; font-weight: 700; margin-top: 7px; }
+/* ---------- passport ---------- */
+.aura { position: absolute; left: 0; right: 0; top: 0; height: 640px; pointer-events: none;
+  background: radial-gradient(60% 34% at 50% 30%, rgba(240,67,58,.55), rgba(240,67,58,0) 70%),
+              radial-gradient(50% 30% at 85% 8%, rgba(255,138,92,.35), rgba(255,138,92,0) 70%),
+              radial-gradient(70% 40% at 10% 20%, rgba(142,15,30,.6), rgba(142,15,30,0) 70%); }
+.ptop { position: absolute; top: 58px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
+.ptop .pill { height: 42px; border-radius: 21px; padding: 0 14px 0 16px; }
+.cardzone { position: relative; padding-top: 124px; display: flex; flex-direction: column; align-items: center; }
+.wcard { position: relative; width: 345px; height: 218px; border-radius: 20px; overflow: hidden; color: #FFEEE2;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='300' height='300' filter='url(%23n)' opacity='.16'/></svg>"),
+    radial-gradient(90% 120% at 100% 0%, rgba(255,140,95,.45) 0%, rgba(255,140,95,0) 55%),
+    linear-gradient(155deg, #C01E33 0%, #8E0F1E 36%, #5A0A16 68%, #2E060D 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.4),
+    0 36px 70px rgba(0,0,0,.65), 0 0 110px rgba(240,67,58,.42); }
+.wcard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(255,255,255,0) 34%, rgba(255,226,200,.20) 47%, rgba(255,255,255,0) 60%); }
+.wcard .emb { position: absolute; right: -20px; top: -14px; width: 196px; height: 246px;
+  -webkit-mask: url(mark.png) center / contain no-repeat; mask: url(mark.png) center / contain no-repeat;
+  background: linear-gradient(160deg, rgba(255,214,190,.34) 0%, rgba(255,180,150,.10) 45%, rgba(0,0,0,.18) 100%); }
+.wcard .emb2 { position: absolute; right: -21px; top: -15px; width: 196px; height: 246px;
+  -webkit-mask: url(mark.png) center / contain no-repeat; mask: url(mark.png) center / contain no-repeat; background: rgba(0,0,0,.28); }
+.wcard .wm { position: absolute; top: 18px; left: 20px; font-family: Bric; font-size: 23px; letter-spacing: -0.7px; }
+.wcard .no { position: absolute; top: 24px; right: 20px; font-size: 12px; font-weight: 600; opacity: .7; letter-spacing: .4px; }
+.wcard .ty { position: absolute; left: 20px; bottom: 46px; font-family: Bric; font-size: 27px; letter-spacing: -0.8px; line-height: 1.02; }
+.wcard .nm { position: absolute; left: 20px; bottom: 19px; font-size: 13.5px; font-weight: 600; opacity: .82; }
+.walletrow { display: flex; gap: 10px; margin-top: 26px; }
+.wbtn { height: 46px; border-radius: 23px; padding: 0 20px 0 14px; display: flex; align-items: center; gap: 9px; background: #000; color: #fff; font-size: 15.5px; font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.since { margin-top: 14px; font-size: 13.5px; color: var(--ink3); text-align: center; }
+
+.bign { display: flex; align-items: flex-end; gap: 14px; }
+.bign .g { font-family: Bric; font-size: 132px; letter-spacing: -6px; line-height: .8; }
+.bign .w { font-family: Bric; font-size: 27px; letter-spacing: -0.7px; line-height: 1.04; color: var(--ink); padding-bottom: 6px; }
+.bign .w span { color: var(--ink2); }
+.trio { display: flex; margin-top: 26px; }
+.trio div { flex: 1; padding-left: 16px; border-left: 1px solid var(--line); }
+.trio div:first-child { padding-left: 0; border-left: 0; }
+.trio b { display: block; font-family: Bric; font-size: 30px; letter-spacing: -0.8px; font-weight: normal; }
+.trio span { font-size: 13.5px; color: var(--ink2); }
+
+.band { position: relative; margin-top: 52px; height: 156px; overflow: hidden; display: flex; align-items: center; padding: 0 20px;
+  background: linear-gradient(118deg, #3E0710 0%, #7A0D1C 45%, #B71C31 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.06); }
+.band .yr { position: absolute; right: -14px; top: 6px; font-family: Bric; font-size: 150px; letter-spacing: -7px; line-height: 1; color: rgba(255,230,210,.08); }
+.band .k { font-size: 13.5px; font-weight: 700; color: #FFC49A; }
+.band .t { font-family: Bric; font-size: 34px; letter-spacing: -1px; margin-top: 6px; line-height: 1; }
+.band .s { font-size: 14px; color: rgba(255,238,226,.75); margin-top: 7px; }
+.band .go { margin-left: auto; width: 58px; height: 58px; border-radius: 29px; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2; flex: none; background: #FFF3E8; color: #8E0F1E; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+
+.eq { display: flex; align-items: flex-end; gap: 10px; height: 196px; margin-top: 26px; }
+.eq > div { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.eq b { font-family: Bric; font-size: 24px; letter-spacing: -0.6px; font-weight: normal; margin-bottom: 8px; }
+.eq i { display: block; width: 100%; border-radius: 16px; }
+.eqlab { display: flex; gap: 10px; margin-top: 9px; }
+.eqlab span { flex: 1; text-align: center; font-size: 12.5px; color: var(--ink2); font-weight: 500; white-space: nowrap; }
+.eqlab span.on { color: #FF8E6E; font-weight: 700; }
+.rowlink { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink2); }
+
+.week { display: flex; justify-content: space-between; align-items: center; height: 76px; margin-top: 22px; }
+.week > div { width: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 76px; }
+.week i { display: block; border-radius: 50%; }
+.wlab { display: flex; justify-content: space-between; margin-top: 6px; }
+.wlab span { width: 44px; text-align: center; font-size: 13px; color: var(--ink3); font-weight: 600; }
+.wlab span.on { color: #FF8E6E; }
+
+.menu { margin-top: 16px; }
+.mi { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+.mi:first-child { border-top: 0; }
+.mi .l { width: 54px; font-size: 13.5px; color: var(--ink3); font-weight: 600; flex: none; }
+.mi .m { flex: 1; }
+.mi .m b { display: block; font-family: Bric; font-size: 27px; letter-spacing: -0.8px; font-weight: normal; line-height: 1.05; }
+.mi .m span { font-size: 13.5px; color: var(--ink2); }
+.mi .c { font-family: Bric; font-size: 27px; letter-spacing: -0.6px; color: #FF8E6E; }
+
+.globe { position: relative; width: 393px; height: 352px; margin: 18px -20px 0; }
+.globe img { position: absolute; left: 36px; top: 14px; width: 322px; height: 322px; }
+.gl { position: absolute; transform: translate(-50%, -100%); height: 28px; border-radius: 14px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+.gl em { font-style: normal; color: #FFB08F; }
+.city { display: flex; align-items: baseline; justify-content: space-between; padding-top: 16px; }
+.city b { font-family: Bric; font-size: 25px; letter-spacing: -0.6px; font-weight: normal; }
+.city span { font-size: 14px; color: var(--ink2); }
+.city span em { font-style: normal; color: var(--ink); font-weight: 700; }
+.track { height: 4px; border-radius: 2px; background: rgba(255,236,220,.09); margin-top: 10px; overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #FFC46B, #FF6A3D 60%, #E5303F); box-shadow: 0 0 12px rgba(240,67,58,.7); }
+.foot { font-size: 12.5px; color: var(--ink3); margin-top: 16px; }
+
+.cloud { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.cloud span { height: 36px; border-radius: 18px; padding: 0 14px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; }
+.cloud span em { font-style: normal; font-size: 12.5px; opacity: .8; }
+.cloud .h1 { background: radial-gradient(130% 150% at 30% 0%, #FF8A5C 0%, #F0433A 42%, #A3172B 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 20px rgba(240,67,58,.45); height: 44px; border-radius: 22px; font-size: 16px; padding: 0 18px; }
+.cloud .h2 { background: linear-gradient(180deg, rgba(255,106,61,.42), rgba(255,106,61,.22)); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,140,100,.3); height: 40px; border-radius: 20px; font-size: 15px; }
+
+.bests { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.bests > div { padding: 18px 0 18px; }
+.bests > div:nth-child(odd) { padding-right: 16px; border-right: 1px solid var(--line); }
+.bests > div:nth-child(even) { padding-left: 18px; }
+.bests > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+.bests .lb { font-size: 13.5px; color: var(--ink2); font-weight: 500; }
+.bests b { display: block; font-family: Bric; font-size: 28px; letter-spacing: -0.8px; font-weight: normal; margin-top: 6px; line-height: 1.02; }
+.bests .cp { font-size: 13px; color: var(--ink3); margin-top: 5px; }
+
+.crew { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+.ring { width: 104px; height: 104px; border-radius: 52px; padding: 4px; background: conic-gradient(from 200deg, #FFC46B, #FF6A3D, #E5303F, #8E0F1E, #FFC46B); box-shadow: 0 0 40px rgba(240,67,58,.5); flex: none; }
+.ring .av { width: 96px; height: 96px; font-size: 38px; border: 4px solid #0B0807; }
+.crew .n { font-family: Bric; font-size: 42px; letter-spacing: -1.3px; line-height: 1; }
+.crew .d { font-size: 15px; color: var(--ink2); margin-top: 6px; }
+
+.twin { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.pair { display: flex; flex: none; }
+.pair .av { width: 62px; height: 62px; font-size: 24px; box-shadow: 0 0 0 3px #0B0807; }
+.pair .av + .av { margin-left: -16px; }
+.twin .pc { font-family: Bric; font-size: 76px; letter-spacing: -3.5px; line-height: .85; }
+.agree { display: flex; gap: 10px; margin-top: 20px; }
+.agree > div { flex: 1; }
+.agree .lb { font-size: 13px; color: var(--ink3); font-weight: 600; }
+.agree .row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.agree img { width: 46px; height: 46px; border-radius: 14px; object-fit: cover; }
+.agree .row b { font-size: 15.5px; font-weight: 700; letter-spacing: -0.3px; display: block; }
+.agree .row span { font-size: 13px; color: var(--ink2); }
+
+.money { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 8px; }
+.money .amt { font-family: Bric; font-size: 76px; letter-spacing: -3.4px; line-height: .9; }
+.money .per { font-size: 14px; color: var(--ink2); text-align: right; line-height: 1.4; padding-bottom: 6px; }
+.months { display: flex; align-items: flex-end; gap: 7px; height: 120px; margin-top: 24px; }
+.months i { flex: 1; border-radius: 7px; display: block; }
+.mlab { display: flex; gap: 7px; margin-top: 8px; }
+.mlab span { flex: 1; text-align: center; font-size: 11.5px; color: var(--ink3); font-weight: 600; }
+.mlab span.on { color: #FF8E6E; }
+/* ---------- home ---------- */
+.htop { position: relative; height: 862px; }
+.map { position: absolute; left: 0; top: 0; width: 393px; height: 560px; background: url(map-clean.jpg) -250px 0 / auto 560px no-repeat; filter: saturate(.85) brightness(.9); }
+.mapfade { position: absolute; left: 0; right: 0; top: 0; height: 560px; background: linear-gradient(180deg, rgba(11,8,7,.55) 0%, rgba(11,8,7,0) 18%, rgba(11,8,7,0) 62%, rgba(11,8,7,.85) 88%, #0B0807 100%); }
+.topbar { position: absolute; top: 58px; left: 14px; right: 14px; display: flex; gap: 10px; z-index: 10; }
+.search { flex: 1; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 9px; padding: 0 16px; font-size: 15.5px; color: rgba(255,255,255,.75); }
+.search .ico { width: 18px; height: 18px; }
+.avatar { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #fff; flex: none; }
+.chips { position: absolute; top: 112px; left: 14px; display: flex; gap: 8px; z-index: 10; }
+.chip { height: 34px; border-radius: 17px; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #fff; }
+.chip.on { background: #fff; color: #2A060C; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 8px; z-index: 5;
+  background: radial-gradient(circle at 35% 30%, #FFB199 0%, #F0433A 45%, #A3172B 100%); box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 0 22px 8px rgba(240,67,58,.55); }
+.dot.cafe { background: radial-gradient(circle at 35% 30%, #F2C9A4 0%, #C0844F 50%, #7A4A2E 100%); box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 0 18px 6px rgba(255,170,90,.45); }
+.dot.bar { background: radial-gradient(circle at 35% 30%, #B9F0C0 0%, #4CB35E 50%, #2F7D32 100%); box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 0 18px 6px rgba(90,220,120,.35); }
+.bub { position: absolute; z-index: 6; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; }
+.bub .ph { width: 58px; height: 58px; border-radius: 29px; padding: 3px; background: linear-gradient(160deg, #FFD3B5, #F0433A 55%, #A3172B); box-shadow: 0 0 30px 10px rgba(240,67,58,.5), 0 10px 20px rgba(0,0,0,.5); }
+.bub .ph img { width: 52px; height: 52px; border-radius: 26px; object-fit: cover; display: block; border: 2px solid #0B0807; }
+.bub .tip { width: 12px; height: 12px; background: #E5303F; transform: rotate(45deg); margin-top: -7px; border-radius: 0 0 3px 0; }
+.tonight { position: absolute; left: 12px; right: 12px; top: 430px; height: 104px; border-radius: 30px; z-index: 12; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; }
+.tonight img { width: 80px; height: 80px; border-radius: 20px; object-fit: cover; flex: none; }
+.tonight .k { font-size: 12.5px; font-weight: 700; color: #FF9A6E; display: flex; align-items: center; gap: 5px; }
+.tonight .n { font-size: 25px; margin-top: 4px; }
+.tonight .w { font-size: 13.5px; color: var(--ink2); margin-top: 5px; }
+.go { width: 50px; height: 50px; border-radius: 25px; flex: none; margin-left: auto; display: flex; align-items: center; justify-content: center; }
+.acts { position: absolute; top: 556px; left: 18px; right: 18px; display: flex; justify-content: space-between; z-index: 12; }
+.acts > div { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.acts .c { width: 58px; height: 58px; border-radius: 29px; display: flex; align-items: center; justify-content: center; color: #fff; }
+.shelf { position: absolute; top: 660px; left: 18px; right: 0; }
+.shelf .hd { display: flex; align-items: baseline; gap: 8px; }
+.shelf .hd b { font-family: Bric; font-size: 24px; letter-spacing: -0.6px; font-weight: normal; }
+.shelf .hd span { font-size: 14px; color: var(--ink2); }
+.tiles { display: flex; gap: 10px; margin-top: 12px; }
+.tile { position: relative; width: 132px; height: 168px; border-radius: 24px; overflow: hidden; flex: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+.tile img { width: 100%; height: 100%; object-fit: cover; }
+.tile::after { content: ''; position: absolute; inset: 0; border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(255,255,255,.08); background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.8)); }
+.tile .t { position: absolute; left: 12px; right: 10px; bottom: 11px; z-index: 2; }
+.tile .t b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.tile .t span { font-size: 12px; font-weight: 600; color: #FFB08F; }
+
+.dayhd { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
+.dayhd .link { color: var(--ink2); }
+.ticks { display: flex; align-items: flex-end; justify-content: space-between; height: 48px; margin-top: 14px; }
+.ticks i { width: 6px; border-radius: 3px; display: block; }
+.tlab { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink3); margin-top: 8px; font-weight: 600; }
+
+.nstack { position: relative; margin-top: 16px; height: 108px; }
+.nstack .g2 { position: absolute; left: 24px; right: 24px; top: 22px; height: 84px; border-radius: 24px; background: rgba(60,44,40,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.nstack .g1 { position: absolute; left: 12px; right: 12px; top: 11px; height: 84px; border-radius: 24px; background: rgba(66,48,44,.75); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.nstack .front { position: absolute; left: 0; right: 0; top: 0; height: 84px; border-radius: 24px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; }
+.nstack img { width: 54px; height: 54px; border-radius: 15px; object-fit: cover; flex: none; }
+.nstack .m { flex: 1; }
+.nstack .m .k { font-size: 12px; font-weight: 700; color: #FF9A6E; display: flex; align-items: center; gap: 5px; }
+.nstack .m b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.3px; margin-top: 3px; }
+.nstack .m span { font-size: 13.5px; color: var(--ink2); }
+.nstack .pill { height: 36px; padding: 0 16px; font-size: 14px; }
+.more { font-size: 13.5px; color: var(--ink3); margin-top: 10px; text-align: center; }
+
+.no1 { position: relative; height: 270px; margin-top: 16px; overflow: hidden; }
+.no1 img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; }
+.no1::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,8,7,.55) 0%, rgba(11,8,7,0) 22%, rgba(11,8,7,0) 42%, rgba(11,8,7,.75) 78%, #0B0807 100%); }
+.no1 .ov { position: absolute; left: 20px; right: 20px; bottom: 8px; z-index: 2; display: flex; align-items: flex-end; gap: 14px; }
+.no1 .ov .rn { font-family: Bric; font-size: 100px; letter-spacing: -4px; line-height: 1; margin-bottom: -12px; padding: 0 4px; }
+.no1 .ov b { display: block; font-family: Bric; font-size: 36px; letter-spacing: -1.1px; font-weight: normal; line-height: 1; }
+.no1 .ov span { font-size: 13.5px; color: rgba(255,238,226,.8); display: block; margin-top: 6px; }
+.rk { display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
+.rk .rn { width: 40px; font-family: Bric; font-size: 46px; letter-spacing: -2px; color: rgba(247,238,230,.32); line-height: 1; text-align: center; }
+.rk img { width: 60px; height: 60px; border-radius: 18px; object-fit: cover; }
+.rk b { display: block; font-family: Bric; font-size: 23px; letter-spacing: -0.6px; font-weight: normal; }
+.rk span { font-size: 13.5px; color: var(--ink2); }
+
+.lists { display: flex; gap: 14px; margin-top: 16px; padding-left: 20px; }
+.lst { width: 150px; flex: none; }
+.deck { position: relative; height: 172px; }
+.deck .b2 { position: absolute; left: 18px; right: 18px; top: 0; height: 150px; border-radius: 22px; background: #3A2622; box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.deck .b1 { position: absolute; left: 9px; right: 9px; top: 9px; height: 150px; border-radius: 23px; background: #5A3A33; box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
+.deck img, .deck .new { position: absolute; left: 0; top: 20px; width: 150px; height: 150px; border-radius: 24px; object-fit: cover; box-shadow: 0 12px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2); }
+.deck .new { display: flex; align-items: center; justify-content: center; }
+.lst b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.3px; margin-top: 10px; }
+.lst span { font-size: 13.5px; color: var(--ink2); }
+
+.news { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+.news:first-of-type { border-top: 0; }
+.news .s { font-size: 12.5px; font-weight: 700; color: #FF9A6E; }
+.news b { display: block; font-family: Bric; font-size: 21px; letter-spacing: -0.5px; line-height: 1.08; font-weight: normal; margin-top: 4px; }
+.news img { width: 78px; height: 78px; border-radius: 18px; object-fit: cover; flex: none; }
+
+.mine { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.mine .pill { height: 42px; border-radius: 21px; font-size: 14.5px; }
+/* ---------- friends ---------- */
+.fglow { position: absolute; left: -60px; right: -60px; top: -80px; height: 460px; background: radial-gradient(60% 55% at 50% 40%, rgba(229,48,63,.38), rgba(229,48,63,0)); }
+.fhd { position: relative; padding: 62px 16px 0 20px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+.fhd .t { font-size: 34px; }
+.req { position: relative; margin: 18px 12px 0; height: 74px; border-radius: 26px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; z-index: 3; }
+.req .m { flex: 1; }
+.req b { display: block; font-size: 15.5px; font-weight: 700; letter-spacing: -0.3px; }
+.req span { font-size: 13px; color: var(--ink2); }
+.req .pill { height: 36px; padding: 0 15px; font-size: 14px; }
+.out { position: relative; display: flex; gap: 12px; margin-top: 18px; padding-left: 18px; }
+.ocard { position: relative; width: 152px; height: 200px; border-radius: 28px; overflow: hidden; flex: none; box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+.ocard img.bg { width: 100%; height: 100%; object-fit: cover; }
+.ocard::after { content: ''; position: absolute; inset: 0; border-radius: 28px; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.08); background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.85)); }
+.ocard .who { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
+.ocard .who i { width: 28px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; box-shadow: 0 0 0 2px #fff; }
+.ocard .bt { position: absolute; left: 13px; right: 10px; bottom: 13px; z-index: 2; }
+.ocard .bt b { font-family: Bric; font-size: 22px; letter-spacing: -0.6px; display: block; line-height: 1.02; font-weight: normal; }
+.seg { display: flex; height: 32px; border-radius: 16px; padding: 3px; }
+.seg div { padding: 0 12px; border-radius: 13px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75); }
+.seg div.on { background: #fff; color: #2A060C; }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin-top: 18px; }
+.pod { width: 104px; display: flex; flex-direction: column; align-items: center; }
+.pod .av { width: 58px; height: 58px; font-size: 20px; box-shadow: 0 0 0 3px #0B0807, 0 0 0 5px rgba(255,255,255,.85); }
+.pod .nm { font-size: 14px; font-weight: 600; margin-top: 9px; }
+.pod .bar { width: 100%; margin-top: 10px; border-radius: 22px 22px 10px 10px; display: flex; flex-direction: column; align-items: center; padding-top: 12px; }
+.pod .bar b { font-family: Bric; font-size: 34px; letter-spacing: -1px; font-weight: normal; }
+.pod .bar span { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 2px; }
+.fr { display: flex; align-items: center; gap: 12px; height: 66px; border-top: 1px solid var(--line); }
+.fr:first-child { border-top: 0; }
+.fr .a { width: 38px; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; flex: none; }
+.fr .tx { flex: 1; font-size: 14.5px; line-height: 1.3; }
+.fr .tx b { font-weight: 700; }
+.fr .tx span { color: var(--ink2); font-size: 13px; display: block; }
+.fr img { width: 46px; height: 46px; border-radius: 14px; object-fit: cover; }
+.both { position: relative; height: 270px; margin-top: 52px; overflow: hidden; }
+.both img.bg { width: 100%; height: 100%; object-fit: cover; }
+.both::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #0B0807 0%, rgba(11,8,7,0) 26%, rgba(11,8,7,0) 40%, rgba(11,8,7,.8) 76%, #0B0807 100%); }
+.both .ov { position: absolute; left: 20px; right: 20px; bottom: 14px; z-index: 2; }
+.both .who { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: rgba(255,238,226,.9); }
+.both .who .av { width: 30px; height: 30px; font-size: 12px; box-shadow: 0 0 0 2px #0B0807; }
+.both .who .av + .av { margin-left: -9px; }
+.both .row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 8px; }
+.both .row b { font-family: Bric; font-size: 42px; letter-spacing: -1.3px; line-height: .95; font-weight: normal; }
+.both .row span { display: block; font-size: 13.5px; color: rgba(255,238,226,.78); margin-top: 6px; }
+.codewrap { position: relative; margin-top: 18px; }
+.codewrap::before { content: ''; position: absolute; left: -40px; right: -40px; top: -40px; height: 170px; background: radial-gradient(50% 50% at 35% 50%, rgba(240,67,58,.3), rgba(240,67,58,0)); }
+.codewrap .lb { position: relative; font-size: 13.5px; color: var(--ink2); font-weight: 600; }
+.code { position: relative; font-family: Bric; font-size: 50px; letter-spacing: 0.5px; line-height: 1.05; margin-top: 2px; }
+.coderow { position: relative; display: flex; gap: 10px; margin-top: 16px; }
+.coderow .pill { height: 46px; border-radius: 23px; font-size: 15px; padding: 0 18px; }
+.coderow .circ { width: 46px; height: 46px; border-radius: 23px; }
+.sd { position: relative; margin-top: 56px; padding: 30px 20px 28px; overflow: hidden;
+  background: linear-gradient(125deg, #3E0710 0%, #7A0D1C 50%, #B71C31 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(255,255,255,.06); }
+.sd .k { font-size: 13.5px; font-weight: 700; color: #FFC49A; }
+.sd .t { font-family: Bric; font-size: 38px; letter-spacing: -1.2px; line-height: 1; margin-top: 8px; }
+.sd .s { font-size: 14.5px; line-height: 1.42; color: rgba(255,238,226,.78); margin-top: 10px; }
+.sd .btns { display: flex; gap: 10px; margin-top: 20px; }
+.sd .btns .pill { height: 46px; border-radius: 23px; padding: 0 20px; }
+.sd .vs { position: absolute; right: -10px; top: 8px; font-family: Bric; font-size: 140px; letter-spacing: -6px; color: rgba(255,230,210,.07); line-height: 1; }
+</style></head><body><div id="sheet"><h1>Ember, all the way down</h1><p class="lede">Passport redone from the top, with no map on the card. Home and Friends shown as full pages, so you can see everything below the first screen. The orange tick on the left marks where the first screen ends.</p><div class="phones"><figure><figcaption>Passport <span>· the whole page</span></figcaption><div class="fold"></div><div class="phone"><div class="app">
+  <div class="aura"></div>
+  <div class="status"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#fff" opacity=".45" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/></svg></span></div>
+  <div class="ptop">
+    <div class="pill glass">Everything<svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.6"><path d="m6 9 6 6 6-6"/></svg></div>
+    <div style="display:flex;gap:10px"><div class="circ glass"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8"/></svg></div><div class="circ glass" style="font-weight:700;font-size:16px">A</div></div>
+  </div>
+
+  <div class="cardzone">
+    <div class="wcard"><div class="emb2"></div><div class="emb"></div>
+      <div class="wm">chili</div><div class="no num">No. 0412</div>
+      <div class="ty">The Late-Night<br>Regular</div>
+      <div class="nm">Aditya</div></div>
+    <div class="walletrow">
+      <div class="wbtn"><svg class="ico" viewBox="0 0 24 24" style="width:21px;height:21px"><rect x="3" y="5" width="18" height="15" rx="3.5"/><path d="M3 9.5h18"/><path d="M16 14.5h2"/><path d="M6 5V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V5"/></svg>Add to Apple Wallet</div></div>
+    <div class="since">Collecting since October 2026</div>
+  </div>
+
+  <div class="sec" style="margin-top:46px">
+    <div class="bign"><div class="g hot num">12</div><div class="w">spots,<br><span>and a lot<br>of opinions.</span></div></div>
+    <div class="trio num"><div><b>13</b><span>visits</span></div><div><b>3</b><span>cities</span></div><div><b>16</b><span>areas</span></div></div>
+  </div>
+
+  <div class="band">
+    <div class="yr">2026</div>
+    <div style="position:relative;z-index:2"><div class="k">December only</div><div class="t">Hot Takes 2026</div><div class="s">Your year, ranked and roasted.</div></div>
+    <div class="go"><svg width="20" height="22" viewBox="0 0 20 22"><path d="M4 2.8v16.4c0 1 1.1 1.6 1.9 1.1l13-8.2c.8-.5.8-1.7 0-2.2l-13-8.2C5.1 1.2 4 1.8 4 2.8Z" fill="#8E0F1E"/></svg></div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Critic type</div>
+    <div class="poster">You're an <span class="hot">“obsessed”</span><br>kind of person.</div>
+    <div class="eq num">
+      <div><b style="color:rgba(247,238,230,.4)">0</b><i style="height:8px;box-shadow:inset 0 0 0 1.5px rgba(255,236,220,.16)"></i></div>
+      <div><b>1</b><i style="height:26px;background:#4A3D38"></i></div>
+      <div><b>2</b><i style="height:50px;background:linear-gradient(180deg,#FFD28A,#FFB25A)"></i></div>
+      <div><b>4</b><i style="height:100px;background:linear-gradient(180deg,#FF8E5E,#F0603A)"></i></div>
+      <div><b class="hot" style="font-size:30px">6</b><i style="height:150px;background:radial-gradient(130% 90% at 30% 0%, #FFB08A 0%, #F0433A 45%, #A3172B 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 0 36px rgba(240,67,58,.6)"></i></div>
+    </div>
+    <div class="eqlab"><span>Never</span><span>Meh</span><span>Solid</span><span>Go back</span><span class="on">Obsessed</span></div>
+    <div class="rowlink"><span>Easily pleased? Or just great taste.</span><span class="link">Verdicts<svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Peak hunger</div>
+    <div class="poster">Friday nights.</div>
+    <div class="week">
+      <div><i style="width:12px;height:12px;box-shadow:inset 0 0 0 1.5px rgba(255,236,220,.2)"></i></div>
+      <div><i style="width:18px;height:18px;background:#5A4640"></i></div>
+      <div><i style="width:18px;height:18px;background:#5A4640"></i></div>
+      <div><i style="width:25px;height:25px;background:#E9813F"></i></div>
+      <div><i style="width:50px;height:50px;background:radial-gradient(circle at 35% 30%, #FFC9A8 0%, #F0433A 50%, #A3172B 100%);box-shadow:0 0 34px 6px rgba(240,67,58,.55)"></i></div>
+      <div><i style="width:34px;height:34px;background:#FF6A3D"></i></div>
+      <div><i style="width:18px;height:18px;background:#5A4640"></i></div>
+    </div>
+    <div class="wlab"><span>M</span><span>T</span><span>W</span><span>T</span><span class="on">F</span><span>S</span><span>S</span></div>
+    <div class="say">5 of your 13 visits started on a Friday, most of them after 9pm.</div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">What you order</div>
+    <div class="menu">
+      <div class="mi"><div class="l">Food</div><div class="m"><b>Chilli crab</b><span>Mostly at Candlenut</span></div><div class="c num">3×</div></div>
+      <div class="mi"><div class="l">Café</div><div class="m"><b>Iced oat latte</b><span>At 3 spots</span></div><div class="c num">4×</div></div>
+      <div class="mi"><div class="l">Drinks</div><div class="m"><b>Negroni</b><span>Mostly at Atlas</span></div><div class="c num">3×</div></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Your world</div>
+    <div class="poster">3 cities,<br>2 continents.</div>
+    <div class="globe"><img src="globe.png">
+      <div class="gl glass-dark" style="left:118px;top:72px">London <em>1</em></div>
+      <div class="gl glass-dark" style="left:191px;top:157px">Dubai <em>1</em></div>
+      <div class="gl glass-dark" style="left:300px;top:198px">Singapore <em>10</em></div>
+    </div>
+    <div class="city"><b>Singapore</b><span><em>0.10%</em> explored</span></div><div class="track"><i style="width:62%"></i></div>
+    <div class="city"><b>Dubai</b><span><em>0.02%</em></span></div><div class="track"><i style="width:14%"></i></div>
+    <div class="city"><b>London</b><span><em>0.01%</em></span></div><div class="track"><i style="width:8%"></i></div>
+    <div class="foot">Counted against every café, bar and restaurant on OpenStreetMap.</div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Areas you've explored</div>
+    <div class="poster">16 areas, and<br>Bugis is home.</div>
+    <div class="cloud">
+      <span class="h1">Bugis <em>3</em></span><span class="h2">Tanjong Pagar <em>2</em></span><span class="h2">Keong Saik <em>2</em></span>
+      <span class="glass">Dempsey</span><span class="glass">Holland Village</span><span class="glass">Tiong Bahru</span><span class="glass">Joo Chiat</span>
+      <span class="glass">Duxton</span><span class="glass">Chinatown</span><span class="glass">Robertson Quay</span><span class="glass">Kampong Glam</span>
+      <span class="glass">Orchard</span><span class="glass">Soho</span><span class="glass">Shoreditch</span><span class="glass">DIFC</span><span class="glass">Jumeirah</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Personal bests</div>
+    <div class="bests">
+      <div><div class="lb">Busiest month</div><b>November</b><div class="cp">6 visits. Legend.</div></div>
+      <div><div class="lb">Your regular</div><b>Atlas</b><div class="cp">3 visits</div></div>
+      <div><div class="lb">Most obsessed with</div><b>Bar Cicheti</b><div class="cp">Obsessed twice running</div></div>
+      <div><div class="lb">Longest streak</div><b class="num">4 weeks</b><div class="cp">Out every single week</div></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Partner in crime</div>
+    <div class="crew"><div class="ring"><div class="av" style="background:#8E1B22">A</div></div>
+      <div><div class="n">Anousha</div><div class="d">5 outings together</div></div></div>
+    <div class="say">Mei is close behind on 3.</div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Taste twin</div>
+    <div class="twin"><div class="pair"><div class="av" style="background:#3B2B27">A</div><div class="av" style="background:#35633A">M</div></div>
+      <div class="pc hot num">82%</div></div>
+    <div class="say">You and Mei agree on 82% of the 6 spots you've both been to.</div>
+    <div class="agree">
+      <div><div class="lb">You both love</div><div class="row"><img src="t-candlenut.jpg"><div><b>Candlenut</b><span>Obsessed, both</span></div></div></div>
+      <div><div class="lb">Where you part ways</div><div class="row"><img src="t-burnt.jpg"><div><b>Burnt Ends</b><span>You: Obsessed. Mei: Meh.</span></div></div></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="kick">Money</div>
+    <div class="money"><div class="amt hot num">S$412</div><div class="per">this year<br>S$46 a go</div></div>
+    <div class="months">
+      <i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i>
+      <i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i><i style="height:4px;background:#2A201E"></i>
+      <i style="height:57px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i>
+      <i style="height:112px;background:radial-gradient(130% 90% at 30% 0%, #FFB08A 0%, #F0433A 45%, #A3172B 100%);box-shadow:0 0 26px rgba(240,67,58,.6)"></i>
+      <i style="height:76px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i>
+    </div>
+    <div class="mlab"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span class="on">N</span><span>D</span></div>
+    <div class="rowlink"><span>November did the damage: S$188.</span><span class="link">Money<svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></div>
+  </div>
+
+  <div class="bfade"></div>
+  <div class="tabbar glass-dark"><div class="tab"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Home</div><div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Friends</div><div class="tab on"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg>Passport</div></div>
+</div></div>
+<div class="notes"><p><b>The card, redone.</b> No map. It's cut like a metal card: wine with a warm edge light, the chili mark pressed into it, and just your type and name. One tap adds it to Wallet.</p>
+<p><b>Then your year, in a dozen shapes:</b> one giant number, a Hot Takes banner edge to edge, a heat graph of your verdicts, your week as glowing dots, a menu of what you order, a globe with your cities lit, a cloud of areas, a podium-free list of bests, your partner in crime, your taste twin, and your spend.</p></div>
+</figure>
+<figure><figcaption>Home <span>· scrolled all the way down</span></figcaption><div class="fold"></div><div class="phone"><div class="app">
+ <div class="htop">
+  <div class="map"></div><div class="mapfade"></div>
+  <div class="status"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#fff" opacity=".45" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/></svg></span></div>
+  <div class="topbar"><div class="search glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Search spots, areas, dishes</div><div class="avatar glass">A</div></div>
+  <div class="chips"><div class="chip on">All 12</div><div class="chip glass">Restaurants</div><div class="chip glass">Cafés</div><div class="chip glass">Bars</div></div>
+  <span class="dot" style="left:150px;top:300px"></span>
+  <span class="dot cafe" style="left:196px;top:206px"></span>
+  <span class="dot bar" style="left:332px;top:252px"></span>
+  <span class="dot" style="left:100px;top:372px"></span>
+  <span class="dot cafe" style="left:236px;top:168px"></span>
+  <span class="dot" style="left:366px;top:362px"></span>
+  <span class="dot bar" style="left:302px;top:420px"></span>
+  <div class="bub" style="left:52px;top:262px"><div class="ph"><img src="t-cicheti.jpg"></div><div class="tip"></div></div>
+  <div class="bub" style="left:268px;top:350px"><div class="ph"><img src="t-atlas.jpg"></div><div class="tip"></div></div>
+  <div class="tonight glass-dark">
+    <img src="t-odette.jpg">
+    <div><div class="k"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z" fill="#FF9A6E"/></svg>Tonight's pick</div><div class="n disp">Odette</div><div class="w">Mei's obsessed · 12 min away</div></div>
+    <div class="go ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div>
+  </div>
+  <div class="acts">
+    <div><div class="c ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M12 5v14M5 12h14"/></svg></div>Log it</div>
+    <div><div class="c glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></div>Recommend</div>
+    <div><div class="c glass"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg></div>Surprise</div>
+    <div><div class="c glass"><svg class="ico" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></div>Showdown</div>
+  </div>
+  <div class="shelf"><div class="hd"><b>Lately</b><span>13 visits</span></div>
+    <div class="tiles">
+      <div class="tile"><img src="cicheti.jpg"><div class="t"><b>Bar Cicheti</b><span>Obsessed</span></div></div>
+      <div class="tile"><img src="atlas.jpg"><div class="t"><b>Atlas</b><span>Obsessed</span></div></div>
+      <div class="tile"><img src="candlenut.jpg"><div class="t"><b>Candlenut</b><span>Go back</span></div></div>
+    </div></div>
+ </div>
+
+ <div class="sec" style="margin-top:22px">
+   <div class="dayhd"><span>Every visit, day by day</span><span class="link num">13<svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></div>
+   <div class="ticks"><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:48px;background:radial-gradient(130% 90% at 30% 0%, #FFB08A 0%, #F0433A 45%, #A3172B 100%);box-shadow:0 0 16px rgba(240,67,58,.7)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:48px;background:radial-gradient(130% 90% at 30% 0%, #FFB08A 0%, #F0433A 45%, #A3172B 100%);box-shadow:0 0 16px rgba(240,67,58,.7)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i><i style="height:8px;background:#2A201E"></i><i style="height:28px;background:linear-gradient(180deg,#FF9A6E,#F0603A)"></i><i style="height:8px;background:#2A201E"></i></div>
+   <div class="tlab"><span>7 Nov</span><span>Today</span></div>
+ </div>
+
+ <div class="sec">
+   <div class="sh"><b>Waiting on you</b></div>
+   <div class="nstack"><div class="g2"></div><div class="g1"></div>
+     <div class="front glass-dark"><img src="t-burnt.jpg"><div class="m"><div class="k"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF9A6E" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>From your calendar</div><b>Burnt Ends, Tuesday</b><span>How was it?</span></div><div class="pill ember">Rate</div></div>
+   </div>
+   <div class="more">2 more: Odette and a Showdown win</div>
+ </div>
+
+ <div class="sec"><div class="sh"><b>Your best in Singapore</b><span class="link">Full ranking<svg class="ico" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></div></div>
+ <div class="no1"><img src="burnt.jpg"><div class="ov"><div class="rn hot">1</div><div><b>Burnt Ends</b><span>Restaurant · Dempsey · Obsessed</span></div></div></div>
+ <div class="rk"><div class="rn">2</div><img src="t-candlenut.jpg"><div><b>Candlenut</b><span>Restaurant · Dempsey · Obsessed</span></div></div>
+ <div class="rk"><div class="rn">3</div><img src="t-atlas.jpg"><div><b>Atlas</b><span>Bar · Bugis · Obsessed</span></div></div>
+ <div style="padding:10px 20px 0"><div class="pill glass">All 12 of your spots<svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.6"><path d="m9 6 6 6-6 6"/></svg></div></div>
+
+ <div class="sec"><div class="sh"><b>Your lists</b><div class="pill ember" style="height:34px;padding:0 14px;font-size:14px"><svg class="ico" viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:2.8"><path d="M12 5v14M5 12h14"/></svg>New list</div></div></div>
+ <div class="lists">
+   <div class="lst"><div class="deck"><div class="b2"></div><div class="b1"></div><img src="odette.jpg"></div><b>Hit list</b><span>8 spots</span></div>
+   <div class="lst"><div class="deck"><div class="b2"></div><div class="b1"></div><img src="atlas.jpg" style="object-position:70% 50%"></div><b>Date night</b><span>5 spots</span></div>
+   <div class="lst"><div class="deck"><div class="b2"></div><div class="b1"></div><img src="cicheti.jpg"></div><b>Friday crew</b><span>4 spots</span></div>
+ </div>
+
+ <div class="sec"><div class="sh"><b>Singapore's talking about</b></div>
+   <div style="margin-top:8px">
+   <div class="news"><div style="flex:1"><div class="s">Food press · 2 days ago</div><b>The best new bars of the year, ranked</b></div><img src="t-cicheti.jpg"></div>
+   <div class="news"><div style="flex:1"><div class="s">Food press · 4 days ago</div><b>Joo Chiat's quiet takeover</b></div><img src="t-candlenut.jpg"></div>
+   <div class="news"><div style="flex:1"><div class="s">Food press · last week</div><b>Where chefs eat on their night off</b></div><img src="t-burnt.jpg"></div>
+   </div>
+ </div>
+
+ <div class="sec"><div class="sh"><b>Make it yours</b></div>
+   <div class="mine">
+     <div class="pill glass"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10" r="2.3"/></svg>Bring in Google Maps</div>
+     <div class="pill glass"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Find bookings</div>
+     <div class="pill glass"><svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Walk-past nudges</div>
+   </div>
+ </div>
+
+ <div class="bfade"></div>
+ <div class="tabbar glass-dark"><div class="tab on"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Home</div><div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Friends</div><div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg>Passport</div></div>
+</div></div>
+<div class="notes"><p><b>The top doesn't change.</b> Below it, every section is its own shape. "Every visit, day by day" stops being a box: it's a strip of your last five weeks, glowing on the days you went out. Tap it for the full list.</p>
+<p><b>Further down:</b> calendar finds stack like iPhone notifications, your number one gets a full-width photo like the spot page you liked, lists are little photo decks, the city's food news reads like headlines, and the setup extras are a row of buttons.</p></div>
+</figure>
+<figure><figcaption>Friends <span>· scrolled all the way down</span></figcaption><div class="fold"></div><div class="phone"><div class="app">
+  <div class="fglow"></div>
+  <div class="status"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#fff" opacity=".45" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/></svg></span></div>
+  <div class="fhd"><div class="t disp">Friends</div><div style="display:flex;gap:10px"><div class="circ glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div><div class="circ ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M12 5v14M5 12h14"/></svg></div></div></div>
+
+  <div class="req glass-dark"><div class="av" style="width:44px;height:44px;font-size:16px;background:#B0663A">S</div>
+    <div class="m"><b>Sunita</b><span>Wants to be friends · 2m</span></div>
+    <div class="pill ember">Accept</div><div class="circ glass" style="width:36px;height:36px"><svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px;stroke-width:2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></div></div>
+
+  <div class="out">
+    <div class="ocard"><img class="bg" src="candlenut.jpg"><div class="who"><i style="background:#35633A">M</i>Mei</div><div class="bt"><b>Candlenut</b><span class="vpill ember">Obsessed</span></div></div>
+    <div class="ocard"><img class="bg" src="burnt.jpg" style="object-position:30% 50%"><div class="who"><i style="background:#8E1B22">A</i>Anousha</div><div class="bt"><b>Burnt Ends</b><span class="vpill glass" style="color:#fff">Go back</span></div></div>
+    <div class="ocard"><img class="bg" src="cicheti.jpg"><div class="who"><i style="background:#7A4A2E">A</i>Arjun</div><div class="bt"><b>Bar Cicheti</b><span class="vpill ember">Obsessed</span></div></div>
+  </div>
+
+  <div class="sec" style="margin-top:44px"><div class="sh" style="align-items:center"><b>This month's league</b><div class="seg glass"><div class="on">Month</div><div>All time</div></div></div>
+    <div class="podium">
+      <div class="pod"><div class="av" style="background:#7A4A2E">A</div><div class="nm">Arjun</div><div class="bar glass" style="height:82px"><b class="num">5</b><span>spots</span></div></div>
+      <div class="pod"><div class="av" style="background:#3B2B27">A</div><div class="nm">You</div><div class="bar ember" style="height:112px"><b class="num">12</b><span>spots</span></div></div>
+      <div class="pod"><div class="av" style="background:#35633A">M</div><div class="nm">Mei</div><div class="bar glass" style="height:62px"><b class="num">3</b><span>spots</span></div></div>
+    </div></div>
+
+  <div class="sec" style="margin-top:30px">
+    <div class="fr"><span class="a" style="background:#8E1B22">A</span><div class="tx"><b>Anousha</b> added you on Chili<span>Yesterday</span></div><span class="vpill ember" style="margin:0">Say hi</span></div>
+    <div class="fr"><span class="a" style="background:#35633A">M</span><div class="tx"><b>Mei</b> logged 4 spots this week<span>Candlenut, Odette and 2 more</span></div><img src="t-candlenut.jpg"></div>
+    <div class="fr"><span class="a" style="background:#7A4A2E">A</span><div class="tx"><b>Arjun</b> is obsessed with <b>Atlas</b><span>Same as you · 2d</span></div><img src="t-atlas.jpg"></div>
+  </div>
+
+  <div class="both"><img class="bg" src="odette.jpg"><div class="ov">
+    <div class="who"><span style="display:flex"><span class="av" style="background:#3F6B4A">P</span><span class="av" style="background:#3B2B27">A</span></span>You and Priya both want to try</div>
+    <div class="row"><div><b>Odette</b><span>French · Downtown · 12 min away</span></div><div class="pill ember" style="height:42px">Make a plan</div></div>
+  </div></div>
+
+  <div class="sec">
+    <div class="kick">Add people</div>
+    <div class="poster">Bring your people.</div>
+    <div class="codewrap"><div class="lb">Your code</div><div class="code hot">ADITYA4821</div>
+      <div class="coderow"><div class="pill ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8"/></svg>Share invite link</div><div class="circ glass"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <div class="pill glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5"/><path d="M18 14v6M15 17h6"/></svg>From contacts</div>
+      <div class="pill glass"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></svg>Enter a code</div>
+    </div>
+    <div class="say" style="font-size:13.5px;color:var(--ink3)">Anyone with your code can send you a request. You say yes.</div>
+  </div>
+
+  <div class="sd"><div class="vs">VS</div>
+    <div class="k">Showdown</div><div class="t">Can't decide<br>where to go?</div>
+    <div class="s">Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.</div>
+    <div class="btns"><div class="pill" style="background:#FFF3E8;color:#8E0F1E">Start one</div><div class="pill glass">Got a code?</div></div>
+  </div>
+
+  <div class="bfade"></div>
+  <div class="tabbar glass-dark"><div class="tab"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Home</div><div class="tab on"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Friends</div><div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg>Passport</div></div>
+</div></div>
+<div class="notes"><p><b>The friend code stays,</b> and it's a hero now: big, in the heat colours, with Share, Copy, From contacts and Enter a code right under it. Friend requests sit on top as one glass row.</p>
+<p><b>Further down:</b> "You both want to try" is a full-width photo with a Make a plan button, the feed is plain rows on the page, and Showdown closes the tab as an edge-to-edge wine banner.</p></div>
+</figure>
+</div></div></body></html>

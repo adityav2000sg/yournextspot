@@ -1,0 +1,256 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: Bric; src: url(BricolageDisplay-SemiBold.ttf); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #16100E; font-family: Inter, sans-serif; }
+#sheet { width: 1960px; padding: 44px 48px 48px; background: radial-gradient(80% 60% at 20% 0%, #3A0C12 0%, #16100E 60%); color: #F7EEE6; display: flex; gap: 44px; }
+.lang { width: 380px; flex: none; }
+.lang .kick { font-size: 15px; font-weight: 600; color: #FF8E5E; }
+.lang h1 { font-family: Bric; font-size: 64px; letter-spacing: -2px; line-height: .95; margin-top: 8px; }
+.lang .sub { font-size: 17px; line-height: 1.45; color: rgba(247,238,230,.72); margin-top: 14px; }
+.blk { margin-top: 30px; }
+.blk h4 { font-size: 15px; font-weight: 700; color: #F7EEE6; letter-spacing: -0.2px; }
+.blk p { font-size: 14.5px; line-height: 1.45; color: rgba(247,238,230,.66); margin-top: 5px; }
+.ember-bar { height: 46px; border-radius: 23px; margin-top: 10px; background: linear-gradient(90deg, #FFF1E2 0%, #FFC46B 24%, #FF6A3D 48%, #E5303F 66%, #8E0F1E 84%, #3A0710 100%); box-shadow: 0 10px 40px rgba(229,48,63,.35); }
+.ember-names { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(247,238,230,.6); margin-top: 7px; padding: 0 4px; }
+.glass-demo { position: relative; height: 120px; border-radius: 22px; overflow: hidden; margin-top: 10px; }
+.glass-demo img { width: 100%; height: 100%; object-fit: cover; }
+.glass-demo .gl { position: absolute; left: 14px; bottom: 14px; right: 14px; height: 52px; border-radius: 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px; font-size: 15px; font-weight: 600; }
+.typedemo { margin-top: 10px; }
+.typedemo .p { font-family: Bric; font-size: 46px; letter-spacing: -1.6px; line-height: 1; }
+.typedemo .s { font-size: 15px; color: rgba(247,238,230,.7); margin-top: 6px; }
+.never { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; color: rgba(247,238,230,.75); }
+.never span::before { content: ''; display: inline-block; width: 10px; height: 2px; background: #FF6A3D; vertical-align: 4px; margin-right: 9px; }
+.phones { display: flex; gap: 40px; }
+figure { width: 393px; }
+figcaption { font-size: 17px; font-weight: 600; color: #F7EEE6; margin-bottom: 12px; }
+figcaption span { color: rgba(247,238,230,.55); font-weight: 500; }
+.phone { position: relative; width: 393px; height: 852px; border-radius: 52px; overflow: hidden; background: #0B0807; box-shadow: 0 0 0 7px #2a2220, 0 30px 70px rgba(0,0,0,.55); }
+.note { margin-top: 20px; font-size: 14.5px; line-height: 1.45; color: rgba(247,238,230,.72); }
+.note b { color: #F7EEE6; }
+
+/* ---------- app ---------- */
+.app { --char:#0B0807; --ink:#F7EEE6; --ink2:rgba(247,238,230,.62); --ink3:rgba(247,238,230,.38); --line:rgba(255,236,220,.09);
+  position: absolute; inset: 0; background: var(--char); color: var(--ink); font-family: Inter, sans-serif; letter-spacing: -0.15px; overflow: hidden; }
+.disp { font-family: Bric; letter-spacing: -0.8px; line-height: 1; }
+.num { font-feature-settings: 'tnum' 1; }
+.ico { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 30; color: #fff; }
+.status .t { position: absolute; left: 50px; top: 17px; font-weight: 600; font-size: 17px; letter-spacing: -0.3px; }
+.status .isl { position: absolute; left: 134px; top: 11px; width: 125px; height: 36px; border-radius: 18px; background: #000; }
+.status .r { position: absolute; right: 30px; top: 19px; display: flex; gap: 6px; align-items: center; }
+.glass { background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.07)); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 0 0 0 1px rgba(255,255,255,.10), 0 10px 30px rgba(0,0,0,.35); }
+.glass-dark { background: linear-gradient(180deg, rgba(40,28,26,.72), rgba(22,15,14,.72)); backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.5); }
+.ember { background: radial-gradient(130% 150% at 30% 0%, #FF8A5C 0%, #F0433A 42%, #A3172B 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 8px 26px rgba(240,67,58,.5); color: #fff; }
+.tabbar { position: absolute; left: 66px; right: 66px; bottom: 24px; height: 62px; border-radius: 31px; z-index: 25; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; }
+.tab { width: 78px; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; font-weight: 600; color: rgba(247,238,230,.7); }
+.tab.on { background: rgba(255,255,255,.14); color: #FF8E7E; }
+.tab .ico { width: 22px; height: 22px; }
+.bfade { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; z-index: 20; background: linear-gradient(180deg, rgba(11,8,7,0), rgba(11,8,7,.92) 70%); pointer-events: none; }
+
+/* home */
+.map { position: absolute; left: 0; top: 0; width: 393px; height: 560px; background: url(map-clean.jpg) -250px 0 / auto 560px no-repeat; filter: saturate(.85) brightness(.9); }
+.mapfade { position: absolute; left: 0; right: 0; top: 0; height: 560px; background: linear-gradient(180deg, rgba(11,8,7,.55) 0%, rgba(11,8,7,0) 18%, rgba(11,8,7,0) 62%, rgba(11,8,7,.85) 88%, #0B0807 100%); }
+.topbar { position: absolute; top: 58px; left: 14px; right: 14px; display: flex; gap: 10px; z-index: 10; }
+.search { flex: 1; height: 44px; border-radius: 22px; display: flex; align-items: center; gap: 9px; padding: 0 16px; font-size: 15.5px; color: rgba(255,255,255,.75); }
+.search .ico { width: 18px; height: 18px; }
+.avatar { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; color: #fff; flex: none; }
+.chips { position: absolute; top: 112px; left: 14px; display: flex; gap: 8px; z-index: 10; }
+.chip { height: 34px; border-radius: 17px; padding: 0 14px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #fff; }
+.chip.on { background: #fff; color: #2A060C; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 8px; z-index: 5;
+  background: radial-gradient(circle at 35% 30%, #FFB199 0%, #F0433A 45%, #A3172B 100%); box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 0 22px 8px rgba(240,67,58,.55); }
+.dot.cafe { background: radial-gradient(circle at 35% 30%, #F2C9A4 0%, #C0844F 50%, #7A4A2E 100%); box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 0 18px 6px rgba(255,170,90,.45); }
+.dot.bar { background: radial-gradient(circle at 35% 30%, #B9F0C0 0%, #4CB35E 50%, #2F7D32 100%); box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 0 18px 6px rgba(90,220,120,.35); }
+.bub { position: absolute; z-index: 6; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; }
+.bub .ph { width: 58px; height: 58px; border-radius: 29px; padding: 3px; background: linear-gradient(160deg, #FFD3B5, #F0433A 55%, #A3172B); box-shadow: 0 0 30px 10px rgba(240,67,58,.5), 0 10px 20px rgba(0,0,0,.5); }
+.bub .ph img { width: 52px; height: 52px; border-radius: 26px; object-fit: cover; display: block; border: 2px solid #0B0807; }
+.bub .tip { width: 12px; height: 12px; background: #E5303F; transform: rotate(45deg); margin-top: -7px; border-radius: 0 0 3px 0; }
+.bub .lab { position: absolute; top: 64px; white-space: nowrap; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
+.tonight { position: absolute; left: 12px; right: 12px; top: 430px; height: 104px; border-radius: 30px; z-index: 12; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; }
+.tonight img { width: 80px; height: 80px; border-radius: 20px; object-fit: cover; flex: none; }
+.tonight .k { font-size: 12.5px; font-weight: 700; color: #FF9A6E; display: flex; align-items: center; gap: 5px; }
+.tonight .n { font-size: 25px; margin-top: 4px; }
+.tonight .w { font-size: 13.5px; color: var(--ink2); margin-top: 5px; }
+.go { width: 50px; height: 50px; border-radius: 25px; flex: none; margin-left: auto; display: flex; align-items: center; justify-content: center; }
+.acts { position: absolute; top: 556px; left: 18px; right: 18px; display: flex; justify-content: space-between; z-index: 12; }
+.acts > div { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.acts .c { width: 58px; height: 58px; border-radius: 29px; display: flex; align-items: center; justify-content: center; color: #fff; }
+.shelf { position: absolute; top: 660px; left: 18px; right: 0; }
+.shelf .hd { display: flex; align-items: baseline; gap: 8px; }
+.shelf .hd b { font-family: Bric; font-size: 24px; letter-spacing: -0.6px; }
+.shelf .hd span { font-size: 14px; color: var(--ink2); }
+.tiles { display: flex; gap: 10px; margin-top: 12px; }
+.tile { position: relative; width: 132px; height: 168px; border-radius: 24px; overflow: hidden; flex: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+.tile img { width: 100%; height: 100%; object-fit: cover; }
+.tile::after { content: ''; position: absolute; inset: 0; border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(255,255,255,.08); background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.8)); }
+.tile .t { position: absolute; left: 12px; right: 10px; bottom: 11px; z-index: 2; }
+.tile .t b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.tile .t span { font-size: 12px; font-weight: 600; color: #FFB08F; }
+
+/* friends */
+.fhead { position: absolute; top: 62px; left: 20px; right: 16px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+.fhead .t { font-size: 34px; }
+.circ { width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; color: #fff; }
+.fglow { position: absolute; left: -60px; right: -60px; top: -80px; height: 420px; background: radial-gradient(60% 55% at 50% 40%, rgba(229,48,63,.38), rgba(229,48,63,0)); }
+.out { position: absolute; top: 116px; left: 18px; display: flex; gap: 12px; }
+.ocard { position: relative; width: 152px; height: 200px; border-radius: 28px; overflow: hidden; flex: none; box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+.ocard img.bg { width: 100%; height: 100%; object-fit: cover; }
+.ocard::after { content: ''; position: absolute; inset: 0; border-radius: 28px; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.08); background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.85)); }
+.ocard .who { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; }
+.ocard .who i { width: 28px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; box-shadow: 0 0 0 2px #fff; }
+.ocard .bt { position: absolute; left: 13px; right: 10px; bottom: 13px; z-index: 2; }
+.ocard .bt b { font-family: Bric; font-size: 22px; letter-spacing: -0.6px; display: block; line-height: 1.02; }
+.vpill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12px; font-weight: 700; margin-top: 7px; }
+.league { position: absolute; top: 338px; left: 20px; right: 20px; }
+.league .hd { display: flex; justify-content: space-between; align-items: center; }
+.league .hd b { font-family: Bric; font-size: 24px; letter-spacing: -0.6px; }
+.seg { display: flex; height: 32px; border-radius: 16px; padding: 3px; }
+.seg div { padding: 0 12px; border-radius: 13px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75); }
+.seg div.on { background: #fff; color: #2A060C; }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin-top: 14px; height: 212px; }
+.pod { width: 104px; display: flex; flex-direction: column; align-items: center; }
+.pod .av { width: 58px; height: 58px; border-radius: 29px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #fff; box-shadow: 0 0 0 3px #0B0807, 0 0 0 5px rgba(255,255,255,.85); }
+.pod .nm { font-size: 14px; font-weight: 600; margin-top: 9px; }
+.pod .bar { width: 100%; margin-top: 10px; border-radius: 22px 22px 10px 10px; display: flex; flex-direction: column; align-items: center; padding-top: 12px; }
+.pod .bar b { font-family: Bric; font-size: 34px; letter-spacing: -1px; }
+.pod .bar span { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 2px; }
+.feed { position: absolute; top: 606px; left: 20px; right: 20px; }
+.fr { display: flex; align-items: center; gap: 12px; height: 64px; border-top: 1px solid var(--line); }
+.fr:first-child { border-top: 0; }
+.fr .a { width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; flex: none; }
+.fr .tx { flex: 1; font-size: 14.5px; line-height: 1.3; }
+.fr .tx b { font-weight: 700; }
+.fr .tx span { color: var(--ink2); font-size: 13px; display: block; }
+.fr img { width: 46px; height: 46px; border-radius: 14px; object-fit: cover; }
+
+/* passport */
+.pglow { position: absolute; left: -80px; right: -80px; top: -60px; height: 520px; background: radial-gradient(55% 50% at 50% 48%, rgba(240,67,58,.5), rgba(240,67,58,0)); }
+.pcard { position: absolute; top: 118px; left: 26px; right: 26px; height: 214px; border-radius: 22px; overflow: hidden; z-index: 3;
+  background: radial-gradient(130% 150% at 0% 0%, #D4273B 0%, #8E0F1E 45%, #3E0710 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.12), 0 30px 60px rgba(0,0,0,.6), 0 0 80px rgba(240,67,58,.35); color: #FFEFE2; }
+.pcard::before { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.16) 45%, rgba(255,255,255,0) 58%); z-index: 2; }
+.pcard .eng { position: absolute; right: -10px; top: 40px; opacity: .9; }
+.pcard .wm { position: absolute; top: 18px; left: 20px; font-family: Bric; font-size: 24px; letter-spacing: -0.7px; }
+.pcard .ty { position: absolute; left: 20px; bottom: 54px; font-family: Bric; font-size: 25px; letter-spacing: -0.7px; line-height: 1.05; }
+.pcard .nm { position: absolute; left: 20px; bottom: 20px; font-size: 13.5px; font-weight: 600; opacity: .85; }
+.pcard .sn { position: absolute; right: 20px; bottom: 20px; font-size: 12.5px; opacity: .65; }
+.big3 { position: absolute; top: 362px; left: 24px; right: 24px; display: flex; justify-content: space-between; }
+.big3 div b { font-family: Bric; font-size: 46px; letter-spacing: -1.6px; display: block; line-height: 1; }
+.big3 div span { font-size: 13.5px; color: var(--ink2); }
+.heat { position: absolute; top: 458px; left: 24px; right: 24px; }
+.heat .hd { display: flex; justify-content: space-between; font-size: 14px; }
+.heat .hd b { font-weight: 700; }
+.heat .hd span { color: var(--ink2); }
+.hbar { display: flex; gap: 3px; height: 16px; margin-top: 10px; border-radius: 8px; overflow: hidden; }
+.hbar i { display: block; height: 100%; }
+.hlab { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink3); margin-top: 7px; }
+.pmap { position: absolute; top: 540px; left: 24px; right: 24px; }
+.pmap .hd { display: flex; justify-content: space-between; align-items: baseline; }
+.pmap .hd b { font-family: Bric; font-size: 24px; letter-spacing: -0.6px; }
+.pmap .hd span { font-size: 14px; font-weight: 700; color: #FF8E6E; }
+.cityrow { display: flex; gap: 8px; margin-top: 10px; }
+</style></head><body><div id="sheet">
+
+<div class="lang">
+  <div class="kick">A design direction for Chili</div>
+  <h1>Ember</h1>
+  <p class="sub">Apple's calm, glass and depth. Revolut's nerve: big numbers, bold colour, a reason to come back. Chili's heat on top. Your spots glow, and the hotter you rated them, the brighter they burn.</p>
+  <div class="blk"><h4>Ember light</h4><p>One heat spectrum runs through everything: glows, ratings, progress and the main button.</p>
+    <div class="ember-bar"></div><div class="ember-names"><span>Cream</span><span>Saffron</span><span>Chili</span><span>Wine</span><span>Char</span></div></div>
+  <div class="blk"><h4>Glass, not boxes</h4><p>Controls float on glass over the map and photos, the way iOS 26 does. Nothing sits in a white box.</p>
+    <div class="glass-demo"><img src="atlas.jpg"><div class="gl glass" style="color:#fff">Atlas · Bugis<span class="ember" style="margin-left:auto;height:38px;border-radius:19px;padding:0 16px;display:flex;align-items:center;font-size:14px">Go</span></div></div></div>
+  <div class="blk"><h4>Poster type</h4><p>One big Bricolage line per screen, written with attitude. The normal iPhone font for everything else.</p>
+    <div class="typedemo"><div class="p">New number one.</div><div class="s">Burnt Ends just knocked Candlenut off the top.</div></div></div>
+  <div class="blk"><h4>Every section is a different shape</h4><p>A living map, a row of photo cards, a podium, numbers sitting straight on the page. Never a title over a big box.</p></div>
+  <div class="blk"><h4>Motion</h4><p>Pins breathe. Cards spring when you touch them. Numbers roll. A small tap of haptics on every step of the heat scale.</p></div>
+</div>
+
+<div class="phones">
+<!-- ======================== HOME ======================== -->
+<figure><figcaption>Home <span>· the map is the home</span></figcaption><div class="phone"><div class="app">
+  <div class="map"></div><div class="mapfade"></div>
+  STATUS
+  <div class="topbar"><div class="search glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>Search spots, areas, dishes</div><div class="avatar glass">A</div></div>
+  <div class="chips"><div class="chip on">All 12</div><div class="chip glass">Restaurants</div><div class="chip glass">Cafés</div><div class="chip glass">Bars</div></div>
+  <span class="dot" style="left:150px;top:300px"></span>
+  <span class="dot cafe" style="left:196px;top:206px"></span>
+  <span class="dot bar" style="left:332px;top:252px"></span>
+  <span class="dot" style="left:100px;top:372px"></span>
+  <span class="dot cafe" style="left:236px;top:168px"></span>
+  <span class="dot" style="left:366px;top:362px"></span>
+  <span class="dot bar" style="left:302px;top:420px"></span>
+  <div class="bub" style="left:52px;top:262px"><div class="ph"><img src="t-cicheti.jpg"></div><div class="tip"></div></div>
+  <div class="bub" style="left:268px;top:350px"><div class="ph"><img src="t-atlas.jpg"></div><div class="tip"></div></div>
+  <div class="tonight glass-dark">
+    <img src="t-odette.jpg">
+    <div><div class="k"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z" fill="#FF9A6E"/></svg>Tonight's pick</div><div class="n disp">Odette</div><div class="w">Mei's obsessed · 12 min away</div></div>
+    <div class="go ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div>
+  </div>
+  <div class="acts">
+    <div><div class="c ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M12 5v14M5 12h14"/></svg></div>Log it</div>
+    <div><div class="c glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></div>Recommend</div>
+    <div><div class="c glass"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg></div>Surprise</div>
+    <div><div class="c glass"><svg class="ico" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></div>Showdown</div>
+  </div>
+  <div class="shelf"><div class="hd"><b>Lately</b><span>13 visits</span></div>
+    <div class="tiles">
+      <div class="tile"><img src="cicheti.jpg"><div class="t"><b>Bar Cicheti</b><span>Obsessed</span></div></div>
+      <div class="tile"><img src="atlas.jpg"><div class="t"><b>Atlas</b><span>Obsessed</span></div></div>
+      <div class="tile"><img src="candlenut.jpg"><div class="t"><b>Candlenut</b><span>Go back</span></div></div>
+    </div></div>
+  <div class="bfade"></div>
+  TABS_HOME
+</div></div>
+<div class="note"><b>The map is the screen.</b> Your spots glow on it, hotter for the ones you loved, and the best ones show their photo. Search, filters, tonight's pick and the four actions float on glass. Lately is a row of photos, not a list in a box.</div>
+</figure>
+
+<!-- ======================== FRIENDS ======================== -->
+<figure><figcaption>Friends <span>· where everyone's been</span></figcaption><div class="phone"><div class="app">
+  <div class="fglow"></div>
+  STATUS
+  <div class="fhead"><div class="t disp">Friends</div><div style="display:flex;gap:10px"><div class="circ glass"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div><div class="circ ember"><svg class="ico" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M12 5v14M5 12h14"/></svg></div></div></div>
+  <div class="out">
+    <div class="ocard"><img class="bg" src="candlenut.jpg"><div class="who"><i style="background:#35633A">M</i>Mei</div><div class="bt"><b>Candlenut</b><span class="vpill ember">Obsessed</span></div></div>
+    <div class="ocard"><img class="bg" src="burnt.jpg" style="object-position:30% 50%"><div class="who"><i style="background:#8E1B22">A</i>Anousha</div><div class="bt"><b>Burnt Ends</b><span class="vpill glass" style="color:#fff">Go back</span></div></div>
+    <div class="ocard"><img class="bg" src="cicheti.jpg"><div class="who"><i style="background:#7A4A2E">A</i>Arjun</div><div class="bt"><b>Bar Cicheti</b><span class="vpill ember">Obsessed</span></div></div>
+  </div>
+  <div class="league"><div class="hd"><b>This month's league</b><div class="seg glass"><div class="on">Month</div><div>All time</div></div></div>
+    <div class="podium">
+      <div class="pod"><div class="av" style="background:#7A4A2E">A</div><div class="nm">Arjun</div><div class="bar glass" style="height:82px"><b class="num">5</b><span>spots</span></div></div>
+      <div class="pod"><div class="av" style="background:#3B2B27">A</div><div class="nm">You</div><div class="bar ember" style="height:112px"><b class="num">12</b><span>spots</span></div></div>
+      <div class="pod"><div class="av" style="background:#35633A">M</div><div class="nm">Mei</div><div class="bar glass" style="height:62px"><b class="num">3</b><span>spots</span></div></div>
+    </div></div>
+  <div class="feed">
+    <div class="fr"><span class="a" style="background:#3F6B4A">P</span><div class="tx"><b>Priya</b> wants to try <b>Odette</b><span>Same as you · 2h</span></div><img src="t-odette.jpg"></div>
+    <div class="fr"><span class="a" style="background:#8E1B22">A</span><div class="tx"><b>Anousha</b> added you on Chili<span>Yesterday</span></div><span class="vpill ember" style="margin:0">Say hi</span></div>
+  </div>
+  <div class="bfade"></div>
+  TABS_FRIENDS
+</div></div>
+<div class="note"><b>Your friends' nights out, in photos.</b> Their latest spots are big cards you flick through, with their verdict. The league is a podium you can win, not a table. Below, just the things worth knowing, straight on the page.</div>
+</figure>
+
+<!-- ======================== PASSPORT ======================== -->
+<figure><figcaption>Passport <span>· yours, and worth showing off</span></figcaption><div class="phone"><div class="app">
+  <div class="pglow"></div>
+  STATUS
+  <div class="fhead"><div class="t disp">Passport</div><div class="circ glass"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8"/></svg></div></div>
+  <div class="pcard"><div class="eng">CARDDOTS</div>
+    <div class="wm">chili</div>
+    <div class="ty">The Late-Night<br>Regular</div>
+    <div class="nm">Aditya · Obsessed critic</div><div class="sn">Since Oct 2026</div></div>
+  <div class="big3 num"><div><b>12</b><span>spots</span></div><div><b>3</b><span>cities</span></div><div><b>16</b><span>areas</span></div><div><b>S$412</b><span>this year</span></div></div>
+  <div class="heat"><div class="hd"><b>How you rate</b><span>10 of 13 were a yes</span></div>
+    <div class="hbar"><i style="flex:1;background:#5A4E48"></i><i style="flex:2;background:#FFC46B"></i><i style="flex:5;background:#FF6A3D"></i><i style="flex:5;background:#E5303F;box-shadow:0 0 18px rgba(229,48,63,.7)"></i></div>
+    <div class="hlab"><span>Meh 1</span><span>Solid 2</span><span>Go back 5</span><span style="color:#FF8E6E;font-weight:700">Obsessed 5</span></div></div>
+  <div class="pmap"><div class="hd"><b>Singapore <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(247,238,230,.6)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:2px"><path d="m6 9 6 6 6-6"/></svg></b><span>9 of 55 areas</span></div>
+    <div style="margin-top:6px">BIGDOTS</div></div>
+  <div class="bfade" style="height:70px"></div>
+  TABS_PASS
+</div></div>
+<div class="note"><b>Your card is the hero:</b> wine red, engraved with the map of everywhere you've been, glowing like the real thing in Wallet. Your numbers sit on the page in big type. How you rate is one heat bar, and each city fills in, area by area.</div>
+</figure>
+</div>
+</div></body></html>

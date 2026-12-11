@@ -1,0 +1,349 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: Bric; src: url(BricolageDisplay-SemiBold.ttf); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9E2D8; font-family: Inter, sans-serif; color: #1E1A16; }
+.pair { width: 940px; padding: 34px 40px 36px; background: #EFE8DE; margin-bottom: 20px; }
+.pair h2 { font-family: Bric; font-size: 30px; letter-spacing: -0.5px; color: #2A1014; }
+.pair .lede { font-size: 16px; color: #6B5D53; margin-top: 4px; }
+.phones { display: flex; gap: 74px; margin-top: 22px; justify-content: center; }
+figure { width: 393px; }
+figcaption { font-size: 15px; font-weight: 600; color: #6B5D53; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+figcaption.fixed { color: #7A1F2B; }
+figcaption i { width: 9px; height: 9px; border-radius: 5px; display: inline-block; background: #B5A99E; }
+figcaption.fixed i { background: #7A1F2B; }
+.phone { position: relative; width: 393px; height: 854px; border-radius: 50px; overflow: hidden; background: #0D0A09; box-shadow: 0 0 0 7px #1b1716, 0 24px 50px rgba(50,25,15,.28); }
+.phone > img.shot { width: 393px; display: block; }
+.notes { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.notes div { font-size: 15px; line-height: 1.42; color: #3E322B; }
+.notes b { display: block; font-size: 15px; color: #1E1A16; margin-bottom: 3px; }
+
+/* ---------- the fixed app (dark) ---------- */
+.app { --ground:#0D0A09; --raised:#181312; --raised2:#251D1B; --line:rgba(255,238,226,.10);
+  --ink:#F5EEE7; --ink2:rgba(245,238,231,.60); --ink3:rgba(245,238,231,.36); --wine:#A3172B;
+  --obsessed:#E5484F; --goback:#E07A3F;
+  position: absolute; inset: 0; background: var(--ground); color: var(--ink); font-family: Inter, sans-serif; letter-spacing: -0.15px; }
+.num { font-feature-settings: 'tnum' 1; }
+.disp { font-family: Bric; letter-spacing: -0.6px; line-height: 1.02; }
+.status { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 20; }
+.status .t { position: absolute; left: 50px; top: 17px; font-weight: 600; font-size: 17px; letter-spacing: -0.3px; }
+.status .isl { position: absolute; left: 134px; top: 11px; width: 125px; height: 36px; border-radius: 18px; background: #000; }
+.status .r { position: absolute; right: 30px; top: 19px; display: flex; gap: 6px; align-items: center; }
+.ico { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 4px; vertical-align: 1px; margin-right: 6px; }
+.hair { height: 1px; background: var(--line); }
+.tabbar { position: absolute; left: 72px; right: 72px; bottom: 26px; height: 62px; border-radius: 31px; z-index: 15;
+  background: rgba(38,31,29,.78); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.4);
+  display: flex; align-items: center; justify-content: space-around; padding: 0 6px; }
+.tab { width: 76px; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; font-weight: 600; color: var(--ink2); }
+.tab.on { background: rgba(255,255,255,.09); color: var(--ink); }
+.tab .ico { width: 22px; height: 22px; }
+.fadeb { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(180deg, rgba(13,10,9,0), rgba(13,10,9,.92) 60%); z-index: 10; }
+.iconbtn { width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.iconbtn .ico { width: 19px; height: 19px; }
+.glass { background: rgba(18,14,13,.42); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.pill-btn { height: 54px; border-radius: 27px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px; letter-spacing: -0.3px; }
+
+.pin { position: absolute; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 7px; box-shadow: 0 0 0 2.5px #F5EEE7, 0 2px 6px rgba(0,0,0,.5); }
+.pin em { position: absolute; left: 9px; top: -11px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #F5EEE7; color: #0D0A09; font-style: normal; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+/* home */
+.h-top { position: absolute; top: 62px; left: 20px; right: 16px; }
+.h-date { font-size: 13px; color: var(--ink2); font-weight: 500; }
+.h-row { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; }
+.h-city { font-size: 31px; display: flex; align-items: center; gap: 7px; }
+.avatar { width: 34px; height: 34px; border-radius: 17px; background: #3B2B27; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--ink); }
+.map { position: absolute; top: 140px; left: 16px; right: 16px; height: 206px; border-radius: 22px; overflow: hidden; }
+.map img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.75) brightness(.92); }
+.stats { position: absolute; top: 358px; left: 20px; right: 20px; display: flex; }
+.stats > div { flex: 1; padding: 2px 0 2px 14px; border-left: 1px solid var(--line); }
+.stats > div:first-child { border-left: 0; padding-left: 0; }
+.stats .n { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; }
+.stats .l { font-size: 13px; color: var(--ink2); margin-top: 1px; }
+.duo { position: absolute; top: 426px; left: 16px; right: 16px; display: flex; gap: 10px; }
+.duo > div { flex: 1; height: 66px; border-radius: 18px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); padding: 13px 14px; display: flex; gap: 11px; align-items: center; }
+.duo .ico { width: 21px; height: 21px; color: var(--ink2); flex: none; }
+.duo b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
+.duo span { display: block; font-size: 13px; color: var(--ink2); margin-top: 1px; }
+.sechead { display: flex; justify-content: space-between; align-items: baseline; }
+.sechead h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.45px; }
+.sechead a { font-size: 15px; color: var(--ink2); }
+.lately { position: absolute; top: 522px; left: 20px; right: 0; }
+.posters { display: flex; gap: 10px; margin-top: 12px; }
+.poster { position: relative; flex: none; width: 152px; height: 198px; border-radius: 16px; overflow: hidden; background: #222; }
+.poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poster .g { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 42%, rgba(0,0,0,.78)); }
+.poster .tx { position: absolute; left: 12px; right: 10px; bottom: 11px; color: #fff; }
+.poster .v { font-size: 12px; font-weight: 600; opacity: .92; }
+.poster .nm { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; margin-top: 3px; }
+.poster .mt { font-size: 12.5px; opacity: .72; margin-top: 1px; }
+.poster.type { background: linear-gradient(165deg, #6B4430 0%, #3A2419 60%, #2A1A12 100%); }
+.poster.type .big { position: absolute; left: 13px; right: 8px; top: 14px; font-family: Bric; font-size: 23px; line-height: 1.0; letter-spacing: -0.5px; color: #F3E3D3; }
+.poster.type .kind { position: absolute; left: 13px; top: 66px; font-size: 12.5px; color: rgba(243,227,211,.66); }
+
+/* place */
+.hero { position: absolute; top: 0; left: 0; right: 0; height: 404px; }
+.hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero .g { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,10,9,.55) 0%, rgba(13,10,9,0) 22%, rgba(13,10,9,0) 52%, rgba(13,10,9,.75) 82%, #0D0A09 100%); }
+.topbtns { position: absolute; top: 56px; left: 16px; right: 16px; display: flex; justify-content: space-between; z-index: 5; }
+.topbtns .grp { display: flex; gap: 10px; }
+.p-title { position: absolute; top: 330px; left: 20px; right: 20px; }
+.p-title .nm { font-size: 40px; }
+.p-title .mt { font-size: 15px; color: var(--ink2); margin-top: 7px; }
+.p-title .vd { font-size: 15px; margin-top: 8px; }
+.p-title .vd span { color: var(--ink2); }
+.actions { position: absolute; top: 452px; left: 20px; right: 20px; display: flex; justify-content: space-between; }
+.actions > div { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); font-weight: 500; }
+.actions .c { width: 52px; height: 52px; border-radius: 26px; background: var(--raised2); display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.actions .c .ico { width: 21px; height: 21px; }
+.rows { position: absolute; left: 20px; right: 20px; }
+.row { display: flex; justify-content: space-between; align-items: center; height: 50px; border-top: 1px solid var(--line); font-size: 15px; }
+.row .k { color: var(--ink2); }
+.row .v { color: var(--ink); text-align: right; display: flex; align-items: center; gap: 7px; }
+.row .v .ico { width: 15px; height: 15px; color: var(--ink3); stroke-width: 2.2; }
+.mini-av { width: 22px; height: 22px; border-radius: 11px; background: #35633A; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.cta { position: absolute; left: 20px; right: 20px; bottom: 34px; z-index: 12; }
+
+/* moment */
+.m-hero { position: absolute; top: 0; left: 0; right: 0; height: 410px; }
+.m-hero img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; display: block; }
+.m-hero .g { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,10,9,.7) 0%, rgba(13,10,9,0) 24%, rgba(13,10,9,0) 70%, rgba(13,10,9,.85) 90%, #0D0A09 100%); }
+.m-top { position: absolute; top: 60px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+.logged { height: 32px; border-radius: 16px; padding: 0 12px 0 8px; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
+.tick { width: 18px; height: 18px; border-radius: 9px; background: var(--ink); color: #0D0A09; display: flex; align-items: center; justify-content: center; }
+.m-date { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.85); }
+.m-head { position: absolute; top: 392px; left: 22px; right: 22px; }
+.m-head .where { font-size: 15px; color: var(--ink2); }
+.m-head h1 { font-size: 34px; margin-top: 6px; font-weight: 400; }
+.m-head .sub { font-size: 16px; color: var(--ink2); margin-top: 10px; }
+.m-rows { top: 556px; }
+.m-btns { position: absolute; left: 20px; right: 20px; bottom: 34px; display: flex; gap: 10px; }
+
+/* passport */
+.seg { position: absolute; top: 140px; left: 16px; right: 16px; height: 36px; border-radius: 10px; background: var(--raised); display: flex; padding: 3px; }
+.seg div { flex: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: var(--ink2); }
+.seg div.on { background: #3A302D; color: var(--ink); font-weight: 600; }
+.ht { position: absolute; top: 192px; left: 16px; right: 16px; height: 78px; border-radius: 20px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 14px; gap: 13px; }
+.ht .art { width: 52px; height: 52px; border-radius: 12px; background: linear-gradient(160deg, #8E0F1E, #4E0812); display: flex; align-items: flex-end; padding: 6px 7px; font-family: Bric; font-size: 15px; color: #F6E3D6; }
+.ht b { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; display: block; }
+.ht span { font-size: 13px; color: var(--ink2); display: block; margin-top: 2px; }
+.play { margin-left: auto; width: 34px; height: 34px; border-radius: 17px; background: var(--ink); display: flex; align-items: center; justify-content: center; }
+.pstats { position: absolute; top: 290px; left: 20px; right: 20px; display: flex; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 0; }
+.pstats > div { flex: 1; padding-left: 12px; border-left: 1px solid var(--line); }
+.pstats > div:first-child { padding-left: 0; border-left: 0; }
+.pstats .n { font-size: 26px; font-weight: 600; letter-spacing: -0.6px; }
+.pstats .l { font-size: 13px; color: var(--ink2); margin-top: 1px; }
+.critic { position: absolute; top: 392px; left: 20px; right: 20px; }
+.critic .lab { font-size: 13px; color: var(--ink2); }
+.critic h4 { font-size: 21px; font-weight: 600; letter-spacing: -0.45px; margin-top: 4px; line-height: 1.2; }
+.chart { display: flex; gap: 8px; align-items: flex-end; height: 126px; margin-top: 18px; }
+.chart > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.chart .val { font-size: 13px; color: var(--ink2); margin-bottom: 5px; }
+.chart .bar { width: 100%; border-radius: 7px; background: rgba(255,240,230,.13); }
+.chart .bar.top { background: var(--wine); }
+.chart .val.top { color: var(--ink); font-weight: 600; }
+.chart-l { display: flex; gap: 8px; margin-top: 8px; }
+.chart-l div { flex: 1; text-align: center; font-size: 12px; color: var(--ink2); }
+.p-rows { top: 640px; }
+</style></head><body>
+
+<!-- ======================= HOME ======================= -->
+<section class="pair" id="home">
+  <h2>Home</h2>
+  <p class="lede">Same spots, same map. Less shouting.</p>
+  <div class="phones">
+    <figure><figcaption><i></i>Now</figcaption><div class="phone"><img class="shot" src="b-home.png"></div></figure>
+    <figure><figcaption class="fixed"><i></i>Fixed</figcaption><div class="phone"><div class="app">
+      <div class="status"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#F5EEE7"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#F5EEE7"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#F5EEE7"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#F5EEE7"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#F5EEE7" opacity=".4" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#F5EEE7"/><rect x="25" y="4.5" width="1.5" height="4" rx=".7" fill="#F5EEE7" opacity=".4"/></svg></span></div>
+      <div class="h-top">
+        <div class="h-date">Friday, 11 December</div>
+        <div class="h-row">
+          <div class="h-city disp">Singapore</div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="iconbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
+            <div class="avatar">A</div>
+          </div>
+        </div>
+      </div>
+      <div class="map"><img src="map-clean.jpg">
+        <span class="pin" style="left:100px;top:29px;background:#C08A5B"></span>
+        <span class="pin" style="left:113px;top:95px;background:#E5484F"><em>2</em></span>
+        <span class="pin" style="left:259px;top:76px;background:#C08A5B"></span>
+        <span class="pin" style="left:250px;top:110px;background:#4CA35A"></span>
+        <span class="pin" style="left:195px;top:132px;background:#C08A5B"></span>
+        <span class="pin" style="left:232px;top:138px;background:#E5484F"></span>
+        <span class="pin" style="left:208px;top:170px;background:#E5484F"><em>3</em></span>
+        <div class="iconbtn glass" style="position:absolute;right:10px;top:10px;width:32px;height:32px"><svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></div>
+      </div>
+      <div class="stats num">
+        <div><div class="n">12</div><div class="l">spots</div></div>
+        <div><div class="n">4</div><div class="l">this month</div></div>
+        <div><div class="n">2</div><div class="l">countries</div></div>
+      </div>
+      <div class="duo">
+        <div><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><div><b>Recommend me</b><span>Brunch near you</span></div></div>
+        <div><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><div><b>Surprise me</b><span>Say how far</span></div></div>
+      </div>
+      <div class="lately">
+        <div class="sechead" style="padding-right:20px"><h3>Lately</h3><a>All 13 visits</a></div>
+        <div class="posters">
+          <div class="poster"><img src="cicheti.jpg"><div class="g"></div><div class="tx"><div class="v"><span class="dot" style="background:var(--obsessed)"></span>Obsessed</div><div class="nm">Bar Cicheti</div><div class="mt">Tue 8 Dec</div></div></div>
+          <div class="poster type"><div class="big">Atlas<br>Coffeehouse</div><div class="kind">Café · Bukit Timah</div><div class="tx"><div class="v"><span class="dot" style="background:var(--goback)"></span>Would go back</div><div class="mt" style="margin-top:3px">Sun 6 Dec</div></div></div>
+          <div class="poster"><img src="atlas.jpg"><div class="g"></div><div class="tx"><div class="v"><span class="dot" style="background:var(--obsessed)"></span>Obsessed</div><div class="nm">Atlas</div><div class="mt">Sun 6 Dec</div></div></div>
+        </div>
+      </div>
+            <div class="fadeb"></div>
+      <div class="tabbar">
+        <div class="tab on"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Home</div>
+        <div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Friends</div>
+        <div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg>Passport</div>
+      </div>
+    </div></div></figure>
+  </div>
+  <div class="notes">
+    <div><b>One big font</b>Only the city name uses the display font. Section titles drop to the normal iPhone font, a size smaller.</div>
+    <div><b>Equal buttons</b>Recommend and Surprise are a quiet pair, not a red block beside a grey one.</div>
+    <div><b>Quieter details</b>Pins are small dots, not icon badges. The verdict is a small line, not a sticker. A spot with no photo gets a name card, not a street view stamped "Maps".</div>
+  </div>
+</section>
+
+<!-- ======================= PLACE ======================= -->
+<section class="pair" id="place">
+  <h2>A spot</h2>
+  <p class="lede">The photo does the work. Everything else gets out of the way.</p>
+  <div class="phones">
+    <figure><figcaption><i></i>Now</figcaption><div class="phone"><img class="shot" src="b-place.png"></div></figure>
+    <figure><figcaption class="fixed"><i></i>Fixed</figcaption><div class="phone"><div class="app">
+      <div class="status" style="color:#fff"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#fff" opacity=".4" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/></svg></span></div>
+      <div class="hero"><img src="atlas.jpg"><div class="g"></div></div>
+      <div class="topbtns">
+        <div class="iconbtn glass"><svg class="ico" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></svg></div>
+        <div class="grp">
+          <div class="iconbtn glass"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8"/></svg></div>
+          <div class="iconbtn glass"><svg class="ico" viewBox="0 0 24 24" style="fill:#F5EEE7"><path d="M7 3.5h10v17l-5-3.6-5 3.6z"/></svg></div>
+        </div>
+      </div>
+      <div class="p-title">
+        <div class="nm disp">Atlas</div>
+        <div class="mt">Bar · Gin and champagne · Bugis</div>
+        <div class="vd"><span class="dot" style="background:var(--obsessed)"></span>Obsessed <span>· been once</span></div>
+      </div>
+      <div class="actions">
+        <div><div class="c"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2.8 21.2 12 12 21.2 2.8 12z"/><path d="M9.5 14v-2.2a1 1 0 0 1 1-1h4M12.8 8.8l2 2-2 2"/></svg></div>Directions</div>
+        <div><div class="c"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>Book</div>
+        <div><div class="c"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1"/></svg></div>Call</div>
+        <div><div class="c"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg></div>Website</div>
+      </div>
+      <div class="rows" style="top:550px">
+        <div class="row"><span class="k">Hours</span><span class="v">Closed · opens 12 PM</span></div>
+        <div class="row"><span class="k">You had</span><span class="v">Atlas martini</span></div>
+        <div class="row"><span class="k">Last went</span><span class="v">Sun 6 Dec</span></div>
+        <div class="row"><span class="k">Friends</span><span class="v"><span class="mini-av">M</span>Mei · Obsessed</span></div>
+        <div class="row"><span>What people are saying</span><span class="v"><svg class="ico" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></div>
+      </div>
+      <div class="fadeb"></div>
+      <div class="cta"><div class="pill-btn" style="background:var(--wine);color:#fff">Log round 2</div></div>
+    </div></div></figure>
+  </div>
+  <div class="notes">
+    <div><b>Photo edge to edge</b>No pills stamped on it ("Obses…" was getting cut off). The name sits where the photo fades out.</div>
+    <div><b>Plain round buttons</b>Directions, Book, Call and Website stop being four red boxes.</div>
+    <div><b>Rows, not boxes</b>Hours, what you had and friends sit in rows with fine lines. Red is saved for the one thing to tap: Log round 2.</div>
+  </div>
+</section>
+
+<!-- ======================= MOMENT ======================= -->
+<section class="pair" id="moment">
+  <h2>After you log</h2>
+  <p class="lede">The B headline you picked, without the red wash and the four tiles.</p>
+  <div class="phones">
+    <figure><figcaption><i></i>Now</figcaption><div class="phone"><img class="shot" src="b-moment.png"></div></figure>
+    <figure><figcaption class="fixed"><i></i>Fixed</figcaption><div class="phone"><div class="app">
+      <div class="status" style="color:#fff"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#fff"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#fff" opacity=".4" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/></svg></span></div>
+      <div class="m-hero"><img src="burnt.jpg"><div class="g"></div></div>
+      <div class="m-top">
+        <div class="logged glass"><span class="tick"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0D0A09" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>Logged</div>
+        <div class="m-date">Thu 10 Dec · Brunch</div>
+      </div>
+      <div class="m-head">
+        <div class="where">Burnt Ends · Dempsey</div>
+        <h1 class="disp">Your new favourite restaurant.</h1>
+        <div class="sub">Straight to the top of your 6 restaurants.</div>
+      </div>
+      <div class="rows m-rows" style="top:586px">
+        <div class="row"><span class="k">Verdict</span><span class="v"><span class="dot" style="background:var(--obsessed);margin-right:0"></span>Obsessed</span></div>
+        <div class="row"><span class="k">With</span><span class="v"><span class="mini-av" style="background:#3F6B4A">P</span>Priya · Date night</span></div>
+        <div class="row"><span class="k">Spot</span><span class="v num">12 · your 7th in Singapore</span></div>
+      </div>
+      <div class="m-btns">
+        <div class="pill-btn" style="flex:1;background:var(--raised2);color:var(--ink)">Make a poster</div>
+        <div class="pill-btn" style="flex:1;background:var(--wine);color:#fff">Done</div>
+      </div>
+    </div></div></figure>
+  </div>
+  <div class="notes">
+    <div><b>Your photo sets the mood</b>No red (or olive) wash over the whole screen. The photo fades into a dark ground.</div>
+    <div><b>One headline</b>The best news leads, in one size. "Spot 12" moves down to a quiet row.</div>
+    <div><b>Three calm rows</b>The four tiles and three chips become verdict, who you were with, and the count.</div>
+  </div>
+</section>
+
+<!-- ======================= PASSPORT ======================= -->
+<section class="pair" id="passport">
+  <h2>Passport</h2>
+  <p class="lede">Numbers that look like a stats page, not a billboard.</p>
+  <div class="phones">
+    <figure><figcaption><i></i>Now</figcaption><div class="phone"><img class="shot" src="b-passport.png"></div></figure>
+    <figure><figcaption class="fixed"><i></i>Fixed</figcaption><div class="phone"><div class="app">
+      <div class="status"><span class="t">9:41</span><span class="isl"></span><span class="r"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#F5EEE7"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#F5EEE7"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#F5EEE7"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#F5EEE7"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="#F5EEE7" opacity=".4" fill="none"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#F5EEE7"/></svg></span></div>
+      <div class="h-top">
+        <div class="h-date">Collecting since October 2026</div>
+        <div class="h-row">
+          <div class="h-city disp">Passport</div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="iconbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
+            <div class="avatar">A</div>
+          </div>
+        </div>
+      </div>
+      <div class="seg"><div class="on">Everything</div><div>Restaurants</div><div>Cafés</div><div>Bars</div></div>
+      <div class="ht">
+        <div class="art">2026</div>
+        <div><b>Your 2026 Hot Takes</b><span>Your year in food and drink</span></div>
+        <div class="play"><svg width="13" height="13" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="#0D0A09"/></svg></div>
+      </div>
+      <div class="pstats num">
+        <div><div class="n">12</div><div class="l">spots</div></div>
+        <div><div class="n">13</div><div class="l">visits</div></div>
+        <div><div class="n">2</div><div class="l">cities</div></div>
+        <div><div class="n">9</div><div class="l">new areas</div></div>
+      </div>
+      <div class="critic">
+        <div class="lab">Critic type</div>
+        <h4>You're the Obsessed kind. Ten of your 13 were a yes.</h4>
+        <div class="chart num">
+          <div><div class="val">0</div><div class="bar" style="height:3px"></div></div>
+          <div><div class="val">1</div><div class="bar" style="height:18px"></div></div>
+          <div><div class="val">2</div><div class="bar" style="height:36px"></div></div>
+          <div><div class="val">5</div><div class="bar" style="height:88px"></div></div>
+          <div><div class="val top">5</div><div class="bar top" style="height:88px"></div></div>
+        </div>
+        <div class="chart-l"><div>Never</div><div>Meh</div><div>Solid</div><div>Go back</div><div style="color:var(--ink)">Obsessed</div></div>
+      </div>
+      <div class="rows p-rows">
+        <div class="row"><span>Money</span><span class="v"><span style="color:var(--ink2)">S$412 this year</span><svg class="ico" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></div>
+        <div class="row"><span>Cities</span><span class="v"><span style="color:var(--ink2)">Singapore, London</span><svg class="ico" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></div>
+      </div>
+      <div class="fadeb"></div>
+      <div class="tabbar">
+        <div class="tab"><svg class="ico" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>Home</div>
+        <div class="tab"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg>Friends</div>
+        <div class="tab on"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3Z"/></svg>Passport</div>
+      </div>
+    </div></div></figure>
+  </div>
+  <div class="notes">
+    <div><b>No 90pt number</b>"12 spots" is the same size as the other numbers, in a row with fine lines.</div>
+    <div><b>One red thing</b>Hot Takes becomes one slim row. The "12 spots" card and the filter outlines lose their red.</div>
+    <div><b>A quiet chart</b>One soft colour, with only your top verdict lit up.</div>
+  </div>
+</section>
+</body></html>

@@ -34,6 +34,8 @@ targets:
         com.apple.developer.applesignin: [Default]
         com.apple.developer.group-session: true
         com.apple.developer.weatherkit: true
+        # Instant friend alerts (Push.swift). Export for the App Store switches it to production.
+        aps-environment: development
     info:
       path: Info.plist
       properties:

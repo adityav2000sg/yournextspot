@@ -327,7 +327,7 @@ struct WalkPastPrimer: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }

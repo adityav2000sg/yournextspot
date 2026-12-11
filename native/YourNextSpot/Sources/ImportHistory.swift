@@ -875,7 +875,7 @@ struct RateImportsRow: View {
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .buttonStyle(.pressable)
         }
@@ -907,7 +907,7 @@ struct ImportSuggestion: View {
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                 }
                 .padding(12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .buttonStyle(.pressable)
         }

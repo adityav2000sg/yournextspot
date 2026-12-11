@@ -6,35 +6,57 @@ struct CalendarHomeRow: View {
     @ObservedObject private var watch = CalendarWatch.shared
 
     var body: some View {
-        if !watch.unlogged.isEmpty {
+        if let first = watch.unlogged.first {
             let n = watch.unlogged.count
+            let recent = Date.now.timeIntervalSince(first.date) < 6 * 86400
+            let day = recent ? first.date.formatted(.dateTime.weekday(.wide)) : first.date.formatted(.dateTime.day().month(.abbreviated))
+            let more = watch.unlogged.dropFirst().prefix(2).map(\.place.name)
             // The list opens from the app's root, not from this row: logging the last booking takes this row away,
             // and a sheet hung on it went too, taking the log screen and its "Logged" moment with it.
-            Button { AppRouter.shared.openCalendar = true } label: {
-                HStack(spacing: 12) {
-                    ZStack(alignment: .leading) {
-                        ForEach(Array(watch.unlogged.prefix(3).enumerated()), id: \.element.id) { i, b in
-                            PlaceThumb(place: b.place, size: CGSize(width: 96, height: 96), corner: 10)
-                                .frame(width: 36, height: 36)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
-                                .offset(x: CGFloat(i) * 18)
-                                .zIndex(Double(3 - i))
+            VStack(spacing: 10) {
+                Button { AppRouter.shared.openCalendar = true } label: {
+                    HStack(spacing: 12) {
+                        PlaceThumb(place: first.place, size: CGSize(width: 120, height: 120), corner: 14)
+                            .frame(width: 52, height: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("From your calendar", systemImage: "calendar")
+                                .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Ember.kicker).labelStyle(TightLabel())
+                            Text("\(first.place.name), \(day)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                            Text("How was it?").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
                         }
+                        Spacer(minLength: 4)
+                        Text("Rate").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 16).frame(minHeight: 36).emberFill(Capsule())
                     }
-                    .frame(width: 36 + CGFloat(min(n, 3) - 1) * 18, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(n) \(n == 1 ? "booking" : "bookings") to log").font(Typo.headline).foregroundStyle(Theme.ink)
-                        Text("From your calendar").font(Typo.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    .padding(12)
+                    .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 }
-                .padding(12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .buttonStyle(.pressable)
+                // More waiting: two ghost layers peek out underneath, like a stack of notifications.
+                .background(alignment: .bottom) {
+                    if n > 1 {
+                        ZStack(alignment: .bottom) {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ember.c(0x161010))
+                                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                                .padding(.horizontal, 28).offset(y: n > 2 ? 16 : 8).opacity(n > 2 ? 1 : 0)
+                            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Ember.c(0x1E1614))
+                                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                                .padding(.horizontal, 14).offset(y: 8)
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
+                .padding(.bottom, n > 1 ? (n > 2 ? 16 : 8) : 0)
+                if n > 1 {
+                    Text("\(n - 1) more: " + ListFormatter.localizedString(byJoining: more + (n > 3 ? ["\(n - 3) others"] : [])))
+                        .font(.system(size: 13.5)).foregroundStyle(Ember.ink3).lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
             }
-            .buttonStyle(.pressable)
-            .accessibilityLabel("\(n) calendar \(n == 1 ? "booking" : "bookings") to log")
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(n) calendar \(n == 1 ? "booking" : "bookings") to log. \(first.place.name), \(day). How was it?")
+            .accessibilityAddTraits(.isButton)
         }
     }
 }

@@ -1,0 +1,264 @@
+import SwiftUI
+import MapKit
+import EventKit
+
+// MARK: - Home, in Ember (docs/ember/EMBER.md, screens 01 and 03)
+// The map is the screen. Search, filters and Tonight's pick float on glass over it; four round actions sit under it;
+// then every section is its own shape: a photo row, a strip, a notification stack, a podium photo, decks, headlines, pills.
+
+extension Rating {
+    /// The verdict's word colour on char, hotter the better.
+    var emberText: Color {
+        switch self {
+        case .never: Ember.ink3
+        case .meh: Ember.c(0xA89892)
+        case .solid: Ember.c(0xFFC46B)
+        case .goBack: Ember.c(0xFF9A6E)
+        case .obsessed: Ember.c(0xFF6A5A)
+        }
+    }
+}
+
+extension Experience {
+    /// Map pins only: lit from the top-left.
+    var pinGradient: RadialGradient {
+        let stops: [UInt32] = switch self {
+        case .restaurant: [0xFFB199, 0xF0433A, 0xA3172B]
+        case .coffee: [0xF2C9A4, 0xC0844F, 0x7A4A2E]
+        case .bar: [0xB9F0C0, 0x4CB35E, 0x2F7D32]
+        }
+        return RadialGradient(colors: stops.map(Ember.c), center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 12)
+    }
+    var pinGlow: Color { self == .restaurant ? Ember.glow : self == .coffee ? Ember.c(0xC0844F) : Ember.c(0x4CB35E) }
+}
+
+/// A glowing map pin in the kind's colour. The better you rated it, the more it glows; it breathes.
+struct EmberPin: View {
+    let experience: Experience
+    var rating: Rating? = nil
+    var hollow = false
+    var breathe = true
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var lit = false
+    private var heat: Double {
+        switch rating { case .obsessed?: 0.7; case .goBack?: 0.5; case .solid?: 0.35; default: 0.22 }
+    }
+    var body: some View {
+        Group {
+            if hollow {
+                Circle().strokeBorder(experience.pinGlow, lineWidth: 2.5)
+                    .background(Circle().fill(Ember.char.opacity(0.6)))
+                    .frame(width: 14, height: 14)
+            } else {
+                Circle().fill(experience.pinGradient)
+                    .overlay(Circle().strokeBorder(.white.opacity(0.85), lineWidth: 2))
+                    .frame(width: 18, height: 18)
+                    .shadow(color: experience.pinGlow.opacity(lit ? min(1, heat + 0.25) : heat), radius: 8)
+                    .scaleEffect(lit ? 1.08 : 1)
+            }
+        }
+        .onAppear {
+            guard breathe, !still, !hollow else { return }
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(Double.random(in: 0...1.2))) { lit = true }
+        }
+    }
+}
+
+/// The best few spots on the map: their photo in an ember ring, with a small point.
+struct PhotoBubble: View {
+    let place: Place
+    var body: some View {
+        VStack(spacing: -4) {
+            PlaceThumb(place: place, size: CGSize(width: 120, height: 120), corner: 30)
+                .frame(width: 50, height: 50)
+                .clipShape(Circle())
+                .padding(3)
+                .background(Circle().fill(Ember.fill))
+                .shadow(color: Ember.glow.opacity(0.55), radius: 12, y: 4)
+            Rectangle().fill(Ember.ember).frame(width: 10, height: 10).rotationEffect(.degrees(45))
+                .zIndex(-1)
+        }
+    }
+}
+
+/// The four round actions under the map. They carry Surprise and Showdown, so nothing from "Can't decide?" is lost.
+struct HomeActions: View {
+    @EnvironmentObject var sd: Showdown
+    var onLog: () -> Void
+    var onRecommend: () -> Void
+    var onSurprise: () -> Void
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            RoundAction(icon: "plus", label: "Log it", primary: true, action: onLog)
+                .frame(maxWidth: .infinity)
+                .accessibilityHint("Find a spot and log it")
+            RoundAction(icon: "safari", label: "Recommend", action: onRecommend)
+                .zoomTile("recommend", corner: 28)
+                .frame(maxWidth: .infinity)
+                .accessibilityHint("Picks one spot near you that suits the time of day")
+            RoundAction(icon: "dice", label: "Surprise", action: onSurprise)
+                .zoomTile("surprise", corner: 28)
+                .frame(maxWidth: .infinity)
+                .accessibilityHint("Choose how far you'll go and what you're after, then we pick")
+            RoundAction(icon: "flag", label: "Showdown") { sd.open() }
+                .zoomTile("showdown", corner: 28)
+                .frame(maxWidth: .infinity)
+                .accessibilityHint("Everyone swipes and one spot wins")
+        }
+    }
+}
+
+/// A Lately photo tile: the picture, with the name and verdict on the fade.
+struct LatelyTile: View {
+    let visit: Visit
+    var elsewhere: String? = nil
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, poster: true)).frame(width: 132, height: 168).clipped()
+            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 2) {
+                if let elsewhere { Text(elsewhere).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
+                Text(visit.place.name).font(Typo.display(17)).tracking(-0.4).foregroundStyle(.white).lineLimit(2)
+                Text(visit.rating.short).font(.system(size: 13, weight: .semibold)).foregroundStyle(visit.rating.emberText)
+            }
+            .padding(12)
+        }
+        .frame(width: 132, height: 168)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Every visit, day by day" as a strip of the last 35 days: quiet days short and grey, busy days tall and hot.
+struct VisitStrip: View {
+    @EnvironmentObject var store: Store
+    private static let days = 35
+    var body: some View {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let counts: [Int] = (0..<Self.days).reversed().map { back in
+            let d = cal.date(byAdding: .day, value: -back, to: today)!
+            return store.visits.filter { cal.isDate($0.visitDate, inSameDayAs: d) }.count
+        }
+        let start = cal.date(byAdding: .day, value: -(Self.days - 1), to: today)!
+        NavigationLink(value: Route.visits) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Every visit, day by day").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                    Spacer()
+                    Text("\(store.visits.count)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                }
+                HStack(alignment: .bottom, spacing: 0) {
+                    ForEach(Array(counts.enumerated()), id: \.offset) { _, n in
+                        Capsule()
+                            .fill(n == 0 ? AnyShapeStyle(Ember.ink.opacity(0.16)) : n == 1 ? AnyShapeStyle(Ember.c(0xFF6A3D)) : AnyShapeStyle(Ember.fill))
+                            .frame(width: 6, height: n == 0 ? 8 : n == 1 ? 28 : 48)
+                            .shadow(color: Ember.glow.opacity(n >= 2 ? 0.6 : 0), radius: 6)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: 48, alignment: .bottom)
+                HStack {
+                    Text(start.formatted(.dateTime.day().month(.abbreviated)))
+                    Spacer()
+                    Text("Today")
+                }
+                .font(.system(size: 13)).foregroundStyle(Ember.ink3)
+            }
+        }
+        .buttonStyle(.row)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Every visit, day by day. \(store.visits.count) visits.")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// A list as a deck: its first photo with two darker layers peeking out above.
+struct ListDeck: View {
+    let name: String
+    let places: [Place]
+    var count: Int? = nil
+    var icon = "bookmark.fill"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.c(0x2A1A17)).frame(width: 112, height: 140).offset(y: -12)
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.c(0x3A2420)).frame(width: 124, height: 140).offset(y: -6)
+                Group {
+                    if let p = places.first {
+                        PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
+                    } else {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.band)
+                            .overlay(Image(systemName: icon).font(.system(size: 28, weight: .semibold)).foregroundStyle(.white.opacity(0.85)))
+                    }
+                }
+                .frame(width: 136, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            .padding(.top, 12)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                let n = count ?? places.count
+                Text("\(n) \(n == 1 ? "spot" : "spots")").font(.system(size: 13)).foregroundStyle(Ember.ink2)
+            }
+        }
+        .frame(width: 136, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A section title in Ember: Bricolage, with an optional count beside it.
+struct EmberTitle: View {
+    let title: String
+    var count: String? = nil
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
+            if let count { Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+        }
+    }
+}
+
+/// "Make it yours": a wrap of glass pills, each one doing the thing it says.
+struct MakeItYoursPills: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var queue = RateQueue.shared
+    @ObservedObject private var walk = WalkPast.shared
+    @AppStorage("walkPastPrimerDismissed") private var walkDismissed = false
+    @EnvironmentObject var session: Session
+    @ObservedObject private var card = WalletCard.shared
+    @State private var calendar = EKEventStore.authorizationStatus(for: .event)
+    @ObservedObject private var router = AppRouter.shared
+    var onImport: () -> Void
+    var body: some View {
+        let importing = ImportSuggestion.shows(store: store, queue: queue)
+        let walking = !walk.enabled && !walkDismissed && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo
+        let bookings = calendar != .fullAccess && store.spotCount >= 1
+        let wallet = WalletPromo.showsOnHome(card, signedIn: session.user != nil)
+        Group {
+            if importing || walking || bookings || wallet {
+                VStack(alignment: .leading, spacing: 16) {
+                    EmberTitle(title: "Make it yours")
+                    FlowLayout(spacing: 10) {
+                        if importing { GlassButton(title: "Bring in Google Maps", icon: "mappin.and.ellipse", action: onImport) }
+                        if bookings { GlassButton(title: "Find bookings", icon: "calendar") { AppRouter.shared.openCalendar = true } }
+                        if walking { GlassButton(title: "Walk-past nudges", icon: "bell") { walk.setEnabled(true) } }
+                    }
+                    WalletPromo(onHome: true)
+                }
+            }
+        }
+        .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+        .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
+    }
+}
+
+extension Store {
+    /// Each place's best verdict, by place id.
+    var bestRatings: [String: Rating] {
+        var best: [String: Rating] = [:]
+        for v in visits where (best[v.place.id]?.rawValue ?? 0) < v.rating.rawValue { best[v.place.id] = v.rating }
+        return best
+    }
+}

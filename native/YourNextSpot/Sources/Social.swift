@@ -252,7 +252,7 @@ struct BothWantCard: View {
             .padding(14)
         }
         .frame(width: 260)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
@@ -330,7 +330,7 @@ struct MatchBanner: View {
                 }
             }
             .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -351,7 +351,7 @@ struct TripBanner: View {
                 Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.tertiary)
             }
             .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

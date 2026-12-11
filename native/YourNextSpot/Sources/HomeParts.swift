@@ -8,13 +8,21 @@ import MapKit
 /// is always there when you pinch out; the strip under it jumps the frame between your cities.
 struct HomeHero: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
     @ObservedObject private var where_ = Whereabouts.shared
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
+    /// The status bar's height: the map runs up under it, the controls sit below it.
+    var top: CGFloat
+    @Binding var showSearch: Bool
+    @Binding var showProfile: Bool
     @State private var flying = false
     @State private var flight = 0
+    /// The filter chips: they filter the pins on the map.
+    @State private var kind: Experience? = nil
     /// When the globe last played. Coming back to Home plays it again, but not on every quick hop to a spot and back.
     private static var lastFlight = Date.distantPast
+    static let height: CGFloat = 560
 
     private func flyIfDue(force: Bool = false) {
         guard !still, !AppConfig.demo else { return }
@@ -24,31 +32,45 @@ struct HomeHero: View {
         flying = true
     }
 
+    private func locate() async { await Whereabouts.shared.update(store: store) }
+
     var body: some View {
         let city = store.city
         let pins = store.allPins
-        let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }
-        let countries = Set(store.visits.map { $0.place.country.uppercased() }.filter { !$0.isEmpty }).count
+        let best = store.bestRatings
+        let visited = pins.visited.filter { kind == nil || $0.experience == kind }
+        let wants = pins.wants.filter { kind == nil || $0.experience == kind }
+        // The best few here show their photo: obsessed, in your ranking's order.
+        let stars: [Place] = Array(Experience.allCases.flatMap { store.ranked($0) }
+            .filter { best[$0.id] == .obsessed && ($0.cityKey == city.id || city.id.isEmpty) && (kind == nil || $0.experience == kind) }
+            .prefix(3))
+        let starIDs = Set(stars.map(\.id))
+        let kinds = Experience.allCases.filter { e in pins.visited.contains { $0.experience == e } }
         // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
         let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
-        VStack(spacing: 0) {
-            // The map opens the full map; the spot count under it opens Your spots. Two links side by side, not one
-            // inside the other (a link inside another link's label never gets the tap).
+        ZStack(alignment: .top) {
+            // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(initialPosition: .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: city.span, longitudeDelta: city.span)))) {
-                    ForEach(pins.visited) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience) }
+                Map(initialPosition: .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
+                                                                span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span)))) {
+                    ForEach(wants) { p in
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
                             .annotationTitles(.hidden)
                     }
-                    ForEach(pins.wants) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { Pin(experience: p.experience, hollow: true) }
+                    ForEach(visited.filter { !starIDs.contains($0.id) }) { p in
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                            EmberPin(experience: p.experience, rating: best[p.id], breathe: visited.count <= 60)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                    ForEach(stars) { p in
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { PhotoBubble(place: p) }
                             .annotationTitles(.hidden)
                     }
                 }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .allowsHitTesting(false)
                 .id("\(city.id)|\(where_.nearby == true)")
-                .frame(height: 230)
                 // The world turns to your city and dives in, then fades to your map with its pins.
                 .overlay {
                     if flying {
@@ -59,38 +81,100 @@ struct HomeHero: View {
                         .transition(.opacity)
                     }
                 }
-                .contentShape(Rectangle())   // the map ignores touches, so make the whole picture open the full map
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").scaledFont(13, .semibold, cap: 1.35)
-                        .foregroundStyle(Theme.ink).frame(width: 34, height: 34).background(.regularMaterial, in: Circle()).padding(12)
+                // Darker under the status bar, fading into char at the bottom.
+                .overlay {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 120)
+                        Spacer()
+                        LinearGradient(colors: [.clear, Theme.ground.opacity(0.85), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 190)
+                    }
+                    .allowsHitTesting(false)
                 }
+                .frame(height: Self.height)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Your map")
+            .accessibilityHint("Opens the full map")
 
-            HStack(spacing: 0) {
-                // Tapping your spot count opens the full list of them.
-                NavigationLink(value: Route.spots) {
-                    HeroStat(value: Double(store.spotCount), label: store.spotCount == 1 ? "spot" : "spots")
+            VStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    Button { showSearch = true } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
+                            Text("Search spots, areas, dishes").font(.system(.body)).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(Ember.ink2)
+                        .padding(.horizontal, 16).frame(height: 44)
+                        .glass(Capsule(), dark: false)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
+                    .accessibilityLabel("Search and add")
+                    ProfileCircle(showProfile: $showProfile)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows every spot you've been")
-                Divider().frame(height: 34)
-                // City and country coverage lives on Passport; Home keeps it simple.
-                HeroStat(value: Double(store.monthCount), label: "this month")
-                Divider().frame(height: 34)
-                if countries > 1 { HeroStat(value: Double(countries), label: "countries") }
-                else if cities.count > 1 { HeroStat(value: Double(cities.count), label: "cities") }
-                else { HeroStat(value: Double(store.wantToGo.count), label: "to try") }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Button { withAnimation(.snappy) { kind = nil } } label: {
+                            Chip(text: "All \(store.spotCount)", selected: kind == nil, overImagery: true)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityAddTraits(kind == nil ? .isSelected : [])
+                        if kinds.count > 1 {
+                            ForEach(kinds) { e in
+                                Button { withAnimation(.snappy) { kind = kind == e ? nil : e } } label: {
+                                    Chip(text: e.name, selected: kind == e, overImagery: true)
+                                }
+                                .buttonStyle(.pressable)
+                                .accessibilityAddTraits(kind == e ? .isSelected : [])
+                            }
+                        }
+                    }
+                }
+                .scrollClipDisabled()
             }
-            .padding(.vertical, 14)
-            .background(Theme.card)
+            .padding(.top, top + 6)
+            .padding(.horizontal, 14)
+
+            TonightCard(glass: true)
+                .padding(.horizontal, 14)
+                .frame(height: Self.height, alignment: .bottom)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.ink.opacity(0.06), lineWidth: 1))
+        .frame(height: Self.height)
+        .task { await locate() }
         .onAppear { flyIfDue() }
         .onDisappear { flying = false }   // a flight cut short never leaves the globe stuck over the map
-        .onChange(of: phase) { _, p in if p == .active { flyIfDue() } }
-        .onChange(of: store.city.id) { flyIfDue() }
+        .onChange(of: phase) { _, p in if p == .active { flyIfDue(); Task { await locate() } } }
+        .onChange(of: store.city.id) { kind = nil; flyIfDue() }
+    }
+}
+
+/// Your photo or initial in a glass circle; opens Profile.
+struct ProfileCircle: View {
+    @EnvironmentObject var session: Session
+    @Binding var showProfile: Bool
+    var body: some View {
+        Button { showProfile = true } label: {
+            Group {
+                if let u = session.user, u.avatarVersion != nil {
+                    Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
+                        .padding(2)
+                } else {
+                    Group {
+                        if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
+                    }
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Ember.ink)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .glass(Circle(), dark: false)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.circle)
+        .accessibilityLabel("Profile")
     }
 }
 
@@ -449,7 +533,68 @@ struct TonightCard: View {
         for p in ps { _ = await PlaceImages.shared.image(for: p, size: Self.size) }
     }
 
+    /// Ember: the compact glass card that floats at the foot of Home's map.
+    var glass = false
+
+    /// Tonight's pick on glass: photo, a flame kicker, the name, the line, and an ember arrow.
+    @ViewBuilder private var compact: some View {
+        if let pick {
+            let place = pick.0, line = pick.1
+            ZoomLink(value: Route.place(place)) {
+                HStack(spacing: 14) {
+                    PlaceThumb(place: place, size: CGSize(width: 200, height: 200), corner: 18)
+                        .frame(width: 76, height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label(swapped?.place == place ? "Something new" : (RightNow.hour >= 17 || RightNow.hour < 3 ? "Tonight's pick" : "Today's pick"), systemImage: "flame.fill")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.kicker)
+                            .labelStyle(TightLabel())
+                        Text(place.name).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.75)
+                        Text(line).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    IconCircleLabel(icon: "arrow.right", size: 48, ember: true)
+                }
+                .padding(12)
+                .glass(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+            .id(place.id)
+            .transition(.opacity)
+            .contextMenu {
+                Button { Task { await shuffle() } } label: { Label("Show somewhere else", systemImage: "arrow.triangle.2.circlepath") }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let w = weather.now, let legal = w.legal {
+                    // Apple requires its Weather mark and a link to the data sources wherever WeatherKit data shows.
+                    Link(destination: legal) {
+                        AsyncImage(url: w.markDark) { $0.resizable().scaledToFit() } placeholder: { Text(" Weather").font(.system(size: 10)) }
+                            .frame(height: 9)
+                    }
+                    .foregroundStyle(Ember.ink3).padding(.trailing, 22).padding(.bottom, 6)
+                }
+            }
+        }
+    }
+
     var body: some View {
+        Group {
+            if glass { compact } else { full }
+        }
+        .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") {
+            RightNow.zone = await CityClock.zone(store.city)
+            await weather.refresh(city: store.city)
+            await choose()
+        }
+        .animation(.snappy, value: shown)
+        .onChange(of: store.city.id) { swapped = nil }
+        .animation(.spring(duration: 0.45), value: swapped)
+        .sensoryFeedback(.impact(weight: .light), trigger: swaps)
+        .sensoryFeedback(.warning, trigger: stuck)
+    }
+
+    private var full: some View {
         VStack(spacing: 0) {
             if let pick {
                 let place = pick.0, line = pick.1
@@ -551,16 +696,13 @@ struct TonightCard: View {
                 .disabled(shuffling)
             }
         }
-        .task(id: "\(store.city.id)|\(hour)|\(store.visits.count)|\(store.wantToGo.count)") {
-            RightNow.zone = await CityClock.zone(store.city)
-            await weather.refresh(city: store.city)
-            await choose()
-        }
-        .animation(.snappy, value: shown)
-        .onChange(of: store.city.id) { swapped = nil }
-        .animation(.spring(duration: 0.45), value: swapped)
-        .sensoryFeedback(.impact(weight: .light), trigger: swaps)
-        .sensoryFeedback(.warning, trigger: stuck)
+    }
+}
+
+/// A label with its icon close to its text.
+struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) { configuration.icon.font(.system(size: 11)); configuration.title }
     }
 }
 
@@ -573,16 +715,17 @@ struct LatelyCarousel: View {
                 ForEach(Array((store.cityVisits.isEmpty ? store.visits : store.cityVisits).prefix(12).enumerated()), id: \.element.id) { i, v in
                     // A visit in another city says so on the card, so Lately reads right when you travel.
                     ZoomLink(value: Route.place(v.place)) {
-                        PosterCard(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
+                        LatelyTile(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
                     }
                         .buttonStyle(.pressable)
                         .staggerIn(i)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.margin)
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
     }
 }
 
@@ -646,65 +789,91 @@ struct BestOfCard: View {
         let kinds = Experience.allCases.filter { !here($0).isEmpty }
         if !kinds.isEmpty {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
-            let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(5))
-            let lead = current?.color ?? Theme.primary
-            VStack(alignment: .leading, spacing: 12) {
-                // Every spot, not just the top five: the full list, sortable and searchable.
-                NavigationLink(value: Route.ranking(current)) {
-                    SectionHeader(title: "Your best", action: store.spotCount > top.count ? "Full ranking" : nil)
+            let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(3))
+            let best = store.bestRatings
+            let caption: (Place) -> String = { p in [p.experience.single, p.area, best[p.id]?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    EmberTitle(title: store.city.id.isEmpty ? "Your best" : "Your best in \(store.city.name)")
+                    Spacer(minLength: 8)
+                    if store.spotCount > top.count {
+                        // Every spot, not just the top three: the full list, sortable and searchable.
+                        NavigationLink(value: Route.ranking(current)) {
+                            HStack(spacing: 3) { Text("Full ranking"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                        }
+                        .buttonStyle(.textLink)
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, Theme.margin)
                 if kinds.count > 1 {
                     // Scrolls sideways on a small phone or with large text, rather than squashing the pills.
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            Button { withAnimation(.snappy) { kind = nil } } label: { TagChip(text: "Overall", color: Theme.primary, selected: current == nil) }
+                            Button { withAnimation(.snappy) { kind = nil } } label: { Chip(text: "Overall", selected: current == nil) }
                                 .buttonStyle(.pressable)
                                 .accessibilityAddTraits(current == nil ? .isSelected : [])
                             ForEach(kinds) { e in
-                                Button { withAnimation(.snappy) { kind = e } } label: { TagChip(text: e.name, color: e.color, selected: e == current) }
+                                Button { withAnimation(.snappy) { kind = e } } label: { Chip(text: e.name, selected: e == current) }
                                     .buttonStyle(.pressable)
                                     .accessibilityAddTraits(e == current ? .isSelected : [])
                             }
                         }
+                        .padding(.horizontal, Theme.margin)
                     }
                     .scrollClipDisabled()
                 }
+                if let first = top.first {
+                    // Number one, full-bleed: the photo, a giant hot "1", and the name on the fade.
+                    ZoomLink(value: Route.place(first)) {
+                        ZStack(alignment: .bottomLeading) {
+                            Color.clear.overlay(PlaceThumb(place: first, size: CGSize(width: 780, height: 560), corner: 0, hero: true))
+                                .frame(height: 280).clipped()
+                            LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: Theme.ground.opacity(0.7), location: 0.75),
+                                                   .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                            HStack(alignment: .bottom, spacing: 10) {
+                                Text("1").font(Typo.display(96)).tracking(-3).hotText()
+                                    .shadow(color: Ember.glow.opacity(0.5), radius: 16)
+                                    .padding(.bottom, -14)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(first.name).font(Typo.display(36)).tracking(-1.1).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.7)
+                                    Text(caption(first)).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                                }
+                                .padding(.bottom, 4)
+                            }
+                            .padding(.horizontal, Theme.margin)
+                        }
+                        .frame(height: 280)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                }
                 VStack(spacing: 0) {
-                    ForEach(Array(top.enumerated()), id: \.element.id) { i, p in
+                    ForEach(Array(top.dropFirst().enumerated()), id: \.element.id) { i, p in
                         ZoomLink(value: Route.place(p)) {
-                            HStack(spacing: 14) {
-                                Text("\(i + 1)").font(Typo.display(26)).foregroundStyle(i == 0 ? lead : Theme.ink.opacity(0.35))
-                                    .frame(width: 26)
-                                PlaceThumb(place: p, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
+                            HStack(spacing: 16) {
+                                Text("\(i + 2)").font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3)).frame(width: 30)
+                                PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text([p.cuisine, p.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(caption(p)).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                             }
                             .padding(.vertical, 10)
                         }
-                        .buttonStyle(.pressable)
-                        if i < top.count - 1 { Divider().padding(.leading, 92) }
+                        .buttonStyle(.row)
                     }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 4)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .padding(.horizontal, Theme.margin)
                 // Every spot you've been to, everywhere: one tap, always here.
                 ZoomLink(value: Route.spots) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "list.bullet").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                        Text("All your spots").font(Typo.headline).foregroundStyle(Theme.ink)
-                        Spacer()
-                        Text("\(store.spotCount)").font(Typo.headline).monospacedDigit().foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    HStack(spacing: 6) {
+                        Text("All \(store.spotCount) of your spots")
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
                     }
-                    .padding(.horizontal, 16).frame(minHeight: 52)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.glass)
+                .padding(.horizontal, Theme.margin)
             }
         }
     }
@@ -734,7 +903,7 @@ struct FriendRequestRow: View {
             .buttonStyle(.plain)
         }
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .transition(.opacity)
     }
 }
@@ -749,8 +918,8 @@ struct OnYourPlate: View {
     var body: some View {
         // The same tests each card makes for itself, so the title never sits over an empty section.
         if !store.incoming.isEmpty || !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
-            TidyStack {
-                SectionHeader(title: "On your plate")
+            TidyStack(spacing: 12) {
+                EmberTitle(title: "Waiting on you").padding(.bottom, 4)
                 // Someone added your code: say yes right here.
                 ForEach(store.incoming) { f in FriendRequestRow(friend: f) }
                 // Landed somewhere new, or you and a friend both want the same spot.

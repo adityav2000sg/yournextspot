@@ -57,7 +57,7 @@ struct AwayCard: View {
                 .accessibilityLabel("Add a spot here")
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }
 }

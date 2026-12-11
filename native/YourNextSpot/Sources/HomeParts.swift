@@ -81,12 +81,14 @@ struct HomeHero: View {
                         .transition(.opacity)
                     }
                 }
-                // Darker under the status bar, fading into char at the bottom.
+                // Darker under the status bar at night (a cream veil by day), fading into the ground at the bottom.
                 .overlay {
                     VStack(spacing: 0) {
-                        LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 120)
+                        LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 120)
                         Spacer()
-                        LinearGradient(colors: [.clear, Theme.ground.opacity(0.85), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 190)
+                        // A short fade, so the map runs on behind Tonight's pick and right down to the round actions.
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: Theme.ground.opacity(0.7), location: 0.6),
+                                               .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 96)
                     }
                     .allowsHitTesting(false)
                 }

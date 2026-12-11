@@ -207,7 +207,7 @@ struct WordOnTheStreet: View {
         }
         .padding(state.isIdle ? 0 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(state.isIdle ? Color.clear : Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .background(Color.clear, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .sheet(item: Binding(get: { open.map(WebPage.init) }, set: { open = $0?.url })) { SafariView(url: $0.url).ignoresSafeArea() }
     }
 

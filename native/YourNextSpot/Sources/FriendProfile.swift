@@ -226,7 +226,7 @@ struct FriendProfileView: View {
             stat(s.monthSpots, "this month")
         }
         .padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             if s.partial {
                 Text("From their latest posts").font(.caption2).foregroundStyle(.tertiary).padding(.leading, 14).offset(y: 18)
@@ -311,7 +311,7 @@ struct FriendProfileView: View {
                             }
                             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
                             .padding(.horizontal, 12).frame(minHeight: 36)
-                            .background(on ? Theme.primary : Theme.card, in: Capsule())
+                            .background(on ? Theme.primary : Ember.solidGlass, in: Capsule())
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -357,7 +357,7 @@ struct FriendProfileView: View {
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
 
@@ -375,7 +375,7 @@ struct FriendProfileView: View {
                         ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
                     }
                 }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 if visits.count > 8 && !showAll {
                     Button("Show all \(visits.count)") { withAnimation(.snappy) { showAll = true } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
@@ -387,7 +387,7 @@ struct FriendProfileView: View {
     private func note(_ t: String) -> some View {
         Text(t).font(Typo.body).foregroundStyle(.secondary)
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
@@ -460,7 +460,7 @@ struct BothBeenList: View {
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .padding(16)
             if shown.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(.secondary).padding() }
         }

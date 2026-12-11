@@ -120,12 +120,12 @@ struct PhoneVerifyView: View {
                         } label: {
                             Text("\(flag(region)) +\(cc)").font(Typo.headline).foregroundStyle(Theme.ink)
                                 .padding(.horizontal, 12).frame(height: 52)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         TextField("Mobile number", text: $number)
                             .keyboardType(.phonePad).textContentType(.telephoneNumber).focused($focus)
                             .font(Typo.headline).padding(.horizontal, 14).frame(height: 52)
-                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     PrimaryButton(title: busy ? "Sending…" : "Text me a code", icon: "message") { Task { await send() } }
                         .disabled(busy || full == nil).opacity(busy || full == nil ? 0.5 : 1)
@@ -133,7 +133,7 @@ struct PhoneVerifyView: View {
                     TextField("123456", text: $code)
                         .keyboardType(.numberPad).textContentType(.oneTimeCode).focused($focus)
                         .font(Typo.display(30)).multilineTextAlignment(.center).frame(height: 64)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .onChange(of: code) { _, c in if c.filter(\.isNumber).count == 6 { Task { await confirm() } } }
                     PrimaryButton(title: busy ? "Checking…" : "Confirm", icon: "checkmark") { Task { await confirm() } }
                         .disabled(busy || code.filter(\.isNumber).count != 6).opacity(busy || code.filter(\.isNumber).count != 6 ? 0.5 : 1)

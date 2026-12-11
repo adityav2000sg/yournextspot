@@ -165,7 +165,7 @@ struct BookSheet: View {
                 Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 14).frame(minHeight: 56)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

@@ -132,9 +132,9 @@ struct PlacePage: View {
         .sheet(item: $sheet) { s in
             switch s {
             case .log: LogVisitView(place: enriched)
-            case .cover: CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationCornerRadius(28)
+            case .cover: CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .edit(let v): LogVisitView(place: v.place, editing: v)
-            case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationCornerRadius(28)
+            case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
             }
         }
@@ -273,7 +273,7 @@ struct PlacePage: View {
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
                                   google: TableBooking.google(place, near: item?.placemark.locality ?? place.area)) { url in sheet = .web(url) }
-                            .presentationDetents([.medium])
+                            .presentationDetents([.medium]).presentationBackground(Theme.ground)
                     }
             }
             RoundAction(icon: "phone", label: "Call") {
@@ -402,7 +402,7 @@ struct PlacePage: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .transition(.opacity)
         }
     }
@@ -567,7 +567,7 @@ struct ActionTile: View {
                 Text(title).font(Typo.caption.weight(.medium)).foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, minHeight: 66)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -656,7 +656,7 @@ struct CoverPicker: View {
             .background(Theme.ground)
             .navigationTitle("Cover photo")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .task { await load() }
     }
@@ -780,7 +780,7 @@ struct VisitPoster<Actions: View>: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.card)
+        .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 

@@ -78,7 +78,7 @@ struct SearchAddView: View {
             .background(Theme.ground)
             .navigationTitle("Find a spot")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
@@ -126,7 +126,7 @@ struct SearchAddView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 54)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Theme.primary : .clear, lineWidth: 1.5))
         .shadow(color: Theme.primary.opacity(focused ? 0.18 : 0), radius: 14, y: 4)
         .animation(.easeOut(duration: 0.25), value: focused)
@@ -553,7 +553,7 @@ struct ResultGroup<Content: View>: View {
             Text(title).font(Typo.headline)
             VStack(spacing: 0) { content }
                 .padding(.bottom, -1)   // hide the last row's divider under the card's edge
-                .background(Theme.card)
+                .background(Ember.ink.opacity(0.045))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
     }
@@ -756,7 +756,7 @@ struct SearchingPulse: View {
                 }
             }
             .padding(14)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .frame(maxWidth: .infinity)
         .onAppear { breathe = true }
@@ -780,6 +780,6 @@ struct WayTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(hero ? Theme.primary : Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(hero ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

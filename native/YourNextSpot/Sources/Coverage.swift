@@ -123,7 +123,7 @@ struct CoverageView: View {
                     stat("\(countries.filter { !$0.code.isEmpty }.count)", countries.count == 1 ? "country" : "countries")
                 }
                 .padding(.vertical, 14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
 
                 ForEach(countries) { c in
                     VStack(alignment: .leading, spacing: 12) {
@@ -187,6 +187,6 @@ struct CoverageView: View {
             }
         }
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }

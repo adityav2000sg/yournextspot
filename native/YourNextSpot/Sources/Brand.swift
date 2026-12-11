@@ -415,7 +415,7 @@ struct CompareButton: View {
         Button(action: action) {
             Text(title).font(Typo.display(22)).foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 64)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ink.opacity(0.08)))
         }
         .buttonStyle(.plain)

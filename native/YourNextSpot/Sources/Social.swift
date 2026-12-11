@@ -307,7 +307,7 @@ struct BothBeenSection: View {
                         ZoomLink(value: Route.place(m.place.place)) { row(m) }.buttonStyle(.plain)
                     }
                 }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
     }
@@ -427,7 +427,7 @@ struct TripListView: View {
             }
             .background(Theme.ground)
             .appDestinations()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
         }
     }
 
@@ -452,7 +452,7 @@ struct TripListView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func lovedBy(_ p: Social.CityPlace) -> String {

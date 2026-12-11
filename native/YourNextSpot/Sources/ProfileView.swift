@@ -132,7 +132,7 @@ struct ProfileView: View {
                 }
 
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
 
                 Section {
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
@@ -151,7 +151,7 @@ struct ProfileView: View {
             // phone's actual setting (the screen's trait isn't affected by the app's own override).
             .preferredColorScheme(.dark)   // Ember is a dark design
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
             .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }
@@ -220,7 +220,7 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: () -> Content
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
     var body: some View {
-        List { Group { content() }.listRowBackground(Theme.card) }
+        List { Group { content() }.listRowBackground(emberRow) }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .foregroundStyle(Theme.ink)
@@ -361,7 +361,7 @@ struct BlockedView: View {
                     Spacer()
                     Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
             }
         }
         .scrollContentBackground(.hidden)
@@ -392,7 +392,7 @@ struct SignInButtons: View {
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
                 }
                 .buttonStyle(.plain)

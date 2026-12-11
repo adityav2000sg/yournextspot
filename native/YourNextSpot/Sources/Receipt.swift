@@ -343,7 +343,7 @@ struct ReceiptButton: View {
                 if reading { ProgressView() }
             }
             .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.pressable)
         .disabled(reading)
@@ -388,7 +388,7 @@ struct ReceiptButton: View {
                 result = "Added \(res.items.count) \(res.items.count == 1 ? "item" : "items"), \(Money.format(res.currency, res.yourCost)) for you."
                 onDone(res)
             }
-            .presentationDetents([.large]).presentationCornerRadius(28)
+            .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
         .sensoryFeedback(.success, trigger: result)
     }
@@ -486,7 +486,7 @@ struct ReceiptSheet: View {
                                         .font(Typo.caption).foregroundStyle(Theme.amberText)
                                 }
                             }
-                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : Theme.card)
+                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : emberRow)
                             .onChange(of: it.name) { _, _ in it.unsure = false }
                             .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
@@ -503,7 +503,7 @@ struct ReceiptSheet: View {
                                     Spacer()
                                     PriceField(value: $c.price, currency: cur)
                                 }
-                                .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : Theme.card)
+                                .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : emberRow)
                                 .onChange(of: c.price) { _, _ in c.unsure = false }
                             }
                             .onDelete { charges.remove(atOffsets: $0) }
@@ -557,7 +557,7 @@ struct ReceiptSheet: View {
                     Section { row("Your share", myShare, bold: true) }
                 }
                 }
-                .listRowBackground(Theme.card)
+                .listRowBackground(emberRow)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
@@ -578,11 +578,11 @@ struct ReceiptSheet: View {
             }
             .sheet(isPresented: $adding) {
                 AddReceiptItem(currency: cur, tint: tint) { items.append($0) }
-                    .presentationDetents([.height(320)]).presentationCornerRadius(28)
+                    .presentationDetents([.height(320)]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
             .sheet(isPresented: $addingCharge) {
                 AddReceiptItem(currency: cur, tint: tint, charge: true, suggested: leftover > 0.01 ? leftover : nil) { charges.append($0) }
-                    .presentationDetents([.height(440)]).presentationCornerRadius(28)
+                    .presentationDetents([.height(440)]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             }
             .onAppear {
                 if !loaded { loaded = true; items = read.items; charges = read.charges; totalText = read.total.map(Self.plain) ?? "" }
@@ -699,7 +699,7 @@ struct AddReceiptItem: View {
                             } label: {
                                 Text(p).font(Typo.secondary).foregroundStyle(name == p ? Theme.onPrimary : Theme.ink)
                                     .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .background(name == p ? tint : Theme.card, in: Capsule())
+                                    .background(name == p ? tint : Ember.solidGlass, in: Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -707,12 +707,12 @@ struct AddReceiptItem: View {
                 }
             }
             TextField(charge ? "Service charge 10%" : "What was it?", text: $name).focused($focus)
-                .font(Typo.body).padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .font(Typo.body).padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack {
                 Text(currency.isEmpty ? "Price" : currency).foregroundStyle(.secondary)
                 TextField("0.00", text: $price).keyboardType(.decimalPad)
             }
-            .font(Typo.body).padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .font(Typo.body).padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
             if charge {
                 Toggle("Takes money off (a discount)", isOn: $discount).tint(tint).font(Typo.secondary)
             }

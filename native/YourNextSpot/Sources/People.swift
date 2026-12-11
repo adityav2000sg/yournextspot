@@ -114,9 +114,10 @@ struct WhoWasThereSheet: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search names")
             .searchFocused($searching)
+            .scrollContentBackground(.hidden).background(Theme.ground)
             .navigationTitle("Who was there?")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .task {
                 searching = true
                 if canReadContacts { contacts = await Self.loadContacts() }

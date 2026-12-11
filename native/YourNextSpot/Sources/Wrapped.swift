@@ -228,7 +228,7 @@ struct WrappedView: View {
                             title: "My \(String(d.year)) on Chili") {
                 Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
             }
-            .presentationDetents([.height(160)])
+            .presentationDetents([.height(160)]).presentationBackground(Theme.ground)
         }
         // Drawn at a fixed size: the text never grows with Dynamic Type.
         .dynamicTypeSize(.large)

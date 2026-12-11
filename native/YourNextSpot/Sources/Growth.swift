@@ -193,7 +193,7 @@ struct InviteAskCard: View {
             }
         }
         .padding(24)
-        .presentationDetents([.height(360)])
+        .presentationDetents([.height(360)]).presentationBackground(Theme.ground)
         .presentationBackground(Theme.ground)
         .task { name = await Self.inviter(ask.code) }
     }

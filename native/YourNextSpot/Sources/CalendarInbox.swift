@@ -119,7 +119,7 @@ struct CalendarInboxView: View {
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showAll = true } label: { Image(systemName: "magnifyingglass") }
                         .accessibilityLabel("Search, logged and hidden bookings")
@@ -199,7 +199,7 @@ private struct BookingCard: View {
             }
             .padding(.horizontal, 14).padding(.bottom, 14).padding(.top, 4)
         }
-        .background(Theme.card)
+        .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }

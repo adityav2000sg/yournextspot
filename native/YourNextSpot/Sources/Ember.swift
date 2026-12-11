@@ -37,7 +37,7 @@ enum Ember {
     static let emberLo = c(0xA3172B)
     static let glow = c(0xF0433A)
     static let wine = c(0x8E0F1E)
-    static let bandA = c(0x3E0710), bandB = c(0x7A0D1C), bandC = c(0xB71C31)
+    static let bandA = c(0x4A0F08), bandB = c(0xB02A1A), bandC = c(0xF0563A)
     static let cream = c(0xFFF3E8)
     /// Selected chips: white with wine text at night, ink with cream text by day.
     static let selectedFill = d(u(0xFFFFFF), u(inkL))
@@ -78,7 +78,7 @@ enum Ember {
                                .init(color: c(0xFF6A3D), location: 0.70), .init(color: c(0xE5303F), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
-    /// Full-bleed wine bands, at 118°.
+    /// Full-bleed ember bands, at 118°: deep coal to hot ember.
     static var band: LinearGradient {
         LinearGradient(colors: [bandA, bandB, bandC], startPoint: UnitPoint(x: 0.03, y: 0.24), endPoint: UnitPoint(x: 0.97, y: 0.76))
     }
@@ -238,14 +238,14 @@ struct GlassButtonStyle: ButtonStyle {
     }
 }
 
-/// On wine bands: a cream capsule with wine text.
+/// On ember bands: a cream capsule with deep-ember text.
 struct CreamButtonStyle: ButtonStyle {
     var height: CGFloat = 46
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Ember.wine)
+            .foregroundStyle(Ember.emberLo)
             .padding(.horizontal, 20)
             .frame(minHeight: height)
             .background(Ember.cream, in: Capsule())

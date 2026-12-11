@@ -210,33 +210,30 @@ struct HotTakesBand: View {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ready ? "December only" : "\(WrappedData.daysToGo) \(WrappedData.daysToGo == 1 ? "day" : "days") to go")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.saffronText)
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
                     Text(WrappedData.title(year)).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
                     Text(ready ? "Your year, ranked and roasted." : "Served 1 December. Every spot you log until then counts.")
                         .font(.system(size: 14.5)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if ready {
-                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                    // On an ember band the button is the cream one, like Surprise me's icon: hot glyph, white glow.
+                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Ember.ember)
+                        .offset(x: 2)
                         .frame(width: 58, height: 58)
-                        .background(EmberFill(shape: Circle()))
-                        .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1.5))
-                        .shadow(color: Ember.glow.opacity(pulse ? 0.9 : 0.5), radius: pulse ? 18 : 10)
+                        .background(Circle().fill(.white))
+                        .shadow(color: .white.opacity(pulse ? 0.7 : 0.3), radius: pulse ? 18 : 8)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.vertical, 30)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .trailing) {
-                Text(String(year)).font(Typo.fixedDisplay(150)).tracking(-8).foregroundStyle(.white.opacity(0.07))
+                Text(String(year)).font(Typo.fixedDisplay(150)).tracking(-8).foregroundStyle(.white.opacity(0.12))
                     .fixedSize().offset(x: 60).accessibilityHidden(true)
             }
             .background {
-                // Char with an ember bloom, not the old wine.
-                ZStack {
-                    Ember.c(0x140A08)
-                    RadialGradient(colors: [Ember.ember.opacity(0.85), Ember.emberLo.opacity(0.45), .clear],
-                                   center: UnitPoint(x: 0.85, y: 0.5), startRadius: 0, endRadius: 320)
-                }
+                // The ember fill itself, the same as every main button.
+                Rectangle().fill(Ember.fill)
             }
             .clipped()
             .sameInBothModes()

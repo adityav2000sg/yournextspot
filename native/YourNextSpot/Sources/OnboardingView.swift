@@ -223,62 +223,98 @@ private struct HookStep: View {
         return (c, s.count > 1 && !s[1].isEmpty ? s[1] : nil)
     }
 
+    /// The spot the verdict card is showing; its pin glows on the map.
+    @State private var focus = 0
+    @Environment(\.accessibilityReduceMotion) private var still
+
     var body: some View {
+        let spots = IgnitingMap.spots
         ZStack(alignment: .bottom) {
-            IgnitingMap()
+            IgnitingMap(focus: focus % spots.count)
                 .ignoresSafeArea()
                 .overlay {
-                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0.7), location: 0), .init(color: .clear, location: 0.2),
-                                           .init(color: .clear, location: 0.4), .init(color: Theme.ground.opacity(0.92), location: 0.68),
-                                           .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea().allowsHitTesting(false)
-                }
-            VStack(alignment: .leading, spacing: 16) {
-                if let invite {
-                    // Someone sent you: their face first.
-                    HStack(spacing: 12) {
-                        InviterFace(name: inviter, size: 48)
-                        Text("\(inviter ?? "A friend") saved you a seat").font(.system(.headline)).foregroundStyle(Ember.ink)
+                    // Night falls from the top and pools under the words; an ember glow sits behind the card.
+                    ZStack {
+                        RadialGradient(colors: [Ember.glow.opacity(0.18), .clear], center: UnitPoint(x: 0.5, y: 0.62), startRadius: 10, endRadius: 300)
+                        LinearGradient(stops: [.init(color: Theme.ground.opacity(0.85), location: 0), .init(color: .clear, location: 0.16),
+                                               .init(color: .clear, location: 0.42), .init(color: Theme.ground.opacity(0.94), location: 0.64),
+                                               .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
                     }
-                    .padding(.leading, 6).padding(.trailing, 18).frame(height: 60)
-                    .glass(Capsule())
-                    .transition(.opacity)
-                    .task(id: invite.code) { inviter = await InviterFace.name(invite.code) }
+                    .ignoresSafeArea().allowsHitTesting(false)
                 }
-                HStack(spacing: 10) {
-                    Image("Logo").resizable().scaledToFit().frame(width: 34, height: 34)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    Text("Chili").font(Typo.display(22)).foregroundStyle(Ember.ink)
+
+            VStack(alignment: .leading, spacing: 0) {
+                // The brand, small, up top.
+                HStack(spacing: 9) {
+                    Image("Logo").resizable().scaledToFit().frame(width: 28, height: 28)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    Text("Chili").font(Typo.display(20)).foregroundStyle(Ember.ink)
                 }
-                Text("Never forget\na good spot.").font(Typo.display(50)).tracking(-1.6).lineSpacing(-8).foregroundStyle(Ember.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
-                    .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: 6) {
-                    EmberButton(title: invite == nil ? "Start my list" : "Join \(inviter ?? "them")", height: 56) { start() }
-                    if invite == nil && mayPaste {
-                        // A link copied from Messages before the install: one tap to bring it in.
-                        PasteButton(payloadType: String.self) { strings in
-                            guard let found = strings.lazy.compactMap(HookStep.parse).first else { return }
-                            Task { @MainActor in
-                                UserDefaults.standard.set([found.code, found.key ?? ""], forKey: "invite.waiting")
-                                buzz(.medium)
-                                withAnimation(.easeOut(duration: 0.4)) { invite = found }
-                            }
+                .padding(.top, 6)
+
+                Spacer(minLength: 12)
+
+
+                VStack(alignment: .leading, spacing: 16) {
+                    if let invite {
+                        // Someone sent you: their face first.
+                        HStack(spacing: 12) {
+                            InviterFace(name: inviter, size: 44)
+                            Text("\(inviter ?? "A friend") saved you a seat").font(.system(.headline)).foregroundStyle(Ember.ink)
                         }
-                        .labelStyle(.titleAndIcon)
-                        .buttonBorderShape(.capsule)
-                        .tint(Ember.solidGlass)
-                        .frame(height: 50)
-                        .accessibilityLabel("Use my invite")
+                        .padding(.leading, 6).padding(.trailing, 18).frame(height: 56)
+                        .glass(Capsule())
+                        .transition(.opacity)
+                        .task(id: invite.code) { inviter = await InviterFace.name(invite.code) }
                     }
-                    TextLink(title: "I already have an account") { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
+                    VStack(alignment: .leading, spacing: -6) {
+                        Text("Never forget").foregroundStyle(Ember.ink)
+                        Text("a good spot.").hotText()
+                            .shadow(color: Ember.glow.opacity(0.5), radius: 22)
+                    }
+                    .font(Typo.display(56)).tracking(-2)
+                    .minimumScaleFactor(0.8).lineLimit(1)
+                    .accessibilityElement(children: .combine)
+                    Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
+                        .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 6) {
+                        EmberButton(title: invite == nil ? "Start my list" : "Join \(inviter ?? "them")", height: 58) { start() }
+                        if invite == nil && mayPaste {
+                            // A link copied from Messages before the install: one tap to bring it in.
+                            PasteButton(payloadType: String.self) { strings in
+                                guard let found = strings.lazy.compactMap(HookStep.parse).first else { return }
+                                Task { @MainActor in
+                                    UserDefaults.standard.set([found.code, found.key ?? ""], forKey: "invite.waiting")
+                                    buzz(.medium)
+                                    withAnimation(.easeOut(duration: 0.4)) { invite = found }
+                                }
+                            }
+                            .labelStyle(.titleAndIcon)
+                            .buttonBorderShape(.capsule)
+                            .tint(Ember.solidGlass)
+                            .frame(height: 50)
+                            .accessibilityLabel("Use my invite")
+                        }
+                        TextLink(title: "I already have an account") { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .padding(.top, 6)
                 }
-                .padding(.top, 8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin + 4)
             .padding(.bottom, 8)
+        }
+        // The hook is a poster: night in both modes, like the share cards (and the status bar with it).
+        .sameInBothModes()
+        .preferredColorScheme(.dark)
+        .task {
+            guard !AppConfig.demo, !still else { return }
+            // The pins light first, then the verdicts start.
+            try? await Task.sleep(for: .milliseconds(3600))
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(2600))
+                withAnimation(.easeInOut(duration: 0.5)) { focus += 1 }
+            }
         }
         .task {
             // Only ask iOS whether the clipboard might hold a link: nothing is read until you tap Paste.
@@ -320,9 +356,30 @@ struct InviterFace: View {
     }
 }
 
+/// A spot and its verdict, in glass: the whole app in one glance.
+private struct VerdictCallout: View {
+    let spot: IgnitingMap.Spot
+    var body: some View {
+        HStack(spacing: 12) {
+            RatingMark(rating: spot.r, size: 44)
+                .shadow(color: spot.r.color.opacity(0.6), radius: 12)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(spot.name) · \(spot.e.single)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(spot.r.word).font(Typo.display(30)).tracking(-1).hotText().lineLimit(1).minimumScaleFactor(0.6)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 12)
+        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: Ember.glow.opacity(0.35), radius: 26, y: 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A dark map of real spots, igniting one by one into ember pins. Nothing tilts, nothing zooms.
 private struct IgnitingMap: View {
-    private struct Spot { let name: String; let lat: Double; let lng: Double; let e: Experience; let r: Rating }
+    var focus: Int? = nil
+    struct Spot { let name: String; let lat: Double; let lng: Double; let e: Experience; let r: Rating }
     private static let london: [Spot] = [
         Spot(name: "Kiln", lat: 51.5126, lng: -0.1357, e: .restaurant, r: .obsessed),
         Spot(name: "Bar Termini", lat: 51.5140, lng: -0.1316, e: .bar, r: .obsessed),
@@ -337,52 +394,71 @@ private struct IgnitingMap: View {
         Spot(name: "Atlas", lat: 1.3005, lng: 103.8590, e: .bar, r: .obsessed),
         Spot(name: "Tiong Bahru Bakery", lat: 1.2840, lng: 103.8326, e: .coffee, r: .goBack),
         Spot(name: "Jigger & Pony", lat: 1.2770, lng: 103.8460, e: .bar, r: .goBack),
-        Spot(name: "Candlenut", lat: 1.3047, lng: 103.8094, e: .restaurant, r: .obsessed),
+        Spot(name: "Labyrinth", lat: 1.2897, lng: 103.8555, e: .restaurant, r: .obsessed),
         Spot(name: "Common Man", lat: 1.2905, lng: 103.8380, e: .coffee, r: .solid),
-        Spot(name: "Native", lat: 1.2799, lng: 103.8466, e: .bar, r: .goBack),
     ]
-    private let spots: [Spot] = TimeZone.current.identifier.hasPrefix("Asia/") || TimeZone.current.identifier.hasPrefix("Australia/") ? Self.singapore : Self.london
+    static let spots: [Spot] = TimeZone.current.identifier.hasPrefix("Asia/") || TimeZone.current.identifier.hasPrefix("Australia/") ? Self.singapore : Self.london
+    private let spots = IgnitingMap.spots
     @State private var lit = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
-    /// Which pins get a name: at most four, never two labels close together, and never a label sitting under
-    /// another pin (the label hangs just below its own).
-    private static func labelled(_ spots: [Spot], span: Double) -> Set<Int> {
-        var out: Set<Int> = []
-        for (i, s) in spots.enumerated() where out.count < 4 {
-            let crowded = out.contains { j in abs(spots[j].lat - s.lat) < span * 0.07 && abs(spots[j].lng - s.lng) < span * 0.22 }
-            // The label hangs below its pin and runs about a quarter of the map wide.
-            let pinBelow = spots.indices.contains { j in
-                j != i && spots[j].lat <= s.lat && s.lat - spots[j].lat < span * 0.09 && abs(spots[j].lng - s.lng) < span * 0.25
-            }
-            if !crowded && !pinBelow { out.insert(i) }
-        }
-        return out
-    }
+
+    @State private var laidOut = 0
 
     var body: some View {
         let lats = spots.map(\.lat), lngs = spots.map(\.lng)
         let center = CLLocationCoordinate2D(latitude: (lats.max()! + lats.min()!) / 2 - (lats.max()! - lats.min()!) * 0.55, longitude: (lngs.max()! + lngs.min()!) / 2)
         let span = max(lats.max()! - lats.min()!, lngs.max()! - lngs.min()!) * 2.3
-        let named = Self.labelled(spots, span: span)
-        Map(initialPosition: .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: span, longitudeDelta: span)))) {
-            ForEach(Array(spots.enumerated()), id: \.offset) { i, s in
-                Annotation(s.name, coordinate: .init(latitude: s.lat, longitude: s.lng), anchor: .center) {
-                    VStack(spacing: 6) {
-                        EmberPin(experience: s.e, rating: s.r)
-                        Text(s.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ember.ink)
-                            .padding(.horizontal, 9).frame(height: 24).glass(Capsule(), dark: true, shadow: false)
-                            .opacity(named.contains(i) ? 1 : 0)
+        MapReader { proxy in
+            // The city at night in ember: the map is turned to charcoal and warmed, so nothing on it is blue or purple.
+            // The pins sit above it at full colour.
+            Map(initialPosition: .region(MKCoordinateRegion(center: center, span: .init(latitudeDelta: span, longitudeDelta: span))),
+                interactionModes: [])
+                .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+                .mapControlVisibility(.hidden)
+                .saturation(0).contrast(1.25).brightness(-0.04)
+                .colorMultiply(Ember.c(0xFFA77E))
+                .onMapCameraChange(frequency: .onEnd) { _ in laidOut += 1 }
+                .overlay {
+                    GeometryReader { g in
+                        let _ = laidOut
+                        ZStack(alignment: .topLeading) {
+                            ForEach(Array(spots.enumerated()), id: \.offset) { i, s in
+                                if let pt = proxy.convert(CLLocationCoordinate2D(latitude: s.lat, longitude: s.lng), to: .local) {
+                                    ZStack {
+                                        // The spot the card is talking about: a soft ring of heat around its pin.
+                                        Circle().fill(Ember.glow.opacity(0.45)).frame(width: 54, height: 54).blur(radius: 10)
+                                            .opacity(focus == i ? 1 : 0)
+                                        Circle().strokeBorder(Ember.c(0xFF8E5E), lineWidth: 2).frame(width: 34, height: 34)
+                                            .opacity(focus == i ? 1 : 0)
+                                        EmberPin(experience: s.e, rating: s.r).scaleEffect(1.25)
+                                    }
+                                    .opacity(i < lit ? 1 : 0)
+                                    .scaleEffect(i < lit ? 1 : 0.6)
+                                    .position(pt)
+                                }
+                            }
+                            // The verdict, hanging over its pin like a map callout. It fades from spot to spot.
+                            if let focus, spots.indices.contains(focus), focus < lit,
+                               let pt = proxy.convert(CLLocationCoordinate2D(latitude: spots[focus].lat, longitude: spots[focus].lng), to: .local) {
+                                let w: CGFloat = min(270, g.size.width - 40)
+                                VerdictCallout(spot: spots[focus])
+                                    .frame(width: w)
+                                    .position(x: min(max(pt.x, w / 2 + 20), g.size.width - w / 2 - 20), y: pt.y - 66)
+                                    .id(focus)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                            }
+                        }
+                        .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                        .animation(.easeInOut(duration: 0.5), value: focus)
                     }
-                    .opacity(i < lit ? 1 : 0)
-                    .scaleEffect(i < lit ? 1 : 0.6)
                 }
-                .annotationTitles(.hidden)
-            }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
         .allowsHitTesting(false)
+        .task {
+            try? await Task.sleep(for: .milliseconds(250))
+            laidOut += 1
+        }
         .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: lit)
         .task {
             if AppConfig.demo || still { lit = spots.count; return }

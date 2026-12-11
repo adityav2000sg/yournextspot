@@ -117,7 +117,7 @@ struct WhoWasThereSheet: View {
             .scrollContentBackground(.hidden).background(Theme.ground)
             .navigationTitle("Who was there?")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .task {
                 searching = true
                 if canReadContacts { contacts = await Self.loadContacts() }

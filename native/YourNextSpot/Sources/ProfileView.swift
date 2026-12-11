@@ -1,4 +1,5 @@
 import SwiftUI
+import PassKit
 import AuthenticationServices
 import UniformTypeIdentifiers
 
@@ -29,123 +30,86 @@ struct ProfileView: View {
         return (session.user?.shareVisits ?? true) ? "Friends see your visits" : "Visits hidden from friends"
     }
 
+    /// Get set up stays only while something in it is still to do.
+    private var setupIncomplete: Bool {
+        !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
+            || (session.signedIn && PhoneCheck.available && session.user?.phoneVerified != true)
+    }
+
     private func page<D: View>(_ icon: String, _ title: String, _ note: String?, @ViewBuilder _ dest: @escaping () -> D) -> some View {
         NavigationLink { dest() } label: {
-            HStack(spacing: 12) {
-                SettingsIcon(icon)
-                Text(title).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                if let note { Text(note).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1) }
-            }
+            EmberRowLabel(icon: icon, title: title, subtitle: note)
         }
+        .buttonStyle(.row)
     }
 
     var body: some View {
         NavigationStack {
-            List {
-                // Every row sits on the same card colour as Home's cards, over the app's own black (no system gray).
-                Group {
-                Section {
-                    HStack(spacing: 14) {
-                        ProfilePhotoButton(size: 64)
-                        VStack(alignment: .leading, spacing: 3) {
-                            if session.user != nil {
-                                HStack(spacing: 6) {
-                                    TextField("Your name", text: $name)
-                                        .font(Typo.title)
-                                        .submitLabel(.done)
-                                        .focused($editingName)
-                                        .onSubmit { saveName() }
-                                    Image(systemName: "pencil").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
-                                        .onTapGesture { editingName = true }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 36) {
+                    header
+                    if session.user == nil && !AppConfig.demo {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Back up and add friends").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
+                            SignInButtons()
+                            Text("Everything you've logged so far comes with you, photos included.").font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                        }
+                    }
+                    if setupIncomplete {
+                        EmberSection(title: "Get set up") {
+                            page("sparkles", "Get set up", setupNote ?? "A few steps left") { SetupPage() }
+                        }
+                    }
+                    if let code = session.user?.inviteCode {
+                        EmberSection(title: "You", footer: "Friends type it in Friends › Enter a code.") {
+                            EmberRowLabel(icon: "person.badge.plus", title: code, subtitle: "Your friend code") {
+                                HStack(spacing: 8) {
+                                    IconCircle(icon: copied ? "checkmark" : "doc.on.doc", label: copied ? "Copied" : "Copy your friend code", size: 40) {
+                                        UIPasteboard.general.string = code; copied = true
+                                    }
+                                    if session.user?.inviteUrl != nil {
+                                        InviteShareLink { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                                            .buttonStyle(.circle)
+                                            .accessibilityLabel("Share your invite")
+                                    }
                                 }
-                            } else {
-                                Text("Not signed in").font(Typo.title)
-                            }
-                            let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
-                            Text("\(store.spotCount) spots across \(cities) \(cities == 1 ? "city" : "cities")").font(Typo.secondary).foregroundStyle(.secondary)
-                            SyncLine()
-                        }
-                    }
-                    .padding(.vertical, 6)
-                    .onChange(of: editingName) { _, on in if !on { saveName() } }
-                } footer: {
-                    if session.user != nil { Text("Tap your photo or name to change them. Friends see both.") }
-                }
-
-                if session.user == nil && !AppConfig.demo {
-                    Section {
-                        SignInButtons()
-                    } header: { Text("Back up and add friends") } footer: {
-                        Text("Everything you've logged so far comes with you, photos included.")
-                    }
-                }
-
-                if let code = session.user?.inviteCode {
-                    Section {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Your friend code").font(Typo.caption).foregroundStyle(.secondary)
-                                Text(code).font(Typo.headline.monospaced()).tracking(1).textSelection(.enabled)
-                            }
-                            Spacer()
-                            Button { UIPasteboard.general.string = code; copied = true } label: {
-                                Image(systemName: copied ? "checkmark" : "doc.on.doc").scaledFont(15, .semibold, cap: 1.35)
-                                    .frame(width: 44, height: 44)
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel(copied ? "Copied" : "Copy your friend code")
-                            if session.user?.inviteUrl != nil {
-                                InviteShareLink {
-                                    Image(systemName: "square.and.arrow.up").scaledFont(15, .semibold, cap: 1.35)
-                                        .frame(width: 44, height: 44)
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Share your invite")
                             }
                         }
-                    } footer: { Text("Friends type it in Friends › Enter a code.") }
-                }
-
-                Section {
-                    page("sparkles", "Get set up", setupNote) { SetupPage() }
-                    page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
-                    page("bell.fill", "Notifications", nil) { NotificationsPage() }
-                    page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
-                }
-
-                Section {
-                    if card.pass != nil {
-                        page("wallet.pass.fill", "Your Chili card", card.inWallet ? "In Wallet" : nil) { SettingsPage("Your Chili card") { WalletCardSection() } }
                     }
-                    page("square.and.arrow.up.on.square.fill", "Your data", "Export or bring your lists") { DataPage() }
-                    page("info.circle.fill", "About", nil) { AboutPage() }
-                    if session.user?.admin == true {
-                        page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
-                    }
-                }
-
-                if session.user != nil {
-                    Section {
-                        page("person.crop.circle.fill", "Account", nil) {
-                            AccountPage(deleting: $deleting, close: { dismiss() })
+                    if card.pass != nil, card.canAdd {
+                        EmberSection(title: "Your Chili card", footer: "Friends scan the code to add you, right at the table. It keeps itself up to date.") {
+                            WalletRow()
                         }
                     }
-                }
-
-                }
-                .listRowBackground(emberRow)
-
-                Section {
+                    EmberSection(title: "Notifications and privacy") {
+                        page("bell.fill", "Notifications", "What Chili tells you, and when") { NotificationsPage() }
+                        page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
+                    }
+                    EmberSection(title: "Appearance") {
+                        page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
+                    }
+                    EmberSection(title: "Your data") {
+                        page("square.and.arrow.up.on.square.fill", "Export and sync", "Download your spots, or bring your lists") { DataPage() }
+                    }
+                    EmberSection(title: "About") {
+                        page("info.circle.fill", "About Chili", nil) { AboutPage() }
+                        if session.user?.admin == true {
+                            page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
+                        }
+                        if session.user != nil {
+                            page("person.crop.circle.fill", "Account", "Sign out or delete your account") {
+                                AccountPage(deleting: $deleting, close: { dismiss() })
+                            }
+                        }
+                    }
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                        .font(Typo.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
                 }
+                .padding(.horizontal, Theme.margin)
+                .padding(.top, 4)
+                .padding(.bottom, 32)
             }
-            .scrollContentBackground(.hidden)
             .background(Theme.ground)
-            // Everything reads in plain ink (white in dark mode); only Delete account is red, so it stands out.
-            .foregroundStyle(Theme.ink)
             .tint(Theme.ink)
             .navigationTitle("You")
             .presentationBackground(Theme.ground)
@@ -154,7 +118,7 @@ struct ProfileView: View {
             .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
                                   : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
             .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }
@@ -164,6 +128,74 @@ struct ProfileView: View {
                 Button("OK", role: .cancel) {}
             } message: { Text(session.error ?? "") }
         }
+    }
+
+    /// Photo, name (tap to edit), spots and cities, and the sync line. Compact, right under the title.
+    private var header: some View {
+        HStack(spacing: 16) {
+            ProfilePhotoButton(size: 68)
+            VStack(alignment: .leading, spacing: 3) {
+                if session.user != nil {
+                    HStack(spacing: 6) {
+                        TextField("Your name", text: $name)
+                            .font(Typo.display(26)).tracking(-0.6)
+                            .foregroundStyle(Ember.ink)
+                            .submitLabel(.done)
+                            .focused($editingName)
+                            .onSubmit { saveName() }
+                        Image(systemName: "pencil").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
+                            .onTapGesture { editingName = true }
+                            .accessibilityLabel("Edit your name")
+                    }
+                } else {
+                    Text("Not signed in").font(Typo.display(26)).foregroundStyle(Ember.ink)
+                }
+                let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
+                Text("\(store.spotCount) spots across \(cities) \(cities == 1 ? "city" : "cities")").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                SyncLine()
+            }
+        }
+        .onChange(of: editingName) { _, on in if !on { saveName() } }
+    }
+}
+
+/// The Chili card, small: a thumbnail of the card, its name, and Apple's Add to Apple Wallet (or In Wallet).
+struct WalletRow: View {
+    @EnvironmentObject var session: Session
+    @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var types = ArchetypeStore.shared
+    @State private var added = false
+    var body: some View {
+        HStack(spacing: 14) {
+            Group {
+                if let a = types.current {
+                    MetalCard(a: a, name: "", number: "").frame(width: 300).scaleEffect(0.2, anchor: .topLeading)
+                        .frame(width: 60, height: 38, alignment: .topLeading)
+                } else {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.fill)
+                }
+            }
+            .frame(width: 60, height: 38)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text(types.current?.title ?? "Your eating type").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if added || card.inWallet {
+                Label("In Wallet", systemImage: "checkmark.circle.fill").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
+            } else if let pass = card.pass {
+                // Apple's own button, as Apple asks.
+                AddPassToWalletButton([pass]) { ok in
+                    if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                }
+                .addPassToWalletButtonStyle(.black)
+                .frame(width: 120, height: 38)
+            }
+        }
+        .padding(.vertical, 12)
+        .task { await types.load() }
     }
 }
 

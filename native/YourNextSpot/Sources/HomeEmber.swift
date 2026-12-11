@@ -93,15 +93,15 @@ struct HomeActions: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Find a spot and log it")
             RoundAction(icon: "safari", label: "Recommend", action: onRecommend)
-                .zoomTile("recommend", corner: 28)
+                .zoomTile("recommend", corner: 0)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Picks one spot near you that suits the time of day")
             RoundAction(icon: "dice", label: "Surprise", action: onSurprise)
-                .zoomTile("surprise", corner: 28)
+                .zoomTile("surprise", corner: 0)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Choose how far you'll go and what you're after, then we pick")
             RoundAction(icon: "flag", label: "Showdown") { sd.open() }
-                .zoomTile("showdown", corner: 28)
+                .zoomTile("showdown", corner: 0)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Everyone swipes and one spot wins")
         }

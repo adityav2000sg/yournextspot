@@ -54,7 +54,12 @@ private struct ZoomTile: ViewModifier {
     @Environment(\.zoomSpace) private var space
     @Environment(\.zoomSources) private var sources
     func body(content: Content) -> some View {
-        if let space, let sources {
+        if let space, let sources, corner == 0 {
+            // No clip at all, for round actions whose labels and glow sit outside a tile.
+            content
+                .matchedTransitionSource(id: key, in: space)
+                .simultaneousGesture(TapGesture().onEnded { sources.tile = key })
+        } else if let space, let sources {
             content
                 .matchedTransitionSource(id: key, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous)) }
                 .simultaneousGesture(TapGesture().onEnded { sources.tile = key })

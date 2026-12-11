@@ -215,6 +215,23 @@ enum FriendWatch {
         seen = s
     }
 
+    /// Opening the app: anyone who became your friend while it was closed (your invite link, a yes) gets a line at
+    /// the top, so it never happens silently.
+    @MainActor static func announce(store: Store) {
+        let s = seen
+        guard s.primed else { return }
+        let new = store.friends.filter { !s.friends.contains($0.id) }
+        guard let f = new.first else { return }
+        let name = first(f.name)
+        if new.count > 1 {
+            store.banner = "\(name) and \(new.count - 1) more are now your friends. Go see where they've been."
+        } else if (s.outgoing ?? []).contains(f.id) {
+            store.banner = "\(name) said yes. Your maps just got bigger."
+        } else {
+            store.banner = "\(name) added you on Chili. Go see where they've been."
+        }
+    }
+
     static func check() async {
         guard !AppConfig.demo, API.token != nil else { return }
         let store = Store.shared, social = Social.shared
@@ -232,6 +249,8 @@ enum FriendWatch {
         // Someone's waiting on you, or said yes to you: these skip the one-a-day limit.
         let newRequest = store.incoming.first { !s.incoming.contains($0.id) }
         let saidYes = store.friends.first { (s.outgoing ?? []).contains($0.id) }
+        // The server already pushed these the moment they happened: don't say them twice.
+        if (newRequest != nil || saidYes != nil) && Push.live { return }
         if newRequest != nil || saidYes != nil {
             // Found at 2am: it's said at 8 instead of being lost.
             let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
@@ -284,7 +303,7 @@ struct NotificationSettings: View {
     var body: some View {
         Section {
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
-                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0) })) {
+                Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if k == .friends { Task { await Push.upload() } } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.title)
                         Text(k.detail).font(Typo.caption).foregroundStyle(.secondary)

@@ -147,12 +147,16 @@ struct SocialHooks: ViewModifier {
             .task {
                 try? await Task.sleep(for: .seconds(2))   // after the first sync
                 WalkPast.shared.sync(store)
+                Push.register()
+                await store.pullFriends()
                 await social.refresh()
+                FriendWatch.announce(store: store)
                 FriendWatch.markSeen(store: store, social: social)
                 await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 KindRepair.run(store)
                 await AreaRepair.run(store)
             }
+            .onChange(of: session.user?.id) { _, id in if id != nil { Task { await Push.upload() } } }
             .onChange(of: store.wantToGo) { _, _ in WalkPast.shared.sync(store) }
             .onChange(of: store.visits.count) { _, _ in WalkPast.shared.sync(store) }
             .onChange(of: phase) { _, p in
@@ -162,8 +166,11 @@ struct SocialHooks: ViewModifier {
                     MonthRecap.schedule(visits: store.visits)
                 }
                 guard p == .active else { return }
+                Push.register()
                 Task {
+                    await store.pullFriends()
                     await social.refresh()
+                    FriendWatch.announce(store: store)
                     FriendWatch.markSeen(store: store, social: social)
                     await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 }

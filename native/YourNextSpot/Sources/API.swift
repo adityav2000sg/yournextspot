@@ -324,6 +324,7 @@ final class Session: NSObject, ObservableObject {
     /// Changes that hadn't synced yet are put aside for this account (not deleted) and come back when it signs in again.
     func signOut(keepUnsynced: Bool = true) {
         let id = user?.id ?? Store.shared.owner
+        Push.forget(authToken: API.token)
         Keychain.set(nil, for: "token")
         save(nil)
         LocalData.wipeAccount(parkFor: keepUnsynced ? id : nil)

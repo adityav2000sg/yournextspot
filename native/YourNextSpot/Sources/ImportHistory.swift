@@ -690,7 +690,7 @@ private struct SourceTile: View {
             Group {
                 if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35) }
             }
-            .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+            .foregroundStyle(Theme.onPrimary).frame(width: 42, height: 42).emberFill(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -866,7 +866,7 @@ struct RateImportsRow: View {
             Button(action: onRate) {
                 HStack(spacing: 12) {
                     Image(systemName: "hand.thumbsup.fill").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 42, height: 42).background(Theme.primary, in: Circle())
+                        .frame(width: 42, height: 42).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(queue.places.count) \(queue.places.count == 1 ? "spot" : "spots") to rate").font(Typo.headline).foregroundStyle(Theme.ink)
                         Text("One tap each and they're on your map").font(Typo.caption).foregroundStyle(.secondary)
@@ -898,7 +898,7 @@ struct ImportSuggestion: View {
             Button(action: onImport) {
                 HStack(spacing: 12) {
                     Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
+                        .frame(width: 38, height: 38).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)

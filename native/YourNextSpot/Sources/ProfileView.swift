@@ -110,7 +110,6 @@ struct ProfileView: View {
                     page("sparkles", "Get set up", setupNote) { SetupPage() }
                     page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
                     page("bell.fill", "Notifications", nil) { NotificationsPage() }
-                    page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
                 }
 
                 Section {
@@ -150,8 +149,7 @@ struct ProfileView: View {
             .presentationBackground(Theme.ground)
             // Sheets keep the look they opened with, and "nil" doesn't reset them, so System is resolved to the
             // phone's actual setting (the screen's trait isn't affected by the app's own override).
-            .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
-                                  : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
+            .preferredColorScheme(.dark)   // Ember is a dark design
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .onAppear { name = session.user?.displayName ?? "" }
@@ -211,7 +209,7 @@ struct SettingsIcon: View {
     init(_ name: String) { self.name = name }
     var body: some View {
         Image(systemName: name).scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-            .frame(width: 30, height: 30).background(Theme.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(width: 30, height: 30).emberFill(RoundedRectangle(cornerRadius: 8, style: .continuous), glow: false)
             .accessibilityHidden(true)
     }
 }

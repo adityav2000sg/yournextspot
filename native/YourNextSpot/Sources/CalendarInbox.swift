@@ -165,7 +165,7 @@ private struct BookingCard: View {
                 HStack(spacing: 10) {
                     Button(action: log) {
                         Text("Log it").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 44).background(Theme.primary, in: Capsule())
+                            .frame(maxWidth: .infinity, minHeight: 44).emberFill(Capsule())
                     }
                     Button(action: hide) {
                         Text("Not a visit").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)

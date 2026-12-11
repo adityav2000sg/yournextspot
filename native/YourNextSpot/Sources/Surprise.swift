@@ -482,7 +482,7 @@ struct FlowChips: View {
                 Button { tap(it.id) } label: {
                     Text(it.title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Theme.card, in: Capsule())
+                        .glass(Capsule(), shadow: false)
                         .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.12)))
                 }
                 .buttonStyle(.pressable)
@@ -548,7 +548,7 @@ struct PickCard: View {
                             Label(b.source, systemImage: "newspaper").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), shadow: false)
                     }
                     .buttonStyle(.pressable)
                 }
@@ -669,7 +669,7 @@ struct PickCard: View {
         Button(action: tap) {
             VStack(spacing: 6) {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 48, height: 48).background(Theme.primary, in: Circle())
+                    .frame(width: 48, height: 48).emberFill(Circle())
                 Text(title).font(Typo.caption).foregroundStyle(Theme.ink)
             }
         }

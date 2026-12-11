@@ -30,7 +30,7 @@ struct ShowdownView: View {
             if sd.room?.phase != .done {
                 Button { sd.close() } label: {
                     Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.secondary)
-                        .frame(width: 36, height: 36).background(Theme.card, in: Circle())
+                        .frame(width: 36, height: 36).glass(Circle(), shadow: false)
                         .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
                 }
                 .accessibilityLabel("Leave the game")
@@ -168,7 +168,7 @@ struct SDNearbyGames: View {
                             }
                             Spacer()
                             Text("Join").font(Typo.headline).foregroundStyle(Theme.onPrimary)
-                                .padding(.horizontal, 18).padding(.vertical, 10).background(Theme.primary, in: Capsule())
+                                .padding(.horizontal, 18).padding(.vertical, 10).emberFill(Capsule())
                         }
                         .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
@@ -185,7 +185,7 @@ struct SDStep: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Text("\(n)").font(Typo.display(18)).foregroundStyle(Theme.primaryText)
-                .frame(width: 34, height: 34).background(Theme.primary.opacity(0.12), in: Circle())
+                .frame(width: 34, height: 34).glass(Circle(), shadow: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline)
                 Text(text).font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -205,7 +205,7 @@ struct SDFaceOffArt: View {
         HStack(spacing: -14) {
             card(picks.first, fallback: .restaurant).offset(y: bob ? -6 : 6)
             Image(systemName: "bolt.fill").scaledFont(26, .black, cap: 1.35).foregroundStyle(.white)
-                .frame(width: 60, height: 60).background(Theme.primary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .frame(width: 60, height: 60).emberFill(RoundedRectangle(cornerRadius: 18, style: .continuous), glow: false)
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
                 .accessibilityLabel("versus")
                 .zIndex(2)
@@ -333,14 +333,14 @@ struct SDLobbyScreen: View {
                         Label("Send link", systemImage: "paperplane.fill").font(Typo.headline)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .foregroundStyle(Theme.primaryText)
-                            .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), shadow: false)
                     }
                     if faceTime.isEligibleForGroupSession {
                         Button { Task { await sd.shareOnFaceTime() } } label: {
                             Label("SharePlay", systemImage: "shareplay").font(Typo.headline)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                                 .foregroundStyle(Theme.primaryText)
-                                .background(Theme.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), shadow: false)
                         }
                         .buttonStyle(.pressable)
                     }
@@ -591,7 +591,7 @@ struct SDSwipeScreen: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon).scaledFont(26, .bold, cap: 1.35).foregroundStyle(color)
-                    .frame(width: 74, height: 74).background(Theme.card, in: Circle())
+                    .frame(width: 74, height: 74).glass(Circle(), shadow: false)
                     .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
                 Text(label).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
             }
@@ -839,7 +839,7 @@ struct SDFaceOff: View {
                         GeometryReader { g in Capsule().fill(Theme.primary).frame(width: g.size.width * left / total) }
                     }
                 Image(systemName: "bolt.fill").scaledFont(22, .black, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 54, height: 54).background(Theme.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(width: 54, height: 54).emberFill(RoundedRectangle(cornerRadius: 16, style: .continuous), glow: false)
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
                     .accessibilityLabel("versus")
             }
@@ -884,7 +884,7 @@ struct SDFaceOff: View {
             .overlay(alignment: .topTrailing) {
                 if mine {
                     Label("Your vote", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.white)
-                        .padding(.horizontal, 10).padding(.vertical, 6).background(Theme.primary, in: Capsule()).padding(14)
+                        .padding(.horizontal, 10).padding(.vertical, 6).emberFill(Capsule()).padding(14)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -1065,7 +1065,7 @@ struct ShowdownEntryCard: View {
         Button { sd.open() } label: {
             HStack(spacing: 14) {
                 Image(systemName: "bolt.fill").scaledFont(20, .black, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: 14, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Where are we going?").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text("Start a Showdown with your crew").font(Typo.secondary).foregroundStyle(.secondary)
@@ -1088,7 +1088,7 @@ struct SDLoading: View {
     var body: some View {
         VStack(spacing: 18) {
             Image(systemName: "bolt.fill").scaledFont(34, .black, cap: 1.35).foregroundStyle(.white)
-                .frame(width: 84, height: 84).background(Theme.primary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .frame(width: 84, height: 84).emberFill(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .scaleEffect(on ? 1.06 : 0.94)
                 .animation(.easeInOut(duration: 0.9).repeatForever(), value: on)
             Text(text).font(Typo.headline).foregroundStyle(.secondary)

@@ -310,7 +310,7 @@ struct MySpotsView: View {
                         }
                         .foregroundStyle(Theme.primaryText)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Theme.primary.opacity(0.12), in: Capsule())
+                        .glass(Capsule(), shadow: false)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove filter: \(c.label)")

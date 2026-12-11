@@ -430,7 +430,7 @@ struct TonightCard: View {
                     Text("Find somewhere open")
                 }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                .padding(.horizontal, 16).frame(height: 44).background(Theme.primary, in: Capsule())
+                .padding(.horizontal, 16).frame(height: 44).emberFill(Capsule())
             }
             .buttonStyle(.pressable).disabled(shuffling)
             if outOfIdeas {
@@ -534,7 +534,7 @@ struct TonightCard: View {
                 Button { Task { await shuffle() } } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "sparkles").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(.white)
-                            .frame(width: 38, height: 38).background(Theme.primary, in: Circle())
+                            .frame(width: 38, height: 38).emberFill(Circle())
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Find somewhere for right now").font(Typo.headline).foregroundStyle(Theme.ink)
                             Text(outOfIdeas ? "That's everywhere new nearby for now." : "Open now, near you, picked for your taste")
@@ -729,7 +729,7 @@ struct FriendRequestRow: View {
             .buttonStyle(.plain).accessibilityLabel("Not now")
             Button { Task { await store.acceptRequest(friend) } } label: {
                 Text("Yes").scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                    .padding(.horizontal, 16).frame(minHeight: 36).background(Theme.primary, in: Capsule())
+                    .padding(.horizontal, 16).frame(minHeight: 36).emberFill(Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -921,7 +921,7 @@ struct SurpriseBanner: View {
                 Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
             }
             .padding(16)
-            .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .emberFill(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

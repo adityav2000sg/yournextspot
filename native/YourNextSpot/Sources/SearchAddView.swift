@@ -143,7 +143,7 @@ struct SearchAddView: View {
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 40, height: 38).background(Theme.card, in: Capsule())
+                    .frame(width: 40, height: 38).glass(Capsule(), shadow: false)
                     .frame(height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Near me")
@@ -381,7 +381,7 @@ struct SearchAddView: View {
                                 Label(r, systemImage: "arrow.counterclockwise")
                                     .scaledFont(15, .medium)
                                     .padding(.horizontal, 14).padding(.vertical, 9)
-                                    .background(Theme.card, in: Capsule())
+                                    .glass(Capsule(), shadow: false)
                             }
                             .buttonStyle(.pressable)
                         }
@@ -408,7 +408,7 @@ struct SearchAddView: View {
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
                 }
                 .padding(16)
-                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .emberFill(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
             .staggerIn(0)
             HStack(spacing: 10) {
@@ -595,7 +595,7 @@ struct BadgePill: View {
     var body: some View {
         Text(text).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.primaryText)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Theme.primary.opacity(0.12), in: Capsule())
+            .glass(Capsule(), shadow: false)
     }
 }
 

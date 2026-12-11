@@ -317,7 +317,7 @@ struct WalkPastPrimer: View {
                     HStack(spacing: 10) {
                         Button { walk.setEnabled(true) } label: {
                             Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                                .padding(.horizontal, 16).frame(height: 34).background(Theme.primary, in: Capsule())
+                                .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
                         }
                         Button("Not now") { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { dismissed = true } }
                             .font(Typo.secondary).foregroundStyle(.secondary)

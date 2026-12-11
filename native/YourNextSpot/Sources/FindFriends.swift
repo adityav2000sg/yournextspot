@@ -233,7 +233,7 @@ struct FindFriendsView: View {
                             }
                             .scaledFont(14, .semibold).foregroundStyle(Theme.primaryText)
                             .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Theme.primary.opacity(0.12), in: Capsule())
+                            .glass(Capsule(), shadow: false)
                             .buttonStyle(.plain)
                         }
                         .listRowBackground(Theme.card)
@@ -254,7 +254,7 @@ struct FindFriendsView: View {
         default:
             Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                .padding(.horizontal, 16).padding(.vertical, 7).background(Theme.primary, in: Capsule())
+                .padding(.horizontal, 16).padding(.vertical, 7).emberFill(Capsule())
                 .buttonStyle(.plain)
         }
     }

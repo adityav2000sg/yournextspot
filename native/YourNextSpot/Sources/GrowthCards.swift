@@ -94,7 +94,7 @@ struct InviteRewardCard: View {
                 if n < InviteReward.goal {
                     InviteShareLink {
                         Text("Invite a friend").font(Typo.headline).foregroundStyle(Theme.onPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 44).background(Theme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .frame(maxWidth: .infinity, minHeight: 44).emberFill(Capsule())
                     }
                 }
             }

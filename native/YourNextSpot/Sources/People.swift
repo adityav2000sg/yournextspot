@@ -59,7 +59,7 @@ struct WhoWasThereSheet: View {
                                     }
                                     .foregroundStyle(Theme.primaryText)
                                     .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .background(Theme.primary.opacity(0.12), in: Capsule())
+                                    .glass(Capsule(), shadow: false)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Remove \(n)")

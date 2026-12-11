@@ -648,7 +648,7 @@ struct FullMapView: View {
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 12).frame(height: 32)
-            .background(Theme.card, in: Capsule())
+            .glass(Capsule(), shadow: false)
             .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -690,7 +690,7 @@ struct FullMapView: View {
           .buttonStyle(.plain)
           Button { withAnimation { selected = nil } } label: {
               Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary)
-                  .frame(width: 26, height: 26).background(Theme.fill, in: Circle())
+                  .frame(width: 26, height: 26).glass(Circle(), shadow: false)
                   .frame(width: 44, height: 44).contentShape(Rectangle())
           }
           .buttonStyle(.plain)

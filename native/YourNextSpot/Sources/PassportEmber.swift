@@ -1,0 +1,534 @@
+import SwiftUI
+import MapKit
+import PassKit
+
+// MARK: - Passport, in Ember (docs/ember/EMBER.md, screen 05)
+// No title over a card. The metal card is the hero; the numbers sit on the page in big type; every section is
+// its own shape (a wine band, capsule bars, orbs, menu rows, a globe, a chip cloud, a 2×2 grid, a ring).
+
+/// The eating type as a metal card: the server's card colour with grain, an edge light, a sheen and the chili
+/// mark pressed in. No map on it. Tapping it opens the eating type screen.
+struct MetalCard: View {
+    let a: Archetype
+    var name: String
+    var number: String
+    var body: some View {
+        let f = CardFinish.of(a.key, card: a.card)
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            f.base
+            // A warm edge light at the top right, and a soft diagonal sheen.
+            RadialGradient(colors: [f.top.opacity(0.9), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
+            LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .white.opacity(0.10), location: 0.45),
+                                   .init(color: .clear, location: 0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Grain().opacity(0.16).blendMode(.overlay)
+            // The chili mark, pressed in: large and cropped at the right edge.
+            Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit()
+                .frame(height: 230)
+                .foregroundStyle(f.ink.opacity(0.07))
+                .shadow(color: .black.opacity(0.35), radius: 0, x: -1, y: 1)
+                .offset(x: 190, y: -10)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("chili").font(Typo.fixedDisplay(24)).tracking(-0.8).foregroundStyle(f.ink)
+                    Spacer()
+                    Text(number).font(.system(size: 12.5, weight: .semibold).monospacedDigit()).foregroundStyle(f.sub)
+                }
+                Spacer(minLength: 20)
+                Text(a.title).font(Typo.display(27)).tracking(-0.8).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !name.isEmpty {
+                    Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub).padding(.top, 4)
+                }
+            }
+            .padding(20)
+        }
+        .aspectRatio(1.586, contentMode: .fit)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: f.base.opacity(0.65), radius: 30, y: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your eating type: \(a.title)")
+    }
+}
+
+/// Fine film grain, drawn once.
+private struct Grain: View {
+    private static let image: UIImage = {
+        let size = CGSize(width: 160, height: 160)
+        return UIGraphicsImageRenderer(size: size).image { ctx in
+            var rng = SystemRandomNumberGenerator()
+            for _ in 0..<5200 {
+                let x = CGFloat.random(in: 0..<size.width, using: &rng), y = CGFloat.random(in: 0..<size.height, using: &rng)
+                UIColor(white: CGFloat.random(in: 0...1, using: &rng), alpha: 1).setFill()
+                ctx.fill(CGRect(x: x, y: y, width: 1, height: 1))
+            }
+        }
+    }()
+    var body: some View { Image(uiImage: Self.image).resizable(resizingMode: .tile) }
+}
+
+/// The card, Add to Apple Wallet under it, and since when.
+struct PassportCardHero: View {
+    @ObservedObject private var types = ArchetypeStore.shared
+    @ObservedObject private var card = WalletCard.shared
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @State private var added = false
+    var since: String
+    private var number: String {
+        let id = session.user?.id ?? "chili"
+        let n = id.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31 &+ $1.value) % 10_000 }
+        return String(format: "No. %04d", n)
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            if let a = types.current {
+                ZoomLink(value: Route.eatingType) {
+                    MetalCard(a: a, name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "", number: number)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens your eating type")
+                .transition(.opacity)
+            }
+            if let pass = card.pass, card.canAdd {
+                if added || card.inWallet {
+                    Label("In your Wallet", systemImage: "checkmark.circle.fill").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Ember.ink2)
+                } else {
+                    // Apple's own button, as Apple requires, in the black style.
+                    AddPassToWalletButton([pass]) { ok in
+                        if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                    }
+                    .addPassToWalletButtonStyle(.black)
+                    .frame(width: 220, height: 44)
+                }
+            }
+            Text(since).font(.system(size: 13)).foregroundStyle(Ember.ink3)
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.easeOut(duration: 0.3), value: types.current)
+        .task(id: store.spotCount) { await types.load() }
+        .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+    }
+}
+
+/// A giant hot spot count, "spots, and a lot of opinions.", then visits, cities and areas split by hairlines.
+struct EmberHeroNumbers: View {
+    let filter: Experience?
+    let d: PassportData
+    var body: some View {
+        ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .center, spacing: 14) {
+                    CountUp(value: d.spots, font: Typo.display(132))
+                        .tracking(-5)
+                        .hotText()
+                        .shadow(color: Ember.glow.opacity(0.45), radius: 24)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(d.spots == 1 ? "spot,\nand an\nopinion." : "spots,\nand a lot\nof opinions.")
+                        .font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                        .fixedSize()
+                }
+                HStack(spacing: 0) {
+                    fact(d.visits, d.visits == 1 ? "visit" : "visits")
+                    Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                    fact(d.cities.count, d.cities.count == 1 ? "city" : "cities").padding(.leading, 16)
+                    Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                    fact(d.areas, d.areas == 1 ? "area" : "areas").padding(.leading, 16)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint("Shows every spot")
+    }
+    private func fact(_ n: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(n)").font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).contentTransition(.numericText())
+            Text(label).font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Hot Takes in season (and the November teaser): a full-bleed wine band with the year faint and giant.
+struct HotTakesBand: View {
+    let year: Int
+    var ready: Bool
+    var action: () -> Void
+    @State private var pulse = false
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(ready ? "December only" : "\(WrappedData.daysToGo) \(WrappedData.daysToGo == 1 ? "day" : "days") to go")
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.saffronText)
+                    Text(WrappedData.title(year)).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
+                    Text(ready ? "Your year, ranked and roasted." : "Served 1 December. Every spot you log until then counts.")
+                        .font(.system(size: 14.5)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if ready {
+                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Ember.wine)
+                        .frame(width: 56, height: 56).background(Ember.cream, in: Circle())
+                        .scaleEffect(pulse ? 1.05 : 1)
+                }
+            }
+            .padding(.horizontal, Theme.margin).padding(.vertical, 30)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .trailing) {
+                Text(String(year)).font(Typo.fixedDisplay(150)).tracking(-8).foregroundStyle(.white.opacity(0.07))
+                    .fixedSize().offset(x: 60).accessibilityHidden(true)
+            }
+            .background(Ember.band)
+            .clipped()
+        }
+        .buttonStyle(.pressable)
+        .disabled(!ready)
+        .onAppear { if ready { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true } } }
+    }
+}
+
+/// Critic type: a poster with the word hot, then five capsule bars by verdict. The top one glows.
+struct EmberCritic: View {
+    let d: PassportData
+    var filter: Experience? = nil
+    @State private var grown = false
+    var body: some View {
+        let top = d.topRating
+        let maxC = max(1, d.critic.max() ?? 1)
+        let article = "aeiou".contains(top.word.lowercased().prefix(1)) ? "an" : "a"
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Critic type").kicker()
+                (Text("You're \(article) ") + Text("\u{201C}\(top.word.lowercased())\u{201D}").foregroundStyle(Ember.hot) + Text(" kind of person."))
+                    .font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(Rating.allCases) { r in
+                    let c = d.critic[r.rawValue - 1]
+                    VStack(spacing: 8) {
+                        Text("\(c)").font(Typo.display(20)).foregroundStyle(r == top ? Ember.link : Ember.ink2).monospacedDigit()
+                        VerdictBar(rating: r, glow: r == top)
+                            .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 110 + 14 : 14)
+                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
+                        Text(r.short).font(.system(size: 12.5, weight: r == top ? .semibold : .regular))
+                            .foregroundStyle(r == top ? Ember.link : Ember.ink3).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(d.criticLine).font(.system(size: 14.5)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                ZoomLink(value: Route.verdicts(filter)) {
+                    HStack(spacing: 3) { Text("Verdicts"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                }
+                .buttonStyle(.textLink)
+            }
+        }
+        .onAppear { grown = true }
+    }
+}
+
+/// A verdict's bar, in its heat.
+struct VerdictBar: View {
+    let rating: Rating
+    var glow = false
+    var body: some View {
+        let shape = Capsule()
+        Group {
+            switch rating {
+            case .never: shape.strokeBorder(Ember.ink.opacity(0.16), lineWidth: 1.5)
+            case .meh: shape.fill(Ember.c(0x4A3D38))
+            case .solid: shape.fill(LinearGradient(colors: [Ember.c(0xFFD28A), Ember.c(0xFFB25A)], startPoint: .top, endPoint: .bottom))
+            case .goBack: shape.fill(LinearGradient(colors: [Ember.c(0xFF8E5E), Ember.c(0xF0603A)], startPoint: .top, endPoint: .bottom))
+            case .obsessed: shape.fill(Ember.fill)
+            }
+        }
+        .shadow(color: Ember.glow.opacity(glow ? 0.6 : 0), radius: 14, y: 4)
+    }
+}
+
+/// Peak hunger: a poster line, then seven orbs, sized and heated by visits. The peak day glows.
+struct EmberHunger: View {
+    let d: PassportData
+    @State private var lit = false
+    private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
+    private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
+    var body: some View {
+        let peak = d.days.indices.max { d.days[$0] < d.days[$1] } ?? 5
+        let maxD = max(1, d.days.max() ?? 1)
+        let total = d.days.reduce(0, +)
+        let dayName = Calendar.current.standaloneWeekdaySymbols[(peak + 1) % 7]
+        VStack(alignment: .leading, spacing: 18) {
+            Poster(kicker: d.hungerTitle, line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".", size: 32)
+            HStack(alignment: .center, spacing: 0) {
+                ForEach(Array(order.enumerated()), id: \.element) { n, i in
+                    let share = Double(d.days[i]) / Double(maxD)
+                    VStack(spacing: 10) {
+                        orb(share: share, peak: i == peak, empty: d.days[i] == 0)
+                            .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
+                            .frame(height: 46)
+                            .animation(.spring(duration: 0.7, bounce: 0.35).delay(Double(n) * 0.05), value: lit)
+                        Text(label(i)).font(.system(size: 12.5, weight: i == peak ? .semibold : .regular))
+                            .foregroundStyle(i == peak ? Ember.link : Ember.ink3)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            if total > 0 {
+                Text("\(d.days[peak]) of your \(total) \(total == 1 ? "visit" : "visits") landed on a \(dayName).")
+                    .font(.system(size: 14.5)).foregroundStyle(Ember.ink2)
+            }
+        }
+        .onAppear { lit = true }
+    }
+    @ViewBuilder private func orb(share: Double, peak: Bool, empty: Bool) -> some View {
+        if empty {
+            Circle().strokeBorder(Ember.ink.opacity(0.2), lineWidth: 1.2)
+        } else if peak {
+            Circle().fill(Ember.fill).shadow(color: Ember.glow.opacity(0.7), radius: 16)
+        } else {
+            Circle().fill(share > 0.6 ? Ember.c(0xFF6A3D) : share > 0.3 ? Ember.c(0xFF9A5E) : Ember.c(0x5A4640))
+        }
+    }
+}
+
+/// What you order: menu rows. The kind on the left, the dish in big type, where, and how many times.
+struct EmberCrave: View {
+    let d: PassportData
+    var filter: Experience? = nil
+    @State private var open: Experience?
+    private func label(_ e: Experience) -> String { e == .restaurant ? "Food" : e == .coffee ? "Café" : "Drinks" }
+    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? "Food you order" : e == .coffee ? "Your café orders" : "Your drinks" }
+    var body: some View {
+        let groups = d.orders.filter { (filter == nil || $0.kind == filter) && !$0.dishes.isEmpty }
+        VStack(alignment: .leading, spacing: 4) {
+            Text("What you order").kicker().padding(.bottom, 8)
+            ForEach(Array(groups.enumerated()), id: \.element.kind) { i, g in
+                if i > 0 { Hairline() }
+                let x = g.dishes[0]
+                Button { open = g.kind } label: {
+                    HStack(alignment: .center, spacing: 14) {
+                        Text(label(g.kind)).font(.system(size: 13)).foregroundStyle(Ember.ink3).frame(width: 46, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(x.name).font(Typo.display(27)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                            if !x.topPlace.isEmpty {
+                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Text("\(x.count)×").font(Typo.display(22)).foregroundStyle(Ember.link).monospacedDigit()
+                    }
+                    .padding(.vertical, 12)
+                }
+                .buttonStyle(.row)
+                .accessibilityHint("Shows everything in \(label(g.kind).lowercased())")
+            }
+        }
+        .sheet(item: $open) { e in
+            AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? [])
+        }
+    }
+}
+
+/// Your world: a poster, a dark globe with glowing cities, then city rows with a heat track.
+struct EmberCities: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    let d: PassportData
+    var filter: Experience? = nil
+    var body: some View {
+        let countries = Set(store.visits.filter { filter == nil || $0.place.experience == filter }.map { $0.place.country.uppercased() }.filter { !$0.isEmpty }).count
+        let rows = d.cities.map { row in (row: row, city: store.cities.first { $0.id == row.id } ?? .anywhere) }
+        VStack(alignment: .leading, spacing: 18) {
+            Poster(kicker: "Your world",
+                   line: "\(rows.count) \(rows.count == 1 ? "city" : "cities")" + (countries > 1 ? ", \(countries) countries." : "."), size: 32)
+            WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
+                .frame(height: 300)
+                .padding(.horizontal, -Theme.margin)
+            VStack(spacing: 0) {
+                ForEach(rows, id: \.row.id) { r in
+                    let share = min(1, Double(r.row.spots) / Double(max(r.row.index, 1)))
+                    ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: r.row.id))) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text([r.city.flag, r.city.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(25)).tracking(-0.7).foregroundStyle(Ember.ink)
+                                Spacer()
+                                if r.row.index > 0 {
+                                    (Text(share, format: .percent.precision(.fractionLength(share < 0.01 ? 2 : 1))).fontWeight(.semibold) + Text(" explored"))
+                                        .font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+                                } else {
+                                    Text("\(r.row.spots) \(r.row.spots == 1 ? "spot" : "spots")").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+                                }
+                            }
+                            GeometryReader { g in
+                                Capsule().fill(Ember.ink.opacity(0.1))
+                                    .overlay(alignment: .leading) {
+                                        Capsule().fill(LinearGradient(colors: [Ember.c(0xFFC46B), Ember.ember], startPoint: .leading, endPoint: .trailing))
+                                            .frame(width: max(6, g.size.width * min(1, r.row.index > 0 ? share * 60 : 0.02)))
+                                            .shadow(color: Ember.glow.opacity(0.5), radius: 6)
+                                    }
+                            }
+                            .frame(height: 4)
+                        }
+                        .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.row)
+                    .task { await store.loadIndex(for: r.city) }
+                }
+            }
+            Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(.system(size: 13)).foregroundStyle(Ember.ink3)
+            ZoomLink(value: Route.coverage) {
+                HStack(spacing: 3) { Text("By country, and by kind"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+            }
+            .buttonStyle(.textLink)
+        }
+    }
+}
+
+/// The globe: still, muted, with your cities glowing and labelled on glass.
+struct WorldGlobe: View {
+    let cities: [(City, Int)]
+    var body: some View {
+        let pts = cities.map { $0.0.center }
+        let lat = pts.isEmpty ? 15 : pts.map(\.latitude).reduce(0, +) / Double(pts.count)
+        let lng = pts.isEmpty ? 100 : pts.map(\.longitude).reduce(0, +) / Double(pts.count)
+        Map(initialPosition: .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng), distance: 24_000_000)),
+            interactionModes: []) {
+            ForEach(cities, id: \.0.id) { c, n in
+                Annotation(c.name, coordinate: c.center, anchor: .center) {
+                    ZStack {
+                        Circle().fill(Ember.ember).frame(width: 10, height: 10).shadow(color: Ember.glow, radius: 10)
+                        Text("\(c.name)  \(n)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ember.ink)
+                            .padding(.horizontal, 10).frame(height: 26)
+                            .glass(Capsule(), dark: true, shadow: false)
+                            .fixedSize()
+                            .offset(y: -24)
+                    }
+                }
+                .annotationTitles(.hidden)
+            }
+        }
+        .mapStyle(.imagery(elevation: .realistic))
+        .mapControlVisibility(.hidden)
+        .allowsHitTesting(false)
+        .overlay(RadialGradient(colors: [.clear, Ember.char.opacity(0.25), Ember.char], center: .center, startRadius: 90, endRadius: 220).allowsHitTesting(false))
+        .overlay(Color(red: 0.3, green: 0.02, blue: 0.04).opacity(0.28).blendMode(.multiply).allowsHitTesting(false))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Areas: a poster, then a cloud of area chips. The top area is ember, the next two orange glass, the rest glass.
+struct EmberAreas: View {
+    @EnvironmentObject var store: Store
+    let filter: Experience?
+    @State private var showAll = false
+    var body: some View {
+        let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
+        let ranked = Self.rank(stamps)
+        VStack(alignment: .leading, spacing: 18) {
+            Poster(kicker: filter == .coffee ? "Cafés, by area" : filter == .bar ? "Areas you've drunk in" : "Areas you've explored",
+                   line: ranked.count == 1 ? "1 area, and \(ranked[0].stamp.area) is home." : "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.", size: 32)
+            FlowLayout(spacing: 8) {
+                ForEach(Array(ranked.prefix(18).enumerated()), id: \.element.stamp.id) { i, a in
+                    ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: a.stamp.area, areaCity: a.stamp.city))) {
+                        HStack(spacing: 6) {
+                            Text(a.stamp.area)
+                            if a.n > 1 { Text("\(a.n)").opacity(0.75) }
+                        }
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(Ember.ink)
+                        .padding(.horizontal, 14).frame(minHeight: 34)
+                        .background {
+                            if i == 0 { EmberFill(shape: Capsule()) }
+                            else if i < 3 { Capsule().fill(Ember.c(0xFF6A3D).opacity(0.22)).overlay(Capsule().strokeBorder(Ember.c(0xFF8E5E).opacity(0.55), lineWidth: 1)) }
+                            else { GlassFill(shape: Capsule(), shadow: false) }
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            if stamps.count > 6 {
+                TextLink(title: "All \(stamps.count) areas") { showAll = true }
+            }
+        }
+        .sheet(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }
+    }
+}
+
+extension EmberAreas {
+    /// Areas by how much you've been there, most first.
+    static func rank(_ stamps: [AreaStamp]) -> [(stamp: AreaStamp, n: Int)] {
+        var byArea: [String: (stamp: AreaStamp, n: Int)] = [:]
+        for st in stamps {
+            let k = st.city + "|" + st.area
+            byArea[k] = (byArea[k]?.stamp ?? st, (byArea[k]?.n ?? 0) + max(1, st.spots))
+        }
+        return byArea.values.sorted { $0.n != $1.n ? $0.n > $1.n : $0.stamp.area < $1.stamp.area }
+    }
+}
+
+/// Personal bests: a 2×2 grid split by hairlines, no boxes.
+struct EmberBests: View {
+    let d: PassportData
+    var body: some View {
+        let cells = Array(d.bests.prefix(4))
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Personal bests").kicker()
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                ForEach(0..<((cells.count + 1) / 2), id: \.self) { row in
+                    if row > 0 { Hairline().gridCellColumns(2) }
+                    GridRow {
+                        ForEach(0..<2, id: \.self) { col in
+                            let i = row * 2 + col
+                            if i < cells.count {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(cells[i].0).font(.system(size: 13)).foregroundStyle(Ember.ink2)
+                                    Text(cells[i].1).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                                    Text(cells[i].2).font(.system(size: 13)).foregroundStyle(Ember.ink3).lineLimit(2)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0)
+                                .overlay(alignment: .leading) { if col == 1 { Rectangle().fill(Ember.line).frame(width: 1) } }
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Partner in crime: a big face in an ember ring, the name big, and the lines under it.
+struct EmberCrew: View {
+    @EnvironmentObject var session: Session
+    let d: PassportData
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(d.crewTitle).kicker()
+            HStack(spacing: 18) {
+                Group {
+                    if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 52) }
+                    else if let f = d.crewFriend { Avatar(friend: f, size: 92) }
+                    else { MyFace(size: 92) }
+                }
+                .frame(width: 92, height: 92)
+                .padding(6)
+                .overlay(Circle().strokeBorder(AngularGradient(colors: [Ember.emberHi, Ember.ember, Ember.emberLo, Ember.c(0xFFC46B), Ember.emberHi], center: .center), lineWidth: 3.5))
+                .shadow(color: Ember.glow.opacity(0.5), radius: 18)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.crewName).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(d.crewDetail).font(.system(size: 14.5)).foregroundStyle(Ember.ink2)
+                }
+            }
+            Text(d.crewFoot).font(.system(size: 14.5)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

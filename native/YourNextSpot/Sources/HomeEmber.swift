@@ -24,12 +24,12 @@ extension Experience {
     var pinGradient: RadialGradient {
         let stops: [UInt32] = switch self {
         case .restaurant: [0xFFB199, 0xF0433A, 0xA3172B]
-        case .coffee: [0xF2C9A4, 0xC0844F, 0x7A4A2E]
-        case .bar: [0xB9F0C0, 0x4CB35E, 0x2F7D32]
+        case .coffee: [0xFFE7A0, 0xFFB020, 0xC27A06]   // saffron
+        case .bar: [0xFFC2DA, 0xFF4F9A, 0xC2185E]      // neon pink
         }
         return RadialGradient(colors: stops.map(Ember.c), center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 12)
     }
-    var pinGlow: Color { self == .restaurant ? Ember.glow : self == .coffee ? Ember.c(0xC0844F) : Ember.c(0x4CB35E) }
+    var pinGlow: Color { self == .restaurant ? Ember.glow : self == .coffee ? Ember.c(0xFFB020) : Ember.c(0xFF4F9A) }
 }
 
 /// A glowing map pin in the kind's colour. The better you rated it, the more it glows; it breathes.

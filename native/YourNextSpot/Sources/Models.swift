@@ -20,6 +20,10 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
     var color: Color {
         switch self { case .restaurant: Theme.restaurant; case .coffee: Theme.coffee; case .bar: Theme.bar }
     }
+    /// The glyph or text colour on a fill of `color`: saffron is too bright for white, so cafés get ink.
+    var onColor: Color {
+        switch self { case .coffee: Theme.inkOnLight; case .restaurant, .bar: .white }
+    }
     /// Tags that make sense anywhere in the world, at any hour, for any kind of spot (drive-thrus and kiosks included).
     var vibes: [String] {
         switch self {

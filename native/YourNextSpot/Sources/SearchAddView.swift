@@ -655,7 +655,7 @@ struct PlaceResultRow: View {
                 PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12)
                     .frame(width: 56, height: 56)
                     .overlay(alignment: .bottomTrailing) {
-                        place.experience.glyph(color: .white).frame(width: 11, height: 11)
+                        place.experience.glyph(color: place.experience.onColor).frame(width: 11, height: 11)
                             .frame(width: 22, height: 22).background(place.experience.color, in: Circle())
                             .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
                             .offset(x: 5, y: 5)

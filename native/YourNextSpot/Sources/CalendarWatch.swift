@@ -554,17 +554,17 @@ struct FromCalendarCard: View {
                 VStack(spacing: 0) {
                     ForEach(watch.unlogged.prefix(4)) { b in
                         CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(.snappy) { watch.hide(b) } })
-                        if b.id != watch.unlogged.prefix(4).last?.id { Divider().padding(.leading, 72) }
+                        if b.id != watch.unlogged.prefix(4).last?.id { Hairline().padding(.leading, 72) }
                     }
                     if watch.unlogged.count > 4 {
-                        Divider()
+                        Hairline()
                         Button { showAll = true } label: {
-                            Text("See all \(watch.unlogged.count)").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                            Text("See all \(watch.unlogged.count)").font(Typo.headline).foregroundStyle(Ember.link)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
                     }
                 }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .sheet(item: $logging, onDismiss: nil) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
@@ -582,20 +582,12 @@ struct CalendarBookingRow: View {
         HStack(spacing: 12) {
             PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(booking.place.name).font(Typo.headline).lineLimit(1)
-                Text(subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer()
-            Button("Log it", action: log)
-                .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
-                .buttonStyle(.plain)
-            Button(action: hide) {
-                Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Not a visit")
+            EmberButton(title: "Log it", height: 36, action: log).fixedSize()
+            IconCircle(icon: "xmark", label: "Not a visit", size: 32, action: hide)
         }
         .padding(12)
     }
@@ -635,7 +627,7 @@ struct CalendarFindsView: View {
                     }
                     ForEach(toLog) { b in
                         CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(.snappy) { watch.hide(b) } })
-                            .listRowInsets(EdgeInsets()).listRowBackground(Theme.card)
+                            .listRowInsets(EdgeInsets()).listRowBackground(emberRow)
                     }
                 } header: { Text("To log").textCase(nil) }
 
@@ -643,14 +635,14 @@ struct CalendarFindsView: View {
                     Section {
                         ForEach(matching(watch.logged)) { b in
                             HStack(spacing: 10) {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primaryText)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                             }
-                            .listRowBackground(Theme.card)
+                            .listRowBackground(emberRow)
                         }
                     } header: { Text("Logged").textCase(nil) } footer: {
                         Text("Delete one of these visits and its booking comes back to log.")
@@ -667,9 +659,9 @@ struct CalendarFindsView: View {
                                 }
                                 Spacer()
                                 Button("Restore") { withAnimation(.snappy) { watch.restore(b) } }
-                                    .scaledFont(14, .semibold).foregroundStyle(Theme.primaryText).buttonStyle(.plain)
+                                    .scaledFont(14, .semibold).foregroundStyle(Ember.link).buttonStyle(.plain)
                             }
-                            .listRowBackground(Theme.card)
+                            .listRowBackground(emberRow)
                         }
                     } header: { Text("Hidden").textCase(nil) }
                 }
@@ -678,10 +670,10 @@ struct CalendarFindsView: View {
                     Picker("Look back", selection: $watch.monthsBack) {
                         ForEach(CalendarWatch.ranges, id: \.months) { Text($0.label).tag($0.months) }
                     }
-                    .tint(Theme.primaryText)
+                    .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 6) {
-                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Theme.primary)
+                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xFF8E5E))
                             Text("Checked \(watch.checked) of \(watch.total) events" + (watch.minutesLeft > 0 ? " · about \(watch.minutesLeft) min left" : ""))
                                 .font(Typo.caption).foregroundStyle(.secondary)
                         }
@@ -696,7 +688,7 @@ struct CalendarFindsView: View {
             .searchable(text: $query, prompt: "Search places, dates, event names")
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } } }
             .task { await watch.scan(store: store) }
             .sheet(item: $logging) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }

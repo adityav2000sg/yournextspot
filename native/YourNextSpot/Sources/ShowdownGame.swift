@@ -158,6 +158,13 @@ final class Showdown: ObservableObject {
     // MARK: Lifecycle
 
     /// Opening Showdown puts you straight into the lobby on your own code, so there's always a code to give.
+    /// Asks friends in Chili to join this game. Always "Invite sent": the server pushes to whoever it can.
+    func invite(_ friendIDs: [String]) async throws {
+        guard let room, let secret, !friendIDs.isEmpty else { return }
+        struct Body: Encodable { let friendIds: [String] }
+        let _: API.Empty = try await Self.post(path: "/\(room.code)/invite", body: Body(friendIds: friendIDs), secret: secret, signedIn: true)
+    }
+
     func open(code: String? = nil) {
         presented = true
         if let code { Task { await join(code) } }

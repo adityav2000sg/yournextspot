@@ -633,6 +633,14 @@ struct WrappedSummaryCard: View {
     let d: WrappedData
     private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
 
+    /// One line under a ranked name: the facts that fit, then the verdict in the kicker colour.
+    private func posterFacts(_ facts: [String], _ t: (place: Place, visits: Int, rating: Rating)) -> some View {
+        let meta = facts.filter { !$0.isEmpty }.joined(separator: " · ")
+        return (Text(meta.isEmpty ? "" : meta + " · ").foregroundStyle(HT.cream2)
+                + Text(t.visits > 1 ? "\(t.rating.word), \(t.visits) visits" : t.rating.word).foregroundStyle(HT.kicker))
+            .font(.system(size: 14, weight: .medium)).lineLimit(1).fixedSize()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -656,12 +664,14 @@ struct WrappedSummaryCard: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(t.place.name).font(heading(i == 0 ? 28 : 23)).tracking(-0.6)
                                 .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-                            let meta = [t.place.realCuisine ?? t.place.experience.single, t.place.area.ifEmpty(t.place.cityName)]
-                                .filter { !$0.isEmpty }.joined(separator: " · ")
-                            (Text(meta.isEmpty ? "" : meta + " · ").foregroundStyle(HT.cream2)
-                             + Text(t.visits > 1 ? "\(t.rating.word), \(t.visits) visits" : t.rating.word).foregroundStyle(HT.kicker))
-                                .font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
-                                .fixedSize(horizontal: false, vertical: true)
+                            // Never cut off with "…" on a card people share: drop the area, then the cuisine, before the verdict.
+                            let kind = t.place.realCuisine ?? t.place.experience.single
+                            let area = t.place.area.ifEmpty(t.place.cityName)
+                            ViewThatFits(in: .horizontal) {
+                                posterFacts([kind, area], t)
+                                posterFacts([kind], t)
+                                posterFacts([], t)
+                            }
                         }
                     }
                     if i < d.top3.count - 1 { Rectangle().fill(HT.line).frame(height: 1) }

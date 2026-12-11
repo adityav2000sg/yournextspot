@@ -311,7 +311,7 @@ struct SurpriseSheet: View {
                                     Text("Places worth travelling for first").font(Typo.caption).foregroundStyle(.secondary)
                                 }
                             }
-                            .tint(Theme.primary)
+                            .tint(Ember.ember)
                             .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             Toggle(isOn: $taste.looks) {
                                 VStack(alignment: .leading, spacing: 1) {
@@ -319,7 +319,7 @@ struct SurpriseSheet: View {
                                     Text("Lean towards spots with a look, not just the food").font(Typo.caption).foregroundStyle(.secondary)
                                 }
                             }
-                            .tint(Theme.primary)
+                            .tint(Ember.ember)
                             .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
@@ -353,7 +353,7 @@ struct SurpriseSheet: View {
                 Spacer()
             }
             Slider(value: Binding(get: { Double(stop) }, set: { stop = Int($0.rounded()) }), in: 0...Double(Self.stops.count - 1), step: 1)
-                .tint(Theme.primary)
+                .tint(Ember.ember)
                 .accessibilityValue(anywhere ? "Anywhere in \(store.city.name)" : Self.label(metres))
             if !anywhere {
                 let walk = Int((metres / 80).rounded()), car = Int((metres / 350).rounded()) + 3

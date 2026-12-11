@@ -111,7 +111,7 @@ final class Social: ObservableObject {
         let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
         guard Notify.mayPost(.arrival, at: when ?? .now) else { return }
         UserDefaults.standard.set(Date.now, forKey: key)
-        let mine = store.visits.filter { $0.place.city.caseInsensitiveCompare(city) == .orderedSame }
+        let mine = store.visits.filter { $0.place.cityKey.caseInsensitiveCompare(city) == .orderedSame || $0.place.city.caseInsensitiveCompare(city) == .orderedSame }
         await NotificationArt.postArrival(city: city, trip: found, mine: mine, here: location, at: when)
         Notify.didPost(.arrival, at: when ?? .now)
     }

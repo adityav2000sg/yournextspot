@@ -8,6 +8,7 @@ struct PassportView: View {
     @State private var showProfile = false
     @State private var showWrapped = Launch.has("-wrapped")
     @ObservedObject private var router = AppRouter.shared
+    @ObservedObject private var card = WalletCard.shared
     /// Worked out when the filter or your visits change, not on every render.
     @State private var data: (key: String, d: PassportData)?
     private var dataKey: String {
@@ -58,7 +59,8 @@ struct PassportView: View {
                     .padding(.top, 8)
 
                     // Your eating type is about all of you, so it stays put whatever the filter.
-                    if !store.visits.isEmpty {
+                    let cardTucked = PassportCardHero.hidden(card)
+                    if !store.visits.isEmpty && !cardTucked {
                         PassportCardHero(since: since).padding(.horizontal, 28).gapAbove(20)
                     }
 
@@ -66,7 +68,8 @@ struct PassportView: View {
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
-                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(36)
+                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(cardTucked ? 20 : 36)
+                        if cardTucked { EatingTypeRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         if WrappedData.season && recapReady {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(44)
                         } else if WrappedData.teaser {
@@ -90,7 +93,7 @@ struct PassportView: View {
                     }
                 }
                 .padding(.bottom, 40)
-                .aura(0.4, size: 520)
+                // No red aura behind the top: it read as a stray dot and stopped in a hard line under the status bar (gone from Friends too).
                 .animation(.snappy, value: filter)
             }
             .background(Theme.ground)
@@ -141,6 +144,7 @@ struct Block<Content: View>: View {
             .background {
                 // No box on char: a card-coloured block is a surface, any other colour keeps its fill.
                 if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Ember.ink.opacity(0.045)) }
+                else if fill == Ember.ember { EmberFill(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
                 else { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(fill) }
             }
             .overlay { if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }

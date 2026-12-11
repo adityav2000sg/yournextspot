@@ -37,7 +37,7 @@ enum Ember {
     static let emberLo = c(0xA3172B)
     static let glow = c(0xF0433A)
     static let wine = c(0x8E0F1E)
-    static let bandA = c(0x3E0710), bandB = c(0x7A0D1C), bandC = c(0xB71C31)
+    static let bandA = c(0x4A0F08), bandB = c(0xB02A1A), bandC = c(0xF0563A)
     static let cream = c(0xFFF3E8)
     /// Selected chips: white with wine text at night, ink with cream text by day.
     static let selectedFill = d(u(0xFFFFFF), u(inkL))
@@ -56,7 +56,7 @@ enum Ember {
     /// The ember glow under a fill: a touch softer on cream.
     static let glowShadow = d(u(0xF0433A, 0.45), u(0xF0433A, 0.32))
     /// Under the status bar on the Home map: dark at night, a cream veil by day.
-    static let mapTop = d(u(0x000000, 0.55), u(0xFFF5EA, 0.6))
+    static let mapTop = d(u(0x000000, 0.5), u(0xFFF5EA, 0))
     /// The top of a photo band: clear at night, fading in from cream by day.
     static let dayFade = d(u(0x0B0807, 0), u(0xFFF5EA))
     static let spectrum: [Color] = [0xFFF1E2, 0xFFC46B, 0xFF6A3D, 0xE5303F, 0x8E0F1E, 0x3A0710].map(c)
@@ -78,7 +78,7 @@ enum Ember {
                                .init(color: c(0xFF6A3D), location: 0.70), .init(color: c(0xE5303F), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
-    /// Full-bleed wine bands, at 118°.
+    /// Full-bleed ember bands, at 118°: deep coal to hot ember.
     static var band: LinearGradient {
         LinearGradient(colors: [bandA, bandB, bandC], startPoint: UnitPoint(x: 0.03, y: 0.24), endPoint: UnitPoint(x: 0.97, y: 0.76))
     }
@@ -238,14 +238,14 @@ struct GlassButtonStyle: ButtonStyle {
     }
 }
 
-/// On wine bands: a cream capsule with wine text.
+/// On ember bands: a cream capsule with deep-ember text.
 struct CreamButtonStyle: ButtonStyle {
     var height: CGFloat = 46
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Ember.wine)
+            .foregroundStyle(Ember.emberLo)
             .padding(.horizontal, 20)
             .frame(minHeight: height)
             .background(Ember.cream, in: Capsule())
@@ -527,7 +527,9 @@ struct CloseButton: View {
     @State private var taps = 0
     var body: some View {
         if #available(iOS 26, *) {
+            // Ink, not the app's red: a close is never the main action.
             Button(role: .close) { taps += 1; action() }.accessibilityLabel(label)
+                .tint(Ember.ink)
                 .sensoryFeedback(.impact(weight: .light), trigger: taps)
         } else {
             Button(action: action) {
@@ -542,3 +544,10 @@ struct CloseButton: View {
 
 /// Rows in a settings list: on char, separated by hairlines, no inset boxes.
 let emberRow = Color.clear
+
+extension View {
+    /// Turns off iOS 26's soft blur under the navigation bar where content runs behind it (a photo, a map).
+    @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
+    }
+}

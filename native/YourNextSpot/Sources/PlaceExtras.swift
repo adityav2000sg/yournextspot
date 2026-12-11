@@ -744,8 +744,8 @@ struct PlaceThumb: View {
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else if settled {
-                place.experience.color.opacity(0.14)
-                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.7)).padding(size.width > 120 ? 40 : 16))
+                place.experience.color.opacity(0.24)
+                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.9)).padding(size.width > 120 ? 40 : 16))
                     .transition(.opacity)
             } else {
                 Shimmer(tint: place.experience.color)

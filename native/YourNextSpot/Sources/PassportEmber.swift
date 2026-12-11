@@ -97,6 +97,10 @@ struct PassportCardHero: View {
         let n = id.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31 &+ $1.value) % 10_000 }
         return String(format: "No. %04d", n)
     }
+    /// Once the card is in Wallet it doesn't need the room here: Passport opens on your numbers instead, and the
+    /// card lives in the You sheet.
+    static func hidden(_ card: WalletCard) -> Bool { card.canAdd && card.inWallet }
+
     var body: some View {
         VStack(spacing: 14) {
             if let a = types.current {
@@ -125,6 +129,33 @@ struct PassportCardHero: View {
         .animation(.easeOut(duration: 0.3), value: types.current)
         .task(id: store.spotCount) { await types.load() }
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+    }
+}
+
+/// With the card in Wallet: a slim line to your eating type under the numbers.
+struct EatingTypeRow: View {
+    @ObservedObject private var types = ArchetypeStore.shared
+    @EnvironmentObject var store: Store
+    var body: some View {
+        Group {
+            if let a = types.current {
+                ZoomLink(value: Route.eatingType) {
+                    HStack(spacing: 6) {
+                        Text("Your type:").foregroundStyle(Ember.ink2)
+                        Text(a.title).fontWeight(.semibold).foregroundStyle(Ember.ink)
+                        Spacer(minLength: 0)
+                        EmberChevron()
+                    }
+                    .font(.system(.body))
+                    .padding(.vertical, 14)
+                    .overlay(alignment: .top) { Rectangle().fill(Ember.line).frame(height: 1) }
+                    .overlay(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 1) }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.row)
+            }
+        }
+        .task(id: store.spotCount) { await types.load() }
     }
 }
 
@@ -168,7 +199,7 @@ struct EmberHeroNumbers: View {
     }
 }
 
-/// Hot Takes in season (and the November teaser): a full-bleed wine band with the year faint and giant.
+/// Hot Takes in season (and the November teaser): a full-bleed char band lit by an ember bloom, the year faint and giant.
 struct HotTakesBand: View {
     let year: Int
     var ready: Bool
@@ -179,25 +210,31 @@ struct HotTakesBand: View {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ready ? "December only" : "\(WrappedData.daysToGo) \(WrappedData.daysToGo == 1 ? "day" : "days") to go")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.saffronText)
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
                     Text(WrappedData.title(year)).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
                     Text(ready ? "Your year, ranked and roasted." : "Served 1 December. Every spot you log until then counts.")
                         .font(.system(size: 14.5)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if ready {
-                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Ember.wine)
-                        .frame(width: 56, height: 56).background(Ember.cream, in: Circle())
-                        .scaleEffect(pulse ? 1.05 : 1)
+                    // On an ember band the button is the cream one, like Surprise me's icon: hot glyph, white glow.
+                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Ember.ember)
+                        .offset(x: 2)
+                        .frame(width: 58, height: 58)
+                        .background(Circle().fill(.white))
+                        .shadow(color: .white.opacity(pulse ? 0.7 : 0.3), radius: pulse ? 18 : 8)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.vertical, 30)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .trailing) {
-                Text(String(year)).font(Typo.fixedDisplay(150)).tracking(-8).foregroundStyle(.white.opacity(0.07))
+                Text(String(year)).font(Typo.fixedDisplay(150)).tracking(-8).foregroundStyle(.white.opacity(0.12))
                     .fixedSize().offset(x: 60).accessibilityHidden(true)
             }
-            .background(Ember.band)
+            .background {
+                // The ember fill itself, the same as every main button.
+                Rectangle().fill(Ember.fill)
+            }
             .clipped()
             .sameInBothModes()
         }
@@ -369,7 +406,7 @@ struct EmberCities: View {
                    line: "\(rows.count) \(rows.count == 1 ? "city" : "cities")" + (countries > 1 ? ", \(countries) countries." : "."), size: 32)
             WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
-                .padding(.horizontal, -Theme.margin)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
                     let share = min(1, Double(r.row.spots) / Double(max(r.row.index, 1)))
@@ -413,8 +450,6 @@ struct EmberCities: View {
 /// The globe: still, muted, with your cities glowing and labelled on glass.
 struct WorldGlobe: View {
     let cities: [(City, Int)]
-    /// Night: the satellite globe, warmed. Day: Apple's muted standard globe, a cream sphere with warm land.
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         let pts = cities.map { $0.0.center }
         let lat = pts.isEmpty ? 15 : pts.map(\.latitude).reduce(0, +) / Double(pts.count)
@@ -435,11 +470,9 @@ struct WorldGlobe: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(scheme == .light ? .standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll) : .imagery(elevation: .realistic))
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .allowsHitTesting(false)
-        .overlay(RadialGradient(colors: [.clear, Ember.char.opacity(0.25), Ember.char], center: .center, startRadius: 90, endRadius: 220).allowsHitTesting(false))
-        .overlay(Color(red: 0.3, green: 0.02, blue: 0.04).opacity(scheme == .light ? 0 : 0.28).blendMode(.multiply).allowsHitTesting(false))
         .accessibilityHidden(true)
     }
 }

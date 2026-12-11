@@ -362,7 +362,7 @@ struct NotificationSettings: View {
                         Text(k.detail).font(Typo.caption).foregroundStyle(.secondary)
                     }
                 }
-                .tint(Theme.primary)
+                .tint(Ember.ember)
             }
         } header: { Text("Notifications") } footer: {
             Text("At most one a day, and never between 10pm and 8am (except How was it?).")

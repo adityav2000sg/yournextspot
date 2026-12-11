@@ -80,7 +80,7 @@ struct ProfilePhotoButton: View {
                         Group { if initial.isEmpty { Image(systemName: "person.fill") } else { Text(initial) } }
                             .font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(Theme.onPrimary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(Theme.primary)
+                            .background(EmberFill(shape: Rectangle(), glow: false))
                     }
                 }
                 .frame(width: size, height: size).clipShape(Circle())

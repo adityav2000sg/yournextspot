@@ -14,6 +14,9 @@ struct MySpotsView: View {
     @State private var filtering = false
     @State private var query = ""
     @State private var group: GroupBy = .none
+    @FocusState private var searching: Bool
+    /// Bumped by every chip tap, for its haptic.
+    @State private var taps = 0
 
     /// Spots broken down by one thing at a time, each section with its count.
     enum GroupBy: String, CaseIterable, Identifiable {
@@ -158,51 +161,51 @@ struct MySpotsView: View {
 
     var body: some View {
         let visits = matching()
-        let lead = kind?.color ?? Theme.primary
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Picker("Show", selection: $mode) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-
+            VStack(alignment: .leading, spacing: 18) {
+                searchField
                 if kinds.count > 1 { pills }
                 verdictBar
                 if !filter.isEmpty { activeChips }
 
                 if mode == .spots {
                     let list = rows(visits)
-                    Text(summary(list.count, one: "spot", many: "spots")).font(Typo.secondary).foregroundStyle(.secondary)
+                    header(summary(list.count, one: "spot", many: "spots"))
                     if list.isEmpty { empty }
-                    else if group == .none { spotList(list, lead: lead) }
+                    else if group == .none { spotList(list) }
                     else {
                         ForEach(sections(list), id: \.title) { s in
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(s.title).font(Typo.headline)
-                                Spacer()
-                                Text(s.rows.count == 1 ? "1 spot" : "\(s.rows.count) spots").font(Typo.caption).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(s.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Spacer(minLength: 8)
+                                    Text(s.rows.count == 1 ? "1 spot" : "\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                                }
+                                .padding(.top, 6)
+                                spotList(s.rows)
                             }
-                            .padding(.top, 6)
-                            spotList(s.rows, lead: lead)
                         }
                     }
                 } else {
-                    Text(summary(visits.count, one: "visit", many: "visits")).font(Typo.secondary).foregroundStyle(.secondary)
+                    header(summary(visits.count, one: "visit", many: "visits"))
                     if visits.isEmpty { empty } else { visitList(visits) }
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
+            .animation(.easeOut(duration: 0.2), value: mode)
         }
+        .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
-        .searchable(text: $query, prompt: mode == .spots ? "Search your spots" : "Search your visits")
+        .sensoryFeedback(.selection, trigger: taps)
         .navigationTitle(mode == .spots ? "Your spots" : "Your visits")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { filtering = true } label: {
                     Image(systemName: filter.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                        .foregroundStyle(filter.isEmpty ? Theme.primaryText : Theme.primary)
+                        .foregroundStyle(filter.isEmpty ? Ember.ink : Ember.kicker)
                 }
+                .sensoryFeedback(.impact(weight: .light), trigger: filtering) { _, new in new }
                 .accessibilityLabel(filter.isEmpty ? "Filter" : "Filter, \(filter.count) on")
                 Menu {
                     if mode == .spots {
@@ -213,8 +216,11 @@ struct MySpotsView: View {
                         Picker("Order", selection: $visitOrder) { ForEach(VisitOrder.allCases) { Text($0.title).tag($0) } }
                     }
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down.circle").foregroundStyle(Theme.primaryText)
+                    Image(systemName: "arrow.up.arrow.down.circle").foregroundStyle(Ember.ink)
                 }
+                .sensoryFeedback(.selection, trigger: order)
+                .sensoryFeedback(.selection, trigger: group)
+                .sensoryFeedback(.selection, trigger: visitOrder)
                 .accessibilityLabel("Sort")
             }
         }
@@ -223,31 +229,62 @@ struct MySpotsView: View {
         }
     }
 
+    /// Search, as a glass capsule like Home's.
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ember.ink2)
+                .accessibilityHidden(true)
+            TextField("", text: $query, prompt: Text(mode == .spots ? "Search your spots" : "Search your visits").foregroundStyle(Ember.ink2))
+                .font(.system(.body)).foregroundStyle(Ember.ink).tint(Ember.ember)
+                .focused($searching).submitLabel(.search).autocorrectionDisabled()
+            if !query.isEmpty {
+                Button { withAnimation(.easeOut(duration: 0.2)) { query = "" } } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Ember.ink3)
+                        .frame(width: 30, height: 30).contentShape(Circle())
+                }
+                .buttonStyle(.circle)
+                .transition(.opacity)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, 16).padding(.trailing, query.isEmpty ? 16 : 8).frame(minHeight: 46)
+        .glass(Capsule(), shadow: false)
+        .contentShape(Capsule())
+        .onTapGesture { searching = true }
+        .sensoryFeedback(.impact(weight: .light), trigger: searching) { _, new in new }
+    }
+
+    /// Spots or visits, then how many: the segment on the left, the count on the right.
+    private func header(_ count: String) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Segment(options: Mode.allCases.map { ($0, $0.rawValue) }, selection: $mode)
+            Spacer(minLength: 8)
+            Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                .contentTransition(.numericText())
+        }
+        .padding(.top, 2)
+    }
+
     /// Every verdict, on screen with its count: tap to show only those, tap more to add them.
     private var verdictBar: some View {
         var counts: [Rating: Int] = [:]
         for r in rows(store.visits.filter { kind == nil || $0.place.experience == kind }) { counts[r.rating, default: 0] += 1 }
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 ForEach(Array(Rating.allCases.reversed())) { r in
                     let on = filter.ratings.contains(r)
                     Button {
+                        taps += 1
                         withAnimation(.easeOut(duration: 0.2)) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
-                    } label: {
-                        HStack(spacing: 5) {
-                            RatingMark(rating: r, size: 13)
-                            Text("\(r.word) \(counts[r] ?? 0)").font(Typo.caption.weight(.medium)).monospacedDigit()
-                        }
-                        .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
-                        .padding(.horizontal, 10).frame(minHeight: 32)
-                        .background(on ? Theme.primary : Ember.solidGlass, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    } label: { VerdictChip(rating: r, count: counts[r] ?? 0, selected: on) }
+                    .buttonStyle(.pressable)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            .padding(.horizontal, Theme.margin)
         }
         .scrollClipDisabled()
+        .padding(.horizontal, -Theme.margin)
     }
 
     struct Section_: Identifiable { var id: String { title }; let title: String; let rows: [Row] }
@@ -285,48 +322,53 @@ struct MySpotsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { kind = nil } label: { TagChip(text: "All", color: Theme.primary, selected: kind == nil) }
+                Button { withAnimation(.snappy) { kind = nil } } label: { Chip(text: "All", selected: kind == nil) }
                     .buttonStyle(.pressable)
                     .accessibilityAddTraits(kind == nil ? .isSelected : [])
                 ForEach(kinds) { e in
-                    Button { kind = kind == e ? nil : e } label: { TagChip(text: e.name, color: e.color, selected: kind == e) }
+                    Button { withAnimation(.snappy) { kind = kind == e ? nil : e } } label: { Chip(text: e.name, selected: kind == e) }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(kind == e ? .isSelected : [])
                 }
             }
+            .padding(.horizontal, Theme.margin)
         }
         .scrollClipDisabled()
+        .padding(.horizontal, -Theme.margin)
     }
 
     /// What's on, as chips you can knock off one by one.
     private var activeChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 ForEach(filter.chips) { c in
-                    Button { withAnimation(.easeOut(duration: 0.2)) { filter.remove(c.id) } } label: {
-                        HStack(spacing: 4) {
-                            Text(c.label).font(Typo.caption.weight(.medium))
-                            Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35)
+                    Button { taps += 1; withAnimation(.easeOut(duration: 0.2)) { filter.remove(c.id) } } label: {
+                        HStack(spacing: 6) {
+                            Text(c.label)
+                            Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                         }
-                        .foregroundStyle(Theme.primaryText)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .padding(.horizontal, 14).frame(minHeight: 34)
                         .glass(Capsule(), shadow: false)
+                        .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Remove filter: \(c.label)")
                 }
-                Button("Clear all") { withAnimation(.easeOut(duration: 0.2)) { filter = SpotFilter() } }
-                    .font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    .padding(.horizontal, 6).frame(minHeight: 30)
+                Button("Clear all") { taps += 1; withAnimation(.easeOut(duration: 0.2)) { filter = SpotFilter() } }
+                    .buttonStyle(.textLink)
+                    .padding(.horizontal, 6).frame(minHeight: 34)
             }
+            .padding(.horizontal, Theme.margin)
         }
         .scrollClipDisabled()
+        .padding(.horizontal, -Theme.margin)
         .transition(.opacity)
     }
 
     private var empty: some View {
         Text(store.visits.isEmpty ? "No spots yet. Log your first one from Search." : "Nothing matches that. Loosen a filter or two.")
-            .font(Typo.secondary).foregroundStyle(.secondary).padding(.top, 8)
+            .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 4)
     }
 
     private func summary(_ n: Int, one: String, many: String) -> String {
@@ -335,59 +377,133 @@ struct MySpotsView: View {
         return [count, sort].compactMap { $0 }.joined(separator: " · ")
     }
 
-    private func spotList(_ rows: [Row], lead: Color) -> some View {
+    /// Rows straight on the page, hairlines between. Ranked: a hot No. 1, the rest ghost numerals, like Home's Your best.
+    private func spotList(_ rows: [Row]) -> some View {
         let numbered = order == .ranked && filter.isEmpty && query.isEmpty
+        let gutter: CGFloat = numbered ? Self.numeral(rows.count) : 0
         return LazyVStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
-                ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, lead: lead) }
-                    .buttonStyle(.pressable)
-                if i < rows.count - 1 { Divider().padding(.leading, numbered ? 106 : 66) }
+                ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
+                    .buttonStyle(.row)
+                if i < rows.count - 1 { EmberHairline(inset: (numbered ? gutter + 14 : 0) + 56 + 16) }
             }
         }
-        .padding(.horizontal, 14).padding(.vertical, 4)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
+
+    /// Wide enough for the longest numeral in the list.
+    private static func numeral(_ n: Int) -> CGFloat { n >= 100 ? 58 : n >= 10 ? 42 : 26 }
 
     private func visitList(_ visits: [Visit]) -> some View {
-        LazyVStack(alignment: .leading, spacing: 10) {
-            ForEach(days(visits)) { day in
+        let all = days(visits)
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(all) { day in
                 if !day.title.isEmpty {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(day.title).font(Typo.headline)
-                        Spacer()
-                        if day.visits.count > 1 { Text("\(day.visits.count) visits").font(Typo.caption).foregroundStyle(.secondary) }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(day.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                        Spacer(minLength: 8)
+                        if day.visits.count > 1 { Text("\(day.visits.count) visits").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                     }
-                    .padding(.top, 8)
+                    .padding(.top, day.id == all.first?.id ? 0 : 18).padding(.bottom, 2)
                 }
-                ForEach(day.visits) { v in
-                    ZoomLink(value: Route.place(v.place)) { VisitCard(visit: v) }.buttonStyle(.pressable)
+                ForEach(Array(day.visits.enumerated()), id: \.element.id) { i, v in
+                    ZoomLink(value: Route.place(v.place)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
+                    if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16) }
                 }
             }
         }
     }
 
-    private func row(_ r: Row, number: Int?, lead: Color) -> some View {
-        HStack(spacing: 14) {
-            if let number {
-                Text("\(number)").font(Typo.display(22)).foregroundStyle(number == 1 ? lead : Theme.ink.opacity(0.35))
-                    .frame(width: 30)
-            }
-            PlaceThumb(place: r.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
+    /// Under a day heading the date would only repeat it, so it shows only in the one undated block.
+    private func visitRow(_ v: Visit, dated: Bool) -> some View {
+        HStack(spacing: 16) {
+            VisitPhoto(visit: v).frame(width: 64, height: 64)
+                .overlay(alignment: .bottomTrailing) {
+                    if v.photos > 1 {
+                        Text("\(v.photos)").font(.system(.caption, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.black.opacity(0.4), in: Capsule()).padding(4)
+                    }
+                }
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(r.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                Text([r.place.realCuisine ?? r.place.experience.single, r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                HStack(spacing: 5) {
-                    RatingMark(rating: r.rating, size: 14)
-                    Text([r.rating.word, r.visits > 1 ? "\(r.visits) visits" : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
-                        .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                Text([dated ? v.date : "", v.moment, v.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                HStack(spacing: 6) {
+                    RatingMark(rating: v.rating, size: 15)
+                    Text(([v.rating.word] + v.vibes.prefix(2)).joined(separator: " · "))
+                        .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            EmberChevron()
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ r: Row, number: Int?, gutter: CGFloat) -> some View {
+        HStack(spacing: 14) {
+            if let number {
+                Group {
+                    if number == 1 {
+                        Text("1").font(Typo.display(40)).tracking(-1.2).hotText()
+                            .shadow(color: Ember.glow.opacity(0.55), radius: 12)
+                    } else {
+                        Text("\(number)").font(Typo.display(number >= 100 ? 30 : 40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3))
+                    }
+                }
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(width: gutter)
+                .accessibilityLabel("Number \(number)")
+            }
+            HStack(spacing: 16) {
+                PlaceThumb(place: r.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(r.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text([r.place.realCuisine ?? r.place.experience.single, r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    HStack(spacing: 6) {
+                        RatingMark(rating: r.rating, size: 15)
+                        Text([r.rating.word, r.visits > 1 ? "\(r.visits) visits" : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
+                            .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                EmberChevron()
+            }
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A verdict as an Ember chip: its mark, its word and how many. Selected is the solid chip look.
+private struct VerdictChip: View {
+    let rating: Rating
+    let count: Int
+    let selected: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            RatingMark(rating: rating, size: 16)
+            Text("\(rating.word) \(count)").monospacedDigit()
+        }
+        .font(.system(.subheadline, weight: .semibold))
+        .padding(.leading, 9).padding(.trailing, 14)
+        .frame(minHeight: 34)
+        .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
+        .background {
+            if selected {
+                Capsule().fill(Ember.selectedFill).shadow(color: Ember.shadow.opacity(0.22), radius: 6, y: 3)
+            } else {
+                GlassFill(shape: Capsule(), dark: true, shadow: false)
+            }
+        }
+        .contentShape(Capsule())
+        .animation(.snappy(duration: 0.2), value: selected)
     }
 }
 
@@ -556,9 +672,9 @@ struct SpotFilterSheet: View {
                     }
                 }
                 Section {
-                    Toggle("Been back (2+ visits)", isOn: $filter.beenBack).tint(Theme.primary)
-                    Toggle("Has photos", isOn: $filter.hasPhotos).tint(Theme.primary)
-                    Toggle("Has a note", isOn: $filter.withNotes).tint(Theme.primary)
+                    Toggle("Been back (2+ visits)", isOn: $filter.beenBack).tint(Ember.ember)
+                    Toggle("Has photos", isOn: $filter.hasPhotos).tint(Ember.ember)
+                    Toggle("Has a note", isOn: $filter.withNotes).tint(Ember.ember)
                 }
             }
             .navigationTitle("Filter")
@@ -567,7 +683,7 @@ struct SpotFilterSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Clear all") { filter = SpotFilter() }.disabled(filter.isEmpty)
                 }
-                ToolbarItem(placement: .confirmationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)

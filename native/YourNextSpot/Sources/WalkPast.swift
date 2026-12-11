@@ -289,7 +289,7 @@ struct WalkPastSettings: View {
     var body: some View {
         Section {
             Toggle("Smart nudges", isOn: Binding(get: { walk.enabled }, set: { walk.setEnabled($0) }))
-                .tint(Theme.primary)
+                .tint(Ember.ember)
             if walk.needsSettings {
                 Button("Allow location “Always” in Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }

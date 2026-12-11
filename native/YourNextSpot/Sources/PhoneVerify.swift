@@ -213,7 +213,7 @@ struct PhoneFindRow: View {
                     }
                 }
             }
-            .tint(Theme.primary)
+            .tint(Ember.ember)
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
         }
     }

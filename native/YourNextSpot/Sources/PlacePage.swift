@@ -6,6 +6,8 @@ struct PlacePage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     let place: Place
+    /// A friend's visit this page was opened from (a card at the top of Friends): their take shows first, up top.
+    var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
         case log, cover, edit(Visit), lists, web(URL)
@@ -59,6 +61,7 @@ struct PlacePage: View {
             TidyStack(spacing: 0) {
                 hero
                 actions.padding(.horizontal, Theme.margin).gapAbove(22)
+                if let take { friendTake(take).padding(.horizontal, Theme.margin).gapAbove(30) }
                 rows.padding(.horizontal, Theme.margin).gapAbove(26)
                 OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(28)
                 goodToKnow.padding(.horizontal, Theme.margin).gapAbove(40)
@@ -68,6 +71,8 @@ struct PlacePage: View {
             .padding(.bottom, 24)
         }
         .ignoresSafeArea(edges: .top)
+        // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
+        .noTopEdgeEffect(!pastHero)
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > Self.heroHeight - 140 } action: { _, past in
             withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
         }
@@ -213,7 +218,8 @@ struct PlacePage: View {
     /// Rows with fine lines, not boxes: hours, what you had, what you spend, when you last went, how far, friends.
     private var rows: some View {
         let order = usualOrder
-        let fv = store.friendVisits.filter { $0.place.id == place.id }
+        // The take shown above isn't listed again here.
+        let fv = store.friendVisits.filter { $0.place.id == place.id && $0.id != take?.id }
         return VStack(spacing: 0) {
             Hairline()
             hoursRow
@@ -247,6 +253,46 @@ struct PlacePage: View {
             WordOnTheStreet(place: place)
             Hairline()
         }
+    }
+
+    /// One friend's visit, up top: who and when (tap for their Passport), their verdict, then what they said.
+    private func friendTake(_ v: FriendVisit) -> some View {
+        let name = v.friend.name.split(separator: " ").first.map(String.init) ?? v.friend.name
+        let sameYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
+        let date = sameYear ? v.visitDate.formatted(.dateTime.day().month(.wide)) : v.visitDate.formatted(.dateTime.day().month(.wide).year())
+        let hot = v.rating == .obsessed
+        return VStack(alignment: .leading, spacing: 14) {
+            ZoomLink(value: Route.friend(v.friend)) {
+                HStack(spacing: 12) {
+                    Avatar(friend: v.friend, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(name)'s take").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
+                        Text("Went \(date)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    EmberChevron()
+                }
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+            .accessibilityHint("Opens \(name)'s Passport")
+            HStack(spacing: 7) {
+                Circle().fill(hot ? AnyShapeStyle(Color.white) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)
+                Text(v.rating.word).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hot ? Color.white : Ember.ink)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 34)
+            .background {
+                if hot { EmberFill(shape: Capsule(), glow: false) } else { Capsule().fill(Ember.wash) }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(name)'s verdict: \(v.rating.word)")
+            if !v.note.isEmpty {
+                Text("\u{201C}\(v.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func line(_ label: String, _ value: String, color: Color = Ember.ink) -> some View {

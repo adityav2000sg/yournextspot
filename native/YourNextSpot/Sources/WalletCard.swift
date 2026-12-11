@@ -20,12 +20,20 @@ final class WalletCard: ObservableObject {
     /// Sign-out: the card was the last person's.
     func reset() {
         pass = nil
+        UserDefaults.standard.removeObject(forKey: "walletCard.inWallet")
         UserDefaults.standard.removeObject(forKey: "walletCard.spots")
         UserDefaults.standard.removeObject(forKey: "walletCard.type")
     }
 
     /// Already in Wallet? (Needs the pass type in the app's entitlements to see it; otherwise we just offer it.)
-    var inWallet: Bool { pass.map { PKPassLibrary().containsPass($0) } ?? false }
+    /// Before the pass has loaded this launch, the last answer stands, so Passport doesn't show the card and then
+    /// pull it away.
+    var inWallet: Bool {
+        guard let pass else { return UserDefaults.standard.bool(forKey: "walletCard.inWallet") }
+        let yes = PKPassLibrary().containsPass(pass)
+        if yes != UserDefaults.standard.bool(forKey: "walletCard.inWallet") { UserDefaults.standard.set(yes, forKey: "walletCard.inWallet") }
+        return yes
+    }
 
     func load() async {
         guard canAdd, Session.shared.user != nil, !loading else { return }
@@ -55,6 +63,8 @@ final class WalletCard: ObservableObject {
     }
 
     func added() {
+        UserDefaults.standard.set(true, forKey: "walletCard.inWallet")
+        objectWillChange.send()
         lastSpots = Store.shared.spotCount
         if let k = ArchetypeStore.shared.current?.key { lastType = k }
     }

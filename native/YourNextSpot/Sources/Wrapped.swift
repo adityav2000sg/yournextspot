@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Chili Wrapped: your year in food and drink, as tap-through stories
+// MARK: - Chili Hot Takes: your year in restaurants, cafés and bars, as tap-through stories
 //
 // Shows up on the Passport from 1 to 31 December (with a teaser in November), or any time with -wrapped.
 // Every number comes from your own visits that year.
@@ -21,6 +21,10 @@ struct WrappedData {
     let split: [(Experience, Int)]
     /// The year's best three: best verdict, then most visits, then the latest. For the share card.
     var top3: [(place: Place, visits: Int, rating: Rating)] = []
+    /// Visits in each month, January first.
+    var months: [Int] = []
+    /// Visits at each verdict, Never again first, Obsessed last.
+    var verdicts: [Int] = []
 
     @MainActor
     static func make(store: Store, year: Int) -> WrappedData {
@@ -80,7 +84,9 @@ struct WrappedData {
             obsessed: obsessed, critic: critic,
             crew: crew.map { (name: $0.0, visits: $0.1) },
             split: split,
-            top3: top3
+            top3: top3,
+            months: (1...12).map { m in vs.filter { cal.component(.month, from: $0.visitDate) == m }.count },
+            verdicts: Rating.allCases.map { r in vs.filter { $0.rating == r }.count }
         )
     }
 
@@ -111,11 +117,59 @@ struct WrappedData {
     static var wrappedYear: Int { Calendar.current.component(.year, from: .now) }
 }
 
+// MARK: - Hot Takes in Ember
+//
+// A show, so it keeps the night colours in both modes (like the first screen): char, ember glows, Bricolage
+// poster lines and hot numbers. Every slide is its own shape: a rising glow, a count, a wine band, a photo, a
+// city league, a month chart, a heat bar, then the poster to share.
+
+/// Hot Takes' fixed night palette.
+enum HT {
+    static let char = Ember.c(0x0B0807)
+    static let cream = Ember.c(0xFFF3E8)
+    static let cream2 = Ember.c(0xFFF3E8).opacity(0.62)
+    static let kicker = Ember.c(0xFF9A6E)
+    static let saffron = Ember.c(0xFFC46B)
+    static let line = Color.white.opacity(0.12)
+    /// The kind colours as they look at night.
+    static func kind(_ e: Experience) -> Color {
+        switch e { case .restaurant: Ember.c(0xF0433A); case .coffee: Ember.c(0xF2A93B); case .bar: Ember.c(0xB6F03C) }
+    }
+}
+
 struct WrappedSlide: Identifiable {
     let id: Int
-    let paper: Color
-    let ink: Color
+    let backdrop: AnyView
     let content: AnyView
+}
+
+/// A soft ember light behind a slide. Breathes slowly unless Reduce Motion is on.
+private struct HTGlow: View {
+    var at: UnitPoint = .bottom
+    var color: Color = Ember.ember
+    var radius: CGFloat = 520
+    var strength: Double = 0.6
+    @State private var breathe = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        RadialGradient(stops: [.init(color: color.opacity(strength), location: 0), .init(color: color.opacity(strength * 0.32), location: 0.45),
+                               .init(color: color.opacity(0), location: 1)],
+                       center: at, startRadius: 0, endRadius: radius)
+            .scaleEffect(breathe ? 1.07 : 0.97, anchor: at)
+            .onAppear {
+                guard !still else { return }
+                withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) { breathe = true }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The small saffron line above a poster line.
+private struct HTKicker: View {
+    let text: String
+    var color: Color = HT.kicker
+    var body: some View { Text(text).font(.system(size: 16, weight: .semibold)).foregroundStyle(color) }
 }
 
 /// The story bars along the top. Owns its own clock, so only it redraws as a slide plays.
@@ -170,9 +224,13 @@ struct WrappedView: View {
         let s = built.isEmpty ? makeSlides() : built
         let slide = s[min(index, s.count - 1)]
         ZStack(alignment: .top) {
-            slide.paper.ignoresSafeArea()
+            HT.char.ignoresSafeArea()
+            slide.backdrop
+                .ignoresSafeArea()
+                .id("bg-\(slide.id)")
+                .transition(.opacity)
             slide.content
-                .foregroundStyle(slide.ink)
+                .foregroundStyle(HT.cream)
                 .padding(.horizontal, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .id(slide.id)
@@ -185,33 +243,38 @@ struct WrappedView: View {
             }
             .onLongPressGesture(minimumDuration: 0.2, pressing: { paused = $0 }, perform: {})
             .accessibilityHidden(true)
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 // VoiceOver reads at its own pace: no auto-advance, swipe actions instead.
-                WrappedProgress(count: s.count, index: index, ink: slide.ink, paused: $paused, still: voiceOver || Launch.has("-slide")) {
+                WrappedProgress(count: s.count, index: index, ink: HT.cream, paused: $paused, still: voiceOver || Launch.has("-slide")) {
                     if index < s.count - 1 { index += 1 }
                 }
-                HStack {
-                    Text("Chili \(WrappedData.name)").font(Typo.headline)
+                HStack(spacing: 10) {
+                    Text("Chili \(WrappedData.name)").font(Typo.display(19)).tracking(-0.5)
                     Spacer()
                     if RecapMusic.available {
                         Button { music.toggleMute() } label: {
                             Image(systemName: music.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                .font(.system(size: 16, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                                .font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
+                                .background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
                                 .contentTransition(.symbolEffect(.replace))
                         }
                         .accessibilityLabel(music.muted ? "Turn music on" : "Turn music off")
                     }
                     Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
+                            .background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
                     }
                     .accessibilityLabel("Close")
                 }
-                .foregroundStyle(slide.ink)
+                .foregroundStyle(HT.cream)
             }
             .padding(.horizontal, 16).padding(.top, 8)
         }
         .animation(.spring(duration: 0.45, bounce: 0.15), value: index)
         .sensoryFeedback(.impact(weight: .light), trigger: index)
+        // Night colours in both modes; a story has no status bar.
+        .environment(\.colorScheme, .dark)
+        .statusBarHidden(true)
         .onAppear {
             if built.isEmpty { built = makeSlides() }
             RecapMusic.shared.start()
@@ -243,133 +306,183 @@ struct WrappedView: View {
     // MARK: Slides
 
     private func makeSlides() -> [WrappedSlide] {
-        let chilli = Color(uiColor: UIColor(hex: 0xC21E2B)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))
-        let cream = Color(uiColor: UIColor(hex: 0xFFF5EA)), peach = Color(uiColor: UIColor(hex: 0xF6D5D1))
-        let green = Color(uiColor: UIColor(hex: 0x2F7D32)), caramel = Color(uiColor: UIColor(hex: 0x7A4A2E))
         var out: [WrappedSlide] = []
-        func add<V: View>(_ paper: Color, _ inkc: Color, @ViewBuilder _ v: () -> V) {
-            out.append(WrappedSlide(id: out.count, paper: paper, ink: inkc, content: AnyView(v())))
+        func add<B: View, V: View>(@ViewBuilder _ backdrop: () -> B, @ViewBuilder _ v: () -> V) {
+            out.append(WrappedSlide(id: out.count, backdrop: AnyView(backdrop()), content: AnyView(v())))
         }
 
-        add(chilli, .white) {
-            VStack(alignment: .leading, spacing: 14) {
+        // 1. The year, rising out of the glow.
+        add({
+            ZStack {
+                HTGlow(at: .bottom, radius: 620, strength: 0.85)
+                HTGlow(at: UnitPoint(x: 0.9, y: 1), color: HT.saffron, radius: 320, strength: 0.4)
+            }
+        }) {
+            VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text("Your").font(Typo.display(44))
-                Text(String(d.year)).font(Typo.display(120)).minimumScaleFactor(0.6).lineLimit(1)
-                Text("in food and drink.").font(Typo.display(36))
-                Text("Tap through. No skipping the good bits.").font(Typo.body).opacity(0.85).padding(.top, 8)
+                Text("Your").font(Typo.display(40)).tracking(-1.2)
+                Text(String(d.year)).font(Typo.display(168)).tracking(-7).foregroundStyle(Ember.hotNight)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .shadow(color: Ember.ember.opacity(0.55), radius: 30)
+                Text("in restaurants, cafés and bars.").font(Typo.display(30)).tracking(-0.9)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Tap through. No skipping the good bits.").font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 16)
                 Spacer(); Spacer()
             }
         }
 
-        add(cream, ink) {
-            VStack(alignment: .leading, spacing: 18) {
+        // 2. How often you went out, and where it went.
+        add({ HTGlow(at: .topLeading, radius: 560, strength: 0.5) }) {
+            VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                Text("This year you went out").font(Typo.display(30))
-                WrappedBigNumber(value: d.visits, color: chilli)
-                Text("times, to \(d.spots) different \(d.spots == 1 ? "spot" : "spots").").font(Typo.display(28))
+                HTKicker(text: "This year you went out")
+                CountUp(value: d.visits, font: Typo.display(170)).foregroundStyle(Ember.hotNight)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .shadow(color: Ember.ember.opacity(0.45), radius: 26)
+                Text("times, to \(d.spots) different \(d.spots == 1 ? "spot" : "spots").").font(Typo.display(30)).tracking(-0.9)
+                    .fixedSize(horizontal: false, vertical: true)
                 if d.firstTimers > 0 {
-                    Text("\(d.firstTimers) of them were brand new to you. Adventurous.").font(Typo.body).opacity(0.7)
+                    Text("\(d.firstTimers) of them brand new to you. Adventurous.").font(Typo.body).foregroundStyle(HT.cream2)
                 }
-                WrappedSplit(split: d.split)
+                HTSplit(split: d.split).padding(.top, 28)
                 Spacer(); Spacer()
             }
         }
 
-        if let c = d.topCuisine {
-            add(peach, ink) {
-                VStack(alignment: .leading, spacing: 16) {
+        // 3. Cuisine of the year, on a wine band. Only once it's a habit (one visit isn't a trait).
+        if let c = d.topCuisine, c.count >= 2 {
+            add({
+                ZStack {
+                    Ember.band
+                    HTGlow(at: .topTrailing, color: HT.saffron, radius: 420, strength: 0.28)
+                }
+            }) {
+                VStack(alignment: .leading, spacing: 12) {
                     Spacer()
-                    Text("Your cuisine of the year").font(Typo.display(28))
-                    Text(c.name).font(Typo.display(76)).minimumScaleFactor(0.5).lineLimit(2)
-                    Text("\(c.count) \(c.count == 1 ? "visit" : "visits"). At this point it's a personality trait.").font(Typo.body).opacity(0.75)
+                    HTKicker(text: "Cuisine of the year", color: Ember.c(0xFFC49A))
+                    Text(c.name).font(Typo.display(92)).tracking(-3.5).lineLimit(2).minimumScaleFactor(0.45)
+                    Text(c.count >= 5 ? "\(c.count) times. At this point it's a personality trait." : "\(c.count) times. A pattern is forming.")
+                        .font(Typo.display(24)).tracking(-0.6).foregroundStyle(HT.cream.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(); Spacer()
                 }
             }
         }
 
+        // 4. Your number one: its photo, full bleed, and a hot 1.
         if let n1 = d.number1 {
-            add(n1.rating.color, .white) {
-                VStack(alignment: .leading, spacing: 16) {
+            add({
+                GeometryReader { g in
+                    ZStack(alignment: .top) {
+                        PlaceThumb(place: n1.place, size: CGSize(width: g.size.width, height: g.size.height * 0.64), corner: 0, hero: true)
+                            .frame(width: g.size.width, height: g.size.height * 0.64).clipped()
+                            .overlay(LinearGradient(stops: [.init(color: HT.char.opacity(0.6), location: 0), .init(color: HT.char.opacity(0), location: 0.24),
+                                                            .init(color: HT.char.opacity(0), location: 0.5), .init(color: HT.char, location: 1)],
+                                                    startPoint: .top, endPoint: .bottom))
+                        HTGlow(at: .bottom, radius: 420, strength: 0.55)
+                    }
+                }
+            }) {
+                VStack(alignment: .leading, spacing: 4) {
                     Spacer()
-                    Text("Your number one").font(Typo.display(28))
-                    PlaceThumb(place: n1.place, size: CGSize(width: 340, height: 260), corner: 26, hero: true)
-                        .frame(height: 240)
-                        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white, lineWidth: 4))
-                    Text(n1.place.name).font(Typo.display(42)).minimumScaleFactor(0.6).lineLimit(2)
+                    HTKicker(text: "Your number one")
+                    Text("1").font(Typo.display(180)).tracking(-6).foregroundStyle(Ember.hotNight)
+                        .shadow(color: Ember.ember.opacity(0.55), radius: 26)
+                        .padding(.bottom, -18)
+                    Text(n1.place.name).font(Typo.display(44)).tracking(-1.4).lineLimit(2).minimumScaleFactor(0.6)
                     Text(n1.visits > 1 ? "\(n1.visits) visits and still \(n1.rating.word.lowercased()). Loyal." : "Rated \(n1.rating.word.lowercased()). Go back soon.")
-                        .font(Typo.body).opacity(0.9)
-                    Spacer()
+                        .font(Typo.body).foregroundStyle(HT.cream2)
+                    Spacer().frame(height: 90)
                 }
             }
         }
 
+        // 5. Your world: a league of cities, each with its own heat track.
         if !d.cities.isEmpty {
-            add(green, .white) {
-                VStack(alignment: .leading, spacing: 14) {
+            add({
+                ZStack {
+                    HTGlow(at: .topTrailing, radius: 480, strength: 0.4)
+                    HTGlow(at: .bottomLeading, color: HT.saffron, radius: 360, strength: 0.18)
+                }
+            }) {
+                VStack(alignment: .leading, spacing: 0) {
                     Spacer()
-                    Text(d.cities.count == 1 ? "One city, thoroughly eaten" : "You ate your way through \(d.cities.count) cities").font(Typo.display(32))
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(d.cities.prefix(5).enumerated()), id: \.offset) { i, c in
-                            HStack {
-                                Text("\(c.flag) \(c.name)".trimmingCharacters(in: .whitespaces)).font(Typo.display(26))
-                                Spacer()
-                                Text("\(c.spots) \(c.spots == 1 ? "spot" : "spots")").font(Typo.body).opacity(0.8)
-                            }
-                            .staggerIn(i, step: 0.15)
+                    HTKicker(text: "Your world")
+                    Text(d.cities.count == 1 ? "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
+                        .font(Typo.display(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+                    HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
+                    Spacer(); Spacer()
+                }
+            }
+        }
+
+        // 6. When you go: the moment, and the year as twelve bars.
+        if let m = d.moment {
+            add({ HTGlow(at: .topTrailing, color: HT.saffron, radius: 520, strength: 0.42) }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Spacer()
+                    HTKicker(text: "Peak hunger")
+                    Text("You're a").font(Typo.display(34)).tracking(-1)
+                    Text(m.name.lowercased()).font(Typo.display(96)).tracking(-4).foregroundStyle(Ember.hotNight)
+                        .lineLimit(1).minimumScaleFactor(0.45)
+                    Text("person. \(m.share)% of your outings.").font(Typo.display(28)).tracking(-0.8)
+                    if d.months.count == 12, d.months.contains(where: { $0 > 0 }) {
+                        HTMonths(months: d.months).padding(.top, 30)
+                        if let mo = d.month {
+                            Text("\(mo.name) was your hungriest month, with \(mo.visits) \(mo.visits == 1 ? "visit" : "visits").")
+                                .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 8)
                         }
                     }
-                    .padding(.top, 8)
                     Spacer(); Spacer()
                 }
             }
         }
 
-        if let m = d.moment {
-            add(caramel, .white) {
-                VStack(alignment: .leading, spacing: 16) {
-                    Spacer()
-                    Text("You're a").font(Typo.display(30))
-                    Text(m.name.lowercased()).font(Typo.display(84)).minimumScaleFactor(0.5).lineLimit(1)
-                    Text("person. \(m.share)% of your outings, to be exact.").font(Typo.display(26))
-                    if let mo = d.month {
-                        Text("And \(mo.name) was your hungriest month, with \(mo.visits) \(mo.visits == 1 ? "visit" : "visits").")
-                            .font(Typo.body).opacity(0.85).padding(.top, 10)
-                    }
-                    Spacer(); Spacer()
-                }
-            }
-        }
-
-        add(ink, .white) {
-            VStack(alignment: .leading, spacing: 16) {
+        // 7. Critic type, with every verdict you gave as one heat bar.
+        add({ HTGlow(at: .bottom, color: Ember.wine, radius: 560, strength: 0.9) }) {
+            VStack(alignment: .leading, spacing: 10) {
                 Spacer()
-                Text("Critic type").font(Typo.display(26)).opacity(0.8)
-                Text(d.critic).font(Typo.display(58)).minimumScaleFactor(0.6).lineLimit(2)
+                HTKicker(text: "Critic type")
+                Text(d.critic + ".").font(Typo.display(58)).tracking(-2).lineLimit(2).minimumScaleFactor(0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                if d.verdicts.count == 5, d.verdicts.contains(where: { $0 > 0 }) {
+                    HTVerdicts(counts: d.verdicts).padding(.top, 20)
+                }
                 Text(d.obsessed == 0 ? "Nothing made you Obsessed this year. Next year, surely." : "\(d.obsessed) \(d.obsessed == 1 ? "spot" : "spots") made you Obsessed. They should frame that.")
-                    .font(Typo.body).opacity(0.85)
+                    .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 12)
                 if let c = d.crew {
-                    Text("Partner in crime: \(c.name), \(c.visits) \(c.visits == 1 ? "outing" : "outings") together.")
-                        .font(Typo.body).opacity(0.85).padding(.top, 6)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HTKicker(text: "Partner in crime")
+                        Text(c.name).font(Typo.display(30)).tracking(-0.9)
+                        Text("\(c.visits) \(c.visits == 1 ? "outing" : "outings") together.").font(Typo.body).foregroundStyle(HT.cream2)
+                    }
+                    .padding(.top, 22)
                 }
                 Spacer(); Spacer()
             }
         }
 
-        add(chilli, .white) {
-            VStack(spacing: 18) {
+        // 8. The poster to share, on the wine band.
+        add({
+            ZStack {
+                Ember.band
+                HTGlow(at: .top, color: Ember.ember, radius: 460, strength: 0.4)
+            }
+        }) {
+            VStack(spacing: 22) {
                 Spacer()
                 // The preview is the share card itself, at its own 9:16 shape, scaled down: nothing cut off.
-                (d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d)) : AnyView(WrappedSummaryCard(d: d))).frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
-                    .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
+                poster.frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
+                    .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
                 Button {
-                    let r = ImageRenderer(content: (d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d)) : AnyView(WrappedSummaryCard(d: d))).frame(width: 360, height: 640))
+                    let r = ImageRenderer(content: poster.frame(width: 360, height: 640))
                     r.scale = 3
                     shareImage = r.uiImage
                 } label: {
-                    Label("Share my year", systemImage: "square.and.arrow.up").font(Typo.headline)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .foregroundStyle(ink).background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Label("Share my year", systemImage: "square.and.arrow.up").font(.system(size: 17, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .foregroundStyle(Ember.c(0x5A0A16))
+                        .background(HT.cream, in: Capsule())
                 }
                 .buttonStyle(.pressable)
                 Spacer()
@@ -377,6 +490,10 @@ struct WrappedView: View {
             .frame(maxWidth: .infinity)
         }
         return out
+    }
+
+    private var poster: AnyView {
+        d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d)) : AnyView(WrappedSummaryCard(d: d))
     }
 }
 
@@ -386,43 +503,143 @@ struct WrappedBigNumber: View {
     var body: some View { CountUp(value: value, font: Typo.display(130)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.5) }
 }
 
-/// Restaurants, coffee, bars as one bar split three ways.
-struct WrappedSplit: View {
+/// Restaurants, cafés and bars as three glowing bars, with their counts under them.
+private struct HTSplit: View {
     let split: [(Experience, Int)]
     @State private var grow = false
     var body: some View {
-        let total = max(1, split.map(\.1).reduce(0, +))
-        VStack(alignment: .leading, spacing: 10) {
+        let items = split.filter { $0.1 > 0 }
+        let total = max(1, items.map(\.1).reduce(0, +))
+        VStack(alignment: .leading, spacing: 16) {
             GeometryReader { g in
-                HStack(spacing: 4) {
-                    ForEach(split.filter { $0.1 > 0 }, id: \.0) { item in
-                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(item.0.color)
-                            .frame(width: max(8, (g.size.width - 8) * CGFloat(item.1) / CGFloat(total) * (grow ? 1 : 0.02)))
+                HStack(spacing: 5) {
+                    ForEach(items, id: \.0) { item in
+                        Capsule().fill(HT.kind(item.0))
+                            .frame(width: max(10, (g.size.width - CGFloat(max(0, items.count - 1)) * 5) * CGFloat(item.1) / CGFloat(total) * (grow ? 1 : 0.02)))
+                            .shadow(color: HT.kind(item.0).opacity(0.6), radius: 10)
                     }
                 }
             }
-            .frame(height: 22)
-            HStack(spacing: 14) {
-                ForEach(split.filter { $0.1 > 0 }, id: \.0) { item in
-                    HStack(spacing: 5) {
-                        Circle().fill(item.0.color).frame(width: 9, height: 9)
-                        Text("\(item.1) \(item.0.name.lowercased())").font(Typo.secondary)
+            .frame(height: 14)
+            HStack(alignment: .firstTextBaseline, spacing: 26) {
+                ForEach(items, id: \.0) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(item.1)").font(Typo.display(32)).foregroundStyle(HT.kind(item.0))
+                        Text(item.0.name).font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream2)
                     }
                 }
             }
         }
-        .padding(.top, 10)
         .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.3)) { grow = true } }
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// The poster that gets shared: story-sized, burgundy, your top three of the year as big ranked rows.
+/// Up to five cities, busiest first: name and count, then a heat track against the busiest.
+private struct HTCities: View {
+    let cities: [(name: String, flag: String, spots: Int)]
+    var body: some View {
+        let most = max(1, cities.map(\.spots).max() ?? 1)
+        VStack(spacing: 0) {
+            ForEach(Array(cities.enumerated()), id: \.offset) { i, c in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(26)).tracking(-0.7).lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Spacer(minLength: 10)
+                        Text("\(c.spots)").font(Typo.display(26)).foregroundStyle(Ember.hotNight)
+                    }
+                    GeometryReader { g in
+                        Capsule().fill(Color.white.opacity(0.08))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(Ember.fill).frame(width: max(8, g.size.width * CGFloat(c.spots) / CGFloat(most)))
+                            }
+                    }
+                    .frame(height: 6)
+                }
+                .padding(.vertical, 14)
+                .overlay(alignment: .bottom) { if i < cities.count - 1 { Rectangle().fill(HT.line).frame(height: 1) } }
+                .staggerIn(i, step: 0.12)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+/// The year as twelve bars; the busiest month glows.
+private struct HTMonths: View {
+    let months: [Int]
+    @State private var grow = false
+    var body: some View {
+        let most = max(1, months.max() ?? 1)
+        let letters = Calendar.current.veryShortMonthSymbols
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(0..<12, id: \.self) { i in
+                let top = months[i] == most
+                VStack(spacing: 8) {
+                    Capsule()
+                        .fill(top ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Color.white.opacity(months[i] == 0 ? 0.08 : 0.24)))
+                        .frame(width: 10, height: grow ? max(8, 88 * CGFloat(months[i]) / CGFloat(most)) : 8)
+                        .shadow(color: top ? Ember.ember.opacity(0.7) : .clear, radius: 10)
+                    Text(letters.count == 12 ? letters[i] : "").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(top ? HT.kicker : HT.cream.opacity(0.4))
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 112, alignment: .bottom)
+        .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.25)) { grow = true } }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Every verdict you gave this year as one heat bar, coldest (Never again) to hottest (Obsessed).
+private struct HTVerdicts: View {
+    /// Counts indexed Never again first, Obsessed last. Drawn Obsessed first.
+    let counts: [Int]
+    @State private var grow = false
+    private static let fills: [UInt32] = [0x5A4A46, 0x8E0F1E, 0xE5303F, 0xFF6A3D, 0xFFC46B]
+    private static let texts: [UInt32] = [0xB8A8A2, 0xF0707C, 0xFF6A5A, 0xFF8A5C, 0xFFC46B]
+    var body: some View {
+        let total = max(1, counts.reduce(0, +))
+        let given = Rating.allCases.filter { counts[$0.rawValue - 1] > 0 }
+        VStack(alignment: .leading, spacing: 14) {
+            GeometryReader { g in
+                HStack(spacing: 4) {
+                    // Hottest first, so the bar reads in the same order as the numbers under it.
+                    ForEach(given.reversed()) { r in
+                        Capsule().fill(Ember.c(Self.fills[r.rawValue - 1]))
+                            .frame(width: max(8, (g.size.width - 4 * CGFloat(max(0, given.count - 1))) * CGFloat(counts[r.rawValue - 1]) / CGFloat(total) * (grow ? 1 : 0.02)))
+                    }
+                }
+            }
+            .frame(height: 14)
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                ForEach(given.reversed()) { r in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(counts[r.rawValue - 1])").font(Typo.display(24)).foregroundStyle(Ember.c(Self.texts[r.rawValue - 1]))
+                        Text(r.short).font(.system(size: 13, weight: .medium)).foregroundStyle(HT.cream2).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+            }
+        }
+        .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.3)) { grow = true } }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The poster that gets shared: story-sized, char with an ember glow, your top three of the year as big ranked rows.
 struct WrappedSummaryCard: View {
     let d: WrappedData
-    private let burgundy = Color(uiColor: UIColor(hex: 0x5C1A1F))
-    private let cream = Color(uiColor: UIColor(hex: 0xFFF5EA))
     private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
-    private func number(_ s: CGFloat) -> Font { .custom("FrauncesDisplay-SemiBold", fixedSize: s) }
+
+    /// One line under a ranked name: the facts that fit, then the verdict in the kicker colour.
+    private func posterFacts(_ facts: [String], _ t: (place: Place, visits: Int, rating: Rating)) -> some View {
+        let meta = facts.filter { !$0.isEmpty }.joined(separator: " · ")
+        return (Text(meta.isEmpty ? "" : meta + " · ").foregroundStyle(HT.cream2)
+                + Text(t.visits > 1 ? "\(t.rating.word), \(t.visits) visits" : t.rating.word).foregroundStyle(HT.kicker))
+            .font(.system(size: 14, weight: .medium)).lineLimit(1).fixedSize()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -430,61 +647,77 @@ struct WrappedSummaryCard: View {
                 Image("Logo").resizable().scaledToFit().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 Text("Chili \(WrappedData.name)").font(heading(18))
                 Spacer()
-                Text(String(d.year)).font(number(20))
+                Text(String(d.year)).font(heading(20)).foregroundStyle(Ember.hotNight)
             }
             Spacer(minLength: 18)
-            Text(d.top3.count > 1 ? "My top \(d.top3.count == 2 ? "two" : "three")" : "My number one").font(heading(40)).lineLimit(1).minimumScaleFactor(0.6)
-            Text("of \(String(d.year))").font(heading(40)).opacity(0.55)
+            Text(d.top3.count > 1 ? "My top \(d.top3.count == 2 ? "two" : "three")" : "My number one").font(heading(42)).tracking(-1.4)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text("of \(String(d.year))").font(heading(42)).tracking(-1.4).foregroundStyle(Ember.hotNight)
             Spacer(minLength: 22)
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 ForEach(Array(d.top3.enumerated()), id: \.offset) { i, t in
                     HStack(alignment: .firstTextBaseline, spacing: 14) {
-                        Text("\(i + 1)").font(number(i == 0 ? 64 : 48)).frame(width: 44, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(t.place.name).font(heading(i == 0 ? 28 : 23)).lineLimit(2).minimumScaleFactor(0.6)
-                            Text([t.place.realCuisine ?? t.place.experience.single, t.place.area.ifEmpty(t.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 14, weight: .medium)).opacity(0.7).lineLimit(1)
-                            Text(t.visits > 1 ? "\(t.rating.word) · \(t.visits) visits" : t.rating.word)
-                                .font(.system(size: 14, weight: .semibold)).opacity(0.9)
+                        Text("\(i + 1)").font(heading(i == 0 ? 60 : 44)).tracking(-2).foregroundStyle(Ember.hotNight)
+                            .frame(width: 46, alignment: .leading)
+                        // Names never shrink to fit the height (they did, and came out smaller than the line under them):
+                        // only a long name narrows, and the facts sit on one line.
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(t.place.name).font(heading(i == 0 ? 28 : 23)).tracking(-0.6)
+                                .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                            // Never cut off with "…" on a card people share: drop the area, then the cuisine, before the verdict.
+                            let kind = t.place.realCuisine ?? t.place.experience.single
+                            let area = t.place.area.ifEmpty(t.place.cityName)
+                            ViewThatFits(in: .horizontal) {
+                                posterFacts([kind, area], t)
+                                posterFacts([kind], t)
+                                posterFacts([], t)
+                            }
                         }
                     }
-                    if i < d.top3.count - 1 { Rectangle().fill(cream.opacity(0.18)).frame(height: 1) }
+                    if i < d.top3.count - 1 { Rectangle().fill(HT.line).frame(height: 1) }
                 }
             }
             Spacer(minLength: 18)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(d.spots)").font(number(26))
-                Text(d.spots == 1 ? "spot" : "spots").font(.system(size: 15, weight: .medium)).opacity(0.75)
+                Text("\(d.spots)").font(heading(28)).foregroundStyle(Ember.hotNight)
+                Text(d.spots == 1 ? "spot" : "spots").font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 if !d.cities.isEmpty {
-                    Text("·").opacity(0.5)
-                    Text("\(d.cities.count)").font(number(26))
-                    Text(d.cities.count == 1 ? "city" : "cities").font(.system(size: 15, weight: .medium)).opacity(0.75)
+                    Text("·").foregroundStyle(HT.cream2)
+                    Text("\(d.cities.count)").font(heading(28)).foregroundStyle(Ember.hotNight)
+                    Text(d.cities.count == 1 ? "city" : "cities").font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 }
             }
-            Text("What's your top three? Get Chili.").font(.system(size: 14, weight: .medium)).opacity(0.6).padding(.top, 6)
+            Text("What's your top three? Get Chili.").font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream.opacity(0.5)).padding(.top, 6)
         }
-        .foregroundStyle(cream)
+        .foregroundStyle(HT.cream)
         .padding(26)
-        .background(burgundy)
+        .background {
+            ZStack {
+                HT.char
+                RadialGradient(stops: [.init(color: Ember.ember.opacity(0.55), location: 0), .init(color: Ember.wine.opacity(0.35), location: 0.45),
+                                       .init(color: .clear, location: 1)],
+                               center: UnitPoint(x: 0.85, y: 0), startRadius: 0, endRadius: 460)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
 
-/// The earlier cream poster, kept for a year with no spots to rank.
+/// The poster for a year with no spots to rank: your count and the year's facts, in the same Ember look.
 struct WrappedFactsCard: View {
     let d: WrappedData
+    private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
     var body: some View {
-        let chilli = Color(uiColor: UIColor(hex: 0xC21E2B)), ink = Color(uiColor: UIColor(hex: 0x1E1A16))
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Image("Logo").resizable().scaledToFit().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text("Chili \(WrappedData.name)").font(Typo.display(20))
+            HStack(spacing: 10) {
+                Image("Logo").resizable().scaledToFit().frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text("Chili \(WrappedData.name)").font(heading(18))
                 Spacer()
-                Text(String(d.year)).font(Typo.display(20))
+                Text(String(d.year)).font(heading(20)).foregroundStyle(Ember.hotNight)
             }
             Spacer(minLength: 16)
-            Text("\(d.spots)").font(Typo.display(96)).foregroundStyle(chilli).lineLimit(1).minimumScaleFactor(0.5)
-            Text(d.spots == 1 ? "spot this year" : "spots this year").font(Typo.display(24))
+            Text("\(d.spots)").font(heading(110)).tracking(-4).foregroundStyle(Ember.hotNight).lineLimit(1).minimumScaleFactor(0.5)
+            Text(d.spots == 1 ? "spot this year" : "spots this year").font(heading(26)).tracking(-0.8)
             Spacer(minLength: 16)
             VStack(alignment: .leading, spacing: 12) {
                 if let n1 = d.number1 { fact("Number one", n1.place.name) }
@@ -494,17 +727,24 @@ struct WrappedFactsCard: View {
                 if !d.cities.isEmpty { fact(d.cities.count == 1 ? "City" : "Cities", d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
             }
             Spacer(minLength: 16)
-            Text("What's your year look like? Get Chili.").font(Typo.secondary).opacity(0.7)
+            Text("What's your year look like? Get Chili.").font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream.opacity(0.5))
         }
-        .foregroundStyle(ink)
+        .foregroundStyle(HT.cream)
         .padding(24)
-        .background(Color(uiColor: UIColor(hex: 0xFFF5EA)))
+        .background {
+            ZStack {
+                HT.char
+                RadialGradient(stops: [.init(color: Ember.ember.opacity(0.55), location: 0), .init(color: Ember.wine.opacity(0.35), location: 0.45),
+                                       .init(color: .clear, location: 1)],
+                               center: UnitPoint(x: 0.85, y: 0), startRadius: 0, endRadius: 460)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private func fact(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(Typo.caption).opacity(0.6)
+            Text(label).font(.system(size: 13, weight: .semibold)).foregroundStyle(HT.kicker)
             Text(value).font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
     }

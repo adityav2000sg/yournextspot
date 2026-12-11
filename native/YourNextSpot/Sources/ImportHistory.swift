@@ -476,7 +476,7 @@ struct ImportHistoryView: View {
                     .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     HStack {
                         PasteButton(payloadType: String.self) { s in text = (text.isEmpty ? "" : text + "\n") + s.joined(separator: "\n") }
-                            .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Theme.primary)
+                            .buttonBorderShape(.capsule).labelStyle(.titleAndIcon).tint(Ember.ember)
                         Spacer()
                         if openingLinks {
                             HStack(spacing: 6) {
@@ -542,7 +542,7 @@ struct ImportHistoryView: View {
             }
             .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
-            .background(on ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background { if on { EmberFill(shape: RoundedRectangle(cornerRadius: 14, style: .continuous), glow: false) } else { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ember.solidGlass) } }
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(on ? 0 : 0.1)))
         }
         .buttonStyle(.pressable)
@@ -554,7 +554,7 @@ struct ImportHistoryView: View {
     private var matching: some View {
         VStack(spacing: 18) {
             Spacer()
-            ProgressView(value: Double(progress), total: Double(max(total, 1))).tint(Theme.primary).frame(maxWidth: 260)
+            ProgressView(value: Double(progress), total: Double(max(total, 1))).tint(Ember.ember).frame(maxWidth: 260)
             Text("Finding \(progress) of \(total)").font(Typo.headline).foregroundStyle(Theme.ink).contentTransition(.numericText())
             Text("Matching each one on Apple Maps").font(Typo.caption).foregroundStyle(.secondary)
             Spacer()
@@ -747,9 +747,9 @@ private struct ImportRowView: View {
                     Button { withAnimation(.snappy) { row.kind = k } } label: {
                         Text(k == .been ? "Been" : "To try")
                             .scaledFont(12, .semibold)
-                            .foregroundStyle(row.kind == k ? Theme.onPrimary : Theme.ink.opacity(0.7))
+                            .foregroundStyle(row.kind == k ? Ember.selectedText : Theme.ink.opacity(0.7))
                             .padding(.horizontal, 9).padding(.vertical, 5)
-                            .background(row.kind == k ? Theme.primary : .clear, in: Capsule())
+                            .background(row.kind == k ? Ember.selectedFill : .clear, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }

@@ -307,11 +307,11 @@ struct FriendProfileView: View {
                                 let flag = City.flag(c.country ?? "")
                                 if !flag.isEmpty { Text(flag) }
                                 Text(c.name).font(.system(.subheadline, weight: .semibold))
-                                Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Theme.onPrimary.opacity(0.8) : .secondary)
+                                Text(c.spots.formatted()).font(.system(.footnote, weight: .medium)).foregroundStyle(on ? Ember.selectedText.opacity(0.8) : .secondary)
                             }
-                            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+                            .foregroundStyle(on ? Ember.selectedText : Theme.ink)
                             .padding(.horizontal, 12).frame(minHeight: 36)
-                            .background(on ? Theme.primary : Ember.solidGlass, in: Capsule())
+                            .background(on ? Ember.selectedFill : Ember.solidGlass, in: Capsule())
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])

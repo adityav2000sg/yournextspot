@@ -83,7 +83,6 @@ struct OnboardingView: View {
                     )
             }
         }
-        .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.35), value: step)
         .sensoryFeedback(.selection, trigger: step)
         .onChange(of: session.user) { _, u in
@@ -366,7 +365,6 @@ private struct IgnitingMap: View {
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
-        .environment(\.colorScheme, .dark)
         .allowsHitTesting(false)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: lit)
         .task {
@@ -603,7 +601,6 @@ private struct FindsMap: View {
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, .dark)
         .allowsHitTesting(false)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(alignment: .bottomLeading) {
@@ -1180,7 +1177,6 @@ private struct SaveStep: View {
             }
             .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
-            .environment(\.colorScheme, .dark)
             .allowsHitTesting(false)
             .ignoresSafeArea()
             .overlay {

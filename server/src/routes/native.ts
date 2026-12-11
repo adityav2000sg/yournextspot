@@ -22,6 +22,7 @@ import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
 import { compareTaste, pickTwin, sharedPlaces } from "../lib/tasteTwin.js";
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
+import { hasPush, pushFriendEvent } from "../lib/push.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -280,6 +281,36 @@ nativeRouter.delete("/me", requireAuth, async (req, res) => {
   }
   // Photos in R2 and on disk, then the account (cascades visits, lists, friendships, blocks). Reports about it stay.
   await deleteAccount(userId);
+  res.status(204).end();
+});
+
+/**
+ * This phone's Apple push address, for instant friend alerts. Another account signing in on the same phone takes it
+ * over, so alerts follow whoever is signed in. `live` says whether the server pushes at all (an APNs key is set);
+ * when it does, the phone stops saying the same things from its own background check.
+ */
+const pushTokenSchema = z.object({
+  token: z.string().regex(/^[0-9a-fA-F]{32,200}$/),
+  sandbox: z.boolean().optional(),
+  friends: z.boolean().optional(),
+});
+nativeRouter.put("/me/push", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const body = pushTokenSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "That isn't a push address." });
+  const token = body.data.token.toLowerCase();
+  const data = { userId, sandbox: body.data.sandbox ?? false, friends: body.data.friends ?? true };
+  await prisma.pushToken.upsert({ where: { token }, create: { token, ...data }, update: data });
+  // Phones come and go: keep the ten most recent per person.
+  const stale = await prisma.pushToken.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, skip: 10, select: { token: true } });
+  if (stale.length) await prisma.pushToken.deleteMany({ where: { token: { in: stale.map((t) => t.token) } } });
+  res.json({ live: hasPush });
+});
+
+/** Signing out: this phone stops getting this person's alerts. */
+nativeRouter.delete("/me/push", requireAuth, async (req, res) => {
+  const token = String(req.body?.token ?? req.query.token ?? "").toLowerCase();
+  if (token) await prisma.pushToken.deleteMany({ where: { token, userId: me(req).userId } });
   res.status(204).end();
 });
 
@@ -595,7 +626,8 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   if (inviter.id === userId) return res.status(400).json({ error: "That's your own code. Send it to a friend." });
   if ((await blockedIds(userId)).has(inviter.id)) return noOne();
   if (inviter.friendCode === DEMO_FRIEND_CODE || validInviteKey(inviter.id, req.body?.key)) {
-    await befriend(inviter.id, userId);
+    // Their own link: no yes needed from them, so they hear "<Name> added you on Chili" instead.
+    if ((await befriend(inviter.id, userId)) && inviter.friendCode !== DEMO_FRIEND_CODE) void pushFriendEvent(inviter.id, userId, "added");
     return res.json({ friend: person(inviter), status: "friends" });
   }
   res.json({ friend: person(inviter), status: await requestOrAccept(userId, inviter.id) });
@@ -603,12 +635,17 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
 
 /** Asks `other` to be friends, or says yes if they already asked. "friends" or "requested". */
 async function requestOrAccept(userId: string, other: string): Promise<"friends" | "requested"> {
-  const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId }, data: { status: "accepted" } });
-  if (theirs.count > 0) return "friends";
+  const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId, status: "pending" }, data: { status: "accepted" } });
+  if (theirs.count > 0) {
+    void pushFriendEvent(other, userId, "yes");
+    return "friends";
+  }
+  if (await prisma.friendship.findFirst({ where: { requesterId: other, addresseeId: userId, status: "accepted" } })) return "friends";
   const mine = await prisma.friendship.findFirst({ where: { requesterId: userId, addresseeId: other } });
   if (mine) return mine.status === "accepted" ? "friends" : "requested";
   try {
     await prisma.friendship.create({ data: { requesterId: userId, addresseeId: other, status: "pending" } });
+    void pushFriendEvent(other, userId, "request");
   } catch (e) {
     if (!isDuplicate(e)) throw e;   // a double tap already sent it
   }
@@ -617,16 +654,22 @@ async function requestOrAccept(userId: string, other: string): Promise<"friends"
 
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-/** Idempotent: a double tap (two requests at once) ends with one accepted friendship, not a unique-constraint error. */
-async function befriend(a: string, b: string) {
+/**
+ * Idempotent: a double tap (two requests at once) ends with one accepted friendship, not a unique-constraint error.
+ * True when this made them friends (they weren't already), so the other side is told once.
+ */
+async function befriend(a: string, b: string): Promise<boolean> {
   const pair = { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] };
-  const updated = await prisma.friendship.updateMany({ where: pair, data: { status: "accepted" } });
-  if (updated.count > 0) return;
+  const updated = await prisma.friendship.updateMany({ where: { ...pair, status: "pending" }, data: { status: "accepted" } });
+  if (updated.count > 0) return true;
+  if (await prisma.friendship.findFirst({ where: { ...pair, status: "accepted" }, select: { id: true } })) return false;
   try {
     await prisma.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
+    return true;
   } catch (e) {
     if (!isDuplicate(e)) throw e;
     await prisma.friendship.updateMany({ where: pair, data: { status: "accepted" } });
+    return false;
   }
 }
 
@@ -679,6 +722,7 @@ nativeRouter.post("/friends/:userId/accept", requireAuth, async (req, res) => {
     data: { status: "accepted" },
   });
   if (r.count === 0) return res.status(404).json({ error: "That request is no longer open." });
+  void pushFriendEvent(req.params.userId, userId, "yes");
   res.status(204).end();
 });
 

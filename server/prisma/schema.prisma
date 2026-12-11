@@ -103,6 +103,7 @@ model User {
   lists                  PlaceList[]
   reportsAgainst         ContentReport[] @relation("ReportedUser")
   calendarHides          CalendarHide[]
+  pushTokens             PushToken[]
 
   @@index([emailHash])
 }
@@ -477,4 +478,20 @@ model BuzzMention {
 
   @@unique([url, nameKey])
   @@index([city, publishedAt])
+}
+
+/// A phone's Apple push address, for whoever is signed in on it. Friend requests, yeses and invite-link adds are
+/// pushed the moment they happen (lib/push.ts). Signing out removes it; another account signing in takes it over.
+model PushToken {
+  token     String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  // Xcode runs use Apple's sandbox; TestFlight and the App Store use production.
+  sandbox   Boolean  @default(false)
+  // Profile > Notifications > Friends, as last set on that phone.
+  friends   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }

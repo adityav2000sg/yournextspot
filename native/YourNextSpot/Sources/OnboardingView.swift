@@ -895,7 +895,7 @@ private struct RevealStep: View {
     @EnvironmentObject var session: Session
 
     private var cities: Int { Set(places.map(\.city).filter { !$0.isEmpty }).count }
-    private var areas: Int { Set(places.compactMap { p in p.areaName.map { p.city + "|" + $0 } }).count }
+    private var areas: Int { Set(places.compactMap { p in p.areaName.map { p.cityKey + "|" + $0 } }).count }
     private var mix: [(Experience, Int)] {
         Experience.allCases.map { e in (e, places.filter { $0.experience == e }.count) }
     }

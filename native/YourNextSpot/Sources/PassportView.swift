@@ -556,7 +556,6 @@ struct CitiesBlock: View {
                 .buttonStyle(.plain)
                 .task { await store.loadIndex(for: c) }
             }
-            Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(Typo.caption).opacity(0.45)
             ZoomLink(value: Route.coverage) {
                 Label("By country, and by kind", systemImage: "chart.pie.fill").font(Typo.headline).foregroundStyle(accent)
                     .frame(minHeight: 44)
@@ -573,6 +572,7 @@ struct CitiesBlock: View {
             return "\(row.spots) of \(row.index.formatted()) spots. Long way to go, no rush."
         }
         if !session.signedIn { return "\(n) so far. Sign in and we'll count the rest of \(c.name)." }
+        if store.indexUnavailable.contains(c.id) { return "\(n) so far." }
         return "\(n) so far. Counting the rest of \(c.name)…"
     }
 }

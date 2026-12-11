@@ -125,8 +125,8 @@ enum MonthRecap {
         let before = visits.filter { $0.visitDate < month.start }
         let spots = Set(this.map(\.place.id)).count
         let newPlaces = Set(this.map(\.place.id)).subtracting(before.map(\.place.id)).count
-        let oldAreas = Set(before.map { $0.place.city + "|" + $0.place.area })
-        let newAreas = Set(this.filter { !$0.place.area.isEmpty }.map { $0.place.city + "|" + $0.place.area }).subtracting(oldAreas).count
+        let oldAreas = Set(before.map { $0.place.cityKey + "|" + $0.place.area })
+        let newAreas = Set(this.filter { !$0.place.area.isEmpty }.map { $0.place.cityKey + "|" + $0.place.area }).subtracting(oldAreas).count
         let obsessed = this.filter { $0.rating == .obsessed }.count
         let never = this.filter { $0.rating == .never }.count
 

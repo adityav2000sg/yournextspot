@@ -135,8 +135,6 @@ struct CoverageView: View {
                         ForEach(c.cities) { r in cityCard(r) }
                     }
                 }
-                Text("Counted against every restaurant, café and bar OpenStreetMap knows in each city.")
-                    .font(Typo.caption).foregroundStyle(.secondary)
             }
             .padding(16)
         }
@@ -167,7 +165,8 @@ struct CoverageView: View {
                 Text("\(r.spots) of \(i.total.formatted()) spots").font(Typo.caption).foregroundStyle(.secondary)
                 GeometryReader { g in
                     Capsule().fill(Theme.ink.opacity(0.08)).overlay(alignment: .leading) {
-                        Capsule().fill(Theme.primary).frame(width: max(6, g.size.width * min(1, Double(r.spots) / Double(i.total))))
+                        Capsule().fill(Theme.primary).frame(width: g.size.width * min(1, Double(r.spots) / Double(i.total)))
+                            .opacity(Double(r.spots) / Double(i.total) < 0.01 ? 0 : 1)   // under 1%: the numbers say it, not a sliver
                     }
                 }
                 .frame(height: 6)
@@ -183,7 +182,8 @@ struct CoverageView: View {
                     }
                 }
             } else {
-                Text("\(r.spots) \(r.spots == 1 ? "spot" : "spots"). Counting the rest of \(r.city.name)…").font(Typo.caption).foregroundStyle(.secondary)
+                Text("\(r.spots) \(r.spots == 1 ? "spot" : "spots")" + (store.indexUnavailable.contains(r.city.id) ? "." : ". Counting the rest of \(r.city.name)…"))
+                    .font(Typo.caption).foregroundStyle(.secondary)
             }
         }
         .padding(14)

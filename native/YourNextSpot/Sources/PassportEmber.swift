@@ -346,6 +346,9 @@ struct EmberCities: View {
     var body: some View {
         let countries = Set(store.visits.filter { filter == nil || $0.place.experience == filter }.map { $0.place.country.uppercased() }.filter { !$0.isEmpty }).count
         let rows = d.cities.map { row in (row: row, city: store.cities.first { $0.id == row.id } ?? .anywhere) }
+        // Each track shows how much you eat in that city next to your busiest one, so a city you've barely
+        // started never shows as a lone sliver.
+        let most = max(1, rows.map(\.row.spots).max() ?? 1)
         VStack(alignment: .leading, spacing: 18) {
             Poster(kicker: "Your world",
                    line: "\(rows.count) \(rows.count == 1 ? "city" : "cities")" + (countries > 1 ? ", \(countries) countries." : "."), size: 32)
@@ -371,8 +374,9 @@ struct EmberCities: View {
                                 Capsule().fill(Ember.ink.opacity(0.1))
                                     .overlay(alignment: .leading) {
                                         Capsule().fill(LinearGradient(colors: [Ember.c(0xFFC46B), Ember.ember], startPoint: .leading, endPoint: .trailing))
-                                            .frame(width: max(6, g.size.width * min(1, r.row.index > 0 ? share * 60 : 0.02)))
+                                            .frame(width: g.size.width * Double(r.row.spots) / Double(most))
                                             .shadow(color: Ember.glow.opacity(0.5), radius: 6)
+                                            .opacity(r.row.spots > 0 ? 1 : 0)
                                     }
                             }
                             .frame(height: 4)
@@ -383,7 +387,6 @@ struct EmberCities: View {
                     .task { await store.loadIndex(for: r.city) }
                 }
             }
-            Text("Counted against every café, bar and restaurant on OpenStreetMap.").font(.system(size: 13)).foregroundStyle(Ember.ink3)
             ZoomLink(value: Route.coverage) {
                 HStack(spacing: 3) { Text("By country, and by kind"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
             }

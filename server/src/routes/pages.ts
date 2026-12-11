@@ -15,7 +15,6 @@ const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 // Chili on the App Store. Override with APP_STORE_ID if the listing ever changes.
 const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
 const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
-const storeButton = `<a class="btn ghost" href="${APP_STORE_URL}">Get Chili on the App Store</a>`;
 // Set APP_CLIP_BUNDLE_ID (com.adityavaidya.chili.Clip) once the Showdown App Clip is live, so Safari offers it on Showdown links.
 const APP_CLIP_BUNDLE_ID = process.env.APP_CLIP_BUNDLE_ID ?? "";
 
@@ -42,6 +41,54 @@ function page(title: string, body: string, meta = "") {
   ol.spots a{color:inherit;text-decoration:none}
 </style></head><body><main>${body}</main></body></html>`;
 }
+
+/** The pages a friend lands on from a link (invite, Showdown): Ember, with the app icon up top, so they look like Chili. */
+function brandPage(title: string, body: string, meta = "") {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B0807"><meta name="color-scheme" content="dark">
+<link rel="apple-touch-icon" href="/brand/icon.jpg"><link rel="icon" href="/brand/icon.jpg">
+<title>${title} · Chili</title>${meta}
+<style>
+  @font-face{font-family:Bric;src:url(/brand/bricolage.ttf) format("truetype");font-display:swap}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#0B0807;color:#F7EEE6;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background-image:radial-gradient(70% 45% at 50% 0%,rgba(240,67,58,.30),rgba(240,67,58,0) 70%);background-repeat:no-repeat}
+  main{max-width:460px;margin:0 auto;padding:56px 24px calc(40px + env(safe-area-inset-bottom))}
+  .icon{display:block;width:96px;height:96px;border-radius:22px;margin:0 0 26px;
+    box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),0 0 70px rgba(240,67,58,.35)}
+  .kick{color:#FF9A6E;font-weight:600;font-size:15px;margin:0 0 8px}
+  h1{font-family:Bric,-apple-system,sans-serif;font-weight:600;font-size:40px;line-height:1.02;letter-spacing:-.5px;margin:0 0 14px}
+  h1 .hot{background:linear-gradient(180deg,#FFB08A 0%,#F0433A 55%,#C21F33 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  p{margin:0 0 14px;color:rgba(247,238,230,.72)}
+  .stats{display:flex;gap:10px;margin:20px 0 6px}
+  .stats div{flex:1;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .stats b{display:block;font-family:Bric,-apple-system,sans-serif;font-size:28px;line-height:1.1;color:#F7EEE6}
+  .stats span{font-size:14px;color:rgba(247,238,230,.6)}
+  .btn{display:block;text-align:center;text-decoration:none;font-weight:600;font-size:17px;padding:17px 22px;border-radius:30px;margin-top:14px}
+  .btn.ember{margin-top:28px;color:#fff;background:linear-gradient(180deg,#FF8A5C 0%,#F0433A 55%,#A3172B 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 30px rgba(240,67,58,.35)}
+  .btn.glass{color:#F7EEE6;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+  .btn:active{transform:scale(.97);filter:brightness(.92)}
+  ol.how{list-style:none;padding:0;margin:34px 0 0;counter-reset:s}
+  ol.how li{display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid rgba(255,236,220,.10);color:rgba(247,238,230,.8);font-size:16px}
+  ol.how li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:14px;color:#FF9A6E;background:rgba(240,67,58,.14)}
+  .code{font-family:ui-monospace,Menlo,monospace;color:#F7EEE6;font-weight:600;letter-spacing:.5px}
+  footer{margin-top:40px;font-size:13px;color:rgba(247,238,230,.45)} footer a{color:rgba(247,238,230,.6)}
+</style></head><body><main><img class="icon" src="/brand/icon.jpg" alt="Chili app icon" width="96" height="96">${body}
+<footer>Chili is a free iPhone app for ranking the restaurants, cafés and bars you love. <a href="/privacy">Privacy</a> · <a href="/support">Support</a></footer>
+</main></body></html>`;
+}
+
+const assetDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets");
+const brandAsset = (file: string) => (_req: unknown, res: import("express").Response) => {
+  const f = path.join(assetDir, file);
+  if (!fs.existsSync(f)) return res.status(404).end();
+  res.set("Cache-Control", "public, max-age=604800").sendFile(f);
+};
+pagesRouter.get("/brand/icon.jpg", brandAsset("app-icon.jpg"));
+pagesRouter.get("/brand/bricolage.ttf", brandAsset("bricolage-semibold.ttf"));
 
 /**
  * Universal links: lets https invite and Showdown links open straight in the app (once the app ships with
@@ -110,6 +157,8 @@ pagesRouter.get("/og/invite.png", (_req, res) => {
   if (!fs.existsSync(ogInvite)) return res.status(404).end();
   res.set("Cache-Control", "public, max-age=86400").sendFile(ogInvite);
 });
+// The same picture as a small JPEG: WhatsApp skips preview pictures over about 300 KB.
+pagesRouter.get("/og/invite.jpg", brandAsset("og-invite.jpg"));
 
 pagesRouter.get("/invite/:code", async (req, res) => {
   const code = cleanInviteCode(req.params.code);
@@ -129,27 +178,43 @@ pagesRouter.get("/invite/:code", async (req, res) => {
     : "Log every restaurant, café and bar you love, and swap spots with friends.";
   const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
   const meta = `
+<meta property="og:site_name" content="Chili">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
-<meta property="og:image" content="${base}/og/invite.png">
+<meta property="og:image" content="${base}/og/invite.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Chili app icon: You're invited to Chili for iPhone">
 <meta property="og:type" content="website"><meta property="og:url" content="${base}/invite/${code}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
 <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
-  res.type("html").send(page(title, `
-<h1>${title}</h1>
+  const them = first ? who : "them";
+  res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `
+<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>
+<h1>${first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
 <p>${desc}</p>
-<a class="btn" href="${APP_STORE_URL}">Get Chili on the App Store</a><a class="btn ghost" href="${appLink}">Already have it? Open Chili</a>
-<p class="muted" style="margin-top:22px">Once Chili's on your phone, tap this link again to add ${first ? who : "them"}. Or type the code <b>${code}</b> in Friends.</p>`, meta));
+${spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span></div><div><b>Free</b><span>on the App Store</span></div></div>` : ""}
+<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn glass" href="${appLink}">I have Chili, open it</a>
+<ol class="how">
+<li><span>Get Chili from the App Store. It's free.</span></li>
+<li><span>Come back and tap this link again.</span></li>
+<li><span>You're friends with ${them}. Or type <span class="code">${code}</span> in Friends.</span></li>
+</ol>`, meta));
 });
 
 pagesRouter.get("/showdown/:code", (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
-  res.type("html").send(page("Showdown", `
-<h1>Where are we eating?</h1>
-<p>You've been pulled into a Chili Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
-<a class="btn" href="yournextspot://showdown/${code}">Join the game</a>${storeButton}
-<p class="muted" style="margin-top:22px">Don't have Chili yet? Get it from the App Store, then tap this link again. Your game code is <b>${code}</b>.</p>`, `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://showdown/${code}${APP_CLIP_BUNDLE_ID ? `, app-clip-bundle-id=${APP_CLIP_BUNDLE_ID}, app-clip-display=card` : ""}">`));
+  res.type("html").send(brandPage("Showdown", `
+<p class="kick">A Chili Showdown</p>
+<h1>Where are we <span class="hot">going?</span></h1>
+<p>You've been pulled into a Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
+<a class="btn ember" href="yournextspot://showdown/${code}">Join the game</a>
+<a class="btn glass" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<ol class="how">
+<li><span>No Chili yet? Get it from the App Store. It's free.</span></li>
+<li><span>Come back and tap this link again, or type <span class="code">${code}</span> in Showdown.</span></li>
+</ol>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://showdown/${code}${APP_CLIP_BUNDLE_ID ? `, app-clip-bundle-id=${APP_CLIP_BUNDLE_ID}, app-clip-display=card` : ""}">`));
 });
 
 const KIND: Record<string, string> = { restaurant: "Restaurant", coffee: "Café", bar: "Bar" };

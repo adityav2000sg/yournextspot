@@ -96,6 +96,10 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             if kind == "calendar" { await MainActor.run { AppRouter.shared.openCalendar = true } }
             return
         }
+        if kind == "friday" {
+            await MainActor.run { self.showPlace = place }
+            return
+        }
         if kind == "walk" {
             await MainActor.run {
                 switch action {

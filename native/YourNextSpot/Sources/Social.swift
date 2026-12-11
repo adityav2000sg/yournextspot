@@ -165,6 +165,7 @@ struct SocialHooks: ViewModifier {
                     FriendWatch.markSeen(store: store, social: social)
                     FriendWatch.schedule()
                     MonthRecap.schedule(visits: store.visits)
+                    WeekNotes.schedule(store: store)
                 }
                 guard p == .active else { return }
                 Push.register()

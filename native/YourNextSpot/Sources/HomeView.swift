@@ -485,6 +485,8 @@ struct FullMapView: View {
     @State private var filter: Experience? = nil
     @State private var position: MapCameraPosition = .automatic
     @State private var selected: Place?
+    /// Held a pin: its verdicts are up at the foot of the map.
+    @State private var rating: Place?
     @AppStorage("map.heat") private var heat = false
     /// Pins new to the map since you last opened it (they pulse), fixed when the screen opens.
     @State private var fresh: Set<String> = []
@@ -568,8 +570,13 @@ struct FullMapView: View {
             .background(.bar)
         }
         .safeAreaInset(edge: .bottom) {
-            if let p = selected { card(p).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if let p = rating {
+                PinVerdictBar(place: p) { withAnimation(.easeOut(duration: 0.25)) { rating = nil } }
+                    .id(p.id)
+                    .transition(.opacity)
+            } else if let p = selected { card(p).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
+        .animation(.easeOut(duration: 0.25), value: rating?.id)
         .animation(.spring(duration: 0.35), value: selected?.id)
         .animation(.easeInOut(duration: 0.4), value: heat)
         .navigationTitle(store.cities.count > 1 ? "Your spots" : store.city.name)
@@ -594,6 +601,7 @@ struct FullMapView: View {
                             .opacity(heat ? 0.6 : 1)
                     }
                     .onTapGesture { focus(p) }
+                    .pinHold(p) { rating = $0; selected = nil }
                 }
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
@@ -611,6 +619,7 @@ struct FullMapView: View {
                         Pin(experience: p.experience, hollow: true)
                             .scaleEffect(selected?.id == p.id ? 1.5 : 1)
                             .onTapGesture { focus(p) }
+                            .pinHold(p) { rating = $0; selected = nil }
                     }
                     .annotationTitles(selected?.id == p.id ? .visible : .hidden)
                 }

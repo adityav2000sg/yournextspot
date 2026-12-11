@@ -364,7 +364,9 @@ final class Store: ObservableObject {
         save()
     }
 
-    private var pending: [PendingOp] = []
+    @Published private var pending: [PendingOp] = []
+    /// Changes saved on this phone that the server hasn't got yet.
+    var unsynced: Int { pending.count }
     /// Changes the server refused as they were. Kept on this phone (never wiped by a sync) and offered again next launch.
     private var rejected: Set<String> = []
     /// Bumped every time a change is queued, so a send that finishes after a newer edit doesn't clear the newer one.

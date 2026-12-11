@@ -64,6 +64,7 @@ struct ProfileView: View {
                             }
                             let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
                             Text("\(store.spotCount) spots across \(cities) \(cities == 1 ? "city" : "cities")").font(Typo.secondary).foregroundStyle(.secondary)
+                            SyncLine()
                         }
                     }
                     .padding(.vertical, 6)
@@ -324,8 +325,8 @@ struct DataPage: View {
         SettingsPage("Your data") {
             Section {
                 // The file is written when you share it, not every time this screen draws.
-                ShareLink(item: ChiliExport(), preview: SharePreview("Chili export")) { Label("Export everything", systemImage: "square.and.arrow.up.on.square") }
-            } footer: { Text("Every visit, note, rating and list as one file.") }
+                DownloadSpotsButton()
+            } footer: { Text("Every visit as a spreadsheet (CSV), and everything, lists included, as one file (JSON).") }
             Section {
                 Button { importing = true } label: { Label("Bring your lists", systemImage: "square.and.arrow.down.on.square") }
             } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
@@ -406,6 +407,32 @@ struct SignInButtons: View {
 }
 
 /// Everything you've logged, as one JSON file, written only when you share it.
+/// Where your changes are: on this phone, on their way, or saved everywhere. Quiet when there's nothing to say.
+struct SyncLine: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @EnvironmentObject var net: Connectivity
+    var body: some View {
+        let n = store.unsynced
+        Group {
+            if session.user == nil {
+                Label("Saved on this phone only", systemImage: "iphone")
+            } else if n > 0 && !net.online {
+                Label("Saved on this phone, syncs when you're back online", systemImage: "icloud.slash")
+            } else if n > 0 || store.syncing {
+                Label("Saved on this phone, syncing", systemImage: "arrow.triangle.2.circlepath")
+                    .symbolEffect(.rotate, isActive: store.syncing)
+            } else {
+                Label("Saved on this phone and synced", systemImage: "checkmark.icloud")
+            }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(Ember.ink3)
+        .animation(.easeOut(duration: 0.2), value: n)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct ChiliExport: Transferable {
     struct Failed: Error {}
     static var transferRepresentation: some TransferRepresentation {

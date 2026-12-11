@@ -246,12 +246,13 @@ enum FriendWatch {
         c.threadIdentifier = "friends"
         c.userInfo = ["kind": "friends"]
         let hitList = Set(store.wantToGo.map(\.id))
-        // Someone's waiting on you, or said yes to you: these skip the one-a-day limit.
+        // Someone's waiting on you, said yes to you, or added you through your invite link (a friend at once, with
+        // nothing for you to accept): these skip the one-a-day limit. When the server pushes them itself
+        // (Push.live), they've been said already, so we go on to the rest instead of saying them twice.
         let newRequest = store.incoming.first { !s.incoming.contains($0.id) }
         let saidYes = store.friends.first { (s.outgoing ?? []).contains($0.id) }
-        // The server already pushed these the moment they happened: don't say them twice.
-        if (newRequest != nil || saidYes != nil) && Push.live { return }
-        if newRequest != nil || saidYes != nil {
+        let addedYou = store.friends.first { !s.friends.contains($0.id) && !(s.outgoing ?? []).contains($0.id) && !s.incoming.contains($0.id) }
+        if newRequest != nil || saidYes != nil || addedYou != nil, !Push.live {
             // Found at 2am: it's said at 8 instead of being lost.
             let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
             guard Notify.mayPost(.friends, at: when ?? .now, request: true) else { return }
@@ -261,6 +262,9 @@ enum FriendWatch {
             } else if let f = saidYes {
                 c.title = "\(first(f.name)) said yes. See their spots."
                 c.body = "Your maps just got bigger."
+            } else if let f = addedYou {
+                c.title = "\(first(f.name)) added you on Chili"
+                c.body = "Your maps are officially an item. Go and see where they've been."
             }
             let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friends-\(UUID().uuidString.prefix(6))", content: c, trigger: trigger))
@@ -283,9 +287,6 @@ enum FriendWatch {
             c.title = v.rating == .obsessed ? "\(first(v.friend.name)) is obsessed with \(v.place.name)" : "\(first(v.friend.name)) would go back to \(v.place.name)"
             c.body = "You haven't been. That's fixable."
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
-        } else if let f = store.friends.first(where: { !s.friends.contains($0.id) }) {
-            c.title = "\(first(f.name))'s in"
-            c.body = "Your maps are officially an item. Go and see where they've been."
         } else {
             return
         }

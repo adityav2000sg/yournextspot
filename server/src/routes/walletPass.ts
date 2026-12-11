@@ -16,8 +16,8 @@ import { brandKey } from "../lib/placeMatch.js";
 /**
  * The Chili card for Apple Wallet: your eating type's finish (the Chili C as a twist of light in its colour,
  * covering the whole card on iOS 27, a band on older iPhones), your type on the front, your go-to and when you
- * usually go out, the rest on the back, and a QR of your invite link (friend code underneath) so a friend can
- * scan it at the table. Never your photo.
+ * usually go out, the rest on the back with your friend code and invite link. No QR: the iOS 27 poster puts it
+ * mid-card, through the art. Never your photo.
  * The app re-downloads it when your numbers change and swaps it in place (same serial), so no pass web service.
  * Signing needs a Pass Type ID certificate: PASS_CERT_P12 (base64) and PASS_CERT_PASSWORD. Mounted under /native.
  */
@@ -182,7 +182,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     { key: "finish", label: "Your card", value: `${colour.name}. Every eating type has its own finish; yours changes if your type does.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
-    { key: "how", label: "Add me on Chili", value: `Scan the code on the front, or open ${link}. Or type ${code || "my friend code"} in Friends › Add code.` },
+    { key: "how", label: "Add me on Chili", value: code ? `My friend code is ${code}. Type it in Friends › Add code, or open ${link}.` : `Open ${link}.` },
     { key: "since", label: "On Chili since", value: since },
     { key: "update", label: "Keeping it fresh", value: "Your type, numbers and card colour update when you open Chili." },
   ];
@@ -199,8 +199,9 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     foregroundColor: rgb(colour.fg),
     labelColor: rgb(colour.label),
     footerBackgroundColor: rgb(colour.bg),
-    // iOS 27 and later: the poster. The art is the whole face; your type is the big title (no label makes it
-    // one), with the essentials over it and the rest under the card.
+    // iOS 27 and later: the poster. The art is the whole face, Chili logo included (the poster has no logo
+    // slot); your type is the big title (no label makes it one), with the essentials over it and the rest under
+    // the card.
     posterGeneric: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
       primaryFields: [{ key: "type", label: "", value: a.title }],
@@ -229,7 +230,8 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
       ],
       backFields: back,
     },
-    barcodes: [{ format: "PKBarcodeFormatQR", message: link, messageEncoding: "iso-8859-1", altText: code || undefined }],
+    // No barcode: on the iOS 27 poster Wallet always draws it mid-card, straight through the art. The friend
+    // code and link are on the back.
     sharingProhibited: false,
   };
 

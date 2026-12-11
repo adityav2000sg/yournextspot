@@ -23,6 +23,7 @@ import { compareTaste, pickTwin, sharedPlaces } from "../lib/tasteTwin.js";
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent } from "../lib/push.js";
+import { exportVisit, visitsCsv } from "../lib/export.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -488,6 +489,36 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
 // ---------- Taste twin ----------
 // The friend whose verdicts line up with yours on the places you've both been. Only friends who share their
 // visits, never anyone blocked either way.
+
+/**
+ * "Download my spots": everything you've put into Chili. JSON by default (profile, every visit, every list);
+ * ?format=csv for one spreadsheet row per visit. Ten a day is plenty.
+ */
+const exportsLimit = slidingWindow(10, 24 * 60 * 60_000);
+nativeRouter.get("/me/export", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  if (!exportsLimit.take(userId)) return res.status(429).json(TOO_MANY);
+  const [user, visits, lists] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true, email: true, friendCode: true, homeCity: true, createdAt: true } }),
+    prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, orderBy: { visitDate: "desc" } }),
+    prisma.placeList.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, include: { items: { orderBy: { position: "asc" } } } }),
+  ]);
+  if (!user) return res.status(404).json({ error: "Account not found." });
+  const stamp = new Date().toISOString().slice(0, 10);
+  res.set("Cache-Control", "no-store");
+  if (req.query.format === "csv") {
+    res.set("Content-Disposition", `attachment; filename="chili-spots-${stamp}.csv"`);
+    return res.type("text/csv; charset=utf-8").send(visitsCsv(visits));
+  }
+  res.set("Content-Disposition", `attachment; filename="chili-${stamp}.json"`);
+  res.json({
+    app: "Chili",
+    exportedAt: new Date().toISOString(),
+    profile: { name: user.displayName, email: user.email, friendCode: user.friendCode, homeCity: user.homeCity, joined: user.createdAt },
+    visits: visits.map(exportVisit),
+    lists: lists.map((l) => ({ name: l.name, places: l.items.map((i) => i.place) })),
+  });
+});
 
 nativeRouter.get("/me/taste-twin", requireAuth, async (req, res) => {
   const userId = me(req).userId;

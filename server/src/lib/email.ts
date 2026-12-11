@@ -4,8 +4,8 @@ import { env, hasEmail } from "../env.js";
 const resend = hasEmail ? new Resend(env.resendApiKey) : null;
 
 export async function sendOtpEmail(to: string, code: string) {
-  const subject = `Your YourNextSpot code: ${code}`;
-  const text = `Your one-time code is ${code}. It expires in 10 minutes.`;
+  const subject = `Your Chili code: ${code}`;
+  const text = `Your Chili code is ${code}. It expires in 10 minutes. If you didn't ask for it, ignore this email.`;
 
   if (!resend) {
     // Dev fallback: print to console so login works without an email provider.
@@ -25,13 +25,14 @@ export async function sendOtpEmail(to: string, code: string) {
   return { delivered: true as const };
 }
 
-function otpHtml(code: string) {
+export function otpHtml(code: string) {
+  // Chili's Ember look: char ground, warm ink, one ember line. Inline styles only (mail apps strip <style>).
   return `
-  <div style="font-family:ui-sans-serif,system-ui,sans-serif;background:#020410;color:#e7e9f3;padding:40px;border-radius:16px;max-width:440px;margin:auto">
-    <p style="letter-spacing:.3em;text-transform:uppercase;font-size:11px;color:#8b8fa7;margin:0 0 8px">YourNextSpot</p>
-    <h1 style="font-size:22px;margin:0 0 16px">Your sign-in code</h1>
-    <div style="font-size:40px;font-weight:700;letter-spacing:.2em;background:#0b0f24;border:1px solid #20264a;border-radius:12px;padding:18px;text-align:center">${code}</div>
-    <p style="color:#8b8fa7;font-size:13px;margin-top:16px">Expires in 10 minutes. If you didn't request this, ignore this email.</p>
+  <div style="font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif;background:#0B0807;color:#F7EEE6;padding:40px 32px;border-radius:24px;max-width:440px;margin:auto">
+    <p style="font-size:15px;font-weight:700;color:#FF9A6E;margin:0 0 8px">Chili</p>
+    <h1 style="font-size:26px;line-height:1.1;margin:0 0 20px;font-weight:700">Your sign-in code</h1>
+    <div style="font-size:40px;font-weight:700;letter-spacing:.12em;color:#FFF3E8;background:#1A1312;border:1px solid #F0433A;border-radius:18px;padding:18px;text-align:center">${code}</div>
+    <p style="color:rgba(247,238,230,.62);font-size:14px;line-height:1.45;margin-top:18px">It expires in 10 minutes. If you didn't ask for it, ignore this email.</p>
   </div>`;
 }
 

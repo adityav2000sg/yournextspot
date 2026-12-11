@@ -24,7 +24,7 @@ export const env = {
   appStoreCountry: (process.env.APP_STORE_COUNTRY ?? "sg").toLowerCase(),
 
   resendApiKey: process.env.RESEND_API_KEY ?? "",
-  otpFromEmail: process.env.OTP_FROM_EMAIL ?? "YourNextSpot <onboarding@resend.dev>",
+  otpFromEmail: process.env.OTP_FROM_EMAIL ?? "Chili <onboarding@resend.dev>",
 
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
   anthropicModel: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",

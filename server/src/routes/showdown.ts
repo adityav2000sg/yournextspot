@@ -1,11 +1,14 @@
 import { Router, type Request, type Response } from "express";
 import {
-  ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, openMine, personalCode, playAgain, publicRoom,
+  MAX_PLAYERS, ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, openMine, personalCode, playAgain, publicRoom,
   secretToId, startRoom, submitSwipes, touch, vote, waitForChange,
 } from "../lib/showdown.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
+import { prisma } from "../prisma.js";
+import { hasPush, pushToUser, showdownInviteAlert } from "../lib/push.js";
+import { pickInvitees } from "../lib/showdownInvite.js";
 
 /**
  * Chili Showdown rooms. Joining needs no sign-in: a room code plus a per-player secret is enough
@@ -121,6 +124,43 @@ showdownRouter.post("/:code/start", act((code, s) => startRoom(code, s)));
 showdownRouter.post("/:code/swipes", act((code, s, b) => submitSwipes(code, s, b.likes)));
 showdownRouter.post("/:code/vote", act((code, s, b) => vote(code, s, Number(b.match), b.pick)));
 showdownRouter.post("/:code/again", act((code, s) => playAgain(code, s)));
+// Invite friends into a game in its lobby: each gets a push that opens the game. Friends only, at most
+// 10 invite rounds per person in 10 minutes, and a repeat invite to the same game replaces the last one.
+const invites = slidingWindow(10, 10 * 60_000);
+showdownRouter.post("/:code/invite", requireAuth, async (req, res) => {
+  const userId = (req as Request & { auth: AuthPayload }).auth.userId;
+  if (!invites.take(`user:${userId}`)) return res.status(429).json({ error: "That's a lot of invites. Try again in a few minutes." });
+  try {
+    const room = getRoom(req.params.code);
+    const meId = secretToId(room, secretOf(req));
+    if (!meId) return res.status(403).json({ error: "Join the game first." });
+    if (room.phase !== "lobby") return res.status(409).json({ error: "The game's already started." });
+    const requested: unknown[] = Array.isArray(req.body?.friendIds) ? req.body.friendIds.slice(0, 50) : [];
+    const asked = requested.filter((x): x is string => typeof x === "string");
+    const [rows, blocked, inviter] = await Promise.all([
+      prisma.friendship.findMany({
+        where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: { in: asked } }, { addresseeId: userId, requesterId: { in: asked } }] },
+        select: { requesterId: true, addresseeId: true },
+      }),
+      blockedIds(userId),
+      prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
+    ]);
+    const friends = new Set(rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)));
+    const inRoom = new Set(room.players.map((p) => p.userId).filter((x): x is string => !!x));
+    const ids = pickInvitees(asked, { inviterId: userId, friends, blocked, inRoom, seats: MAX_PLAYERS - room.players.length });
+    const alert = showdownInviteAlert(inviter?.displayName ?? room.players.find((p) => p.id === meId)?.name);
+    const code = room.code;
+    const sent = await Promise.all(ids.map((id) =>
+      pushToUser(id, alert, { thread: "showdown", kind: "showdown", collapseId: `showdown-${code}-${userId}`, data: { code, url: `yournextspot://showdown/${code}` } })));
+    res.set("Cache-Control", "no-store").json({ invited: ids.length, delivered: sent.filter(Boolean).length, push: hasPush });
+  } catch (e) {
+    countMiss(req, e);
+    if (e instanceof ShowdownError) return res.status(e.status).json({ error: e.message });
+    console.error("showdown invite", e);
+    res.status(500).json({ error: "Something went wrong. Try again." });
+  }
+});
+
 showdownRouter.post("/:code/leave", (req, res) =>
   send(res, () => {
     leaveRoom(req.params.code, secretOf(req));

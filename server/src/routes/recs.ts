@@ -12,6 +12,7 @@ import {
   areaQueries, buildProfile, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
 } from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
+import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 
 /**
@@ -387,6 +388,34 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
   }
 
+  // Friends who loved a candidate: the strongest vote there is. Only friends who share their visits, never anyone
+  // blocked either way.
+  const friendVotes = new Map<string, string[]>();
+  {
+    const blocked = await blockedIds(userId);
+    const rows = await prisma.friendship.findMany({
+      where: { status: "accepted", OR: [{ requesterId: userId }, { addresseeId: userId }] },
+      select: { requesterId: true, addresseeId: true, requester: { select: { displayName: true, shareVisits: true } }, addressee: { select: { displayName: true, shareVisits: true } } },
+    });
+    const friends = new Map<string, string>();
+    for (const r of rows) {
+      const [id, u] = r.requesterId === userId ? [r.addresseeId, r.addressee] : [r.requesterId, r.requester];
+      if (u.shareVisits && !blocked.has(id)) friends.set(id, (u.displayName ?? "").trim().split(/\s+/)[0] || "A friend");
+    }
+    if (friends.size) {
+      const hits = await prisma.visitEntry.findMany({
+        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 } },
+        select: { userId: true, applePlaceId: true },
+      });
+      for (const h of hits) {
+        if (!h.applePlaceId) continue;
+        const names = friendVotes.get(h.applePlaceId) ?? [];
+        const n = friends.get(h.userId)!;
+        if (!names.includes(n)) friendVotes.set(h.applePlaceId, [...names, n]);
+      }
+    }
+  }
+
   // Places you've been can come back (your favourites are fair game), but never anywhere you rated badly, and
   // "Not for me" covers every outlet of a place.
   const beenBrands = new Set(mine.map((v) => brandKey(v.customName ?? "")).filter(Boolean));
@@ -400,7 +429,12 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   // Talked about in this city's food press lately.
   const buzz = await buzzFor(b.city).catch(() => []);
 
-  type Scored = { c: Cand; t?: Tag; g?: Area; score: number; reason: string; personal: boolean; proven: boolean; bz?: (typeof buzz)[number]; been: boolean };
+  // Who vouches for a pick, shown with it: your own favourite, a friend, a guide, the press, or people with your taste.
+  type Vouch = { kind: "favourite" | "friend" | "guide" | "press" | "people"; line: string; source?: string; url?: string };
+  type Scored = {
+    c: Cand; t?: Tag; g?: Area; score: number; reason: string; personal: boolean; proven: boolean; bz?: (typeof buzz)[number]; been: boolean;
+    gv?: GuideVote; vouch?: Vouch;
+  };
   let scored: Scored[] = [];
   for (const c of pool) {
     const brand = brandKey(c.name);
@@ -416,9 +450,13 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     const been = beenBrands.has(brand);
     const bz = matchBuzz(c.name, buzz);
     const peers = peerBoost.get(c.key) ?? 0;
+    const gv = matchGuide(c.name, c.kind, b.city);
+    const fv = friendVotes.get(c.key);
 
     let score = qualityScore({ rating: g?.rating, count: g?.count, reputation: t?.reputation, buzz: bz ? 1 + bz.score : 0, peers });
     if (c.website) score += 0.3;
+    if (gv) score += gv.weight;
+    if (fv) score += 2 + 0.5 * Math.min(2, fv.length - 1);
     let reason = "", personal = false;
     if (t) {
       score += tasteFit(t, profile);
@@ -452,8 +490,16 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
       if (lovedBrands.has(brand)) { score += 0.5; reason = "An old favourite. Worth a return trip"; personal = true; }
       else score -= 1.5;
     }
-    const proven = isProven({ band, reputation: t?.reputation, aesthetic: t?.aesthetic, buzz: !!bz, peers }) || (been && lovedBrands.has(brand));
-    scored.push({ c, t, g, score, reason, personal, proven, bz, been });
+    // The vote behind it, strongest first, and that's what the pick says.
+    let vouch: Vouch | undefined;
+    if (been && lovedBrands.has(brand)) vouch = { kind: "favourite", line: reason };
+    else if (fv) vouch = { kind: "friend", line: fv.length === 1 ? `${fv[0]} loved it` : `${fv[0]} and ${fv.length - 1} more friend${fv.length > 2 ? "s" : ""} loved it` };
+    else if (gv) vouch = { kind: "guide", line: gv.line, source: gv.source, ...(gv.url ? { url: gv.url } : {}) };
+    else if (bz) vouch = { kind: "press", line: buzzLine(bz), source: bz.top.source, url: bz.top.url };
+    else if (peers > 0) vouch = { kind: "people", line: "People with your taste loved it" };
+    if (vouch) { reason = vouch.line; personal = personal || vouch.kind === "favourite" || vouch.kind === "friend"; }
+    const proven = isProven({ band, reputation: t?.reputation, aesthetic: t?.aesthetic, buzz: !!bz, peers }) || (been && lovedBrands.has(brand)) || !!vouch;
+    scored.push({ c, t, g, score, reason, personal, proven, bz, been, gv, vouch });
   }
   // Nothing unproven while there are proven places to choose from; when there aren't, unproven ones go last.
   if (scored.filter((s) => s.proven).length >= 3) scored = scored.filter((s) => s.proven);
@@ -468,8 +514,11 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const shown = await prisma.recShown.findMany({ where: { userId, shownAt: { gte: new Date(Date.now() - SHOWN_FOR_MS) } }, select: { key: true, brand: true } });
   const shownKeys = new Set(shown.map((r) => r.key)), shownBrands = new Set(shown.map((r) => r.brand).filter(Boolean));
   const isShown = (x: Scored) => shownKeys.has(x.c.key) || shownBrands.has(brandKey(x.c.name));
+  // And a vote behind every pick: while anything vouched for is left that you haven't just been shown, only those.
   const fresh = scored.filter((x) => !isShown(x));
-  if (fresh.length >= 2) scored = fresh;
+  const freshVouched = fresh.filter((x) => x.vouch);
+  if (freshVouched.length) scored = freshVouched;
+  else if (fresh.length >= 2) scored = fresh;
   else for (const x of scored) if (isShown(x)) x.score -= 5;
   scored.sort((a, b2) => b2.score - a.score);
 
@@ -512,7 +561,7 @@ mall food unless they go for that), and good-looking if they care about looks. G
       if (!s) continue;
       const fit = Math.min(10, Math.max(0, Math.round(j.fit ?? 5)));
       s.score += (fit - 5) * 0.9;
-      if (!s.personal && !s.bz && j.reason && fit >= 6) s.reason = j.reason.slice(0, 100);
+      if (!s.personal && !s.bz && !s.vouch && j.reason && fit >= 6) s.reason = j.reason.slice(0, 100);
     }
     top.sort((a, b2) => b2.score - a.score);
     scored = [...top, ...scored.slice(8)];
@@ -531,6 +580,7 @@ mall food unless they go for that), and good-looking if they care about looks. G
     buzz?: { line: string; source: string; title: string; url: string; publishedAt: string };
     google?: { priceLevel?: string; openNow?: boolean; mapsUri?: string };
     place?: { name: string; lat: number; lng: number; kind: string };
+    vouch?: Vouch;
   };
   const out: Out[] = scored.slice(0, 6).map((s) => {
     const g = s.g ?? facts.get(s.c.key);
@@ -542,6 +592,7 @@ mall food unless they go for that), and good-looking if they care about looks. G
       ...(s.bz ? { buzz: { line: buzzLine(s.bz), source: s.bz.top.source, title: s.bz.top.title, url: s.bz.top.url, publishedAt: s.bz.top.publishedAt.toISOString() } } : {}),
       ...(g ? { google: { priceLevel: g.priceLevel, openNow: g.openNow, mapsUri: "mapsUri" in g ? g.mapsUri : undefined } } : {}),
       ...(s.c.key.startsWith("g:") ? { place: { name: s.c.name, lat: s.c.lat, lng: s.c.lng, kind: s.c.kind } } : {}),
+      ...(s.vouch ? { vouch: s.vouch } : {}),
     };
   });
   // The phone shows the first well-reviewed pick (4.2+ from 40+ people), or else the first Google doesn't know:
@@ -570,6 +621,19 @@ recsRouter.get("/recs/usage", async (_req, res) => {
   });
 });
 
+
+/**
+ * The places the published guides name in a city (50 Best, MICHELIN, the best coffee lists...), strongest first, with
+ * the line to show and a link to the list. The phone looks them up on Apple Maps and adds the ones in reach to its
+ * candidates, so Recommend me starts from places someone vouches for, not only from what happens to be nearby.
+ */
+recsRouter.get("/recs/guide", requireAuth, async (req, res) => {
+  const city = String(req.query.city ?? "").slice(0, 80);
+  const kind = String(req.query.kind ?? "");
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 60) || 60));
+  const places = guideFor(city, ["bar", "restaurant", "coffee"].includes(kind) ? kind : undefined).slice(0, limit);
+  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, ...p }) => p) });
+});
 
 /**
  * What a city's food press has been writing about lately, best first. The phone looks the names up on Apple Maps

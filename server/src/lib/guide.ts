@@ -1,0 +1,114 @@
+import { GUIDE_LISTS, type GuideKind, type GuideList } from "../data/guides.js";
+import { brandKey, normName } from "./placeMatch.js";
+
+/**
+ * Who vouches for a place: the published guides in data/guides.ts. A pick from Recommend me needs a vote behind it
+ * (a guide, the food press, a friend, people with your taste, or your own favourite); this is the guide part.
+ */
+
+/** Words that say what a place is rather than which place it is. */
+const GENERIC = new Set(["the", "cafe", "coffee", "bar", "restaurant", "kitchen", "and", "by", "at", "co", "sg", "roasters", "roastery",
+  "specialty", "espresso", "house", "singapore"]);
+
+/** City names as Apple gives them, folded to the name each list uses. */
+const CITY_ALIASES: Record<string, string> = {
+  "new york city": "new york", nyc: "new york", manhattan: "new york", brooklyn: "new york",
+  "makati city": "makati", "ho chi minh": "ho chi minh city", saigon: "ho chi minh city", bangalore: "bengaluru",
+  "ciudad de mexico": "mexico city", cdmx: "mexico city", "central": "hong kong", "central and western": "hong kong",
+  "wan chai": "hong kong", "sheung wan": "hong kong", "tsim sha tsui": "hong kong", "causeway bay": "hong kong", kowloon: "hong kong",
+  admiralty: "hong kong", shibuya: "tokyo", minato: "tokyo", chuo: "tokyo", chiyoda: "tokyo", shinjuku: "tokyo", meguro: "tokyo",
+  setagaya: "tokyo", taito: "tokyo", shinagawa: "tokyo", westminster: "london", "city of london": "london", "bengaluru urban": "bengaluru",
+  "krung thep maha nakhon": "bangkok", "kuala lumpur federal territory": "kuala lumpur", "monte carlo": "monaco",
+};
+export function cityKey(city: string): string {
+  const n = normName(city);
+  return CITY_ALIASES[n] ?? n;
+}
+
+const sig = (n: string) => n.split(" ").filter((w) => w && !GENERIC.has(w)).join(" ");
+
+type Entry = { name: string; aliases: string[]; keys: string[]; sigs: string[]; kind: GuideKind; city: string; rank?: number; list: GuideList };
+
+function parse(): Map<string, Entry[]> {
+  const byCity = new Map<string, Entry[]>();
+  for (const list of GUIDE_LISTS) {
+    for (const row of list.rows.split("\n")) {
+      const [rank, names, city] = row.split("|").map((s) => s.trim());
+      if (!names || !city) continue;
+      const aliases = names.split("/").map((s) => s.trim()).filter(Boolean);
+      const keys = aliases.map(normName);
+      const e: Entry = {
+        name: aliases[0], aliases, keys, sigs: keys.map(sig).filter(Boolean), kind: list.kind, city,
+        rank: rank ? Number(rank) : undefined, list,
+      };
+      const k = cityKey(city);
+      byCity.set(k, [...(byCity.get(k) ?? []), e]);
+    }
+  }
+  return byCity;
+}
+const INDEX = parse();
+
+/** Apple sometimes files a bar or café as a restaurant; a café is never a bar, though. */
+function kindOk(entry: GuideKind, cand: string): boolean {
+  if (!cand || entry === cand) return true;
+  return entry !== "coffee" && cand !== "coffee";
+}
+
+function matches(e: Entry, name: string, kind: string): boolean {
+  const n = normName(name), s = sig(n), b = brandKey(name);
+  if (!n) return false;
+  for (let i = 0; i < e.keys.length; i++) {
+    const key = e.keys[i], ks = sig(key);
+    // Same name: any kind when it's two real words or more, a fitting kind when it's one.
+    if (key === n || key === b) {
+      if ((ks || key).split(" ").length >= 2 || kindOk(e.kind, kind)) return true;
+    }
+    // The same once "Coffee", "Bar", "The"... are set aside ("Meta Restaurant" is Meta). A one-word name like that
+    // needs exactly the same kind, so the bar Native is never "Native Kitchen".
+    if (ks && ks === s && (ks.split(" ").length >= 2 || !kind || kind === e.kind)) return true;
+    // One name starts the other ("Chye Seng Huat Hardware Coffee Bar"), with at least two real words in common.
+    const [short, long] = key.length <= n.length ? [key, n] : [n, key];
+    if (sig(short).split(" ").filter(Boolean).length >= 2 && long.startsWith(short + " ") && kindOk(e.kind, kind)) return true;
+  }
+  return false;
+}
+
+export type GuideVote = { weight: number; line: string; source: string; url: string; lists: number };
+
+/** The guides that name this place in this city, folded into one vote: the strongest list's line, plus how many more. */
+export function matchGuide(name: string, kind: string, city: string): GuideVote | undefined {
+  const entries = INDEX.get(cityKey(city));
+  if (!entries) return undefined;
+  const hits = entries.filter((e) => matches(e, name, kind));
+  if (!hits.length) return undefined;
+  const ids = new Set(hits.map((h) => h.list.group ?? h.list.id));
+  hits.sort((a, b) => b.list.weight - a.list.weight || (a.rank ?? 999) - (b.rank ?? 999));
+  const top = hits[0];
+  const more = ids.size - 1;
+  return {
+    weight: top.list.weight + 0.5 * Math.min(2, more),
+    line: top.list.line(top.rank) + (more > 0 ? `, and ${more} more list${more === 1 ? "" : "s"}` : ""),
+    source: top.list.label, url: top.list.url, lists: ids.size,
+  };
+}
+
+export type GuidePlace = { name: string; kind: GuideKind; line: string; source: string; url: string; lists: number; weight: number };
+
+/** Every place the guides name in a city, strongest first, one row per place. */
+export function guideFor(city: string, kind?: string): GuidePlace[] {
+  const entries = (INDEX.get(cityKey(city)) ?? []).filter((e) => !kind || e.kind === kind);
+  const seen = new Map<string, GuidePlace>();
+  for (const e of entries) {
+    const k = e.sigs[0] || e.keys[0];
+    if (seen.has(k)) continue;
+    const v = matchGuide(e.name, e.kind, city);
+    if (v) seen.set(k, { name: e.name, kind: e.kind, ...v });
+  }
+  return [...seen.values()].sort((a, b) => b.weight - a.weight);
+}
+
+/** Cities any guide covers, for the app to know where the guide is worth asking for. */
+export function guideCities(): string[] {
+  return [...INDEX.keys()];
+}

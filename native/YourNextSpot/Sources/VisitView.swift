@@ -41,9 +41,9 @@ struct MediaPicture: View {
         if item.kind == .photo, let f = item.file {
             image = PhotoCache.image(f, maxSide: maxSide)
         } else if item.kind == .photo, let url = item.url {
-            if let (data, _) = try? await URLSession.shared.data(from: url) { image = UIImage(data: data) }
+            if let data = await MediaFetch.data(url) { image = UIImage(data: data) }
         } else if let url = item.url {
-            let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            let gen = AVAssetImageGenerator(asset: MediaFetch.asset(url))
             gen.appliesPreferredTrackTransform = true
             gen.maximumSize = CGSize(width: maxSide, height: maxSide)
             if let cg = try? await gen.image(at: .zero).image { image = UIImage(cgImage: cg) }
@@ -183,7 +183,7 @@ private struct ZoomablePhoto: View {
         }
         .task(id: item.id) {
             if let f = item.file { image = PhotoCache.image(f, maxSide: 2400) }
-            else if let url = item.url, let (data, _) = try? await URLSession.shared.data(from: url) { image = UIImage(data: data) }
+            else if let url = item.url, let data = await MediaFetch.data(url) { image = UIImage(data: data) }
         }
         .accessibilityLabel("Photo")
     }
@@ -280,7 +280,7 @@ private struct VideoPage: View {
             else { ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .task(id: item.id) {
-            if player == nil, let url = item.url { player = AVPlayer(url: url) }
+            if player == nil, let url = item.url { player = AVPlayer(playerItem: AVPlayerItem(asset: MediaFetch.asset(url))) }
             if active { player?.play() }
         }
         .onChange(of: active) { _, on in if on { player?.play() } else { player?.pause() } }

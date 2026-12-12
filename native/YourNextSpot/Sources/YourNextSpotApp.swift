@@ -55,6 +55,8 @@ enum Route: Hashable {
     /// Your verdicts, charted.
     case verdicts(Experience?)
     case friend(Friend)
+    /// One friend's visit: their photos, verdict, dishes and note.
+    case friendVisit(FriendVisit)
     case coverage
     case eatingType
 }
@@ -345,6 +347,7 @@ extension View {
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
                 case .friend(let f): FriendProfileView(friend: f)
+                case .friendVisit(let v): FriendVisitView(visit: v)
                 }
             }
         }

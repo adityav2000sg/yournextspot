@@ -47,7 +47,9 @@ export const env = {
   r2Bucket: process.env.R2_BUCKET ?? "chili-photos",
   // Google Places (New) for venue photos. Only the photo itself is billed; the daily cap keeps it predictable.
   googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
-  googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 60),
+  // Google venue photos stay inside Google's free 1,000 a month: 32 a day is at most 992 in a 31-day month. Boss
+  // (12 Dec 2026) chose free only, so this is a ceiling: GOOGLE_PHOTOS_DAILY_CAP in Railway can lower it, not raise it.
+  googlePhotosDailyCap: Math.min(Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 32) || 32, 32),
   // Backup receipt reader (Gemini, paid tier). Only used when the phone's own read fails its checks.
   // Gemini is OFF unless GEMINI_ON=1, even with a key set: Boss keeps Chili free to run (12 Dec 2026: "I'm not
   // going to be paying for Gemini"). Off, every AI feature falls back: picks are ordered by rules alone, the food

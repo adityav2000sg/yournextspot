@@ -494,7 +494,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     let vouch: Vouch | undefined;
     if (been && lovedBrands.has(brand)) vouch = { kind: "favourite", line: reason };
     else if (fv) vouch = { kind: "friend", line: fv.length === 1 ? `${fv[0]} loved it` : `${fv[0]} and ${fv.length - 1} more friend${fv.length > 2 ? "s" : ""} loved it` };
-    else if (gv) vouch = { kind: "guide", line: gv.line, source: gv.source, url: gv.url };
+    else if (gv) vouch = { kind: "guide", line: gv.line, source: gv.source, ...(gv.url ? { url: gv.url } : {}) };
     else if (bz) vouch = { kind: "press", line: buzzLine(bz), source: bz.top.source, url: bz.top.url };
     else if (peers > 0) vouch = { kind: "people", line: "People with your taste loved it" };
     if (vouch) { reason = vouch.line; personal = personal || vouch.kind === "favourite" || vouch.kind === "friend"; }

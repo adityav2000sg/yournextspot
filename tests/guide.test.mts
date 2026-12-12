@@ -30,7 +30,8 @@ test("one-word names need the right kind and city", () => {
 
 test("unrelated places and lookalikes don't match", () => {
   assert.equal(matchGuide("Three's A Crowd", "coffee", "Singapore"), undefined);
-  assert.equal(matchGuide("Atlas", "bar", "Singapore"), undefined);
+  assert.equal(matchGuide("Atlas", "bar", "Singapore")?.line, "A Chili pick");
+  assert.equal(matchGuide("Atlas", "coffee", "Singapore"), undefined);
   assert.equal(matchGuide("The Coffee Bean & Tea Leaf", "coffee", "Singapore"), undefined);
   assert.equal(matchGuide("Coffee", "coffee", "Singapore"), undefined);
 });
@@ -49,4 +50,13 @@ test("the guide for a city is one row per place, strongest first", () => {
   assert.ok(sg.length > 50);
   assert.ok(guideFor("Singapore", "bar").some((p) => p.name === "Jigger & Pony"));
   assert.equal(guideFor("Nowhere").length, 0);
+});
+
+test("Chili's own picks vouch for Singapore spots the guides miss, and count once across kinds", () => {
+  assert.equal(matchGuide("Dumpling Darlings", "restaurant", "Singapore")?.line, "A Chili pick");
+  assert.equal(matchGuide("Atlas Coffeehouse", "coffee", "Singapore")?.lists, 2);
+  assert.equal(matchGuide("Five Guys", "restaurant", "Singapore"), undefined);
+  assert.equal(matchGuide("Jamie's Italian", "restaurant", "Singapore"), undefined);
+  // A guide line beats "A Chili pick" when both name it.
+  assert.match(matchGuide("Jigger & Pony", "bar", "Singapore")!.line, /World's 50 Best Bars 2026, and 2 more lists/);
 });

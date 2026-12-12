@@ -82,7 +82,7 @@ export function matchGuide(name: string, kind: string, city: string): GuideVote 
   if (!entries) return undefined;
   const hits = entries.filter((e) => matches(e, name, kind));
   if (!hits.length) return undefined;
-  const ids = new Set(hits.map((h) => h.list.id.replace(/-51-/, "-")));
+  const ids = new Set(hits.map((h) => h.list.group ?? h.list.id));
   hits.sort((a, b) => b.list.weight - a.list.weight || (a.rank ?? 999) - (b.rank ?? 999));
   const top = hits[0];
   const more = ids.size - 1;

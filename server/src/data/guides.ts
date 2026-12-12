@@ -6,6 +6,8 @@
 export type GuideKind = "bar" | "restaurant" | "coffee";
 export type GuideList = {
   id: string; kind: GuideKind; label: string; year: number; url: string;
+  /** Lists that are one list in several parts (a 51-100, or one list across kinds) share a group, so they count once. */
+  group?: string;
   /** How much a place on this list should count: awards and the 50 Best lists highest, a magazine round-up less. */
   weight: number;
   /** How a place on it is described: "No. 9 on Asia's 50 Best Bars 2026". */
@@ -72,7 +74,7 @@ export const GUIDE_LISTS: GuideList[] = [
 50|Tiao|Beijing`,
   },
   {
-    id: "asia-bars-51-2026", kind: "bar", label: "Asia's 50 Best Bars 2026 (51-100)", year: 2026, weight: 2,
+    id: "asia-bars-51-2026", group: "asia-bars-2026", kind: "bar", label: "Asia's 50 Best Bars 2026 (51-100)", year: 2026, weight: 2,
     url: "https://www.the50.com/stories/News/asias-50-best-bars-2026-the-51-100-list-revealed.html",
     line: ranked("Asia's 50 Best Bars 2026"),
     rows: `51|Bar Outrigger|Goa
@@ -292,7 +294,7 @@ export const GUIDE_LISTS: GuideList[] = [
 50|JL Studio|Taichung`,
   },
   {
-    id: "asia-restaurants-51-2026", kind: "restaurant", label: "Asia's 50 Best Restaurants 2026 (51-100)", year: 2026, weight: 2,
+    id: "asia-restaurants-51-2026", group: "asia-restaurants-2026", kind: "restaurant", label: "Asia's 50 Best Restaurants 2026 (51-100)", year: 2026, weight: 2,
     url: "https://www.the50.com/stories/News/asias-50-best-restaurants-2026-the-51-100-list.html",
     line: ranked("Asia's 50 Best Restaurants 2026"),
     rows: `51|Den|Tokyo
@@ -527,5 +529,159 @@ export const GUIDE_LISTS: GuideList[] = [
 |Dutch Colony Coffee Co|Singapore
 |Yahava Koffeeworks|Singapore
 |Pacamara Boutique Coffee Roasters|Singapore`,
+  },
+  // Chili's own Singapore picks: the founder's list of places he vouches for (names only; closed spots and chains out).
+  // Boss's OK, 2026-12-12.
+  {
+    id: "chili-picks-restaurant", group: "chili-picks", kind: "restaurant", label: "Chili's picks", year: 2026, weight: 2, url: "",
+    line: () => "A Chili pick",
+    rows: `|1-Atico/1-Altitude Atico|Singapore
+|27 Degrees West|Singapore
+|Artemis Grill|Singapore
+|Atlas Coffeehouse|Singapore
+|Bee's Knees|Singapore
+|Bhoomi by Milind Sovani|Singapore
+|Buona Terra|Singapore
+|Burnt Ends|Singapore
+|Burrata Joy|Singapore
+|Como Cuisine|Singapore
+|Coucou|Singapore
+|Dumpling Darlings|Singapore
+|Dusk Restaurant & Bar|Singapore
+|Firangi Superstar|Singapore
+|FIRE Restaurant/FIRE|Singapore
+|Flutes|Singapore
+|Italian Osterria|Singapore
+|JAAN|Singapore
+|KOMA|Singapore
+|La Pizzaiola|Singapore
+|Lavi Taco|Singapore
+|LAVO|Singapore
+|Level 33|Singapore
+|Limoncello|Singapore
+|Margarita's Dempsey/Margarita's|Singapore
+|Mercí Marcel|Singapore
+|Monti|Singapore
+|NOX - Dine in the Dark/NOX|Singapore
+|Restaurant Labyrinth|Singapore
+|Revolver|Singapore
+|Shikar|Singapore
+|Spago|Singapore
+|Super Loco|Singapore
+|The Cliff|Singapore
+|The Coconut Club|Singapore
+|The Glasshouse|Singapore
+|Thevar|Singapore
+|Trapizza|Singapore
+|VUE|Singapore
+|Chip Bee Bistro|Singapore
+|Cha Cha Cha|Singapore
+|Hot Chix|Singapore
+|The SummerHouse|Singapore
+|La Vache|Singapore
+|Temper|Singapore
+|FURA|Singapore
+|Belimbing|Singapore
+|Sophia|Singapore
+|Leila|Singapore
+|HighHouse|Singapore
+|ANJU|Singapore
+|Siri House|Singapore
+|Appetite|Singapore
+|Maggie's|Singapore
+|Cudo|Singapore
+|Pasta Grove|Singapore
+|Jungle|Singapore
+|Claudine|Singapore
+|Smolder Seafood Grill|Singapore
+|Born|Singapore
+|NAEUM|Singapore
+|Pasta Bar|Singapore
+|Mama Shelter|Singapore`,
+  },
+  {
+    id: "chili-picks-coffee", group: "chili-picks", kind: "coffee", label: "Chili's picks", year: 2026, weight: 2, url: "",
+    line: () => "A Chili pick",
+    rows: `|Baker & Cook|Singapore
+|Common Man Coffee Roasters|Singapore
+|Big Short Coffee|Singapore
+|June Coffee|Singapore
+|Puzzle Coffee|Singapore
+|Acoustics Coffee Bar|Singapore
+|Nickel|Singapore
+|King's Cart Coffee Factory|Singapore
+|Strangers at Work|Singapore
+|Atlas Coffeehouse|Singapore
+|Tolido's Espresso Nook|Singapore
+|Bearded Bella|Singapore
+|SYIP|Singapore
+|The Glasshouse|Singapore
+|Bee Hoe Coffee|Singapore
+|Kopi Khoo|Singapore
+|Champion Bolo Bun|Singapore
+|Pout Rooftop Cafe|Singapore
+|Sojourner|Singapore
+|Hello Arigato|Singapore
+|Open Secret|Singapore
+|Abseil|Singapore
+|Together|Singapore
+|2050 Coffee|Singapore
+|Trifecta Rider's Lounge|Singapore
+|Lazy Cloud|Singapore
+|Analogue Anonymous|Singapore
+|Romme|Singapore
+|The Ice Bath Club|Singapore
+|Borderless Coffee|Singapore
+|Alchemist|Singapore
+|Nylon|Singapore
+|Glass Roasters|Singapore
+|Ceres|Singapore
+|Homeground Coffee Roasters|Singapore
+|Koki Alternative Bread Bar|Singapore`,
+  },
+  {
+    id: "chili-picks-bar", group: "chili-picks", kind: "bar", label: "Chili's picks", year: 2026, weight: 2, url: "",
+    line: () => "A Chili pick",
+    rows: `|Emerald Hill No. 5|Singapore
+|El Chido|Singapore
+|Roxy Bar|Singapore
+|Taylor Adam|Singapore
+|Jigger & Pony|Singapore
+|Last Word|Singapore
+|Atlas|Singapore
+|Offtrack|Singapore
+|Nutmeg & Clove|Singapore
+|Native|Singapore
+|Manhattan|Singapore
+|Long Bar|Singapore
+|Lantern|Singapore
+|Live Twice|Singapore
+|Dimple|Singapore
+|Moonstone|Singapore
+|Secret Mermaid|Singapore
+|28 Hong Kong Street|Singapore
+|Juice|Singapore
+|Bar Bon Funk|Singapore
+|Aniba|Singapore
+|North Miznon|Singapore
+|Tippling Club|Singapore
+|Wildcard|Singapore
+|Night Hawk|Singapore
+|Republic Hall|Singapore
+|Bitters & Love|Singapore
+|Casa Vostra|Singapore
+|Gotti|Singapore
+|Bar Somma|Singapore
+|Origin Bar|Singapore
+|Side Door|Singapore
+|Cat Bite Club|Singapore
+|Sago House|Singapore
+|Employees Only|Singapore
+|Fura|Singapore
+|Silly Goose|Singapore
+|RPM by D. Bespoke|Singapore
+|Bartenders of Pony|Singapore
+|Mr. Stork|Singapore
+|Stay Gold|Singapore`,
   },
 ];

@@ -41,9 +41,11 @@ import com.adityavaidya.chili.ui.IconCircle
 import com.adityavaidya.chili.ui.ListDetailScreen
 import com.adityavaidya.chili.ui.OnboardingScreen
 import com.adityavaidya.chili.ui.PasteListScreen
-import com.adityavaidya.chili.ui.PickScreen
 import com.adityavaidya.chili.ui.ShowdownScreen
+import com.adityavaidya.chili.ui.HotTakesScreen
 import com.adityavaidya.chili.ui.SpotsMap
+import com.adityavaidya.chili.ui.FullMapScreen
+import com.adityavaidya.chili.ui.SurpriseScreen
 import com.adityavaidya.chili.ui.SpotsScreen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,12 +62,13 @@ sealed interface Route {
     data class Log(val place: PlaceDto, val editing: VisitDto? = null) : Route
     data class Friend(val id: String, val name: String) : Route
     data object Map : Route
-    data class Pick(val instant: Boolean) : Route
+    data class Pick(val instant: Boolean, val demo: Boolean = false) : Route
     data class Showdown(val code: String? = null, val demo: String? = null) : Route
     data class Spots(val kind: Experience? = null, val ranked: Boolean = false, val visits: Boolean = false) : Route
     data class ListDetail(val id: String) : Route
     data object PasteList : Route
     data object Calendar : Route
+    data class HotTakes(val slide: Int? = null) : Route
 }
 
 class Nav {
@@ -137,7 +140,12 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
             "ranking" -> nav.push(Route.Spots(Experience.Restaurant, ranked = true))
             "spots" -> nav.push(Route.Spots())
             "map" -> nav.push(Route.Map)
-            else -> if (startScreen?.startsWith("showdown") == true) nav.push(Route.Showdown(demo = startScreen.removePrefix("showdown").removePrefix("-").ifEmpty { "lobby" }))
+            "recommend" -> nav.push(Route.Pick(true))
+            "friend" -> store.feed.value.firstOrNull()?.friend?.let { nav.push(Route.Friend(it.id, it.name)) }
+            "recommend-pick" -> nav.push(Route.Pick(true, demo = true))
+            "hitlist" -> nav.push(Route.ListDetail(com.adityavaidya.chili.data.Store.HIT_LIST))
+            else -> if (startScreen?.startsWith("hottakes") == true) nav.push(Route.HotTakes(startScreen.removePrefix("hottakes").removePrefix("-").toIntOrNull()))
+            else if (startScreen?.startsWith("showdown") == true) nav.push(Route.Showdown(demo = startScreen.removePrefix("showdown").removePrefix("-").ifEmpty { "lobby" }))
         }
     }
 
@@ -155,15 +163,10 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
                 is Route.Place -> PlaceScreen(nav, r.place, r.take)
                 is Route.Log -> LogVisitScreen(nav, r.place, r.editing)
                 is Route.Friend -> FriendProfileScreen(nav, r.id, r.name)
-                Route.Map -> {
-                    val visits by store.visits.collectAsState()
-                    Box(Modifier.fillMaxSize()) {
-                        SpotsMap(visits.spots(), E.dark, Modifier.fillMaxSize()) { nav.push(Route.Place(it.place)) }
-                        IconCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.statusBarsPadding().padding(16.dp)) { nav.pop() }
-                    }
-                }
-                is Route.Pick -> PickScreen(nav, r.instant)
+                Route.Map -> FullMapScreen(nav)
+                is Route.Pick -> SurpriseScreen(nav, r.instant, r.demo)
                 is Route.Showdown -> ShowdownScreen(nav, r.code, r.demo)
+                is Route.HotTakes -> HotTakesScreen(nav, r.slide)
                 is Route.Spots -> SpotsScreen(nav, r.kind, r.ranked, r.visits)
                 is Route.ListDetail -> ListDetailScreen(nav, r.id)
                 Route.PasteList -> PasteListScreen(nav)

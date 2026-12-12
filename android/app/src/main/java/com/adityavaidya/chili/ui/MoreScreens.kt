@@ -71,49 +71,6 @@ fun SpotRow(p: PlaceDto, rank: Int? = null, sub: String? = null, onClick: () -> 
     }
 }
 
-/** The full ranking for one kind, or every spot you've been to. */
-@Composable
-fun SpotsScreen(nav: Nav, kind: Experience?, ranked: Boolean, visitsMode: Boolean = false) {
-    val store = ChiliApp.store
-    val visits by store.visits.collectAsState()
-    val rankings by store.rankings.collectAsState()
-    var k by remember { mutableStateOf(kind ?: Experience.Restaurant) }
-    if (visitsMode) {
-        PageScaffold(nav, "Every visit", "${visits.size} ${if (visits.size == 1) "visit" else "visits"}") {
-            visits.sortedByDescending { it.visitDate }.forEach { v -> SpotRow(v.place, sub = v.date.pretty() + " · " + v.rating.word) { nav.push(Route.Place(v.place)) } }
-        }
-    } else if (ranked) {
-        PageScaffold(nav, "Your ranking", "Best first") {
-            Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Experience.entries.forEach { e -> Chip(e.title, e == k) { k = e } }
-            }
-            val list = store.ranked(k, visits, rankings)
-            if (list.isEmpty()) Text("Nothing here yet. Log a ${k.single.lowercase()} and it lands in your ranking.", style = Typo.body, color = E.ink2, modifier = Modifier.padding(24.dp))
-            list.forEachIndexed { i, p -> SpotRow(p, i + 1) { nav.push(Route.Place(p)) } }
-        }
-    } else {
-        val spots = remember(visits) { visits.spots() }
-        PageScaffold(nav, "All ${spots.size} of your spots") {
-            spots.forEach { s -> SpotRow(s.place, sub = listOfNotNull(s.place.subtitle, if (s.count > 1) "${s.count} visits" else null).joinToString(" · ")) { nav.push(Route.Place(s.place)) } }
-        }
-    }
-}
-
-/** A list: Want to try, or one of yours. */
-@Composable
-fun ListDetailScreen(nav: Nav, id: String) {
-    val store = ChiliApp.store
-    val lists by store.myLists.collectAsState()
-    val wants by store.wantToGo.collectAsState()
-    val hit = id == Store.HIT_LIST
-    val l = lists.firstOrNull { it.id == id }
-    val places = if (hit) wants else l?.places.orEmpty()
-    PageScaffold(nav, if (hit) "Want to try" else l?.name ?: "List", "${places.size} ${if (places.size == 1) "spot" else "spots"}") {
-        if (places.isEmpty()) Text("Empty for now. Tap the bookmark on any spot to add it here.", style = Typo.body, color = E.ink2, modifier = Modifier.padding(24.dp))
-        places.forEach { p -> SpotRow(p) { nav.push(Route.Place(p)) } }
-    }
-}
-
 /** Bring in your lists: paste one, then log the ones you've been to. */
 @Composable
 fun PasteListScreen(nav: Nav) {
@@ -131,35 +88,6 @@ fun PasteListScreen(nav: Nav) {
         }
     }
     if (asking) PasteSheet(onDismiss = { asking = false }) { found = it; asking = false }
-}
-
-/** Recommend me and Surprise me: a pick from what you love and what you've saved. */
-@Composable
-fun PickScreen(nav: Nav, instant: Boolean) {
-    val store = ChiliApp.store
-    val wants by store.wantToGo.collectAsState()
-    val visits by store.visits.collectAsState()
-    val loved = remember(visits) { visits.spots().filter { it.best.value >= 4 }.map { it.place } }
-    var seed by remember { mutableStateOf(0) }
-    val pool = if (instant) (wants + loved).distinctBy { it.key } else (wants.ifEmpty { loved })
-    val pick = remember(seed, pool.size) { pool.shuffled().firstOrNull() }
-    PageScaffold(nav, if (instant) "Tonight's pick" else "Surprise me", if (instant) "Recommend me" else "Feeling lucky") {
-        if (pick == null) {
-            Text("Save a few spots to Want to try, or log some you love, and Chili picks from them.", style = Typo.body, color = E.ink2, modifier = Modifier.padding(24.dp))
-        } else {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(28.dp)).press({ nav.push(Route.Place(pick)) }, scale = 0.98f)) {
-                    PlaceThumb(pick, Modifier.fillMaxSize(), corner = 28.dp, hero = true)
-                }
-                Text(pick.name, style = display(32f, -0.8f), color = E.ink)
-                Text(pick.subtitle, style = Typo.body, color = E.ink2)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    EmberButton("Let's go", Modifier.weight(1f)) { nav.push(Route.Place(pick)) }
-                    GlassButton("Another", Modifier.weight(1f), height = 52.dp) { seed++ }
-                }
-            }
-        }
-    }
 }
 
 /** Bookings found in your calendar: tap one to log how it was. */

@@ -347,7 +347,7 @@ fun PassportScreen(nav: Nav) {
             return@Column
         }
         HeroNumbers(d, filter, nav, Modifier.padding(horizontal = Margin).padding(top = if (archetype != null) 36.dp else 20.dp))
-        if (season && recapReady) HotTakesBand(year, true, Modifier.padding(top = 44.dp)) { nav.push(Route.Spots(ranked = true)) }
+        if (season && recapReady) HotTakesBand(year, true, Modifier.padding(top = 44.dp)) { nav.push(Route.HotTakes()) }
         else if (teaser) HotTakesBand(year, false, Modifier.padding(top = 44.dp)) {}
 
         val m = Modifier.padding(horizontal = Margin).padding(top = Section)
@@ -397,7 +397,7 @@ private fun HeroNumbers(d: PassportData, filter: Experience?, nav: Nav, modifier
             )
             Text(if (d.spots == 1) "spot,\nand an\nopinion." else "spots,\nand a lot\nof opinions.", style = display(24f, -0.7f), color = E.ink)
         }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Fact(d.visits, if (d.visits == 1) "visit" else "visits", Modifier.weight(1f))
             Box(Modifier.width(1.dp).height(40.dp).background(E.line))
             Fact(d.cities.size, if (d.cities.size == 1) "city" else "cities", Modifier.weight(1f).padding(start = 16.dp))
@@ -730,10 +730,11 @@ private fun Bests(d: PassportData, modifier: Modifier) {
         Column {
             cells.chunked(2).forEachIndexed { row, pair ->
                 if (row > 0) Hairline()
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                val line = E.line
+                Row(Modifier.fillMaxWidth()) {
                     pair.forEachIndexed { col, (k, v, foot) ->
-                        if (col == 1) Box(Modifier.width(1.dp).fillMaxHeight().background(E.line))
-                        Column(Modifier.weight(1f).padding(vertical = 14.dp).padding(start = if (col == 1) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        // The divider is drawn, not measured: FitText can't answer intrinsic size questions.
+                        Column(Modifier.weight(1f).then(if (col == 1) Modifier.drawBehind { drawRect(line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) } else Modifier).padding(vertical = 14.dp).padding(start = if (col == 1) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(k, style = Typo.sys(13f), color = E.ink2)
                             FitText(v, display(28f, -0.8f), color = E.ink, minScale = 0.6f)
                             Text(foot, style = Typo.sys(13f), color = E.ink3, maxLines = 2)

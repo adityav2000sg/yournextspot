@@ -34,11 +34,11 @@ scrolled dark home
 scrolled dark passport 7
 scrolled dark friends 4
 scrolled dark place 3
-for s in log search settings ranking spots showdown-lobby showdown-swipe showdown-finals showdown-winner; do shoot dark $s; done
+for s in log search settings ranking spots map hitlist recommend recommend-pick friend showdown-lobby showdown-swipe showdown-finals showdown-winner hottakes-0 hottakes-1 hottakes-3 hottakes-4 hottakes-5 hottakes-6 hottakes-7; do shoot dark $s; done
 adb shell cmd uimode night no
 scrolled light home
 scrolled light passport 7
-for s in log onboard-bring onboard-rate onboard-reveal place settings showdown-lobby showdown-swipe; do shoot light $s; done
+for s in log onboard-bring onboard-rate onboard-reveal place settings ranking map hitlist recommend-pick showdown-lobby showdown-swipe hottakes-0; do shoot light $s; done
 adb logcat -d -b crash > shots/crash-log.txt || true
 adb logcat -d '*:E' | tail -400 > shots/errors-log.txt || true
 cd shots && zip -q ../screens.zip *

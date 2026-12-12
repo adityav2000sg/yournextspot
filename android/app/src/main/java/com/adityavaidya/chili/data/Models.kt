@@ -203,8 +203,16 @@ data class FriendProfile(
     val favourites: List<PlaceDto> = emptyList(),
     val bothBeenCount: Int = 0,
     val visits: List<FriendVisit> = emptyList(),
-    val stats: JsonObject? = null,
-)
+    val stats: ProfileStats? = null,
+    val cities: List<CityRow> = emptyList(),
+    val type: TypeInfo? = null,
+    val bothBeen: List<BothBeen> = emptyList(),
+) {
+    @Serializable data class ProfileStats(val spots: Int = 0, val visits: Int = 0, val cities: Int = 0, val thisMonthSpots: Int = 0, val since: String? = null)
+    @Serializable data class CityRow(val name: String, val country: String? = null, val spots: Int = 0)
+    @Serializable data class TypeInfo(val key: String, val name: String)
+    @Serializable data class BothBeen(val place: PlaceDto, val mine: Int? = null, val theirs: Int? = null, val myVisits: Int? = null, val theirVisits: Int? = null, val lastAt: String? = null)
+}
 
 @Serializable data class InviteResult(val friend: Person, val status: String)
 @Serializable data class PlacePhoto(val url: String, val attribution: String? = null, val rank: Int? = null)

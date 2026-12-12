@@ -251,6 +251,19 @@ class Store(context: Context) {
         enqueue("l:$listId")
     }
 
+    fun renameList(listId: String, name: String) {
+        if (name.isBlank()) return
+        _myLists.value = _myLists.value.map { if (it.id == listId) it.copy(name = name.trim()) else it }
+        enqueue("l:$listId")
+    }
+
+    /** The list goes; its spots stay in your history. */
+    fun deleteList(listId: String) {
+        _myLists.value = _myLists.value.filterNot { it.id == listId }
+        pending = pending.filterNot { it == "l:$listId" }
+        enqueue("x:$listId")
+    }
+
     private fun enqueue(target: String) {
         // A save and a delete of the same visit: only the latest counts.
         val clash: (String) -> Boolean = { it == target || (target[0] != 'l' && it[0] != 'l' && it.substring(2) == target.substring(2)) }
@@ -271,6 +284,7 @@ class Store(context: Context) {
                         'v' -> _visits.value.firstOrNull { it.clientKey == key }?.let { v ->
                             api.send<VisitInput, VisitResult>("PUT", "/visits/$key", v.input())
                         }
+                        'x' -> runCatching { api.sendNoReply("DELETE", "/lists/$key") }.onFailure { e -> if (e is ApiException && e.status != 404) throw e }
                         'd' -> runCatching { api.sendNoReply("DELETE", "/visits/$key") }.onFailure { e -> if (e is ApiException && e.status != 404) throw e }
                         'l' -> {
                             val body = if (key == HIT_LIST) ListBody("Hit list", "📌", _wantToGo.value.map { ListItemDto(it.key, it) })
@@ -375,7 +389,7 @@ class Store(context: Context) {
             if (lists != null) {
                 if ("l:$HIT_LIST" !in waiting) lists.firstOrNull { it.clientKey == HIT_LIST || it.name == WANT_LIST }?.let { h -> _wantToGo.value = h.items.map { it.place } }
                 val local = _myLists.value.filter { "l:${it.id}" in waiting }
-                _myLists.value = lists.filter { it.clientKey != HIT_LIST && it.name != WANT_LIST && "l:${it.clientKey}" !in waiting }
+                _myLists.value = lists.filter { it.clientKey != HIT_LIST && it.name != WANT_LIST && "l:${it.clientKey}" !in waiting && "x:${it.clientKey}" !in waiting }
                     .map { SpotList(it.clientKey, it.name, it.emoji, it.items.map { i -> i.place }) } + local
             }
             if (_rankings.value.isEmpty()) rebuildRankings()

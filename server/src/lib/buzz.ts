@@ -131,8 +131,9 @@ export function venuesIn(item: { title: string; summary: string }, known: KnownV
       if (flat.includes(` ${n} `) || flat.includes(` ${bare} `)) found.set(n, v);
       continue;
     }
-    const word = v.name.trim().replace(/^the\s+/i, "");
-    if (words.length !== 1 || word.length < 4 || !/^[A-Z]/.test(word)) continue;
+    // One real word ("Odette", "Populus Cafe", "Homeground Coffee Roasters"): look for that word as written.
+    const word = words.length === 1 ? v.name.split(/[^\p{L}\p{N}']+/u).find((t) => normName(t) === words[0]) ?? "" : "";
+    if (word.length < 4 || !/^[A-Z]/.test(word)) continue;
     const at = `(^|[^A-Za-z0-9])${escapeRe(word)}(?![A-Za-z0-9])`;
     const re = new RegExp(at, "g"), once = new RegExp(at);
     const common = COMMON_WORDS.has(word.toLowerCase());

@@ -126,3 +126,11 @@ test("venuesIn finds known venues in a title or summary without AI", async () =>
   assert.deepEqual(names("Odette Named Asia's Best", "Odette tops the list again, ahead of Atlas."), ["Atlas", "Odette"]);
   assert.deepEqual(names("an atlas of noodles", "maps and more"), []);
 });
+
+test("venuesIn finds a long official name by its one real word", async () => {
+  const { venuesIn } = await import("../server/src/lib/buzz.ts");
+  const known = [{ name: "Populus Cafe", kind: "coffee" }, { name: "Homeground Coffee Roasters", kind: "coffee" }, { name: "Dusk Restaurant & Bar", kind: "bar" }];
+  const names = (title: string, summary: string) => venuesIn({ title, summary }, known).map((v) => v.name).sort();
+  assert.deepEqual(names("The Populus – Long-Standing Brunch Favourite", "The Populus has been around since 2015."), ["Populus Cafe"]);
+  assert.deepEqual(names("Where To Watch The Sunset", "Head out at dusk for the view."), []);
+});

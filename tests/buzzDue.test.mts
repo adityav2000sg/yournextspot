@@ -19,3 +19,8 @@ test("the first tick after a deploy retries a city whose last read found nothing
   assert.equal(isDue({ refreshedAt: ago(1), articles: 0 }, now, true), true);
   assert.equal(isDue({ refreshedAt: ago(1), articles: 9 }, now, true), false);
 });
+test("without AI the press is read daily, and a deploy retries cities with no mentions", () => {
+  assert.equal(isDue({ refreshedAt: ago(25), articles: 40, mentions: 3 }, now, false, false), true);
+  assert.equal(isDue({ refreshedAt: ago(20), articles: 40, mentions: 3 }, now, false, false), false);
+  assert.equal(isDue({ refreshedAt: ago(1), articles: 40, mentions: 0 }, now, true, false), true);
+});

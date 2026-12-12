@@ -150,7 +150,7 @@ fun PassportScreen(nav: Nav) {
         Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             byMonth.forEachIndexed { i, n ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height((6 + 80f * n / maxM).dp).clip(RoundedCornerShape(6.dp)).background(if (n == 0) E.wash else Ember.fill))
+                    Box(Modifier.fillMaxWidth().height((6 + 80f * n / maxM).dp).clip(RoundedCornerShape(6.dp)).background(if (n == 0) androidx.compose.ui.graphics.SolidColor(E.wash) else Ember.fill))
                     Text(java.time.Month.of(i + 1).getDisplayName(TextStyle.NARROW, Locale.getDefault()), color = E.ink3, style = MaterialTheme.typography.labelSmall)
                 }
             }

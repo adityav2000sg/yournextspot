@@ -65,6 +65,7 @@ sealed interface Route {
     data class Spots(val kind: Experience? = null, val ranked: Boolean = false, val visits: Boolean = false) : Route
     data class ListDetail(val id: String) : Route
     data object PasteList : Route
+    data object Calendar : Route
 }
 
 class Nav {
@@ -165,6 +166,7 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
                 is Route.Spots -> SpotsScreen(nav, r.kind, r.ranked, r.visits)
                 is Route.ListDetail -> ListDetailScreen(nav, r.id)
                 Route.PasteList -> PasteListScreen(nav)
+                Route.Calendar -> com.adityavaidya.chili.ui.CalendarScreen(nav)
             }
         }
     }

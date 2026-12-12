@@ -37,6 +37,7 @@ import com.adityavaidya.chili.data.Experience
 import com.adityavaidya.chili.data.PlaceDto
 import com.adityavaidya.chili.data.Store
 import com.adityavaidya.chili.data.spots
+import kotlinx.coroutines.launch
 import com.adityavaidya.chili.data.pretty
 
 /** A pushed page: back button, a big Bricolage title, then the content scrolling under it. */
@@ -177,3 +178,31 @@ fun ShowdownScreen(nav: Nav) {
         }
     }
 }
+
+/** Bookings found in your calendar: tap one to log how it was. */
+@Composable
+fun CalendarScreen(nav: Nav) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var finds by remember { mutableStateOf<List<com.adityavaidya.chili.data.Booking>?>(null) }
+    var off by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun scan() { scope.launch { finds = com.adityavaidya.chili.data.CalendarFinds.scan(context, null) } }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> if (ok) scan() else off = true }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED) scan()
+        else ask.launch(android.Manifest.permission.READ_CALENDAR)
+    }
+    val logged = ChiliApp.store.visits.collectAsState().value.map { it.place.key }.toSet()
+    PageScaffold(nav, "Your bookings", "From your calendar") {
+        val list = finds
+        when {
+            off -> Text("Calendar's off for Chili. You can switch it on in Settings.", style = Typo.body, color = E.ink2, modifier = Modifier.padding(24.dp))
+            list == null -> Text("Looking through your calendar.", style = Typo.body, color = E.ink2, modifier = Modifier.padding(24.dp))
+            list.isEmpty() -> Text("No bookings found in the last year. Bookings you make from now on turn up here.", style = Typo.body, color = E.ink2, modifier = Modifier.padding(24.dp))
+            else -> list.forEach { b ->
+                SpotRow(b.place, sub = b.date.pretty() + if (b.place.key in logged) " · Logged" else " · How was it?") { nav.push(Route.Log(b.place)) }
+            }
+        }
+    }
+}
+

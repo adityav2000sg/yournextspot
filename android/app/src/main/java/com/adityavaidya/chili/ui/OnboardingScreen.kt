@@ -683,6 +683,13 @@ private fun RankStep(pool: List<PlaceDto>, done: (List<PlaceDto>) -> Unit) {
     var waiting by remember { mutableStateOf(pool.drop(1)) }
     var lo by remember { mutableIntStateOf(0) }
     var hi by remember { mutableIntStateOf(sorted.size) }
+    var started by remember { mutableStateOf(pool.isNotEmpty()) }
+    // The pool can arrive a moment late (screenshots fill it in after the first frame): start once it's here.
+    LaunchedEffect(pool.map { it.key }) {
+        if (started || pool.isEmpty()) return@LaunchedEffect
+        started = true
+        sorted = pool.take(1); waiting = pool.drop(1); lo = 0; hi = sorted.size
+    }
     var picked by remember { mutableStateOf<String?>(null) }
     var round by remember { mutableIntStateOf(1) }
     val challenger = waiting.firstOrNull()

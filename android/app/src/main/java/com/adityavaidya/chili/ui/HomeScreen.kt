@@ -1,5 +1,6 @@
 package com.adityavaidya.chili.ui
 
+import androidx.compose.material.icons.outlined.CalendarMonth
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -432,6 +433,9 @@ private fun MakeItYours(nav: Nav, modifier: Modifier = Modifier) {
     val rows = buildList<@Composable () -> Unit> {
         if (visits.size < 15) add {
             EmberRowLabel(Icons.Outlined.FileDownload, "Bring in your lists", Modifier.rowPress { nav.push(Route.PasteList) }, subtitle = "From Google Maps, Apple Maps or Notes")
+        }
+        add {
+            EmberRowLabel(Icons.Outlined.CalendarMonth, "Find bookings in your calendar", Modifier.rowPress { nav.push(Route.Calendar) }, subtitle = "Chili asks how it was after you go")
         }
         add {
             EmberRowLabel(Icons.Outlined.Group, "Invite friends", Modifier.rowPress { shareInvite(context, me?.inviteUrl) }, subtitle = "See each other's spots and settle where to go")

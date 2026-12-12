@@ -479,12 +479,9 @@ fun PlaceThumb(place: PlaceDto, modifier: Modifier = Modifier, corner: Dp = 14.d
     val t = place.kind.tint
     BoxWithConstraints(modifier.clip(RoundedCornerShape(corner)), contentAlignment = Alignment.Center) {
         val pad = if (maxWidth > 120.dp || big) 40.dp else maxWidth * 0.28f
-        if (url == null && hero) {
-            HeroArt(place.kind, Modifier.fillMaxSize())
-        } else {
-            Box(Modifier.fillMaxSize().background(t.copy(alpha = if (settled) 0.24f else 0.10f)))
-            KindIcon(place.kind, t.copy(alpha = if (settled) 0.9f else 0.5f), Modifier.fillMaxSize().padding(pad))
-        }
+        // Like the iPhone: no picture yet means the calm category tile, heroes too (HeroArt is only for a street view).
+        Box(Modifier.fillMaxSize().background(t.copy(alpha = if (settled) 0.24f else 0.10f)))
+        KindIcon(place.kind, t.copy(alpha = if (settled) 0.9f else 0.5f), Modifier.fillMaxSize().padding(pad))
         if (url != null) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(url).diskCacheKey("place:" + place.key).memoryCacheKey("place:" + place.key).crossfade(true).build(),

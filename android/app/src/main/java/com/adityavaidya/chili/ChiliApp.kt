@@ -12,6 +12,7 @@ import com.adityavaidya.chili.data.Store
 class ChiliApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        instance = this
         store = Store(this)
     }
 
@@ -24,6 +25,8 @@ class ChiliApp : Application(), SingletonImageLoader.Factory {
 
     companion object {
         lateinit var store: Store
+            private set
+        lateinit var instance: ChiliApp
             private set
     }
 }

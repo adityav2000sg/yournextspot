@@ -42,12 +42,29 @@ data class EmberColors(
     val selectedText: Color,
     val ghost: Color,
     val shadow: Color,
+    /** Cards and sheets: white by day, a warm near-black at night (Theme.card). */
+    val card: Color,
+    val deckA: Color,
+    val deckB: Color,
+    /** The pressed highlight across a row. */
+    val press: Color,
+    /** The ember glow under a fill: a touch softer on cream. */
+    val glowShadow: Color,
+    /** Under the status bar on the Home map: dark at night, nothing by day. */
+    val mapTop: Color,
+    /** Segment thumbs are white in both; their text is deep wine at night, ink by day. */
+    val thumbText: Color,
+    /** Red text and links (Theme.primaryText). */
+    val primaryText: Color,
+    val primary: Color,
+    val saffronText: Color,
 )
 
 object Ember {
     val emberHi = Color(0xFFFF8A5C)
     val ember = Color(0xFFF0433A)
     val emberLo = Color(0xFFA3172B)
+    val glow = Color(0xFFF0433A)
     val wine = Color(0xFF8E0F1E)
     val bandA = Color(0xFF4A0F08)
     val bandB = Color(0xFFB02A1A)
@@ -75,6 +92,16 @@ object Ember {
         selectedText = Color(0xFF2A060C),
         ghost = Color(inkD).copy(alpha = 0.25f),
         shadow = Color.Black,
+        card = Color(0xFF181211),
+        deckA = Color(0xFF2A1A17),
+        deckB = Color(0xFF3A2420),
+        press = Color.White.copy(alpha = 0.06f),
+        glowShadow = Color(0xFFF0433A).copy(alpha = 0.45f),
+        mapTop = Color.Black.copy(alpha = 0.5f),
+        thumbText = Color(0xFF2A060C),
+        primaryText = Color(0xFFFF8E7E),
+        primary = Color(0xFFF0433A),
+        saffronText = Color(0xFFFFC49A),
     )
     val Day = EmberColors(
         dark = false,
@@ -93,10 +120,28 @@ object Ember {
         selectedText = Color(0xFFFFF5EA),
         ghost = Color(inkL).copy(alpha = 0.25f),
         shadow = Color(0xFF501E14),
+        card = Color.White,
+        deckA = Color(0xFFEADBD0),
+        deckB = Color(0xFFDCC6B8),
+        press = Color(inkL).copy(alpha = 0.05f),
+        glowShadow = Color(0xFFF0433A).copy(alpha = 0.32f),
+        mapTop = Color(0xFFFFF5EA).copy(alpha = 0f),
+        thumbText = Color(inkL),
+        primaryText = Color(0xFF8E0F1E),
+        primary = Color(0xFF8E0F1E),
+        saffronText = Color(0xFFC2412A),
     )
 
-    /** The ember fill: a light from the top-left. */
-    val fill: Brush get() = Brush.radialGradient(0f to emberHi, 0.42f to ember, 1f to emberLo, center = Offset(80f, 0f), radius = 700f)
+    /** Pixels per point, set by ChiliTheme, so gradients measured in points (as on iPhone) come out the same size. */
+    var density = 2.75f
+    /** The ember fill: a radial light from the top-left (x 30%, top), 260pt out, as on iPhone. */
+    val fill: Brush get() = object : androidx.compose.ui.graphics.ShaderBrush() {
+        override fun createShader(size: androidx.compose.ui.geometry.Size): androidx.compose.ui.graphics.Shader =
+            androidx.compose.ui.graphics.RadialGradientShader(
+                center = Offset(size.width * 0.3f, 0f), radius = 260f * density,
+                colors = listOf(emberHi, ember, emberLo), colorStops = listOf(0f, 0.42f, 1f),
+            )
+    }
     /** Full-bleed bands: deep coal to hot ember. */
     val band: Brush get() = Brush.linearGradient(listOf(bandA, bandB, bandC), start = Offset(0f, 0f), end = Offset(1400f, 900f))
     /** Hot text for big numbers. */
@@ -119,6 +164,7 @@ enum class Appearance { System, Light, Dark }
 fun ChiliTheme(appearance: Appearance, content: @Composable () -> Unit) {
     val dark = when (appearance) { Appearance.System -> isSystemInDarkTheme(); Appearance.Light -> false; Appearance.Dark -> true }
     val c = if (dark) Ember.Night else Ember.Day
+    Ember.density = androidx.compose.ui.platform.LocalDensity.current.density
     val scheme: ColorScheme = if (dark)
         darkColorScheme(primary = Ember.ember, onPrimary = Color.White, background = c.char, surface = c.solidGlass, onBackground = c.ink, onSurface = c.ink, surfaceContainer = c.solidGlass, surfaceContainerHigh = c.solidGlass, outline = c.line)
     else

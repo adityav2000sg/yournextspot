@@ -3,23 +3,54 @@
 set -x
 APP=com.adityavaidya.chili
 mkdir -p shots
+# Whatever happens (a hang, the job's time limit), zip what we have so far.
+finish() { adb logcat -d -b crash > shots/crash-log.txt 2>/dev/null || true; (cd shots && zip -q -u ../screens.zip * 2>/dev/null) || true; }
+trap finish EXIT
+A() { timeout 40 adb "$@"; }
 adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# The emulator's launcher sometimes stalls and throws a "not responding" dialog over the app: never show those.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
 adb shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION || true
 adb shell pm grant $APP android.permission.ACCESS_FINE_LOCATION || true
+clear_dialogs() { timeout 20 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true; }
 shoot() {
   local mode=$1 screen=$2
-  adb shell am force-stop $APP
-  adb shell am start -W -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es screen "$screen"
+  echo "$(date +%T) $mode $screen" >> shots/progress.txt
+  A shell am force-stop $APP
+  A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es screen "$screen"
   sleep 14
-  adb exec-out screencap -p > "shots/$mode-$screen.png"
+  clear_dialogs
+  sleep 1
+  A exec-out screencap -p > "shots/$mode-$screen.png"
+  (cd shots && zip -q -u ../screens.zip "$mode-$screen.png" progress.txt) || true
 }
+# Long screens: the top, then a few swipes down.
+scrolled() {
+  local mode=$1 screen=$2 n=${3:-4}
+  shoot $mode $screen
+  read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
+  for i in $(seq 1 $n); do
+    A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600
+    sleep 2
+    clear_dialogs
+    A exec-out screencap -p > "shots/$mode-$screen-scrolled-$i.png"
+    (cd shots && zip -q -u ../screens.zip "$mode-$screen-scrolled-$i.png") || true
+  done
+}
+adb shell pm grant $APP android.permission.READ_CALENDAR || true
 adb shell cmd uimode night yes
-for s in home passport friends place log search settings signin; do shoot dark $s; done
+for s in onboard-welcome onboard-bring onboard-rate onboard-rank onboard-reveal onboard-friends onboard-save; do shoot dark $s; done
+scrolled dark home
+scrolled dark passport 7
+scrolled dark friends 4
+scrolled dark place 3
+for s in log search settings ranking spots map hitlist recommend recommend-pick friend showdown-lobby showdown-swipe showdown-finals showdown-winner hottakes-0 hottakes-1 hottakes-3 hottakes-4 hottakes-5 hottakes-6 hottakes-7; do shoot dark $s; done
 adb shell cmd uimode night no
-for s in home passport friends place log; do shoot light $s; done
-adb logcat -d -b crash > shots/crash-log.txt || true
-adb logcat -d '*:E' | tail -400 > shots/errors-log.txt || true
-cd shots && zip -q ../screens.zip *
+scrolled light home
+scrolled light passport 7
+for s in log onboard-bring onboard-rate onboard-reveal place settings ranking map hitlist recommend-pick showdown-lobby showdown-swipe hottakes-0; do shoot light $s; done
+A logcat -d '*:E' | tail -400 > shots/errors-log.txt || true

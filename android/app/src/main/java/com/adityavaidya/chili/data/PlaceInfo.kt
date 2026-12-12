@@ -115,7 +115,7 @@ object PlaceInfoStore {
 (nwr$around["name"]["amenity"~"^(restaurant|cafe|bar|pub|fast_food|food_court|biergarten|ice_cream|nightclub)$"];
  nwr$around["name"]["shop"~"^(bakery|coffee|pastry|confectionery)$"];);
 out tags center 80;"""
-        for host in servers {
+        for (host in servers) {
             val body = runCatching {
                 http.newCall(Request.Builder().url(host).post(FormBody.Builder().add("data", q).build()).header("User-Agent", "Chili-Android/1.0").build())
                     .execute().use { r -> if (r.isSuccessful) r.body.string() else null }

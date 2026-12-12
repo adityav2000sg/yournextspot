@@ -71,7 +71,6 @@ struct DishListEditor: View {
     var tint: Color = Ember.ember
     @State private var draft = ""
     @FocusState private var focus: UUID?
-    @FocusState private var adding: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -88,13 +87,12 @@ struct DishListEditor: View {
             }
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
-                TextField(items.isEmpty ? placeholder : "Add a dish", text: $draft)
-                    .font(Typo.body)
-                    .focused($adding)
-                    .submitLabel(.next)
-                    .onSubmit { add(keepFocus: true) }
+                // UIKit's field, so Return adds the dish and the keyboard stays up for the next one.
+                KeepTypingField(placeholder: items.isEmpty ? placeholder : "Add a dish", text: $draft,
+                                tint: UIColor(tint), onReturn: { add() }, onEnd: { add() })
+                    .frame(minHeight: 24)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Button("Add") { add(keepFocus: true) }
+                    Button("Add") { add() }
                         .font(Typo.headline).foregroundStyle(tint)
                         .sensoryFeedback(.selection, trigger: items.count)
                 }
@@ -102,10 +100,6 @@ struct DishListEditor: View {
             .padding(.horizontal, 14).padding(.vertical, 12)
         }
         .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .onChange(of: adding) { _, on in
-            // Leaving the field with a dish typed (tapping elsewhere) still counts it.
-            if !on { DispatchQueue.main.async { if !adding { add(keepFocus: false) } } }
-        }
         .animation(.easeOut(duration: 0.2), value: items.count)
     }
 
@@ -132,14 +126,12 @@ struct DishListEditor: View {
         .sensoryFeedback(.selection, trigger: item.wrappedValue.qty)
     }
 
-    private func add(keepFocus: Bool) {
+    private func add() {
         let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         if let i = items.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { items[i].qty += 1 }
         else { items.append(OrderItem(name: name)) }
         draft = ""
-        // Return ends editing; straight back into the field for the next dish.
-        if keepFocus { DispatchQueue.main.async { adding = true } }
     }
 }
 
@@ -192,5 +184,53 @@ enum OwnWords {
         var all = occasions.filter { $0.caseInsensitiveCompare(w) != .orderedSame }
         all.insert(w, at: 0)
         UserDefaults.standard.set(Array(all.prefix(12)), forKey: key)
+    }
+}
+
+/// A one-line field where Return doesn't end typing: it hands the text over and stays ready for the next.
+/// Leaving the field (tapping elsewhere) hands over whatever was typed too.
+struct KeepTypingField: UIViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    var tint: UIColor
+    var onReturn: () -> Void
+    var onEnd: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let f = UITextField()
+        f.font = .preferredFont(forTextStyle: .body)
+        f.adjustsFontForContentSizeCategory = true
+        f.autocapitalizationType = .sentences
+        f.returnKeyType = .next
+        f.tintColor = tint
+        f.delegate = context.coordinator
+        f.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        f.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return f
+    }
+
+    func updateUIView(_ f: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if f.text != text { f.text = text }
+        if f.placeholder != placeholder { f.placeholder = placeholder }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: KeepTypingField
+        init(_ parent: KeepTypingField) { self.parent = parent }
+        @objc func changed(_ f: UITextField) { parent.text = f.text ?? "" }
+        func textFieldShouldReturn(_ f: UITextField) -> Bool {
+            parent.text = f.text ?? ""
+            parent.onReturn()
+            f.text = ""
+            return false
+        }
+        func textFieldDidEndEditing(_ f: UITextField) {
+            parent.text = f.text ?? ""
+            parent.onEnd()
+        }
     }
 }

@@ -1,0 +1,441 @@
+import SwiftUI
+import AVKit
+
+// MARK: - A visit's photos and videos: a swipeable strip, and a full-screen viewer that swipes across all of them.
+
+/// One photo or video on a visit: a file on this phone, or a link (a friend's, from the server).
+struct MediaItem: Identifiable, Hashable {
+    enum Kind: Hashable { case photo, video }
+    let id: String
+    let kind: Kind
+    var file: String? = nil
+    var url: URL? = nil
+
+    /// Your own visit's photos, in the order you added them.
+    static func of(_ v: Visit) -> [MediaItem] {
+        v.photoFiles.map { MediaItem(id: $0, kind: .photo, file: $0) }
+    }
+}
+
+/// The picture for a photo or a video's first frame, from this phone or the server.
+struct MediaPicture: View {
+    let item: MediaItem
+    var fill = true
+    var maxSide = 1600
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
+            } else {
+                Rectangle().fill(Ember.ink.opacity(0.06))
+                    .overlay { if !failed { ProgressView() } }
+            }
+        }
+        .task(id: item.id) { await load() }
+    }
+
+    private func load() async {
+        if item.kind == .photo, let f = item.file {
+            image = PhotoCache.image(f, maxSide: maxSide)
+        } else if item.kind == .photo, let url = item.url {
+            if let (data, _) = try? await URLSession.shared.data(from: url) { image = UIImage(data: data) }
+        } else if let url = item.url {
+            let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            gen.appliesPreferredTrackTransform = true
+            gen.maximumSize = CGSize(width: maxSide, height: maxSide)
+            if let cg = try? await gen.image(at: .zero).image { image = UIImage(cgImage: cg) }
+        }
+        if image == nil { failed = true }
+    }
+}
+
+/// Page dots for a strip of photos: the current one a little wider. Quiet white on imagery.
+struct PageDots: View {
+    let count: Int
+    let page: Int
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { i in
+                Capsule().fill(.white.opacity(i == page ? 1 : 0.5))
+                    .frame(width: i == page ? 16 : 6, height: 6)
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 6)
+        .background(.black.opacity(0.25), in: Capsule())
+        .animation(.snappy(duration: 0.2), value: page)
+        .accessibilityElement()
+        .accessibilityLabel("Photo \(page + 1) of \(count)")
+    }
+}
+
+/// A visit's photos and videos, full width: swipe through them, tap one to open it full screen.
+struct MediaCarousel: View {
+    let items: [MediaItem]
+    var height: CGFloat = 340
+    var onOpen: (Int) -> Void
+    @State private var page = 0
+
+    var body: some View {
+        TabView(selection: $page) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                MediaPicture(item: item)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .overlay { if item.kind == .video { PlayMark() } }
+                    .contentShape(Rectangle())
+                    .onTapGesture { onOpen(i) }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(item.kind == .video ? "Video" : "Photo")
+                    .accessibilityHint("Opens it full screen")
+                    .tag(i)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(height: height)
+        .overlay(alignment: .bottom) {
+            if items.count > 1 { PageDots(count: items.count, page: page).padding(.bottom, 12).allowsHitTesting(false) }
+        }
+        .sensoryFeedback(.selection, trigger: page)
+    }
+}
+
+/// The play button on a video's first frame.
+struct PlayMark: View {
+    var size: CGFloat = 56
+    var body: some View {
+        Image(systemName: "play.fill")
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(.black.opacity(0.4), in: Circle())
+            .allowsHitTesting(false)
+    }
+}
+
+/// Every photo and video on a visit, full screen on black. Swipe sideways for the next one, pinch or double-tap
+/// to zoom a photo, swipe down to close.
+struct MediaViewer: View {
+    let items: [MediaItem]
+    @State var page: Int
+    @Environment(\.dismiss) private var dismiss
+    @State private var drop: CGFloat = 0
+    @State private var zoomed = false
+    @State private var closes = 0
+
+    init(items: [MediaItem], start: Int) {
+        self.items = items
+        _page = State(initialValue: min(max(0, start), max(0, items.count - 1)))
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(1 - min(0.7, drop / 500)).ignoresSafeArea()
+            TabView(selection: $page) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                    Group {
+                        if item.kind == .video { VideoPage(item: item, active: page == i) }
+                        else { ZoomablePhoto(item: item, zoomed: $zoomed, onPull: { drop = $0 }, onDismiss: close) }
+                    }
+                    .tag(i)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
+            HStack {
+                if items.count > 1 {
+                    Text("\(page + 1) of \(items.count)")
+                        .font(.system(.subheadline, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.black.opacity(0.35), in: Capsule())
+                }
+                Spacer()
+                IconCircle(icon: "xmark", label: "Close", size: 44, overImagery: true) { dismiss() }
+            }
+            .padding(.horizontal, 16).padding(.top, 8)
+            .allowsHitTesting(drop == 0)
+            .opacity(drop > 0 ? max(0, 1 - drop / 150) : 1)
+        }
+        .statusBarHidden()
+        .sensoryFeedback(.selection, trigger: page)
+        .sensoryFeedback(.impact(weight: .light), trigger: closes)
+        .onChange(of: page) { _, _ in zoomed = false; drop = 0 }
+    }
+
+    private func close() { closes += 1; dismiss() }
+}
+
+/// One full-screen photo you can pinch, pan and double-tap.
+private struct ZoomablePhoto: View {
+    let item: MediaItem
+    @Binding var zoomed: Bool
+    var onPull: (CGFloat) -> Void
+    var onDismiss: () -> Void
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { ZoomingImage(image: image, zoomed: $zoomed, onPull: onPull, onDismiss: onDismiss) }
+            else { ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+        .task(id: item.id) {
+            if let f = item.file { image = PhotoCache.image(f, maxSide: 2400) }
+            else if let url = item.url, let (data, _) = try? await URLSession.shared.data(from: url) { image = UIImage(data: data) }
+        }
+        .accessibilityLabel("Photo")
+    }
+}
+
+/// UIKit's zooming scroll view: real pinch, pan when zoomed, double-tap in and out, and pull down to close.
+/// (A SwiftUI drag on the pager would stop it paging, so the pull lives here.)
+private struct ZoomingImage: UIViewRepresentable {
+    let image: UIImage
+    @Binding var zoomed: Bool
+    var onPull: (CGFloat) -> Void
+    var onDismiss: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let s = UIScrollView()
+        s.delegate = context.coordinator
+        s.minimumZoomScale = 1
+        s.maximumZoomScale = 4
+        s.showsHorizontalScrollIndicator = false
+        s.showsVerticalScrollIndicator = false
+        s.contentInsetAdjustmentBehavior = .never
+        s.alwaysBounceVertical = true
+        s.isDirectionalLockEnabled = true
+        s.backgroundColor = .clear
+        let iv = UIImageView(image: image)
+        iv.contentMode = .scaleAspectFit
+        iv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        iv.isUserInteractionEnabled = true
+        s.addSubview(iv)
+        context.coordinator.imageView = iv
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTap(_:)))
+        tap.numberOfTapsRequired = 2
+        s.addGestureRecognizer(tap)
+        return s
+    }
+
+    func updateUIView(_ s: UIScrollView, context: Context) {
+        context.coordinator.parent = self
+        if s.zoomScale == 1, let iv = context.coordinator.imageView, iv.frame.size != s.bounds.size {
+            iv.frame = CGRect(origin: .zero, size: s.bounds.size)
+            s.contentSize = s.bounds.size
+        }
+        if !zoomed, s.zoomScale > 1 { s.setZoomScale(1, animated: true) }
+    }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        var parent: ZoomingImage
+        weak var imageView: UIImageView?
+        private let haptic = UIImpactFeedbackGenerator(style: .light)
+        init(_ parent: ZoomingImage) { self.parent = parent }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        func scrollViewDidScroll(_ s: UIScrollView) {
+            guard s.zoomScale <= 1.01 else { return }
+            parent.onPull(max(0, -s.contentOffset.y))
+        }
+
+        func scrollViewWillEndDragging(_ s: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+            guard s.zoomScale <= 1.01 else { return }
+            if -s.contentOffset.y > 110 || (velocity.y < -1.6 && -s.contentOffset.y > 30) { parent.onDismiss() }
+        }
+
+        func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+            let z = scale > 1.01
+            if parent.zoomed != z { DispatchQueue.main.async { self.parent.zoomed = z } }
+        }
+
+        @objc func doubleTap(_ g: UITapGestureRecognizer) {
+            guard let s = g.view as? UIScrollView else { return }
+            haptic.impactOccurred()
+            if s.zoomScale > 1 {
+                s.setZoomScale(1, animated: true)
+            } else {
+                let p = g.location(in: imageView)
+                let size = CGSize(width: s.bounds.width / 2.5, height: s.bounds.height / 2.5)
+                s.zoom(to: CGRect(x: p.x - size.width / 2, y: p.y - size.height / 2, width: size.width, height: size.height), animated: true)
+            }
+        }
+    }
+}
+
+/// One full-screen video: plays when you land on it, pauses when you swipe away.
+private struct VideoPage: View {
+    let item: MediaItem
+    let active: Bool
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        Group {
+            if let player { VideoPlayer(player: player) }
+            else { ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+        .task(id: item.id) {
+            if player == nil, let url = item.url { player = AVPlayer(url: url) }
+            if active { player?.play() }
+        }
+        .onChange(of: active) { _, on in if on { player?.play() } else { player?.pause() } }
+        .onDisappear { player?.pause() }
+        .accessibilityLabel("Video")
+    }
+}
+
+// MARK: - Your visit, to look at (Edit is a button on it, not what a tap does)
+
+struct VisitDetailView: View {
+    let visit: Visit
+    var onEdit: () -> Void
+    var onShare: () -> Void
+    var onDelete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var opening: Int?
+
+    private var media: [MediaItem] { MediaItem.of(visit) }
+    private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
+    private var vibes: [String] { visit.vibes.filter { !VibeWords.isOccasion($0) } }
+    private var cost: String? { visit.answer("cost") }
+    private var others: [(String, String)] {
+        visit.answers.filter { !["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"].contains($0.key) }
+            .filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+            .sorted { $0.key < $1.key }
+            .map { (Experience.answerLabel($0.key), $0.value) }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                top
+                VStack(alignment: .leading, spacing: 26) {
+                    heading
+                    if !occasions.isEmpty { chips("What it was", occasions) }
+                    if !vibes.isEmpty { chips("The vibe", vibes) }
+                    if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: "What you had") }
+                    facts
+                    if !visit.note.isEmpty {
+                        Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 10) {
+                        CreamButton(title: "Share", icon: "square.and.arrow.up") { onShare() }
+                        CreamButton(title: "Delete", icon: "trash") { onDelete() }
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.top, 22)
+                .padding(.bottom, 40)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .background(Theme.ground)
+        .overlay(alignment: .top) {
+            HStack {
+                IconCircle(icon: "xmark", label: "Close", size: 40, overImagery: true) { dismiss() }
+                Spacer()
+                Button { onEdit() } label: { Label("Edit", systemImage: "pencil") }
+                    .buttonStyle(GlassButtonStyle(height: 40, wide: false, dark: false))
+                    .accessibilityHint("Change this visit")
+            }
+            .padding(.horizontal, 16).padding(.top, 14)
+        }
+        .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
+            MediaViewer(items: media, start: o.index)
+        }
+        .sensoryFeedback(.selection, trigger: opening)
+    }
+
+    private struct Opening: Identifiable { let index: Int; var id: Int { index } }
+
+    @ViewBuilder private var top: some View {
+        if media.isEmpty {
+            PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
+                .frame(height: 260).frame(maxWidth: .infinity).clipped()
+        } else {
+            MediaCarousel(items: media, height: 420) { opening = $0 }
+        }
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(visit.place.name).font(Typo.display(32)).tracking(-0.8).foregroundStyle(Ember.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(visit.place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    RatingMark(rating: visit.rating, size: 18)
+                    Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
+                }
+                .padding(.horizontal, 11).padding(.vertical, 6)
+                .background(visit.rating.color.opacity(0.14), in: Capsule())
+                Text("\(visit.date) · \(visit.moment)").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            }
+        }
+    }
+
+    private func chips(_ title: String, _ words: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
+            FlowLayout(spacing: 8) {
+                ForEach(words, id: \.self) { w in
+                    Text(w).font(.system(.subheadline, weight: .medium))
+                        .padding(.horizontal, 13).padding(.vertical, 8)
+                        .emberSurface(Capsule())
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var facts: some View {
+        let rows: [(String, String, String)] = [
+            cost.map { ("creditcard.fill", "Paid", $0) },
+            visit.with.isEmpty ? nil : ("person.2.fill", "Went with", visit.with.joined(separator: ", ")),
+        ].compactMap { $0 } + others.map { ("text.quote", $0.0, $0.1) }
+        if !rows.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Image(systemName: r.0).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(width: 22)
+                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        Spacer(minLength: 12)
+                        Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 13)
+                    if i < rows.count - 1 { Divider().padding(.leading, 48) }
+                }
+            }
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+}
+
+/// What someone had, one dish a row with how many on the right.
+struct VisitDishes: View {
+    let items: [OrderItem]
+    var title: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { i, d in
+                    HStack(spacing: 12) {
+                        Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
+                        Spacer(minLength: 12)
+                        Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 13)
+                    if i < items.count - 1 { Divider().padding(.leading, 14) }
+                }
+            }
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+}

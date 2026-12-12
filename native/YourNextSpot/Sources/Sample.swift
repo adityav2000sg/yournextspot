@@ -50,7 +50,18 @@ enum Sample {
             v(monmouth, 51, "Morning", .goBack, ["Great coffee", "Buzzy"], "", order: "Flat white"),
             v(kiln, 52, "Dinner", .obsessed, ["Worth the wait", "Hidden gem"], "Clay pot glass noodles. Counter seats only.", ["Priya"], order: "Glass noodles"),
             v(bao, 53, "Lunch", .meh, ["Great value"], "Fine, the queue isn't worth it.", order: "Classic bao"),
-        ]
+        ].map { v -> Visit in
+            #if DEBUG
+            // -demoPhotos: the photos already on this simulator go on the first demo visit, to try the photo viewer.
+            if ProcessInfo.processInfo.arguments.contains("-demoPhotos"), v.id == "demo-cicheti-2" {
+                let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")
+                var v = v
+                v.photoFiles = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".jpg") }.sorted()
+                return v
+            }
+            #endif
+            return v
+        }
         let friends = [Friend(id: "f-priya", name: "Priya"), Friend(id: "f-arjun", name: "Arjun"), Friend(id: "f-mei", name: "Mei")]
         let feed = [
             FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: "The buah keluak fried rice. Go."),

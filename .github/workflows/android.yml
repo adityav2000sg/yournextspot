@@ -28,13 +28,15 @@ jobs:
           chmod +x gradlew
           VC=$(( 100 + ${{ github.run_number }} ))
           echo "VC=$VC" >> "$GITHUB_ENV"
-          ./gradlew --no-daemon --stacktrace -PchiliVersionCode=$VC -PgoogleWebClientId="${{ vars.GOOGLE_WEB_CLIENT_ID }}" assembleDebug bundleRelease 2>&1 | tee build.log
+          # Maven Central sometimes answers 429 (too many requests): wait and try once more before failing.
+          b() { ./gradlew --no-daemon --stacktrace -PchiliVersionCode=$VC -PgoogleWebClientId="${{ vars.GOOGLE_WEB_CLIENT_ID }}" assembleDebug bundleRelease 2>&1 | tee build.log; }
+          b || { grep -q "429" build.log && sleep 90 && b; }
       - name: Report the failure on the commit
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo '**Android build failed**'; echo; echo '```'; grep -E '^e: |What went wrong|Could not resolve' -A3 build.log | head -c 60000; echo '```'; } > report.md || true
+          { echo '**Android build failed**'; echo; echo '```'; grep -E '^e: |What went wrong|Could not resolve' -A3 build.log | head -c 12000; echo '```'; } > report.md || true
           [ -s report.md ] || echo "no log" > report.md
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@report.md
       - name: Publish the build
@@ -72,7 +74,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build a QA release APK (shrunk like the Play build, signed with the debug key)
-        run: chmod +x gradlew && ./gradlew --no-daemon -PchiliQa=true assembleRelease
+        run: chmod +x gradlew && (./gradlew --no-daemon -PchiliQa=true assembleRelease || (sleep 90 && ./gradlew --no-daemon -PchiliQa=true assembleRelease))
       - name: Screenshots on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

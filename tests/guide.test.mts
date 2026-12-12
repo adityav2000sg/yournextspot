@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cityKey, guideFor, matchGuide } from "../server/src/lib/guide.ts";
+
+test("a place on a list gets that list's line, plus how many more name it", () => {
+  const v = matchGuide("Apartment Coffee", "coffee", "Singapore");
+  assert.ok(v);
+  assert.match(v.line, /^No\. 6 on the World's 100 Best Coffee Shops 2026, and \d more lists$/);
+  assert.ok(v.lists >= 4);
+});
+
+test("Apple's longer or shorter names still match", () => {
+  assert.ok(matchGuide("Chye Seng Huat Hardware Coffee Bar", "coffee", "Singapore"));
+  assert.ok(matchGuide("Nylon Coffee", "coffee", "Singapore"));
+  assert.ok(matchGuide("Meta Restaurant", "restaurant", "Singapore"));
+  assert.ok(matchGuide("JAAN", "restaurant", "Singapore"));
+  assert.ok(matchGuide("Jigger & Pony", "bar", "Singapore"));
+  assert.equal(matchGuide("Jigger and Pony", "restaurant", "Singapore")?.source, "The World's 50 Best Bars 2026");
+});
+
+test("one-word names need the right kind and city", () => {
+  assert.ok(matchGuide("Alchemist", "coffee", "Singapore"));
+  assert.equal(matchGuide("Alchemist", "bar", "Singapore"), undefined);
+  assert.equal(matchGuide("Alchemist", "coffee", "London"), undefined);
+  assert.ok(matchGuide("Alchemist", "restaurant", "Copenhagen"));
+  assert.equal(matchGuide("Dawn", "restaurant", "Singapore"), undefined);
+  assert.ok(matchGuide("Native", "bar", "Singapore"));
+  assert.equal(matchGuide("Native Kitchen", "restaurant", "Singapore"), undefined);
+});
+
+test("unrelated places and lookalikes don't match", () => {
+  assert.equal(matchGuide("Three's A Crowd", "coffee", "Singapore"), undefined);
+  assert.equal(matchGuide("Atlas", "bar", "Singapore"), undefined);
+  assert.equal(matchGuide("The Coffee Bean & Tea Leaf", "coffee", "Singapore"), undefined);
+  assert.equal(matchGuide("Coffee", "coffee", "Singapore"), undefined);
+});
+
+test("city names fold the way Apple gives them", () => {
+  assert.equal(cityKey("New York City"), "new york");
+  assert.equal(cityKey("Shibuya"), "tokyo");
+  assert.ok(matchGuide("Bar Leone", "bar", "Central"));
+});
+
+test("the guide for a city is one row per place, strongest first", () => {
+  const sg = guideFor("Singapore", "coffee");
+  const names = sg.map((p) => p.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.equal(names[0], "Apartment Coffee");
+  assert.ok(sg.length > 50);
+  assert.ok(guideFor("Singapore", "bar").some((p) => p.name === "Jigger & Pony"));
+  assert.equal(guideFor("Nowhere").length, 0);
+});

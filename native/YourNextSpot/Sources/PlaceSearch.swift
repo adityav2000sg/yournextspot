@@ -1,5 +1,6 @@
 import MapKit
 import CoreLocation
+import Contacts
 import SwiftUI
 
 /// Free, on-device place search through Apple Maps. No per-search cost.
@@ -118,9 +119,55 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                 break
             }
         }
+        // New spots reach Google weeks or months before Apple Maps (Beans & Brews in Dubai, two months open, wasn't on
+        // Apple at all). When nothing Apple found carries the name typed, ask Google through our server, and put its
+        // matches first. Apple stays the free first try; this costs nothing while it's inside Google's free tier.
+        // "Nearby" is 50 km: a Beans N Brews in India doesn't count when you're searching in Dubai.
+        let point = here?.coordinate ?? region.center
+        let origin = CLLocation(latitude: point.latitude, longitude: point.longitude)
+        let namedNearby = all.contains {
+            SearchWords.nameMatches($0.name ?? "", expanded) && ($0.placemark.location?.distance(from: origin) ?? .infinity) < 50_000
+        }
+        if text.count >= 3, !namedNearby {
+            let extra = await Self.google(expanded, near: point)
+            guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+            let named = extra.filter { SearchWords.nameMatches($0.name ?? "", expanded) }
+            all = Self.merged(named + all + extra)
+        }
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }
         items = all
         loading = false
+    }
+
+    private struct GoogleSpot: Decodable {
+        let id: String, name: String, lat: Double, lng: Double
+        let street: String?, area: String?, city: String?, country: String?, kind: String?
+    }
+    private struct GoogleFound: Decodable { let places: [GoogleSpot] }
+
+    /// Google's listings for a name, near a point, as map items the rest of search already knows how to show.
+    /// Signed out, offline or over the day's cap, this is just empty.
+    private static func google(_ text: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
+        guard API.token != nil else { return [] }
+        let q = ["q": text, "lat": String(format: "%.4f", c.latitude), "lng": String(format: "%.4f", c.longitude)]
+        guard let found: GoogleFound = try? await API.call("GET", "/places/find", query: q, timeout: 8) else { return [] }
+        return found.places.map { s in
+            let a = CNMutablePostalAddress()
+            // Only what Google gave: an empty field would read as a blank area or city instead of none.
+            if let v = s.street, !v.isEmpty { a.street = v }
+            if let v = s.area, !v.isEmpty { a.subLocality = v }
+            if let v = s.city, !v.isEmpty { a.city = v }
+            if let v = s.country, !v.isEmpty { a.isoCountryCode = v }
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: s.lat, longitude: s.lng), postalAddress: a))
+            item.name = s.name
+            switch s.kind {
+            case "cafe": item.pointOfInterestCategory = .cafe
+            case "bar": item.pointOfInterestCategory = .nightlife
+            case "bakery": item.pointOfInterestCategory = .bakery
+            default: item.pointOfInterestCategory = .restaurant
+            }
+            return item
+        }
     }
 
     private func inArea(_ f: (area: SearchWords.Area, rest: String)?) async -> [MKMapItem] {

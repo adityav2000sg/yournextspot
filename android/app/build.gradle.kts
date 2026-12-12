@@ -17,6 +17,8 @@ android {
         versionName = "1.3.1"
         // Google sign-in: the WEB OAuth client ID from Google Cloud (Credentials). Empty hides the Google button.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${project.findProperty("googleWebClientId") ?: ""}\"")
+        // Sample-data mode for screenshots: debug builds, and QA release builds made with -PchiliQa=true (never shipped).
+        buildConfigField("boolean", "DEMO_ALLOWED", "${project.hasProperty("chiliQa")}")
         buildConfigField("String", "API_BASE", "\"https://server-production-86e3bd3e.up.railway.app\"")
     }
 
@@ -25,16 +27,18 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (project.hasProperty("chiliQa")) signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "DEMO_ALLOWED", "true")
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     buildFeatures {
         compose = true
         buildConfig = true

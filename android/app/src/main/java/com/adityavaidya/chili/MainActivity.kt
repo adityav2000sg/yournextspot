@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000))
         readInvite(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
-        if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) {
+        if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
             ChiliApp.store.loadDemo()
             startScreen = intent.getStringExtra("screen")
             com.adityavaidya.chili.ui.lastTab = when (startScreen) { "friends" -> 1; "passport" -> 2; else -> 0 }

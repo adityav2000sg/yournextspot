@@ -1,9 +1,9 @@
 #!/bin/bash
 # Runs on the CI emulator: installs the test build, opens each screen with sample data, screenshots it.
 set -x
-APP=com.adityavaidya.chili.debug
+APP=com.adityavaidya.chili
 mkdir -p shots
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0

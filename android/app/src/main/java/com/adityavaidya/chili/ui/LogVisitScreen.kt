@@ -136,7 +136,7 @@ fun LogVisitScreen(nav: Nav, place: PlaceDto, editing: VisitDto?) {
                 if (error != null) Text(error!!, color = Ember.ember, modifier = Modifier.padding(top = 12.dp))
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, E.char))).navigationBarsPadding().padding(20.dp)) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(E.char).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
             EmberButton(if (editing == null) "Save" else "Save changes", Modifier.fillMaxWidth(), enabled = verdict != null, busy = busy) {
                 val v = verdict ?: return@EmberButton
                 busy = true; error = null

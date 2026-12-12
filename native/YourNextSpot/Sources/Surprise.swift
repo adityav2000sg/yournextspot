@@ -56,6 +56,47 @@ enum Surprise {
     }
 
     /// Real travel time from Apple Maps (walking or driving), for "a short walk" or "a quick ride" to mean what it says.
+    /// Nothing vouched-for in range: the closest place someone does vouch for, past the edge. Your hit list first
+    /// (you already chose those), then a guide's or a friend's, then the food press. Rules only: who vouched, then distance.
+    struct Nearest { let pick: Pick; let metres: Double; let minutes: Int }
+    @MainActor
+    static func nearestVouched(from here: CLLocation, store: Store, filter: Experience?, beyond radius: Double,
+                               skipping: Set<String>) async -> Nearest? {
+        let hour = RightNow.hour
+        let suits: (Place) -> Bool = { p in filter == nil ? RightNow.order(hour).contains(p.experience) : p.experience == filter }
+        let reach = 40_000.0   // the city, not the next one over
+        func dist(_ p: Place) -> Double { here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) }
+        func ok(_ p: Place) -> Bool {
+            let d = dist(p)
+            return d > radius && d <= reach && suits(p) && !skipping.contains(p.id) && RightNow.today(p) != .shut
+                && !TastePrefs.shared.rejected.contains(p.id) && !TastePrefs.shared.rejectedNames.contains(p.name)
+        }
+        func nearest(_ c: [(Place, SmartPicks.Vouch, String)]) -> (Place, SmartPicks.Vouch, String)? {
+            c.filter { ok($0.0) }.min { dist($0.0) < dist($1.0) }
+        }
+        let hitList = store.wantToGo.map { ($0, SmartPicks.Vouch(kind: "favourite", line: "On your hit list"), "You saved it") }
+        var others: [(Place, SmartPicks.Vouch, String)] = []
+        let kinds = filter.map { [$0] } ?? Array(RightNow.order(hour).prefix(2))
+        for k in kinds {
+            for f in GuidePicks.shared.places(in: store.city, kind: k) where !store.visited(f.place) {
+                others.append((f.place, SmartPicks.Vouch(kind: "guide", line: f.line, source: f.source, url: f.url), f.line))
+            }
+        }
+        for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue && !store.visited(v.place) {
+            others.append((v.place, SmartPicks.Vouch(kind: "friend", line: "\(v.friend.name): \(v.rating.word)"), "\(v.friend.name) would go back"))
+        }
+        for f in TalkedAbout.shared.places(in: store.city) where !store.visited(f.place) {
+            let why = f.item.why ?? "People in \(store.city.name) are talking about it"
+            others.append((f.place, SmartPicks.Vouch(kind: "press", line: why), why))
+        }
+        guard let best = nearest(hitList) ?? nearest(others) else { return nil }
+        let place = best.0, vouch = best.1, reason = best.2
+        let metres = dist(place)
+        // Further than a walk: say it by car, the way most people would get there.
+        let mins = await minutes(from: here, to: place, by: metres > 1500 ? .automobile : .walking) ?? metres / 350
+        return Nearest(pick: Pick(place: place, reason: reason, vouch: vouch), metres: metres, minutes: max(1, Int(mins.rounded())))
+    }
+
     static func minutes(from here: CLLocation, to p: Place, by transport: MKDirectionsTransportType) async -> Double? {
         let req = MKDirections.Request()
         req.source = MKMapItem(placemark: MKPlacemark(coordinate: here.coordinate))
@@ -318,6 +359,8 @@ struct SurpriseSheet: View {
     @State private var forTier: ListTier?
     @State private var working = false
     @State private var note: String?
+    /// The closest vouched-for place past the edge, when nothing in range is.
+    @State private var nearest: Surprise.Nearest?
     @State private var pick: Surprise.Pick?
     @State private var article: WebPage?
     @ObservedObject private var taste = TastePrefs.shared
@@ -386,29 +429,63 @@ struct SurpriseSheet: View {
             .navigationTitle(instant ? "Recommend me" : "Surprise me")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 10) {
-                    // Nothing vouched-for in range: say so plainly, and one tap to look further.
-                    if let note, !working {
-                        Text(note).font(Typo.headline).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-                        if let w = widen {
-                            CreamButton(title: w.title, icon: "arrow.up.left.and.arrow.down.right") {
-                                stop = w.stop; go()
-                            }
-                            .sensoryFeedback(.impact(weight: .light), trigger: stop)
-                        }
-                    }
-                    PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
-                        .disabled(working)
-                }
-                .transition(.opacity)
-                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-            }
+            .safeAreaInset(edge: .bottom) { footer }
             .overlay { if let pick { reveal(pick).transition(.opacity) } }
             .animation(.easeOut(duration: 0.3), value: pick?.place.id)
             .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
             .task { await GuidePicks.shared.load(city: store.city, kinds: RightNow.order(RightNow.hour) + Experience.allCases.filter { !RightNow.order(RightNow.hour).contains($0) }) }
         }
+    }
+
+    /// Go: the nearest vouched-for place, as the pick.
+    private func goTo(_ n: Surprise.Nearest) {
+        withAnimation(.easeOut(duration: 0.25)) { pick = n.pick }
+        recent = RecentPick.remember(n.pick)
+        note = nil
+        nearest = nil
+    }
+
+    /// Widen: out to where that one is, and look again for anything as close.
+    private func widenOut(to n: Surprise.Nearest) {
+        let i = Self.stops.firstIndex(where: { $0 >= n.metres * 1.1 })
+        stop = i ?? Self.stops.count - 1
+        go()
+    }
+
+    /// The note when nothing's in range, its Go / Widen, and Pick for me.
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Nothing vouched-for in range: say so plainly, and one tap to look further.
+            if let note, !working {
+                Text(note).font(Typo.headline).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                if let n = nearest {
+                    // Go: that one. Widen: look again out to there, for anything as close.
+                    HStack(spacing: 10) {
+                        EmberButton(title: "Go", icon: "arrow.turn.up.right") { goTo(n) }
+                        CreamButton(title: "Widen", icon: "arrow.up.left.and.arrow.down.right") { widenOut(to: n) }
+                    }
+                    .sensoryFeedback(.impact(weight: .light), trigger: stop)
+                } else if let w = widen {
+                    CreamButton(title: w.title, icon: "arrow.up.left.and.arrow.down.right") {
+                        stop = w.stop; go()
+                    }
+                    .sensoryFeedback(.impact(weight: .light), trigger: stop)
+                }
+            }
+            PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
+                .disabled(working)
+        }
+        .transition(.opacity)
+            .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+            // With a note up, the page underneath steps back so the words read cleanly.
+            .background {
+                if note != nil && !working {
+                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground, location: 0.12)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea(edges: .bottom)
+                        .transition(.opacity)
+                }
+            }
     }
 
     /// The distance slider, with what it means in minutes.
@@ -483,7 +560,7 @@ struct SurpriseSheet: View {
     /// `keepCard`: from Pick another or Not for me, the card stays up (its buttons say Picking…) until the next one lands.
     private func go(keepCard: Bool = false) {
         if !keepCard { nextKind = nil }
-        working = true; note = nil
+        working = true; note = nil; nearest = nil
         Task {
             defer { working = false }
             // Demo builds have no real location (on a phone this is live GPS), so they start from the city centre.
@@ -529,6 +606,14 @@ struct SurpriseSheet: View {
             } else {
                 pick = nil
                 let range = stop >= Self.stops.count - 1 ? "in \(store.city.name)" : "within \(Self.label(radius))"
+                // Not when you asked for your own tier or favourites: those are yours to widen.
+                if forTier == nil, !familiar, stop < Self.stops.count - 1,
+                   let n = await Surprise.nearestVouched(from: here, store: store, filter: filter, beyond: radius, skipping: skipped) {
+                    nearest = n
+                    let how = n.metres > 1500 ? "by car" : "on foot"
+                    note = "Nothing vouched within \(Self.label(radius)). Nearest: \(n.pick.place.name), \(n.minutes) min \(how)"
+                    return
+                }
                 note = forTier != nil ? "None of your \(forTier!.label) spots \(range). Widen it, or pick Any."
                     : familiar ? "None of your favourites \(range)."
                     : keepCard ? "That's everything worth it \(range)."

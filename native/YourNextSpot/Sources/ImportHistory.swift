@@ -12,6 +12,12 @@ struct ImportCandidate: Identifiable, Hashable {
     let id = UUID()
     var query: String
     var near: CLLocationCoordinate2D?
+    /// From a spreadsheet: the address as written, the kind of place (its sheet), your tier, the price, and whether you've been.
+    var address: String?
+    var kind: Experience?
+    var tier: ListTier?
+    var price: String?
+    var been: Bool?
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 }
@@ -234,7 +240,7 @@ enum HistoryImport {
         return out
     }
 
-    private static func csvRows(_ text: String) -> [[String]] {
+    static func csvRows(_ text: String) -> [[String]] {
         var rows: [[String]] = [], row: [String] = [], field = "", quoted = false
         var it = Array(text).makeIterator(), pending: Character? = nil
         while let ch = pending ?? it.next() {
@@ -281,29 +287,72 @@ enum HistoryImport {
 
     /// The best Apple Maps match for a line, and a few others to pick from.
     static func match(_ c: ImportCandidate, around region: MKCoordinateRegion?) async -> [MKMapItem] {
+        var items = await search(c.query, near: c.near, region: region)
+        // An address makes it surer: when none of the matches is at the postcode (or on the street) you wrote,
+        // search again with it and put the one that is there first.
+        if let address = c.address, !address.isEmpty, !items.contains(where: { at(address, $0) }) {
+            let hint = postcode(in: address) ?? street(in: address)
+            if let hint {
+                let more = await search("\(c.query) \(hint)", near: c.near, region: region)
+                items = more.filter { at(address, $0) } + items + more.filter { !at(address, $0) }
+            }
+        }
+        var seen = Set<String>()
+        items = items.filter { seen.insert("\($0.name ?? "")|\($0.placemark.coordinate.latitude)|\($0.placemark.coordinate.longitude)").inserted }
+        return rank(items, for: c)
+    }
+
+    private static func search(_ q: String, near: CLLocationCoordinate2D?, region: MKCoordinateRegion?) async -> [MKMapItem] {
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = c.query
+        request.naturalLanguageQuery = q
         request.resultTypes = .pointOfInterest
-        if let near = c.near { request.region = MKCoordinateRegion(center: near, latitudinalMeters: 600, longitudinalMeters: 600) }
+        if let near { request.region = MKCoordinateRegion(center: near, latitudinalMeters: 600, longitudinalMeters: 600) }
         else if let region { request.region = region }
-        for attempt in 0..<3 {
+        for attempt in 0..<4 {
             do {
-                let items = try await MKLocalSearch(request: request).start().mapItems
-                return rank(items, for: c.query)
+                return try await MKLocalSearch(request: request).start().mapItems
             } catch let e as MKError where e.code == .loadingThrottled {
-                try? await Task.sleep(for: .seconds(2 * (attempt + 1)))
+                try? await Task.sleep(for: .seconds(3 * (attempt + 1)))
             } catch { return [] }
         }
         return []
     }
 
-    private static func rank(_ items: [MKMapItem], for q: String) -> [MKMapItem] {
+    /// A six-digit (or five-digit) postcode, the surest part of an address.
+    static func postcode(in address: String) -> String? {
+        address.range(of: #"\b\d{5,6}\b"#, options: .regularExpression).map { String(address[$0]) }
+    }
+
+    /// "7 Dempsey Rd, #01-02, Singapore 249671" → "7 Dempsey Rd".
+    static func street(in address: String) -> String? {
+        let first = address.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        return first.count >= 4 && first.rangeOfCharacter(from: .letters) != nil ? first : nil
+    }
+
+    /// Is this match at the address written down? By postcode, or failing that the street.
+    static func at(_ address: String, _ item: MKMapItem) -> Bool {
+        let there = (item.placemark.title ?? "").lowercased()
+        if let pc = postcode(in: address) { return there.contains(pc) }
+        guard let st = street(in: address)?.lowercased() else { return false }
+        let words = st.split(separator: " ").filter { $0.count > 2 && Int($0) == nil }
+        return !words.isEmpty && words.allSatisfy { there.contains($0) }
+    }
+
+    private static func rank(_ items: [MKMapItem], for c: ImportCandidate) -> [MKMapItem] {
         let food: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket]
-        return items.sorted { a, b in
-            let fa = a.pointOfInterestCategory.map(food.contains) ?? false, fb = b.pointOfInterestCategory.map(food.contains) ?? false
-            let sa = similarity(q, a.name ?? "") + (fa ? 0.15 : 0), sb = similarity(q, b.name ?? "") + (fb ? 0.15 : 0)
-            return sa > sb
-        }.prefix(5).map { $0 }
+        let kindCats: Set<MKPointOfInterestCategory> = switch c.kind {
+        case .coffee: [.cafe, .bakery]
+        case .bar: [.nightlife, .brewery, .winery]
+        case .restaurant: [.restaurant]
+        case nil: []
+        }
+        func score(_ i: MKMapItem) -> Double {
+            var s = similarity(c.query, i.name ?? "")
+            if let cat = i.pointOfInterestCategory { s += food.contains(cat) ? 0.15 : 0; s += kindCats.contains(cat) ? 0.1 : 0 }
+            if let a = c.address, at(a, i) { s += 0.6 }
+            return s
+        }
+        return items.map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(5).map(\.0)
     }
 
     /// 0…1: how much of the typed name the match covers.
@@ -357,7 +406,14 @@ struct ImportHistoryView: View {
         var pick: Int
         var on: Bool
         var kind: Kind
-        var place: Place? { options.indices.contains(pick) ? Place(item: options[pick]) : nil }
+        var place: Place? {
+            guard options.indices.contains(pick) else { return nil }
+            var p = Place(item: options[pick])
+            // Your sheet knows better than Apple's category: a bar on the Bars tab is a bar.
+            if let k = candidate.kind { p.experience = k }
+            if p.price.isEmpty, let pr = candidate.price { p.price = pr }
+            return p
+        }
     }
 
     @State private var step: Step = .source
@@ -379,6 +435,8 @@ struct ImportHistoryView: View {
     /// Apple Maps short links being opened, and the ones already tried (so a dead link isn't retried on every keystroke).
     @State private var openingLinks = false
     @State private var triedLinks = Set<String>()
+    /// Why a file couldn't be read.
+    @State private var fileNote: String?
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -395,12 +453,13 @@ struct ImportHistoryView: View {
             .navigationTitle("Bring your history")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(step == .done ? "Done" : "Cancel") { dismiss() } } }
-            .fileImporter(isPresented: $importingFile, allowedContentTypes: [.commaSeparatedText, .json, .plainText, UTType(filenameExtension: "geojson") ?? .json]) { r in
+            .fileImporter(isPresented: $importingFile, allowedContentTypes: [.commaSeparatedText, .json, .plainText, UTType(filenameExtension: "geojson") ?? .json,
+                                                                         UTType(filenameExtension: "xlsx") ?? .spreadsheet, .spreadsheet]) { r in
                 guard case .success(let url) = r else { return }
                 let ok = url.startAccessingSecurityScopedResource()
                 defer { if ok { url.stopAccessingSecurityScopedResource() } }
                 guard let data = try? Data(contentsOf: url) else { return }
-                start(HistoryImport.candidates(fromFile: data, name: url.lastPathComponent))
+                openFile(data, name: url.lastPathComponent)
             }
             .onChange(of: pickerItems) { _, items in
                 guard !items.isEmpty else { return }
@@ -416,8 +475,34 @@ struct ImportHistoryView: View {
             }
             .fullScreenCover(isPresented: $rating, onDismiss: { dismiss() }) { QuickRateView() }
             .onChange(of: text) { _, t in openAppleLinks(t) }
+            #if DEBUG
+            // Screenshots and testing: -import -importFile /path/to/list.xlsx opens straight into the review.
+            .task {
+                if Launch.once("-importFile"), let path = Launch.value("-importFile"),
+                   let d = try? Data(contentsOf: URL(fileURLWithPath: path)) { openFile(d, name: path) }
+            }
+            #endif
         }
         .sessionErrors()
+    }
+
+    /// A spreadsheet (Excel, or a CSV with columns like Price and Classification) comes in with its tiers; anything else as before.
+    private func openFile(_ data: Data, name: String) {
+        let lower = name.lowercased()
+        if lower.hasSuffix(".xlsx") {
+            let c = SheetImport.candidates(sheets: SheetImport.sheets(xlsx: data))
+            guard !c.isEmpty else { fileNote = "Couldn't read that spreadsheet. Try File, Download as, CSV, then pick that."; return }
+            mixed = true; fileNote = nil
+            start(c); return
+        }
+        if lower.hasSuffix(".csv") {
+            let rows = HistoryImport.csvRows(String(decoding: data, as: UTF8.self))
+            if SheetImport.looksLikeSheet(rows) {
+                mixed = true; fileNote = nil
+                start(SheetImport.candidates(rows: rows, sheet: name)); return
+            }
+        }
+        start(HistoryImport.candidates(fromFile: data, name: name))
     }
 
     /// Pasted Apple Maps links (short ones especially) are swapped for links that carry the place's name.
@@ -506,9 +591,15 @@ struct ImportHistoryView: View {
                 .disabled(reading)
 
                 Button { importingFile = true } label: {
+                    SourceTile(icon: "tablecells", title: "A spreadsheet", sub: "Excel or CSV, one place a row. Your tiers, prices and tabs come too.")
+                }
+                .buttonStyle(.pressable)
+
+                Button { importingFile = true } label: {
                     SourceTile(icon: "doc.badge.arrow.up", title: "Google Maps export", sub: "A saved list or starred places from Google Takeout")
                 }
                 .buttonStyle(.pressable)
+                if let fileNote { Text(fileNote).font(Typo.caption).foregroundStyle(Theme.primaryText) }
 
                 DisclosureGroup {
                     Text("Easiest: open the list in Google Maps and take screenshots as you scroll, then pick them above.\n\nFor everything at once: go to takeout.google.com on any browser, untick everything except \"Saved\" (your lists) and \"Maps (your places)\" (starred places), and export. Open the download in Files and pick the CSV or Saved Places.json here.")
@@ -556,7 +647,9 @@ struct ImportHistoryView: View {
             Spacer()
             ProgressView(value: Double(progress), total: Double(max(total, 1))).tint(Ember.ember).frame(maxWidth: 260)
             Text("Finding \(progress) of \(total)").font(Typo.headline).foregroundStyle(Theme.ink).contentTransition(.numericText())
-            Text("Matching each one on Apple Maps").font(Typo.caption).foregroundStyle(.secondary)
+            Text(total > 40 ? "Matching each one on Apple Maps. A long list takes a few minutes; keep the app open."
+                            : "Matching each one on Apple Maps")
+                .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 40)
             Spacer()
         }
         .frame(maxWidth: .infinity)
@@ -582,7 +675,8 @@ struct ImportHistoryView: View {
                         progress += 1
                         guard let best = items.first else { misses.append((i, c.query)); continue }
                         let sure = HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
-                        let row = Row(candidate: c, options: items, pick: 0, on: sure && !known.contains(Place(item: best).id), kind: defaultKind)
+                        let row = Row(candidate: c, options: items, pick: 0, on: (sure || c.address.map { HistoryImport.at($0, best) } == true) && !known.contains(Place(item: best).id),
+                                      kind: c.been.map { $0 ? .been : .want } ?? defaultKind)
                         found.append((i, row))
                     }
                 }
@@ -645,7 +739,11 @@ struct ImportHistoryView: View {
 
     private func commit() {
         var been: [Place] = [], want: [Place] = []
-        for r in rows where r.on { if let p = r.place { r.kind == .been ? been.append(p) : want.append(p) } }
+        for r in rows where r.on {
+            guard let p = r.place else { continue }
+            r.kind == .been ? been.append(p) : want.append(p)
+            if let t = r.candidate.tier { ListTiers.shared.set(t, for: p.id) }
+        }
         for p in want.reversed() where !store.visited(p) { store.setHitList(p, on: true) }
         let newBeen = been.filter { !store.visited($0) }
         queue.add(newBeen)
@@ -661,7 +759,7 @@ struct ImportHistoryView: View {
     private var done: some View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
-            Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Theme.primary)
+            Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Ember.ember)
             Text(added.been + added.want == 0 ? "All already on your map." : "In. \(added.been + added.want) \(added.been + added.want == 1 ? "place" : "places") added.")
                 .font(Typo.display(32)).foregroundStyle(Theme.ink)
             if added.want > 0 { Label("\(added.want) on your hit list", systemImage: "bookmark.fill").font(Typo.body).foregroundStyle(Theme.ink) }
@@ -710,7 +808,7 @@ private struct ImportRowView: View {
         HStack(spacing: 12) {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(22).foregroundStyle(row.on ? Theme.primaryText : Color.secondary)
+                    .scaledFont(22).foregroundStyle(row.on ? Ember.ember : Color.secondary)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -731,6 +829,10 @@ private struct ImportRowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
                         Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        if let t = row.candidate.tier {
+                            Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: " · "))
+                                .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember).lineLimit(1)
+                        }
                         if already {
                             Text("Already on your map").font(Typo.caption).foregroundStyle(Theme.primaryText)
                         } else if HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {

@@ -75,7 +75,7 @@ enum Surprise {
     }
 
     static func pick(near here: CLLocation, store: Store, filter: Experience?, radius: Double = 1500, favourite: Bool = false,
-                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = []) async -> Pick? {
+                     within limit: (minutes: Double, transport: MKDirectionsTransportType)? = nil, skipHitList: Bool = false, alsoSkip: Set<String> = [], tier: ListTier? = nil) async -> Pick? {
         // When you don't say what you're after, only kinds of place that suit the hour: cafés by day, bars from 5 pm.
         let hour = RightNow.hour
         let suits: (Place) -> Bool = { p in filter == nil ? RightNow.order(hour).contains(p.experience) : p.experience == filter }
@@ -96,11 +96,28 @@ enum Surprise {
             let weeks = max(1, Int(Date.now.timeIntervalSince(v.visitDate) / 604_800))
             return Pick(place: v.place, reason: weeks > 3 ? "You loved it, and it's been \(weeks) weeks" : "One of your favourites, close by")
         }
-        // Hit list first: you already said you want to go.
-        let saved = store.wantToGo.filter { !store.visited($0) && suits($0) }
-            .filter { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: here) < min(radius, 2500) }
+        // Your own list leads: you already vetted these. Anywhere within the range you chose (Anywhere means the whole
+        // city), never one you've turned down or been shown lately, and not one that's shut for the rest of today.
+        // Your own picks skip the chain filter: if Din Tai Fung is on your list, it's on your list.
         let rejected = TastePrefs.shared.rejected.union(alsoSkip)
-        if !skipHitList, let p = saved.filter({ !rejected.contains($0.id) }).randomElement() { return Pick(place: p, reason: "It's on your hit list, and it's close") }
+        let tiers = ListTiers.shared
+        let saved = store.wantToGo.filter { p in
+            !store.visited(p) && suits(p) && !rejected.contains(p.id) && RightNow.today(p) != .shut
+                && CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) < radius
+                && (tier == nil || tiers.tier(p.id).map { tier!.covers($0) } == true)
+        }
+        if !skipHitList, !saved.isEmpty {
+            // The tiered ones (from your own sheet) first, nearer ones a little more often.
+            let tiered = saved.filter { tiers.tier($0.id) != nil }
+            let pool = (tiered.isEmpty ? saved : tiered)
+                .sorted { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
+            let p = pool.prefix(max(6, pool.count / 2)).randomElement()!
+            let close = here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 1500
+            let reason = tiers.tier(p.id).map { "From your list · \($0.label)" } ?? (close ? "It's on your hit list, and it's close" : "It's on your hit list")
+            return Pick(place: p, reason: reason)
+        }
+        // Asked for a tier and none of your own fit: say so rather than guess at someone else's idea of a treat.
+        if tier != nil { return nil }
 
         // Candidates: a wider net than "next door", one request per kind so restaurants don't crowd out bars.
         var items: [MKMapItem] = []
@@ -298,6 +315,8 @@ struct SurpriseSheet: View {
     @State private var recent: [RecentPick] = RecentPick.load()
     @State private var kind: Experience? = nil
     @State private var familiar = false
+    /// "What's it for?": only your own tiered spots, from the sheet you brought in.
+    @State private var forTier: ListTier?
     @State private var working = false
     @State private var note: String?
     @State private var pick: Surprise.Pick?
@@ -321,6 +340,18 @@ struct SurpriseSheet: View {
                     group("New or familiar?") {
                         option("Somewhere new", "A spot you haven't tried", "sparkles", on: !familiar) { familiar = false }
                         option("An old favourite", "One you said you'd go back to", "heart.fill", on: familiar) { familiar = true }
+                    }
+                    // Only once you've brought in a list with tiers: then "a treat" means your idea of one.
+                    if !familiar, !ListTiers.shared.isEmpty {
+                        group("What's it for?") {
+                            HStack(spacing: 6) {
+                                chip("Any", on: forTier == nil) { forTier = nil }
+                                ForEach([ListTier.everyday, .treat, .occasion, .celebration]) { t in
+                                    chip(t.short, on: forTier == t) { forTier = t }
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if !familiar {
                         group("Your taste") {
@@ -451,7 +482,7 @@ struct SurpriseSheet: View {
             let radius = Self.stops[min(max(stop, 0), Self.stops.count - 1)]
             // Places you were shown in the last few days sit out too, so the same question gets a new answer.
             let recentIDs = Set(RecentPick.load().filter { ($0.at ?? .distantPast) > Date.now.addingTimeInterval(-4 * 86_400) }.map(\.place.id))
-            let (filter, favourite, skip) = (kind ?? nextKind, familiar, !taste.rejected.isEmpty)
+            let (filter, favourite, skip, forWhat) = (kind ?? nextKind, familiar, false, forTier)
             var also = skipped.union(recentIDs)
             // However slow the network or Apple Maps is, the button never sits on "Picking…" for more than 40 s.
             enum Outcome { case found(Surprise.Pick), none, slow }
@@ -460,7 +491,7 @@ struct SurpriseSheet: View {
                     g.addTask { @MainActor in
                         await TalkedAbout.shared.load(city: store.city, store: store)
                         return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
-                                                   within: nil, skipHitList: skip, alsoSkip: skipping).map(Outcome.found) ?? .none
+                                                   within: nil, skipHitList: skip, alsoSkip: skipping, tier: forWhat).map(Outcome.found) ?? .none
                     }
                     g.addTask { try? await Task.sleep(for: .seconds(40)); return .slow }
                     let first = await g.next() ?? .none
@@ -482,7 +513,7 @@ struct SurpriseSheet: View {
                 note = "That took too long. Check your connection and try again."
             } else {
                 pick = nil
-                note = keepCard ? "That's everything worth it in that range. Slide the distance out, or try another kind of place." : familiar ? "None of your favourites are that close. Slide the distance out a bit." : "Nothing new worth it in that range. Slide the distance out a bit."
+                note = forTier != nil ? "None of your \(forTier!.label) spots fit that. Slide the distance out, or pick Any." : keepCard ? "That's everything worth it in that range. Slide the distance out, or try another kind of place." : familiar ? "None of your favourites are that close. Slide the distance out a bit." : "Nothing new worth it in that range. Slide the distance out a bit."
             }
         }
     }

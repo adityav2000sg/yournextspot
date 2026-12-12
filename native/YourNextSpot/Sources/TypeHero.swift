@@ -1,0 +1,330 @@
+import SwiftUI
+import PassKit
+
+// MARK: - Your eating type, at the top of Passport
+// The type's own art fills the top of the page (the engraved C in its colour), fading into the page; the type is
+// set large over it, with its line and a way into the type page. The Wallet card is a small button under it.
+
+typealias TypeCard = ArchetypeStore.Archetype.Card
+
+/// The type's hero art for this mode, cached for the session. Falls back to the card's colour while it loads.
+struct TypeArt: View {
+    let key: String
+    let card: TypeCard?
+    @Environment(\.colorScheme) private var scheme
+    @State private var image: UIImage?
+
+    private static var cache: [String: UIImage] = [:]
+    private var url: URL? {
+        let s = scheme == .dark ? card?.hero : (card?.heroLight ?? card?.hero)
+        return s.flatMap(URL.init(string:))
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .top) {
+                TypeColours.fallback(key: key, card: card, scheme: scheme)
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: g.size.width, height: g.size.height, alignment: .top)
+                        .clipped()
+                        .transition(.opacity)
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.35), value: image != nil)
+        .task(id: url) { await load() }
+        .accessibilityHidden(true)
+    }
+
+    private func load() async {
+        guard let url else { image = nil; return }
+        if let hit = Self.cache[url.absoluteString] { image = hit; return }
+        image = nil
+        guard let (data, resp) = try? await URLSession.shared.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let img = UIImage(data: data) else { return }
+        Self.cache[url.absoluteString] = img
+        image = img
+    }
+}
+
+/// Colours for text and accents on a type's hero, in either mode.
+enum TypeColours {
+    static func finish(_ key: String, _ card: TypeCard?) -> CardFinish { CardFinish.of(key, card: card) }
+    /// While the art loads: the card's own colour (dark), a wash of it on the page (light).
+    @ViewBuilder static func fallback(key: String, card: TypeCard?, scheme: ColorScheme) -> some View {
+        let f = finish(key, card)
+        if scheme == .dark { f.base } else { ZStack { Theme.ground; f.base.opacity(0.14) } }
+    }
+    /// Big numbers on the type page: the card's label colour on dark, the card's own colour on light (labels are pale).
+    static func accent(_ key: String, _ card: TypeCard?, _ scheme: ColorScheme) -> Color {
+        let f = finish(key, card)
+        if scheme == .dark { return f.sub }
+        // On the light page the label colours are too pale: the same hue, deepened.
+        return f.sub.mix(with: .black, by: 0.45)
+    }
+    static func luminance(_ hex: String?) -> Double {
+        guard var t = hex?.trimmingCharacters(in: .whitespaces) else { return 0 }
+        if t.hasPrefix("#") { t.removeFirst() }
+        guard t.count == 6, let v = UInt32(t, radix: 16) else { return 0 }
+        return (0.299 * Double((v >> 16) & 0xFF) + 0.587 * Double((v >> 8) & 0xFF) + 0.114 * Double(v & 0xFF)) / 255
+    }
+}
+
+/// The hero: art, faded into the page at the bottom, with the type set over it.
+struct TypeHero<Accessory: View>: View {
+    let key: String
+    let title: String
+    var line: String? = nil
+    let card: TypeCard?
+    var eyebrow = "Your eating type"
+    var height: CGFloat = 520
+    /// The title on one line (the type page) or wrapping after "The" (Passport).
+    var oneLine = false
+    var textTop: CGFloat = 190
+    @ViewBuilder var accessory: Accessory
+
+    private var shownTitle: String {
+        guard !oneLine, title.hasPrefix("The "), title.count > 10 else { return title }
+        return "The\n" + title.dropFirst(4)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            TypeArt(key: key, card: card)
+                .frame(height: height)
+                // Fade the art itself away: the page shows through, no band drawn over it.
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
+                                             .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
+            VStack(alignment: .leading, spacing: 10) {
+                Text(eyebrow).font(.system(size: 15, weight: .semibold)).opacity(0.75)
+                Text(shownTitle).font(Typo.display(oneLine ? 40 : 50)).tracking(-1.6).lineSpacing(-6)
+                    .lineLimit(oneLine ? 2 : 3).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let line, !line.isEmpty {
+                    Text(line).font(.system(size: 17)).frame(maxWidth: 270, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                accessory.padding(.top, 8)
+            }
+            .foregroundStyle(Ember.ink)
+            .padding(.leading, 24).padding(.trailing, 24)
+            .padding(.top, textTop)
+        }
+        .frame(height: height, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .clipped()
+    }
+}
+
+extension TypeHero where Accessory == EmptyView {
+    init(key: String, title: String, line: String? = nil, card: TypeCard?, eyebrow: String = "Your eating type",
+         height: CGFloat = 520, oneLine: Bool = false, textTop: CGFloat = 190) {
+        self.init(key: key, title: title, line: line, card: card, eyebrow: eyebrow, height: height, oneLine: oneLine, textTop: textTop) { EmptyView() }
+    }
+}
+
+/// "What makes you one >": a glass capsule over the art.
+struct WhatMakesYouButton: View {
+    var body: some View {
+        ZoomLink(value: Route.typePage) {
+            HStack(spacing: 6) {
+                Text("What makes you one")
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+            }
+            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+            .padding(.horizontal, 16).frame(height: 40)
+            .glass(Capsule())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint("Opens your eating type")
+    }
+}
+
+/// Under the hero: since when, and Add to Apple Wallet while the card isn't there yet.
+struct CollectingSinceRow: View {
+    let since: String
+    @ObservedObject private var card = WalletCard.shared
+    @EnvironmentObject var session: Session
+    @State private var added = false
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(since).font(.system(size: 13.5)).foregroundStyle(Ember.ink.opacity(0.6))
+            Spacer(minLength: 0)
+            if let pass = card.pass, card.canAdd, !card.inWallet, !added {
+                // Apple's own button, as Apple requires.
+                AddPassToWalletButton([pass]) { ok in
+                    if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                }
+                .addPassToWalletButtonStyle(.black)
+                .frame(width: 140, height: 36)
+                .transition(.opacity)
+            }
+        }
+        .frame(minHeight: 36)
+        .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+    }
+}
+
+// MARK: - The type page
+
+struct TypePageView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var session: Session
+    @ObservedObject private var types = ArchetypeStore.shared
+    @ObservedObject private var card = WalletCard.shared
+    @Environment(\.colorScheme) private var scheme
+    @State private var added = false
+    @State private var pastHero = false
+
+    var body: some View {
+        ScrollView {
+            if let a = types.current {
+                VStack(alignment: .leading, spacing: 0) {
+                    TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 540, oneLine: true, textTop: 280)
+                    VStack(alignment: .leading, spacing: 0) {
+                        why(a).padding(.top, -40)
+                        yourCard(a).padding(.top, 48)
+                        allTypes(a).padding(.top, 48)
+                        ZoomLink(value: Route.eatingType) {
+                            HStack {
+                                Text("Your mix, your week and who you go with").font(.system(.body)).foregroundStyle(Ember.ink)
+                                Spacer()
+                                EmberChevron()
+                            }
+                            .padding(.vertical, 16)
+                            .overlay(alignment: .top) { Rectangle().fill(Ember.line).frame(height: 1) }
+                            .overlay(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 1) }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.row)
+                        .padding(.top, 40)
+                    }
+                    .padding(.horizontal, 24)
+                }
+                .padding(.bottom, 60)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 360 } action: { _, past in
+            withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+        }
+        // Scrolled past the art: the page colour comes back behind the status bar.
+        .overlay(alignment: .top) {
+            Theme.ground.frame(height: 0).background(Theme.ground.ignoresSafeArea(edges: .top))
+                .opacity(pastHero ? 1 : 0).allowsHitTesting(false)
+        }
+        .background(Theme.ground)
+        .toolbar(.hidden, for: .tabBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await types.load()
+            if card.pass == nil, session.user != nil { await card.load() }
+        }
+    }
+
+    private struct Fact: Hashable { let big: String; let text: String }
+
+    /// A short number or word on the left where the line starts with one; otherwise the line stands on its own.
+    private func facts(_ a: ArchetypeStore.Archetype) -> [Fact] {
+        var out: [Fact] = []
+        for f in a.facts ?? [] {
+            let words = f.split(separator: " ", maxSplits: 1).map(String.init)
+            if words.count == 2, let first = words.first, first.count <= 5, first.rangeOfCharacter(from: .decimalDigits) != nil {
+                out.append(Fact(big: first, text: words[1].prefix(1).uppercased() + words[1].dropFirst()))
+            } else {
+                out.append(Fact(big: "", text: f))
+            }
+        }
+        if let peak = a.peak, !peak.isEmpty, !out.contains(where: { $0.text.localizedCaseInsensitiveContains(peak) }) {
+            out.append(Fact(big: "Most", text: "\(peak), more than any other time"))
+        }
+        if let go = a.goTo, !go.isEmpty, !out.contains(where: { $0.text.contains(go) }) {
+            out.append(Fact(big: "Go-to", text: go))
+        }
+        return out
+    }
+
+    @ViewBuilder private func why(_ a: ArchetypeStore.Archetype) -> some View {
+        let rows = facts(a)
+        if !rows.isEmpty {
+            let accent = TypeColours.accent(a.key, a.card, scheme)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Why you're \(article(a.title)) \(a.title.replacingOccurrences(of: "The ", with: ""))")
+                    .font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                        HStack(alignment: .firstTextBaseline, spacing: 16) {
+                            if !r.big.isEmpty {
+                                Text(r.big).font(Typo.display(r.big.count > 3 ? 22 : 30)).tracking(-0.8).foregroundStyle(accent)
+                                    .frame(width: 64, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
+                            }
+                            Text(r.text).font(.system(.body)).foregroundStyle(Ember.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, 14)
+                        .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Ember.line).frame(height: 1) } }
+                    }
+                }
+            }
+        }
+    }
+
+    private func article(_ title: String) -> String {
+        let word = title.replacingOccurrences(of: "The ", with: "").lowercased()
+        return "aeiou".contains(word.first ?? "x") ? "an" : "a"
+    }
+
+    private func yourCard(_ a: ArchetypeStore.Archetype) -> some View {
+        let finish = a.card?.name ?? "Your"
+        let poster = URL(string: "\(AppConfig.apiBase.absoluteString)/brand/cards/\(a.key)-poster@2x.png")
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Your Chili card").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            HStack(alignment: .top, spacing: 16) {
+                AsyncImage(url: poster) { phase in
+                    if let img = phase.image { img.resizable().scaledToFill() }
+                    else { CardFinish.of(a.key, card: a.card).base }
+                }
+                .frame(width: 84, height: 128)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("\(finish), \(a.title.replacingOccurrences(of: "The ", with: "the "))'s finish. Keep it in Apple Wallet if you like; it updates itself.")
+                        .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    if let pass = card.pass, card.canAdd {
+                        if added || card.inWallet {
+                            Label("In your Wallet", systemImage: "checkmark.circle.fill").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Ember.ink2)
+                        } else {
+                            AddPassToWalletButton([pass]) { ok in
+                                if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                            }
+                            .addPassToWalletButtonStyle(.black)
+                            .frame(width: 180, height: 40)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func allTypes(_ a: ArchetypeStore.Archetype) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("15 types, one is you").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 0) {
+                ForEach(CardFinish.typeKeys, id: \.self) { k in
+                    let mine = k == a.key
+                    Circle().fill(CardFinish.dot(k))
+                        .overlay(Circle().strokeBorder(Ember.line, lineWidth: 1))
+                        .frame(width: 14, height: 14)
+                        .padding(4)
+                        .overlay { if mine { Circle().strokeBorder(Ember.ink, lineWidth: 1.5) } }
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("One of 15 eating types")
+            Text("Your type moves as you eat and drink.").font(.system(.body)).foregroundStyle(Ember.ink2)
+        }
+    }
+}

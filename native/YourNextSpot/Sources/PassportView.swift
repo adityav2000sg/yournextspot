@@ -9,6 +9,11 @@ struct PassportView: View {
     @State private var showWrapped = Launch.has("-wrapped")
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var types = ArchetypeStore.shared
+    /// The status bar's height: the page runs up under it, so the type's art reaches the top edge.
+    @State private var topInset: CGFloat = 59
+    /// Scrolled past the art: the status bar gets the page colour behind it again.
+    @State private var pastHero = false
     /// Worked out when the filter or your visits change, not on every render.
     @State private var data: (key: String, d: PassportData)?
     private var dataKey: String {
@@ -26,50 +31,27 @@ struct PassportView: View {
 
     var body: some View {
         NavigationStack {
+          GeometryReader { outer in
             ScrollView {
                 TidyStack(spacing: 0) {
-                    // No title over a card: a filter pill on the left, share and profile on the right.
-                    HStack(spacing: 10) {
-                        Menu {
-                            Picker("Show", selection: $filter) {
-                                Text("Everything").tag(Experience?.none)
-                                ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(filter?.name ?? "Everything")
-                                Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
-                            }
-                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                            .padding(.horizontal, 16).frame(height: 40)
-                            .glass(Capsule())
+                    // Your eating type leads, about all of you, so it stays put whatever the filter: its art fills the top
+                    // of the page under the status bar, with the filter, share and profile floating over it on glass.
+                    if let a = types.current, !store.visits.isEmpty {
+                        TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 520 + topInset * 0.4,
+                                 textTop: 190 + topInset * 0.4) {
+                            WhatMakesYouButton()
                         }
-                        .sensoryFeedback(.selection, trigger: filter)
-                        Spacer()
-                        if let shareImage {
-                            ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) {
-                                IconCircleLabel(icon: "square.and.arrow.up", size: 40)
-                            }
-                            .buttonStyle(.circle)
-                            .accessibilityLabel("Share your Passport")
-                        }
-                        ProfileCircle(showProfile: $showProfile)
-                    }
-                    .padding(.horizontal, Theme.margin)
-                    .padding(.top, 8)
-
-                    // Your eating type is about all of you, so it stays put whatever the filter.
-                    let cardTucked = PassportCardHero.hidden(card)
-                    if !store.visits.isEmpty && !cardTucked {
-                        PassportCardHero(since: since).padding(.horizontal, 28).gapAbove(20)
+                        .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
+                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -48)
+                    } else {
+                        topBar.padding(.top, topInset + 8)
                     }
 
                     let d = data.flatMap { $0.key == dataKey ? $0.d : nil } ?? PassportData.make(filter, store: store)
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
-                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(cardTucked ? 20 : 36)
-                        if cardTucked { EatingTypeRow().padding(.horizontal, Theme.margin).gapAbove(24) }
+                        EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 36)
                         if WrappedData.season && recapReady {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(44)
                         } else if WrappedData.teaser {
@@ -96,13 +78,23 @@ struct PassportView: View {
                 // No red aura behind the top: it read as a stray dot and stopped in a hard line under the status bar (gone from Friends too).
                 .animation(.snappy, value: filter)
             }
+            .ignoresSafeArea(edges: .top)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
+                withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+            }
+            .overlay(alignment: .top) {
+                Theme.ground.frame(height: topInset).ignoresSafeArea(edges: .top).opacity(pastHero ? 1 : 0).allowsHitTesting(false)
+            }
+            .onAppear { topInset = outer.safeAreaInsets.top }
+            .onChange(of: outer.safeAreaInsets.top) { _, t in topInset = t }
+          }
             .background(Theme.ground)
             .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
+            .task(id: store.spotCount) { await types.load() }
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
                 if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }
             }
-            .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
@@ -111,6 +103,37 @@ struct PassportView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)).zoomFrom("hottakes") }
         }
+    }
+
+    /// No title over a card: a filter pill on the left, share and profile on the right.
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Menu {
+                Picker("Show", selection: $filter) {
+                    Text("Everything").tag(Experience?.none)
+                    ForEach(Experience.allCases) { e in Text(e.name).tag(Optional(e)) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(filter?.name ?? "Everything")
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                }
+                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                .padding(.horizontal, 16).frame(height: 40)
+                .glass(Capsule())
+            }
+            .sensoryFeedback(.selection, trigger: filter)
+            Spacer()
+            if let shareImage {
+                ShareLink(item: shareImage, preview: SharePreview("My Chili Passport", image: shareImage)) {
+                    IconCircleLabel(icon: "square.and.arrow.up", size: 40)
+                }
+                .buttonStyle(.circle)
+                .accessibilityLabel("Share your Passport")
+            }
+            ProfileCircle(showProfile: $showProfile)
+        }
+        .padding(.horizontal, Theme.margin)
     }
 
     static let section: CGFloat = 56

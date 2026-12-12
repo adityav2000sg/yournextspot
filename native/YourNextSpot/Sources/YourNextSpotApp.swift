@@ -59,6 +59,7 @@ enum Route: Hashable {
     case friendVisit(FriendVisit)
     case coverage
     case eatingType
+    case typePage
 }
 
 struct RootView: View {
@@ -366,6 +367,7 @@ extension View {
                 case .verdicts(let e): VerdictsView(kind: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
+                case .typePage: TypePageView()
                 case .friend(let f): FriendProfileView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 }

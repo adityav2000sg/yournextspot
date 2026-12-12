@@ -33,6 +33,18 @@ struct CardFinish: Equatable {
         "enthusiast": (0xC8280C, 0xFFF8EC, 0xFFD6B4),    // Flare
     ]
 
+    /// The fifteen types, in the order the server lists them.
+    static let typeKeys = ["newcomer", "night", "brunch", "ritual", "cafe", "cocktail", "aesthete", "connoisseur", "street", "gem",
+                           "explorer", "globetrotter", "loyalist", "critic", "enthusiast"]
+    /// A type's card colour as hex, from our copy of the palette.
+    static func paletteHex(_ key: String) -> String? { palette[key].map { String(format: "#%06X", $0.0) } }
+    /// One colour that says the type: the card itself when it's bright, its label colour when the card is near-black.
+    static func dot(_ key: String) -> Color {
+        guard let p = palette[key] else { return c(0x8A6E5E) }
+        let r = Double((p.0 >> 16) & 0xFF), g = Double((p.0 >> 8) & 0xFF), b = Double(p.0 & 0xFF)
+        return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.35 ? c(p.2) : c(p.0)
+    }
+
     private static func make(_ bg: Color, _ fg: Color, _ label: Color) -> CardFinish {
         CardFinish(top: bg.mix(with: .white, by: 0.10), base: bg, glow: label, ink: fg, sub: label)
     }

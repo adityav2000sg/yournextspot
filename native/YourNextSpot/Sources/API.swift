@@ -185,6 +185,10 @@ struct MeUser: Codable, Equatable {
     /// Your top ten spots on a public web page, names and areas only. Off unless you turn it on.
     var publicList: Bool?
     var publicListUrl: String?
+    /// What friends see of a visit beyond the verdict and note. All off unless you turn them on.
+    var sharePhotos: Bool?
+    var shareCompany: Bool?
+    var shareSpend: Bool?
     /// Set by the server when versions older than this must update to keep working.
     var minVersion: String?
 }
@@ -299,10 +303,23 @@ final class Session: NSObject, ObservableObject {
         do { await adopt(try await call()) } catch { self.error = error.localizedDescription }
     }
 
-    func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil) async {
-        struct Body: Encodable { let displayName: String?; let shareVisits: Bool?; let publicList: Bool? }
+    func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil,
+                sharePhotos: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil) async {
+        struct Body: Encodable {
+            let displayName: String?; let shareVisits: Bool?; let publicList: Bool?
+            let sharePhotos: Bool?; let shareCompany: Bool?; let shareSpend: Bool?
+        }
         struct R: Decodable { let user: MeUser }
-        if let r: R = try? await API.call("PATCH", "/me", body: Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList)) { save(r.user) }
+        // Show the switch moved straight away; the server's answer settles it.
+        if var u = user {
+            if let sharePhotos { u.sharePhotos = sharePhotos }
+            if let shareCompany { u.shareCompany = shareCompany }
+            if let shareSpend { u.shareSpend = shareSpend }
+            save(u)
+        }
+        let body = Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList,
+                        sharePhotos: sharePhotos, shareCompany: shareCompany, shareSpend: shareSpend)
+        if let r: R = try? await API.call("PATCH", "/me", body: body) { save(r.user) }
     }
 
     /// Shrinks the photo to a 400 px square JPEG and saves it to the account.

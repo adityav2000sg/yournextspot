@@ -16,6 +16,14 @@ final class WalletCard: ObservableObject {
     }
 
     var canAdd: Bool { PKAddPassesViewController.canAddPasses() }
+    /// Debug demo builds show the card row without a real pass, so its look can be checked.
+    static var demoPreview: Bool {
+        #if DEBUG
+        AppConfig.demo
+        #else
+        false
+        #endif
+    }
 
     /// Sign-out: the card was the last person's.
     func reset() {

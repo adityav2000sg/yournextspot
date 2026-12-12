@@ -76,7 +76,7 @@ struct ProfileView: View {
                             }
                         }
                     }
-                    if card.pass != nil, card.canAdd {
+                    if card.pass != nil || WalletCard.demoPreview, card.canAdd {
                         EmberSection(title: "Your Chili card", footer: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.") {
                             WalletRow()
                         }
@@ -169,7 +169,12 @@ struct WalletRow: View {
         HStack(spacing: 14) {
             Group {
                 if let a = types.current {
-                    MetalCard(a: a, name: "", number: "").frame(width: 300).scaleEffect(0.2, anchor: .topLeading)
+                    // Laid out at full card size (300 x 189, the card's 1.586 ratio) and only then scaled down to
+                    // 60 x 38: squeezed into the small frame first, the card was laid out 38pt high and drew as a dot.
+                    MetalCard(a: a, name: "", number: "")
+                        .frame(width: 300, height: 300 / 1.586)
+                        .environment(\.dynamicTypeSize, .large)   // a picture of the card: its type doesn't grow
+                        .scaleEffect(0.2, anchor: .topLeading)
                         .frame(width: 60, height: 38, alignment: .topLeading)
                 } else {
                     RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.fill)

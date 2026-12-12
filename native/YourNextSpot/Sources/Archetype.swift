@@ -26,6 +26,16 @@ final class ArchetypeStore: ObservableObject {
 
     @discardableResult
     func load() async -> Archetype? {
+        #if DEBUG
+        if AppConfig.demo {
+            // Debug demo builds: a sample type, so the card and type screens can be checked without a server.
+            if current == nil {
+                current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
+                                    mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15), facts: nil, card: nil)
+            }
+            return current
+        }
+        #endif
         guard Session.shared.user != nil, !AppConfig.demo else { return nil }
         if let a: Archetype = try? await API.call("GET", "/me/archetype") { current = a }
         return current

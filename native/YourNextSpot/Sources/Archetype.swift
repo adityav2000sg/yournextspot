@@ -15,8 +15,15 @@ final class ArchetypeStore: ObservableObject {
         let line: String
         let mix: Mix?
         let facts: [String]?
-        /// The card's colours, the same as on the Wallet pass (hex).
-        struct Card: Decodable, Equatable { let name: String?; let background: String?; let foreground: String?; let label: String? }
+        /// "Friday dinners", and the place you go back to most.
+        var peak: String? = nil
+        var goTo: String? = nil
+        /// The card's colours, the same as on the Wallet pass (hex), and the art for the top of Passport (dark, light).
+        struct Card: Decodable, Equatable {
+            let name: String?; let background: String?; let foreground: String?; let label: String?
+            var hero: String? = nil
+            var heroLight: String? = nil
+        }
         let card: Card?
     }
 
@@ -31,7 +38,12 @@ final class ArchetypeStore: ObservableObject {
             // Debug demo builds: a sample type, so the card and type screens can be checked without a server.
             if current == nil {
                 current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
-                                    mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15), facts: nil, card: nil)
+                                    mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15),
+                                    facts: ["12 spots in 10 areas", "7 of them new this year", "3 cities and counting"],
+                                    peak: "Friday dinners", goTo: "Bar Cicheti",
+                                    card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
+                                                hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
+                                                heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"))
             }
             return current
         }

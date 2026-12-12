@@ -199,19 +199,11 @@ struct FriendProfileView: View {
                 }
             }
             if let t = s.type {
-                let f = CardFinish.of(t.key, card: t.card)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 12)
-                        Text("Eating type").font(.system(.caption, weight: .semibold))
-                    }
-                    .foregroundStyle(f.sub)
-                    Text(t.name).font(Typo.display(24)).foregroundStyle(f.ink)
-                }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background { f.background(endRadius: 180) }
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                // Their type the way yours leads your Passport: its art in its own colour, fading into the page.
+                TypeHero(key: t.key, title: t.name, card: t.card,
+                         eyebrow: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type",
+                         height: 300, textTop: 120)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
         }
         .padding(.top, 8)

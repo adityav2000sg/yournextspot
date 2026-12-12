@@ -90,9 +90,12 @@ const brandAsset = (file: string) => (_req: unknown, res: import("express").Resp
 };
 pagesRouter.get("/brand/icon.jpg", brandAsset("app-icon.jpg"));
 pagesRouter.get("/brand/bricolage.ttf", brandAsset("bricolage-semibold.ttf"));
-/** The Chili card art for each eating type (the app's Passport card uses the wide one). Only the files we draw. */
+/**
+ * The Chili card art for each eating type: wide (the You sheet's card), poster and strip (Wallet), and hero /
+ * herolight (the top of Passport, dark and light mode, JPEG at @3x). Only the files we draw.
+ */
 pagesRouter.get("/brand/cards/:file", (req, res) => {
-  const m = /^([a-z]+)-(wide|poster|strip)@([23])x\.png$/.exec(req.params.file);
+  const m = /^([a-z]+)-(?:(?:wide|poster|strip)@[23]x\.png|(?:hero|herolight)@3x\.jpg)$/.exec(req.params.file);
   if (!m || !(m[1] in CARD_COLOURS)) return res.status(404).end();
   return brandAsset(`pass/cards/${req.params.file}`)(req, res);
 });

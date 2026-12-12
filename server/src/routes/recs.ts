@@ -80,6 +80,8 @@ const body = z.object({
 });
 
 const TAG_VERSION = 2;
+/** How long a pick stays "already shown" for that person. */
+const SHOWN_FOR_MS = 3 * 86_400_000;
 const BEST_FOR = ["date", "friends", "solo", "work", "family", "group", "quick"];
 
 const SETTINGS = ["hawker", "food_court", "mall", "standalone", "hotel", "destination", "kiosk"];
@@ -152,8 +154,8 @@ const GOOGLE_FIELDS = ["displayName", "rating", "userRatingCount", "priceLevel",
  * Google's live facts for one place: rating and how many gave it, price, open now, what it serves.
  * Shown with Google's name and never stored (Places terms). Text Search Enterprise + Atmosphere, capped per day.
  */
-async function googleFacts(p: Cand, timeoutMs = 6000): Promise<GoogleFacts | null> {
-  if (!env.googlePlacesKey || !(await spend("google-rating", env.googleRatingsDailyCap))) return null;
+async function googleFacts(userId: string, p: Cand, timeoutMs = 6000): Promise<GoogleFacts | null> {
+  if (!(await googleAllowed(userId))) return null;
   try {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
@@ -197,6 +199,20 @@ const AREA_FIELDS = ["id", "displayName", "location", "rating", "userRatingCount
   "businessStatus", "currentOpeningHours.openNow"].map((f) => `places.${f}`).join(",");
 
 /** The same person asking again within minutes (another pick, "Not for me") reuses the answer. Memory only, per person. */
+/**
+ * One Google rating lookup, if today's allowance has room: the person's own share first (so a few heavy users can't
+ * leave everyone else's picks without ratings), then the whole server's daily cap.
+ */
+let capLoggedFor = "";
+async function googleAllowed(userId: string): Promise<boolean> {
+  if (!env.googlePlacesKey) return false;
+  if (!(await spend(`google-rating:${userId}`, env.googleRatingsPerUser))) return false;
+  if (await spend("google-rating", env.googleRatingsDailyCap)) return true;
+  const day = new Date().toISOString().slice(0, 10);
+  if (capLoggedFor !== day) { capLoggedFor = day; console.warn(`recs: Google rating cap (${env.googleRatingsDailyCap}) used up for ${day}`); }
+  return false;
+}
+
 const areaSession = new Map<string, { at: number; rows: Area[] }>();
 const SESSION_MS = 10 * 60_000;
 
@@ -208,7 +224,7 @@ async function googleArea(userId: string, q: { text: string; type?: string }, at
   const sk = `${userId}|${q.text}|${q.type ?? ""}|${at.lat.toFixed(3)},${at.lng.toFixed(3)}|${Math.round(radius / 500)}|${openNow}`;
   const hit = areaSession.get(sk);
   if (hit && Date.now() - hit.at < SESSION_MS) return hit.rows;
-  if (!env.googlePlacesKey || !(await spend("google-rating", env.googleRatingsDailyCap))) return null;
+  if (!(await googleAllowed(userId))) return null;
   const dLat = radius / 111_320, dLng = radius / (111_320 * Math.max(0.2, Math.cos((at.lat * Math.PI) / 180)));
   try {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -447,13 +463,23 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const seenBrand = new Set<string>();
   scored = scored.filter((s) => { const k = brandKey(s.c.name); if (seenBrand.has(k)) return false; seenBrand.add(k); return true; });
 
+  // Not the same place pick after pick: anything put in front of this person in the last three days (any outlet of it)
+  // steps aside while there are at least two others to choose from.
+  const shown = await prisma.recShown.findMany({ where: { userId, shownAt: { gte: new Date(Date.now() - SHOWN_FOR_MS) } }, select: { key: true, brand: true } });
+  const shownKeys = new Set(shown.map((r) => r.key)), shownBrands = new Set(shown.map((r) => r.brand).filter(Boolean));
+  const isShown = (x: Scored) => shownKeys.has(x.c.key) || shownBrands.has(brandKey(x.c.name));
+  const fresh = scored.filter((x) => !isShown(x));
+  if (fresh.length >= 2) scored = fresh;
+  else for (const x of scored) if (isShown(x)) x.score -= 5;
+  scored.sort((a, b2) => b2.score - a.score);
+
   // Front-runners the area search didn't cover: check up to two on Google one by one, if there's time and allowance.
   const facts = new Map<string, GoogleFacts>();
   let lookups = 0;
   for (const s of scored.slice(0, 6)) {
     if (s.g || s.c.key.startsWith("g:") || lookups >= 2 || left() < 5000) continue;
     lookups++;
-    const g = await googleFacts(s.c, 2500);
+    const g = await googleFacts(userId, s.c, 2500);
     if (!g) continue;
     facts.set(s.c.key, g);
     const band = ratingBand(g.rating, g.count);
@@ -492,6 +518,13 @@ mall food unless they go for that), and good-looking if they care about looks. G
     scored = [...top, ...scored.slice(8)];
   }
 
+  // Near-equals take turns: any of the best three within a whisker of the top can lead, so two picks in a row differ.
+  const close = scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
+  if (close.length > 1) {
+    const lead = close[Math.floor(Math.random() * close.length)];
+    scored = [lead, ...scored.filter((x) => x !== lead)];
+  }
+
   type Out = {
     key: string; score: number; reason: string; been: boolean; rating?: number; ratingCount?: number; signature?: string;
     tags?: { setting: string; priceTier: number; vibes: string[]; aesthetic: number; bestFor: string[] };
@@ -511,7 +544,30 @@ mall food unless they go for that), and good-looking if they care about looks. G
       ...(s.c.key.startsWith("g:") ? { place: { name: s.c.name, lat: s.c.lat, lng: s.c.lng, kind: s.c.kind } } : {}),
     };
   });
+  // The phone shows the first well-reviewed pick (4.2+ from 40+ people), or else the first Google doesn't know:
+  // remember that one, so the next ask brings something else.
+  const showing = out.find((o) => (o.rating ?? 0) >= 4.2 && (o.ratingCount ?? 0) >= 40) ?? out.find((o) => o.rating === undefined);
+  if (showing) {
+    const brand = brandKey(scored.find((x) => x.c.key === showing.key)?.c.name ?? "");
+    await prisma.recShown.upsert({
+      where: { userId_key: { userId, key: showing.key } },
+      create: { userId, key: showing.key, brand }, update: { shownAt: new Date(), brand },
+    }).catch(() => undefined);
+    if (Math.random() < 0.1) await prisma.recShown.deleteMany({ where: { userId, shownAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } }).catch(() => undefined);
+  }
   res.json({ picks: out });
+});
+
+/** Today's use of the capped lookups behind picks: counts only, for checking whether picks ran out of Google ratings. */
+recsRouter.get("/recs/usage", async (_req, res) => {
+  const day = new Date().toISOString().slice(0, 10);
+  const rows = await prisma.aiUsage.findMany({ where: { day, kind: { in: ["google-rating", "recs-rerank", "recs-tag"] } } });
+  const used = (k: string) => rows.find((r) => r.kind === k)?.count ?? 0;
+  res.json({
+    day,
+    googleRatings: { used: used("google-rating"), cap: env.googleRatingsDailyCap },
+    rerank: { used: used("recs-rerank"), cap: env.recsRerankDailyCap },
+  });
 });
 
 

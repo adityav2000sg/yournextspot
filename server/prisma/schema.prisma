@@ -104,6 +104,7 @@ model User {
   reportsAgainst         ContentReport[] @relation("ReportedUser")
   calendarHides          CalendarHide[]
   pushTokens             PushToken[]
+  recsShown              RecShown[]
 
   @@index([emailHash])
 }
@@ -494,4 +495,18 @@ model PushToken {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+/// What Recommend me / Surprise me last put in front of someone, so the same place doesn't come back pick after pick.
+/// Kept a few days, deleted with the account.
+model RecShown {
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+  key     String
+  // brandKey of the name, so every outlet of a place counts as shown.
+  brand   String   @default("")
+  shownAt DateTime @default(now())
+
+  @@id([userId, key])
+  @@index([userId, shownAt])
 }

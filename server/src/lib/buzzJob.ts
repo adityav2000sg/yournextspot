@@ -73,7 +73,7 @@ ${list}`;
       required: ["article", "venues"],
     },
   };
-  return (await geminiJson<Extracted[]>(prompt, schema, { maxTokens: 8000, timeoutMs: 40_000 })) ?? [];
+  return (await geminiJson<Extracted[]>(prompt, schema, { maxTokens: 8000, timeoutMs: 40_000, label: "buzz-read" })) ?? [];
 }
 
 /** Reads one city's feeds: new articles only, at most 45 per run, in batches of 15. */
@@ -149,8 +149,10 @@ let running = false;
  * Gemini call failed, or nothing new was out) and is 6 hours old. Without that last rule one bad run waits a
  * week: on 7 Dec every city ran while the Gemini model was 404ing, so nothing was read until the 14th.
  */
-export function isDue(row: { refreshedAt: Date; articles: number } | undefined, now = Date.now()): boolean {
+export function isDue(row: { refreshedAt: Date; articles: number } | undefined, now = Date.now(), boot = false): boolean {
   if (!row) return true;
+  // The first tick after a deploy tries any city whose last read found nothing, so a fix shows up right away.
+  if (boot && row.articles === 0) return true;
   const age = now - row.refreshedAt.getTime();
   return age >= REFRESH_DAYS * 86_400_000 || (row.articles === 0 && age >= 6 * 3_600_000);
 }
@@ -158,14 +160,17 @@ export function isDue(row: { refreshedAt: Date; articles: number } | undefined, 
 /** Every 6 hours, refresh any city that's due (see isDue). */
 export function startBuzzRefresh(): void {
   if (!env.geminiApiKey) return;
+  let boot = true;
   const tick = async () => {
     if (running) return;
+    const first = boot;
+    boot = false;
     running = true;
     try {
       const feeds = allFeeds();
       const done = new Map((await prisma.buzzCity.findMany()).map((c) => [c.city, c]));
       for (const city of Object.keys(feeds)) {
-        if (!isDue(done.get(city))) continue;
+        if (!isDue(done.get(city), Date.now(), first)) continue;
         await refreshCity(city, feeds[city]);
       }
     } catch (e) {

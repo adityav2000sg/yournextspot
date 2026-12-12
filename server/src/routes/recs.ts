@@ -5,7 +5,7 @@ import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } from "../lib/buzz.js";
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
-import { geminiGrounded, geminiJson, spend } from "../lib/gemini.js";
+import { geminiGrounded, geminiHealth, geminiJson, spend } from "../lib/gemini.js";
 import { feedsFor } from "../lib/buzz.js";
 import { brandKey, normName } from "../lib/placeMatch.js";
 import { instaLines } from "../lib/insta.js";
@@ -126,7 +126,7 @@ ${list}`;
       required: ["key", "setting", "priceTier", "vibes", "cuisine", "crowd", "chain", "reputation", "aesthetic", "signature", "bestFor", "blurb"],
     },
   };
-  const rows = (await geminiJson<Partial<Tag>[]>(prompt, schema, { timeoutMs })) ?? [];
+  const rows = (await geminiJson<Partial<Tag>[]>(prompt, schema, { timeoutMs, label: "recs-tag" })) ?? [];
   const byKey = new Map(places.map((p) => [p.key, p]));
   for (const t of rows) {
     const p = t.key ? byKey.get(t.key) : undefined;
@@ -563,7 +563,7 @@ Score every option 0-10 for how much THEY would love it: similar to places they 
 mall food unless they go for that), and good-looking if they care about looks. Give a reason of max 12 words, specific to them
 (name a place they love when it's apt), plain, no hype, no emoji.`;
     const schema = { type: "ARRAY", items: { type: "OBJECT", properties: { key: { type: "STRING" }, fit: { type: "INTEGER" }, reason: { type: "STRING" } }, required: ["key", "fit", "reason"] } };
-    const judged = await geminiJson<{ key: string; fit: number; reason: string }[]>(prompt, schema, { timeoutMs: Math.min(5000, left() - 500), maxTokens: 2000 });
+    const judged = await geminiJson<{ key: string; fit: number; reason: string }[]>(prompt, schema, { timeoutMs: Math.min(5000, left() - 500), maxTokens: 2000, label: "recs-rerank" });
     for (const j of judged ?? []) {
       const s = top.find((x) => x.c.key === j.key);
       if (!s) continue;
@@ -623,7 +623,7 @@ mall food unless they go for that), and good-looking if they care about looks. G
  */
 recsRouter.get("/recs/usage", async (_req, res) => {
   const day = new Date().toISOString().slice(0, 10);
-  const rows = await prisma.aiUsage.findMany({ where: { day, kind: { in: ["google-rating", "recs-rerank", "recs-tag", "insta"] } } });
+  const rows = await prisma.aiUsage.findMany({ where: { day, kind: { in: ["google-rating", "recs-rerank", "recs-tag", "insta", "buzz-read"] } } });
   const used = (k: string) => rows.find((r) => r.kind === k)?.count ?? 0;
   const press = await prisma.buzzCity.findMany({ orderBy: { city: "asc" } });
   res.json({
@@ -632,6 +632,9 @@ recsRouter.get("/recs/usage", async (_req, res) => {
     rerank: { used: used("recs-rerank"), cap: env.recsRerankDailyCap },
     instagram: { used: used("insta"), cap: env.instaDailyCap },
     press: press.map((p) => ({ city: p.city, readAt: p.refreshedAt, feedsOk: p.feedsOk, feedsFailed: p.feedsFailed.length, articles: p.articles, mentions: p.mentions })),
+    pressReads: { used: used("buzz-read"), cap: env.buzzAiDailyCap },
+    // How each kind of Gemini call last went since the server started (status and Google's error code, never content).
+    gemini: geminiHealth,
   });
 });
 

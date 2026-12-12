@@ -1,0 +1,134 @@
+package com.adityavaidya.chili
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.adityavaidya.chili.data.PlaceDto
+import com.adityavaidya.chili.data.VisitDto
+import com.adityavaidya.chili.ui.Appearance
+import com.adityavaidya.chili.ui.ChiliTheme
+import com.adityavaidya.chili.ui.E
+import com.adityavaidya.chili.ui.FriendProfileScreen
+import com.adityavaidya.chili.ui.LogVisitScreen
+import com.adityavaidya.chili.ui.MainTabs
+import com.adityavaidya.chili.ui.PlaceScreen
+import com.adityavaidya.chili.ui.SearchScreen
+import com.adityavaidya.chili.ui.SettingsScreen
+import com.adityavaidya.chili.ui.SignInScreen
+
+/** Where you are in the app. A plain back stack: Home tabs at the bottom, pages pushed on top. */
+sealed interface Route {
+    data object Tabs : Route
+    data object Search : Route
+    data object Settings : Route
+    data class Place(val place: PlaceDto) : Route
+    data class Log(val place: PlaceDto, val editing: VisitDto? = null) : Route
+    data class Friend(val id: String, val name: String) : Route
+}
+
+class Nav {
+    val stack = mutableStateListOf<Route>(Route.Tabs)
+    val top get() = stack.last()
+    fun push(r: Route) { stack.add(r) }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun popTo(r: Route) { while (stack.size > 1 && stack.last() != r) stack.removeAt(stack.lastIndex) }
+    fun reset() { stack.clear(); stack.add(Route.Tabs) }
+}
+
+class MainActivity : ComponentActivity() {
+    private var pendingInvite by mutableStateOf<String?>(null)
+    private var startScreen: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000))
+        readInvite(intent)
+        // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
+        if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
+            ChiliApp.store.loadDemo()
+            startScreen = intent.getStringExtra("screen")
+            com.adityavaidya.chili.ui.lastTab = when (startScreen) { "friends" -> 1; "passport" -> 2; else -> 0 }
+        }
+        val prefs = getSharedPreferences("chili.settings", MODE_PRIVATE)
+        setContent {
+            var appearance by remember { mutableStateOf(Appearance.valueOf(prefs.getString("appearance", Appearance.System.name)!!)) }
+            ChiliTheme(appearance) {
+                ChiliRoot(
+                    appearance = appearance,
+                    setAppearance = { appearance = it; prefs.edit().putString("appearance", it.name).apply() },
+                    invite = pendingInvite,
+                    startScreen = startScreen,
+                    inviteHandled = { pendingInvite = null },
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readInvite(intent)
+    }
+
+    private fun readInvite(i: Intent?) {
+        val uri = i?.data ?: return
+        if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString()
+    }
+}
+
+@Composable
+fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invite: String?, inviteHandled: () -> Unit, startScreen: String? = null) {
+    val store = ChiliApp.store
+    val signedIn by store.signedIn.collectAsState()
+    val nav = remember { Nav() }
+    LaunchedEffect(signedIn) { if (signedIn) store.refreshAll() else nav.reset() }
+    LaunchedEffect(startScreen) {
+        val first = store.visits.value.firstOrNull()?.place
+        when (startScreen) {
+            "place" -> if (first != null) nav.push(Route.Place(first))
+            "log" -> if (first != null) nav.push(Route.Log(first))
+            "search" -> nav.push(Route.Search)
+            "settings" -> nav.push(Route.Settings)
+            "signin" -> store.signOut()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(E.char)) {
+        if (!signedIn) {
+            SignInScreen(invite)
+            return@Box
+        }
+        BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
+        AnimatedContent(targetState = nav.top, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { r ->
+            when (r) {
+                Route.Tabs -> MainTabs(nav, invite, inviteHandled)
+                Route.Search -> SearchScreen(nav)
+                Route.Settings -> SettingsScreen(nav, appearance, setAppearance)
+                is Route.Place -> PlaceScreen(nav, r.place)
+                is Route.Log -> LogVisitScreen(nav, r.place, r.editing)
+                is Route.Friend -> FriendProfileScreen(nav, r.id, r.name)
+            }
+        }
+    }
+}

@@ -1,0 +1,97 @@
+name: Android
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          VC=$(( 100 + ${{ github.run_number }} ))
+          echo "VC=$VC" >> "$GITHUB_ENV"
+          # Maven Central sometimes answers 429 (too many requests): wait and try once more before failing.
+          b() { ./gradlew --no-daemon --stacktrace -PchiliVersionCode=$VC -PgoogleWebClientId="${{ vars.GOOGLE_WEB_CLIENT_ID }}" assembleDebug bundleRelease 2>&1 | tee build.log; }
+          b || { grep -q "429" build.log && sleep 90 && b; }
+      - name: Report the failure on the commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo '**Android build failed**'; echo; echo '```'; grep -E '^e: |What went wrong|Could not resolve' -A3 build.log | head -c 12000; echo '```'; } > report.md || true
+          [ -s report.md ] || echo "no log" > report.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@report.md
+      - name: Publish the build
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT=$(echo ${{ github.sha }} | cut -c1-7)
+          TAG="android-build-$VC"
+          cp app/build/outputs/apk/debug/app-debug.apk "chili-$VC-test.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "chili-$VC-unsigned.aab"
+          gh release create "$TAG" --prerelease --target ${{ github.sha }} --title "Chili Android build $VC ($SHORT)" \
+            --notes "Test APK (install on any Android phone) and the unsigned Play bundle, from ${{ github.ref_name }} at $SHORT." \
+            "chili-$VC-test.apk" "chili-$VC-unsigned.aab"
+          printf 'Android build %s OK: release %s\n' "$VC" "$TAG" > ok.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@ok.md
+
+  screens:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build a QA release APK (shrunk like the Play build, signed with the debug key)
+        run: chmod +x gradlew && (./gradlew --no-daemon -PchiliQa=true assembleRelease || (sleep 90 && ./gradlew --no-daemon -PchiliQa=true assembleRelease))
+      - name: Screenshots on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: android
+          script: ./screens.sh
+      - name: Attach the screenshots
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VC=$(( 100 + ${{ github.run_number }} ))
+          [ -f screens.zip ] && gh release upload "android-build-$VC" screens.zip --clobber
+          printf 'Screens for build %s: %s\n' "$VC" "$( [ -f screens.zip ] && echo attached || echo missing )" > s.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@s.md

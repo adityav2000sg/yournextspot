@@ -25,7 +25,15 @@ export const walletPassRouter = Router();
 
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 const assets = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets/pass");
-const IMAGES = ["icon", "logo"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
+// logo is the store card's (iOS 26 and earlier); primaryLogo is the iOS 27 poster's own slot, top left, 30 pt tall.
+const IMAGES = ["icon", "logo", "primaryLogo"].flatMap((n) => [`${n}.png`, `${n}@2x.png`, `${n}@3x.png`]);
+
+/** The member number on the Passport card ("No. 4798"), worked out the same way the app does, so both agree. */
+export function memberNumber(userId: string): string {
+  let n = 7;
+  for (const ch of userId) n = (n * 31 + (ch.codePointAt(0) ?? 0)) % 10_000;
+  return `No. ${String(n).padStart(4, "0")}`;
+}
 
 let mark: Mask | null | undefined;
 function markMask(): Mask | null {
@@ -199,13 +207,16 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     foregroundColor: rgb(colour.fg),
     labelColor: rgb(colour.label),
     footerBackgroundColor: rgb(colour.bg),
-    // iOS 27 and later: the poster. The art is the whole face, Chili logo included (the poster has no logo
-    // slot); your type is the big title (no label makes it one), with the essentials over it and the rest under
-    // the card.
+    // iOS 27 and later: the poster. The art is the whole face; the Chili logo sits in its own slot (primaryLogo),
+    // so Wallet never crops it with the art. Your type is the big title (no label makes it one) with your name
+    // right under it, the member number in the footer (the poster shows one footer field), the rest under the card.
     posterGeneric: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
-      primaryFields: [{ key: "type", label: "", value: a.title }],
-      footerFields: [{ key: "name", label: "Member", value: name }],
+      primaryFields: [
+        { key: "type", label: "", value: a.title },
+        { key: "name", label: "", value: name },
+      ],
+      footerFields: [{ key: "number", value: memberNumber(user.id) }],
       additionalInfoFields: [
         ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : []),
         ...(a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : []),
@@ -239,7 +250,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
       // Light cards (Spark, Mimosa, Opal) get the ink logo; the cream one would vanish.
-      const src = f.startsWith("logo") && isLight(colour.bg) ? f.replace("logo", "logo-dark") : f;
+      const src = isLight(colour.bg) ? f.replace(/^(logo|primaryLogo)(?=[.@])/, "$1-dark") : f;
       const p = path.join(assets, src);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }

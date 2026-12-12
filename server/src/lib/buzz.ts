@@ -2,11 +2,14 @@
  * "Talked about": which venues the food press and blogs in each city are writing up right now.
  * Instagram can't be read by apps (Meta's terms), but the spots blowing up there get written up by
  * local food sites within weeks, and those sites publish RSS feeds. Once a week per city we read the
- * new articles' titles and summaries (never the full article), ask Gemini which venues they name, and
- * keep only the venue's name, area, our own one-line note and a link back to the article.
+ * new articles' titles and summaries (never the full article) and look for venues we already know in that
+ * city (the guides, Chili's picks, places people have logged), keeping only the venue's name and a link back
+ * to the article. No AI: Boss keeps Chili free to run (12 Dec 2026), so Gemini is off unless GEMINI_ON=1.
  *
  * Pure helpers live here (feed parsing, matching, scoring) so they can be tested without a database.
  */
+import { COMMON_WORDS } from "../data/commonWords.js";
+
 // Same as placeMatch's normName; copied so these helpers load on their own in tests.
 const normName = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
@@ -99,6 +102,52 @@ export function parseFeed(xml: string): FeedItem[] {
     if (title && /^https?:\/\//.test(url)) out.push({ title: title.slice(0, 300), url: url.slice(0, 500), summary, published: d && !isNaN(d.getTime()) ? d : null });
   }
   return out;
+}
+
+export type KnownVenue = { name: string; kind: string };
+
+const titleCased = (s: string) => {
+  const w = s.split(/\s+/).filter((x) => /^[A-Za-z]/.test(x) && x.length > 3);
+  return w.length >= 3 && w.filter((x) => /^[A-Z]/.test(x)).length / w.length > 0.6;
+};
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Which known venues an article names, without AI. A name of two or more real words ("Burnt Ends", "The Coconut
+ * Club") counts wherever it appears, in any case. A one-word name counts written with its capital. If it's also an
+ * everyday English word ("Native", "Cure") it only counts mid-sentence in a sentence-case line, never in a Title
+ * Case Headline or as a sentence's first word; an unusual one ("Odette", "Atlas") counts anywhere.
+ */
+export function venuesIn(item: { title: string; summary: string }, known: KnownVenue[]): KnownVenue[] {
+  const fields = [item.title, item.summary].filter(Boolean);
+  const flat = ` ${fields.map(normName).join(" | ")} `;
+  const found = new Map<string, KnownVenue>();
+  for (const v of known) {
+    const n = normName(v.name);
+    if (!n || found.has(n)) continue;
+    const bare = n.replace(/^the /, "");
+    const words = bare.split(" ").filter((w) => w && !GENERIC.has(w));
+    if (words.length >= 2) {
+      if (flat.includes(` ${n} `) || flat.includes(` ${bare} `)) found.set(n, v);
+      continue;
+    }
+    const word = v.name.trim().replace(/^the\s+/i, "");
+    if (words.length !== 1 || word.length < 4 || !/^[A-Z]/.test(word)) continue;
+    const at = `(^|[^A-Za-z0-9])${escapeRe(word)}(?![A-Za-z0-9])`;
+    const re = new RegExp(at, "g"), once = new RegExp(at);
+    const common = COMMON_WORDS.has(word.toLowerCase());
+    const hit = fields.some((f) => {
+      if (!common) return once.test(f);
+      if (titleCased(f)) return false;
+      for (const m of f.matchAll(re)) {
+        const before = f.slice(0, (m.index ?? 0) + m[1].length).trimEnd();
+        if (before && !/[.!?:]$/.test(before)) return true;
+      }
+      return false;
+    });
+    if (hit) found.set(n, v);
+  }
+  return [...found.values()];
 }
 
 /** Only articles that could name a venue: skip recipes, deals round-ups that aren't about places, and old posts. */

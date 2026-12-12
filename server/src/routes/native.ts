@@ -119,6 +119,8 @@ function serializeMe(user: {
     admin: env.adminEmails.includes(user.email.toLowerCase()),
     // Apps older than this show "Update Chili to keep going" (lib/appVersion.ts). Null: any version is fine.
     minVersion: minAppVersion(),
+    // Whether the AI extras exist (What people are saying, Instagram picks, receipt backup). Off unless GEMINI_ON=1.
+    ai: Boolean(env.geminiApiKey),
   };
 }
 

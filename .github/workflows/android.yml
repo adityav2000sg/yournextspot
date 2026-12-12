@@ -1,0 +1,53 @@
+name: Android
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          VC=$(( 100 + ${{ github.run_number }} ))
+          echo "VC=$VC" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon --stacktrace -PchiliVersionCode=$VC -PgoogleWebClientId="${{ vars.GOOGLE_WEB_CLIENT_ID }}" assembleDebug bundleRelease 2>&1 | tee build.log
+      - name: Report the failure on the commit
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo '**Android build failed**'; echo; echo '```'; grep -E '^e: |error:|What went wrong|Could not|> |FAILURE|Unresolved|not found' -A2 build.log | head -c 60000; echo '```'; } > report.md || true
+          [ -s report.md ] || echo "no log" > report.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@report.md
+      - name: Publish the build
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT=$(echo ${{ github.sha }} | cut -c1-7)
+          TAG="android-build-$VC"
+          cp app/build/outputs/apk/debug/app-debug.apk "chili-$VC-test.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "chili-$VC-unsigned.aab"
+          gh release create "$TAG" --prerelease --target ${{ github.sha }} --title "Chili Android build $VC ($SHORT)" \
+            --notes "Test APK (install on any Android phone) and the unsigned Play bundle, from ${{ github.ref_name }} at $SHORT." \
+            "chili-$VC-test.apk" "chili-$VC-unsigned.aab"
+          printf 'Android build %s OK: release %s\n' "$VC" "$TAG" > ok.md
+          gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@ok.md

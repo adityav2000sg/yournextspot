@@ -7,10 +7,31 @@ window.render = (key, kind, scale) => {
   // C sits a little above centre so the details row has room, with fine engraving around it. (Pass { logo: LOGOS.light } to drawCard for a mockup with the logo in place.)
   if (kind === 'poster') drawCard(cv, t, scale, { grain: false, engrave: true, arc: { cy: 0.33 } });
   else if (kind === 'posterqr') drawCard(cv, t, scale, { grain: false, arc: { cy: 0.25, r: 0.19 }, over: { width: Math.min(t.width, 0.14) } });
+  // The Passport hero (390 x 520 pt): the C large at top right, bleeding off the edge, engraved, with no floor so
+  // the app can fade it into the page. herolight is the same on cream for light mode.
+  else if (kind === 'hero') drawCard(cv, t, scale, { w: 390, h: 520, grain: false, engrave: true, engraveScale: 1.1, arc: { cx: 0.74, cy: 0.3, r: 0.36 }, over: Object.assign({ width: 0.2, lines: 360, floorA: 0 }, t.light ? onDark(t) : {}) });
+  else if (kind === 'herolight') drawCard(cv, t, scale, { w: 390, h: 520, grain: false, engrave: true, engraveScale: 1.1, arc: { cx: 0.74, cy: 0.3, r: 0.36 }, over: Object.assign({ width: 0.2, lines: 360 }, onCream(t)) });
   else if (kind === 'wide') drawCard(cv, t, scale, { w: 343, h: 216, engrave: true, engraveScale: 0.6, arc: { cx: 0.74, cy: 0.46, r: 0.17 }, over: { width: Math.min(t.width, 0.1), lines: 220 }, grain: false });
   else if (kind === 'strip') drawCard(cv, t, scale, { w: 375, h: 123, arc: { cx: 0.84, cy: 0.5, r: 0.085 }, over: { width: Math.min(t.width, 0.05), lines: 160, pools: [], floorA: 1 }, grain: false });
   return cv.toDataURL('image/png');
 };
+// A type's finish on cream, for light mode: light finishes as they are, dark ones with their colours deepened so they
+// still read on cream, a soft pool of the type's colour, and the engraving in its middle tone.
+function onCream(t) {
+  const shade = (h, k) => '#' + hexRGB(h).map(v => Math.round(v * (1 - k)).toString(16).padStart(2, '0')).join('');
+  const tint = (h, k) => '#' + hexRGB(h).map(v => Math.round(v + (255 - v) * k).toString(16).padStart(2, '0')).join('');
+  const base = { base: ['#FFF5EA', '#FFEEDB'], floor: '#FFF5EA', floorA: 0, light: true };
+  if (t.light) return Object.assign({}, base, { alpha: Math.max(t.alpha || 0.2, 0.3) });
+  return Object.assign({}, base, {
+    front: t.front.map(c => shade(c, 0.3)), back: t.back.map(c => tint(c, 0.3)), alpha: 0.42,
+    pools: [{ x: 0.85, y: 0.25, r: 0.7, c: tint(t.front[1], 0.6), a: 0.5 }], engraveC: shade(t.front[1], 0.15),
+  });
+}
+// A light finish (Spark, Mimosa, Opal) lit on the dark page, for dark mode: its colours glowing on near-black.
+function onDark(t) {
+  return { light: false, base: ['#16110E', '#0B0908'], front: t.front, back: t.back, alpha: 0.11, glow: 0.8,
+    pools: [{ x: 0.8, y: 0.2, r: 0.7, c: t.front[1], a: 0.16 }], engraveC: t.front[1] };
+}
 // gen.js hands the logos over as data URLs (a file:// image would taint the canvas).
 const LOGOS = {};
 window.setLogos = (urls) => Promise.all(Object.entries(urls).map(([k, src]) =>

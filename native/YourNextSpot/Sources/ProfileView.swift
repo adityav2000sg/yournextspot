@@ -298,6 +298,22 @@ struct PrivacyPage: View {
                         set: { v in Task { await session.update(shareVisits: v) } }))
                         .tint(Ember.ember)
                 } footer: { Text("When it's off, friends can't see where you've been.") }
+                if session.user?.shareVisits ?? true {
+                    Section {
+                        Toggle("Friends see your photos and videos", isOn: Binding(
+                            get: { session.user?.sharePhotos ?? false },
+                            set: { v in Task { await session.update(sharePhotos: v) } }))
+                        Toggle("Friends see who you went with", isOn: Binding(
+                            get: { session.user?.shareCompany ?? false },
+                            set: { v in Task { await session.update(shareCompany: v) } }))
+                        Toggle("Friends see what you paid", isOn: Binding(
+                            get: { session.user?.shareSpend ?? false },
+                            set: { v in Task { await session.update(shareSpend: v) } }))
+                    } header: { Text("On your visits") } footer: {
+                        Text("Friends always see your verdict, what it was, what you ordered and your note. These add more, and they're off unless you turn them on.")
+                    }
+                    .tint(Ember.ember)
+                }
                 Section {
                     Toggle("Public best-spots page", isOn: Binding(
                         get: { session.user?.publicList ?? false },
@@ -318,7 +334,9 @@ struct PrivacyPage: View {
                 }
             }
             Section {
-                Label("Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
+                Label(session.user?.sharePhotos == true
+                      ? "Your photos are backed up to your account. Friends can see them on your visits."
+                      : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                     .font(Typo.secondary).foregroundStyle(.secondary)
                 Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
                     .font(Typo.secondary).foregroundStyle(.secondary)

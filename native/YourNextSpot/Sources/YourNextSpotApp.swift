@@ -74,6 +74,7 @@ struct RootView: View {
     @State private var onboarding = Launch.has("-onboarding")
     /// An invite link waiting for a yes: a QR on a public share card shouldn't add a friend on its own.
     @State private var pendingInvite: InviteAsk?
+    @State private var askPhotos = false
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
     @State private var lastMeRefresh = Date.now
@@ -127,8 +128,11 @@ struct RootView: View {
             return AppNews.newer(min, than: AppNews.version)
         }, set: { _ in })) { UpdateRequiredView() }
         .task { await session.refresh(); await store.pullEverything() }
-        .task(id: session.user?.id) { if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() } }
-        .onChange(of: onboarding) { _, on in if !on { showWaitingInvite() } }
+        .task(id: session.user?.id) {
+            if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() }
+            await askAboutPhotos()
+        }
+        .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
         .modifier(SocialHooks())
         // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
         .task(id: phase) {
@@ -189,6 +193,13 @@ struct RootView: View {
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.error ?? "") }
+        .sheet(isPresented: $askPhotos, onDismiss: { UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey) }) {
+            PhotoShareAsk { yes in
+                UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey)
+                askPhotos = false
+                if yes { Task { await session.update(sharePhotos: true) } }
+            }
+        }
         .sheet(item: $pendingInvite) { ask in
             InviteAskCard(ask: ask) { yes in
                 pendingInvite = nil
@@ -229,6 +240,15 @@ struct RootView: View {
     }
 
     /// A link opened before you were signed in: show its friend request now.
+    /// The one-time photo question, a few seconds in, never over onboarding or an invite.
+    private func askAboutPhotos() async {
+        try? await Task.sleep(for: .seconds(3))
+        guard !onboarding, !firstRun, pendingInvite == nil, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
+        askPhotos = true
+    }
+
+    private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }
+
     private func showWaitingInvite() {
         guard API.token != nil, !onboarding, pendingInvite == nil,
               let saved = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let code = saved.first else { return }

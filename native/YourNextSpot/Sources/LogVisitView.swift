@@ -559,7 +559,9 @@ struct LogVisitView: View {
                 }
             }
             Label {
-                Text("Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you choose to share one. We don't sell them or use them for ads, and you can delete them at any time.")
+                Text(Session.shared.user?.sharePhotos == true
+                     ? "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
+                     : "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.")
             } icon: { Image(systemName: "lock.fill") }
                 .font(Typo.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

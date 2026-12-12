@@ -369,3 +369,42 @@ struct UpdateRequiredView: View {
         .interactiveDismissDisabled()
     }
 }
+
+/// Asked once (1.3.2 on): may friends see the photos and videos on your visits? Off until you say yes.
+struct PhotoShareAsk: View {
+    var done: (Bool) -> Void
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 30, weight: .semibold)).foregroundStyle(Ember.ember)
+                .frame(width: 64, height: 64).background(Ember.ember.opacity(0.12), in: Circle())
+            VStack(spacing: 6) {
+                Text("Let friends see your visit photos?").font(Typo.display(24)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                Text("Friends would see the photos and videos on your visits, next to your take. You can change this any time in Privacy.")
+                    .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            VStack(spacing: 8) {
+                Button { done(true) } label: {
+                    Text("Yes").font(Typo.headline).foregroundStyle(Theme.onPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .emberFill(Capsule())
+                }
+                .buttonStyle(.pressable)
+                Button("Not now") { done(false) }
+                    .font(Typo.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .padding(24)
+        .presentationDetents([.height(380)])
+        .presentationBackground(Theme.ground)
+        .sensoryFeedback(.selection, trigger: true)
+    }
+
+    static let askedKey = "asked.sharePhotos"
+    /// Once, signed in, while visits are shared at all and photos aren't yet.
+    static func due(_ u: MeUser?) -> Bool {
+        guard let u, !AppConfig.demo || Launch.has("-askPhotos"), u.shareVisits, u.sharePhotos != true else { return false }
+        return !UserDefaults.standard.bool(forKey: askedKey)
+    }
+}

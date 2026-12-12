@@ -12,7 +12,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
  * - Finding the place (Text Search, IDs only) and listing its photos (Place Details, IDs only) are free.
  * - Only the photo itself is billed (Place Photos: 1,000 free a month, then $7 per 1,000).
  * - Google place IDs are cached for good, so each place is looked up once for everyone.
- * - A hard daily cap (GOOGLE_PHOTOS_DAILY_CAP, default 60 ≈ 1,800 a month, at most about $5.60) stops runaway bills.
+ * - A hard daily cap of 32 (at most 992 a month, inside the free 1,000) keeps it free; GOOGLE_PHOTOS_DAILY_CAP can only lower it.
  * Mounted under /native.
  */
 export const placePhotosRouter = Router();

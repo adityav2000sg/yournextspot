@@ -1,0 +1,196 @@
+import SwiftUI
+
+// MARK: - What you ordered, dish by dish: a name and how many.
+// Stored as answers["dishes"] (JSON [{name, qty}]), with answers["order"] kept as a readable line for older builds
+// and the export: "Iced latte ×1, Chorizo, eggs and avo ×1".
+
+struct OrderItem: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var qty: Int = 1
+    private enum CodingKeys: String, CodingKey { case name, qty }
+    init(name: String, qty: Int = 1) { self.name = name; self.qty = qty }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        qty = max(1, (try? c.decode(Int.self, forKey: .qty)) ?? 1)
+    }
+    /// "2× Iced latte"
+    var label: String { qty > 1 ? "\(qty)× \(name)" : name }
+
+    static func encode(_ items: [OrderItem]) -> String? {
+        let clean = items.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !clean.isEmpty, let d = try? JSONEncoder().encode(clean) else { return nil }
+        return String(decoding: d, as: UTF8.self)
+    }
+    static func decode(_ s: String?) -> [OrderItem]? {
+        guard let s, let d = s.data(using: .utf8), let items = try? JSONDecoder().decode([OrderItem].self, from: d) else { return nil }
+        return items
+    }
+    /// The readable line older builds and the export read.
+    static func text(_ items: [OrderItem]) -> String { items.map { "\($0.name) ×\($0.qty)" }.joined(separator: ", ") }
+
+    /// Text from before dishes were itemised: one dish per line or semicolon. Commas stay inside a dish
+    /// ("Chorizo, eggs and avo" is one plate).
+    static func legacy(_ s: String?) -> [OrderItem] {
+        // The readable line this build writes, "Iced latte ×2, Chorizo, eggs and avo ×1": every dish ends in ×N.
+        if let s, s.range(of: #" ×\d{1,2}$"#, options: .regularExpression) != nil,
+           let re = try? NSRegularExpression(pattern: #"(.+?) ×(\d{1,2})(?:, |$)"#) {
+            let ns = s as NSString
+            let found = re.matches(in: s, range: NSRange(location: 0, length: ns.length))
+            if found.map(\.range.length).reduce(0, +) == ns.length {
+                return found.map { OrderItem(name: ns.substring(with: $0.range(at: 1)).trimmingCharacters(in: .whitespaces),
+                                             qty: max(1, Int(ns.substring(with: $0.range(at: 2))) ?? 1)) }
+            }
+        }
+        return (s ?? "").split(whereSeparator: { ";\n".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .map { piece in
+                // "2× Iced latte" or "2x Iced latte" back into a quantity.
+                if let r = piece.range(of: #"^(\d{1,2})\s*[×x]\s+"#, options: .regularExpression), let n = Int(piece[r].filter(\.isNumber)) {
+                    return OrderItem(name: String(piece[r.upperBound...]), qty: max(1, n))
+                }
+                // "Iced latte ×2" (the readable line this build writes, if it's all there is).
+                if let r = piece.range(of: #"\s+×(\d{1,2})$"#, options: .regularExpression), let n = Int(piece[r].filter(\.isNumber)) {
+                    return OrderItem(name: String(piece[..<r.lowerBound]), qty: max(1, n))
+                }
+                return OrderItem(name: piece)
+            }
+    }
+}
+
+extension Visit {
+    /// What you had, dish by dish.
+    var orderItems: [OrderItem] { OrderItem.decode(answers["dishes"]) ?? OrderItem.legacy(order) }
+}
+
+/// The order, as rows: dish name, a ×1 stepper on the right, and Add a dish under them.
+struct DishListEditor: View {
+    @Binding var items: [OrderItem]
+    var placeholder: String
+    var tint: Color = Ember.ember
+    @State private var draft = ""
+    @FocusState private var focus: UUID?
+    @FocusState private var adding: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach($items) { $item in
+                HStack(spacing: 10) {
+                    TextField("Dish", text: $item.name, axis: .vertical)
+                        .font(Typo.body).foregroundStyle(Theme.ink)
+                        .focused($focus, equals: item.id)
+                    Spacer(minLength: 4)
+                    qtyControl($item)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                Divider().padding(.leading, 14)
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
+                TextField(items.isEmpty ? placeholder : "Add a dish", text: $draft)
+                    .font(Typo.body)
+                    .focused($adding)
+                    .submitLabel(.next)
+                    .onSubmit { add(keepFocus: true) }
+                if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Button("Add") { add(keepFocus: true) }
+                        .font(Typo.headline).foregroundStyle(tint)
+                        .sensoryFeedback(.selection, trigger: items.count)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+        }
+        .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .onChange(of: adding) { _, on in
+            // Leaving the field with a dish typed (tapping elsewhere) still counts it.
+            if !on { DispatchQueue.main.async { if !adding { add(keepFocus: false) } } }
+        }
+        .animation(.easeOut(duration: 0.2), value: items.count)
+    }
+
+    private func qtyControl(_ item: Binding<OrderItem>) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                if item.wrappedValue.qty > 1 { item.wrappedValue.qty -= 1 }
+                else { let id = item.wrappedValue.id; withAnimation(.easeOut(duration: 0.2)) { items.removeAll { $0.id == id } } }
+            } label: {
+                Image(systemName: item.wrappedValue.qty > 1 ? "minus" : "xmark").scaledFont(12, .bold, cap: 1.35)
+                    .frame(width: 30, height: 30).contentShape(Rectangle())
+            }
+            .accessibilityLabel(item.wrappedValue.qty > 1 ? "One less" : "Remove \(item.wrappedValue.name)")
+            Text("×\(item.wrappedValue.qty)").font(.system(.subheadline, weight: .semibold).monospacedDigit())
+                .frame(minWidth: 28).contentTransition(.numericText())
+            Button { item.wrappedValue.qty = min(20, item.wrappedValue.qty + 1) } label: {
+                Image(systemName: "plus").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 30).contentShape(Rectangle())
+            }
+            .accessibilityLabel("One more")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.ink.opacity(0.06), in: Capsule())
+        .sensoryFeedback(.selection, trigger: item.wrappedValue.qty)
+    }
+
+    private func add(keepFocus: Bool) {
+        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        if let i = items.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { items[i].qty += 1 }
+        else { items.append(OrderItem(name: name)) }
+        draft = ""
+        // Return ends editing; straight back into the field for the next dish.
+        if keepFocus { DispatchQueue.main.async { adding = true } }
+    }
+}
+
+/// "Add your own": a chip that opens into a field; what you type becomes a chip of its own.
+struct AddOwnChip: View {
+    var onAdd: (String) -> Void
+    @State private var open = false
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Group {
+            if open {
+                TextField("Your words", text: $text)
+                    .font(.system(.subheadline, weight: .semibold))
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(commit)
+                    .frame(minWidth: 120)
+                    .padding(.horizontal, 14).frame(minHeight: 34)
+                    .background(Capsule().strokeBorder(Ember.ember, lineWidth: 1.5))
+                    .onAppear { focused = true }
+                    .onChange(of: focused) { _, f in if !f { commit() } }
+            } else {
+                Button { withAnimation(.easeOut(duration: 0.2)) { open = true } } label: {
+                    Label("Add your own", systemImage: "plus")
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ember)
+                        .padding(.horizontal, 14).frame(minHeight: 34)
+                        .background(Capsule().strokeBorder(Ember.ember.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
+                }
+                .buttonStyle(.pressable)
+                .sensoryFeedback(.selection, trigger: open)
+            }
+        }
+    }
+
+    private func commit() {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { onAdd(String(t.prefix(40))) }
+        text = ""
+        withAnimation(.easeOut(duration: 0.2)) { open = false }
+    }
+}
+
+/// Words people added themselves on "What was it?", remembered so they're offered again next time.
+enum OwnWords {
+    private static let key = "log.ownOccasions"
+    static var occasions: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    static func addOccasion(_ w: String) {
+        var all = occasions.filter { $0.caseInsensitiveCompare(w) != .orderedSame }
+        all.insert(w, at: 0)
+        UserDefaults.standard.set(Array(all.prefix(12)), forKey: key)
+    }
+}

@@ -807,8 +807,7 @@ enum Dishes {
         var spellings: [String: [String: Int]] = [:]
         var at: [String: [String: Int]] = [:]
         for v in visits {
-            guard let order = v.order else { continue }
-            for item in items(order) {
+            for item in v.orderItems.map(\.name) {
                 let k = key(item)
                 guard !k.isEmpty else { continue }
                 spellings[k, default: [:]][item, default: 0] += 1

@@ -20,6 +20,8 @@ struct LogVisitView: View {
     @State private var momentTouched = false
     @State private var vibes: Set<String> = []
     @State private var answers: [String] = ["", ""]
+    /// What you ordered, dish by dish.
+    @State private var dishes: [OrderItem] = []
     @State private var note = ""
     @State private var with: [String] = []
     @State private var picking = false
@@ -58,7 +60,7 @@ struct LogVisitView: View {
 
     private var fingerprint: String {
         [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
-         answers.joined(separator: "\u{1}"), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
+         answers.joined(separator: "\u{1}"), OrderItem.text(dishes), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          String(costIsTable), String(tableSize), kind?.rawValue ?? ""].joined(separator: "\u{2}")
     }
     private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
@@ -127,7 +129,9 @@ struct LogVisitView: View {
                     field("What was it?") {
                         FlowLayout(spacing: 8) {
                             ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
-                            ForEach(vibes.sorted().filter { VibeWords.oldOccasions.contains($0) }, id: \.self) { v in vibeChip(v) }
+                            ForEach(vibes.sorted().filter { VibeWords.isOccasion($0) && !VibeWords.occasions(spot.experience).contains($0) }, id: \.self) { v in vibeChip(v) }
+                            // The pills are suggestions: your own words become a chip of their own.
+                            AddOwnChip { w in OwnWords.addOccasion(w); withAnimation(.snappy) { _ = vibes.insert(w) } }
                         }
                     }
                     .staggerIn(3)
@@ -137,12 +141,15 @@ struct LogVisitView: View {
                             ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                             // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
                             ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(spot.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
+                            AddOwnChip { w in withAnimation(.snappy) { _ = vibes.insert(w) } }
                         }
                     }
                     .onChange(of: rating) { _, r in
                         // Praise on a bad score (or gripes on a good one) no longer fits, so it comes off.
                         let fits = Set(VibeWords.vibes(spot.experience, rating: r))
-                        withAnimation(.snappy) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) } }
+                        // Words you typed yourself stay: only our suggestions that no longer fit come off.
+                        let ours = Set(VibeWords.allSuggested(spot.experience))
+                        withAnimation(.snappy) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) || !ours.contains($0) } }
                     }
                     field("The bill") {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
@@ -160,7 +167,7 @@ struct LogVisitView: View {
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(.snappy) {
                                 // Fill in what you had only if you haven't typed it yourself.
-                                if !r.items.isEmpty, answers[0].trimmingCharacters(in: .whitespaces).isEmpty { answers[0] = r.items.joined(separator: ", ") }
+                                if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
                                 if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
                                 receiptTable = r.tableTotal.map { Money.format(r.currency, $0) }
                                 receiptPeople = people
@@ -181,6 +188,8 @@ struct LogVisitView: View {
                         field(q.label) {
                             if q.key == "cost" {
                                 CostField(text: $answers[i], country: spot.country, tint: tint)
+                            } else if q.key == "order" {
+                                DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, tint: Ember.ember)
                             } else {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
@@ -286,6 +295,7 @@ struct LogVisitView: View {
             momentTouched = true
             vibes = Set(v.vibes)
             answers = spot.experience.questions.map { v.answer($0.key) ?? "" }
+            dishes = v.orderItems
             note = v.note
             with = v.with
             keptPhotos = v.photoFiles
@@ -324,6 +334,8 @@ struct LogVisitView: View {
 
     private func finishSave(files: [String]) {
         if let editing { Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) }) }
+        // The order as rows, plus readable text for older builds.
+        if let i = spot.experience.questions.firstIndex(where: { $0.key == "order" }), i < answers.count { answers[i] = OrderItem.text(dishes) }
         var a: [String: String] = [:]
         // Keep answers to questions older builds asked, so editing never loses anything.
         if let editing {
@@ -342,6 +354,8 @@ struct LogVisitView: View {
                 a["cost"] = Money.format(m.symbol, m.value / Double(people))
             }
         }
+        a["dishes"] = OrderItem.encode(dishes)
+        if dishes.isEmpty { a["order"] = nil }
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
@@ -984,10 +998,8 @@ struct Celebration: View {
 /// What you ordered, said briefly: the first couple of dishes and how many more, so a 20-dish table never runs off
 /// the screen and a single dish never stands in for the whole meal.
 enum OrderText {
-    static func items(_ order: String?) -> [String] {
-        (order ?? "").split(whereSeparator: { ",;\n".contains($0) })
-            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
+    /// The dishes in an order's text, one per line or semicolon ("Chorizo, eggs and avo" is one dish).
+    static func items(_ order: String?) -> [String] { OrderItem.legacy(order).map(\.label) }
     static func summary(_ order: String?, show n: Int = 2) -> String? {
         let all = items(order)
         guard !all.isEmpty else { return nil }
@@ -1017,7 +1029,7 @@ enum VibeWords {
     static let occasionWords = ["Date night", "With friends", "With family", "Solo", "Work", "Celebration"]
     /// Occasion words older builds saved, still counted as occasions.
     static let oldOccasions: Set<String> = ["Work meal"]
-    static func occasions(_ e: Experience) -> [String] { occasionWords }
+    static func occasions(_ e: Experience) -> [String] { occasionWords + OwnWords.occasions.filter { !occasionWords.contains($0) } }
     static let praise: Set<String> = ["Hidden gem", "Worth the wait", "Great service", "Great value", "Great coffee", "Good food", "Splurge"]
     static func gripes(_ e: Experience) -> [String] {
         switch e {
@@ -1041,5 +1053,7 @@ enum VibeWords {
         default: return good + neutral
         }
     }
-    static func isOccasion(_ v: String) -> Bool { occasionWords.contains(v) || oldOccasions.contains(v) }
+    static func isOccasion(_ v: String) -> Bool { occasionWords.contains(v) || oldOccasions.contains(v) || OwnWords.occasions.contains(v) }
+    /// Every word we ever offer for this kind of spot, at any score.
+    static func allSuggested(_ e: Experience) -> [String] { e.vibes + gripes(e) + Array(praise) }
 }

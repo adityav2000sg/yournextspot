@@ -780,11 +780,11 @@ struct VisitPoster<Actions: View>: View {
     @ViewBuilder var actions: Actions
     @State private var page = 0
 
-    private var dishes: [String] { OrderText.items(visit.order) }
+    private var dishes: [String] { visit.orderItems.map(\.label) }
     private var cost: String? { visit.answer("cost") }
     /// The experience's other questions (not the order or the bill), as label and answer.
     private var others: [(String, String)] {
-        visit.answers.filter { !["order", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"].contains($0.key) }
+        visit.answers.filter { !["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"].contains($0.key) }
             .filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
             .sorted { $0.key < $1.key }
             .map { (Experience.answerLabel($0.key), $0.value) }

@@ -122,7 +122,7 @@ function drawCard(cv, spec0, scale = 2, opts = {}) {
     ctx.fillStyle = fl; ctx.fillRect(0, H * 0.55, W, H * 0.45);
   }
 
-  // 6. The Chili logo, top left. Wallet's poster style has no logo slot, so it is part of the art.
+  // 6. The Chili logo, top left, for mockups only: the Wallet poster has its own primaryLogo slot.
   if (opts.logo) {
     const lh = 30 * scale, lw = lh * opts.logo.width / opts.logo.height;
     ctx.drawImage(opts.logo, 16 * scale, 16 * scale, lw, lh);

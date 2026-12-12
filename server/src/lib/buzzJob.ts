@@ -113,7 +113,9 @@ export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
       // Articles read before per-city tracking: BuzzArticle.city is the city that read them.
       ...(await prisma.buzzArticle.findMany({ where: { city, url: { in: urls } }, select: { url: true } })).map((a) => a.url),
     ]);
-    for (const it of items) if (!seen.has(it.url) && !fresh.some((f) => f.url === it.url) && worthReading(it)) fresh.push({ feed, ...it });
+    // Without AI, reading is free, so every recent article is checked again each run (new names we've learned since
+    // can match); mentions are upserted, so nothing doubles up.
+    for (const it of items) if ((!env.geminiApiKey || !seen.has(it.url)) && !fresh.some((f) => f.url === it.url) && worthReading(it)) fresh.push({ feed, ...it });
   }
   fresh.sort((a, b) => (b.published?.getTime() ?? 0) - (a.published?.getTime() ?? 0));
   // No AI (the default): look for the venues we already know in each article's title and summary.
@@ -172,16 +174,17 @@ export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
 let running = false;
 
 /**
- * A city is due when it has never been read, its last read is a week old, or its last read found nothing (every
+ * A city is due when it has never been read, its last read is a week old (a day without AI), or its last read found nothing (every
  * Gemini call failed, or nothing new was out) and is 6 hours old. Without that last rule one bad run waits a
  * week: on 7 Dec every city ran while the Gemini model was 404ing, so nothing was read until the 14th.
  */
-export function isDue(row: { refreshedAt: Date; articles: number } | undefined, now = Date.now(), boot = false): boolean {
+export function isDue(row: { refreshedAt: Date; articles: number; mentions?: number } | undefined, now = Date.now(), boot = false, ai = true): boolean {
   if (!row) return true;
   // The first tick after a deploy tries any city whose last read found nothing, so a fix shows up right away.
-  if (boot && row.articles === 0) return true;
+  if (boot && (row.articles === 0 || row.mentions === 0)) return true;
   const age = now - row.refreshedAt.getTime();
-  return age >= REFRESH_DAYS * 86_400_000 || (row.articles === 0 && age >= 6 * 3_600_000);
+  // Without AI a read costs nothing, so the press is read daily instead of weekly.
+  return age >= (ai ? REFRESH_DAYS : 1) * 86_400_000 || (row.articles === 0 && age >= 6 * 3_600_000);
 }
 
 /** Every 6 hours, refresh any city that's due (see isDue). */
@@ -196,7 +199,7 @@ export function startBuzzRefresh(): void {
       const feeds = allFeeds();
       const done = new Map((await prisma.buzzCity.findMany()).map((c) => [c.city, c]));
       for (const city of Object.keys(feeds)) {
-        if (!isDue(done.get(city), Date.now(), first)) continue;
+        if (!isDue(done.get(city), Date.now(), first, Boolean(env.geminiApiKey))) continue;
         await refreshCity(city, feeds[city]);
       }
     } catch (e) {

@@ -66,9 +66,9 @@ import java.util.Locale
 // Your spots, like MySpots.swift: search, kind pills, verdict chips, Spots or Visits, then rows straight on the page.
 // Sorted by your ranking (a hot No. 1, ghost numerals after), most recent, most visited or A to Z; grouped if you like.
 
-private enum SpotOrder(val title: String) { Ranked("Your ranking"), Recent("Most recent"), Most("Most visited"), Name("A to Z") }
-private enum VisitOrder(val title: String) { Recent("Newest first"), Oldest("Oldest first"), Best("Best verdict first") }
-private enum GroupBy(val title: String) { None("No groups"), Verdict("Verdict"), Kind("Restaurant, café, bar"), City("City"), Area("Area"), Cuisine("Cuisine"), Month("Month you last went") }
+private enum class SpotOrder(val title: String) { Ranked("Your ranking"), Recent("Most recent"), Most("Most visited"), Name("A to Z") }
+private enum class VisitOrder(val title: String) { Recent("Newest first"), Oldest("Oldest first"), Best("Best verdict first") }
+private enum class GroupBy(val title: String) { None("No groups"), Verdict("Verdict"), Kind("Restaurant, café, bar"), City("City"), Area("Area"), Cuisine("Cuisine"), Month("Month you last went") }
 
 private data class SpotLine(val key: String, val place: PlaceDto, val rating: Verdict, val visits: Int, val last: String)
 

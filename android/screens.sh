@@ -7,13 +7,19 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# The emulator's launcher sometimes stalls and throws a "not responding" dialog over the app: never show those.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
 adb shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION || true
 adb shell pm grant $APP android.permission.ACCESS_FINE_LOCATION || true
+clear_dialogs() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true; }
 shoot() {
   local mode=$1 screen=$2
   adb shell am force-stop $APP
   adb shell am start -W -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es screen "$screen"
   sleep 14
+  clear_dialogs
+  sleep 1
   adb exec-out screencap -p > "shots/$mode-$screen.png"
 }
 # Long screens: the top, then a few swipes down.
@@ -24,6 +30,7 @@ scrolled() {
   for i in $(seq 1 $n); do
     adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600
     sleep 2
+    clear_dialogs
     adb exec-out screencap -p > "shots/$mode-$screen-scrolled-$i.png"
   done
 }

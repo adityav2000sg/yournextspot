@@ -119,7 +119,7 @@ fun FriendsScreen(nav: Nav, invite: String?, inviteHandled: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val me by store.me.collectAsState()
-    val signedIn by store.signedIn.collectAsState()
+    val signedIn = store.signedIn.collectAsState().value || store.demo
     val friendsR by store.friends.collectAsState()
     val feed by store.feed.collectAsState()
     val visits by store.visits.collectAsState()

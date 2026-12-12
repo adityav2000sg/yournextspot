@@ -31,12 +31,21 @@ enum Surprise {
                                  "texas chicken", "dunkin", "tim hortons", "costa coffee", "the coffee bean", "long john", "a&w",
                                  "mos burger", "4fingers", "carl's jr", "wendy", "taco bell", "papa john", "nando", "five guys",
                                  "shake shack", "gong cha", "koi th", "llao llao", "old chang kee", "toast box", "ya kun", "killiney",
-                                 "pret a manger", "greggs", "caffe nero", "itsu", "wagamama", "hardee", "baskin", "krispy kreme"]
+                                 "pret a manger", "greggs", "caffe nero", "itsu", "wagamama", "hardee", "baskin", "krispy kreme",
+                                 "luckin", "cotti coffee", "flash coffee", "heytea", "hey tea", "chagee", "mixue", "the alley", "liho",
+                                 "koi the", "playmade", "boost juice", "paris baguette", "coffee academics", "tim ho wan", "din tai fung",
+                                 "crystal jade", "saizeriya", "sushiro", "genki sushi", "pastamania", "swensen", "fish & co", "astons"]
     private static let allowed: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife]
 
     static func isChain(_ name: String) -> Bool {
         let n = name.lowercased()
         return chains.contains { n.contains($0) }
+    }
+
+    /// "#B1-46", "#03-12": a unit in a basement or on an upper floor, which in Singapore means a mall.
+    static func isMallUnit(_ item: MKMapItem) -> Bool {
+        let a = (item.placemark.title ?? "").uppercased()
+        return a.range(of: #"#\s?(B\d|0[2-9]|[1-9]\d)-"#, options: .regularExpression) != nil
     }
 
     static func isJunk(_ name: String) -> Bool {
@@ -111,9 +120,11 @@ enum Surprise {
                     let r = MKLocalSearch.Request()
                     r.naturalLanguageQuery = q
                     r.resultTypes = .pointOfInterest
-                    r.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: min(radius, 8000) * 2, longitudinalMeters: min(radius, 8000) * 2)
+                    // "Anywhere in the city" means it: searches reach as far as you said (up to 25 km), not just 8.
+                    let reach = min(radius, 25000)
+                    r.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: reach * 2, longitudinalMeters: reach * 2)
                     let found = (try? await MKLocalSearch(request: r).start().mapItems) ?? []
-                    return found.filter { ($0.placemark.location?.distance(from: here) ?? .infinity) < min(radius, 8000) * 1.1 }
+                    return found.filter { ($0.placemark.location?.distance(from: here) ?? .infinity) < reach * 1.1 }
                 }
             }
             for await batch in g { items += batch }
@@ -135,13 +146,19 @@ enum Surprise {
             if item.url != nil { score += 2 }            // a real venue usually has its own site
             if item.phoneNumber != nil { score += 0.5 }
             if chain { score -= 6 }
+            // A unit in a mall (a basement or upper-floor unit number) rarely makes a sit-down pick. Out entirely
+            // once you've said "Mall food" to one.
+            if Self.isMallUnit(item) {
+                if TastePrefs.shared.counts.mall > 0 { continue }
+                score -= 2
+            }
             // Like the places you love: same cuisine as one you'd go back to, or the same kind of spot.
             if let cz = place.realCuisine?.lowercased(), taste.lovedCuisines.contains(cz) {
                 score += 2.5; reason = "Like the \(cz) spots you keep going back to"
             }
             if taste.lovedAreas.contains(place.area.lowercased()), !place.area.isEmpty { score += 0.75 }
             score += d < 150 ? -1 : (d < radius * 0.8 ? 1 : 0)   // not the place downstairs, not at the very edge
-            if let w = taste.experience[place.experience], w > 0 { score += w; reason = "You rate \(place.experience.name.lowercased()) spots highly" }
+            if let w = taste.experience[place.experience], w > 0 { score += w; reason = "You rate \(place.experience.name.lowercased()) highly" }
             if let w = taste.cuisine[place.cuisine.lowercased()], w > 0 { score += w * 1.5; reason = "You keep rating \(place.cuisine.lowercased()) well" }
             if friendIDs.contains(place.id) { score += 3; reason = "A friend would go back" }
             scored.append((item, place, score, reason))
@@ -169,14 +186,20 @@ enum Surprise {
             // stay in the server's order behind the proven ones, never in front.
             let proven = smart.filter { ($0.rating ?? 0) >= 4.2 && ($0.ratingCount ?? 0) >= 40 }
             let unknown = smart.filter { $0.rating == nil }
+            // The best three that fit, then one of them at random: the same question shouldn't get the same answer
+            // every time (it kept landing on one café when the ranking didn't change).
+            var good: [Pick] = []
             for r in proven + unknown {
                 guard let c = byID[r.key] else { continue }
                 if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
                 // Within the distance you chose, as the crow flies.
                 guard CLLocation(latitude: c.place.lat, longitude: c.place.lng).distance(from: here) <= radius else { continue }
-                return Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
-                            signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri, priceLevel: r.google?.priceLevel)
+                good.append(Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
+                                 signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri, priceLevel: r.google?.priceLevel))
+                if good.count == 3 { break }
             }
+            // Proven ones come first in the list; keep an unrated one only when fewer than three proven fit.
+            if let p = good.randomElement() { return p }
         }
 
         // No server ranking: fall back to our own scores. The press picks go first (someone reviewed them),
@@ -270,6 +293,8 @@ struct SurpriseSheet: View {
     static func label(_ m: Double) -> String { m >= 1000 ? "\(Int(m / 1000)) km" : "\(Int(m)) m" }
     @AppStorage("surprise.reach") private var stop = 2
     @State private var skipped: Set<String> = []
+    /// "Pick another" and "Not for me" stay on the kind of place you were just shown, even when you asked for Anything.
+    @State private var nextKind: Experience?
     @State private var recent: [RecentPick] = RecentPick.load()
     @State private var kind: Experience? = nil
     @State private var familiar = false
@@ -393,18 +418,28 @@ struct SurpriseSheet: View {
 
     /// The pick as a proper card: photo, facts, why, what to order, and everything you'd do next.
     private func reveal(_ p: Surprise.Pick) -> some View {
-        PickCard(pick: p, onOpen: { dismiss(); onPick(p.place) }, onAnother: {
-            skipped.insert(p.place.id); pick = nil; go()
+        PickCard(pick: p, working: working, onOpen: { dismiss(); onPick(p.place) }, onAnother: {
+            another(after: p)
         }, onNotForMe: { why in
             taste.notForMe(p.place, because: why)
             if why == .far { stop = max(0, min(stop, Self.stops.count - 1) - 1) }
-            // Back to the form, not straight to another pick: change anything, then press the button.
-            pick = nil
-            note = "Got it, we'll skip places like that. Change anything, then pick again."
+            // Straight on to the next one: that's what "not for me" means.
+            another(after: p)
         }, onClose: { pick = nil }, article: $article)
+        // A fresh card for each pick, so nothing (the photo, the hours) carries over from the last one.
+        .id(p.place.id)
     }
 
-    private func go() {
+    /// The next pick, same kind of place as this one, never this one again this session.
+    private func another(after p: Surprise.Pick) {
+        skipped.insert(p.place.id)
+        if kind == nil { nextKind = p.place.experience }
+        go(keepCard: true)
+    }
+
+    /// `keepCard`: from Pick another or Not for me, the card stays up (its buttons say Picking…) until the next one lands.
+    private func go(keepCard: Bool = false) {
+        if !keepCard { nextKind = nil }
         working = true; note = nil
         Task {
             defer { working = false }
@@ -414,27 +449,40 @@ struct SurpriseSheet: View {
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let radius = Self.stops[min(max(stop, 0), Self.stops.count - 1)]
-            let (filter, favourite, skip, also) = (kind, familiar, !taste.rejected.isEmpty, skipped)
+            // Places you were shown in the last few days sit out too, so the same question gets a new answer.
+            let recentIDs = Set(RecentPick.load().filter { ($0.at ?? .distantPast) > Date.now.addingTimeInterval(-4 * 86_400) }.map(\.place.id))
+            let (filter, favourite, skip) = (kind ?? nextKind, familiar, !taste.rejected.isEmpty)
+            var also = skipped.union(recentIDs)
             // However slow the network or Apple Maps is, the button never sits on "Picking…" for more than 40 s.
             enum Outcome { case found(Surprise.Pick), none, slow }
-            let outcome: Outcome = await withTaskGroup(of: Outcome.self) { g in
-                g.addTask { @MainActor in
-                    await TalkedAbout.shared.load(city: store.city, store: store)
-                    return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
-                                               within: nil, skipHitList: skip, alsoSkip: also).map(Outcome.found) ?? .none
+            func attempt(_ skipping: Set<String>) async -> Outcome {
+                await withTaskGroup(of: Outcome.self) { g in
+                    g.addTask { @MainActor in
+                        await TalkedAbout.shared.load(city: store.city, store: store)
+                        return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
+                                                   within: nil, skipHitList: skip, alsoSkip: skipping).map(Outcome.found) ?? .none
+                    }
+                    g.addTask { try? await Task.sleep(for: .seconds(40)); return .slow }
+                    let first = await g.next() ?? .none
+                    g.cancelAll()
+                    return first
                 }
-                g.addTask { try? await Task.sleep(for: .seconds(40)); return .slow }
-                let first = await g.next() ?? .none
-                g.cancelAll()
-                return first
+            }
+            var outcome = await attempt(also)
+            // Run out of new ones? Recent picks may come back, but never one you skipped just now.
+            if case .none = outcome, !recentIDs.subtracting(skipped).isEmpty {
+                also = skipped
+                outcome = await attempt(also)
             }
             if case .found(let found) = outcome {
-                pick = found
+                withAnimation(.easeOut(duration: 0.25)) { pick = found }
                 recent = RecentPick.remember(found)
             } else if case .slow = outcome {
+                pick = nil
                 note = "That took too long. Check your connection and try again."
             } else {
-                note = familiar ? "None of your favourites are that close. Slide the distance out a bit." : "Nothing new worth it in that range. Slide the distance out a bit."
+                pick = nil
+                note = keepCard ? "That's everything worth it in that range. Slide the distance out, or try another kind of place." : familiar ? "None of your favourites are that close. Slide the distance out a bit." : "Nothing new worth it in that range. Slide the distance out a bit."
             }
         }
     }
@@ -445,18 +493,19 @@ struct SurpriseSheet: View {
     private func option(_ t: String, _ sub: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? Theme.onPrimary : Theme.primary)
-                    .frame(width: 38, height: 38).background(on ? Theme.primary : Theme.primary.opacity(0.12), in: Circle())
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? .white : Ember.ember)
+                    .frame(width: 38, height: 38)
+                    .background { if on { EmberFill(shape: Circle(), glow: false) } else { Circle().fill(Ember.ember.opacity(0.12)) } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t).font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if on { Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Theme.primaryText) }
+                if on { Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ember) }
             }
             .padding(12)
             .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Theme.primary : .clear, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2))
         }
         .buttonStyle(.pressable)
     }
@@ -464,9 +513,9 @@ struct SurpriseSheet: View {
         Button { withAnimation(.snappy) { tap() } } label: {
             Text(t).font(.system(.subheadline, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.75)
-                .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+                .foregroundStyle(on ? Ember.selectedText : Ember.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(on ? Theme.primary : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(on ? AnyShapeStyle(Ember.selectedFill) : AnyShapeStyle(Ember.solidGlass), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -497,6 +546,8 @@ struct FlowChips: View {
 struct RecentPick: Codable, Identifiable {
     let place: Place
     let reason: String
+    /// When it was shown. Older saves have none.
+    var at: Date? = nil
     var id: String { place.id }
     private static let key = "surprise.recent"
 
@@ -506,7 +557,7 @@ struct RecentPick: Codable, Identifiable {
 
     /// Newest first, ten at most, each spot once.
     static func remember(_ p: Surprise.Pick) -> [RecentPick] {
-        let list = Array(([RecentPick(place: p.place, reason: p.reason)] + load().filter { $0.place.id != p.place.id }).prefix(10))
+        let list = Array(([RecentPick(place: p.place, reason: p.reason, at: .now)] + load().filter { $0.place.id != p.place.id }).prefix(10))
         UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: key)
         return list
     }
@@ -516,6 +567,8 @@ struct RecentPick: Codable, Identifiable {
 
 struct PickCard: View {
     let pick: Surprise.Pick
+    /// The next pick is on its way: the buttons say so and don't take a second tap.
+    var working = false
     var onOpen: () -> Void
     var onAnother: () -> Void
     var onNotForMe: (TastePrefs.NotForMe) -> Void
@@ -554,25 +607,28 @@ struct PickCard: View {
                 }
                 actions
                 save
-                if askWhy {
-                    Text("What was off?").font(Typo.headline)
-                    FlowChips(items: TastePrefs.NotForMe.allCases.map { ($0.id, $0.title) }) { id in
-                        if let why = TastePrefs.NotForMe(rawValue: id) { onNotForMe(why) }
-                    }
-                }
             }
             .padding(Theme.margin)
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                // Right above the buttons, where your thumb already is: what was off, then straight to the next one.
+                if askWhy && !working {
+                    Text("What was off? We'll find you another.").font(Typo.headline).foregroundStyle(Theme.ink)
+                    FlowChips(items: TastePrefs.NotForMe.allCases.map { ($0.id, $0.title) }) { id in
+                        if let why = TastePrefs.NotForMe(rawValue: id) { askWhy = false; onNotForMe(why) }
+                    }
+                    .transition(.opacity)
+                }
                 PrimaryButton(title: "Open full page", icon: "arrow.right", action: onOpen)
                 HStack {
-                    Button("Pick another", action: onAnother)
+                    Button(working ? "Picking…" : "Pick another") { askWhy = false; onAnother() }
                     Spacer()
-                    Button(askWhy ? "Never mind" : "Not for me") { withAnimation(.easeOut(duration: 0.2)) { askWhy.toggle() } }
+                    Button(askWhy ? "Keep this one" : "Not for me") { withAnimation(.easeOut(duration: 0.2)) { askWhy.toggle() } }
                 }
                 .font(Typo.headline).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                .disabled(working)
             }
             .padding(.horizontal, Theme.margin).padding(.vertical, 10)
             .background(Theme.ground)

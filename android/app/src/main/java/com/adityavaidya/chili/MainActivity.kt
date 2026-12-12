@@ -58,12 +58,19 @@ class Nav {
 
 class MainActivity : ComponentActivity() {
     private var pendingInvite by mutableStateOf<String?>(null)
+    private var startScreen: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000))
         readInvite(intent)
+        // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) {
+            ChiliApp.store.loadDemo()
+            startScreen = intent.getStringExtra("screen")
+            com.adityavaidya.chili.ui.lastTab = when (startScreen) { "friends" -> 1; "passport" -> 2; else -> 0 }
+        }
         val prefs = getSharedPreferences("chili.settings", MODE_PRIVATE)
         setContent {
             var appearance by remember { mutableStateOf(Appearance.valueOf(prefs.getString("appearance", Appearance.System.name)!!)) }
@@ -72,6 +79,7 @@ class MainActivity : ComponentActivity() {
                     appearance = appearance,
                     setAppearance = { appearance = it; prefs.edit().putString("appearance", it.name).apply() },
                     invite = pendingInvite,
+                    startScreen = startScreen,
                     inviteHandled = { pendingInvite = null },
                 )
             }
@@ -90,11 +98,21 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invite: String?, inviteHandled: () -> Unit) {
+fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invite: String?, inviteHandled: () -> Unit, startScreen: String? = null) {
     val store = ChiliApp.store
     val signedIn by store.signedIn.collectAsState()
     val nav = remember { Nav() }
     LaunchedEffect(signedIn) { if (signedIn) store.refreshAll() else nav.reset() }
+    LaunchedEffect(startScreen) {
+        val first = store.visits.value.firstOrNull()?.place
+        when (startScreen) {
+            "place" -> if (first != null) nav.push(Route.Place(first))
+            "log" -> if (first != null) nav.push(Route.Log(first))
+            "search" -> nav.push(Route.Search)
+            "settings" -> nav.push(Route.Settings)
+            "signin" -> store.signOut()
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(E.char)) {
         if (!signedIn) {

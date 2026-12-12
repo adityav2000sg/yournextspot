@@ -40,6 +40,19 @@ class Store(context: Context) {
         api.onSignedOut = { clearLocal() }
     }
 
+    /** Screenshots and the emulator check: sample data, no account, no network writes. */
+    var demo = false
+        private set
+
+    fun loadDemo() {
+        demo = true
+        _me.value = Demo.me
+        _visits.value = Demo.visits.sortedByDescending { it.visitDate }
+        _friends.value = Demo.friends
+        _feed.value = Demo.feed
+        _signedIn.value = true
+    }
+
     private fun loadCachedVisits(): List<VisitDto> =
         cache.getString("visits", null)?.let { runCatching { json.decodeFromString(ListSerializer(VisitDto.serializer()), it) }.getOrNull() } ?: emptyList()
 
@@ -92,7 +105,7 @@ class Store(context: Context) {
     // ---------- Loading ----------
 
     suspend fun refreshAll() {
-        if (session.token == null) return
+        if (demo || session.token == null) return
         try {
             val m = api.get<MeResult>("/me")
             m.token?.let { session.token = it }
@@ -107,7 +120,7 @@ class Store(context: Context) {
     }
 
     suspend fun refreshSocial() {
-        if (session.token == null) return
+        if (demo || session.token == null) return
         val tz = TimeZone.getDefault().id
         runCatching { _friends.value = api.get("/friends", mapOf("tz" to tz)) }
         runCatching { _feed.value = api.get<FeedResult>("/feed").items }
@@ -172,6 +185,7 @@ class Store(context: Context) {
 
     suspend fun photoUrl(place: PlaceDto): String? {
         cachedPhotoUrl(place.key)?.let { return it }
+        if (demo || session.token == null) return null
         if (photoPrefs.getBoolean("none:" + place.key, false)) return null
         val lat = place.lat ?: return null
         val lng = place.lng ?: return null

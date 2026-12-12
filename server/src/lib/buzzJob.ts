@@ -1,6 +1,7 @@
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
-import { DEFAULT_FEEDS, feedsFor, parseFeed, rollUp, worthReading, type BuzzPlace, type Feed } from "./buzz.js";
+import { DEFAULT_FEEDS, feedsFor, parseFeed, rollUp, venuesIn, worthReading, type BuzzPlace, type Feed, type KnownVenue } from "./buzz.js";
+import { guideFor } from "./guide.js";
 import { geminiJson, spend } from "./gemini.js";
 import { normName } from "./placeMatch.js";
 
@@ -76,7 +77,26 @@ ${list}`;
   return (await geminiJson<Extracted[]>(prompt, schema, { maxTokens: 8000, timeoutMs: 40_000, label: "buzz-read" })) ?? [];
 }
 
-/** Reads one city's feeds: new articles only, at most 45 per run, in batches of 15. */
+/**
+ * The venues we already know in a city, for reading the press without AI: every guide and Chili's pick there, and
+ * the places people have logged there (names only, nothing about who).
+ */
+async function knownVenues(city: string): Promise<KnownVenue[]> {
+  const out: KnownVenue[] = guideFor(city).flatMap((g) => g.name.split("/").map((n) => ({ name: n.trim(), kind: g.kind })));
+  const logged = await prisma.visitEntry.findMany({
+    where: { city: { equals: city, mode: "insensitive" } },
+    select: { customName: true, customCategory: true, spot: { select: { name: true, category: true } } },
+    take: 20_000,
+  });
+  for (const v of logged) {
+    const name = v.customName ?? v.spot?.name;
+    if (name) out.push({ name, kind: v.customCategory ?? v.spot?.category ?? "restaurant" });
+  }
+  const seen = new Set<string>();
+  return out.filter((v) => { const k = normName(v.name); return k.length >= 3 && !seen.has(k) && seen.add(k); });
+}
+
+/** Reads one city's feeds: new articles only, at most 45 per run (AI) or every new one (no AI). */
 export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
   let ok = 0, articles = 0, mentions = 0;
   const failed: string[] = [];
@@ -96,10 +116,17 @@ export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
     for (const it of items) if (!seen.has(it.url) && !fresh.some((f) => f.url === it.url) && worthReading(it)) fresh.push({ feed, ...it });
   }
   fresh.sort((a, b) => (b.published?.getTime() ?? 0) - (a.published?.getTime() ?? 0));
-  const take = fresh.slice(0, 45);
+  // No AI (the default): look for the venues we already know in each article's title and summary.
+  const known = env.geminiApiKey ? [] : await knownVenues(city);
+  const take = fresh.slice(0, env.geminiApiKey ? 45 : 400);
   for (let i = 0; i < take.length; i += 15) {
     const batch = take.slice(i, i + 15);
-    const got = await extract(city, batch);
+    const got: Extracted[] = env.geminiApiKey
+      ? await extract(city, batch)
+      : batch.map((it, j) => ({
+          article: j + 1,
+          venues: venuesIn(it, known).map((v) => ({ name: v.name, area: "", kind: v.kind, why: "", signature: "", aesthetic: false })),
+        }));
     if (!got.length) break;   // out of allowance or Gemini down: try these again next run
     for (const a of got) {
       const it = batch[a.article - 1];
@@ -159,7 +186,6 @@ export function isDue(row: { refreshedAt: Date; articles: number } | undefined, 
 
 /** Every 6 hours, refresh any city that's due (see isDue). */
 export function startBuzzRefresh(): void {
-  if (!env.geminiApiKey) return;
   let boot = true;
   const tick = async () => {
     if (running) return;

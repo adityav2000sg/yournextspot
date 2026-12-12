@@ -49,7 +49,11 @@ export const env = {
   googlePlacesKey: process.env.GOOGLE_PLACES_KEY ?? "",
   googlePhotosDailyCap: Number(process.env.GOOGLE_PHOTOS_DAILY_CAP ?? 60),
   // Backup receipt reader (Gemini, paid tier). Only used when the phone's own read fails its checks.
-  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+  // Gemini is OFF unless GEMINI_ON=1, even with a key set: Boss keeps Chili free to run (12 Dec 2026: "I'm not
+  // going to be paying for Gemini"). Off, every AI feature falls back: picks are ordered by rules alone, the food
+  // press is read by matching names we already know, and the AI-only extras (What people are saying, Instagram
+  // picks, the receipt backup reader) say they're off. /me sends ai: false so the app hides them.
+  geminiApiKey: process.env.GEMINI_ON === "1" ? (process.env.GEMINI_API_KEY ?? "") : "",
   // Gemini 2.5 models are closed to projects that hadn't used them before (ours is new), so they 404.
   receiptAiModel: process.env.RECEIPT_AI_MODEL ?? "gemini-3.5-flash-lite",
   receiptAiDailyCap: Number(process.env.RECEIPT_AI_DAILY_CAP ?? 100),

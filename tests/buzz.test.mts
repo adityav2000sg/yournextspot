@@ -108,3 +108,21 @@ test("cafés in the day, bars from 5 pm, restaurants any time", async () => {
   assert.equal(suitsHour("bar", 1), true);
   assert.equal(suitsHour("restaurant", 3), true);
 });
+
+test("venuesIn finds known venues in a title or summary without AI", async () => {
+  const { venuesIn } = await import("../server/src/lib/buzz.ts");
+  const known = [
+    { name: "Atlas", kind: "bar" }, { name: "Burnt Ends", kind: "restaurant" }, { name: "The Coconut Club", kind: "restaurant" },
+    { name: "Native", kind: "bar" }, { name: "Cure", kind: "restaurant" }, { name: "Odette", kind: "restaurant" },
+  ];
+  const names = (title: string, summary: string) => venuesIn({ title, summary }, known).map((v) => v.name).sort();
+  assert.deepEqual(names("Burnt Ends Reopens With A New Menu", "The barbecue spot is back."), ["Burnt Ends"]);
+  assert.deepEqual(names("Coconut Club Opens Second Outlet", "Nasi lemak fans rejoice."), ["The Coconut Club"]);
+  // Everyday words only count mid-sentence in a sentence-case line.
+  assert.deepEqual(names("10 Best Native Singaporean Dishes You Must Try", "A local food guide."), []);
+  assert.deepEqual(names("New openings", "Native ingredients shine here. A cure for the Monday blues."), []);
+  assert.deepEqual(names("Where to drink", "This week Native is pouring foraged cocktails."), ["Native"]);
+  // Unusual names count anywhere, but only with their capital.
+  assert.deepEqual(names("Odette Named Asia's Best", "Odette tops the list again, ahead of Atlas."), ["Atlas", "Odette"]);
+  assert.deepEqual(names("an atlas of noodles", "maps and more"), []);
+});

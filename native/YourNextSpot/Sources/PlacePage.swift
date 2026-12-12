@@ -852,6 +852,14 @@ struct VisitPoster<Actions: View>: View {
                 .sensoryFeedback(.selection, trigger: page)
             } else if let f = visit.photoFiles.first {
                 photo(f, 0)
+            } else if let clip = visit.videoFiles.first {
+                // Only clips: the first one's opening frame stands in for a photo.
+                Color.clear
+                    .overlay { MediaPicture(item: MediaItem(id: clip, kind: .video, url: Videos.url(clip)), maxSide: 900) }
+                    .clipped()
+                    .overlay { PlayMark(size: 48) }
+                    .contentShape(Rectangle())
+                    .onTapGesture { onPhoto(0) }
             } else {
                 PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
             }
@@ -879,6 +887,17 @@ struct VisitPoster<Actions: View>: View {
         .frame(height: 210)
         .frame(maxWidth: .infinity)
         .clipped()
+        .overlay(alignment: .topLeading) {
+            // Clips live in the visit view: say there are some.
+            if !visit.videoFiles.isEmpty {
+                Label("\(visit.videoFiles.count)", systemImage: "play.fill")
+                    .font(.system(.caption, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(.black.opacity(0.4), in: Capsule())
+                    .padding(12)
+                    .accessibilityLabel(visit.videoFiles.count == 1 ? "1 video" : "\(visit.videoFiles.count) videos")
+            }
+        }
         .overlay(alignment: .topTrailing) {
             Menu { actions } label: {
                 Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white)

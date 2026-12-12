@@ -30,6 +30,12 @@ struct LogVisitView: View {
     /// Photos picked but still coming in from the library: shown as placeholders so nothing seems stuck.
     @State private var loadingPhotos = 0
     @State private var keptPhotos: [String] = []
+    /// Clips: already compressed and written (new ones), or already on the visit (kept ones).
+    @State private var videos: [String] = []
+    @State private var keptVideos: [String] = []
+    @State private var loadingVideos = 0
+    /// Set once the clips belong to a saved visit, so closing the sheet doesn't clear them away.
+    @State private var clipsSaved = false
     @State private var savedVisit: Visit? = nil
     @State private var saving = false
     @State private var loaded = false
@@ -61,6 +67,7 @@ struct LogVisitView: View {
     private var fingerprint: String {
         [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
+         (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
          String(costIsTable), String(tableSize), kind?.rawValue ?? ""].joined(separator: "\u{2}")
     }
     private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
@@ -82,6 +89,10 @@ struct LogVisitView: View {
     private var tint: Color { spot.experience.color }
     /// Ten photos a visit.
     private var photoRoom: Int { max(0, 10 - photos.count - keptPhotos.count - loadingPhotos) }
+    /// Three clips a visit.
+    private var videoRoom: Int { max(0, Videos.perVisit - videos.count - keptVideos.count - loadingVideos) }
+    /// What one trip to the picker may bring back.
+    private var pickRoom: Int { max(1, photoRoom + videoRoom) }
     private var isEdit: Bool { editing != nil }
 
     var body: some View {
@@ -254,8 +265,12 @@ struct LogVisitView: View {
                 // re-adds or reshuffles earlier picks. Photos come in one by one, shrunk off the main thread.
                 guard !items.isEmpty else { return }
                 photoItems = []
-                let picked = Array(items.prefix(photoRoom))
-                withAnimation(.snappy) { loadingPhotos += picked.count }
+                let clips = Array(items.filter(Videos.isVideo).prefix(videoRoom))
+                let picked = Array(items.filter { !Videos.isVideo($0) }.prefix(photoRoom))
+                if items.filter(Videos.isVideo).count > clips.count {
+                    store.banner = "Three videos a visit. The first \(Videos.perVisit) are in."
+                }
+                withAnimation(.snappy) { loadingPhotos += picked.count; loadingVideos += clips.count }
                 Task {
                     for item in picked {
                         let img = await PhotoLoad.image(item)
@@ -265,10 +280,22 @@ struct LogVisitView: View {
                         }
                     }
                 }
+                // Clips are cut to a minute and shrunk to 720p HEVC as they come in, one at a time.
+                Task {
+                    for item in clips {
+                        let name = await VideoPrep.importClip(item)
+                        withAnimation(.snappy) {
+                            loadingVideos = max(0, loadingVideos - 1)
+                            if let name { videos.append(name) } else { store.banner = "That video couldn't be added." }
+                        }
+                    }
+                }
             }
             .onChange(of: visitDate) { _, d in
                 if !momentTouched { withAnimation(.snappy) { moment = spot.experience.moment(at: d) } }
             }
+            // Cancelled: the clips written for this log go too (saved ones belong to the visit).
+            .onDisappear { if !clipsSaved { Videos.discard(videos) } }
             .onAppear {
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
@@ -299,6 +326,7 @@ struct LogVisitView: View {
             note = v.note
             with = v.with
             keptPhotos = v.photoFiles
+            keptVideos = v.videoFiles
             rank = store.ranked(spot.experience).firstIndex { Outlet.same($0, spot) }
         } else {
             answers = spot.experience.questions.map { _ in "" }
@@ -333,7 +361,10 @@ struct LogVisitView: View {
     }
 
     private func finishSave(files: [String]) {
-        if let editing { Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) }) }
+        if let editing {
+            Photos.delete(editing.photoFiles.filter { !keptPhotos.contains($0) })
+            Videos.delete(editing.videoFiles.filter { !keptVideos.contains($0) })
+        }
         // The order as rows, plus readable text for older builds.
         if let i = spot.experience.questions.firstIndex(where: { $0.key == "order" }), i < answers.count { answers[i] = OrderItem.text(dishes) }
         var a: [String: String] = [:]
@@ -358,7 +389,9 @@ struct LogVisitView: View {
         if dishes.isEmpty { a["order"] = nil }
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
-                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files)
+                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
+                          videoFiles: keptVideos + videos)
+        clipsSaved = true
         result = store.undoable(isEdit ? "Saved your changes to \(spot.name)" : "Logged \(spot.name)") {
             if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
             return store.log(visit, rankPosition: rank)
@@ -487,12 +520,13 @@ struct LogVisitView: View {
 
     private var photoRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if photos.isEmpty && keptPhotos.isEmpty && loadingPhotos == 0 {
+            if photos.isEmpty && keptPhotos.isEmpty && loadingPhotos == 0 && videos.isEmpty && keptVideos.isEmpty && loadingVideos == 0 {
                 // Nothing yet: one big, full-width place to drop them.
-                PhotosPicker(selection: $photoItems, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
+                PhotosPicker(selection: $photoItems, maxSelectionCount: 10 + Videos.perVisit, selectionBehavior: .ordered,
+                             matching: .any(of: [.images, .videos])) {
                     VStack(spacing: 8) {
                         Image(systemName: "photo.badge.plus").scaledFont(28, .medium, cap: 1.35)
-                        Text("Add photos").font(Typo.headline)
+                        Text("Add photos or videos").font(Typo.headline)
                         Text("The food, the table, the view").font(Typo.caption).foregroundStyle(.secondary)
                     }
                     .foregroundStyle(tint)
@@ -533,14 +567,34 @@ struct LogVisitView: View {
                                 }
                                 .transition(.scale.combined(with: .opacity))
                         }
-                        ForEach(0..<loadingPhotos, id: \.self) { _ in
+                        ForEach(keptVideos + videos, id: \.self) { f in
+                            VideoThumb(name: f)
+                                .frame(width: 130, height: 150)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    Button {
+                                        withAnimation(.snappy) {
+                                            if videos.contains(f) { videos.removeAll { $0 == f }; Videos.discard([f]) }
+                                            else { keptVideos.removeAll { $0 == f } }
+                                        }
+                                    } label: {
+                                        Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
+                                            .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
+                                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                                    }
+                                    .accessibilityLabel("Remove video")
+                                }
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                        ForEach(0..<(loadingPhotos + loadingVideos), id: \.self) { _ in
                             RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.08))
                                 .frame(width: 130, height: 150)
                                 .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
                                 .transition(.opacity)
                         }
-                        if photoRoom > 0 {
-                            PhotosPicker(selection: $photoItems, maxSelectionCount: photoRoom, selectionBehavior: .ordered, matching: .images) {
+                        if photoRoom + videoRoom > 0 {
+                            PhotosPicker(selection: $photoItems, maxSelectionCount: pickRoom, selectionBehavior: .ordered,
+                                         matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images) {
                                 VStack(spacing: 6) {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)

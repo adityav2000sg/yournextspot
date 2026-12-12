@@ -124,6 +124,8 @@ struct Visit: Identifiable, Hashable, Codable {
     var note: String
     var with: [String]
     var photoFiles: [String] = []
+    /// Short clips (720p HEVC, a minute at most), stored like photos: on this phone, backed up to the account.
+    var videoFiles: [String] = []
 
     /// "Sat 6 Dec" this year; "6 Dec 2025" for anything older, so last year's visits don't pass for this year's.
     var date: String {
@@ -145,7 +147,8 @@ struct Visit: Identifiable, Hashable, Codable {
     /// or area has to count as a change too.
     static func == (a: Visit, b: Visit) -> Bool {
         guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.moment == b.moment, a.rank == b.rank else { return false }
-        guard a.note == b.note, a.vibes == b.vibes, a.answers == b.answers, a.with == b.with, a.photoFiles == b.photoFiles else { return false }
+        guard a.note == b.note, a.vibes == b.vibes, a.answers == b.answers, a.with == b.with, a.photoFiles == b.photoFiles,
+              a.videoFiles == b.videoFiles else { return false }
         let p = a.place, q = b.place
         return p.id == q.id && p.name == q.name && p.area == q.area && p.city == q.city && p.cuisine == q.cuisine && p.experience == q.experience
     }
@@ -313,6 +316,7 @@ extension Visit {
         note = (try? c.decodeIfPresent(String.self, forKey: .note)) ?? ""
         with = (try? c.decodeIfPresent([String].self, forKey: .with)) ?? []
         photoFiles = (try? c.decodeIfPresent([String].self, forKey: .photoFiles)) ?? []
+        videoFiles = (try? c.decodeIfPresent([String].self, forKey: .videoFiles)) ?? []
     }
 }
 
@@ -577,11 +581,12 @@ final class Store: ObservableObject {
         visits.removeAll { $0.id == v.id }
         enqueue(.deleteVisit(v.id))
         // The photos go once Undo has had its chance, and only if the visit didn't come back.
-        let files = v.photoFiles, id = v.id
+        let files = v.photoFiles, clips = v.videoFiles, id = v.id
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(8))
             guard let self, !self.visits.contains(where: { $0.id == id }) else { return }
             Photos.delete(files)
+            Videos.delete(clips)
         }
     }
 
@@ -895,6 +900,14 @@ final class Store: ObservableObject {
         save()
     }
 
+    func attachVideos(_ byVisit: [String: [String]]) {
+        for (id, files) in byVisit {
+            guard let i = visits.firstIndex(where: { $0.id == id }) else { continue }
+            visits[i].videoFiles += files.filter { !visits[i].videoFiles.contains($0) }
+        }
+        save()
+    }
+
     private func listBody(_ id: String) -> ListDTO? {
         if id == Self.hitListKey { return ListDTO(name: "Hit list", emoji: "📌", items: wantToGo.map { .init(placeKey: $0.id, place: .init($0)) }) }
         guard let l = lists.first(where: { $0.id == id }) else { return nil }
@@ -916,9 +929,12 @@ final class Store: ObservableObject {
             let waiting = Set(pending.map(\.target)).union(rejected)
 
             let photoIndex = Dictionary(visits.map { ($0.id, $0.photoFiles) }, uniquingKeysWith: { a, _ in a })
+            let videoIndex = Dictionary(visits.map { ($0.id, $0.videoFiles) }, uniquingKeysWith: { a, _ in a })
             var merged: [Visit] = [], have = Set<String>()
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
-                merged.append(o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey)))
+                var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
+                v.videoFiles = videoIndex[o.clientKey] ?? []
+                merged.append(v)
             }
             // Yours wins for anything still on its way up (an edit the server hasn't got yet, a visit it refused).
             // A delete on its way up isn't here, so the server's old copy doesn't come back either.

@@ -14,6 +14,7 @@ struct MediaItem: Identifiable, Hashable {
     /// Your own visit's photos, in the order you added them.
     static func of(_ v: Visit) -> [MediaItem] {
         v.photoFiles.map { MediaItem(id: $0, kind: .photo, file: $0) }
+            + v.videoFiles.map { MediaItem(id: $0, kind: .video, url: Videos.url($0)) }
     }
 }
 

@@ -43,6 +43,31 @@ function drawCard(cv, spec0, scale = 2, opts = {}) {
   }
   ctx.restore();
 
+  // 2b. Engraving: a fine guilloche rosette around the C in the type's colour, like the line work on a banknote
+  // or a metal card. Fills the dark plate without crowding the text (the floor below fades it out).
+  if (opts.engrave) {
+    const [r, gg, bb] = hexRGB(spec.engraveC || spec.front[1]);
+    const a = spec.arc || { cx: 0.5, cy: 0.32 };
+    const cx = a.cx * W, cy = a.cy * H;
+    const u = scale * (opts.engraveScale || 1);
+    ctx.save();
+    ctx.lineWidth = 0.55 * scale;
+    for (let i = 0; i < 64; i++) {
+      const R0 = (28 + i * 4.6) * u;
+      ctx.beginPath();
+      for (let d = 0; d <= 720; d++) {
+        const th = d * Math.PI / 360;
+        const rr = R0 + 4.2 * u * Math.sin(14 * th + i * 0.42) + 2.4 * u * Math.sin(6 * th - i * 0.27);
+        const x = cx + rr * Math.cos(th), y = cy + rr * Math.sin(th);
+        d ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      const k = Math.max(0, 1 - i / 64);
+      ctx.strokeStyle = `rgba(${r},${gg},${bb},${(light ? 0.16 : 0.13) * (0.35 + 0.65 * k)})`;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // 3. The ribbon, on its own layer so it can glow.
   const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
   const lc = layer.getContext('2d');

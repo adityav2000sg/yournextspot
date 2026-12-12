@@ -4,10 +4,10 @@ window.render = (key, kind, scale) => {
   // The poster is the whole iOS 27 card: the Spots count top right, your type and name at the bottom. The logo
   // is NOT drawn here: Wallet crops the art to fit the card, which cut it off, so it goes in the pass's
   // primaryLogo slot instead. There's no QR on it (Wallet puts the code mid-card, right through the art), so the
-  // C sits centre. (Pass { logo: LOGOS.light } to drawCard for a mockup with the logo in place.)
-  if (kind === 'poster') drawCard(cv, t, scale, { grain: false, arc: { cy: 0.37 } });
+  // C sits a little above centre so the details row has room, with fine engraving around it. (Pass { logo: LOGOS.light } to drawCard for a mockup with the logo in place.)
+  if (kind === 'poster') drawCard(cv, t, scale, { grain: false, engrave: true, arc: { cy: 0.33 } });
   else if (kind === 'posterqr') drawCard(cv, t, scale, { grain: false, arc: { cy: 0.25, r: 0.19 }, over: { width: Math.min(t.width, 0.14) } });
-  else if (kind === 'wide') drawCard(cv, t, scale, { w: 343, h: 216, arc: { cx: 0.74, cy: 0.46, r: 0.17 }, over: { width: Math.min(t.width, 0.1), lines: 220 }, grain: false });
+  else if (kind === 'wide') drawCard(cv, t, scale, { w: 343, h: 216, engrave: true, engraveScale: 0.6, arc: { cx: 0.74, cy: 0.46, r: 0.17 }, over: { width: Math.min(t.width, 0.1), lines: 220 }, grain: false });
   else if (kind === 'strip') drawCard(cv, t, scale, { w: 375, h: 123, arc: { cx: 0.84, cy: 0.5, r: 0.085 }, over: { width: Math.min(t.width, 0.05), lines: 160, pools: [], floorA: 1 }, grain: false });
   return cv.toDataURL('image/png');
 };

@@ -184,6 +184,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const name = user.displayName?.trim() || "Chili";
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
+  const cityCount = Math.max(cities, spots ? 1 : 0);
   const colour = colourFor(a.key);
   const back = [
     { key: "about", label: a.title, value: a.line },
@@ -207,22 +208,21 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     foregroundColor: rgb(colour.fg),
     labelColor: rgb(colour.label),
     footerBackgroundColor: rgb(colour.bg),
-    // iOS 27 and later: the poster. The art is the whole face; the Chili logo sits in its own slot (primaryLogo),
-    // so Wallet never crops it with the art. Your type is the big title (no label makes it one) with your name
-    // right under it, the member number in the footer (the poster shows one footer field), the rest under the card.
+    // iOS 27 and later: the poster. The art is the whole face, engraved around the C; the Chili logo sits in its
+    // own slot (primaryLogo), so Wallet never crops it with the art. Primary fields (four at most): your type as
+    // the big title (no label makes it one), your name right under it, then your go-to (or when you usually go
+    // out) and your cities. The footer (the poster shows one) is the member number and since when. Field keys are
+    // unique across the pass, so nothing here repeats a back field's key.
     posterGeneric: {
       headerFields: [{ key: "spots", label: spots === 1 ? "Spot" : "Spots", value: spots }],
       primaryFields: [
         { key: "type", label: "", value: a.title },
         { key: "name", label: "", value: name },
+        ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : []),
+        { key: "cities", label: cityCount === 1 ? "City" : "Cities", value: cityCount },
       ],
-      footerFields: [{ key: "number", value: memberNumber(user.id) }],
-      additionalInfoFields: [
-        ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : []),
-        ...(a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : []),
-        { key: "cities", label: cities === 1 ? "City" : "Cities", value: Math.max(cities, spots ? 1 : 0) },
-        { key: "since", label: "On Chili since", value: since },
-      ],
+      footerFields: [{ key: "number", value: `${memberNumber(user.id)} · Since ${since}` }],
+      additionalInfoFields: goTo && a.peak ? [{ key: "peak", label: "Usually out", value: a.peak }] : [],
       backFields: back,
     },
     // iOS 26 and earlier keep the store card, with the art as its strip.
@@ -231,7 +231,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
       primaryFields: [{ key: "type", label: "Your type", value: a.title }],
       secondaryFields: [
         { key: "name", label: "Member", value: name },
-        { key: "cities", label: cities === 1 ? "City" : "Cities", value: Math.max(cities, spots ? 1 : 0), textAlignment: "PKTextAlignmentRight" },
+        { key: "cities", label: cityCount === 1 ? "City" : "Cities", value: cityCount, textAlignment: "PKTextAlignmentRight" },
       ],
       auxiliaryFields: [
         ...(goTo ? [{ key: "goto", label: "Go-to", value: goTo }] : []),

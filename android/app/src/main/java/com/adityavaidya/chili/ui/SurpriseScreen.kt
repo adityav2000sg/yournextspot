@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -90,7 +91,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The iPhone's SurpriseSheet: how far, what you're after, new or familiar, your taste, then Pick for me. The pick
  * comes up as a full card: photo, facts, why, what to order, the press, and everything you'd do next.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SurpriseScreen(nav: Nav, instant: Boolean, demoPick: Boolean = false) {
     val store = ChiliApp.store
@@ -147,6 +148,7 @@ fun SurpriseScreen(nav: Nav, instant: Boolean, demoPick: Boolean = false) {
                 Group("How far will you go?") {
                     val metres = Picks.stops[stop]
                     val anywhere = stop >= Picks.stops.size - 1
+                    val sliderColors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Ember.ember, inactiveTrackColor = E.ink.copy(alpha = 0.12f), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
                     Column(Modifier.fillMaxWidth().emberSurface(RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (anywhere) "Anywhere in $city" else "Within ${Picks.label(metres)}", style = Typo.headline, color = E.ink)
                         Slider(
@@ -155,7 +157,15 @@ fun SurpriseScreen(nav: Nav, instant: Boolean, demoPick: Boolean = false) {
                                 if (n != stop) { stop = n; TastePrefs.reach = n; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                             },
                             valueRange = 0f..(Picks.stops.size - 1).toFloat(), steps = Picks.stops.size - 2,
-                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Ember.ember, inactiveTrackColor = E.ink.copy(alpha = 0.12f), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+                            colors = sliderColors,
+                            // The iPhone's slider: a round white thumb on a thin track, no stops drawn.
+                            thumb = { Box(Modifier.size(28.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(Color.White)) },
+                            track = { st ->
+                                SliderDefaults.Track(
+                                    sliderState = st, modifier = Modifier.height(4.dp), colors = sliderColors,
+                                    drawStopIndicator = null, drawTick = { _, _ -> }, thumbTrackGapSize = 0.dp,
+                                )
+                            },
                         )
                         if (!anywhere) {
                             val walk = Math.round(metres / 80).toInt(); val car = Math.round(metres / 350).toInt() + 3

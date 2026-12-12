@@ -410,7 +410,7 @@ object Showdown {
     private fun startDemo(stage: String) {
         reset()
         meId = "me"; secret = "demo"; clockOffset = 0.0
-        room = SDRoom(code = "K7MX4P", version = 1, hostId = "me", vibe = vibe.id, serverNow = now, players = listOf(SDPlayer("me", myName)))
+        room = SDRoom(code = "K7MX", version = 1, hostId = "me", vibe = vibe.id, serverNow = now, players = listOf(SDPlayer("me", myName)))
         myPicks.addAll(pickable.take(4).map { it.key })
         nearbyPicks = demoNearby
         bots = scope.launch {

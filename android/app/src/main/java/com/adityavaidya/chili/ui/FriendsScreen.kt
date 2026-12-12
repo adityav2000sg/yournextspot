@@ -124,6 +124,7 @@ fun FriendsScreen(nav: Nav, invite: String?, inviteHandled: () -> Unit) {
     val feed by store.feed.collectAsState()
     val visits by store.visits.collectAsState()
     var entering by remember { mutableStateOf(false) }
+    var contacts by remember { mutableStateOf(false) }
     var showdownCode by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, Person>?>(null) }
@@ -214,12 +215,13 @@ fun FriendsScreen(nav: Nav, invite: String?, inviteHandled: () -> Unit) {
                 // The feed: one line per friend, opened on tap.
                 FeedSummary(feed, open, { id -> open = if (id in open) open - id else open + id }, nav, Modifier.padding(horizontal = FM).padding(top = 28.dp))
             }
-            FriendCodeCard(me?.inviteCode, onShare = { shareInvite(context, me?.inviteUrl, me?.inviteCode) }, onEnterCode = { entering = true }, modifier = Modifier.padding(horizontal = FM).padding(top = 52.dp))
+            FriendCodeCard(me?.inviteCode, onShare = { shareInvite(context, me?.inviteUrl, me?.inviteCode) }, onEnterCode = { entering = true }, onContacts = { contacts = true }, modifier = Modifier.padding(horizontal = FM).padding(top = 52.dp))
             ShowdownEntryCard(onStart = { nav.push(Route.Showdown()) }, onCode = { showdownCode = true }, closing = true, modifier = Modifier.padding(top = 52.dp))
         }
         if (!signedIn) Spacer(Modifier.height(TabBarClearance))
     }
 
+    if (contacts) ContactsSheet { contacts = false }
     if (entering) CodeDialog(
         "Add a friend by code", "Their code is their name and a number, like MAYA4821, on their profile in Chili. They get a request and say yes. They don't need yours.", "MAYA4821", "Send request",
         onDismiss = { entering = false },
@@ -420,7 +422,7 @@ private fun FeedSummary(feed: List<FeedItem>, open: Set<String>, toggle: (String
 
 /** Add people, as a poster: your code big and hot, then share and copy, then a code to enter. */
 @Composable
-private fun FriendCodeCard(code: String?, onShare: () -> Unit, onEnterCode: () -> Unit, modifier: Modifier) {
+private fun FriendCodeCard(code: String?, onShare: () -> Unit, onEnterCode: () -> Unit, onContacts: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(2000); copied = false } }
@@ -440,8 +442,8 @@ private fun FriendCodeCard(code: String?, onShare: () -> Unit, onEnterCode: () -
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton("From contacts", icon = Icons.Filled.PersonAdd, onClick = onContacts)
             GlassButton("Enter a code", icon = Icons.Filled.Tag, onClick = onEnterCode)
-            GlassButton("Invite", icon = Icons.Filled.PersonAdd, onClick = onShare)
         }
         Text("Anyone with your code can send you a request. You say yes.", style = Typo.sys(13.5f), color = E.ink3)
     }

@@ -137,7 +137,7 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
             "log" -> if (first != null) nav.push(Route.Log(first))
             "search" -> nav.push(Route.Search)
             "settings" -> nav.push(Route.Settings)
-            "ranking" -> nav.push(Route.Spots(Experience.Restaurant, ranked = true))
+            "ranking" -> nav.push(Route.Spots(null, ranked = true))
             "spots" -> nav.push(Route.Spots())
             "map" -> nav.push(Route.Map)
             "recommend" -> nav.push(Route.Pick(true))

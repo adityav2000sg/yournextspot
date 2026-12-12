@@ -69,9 +69,9 @@ object Demo {
 
     val me = Me(id = "demo-me", displayName = "Aditya", inviteCode = "ADITYA4821", inviteUrl = "https://example.invalid/invite/ADITYA4821", memberSince = "2026-12-05T00:00:00Z")
 
-    private val priya = Person("f-priya", "Priya", spots = 48, thisMonthSpots = 6)
-    private val arjun = Person("f-arjun", "Arjun", spots = 31, thisMonthSpots = 2)
-    private val mei = Person("f-mei", "Mei", spots = 77, thisMonthSpots = 9)
+    private val priya = Person("f-priya", "Priya", spots = 1, thisMonthSpots = 1)
+    private val arjun = Person("f-arjun", "Arjun", spots = 1, thisMonthSpots = 1)
+    private val mei = Person("f-mei", "Mei", spots = 1, thisMonthSpots = 1)
 
     val friends = FriendsResult(friends = listOf(priya, arjun, mei))
 

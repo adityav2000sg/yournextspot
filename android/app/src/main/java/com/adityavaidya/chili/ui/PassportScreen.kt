@@ -590,9 +590,20 @@ private fun Cities(d: PassportData, filter: Experience?, nav: Nav, modifier: Mod
         Column {
             d.cities.forEach { (id, n, cc) ->
                 Column(Modifier.fillMaxWidth().rowPress { nav.push(Route.Spots(filter)) }.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cities[id]?.let { c -> LaunchedEffect(c.id) { com.adityavaidya.chili.data.CityIndexes.load(c) } }
+                    val index = com.adityavaidya.chili.data.CityIndexes.of(id)?.count(filter) ?: 0
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(listOf(flag(cc), id).filter { it.isNotEmpty() }.joinToString(" "), style = display(25f, -0.7f), color = E.ink, modifier = Modifier.weight(1f))
-                        Text("$n ${if (n == 1) "spot" else "spots"}", style = Typo.sys(13.5f), color = E.ink2)
+                        if (index > 0) {
+                            val share = minOf(1.0, n.toDouble() / index) * 100
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(String.format(java.util.Locale.UK, if (share < 1) "%.2f%%" else "%.1f%%", share)) }
+                                    append(" explored")
+                                },
+                                style = Typo.sys(13.5f), color = E.ink2,
+                            )
+                        } else Text("$n ${if (n == 1) "spot" else "spots"}", style = Typo.sys(13.5f), color = E.ink2)
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(E.ink.copy(alpha = 0.1f))) {
                         Box(Modifier.width(maxWidth * (n.toFloat() / most)).fillMaxHeight().clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFFFFC46B), Ember.ember))))
@@ -600,6 +611,8 @@ private fun Cities(d: PassportData, filter: Experience?, nav: Nav, modifier: Mod
                 }
             }
         }
+        if (d.cities.any { (com.adityavaidya.chili.data.CityIndexes.of(it.first)?.total ?: 0) > 0 })
+            Text("Counted against every café, bar and restaurant on OpenStreetMap.", style = Typo.sys(13f), color = E.ink3)
         TextLink("By country, and by kind") { nav.push(Route.Spots(filter)) }
     }
 }

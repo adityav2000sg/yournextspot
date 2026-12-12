@@ -4,9 +4,11 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -115,5 +117,28 @@ fun FriendProfileScreen(nav: Nav, id: String, name: String) {
         text = { Text("You'll stop seeing each other's spots.") },
         confirmButton = { TextButton({ removing = false; scope.launch { runCatching { store.removeFriend(Person(id, name)) }; nav.pop() } }) { Text("Remove", color = Ember.ember) } },
         dismissButton = { TextButton({ removing = false }) { Text("Cancel") } },
+    )
+}
+
+private val reportReasons = listOf("inappropriate" to "Inappropriate", "spam" to "Spam", "harassment" to "Harassment", "misleading" to "Misleading", "other" to "Something else")
+
+/** Report someone, with the option to block them too. */
+@Composable
+private fun ReportDialog(name: String, onDismiss: () -> Unit, send: (reason: String, block: Boolean) -> Unit) {
+    var reason by remember { mutableStateOf("inappropriate") }
+    var block by remember { mutableStateOf(true) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = E.char,
+        title = { Text("Report $name", color = E.ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                reportReasons.forEach { (k, label) -> Chip(label, reason == k) { reason = k } }
+                Spacer(Modifier.height(6.dp))
+                Chip("Also block $name", block) { block = !block }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ send(reason, block) }) { Text("Report", color = Ember.ember) } },
+        dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text("Cancel", color = E.ink) } },
     )
 }

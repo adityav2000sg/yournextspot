@@ -7,7 +7,8 @@ import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } 
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
 import { geminiGrounded, geminiJson, spend } from "../lib/gemini.js";
 import { feedsFor } from "../lib/buzz.js";
-import { brandKey } from "../lib/placeMatch.js";
+import { brandKey, normName } from "../lib/placeMatch.js";
+import { instaLines } from "../lib/insta.js";
 import {
   areaQueries, buildProfile, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
 } from "../lib/recsEngine.js";
@@ -78,6 +79,9 @@ const body = z.object({
   here: z.object({ lat: z.number(), lng: z.number(), radius: z.number().min(100).max(40_000).default(1500) }).optional(),
   // Newer apps can show places that weren't among their candidates (found by the area search): key "g:<Google id>".
   includeFound: z.boolean().default(false),
+  // Names /recs/instagram gave this person moments ago (food creators on Instagram are posting about them). The phone
+  // shows Google's search chip with any pick they vouch for; nothing of it is kept on either side.
+  instagram: z.array(z.string().min(1).max(120)).max(20).default([]),
 });
 
 const TAG_VERSION = 2;
@@ -430,7 +434,8 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const buzz = await buzzFor(b.city).catch(() => []);
 
   // Who vouches for a pick, shown with it: your own favourite, a friend, a guide, the press, or people with your taste.
-  type Vouch = { kind: "favourite" | "friend" | "guide" | "press" | "people"; line: string; source?: string; url?: string };
+  type Vouch = { kind: "favourite" | "friend" | "guide" | "instagram" | "press" | "people"; line: string; source?: string; url?: string };
+  const insta = b.instagram.map((name) => ({ name, nameKey: normName(name) })).filter((x) => x.nameKey);
   type Scored = {
     c: Cand; t?: Tag; g?: Area; score: number; reason: string; personal: boolean; proven: boolean; bz?: (typeof buzz)[number]; been: boolean;
     gv?: GuideVote; vouch?: Vouch;
@@ -452,11 +457,13 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     const peers = peerBoost.get(c.key) ?? 0;
     const gv = matchGuide(c.name, c.kind, b.city);
     const fv = friendVotes.get(c.key);
+    const iv = insta.length ? matchBuzz(c.name, insta) : undefined;
 
     let score = qualityScore({ rating: g?.rating, count: g?.count, reputation: t?.reputation, buzz: bz ? 1 + bz.score : 0, peers });
     if (c.website) score += 0.3;
     if (gv) score += gv.weight;
     if (fv) score += 2 + 0.5 * Math.min(2, fv.length - 1);
+    if (iv) score += 1.5;
     let reason = "", personal = false;
     if (t) {
       score += tasteFit(t, profile);
@@ -495,6 +502,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     if (been && lovedBrands.has(brand)) vouch = { kind: "favourite", line: reason };
     else if (fv) vouch = { kind: "friend", line: fv.length === 1 ? `${fv[0]} loved it` : `${fv[0]} and ${fv.length - 1} more friend${fv.length > 2 ? "s" : ""} loved it` };
     else if (gv) vouch = { kind: "guide", line: gv.line, source: gv.source, ...(gv.url ? { url: gv.url } : {}) };
+    else if (iv) vouch = { kind: "instagram", line: "Food creators are posting about it on Instagram", source: "Instagram, via Google Search" };
     else if (bz) vouch = { kind: "press", line: buzzLine(bz), source: bz.top.source, url: bz.top.url };
     else if (peers > 0) vouch = { kind: "people", line: "People with your taste loved it" };
     if (vouch) { reason = vouch.line; personal = personal || vouch.kind === "favourite" || vouch.kind === "friend"; }
@@ -609,16 +617,55 @@ mall food unless they go for that), and good-looking if they care about looks. G
   res.json({ picks: out });
 });
 
-/** Today's use of the capped lookups behind picks: counts only, for checking whether picks ran out of Google ratings. */
+/**
+ * Today's use of the capped lookups behind picks, and whether each city's food press is being read: counts only, for
+ * checking whether picks ran out of Google ratings or the press feeds went quiet.
+ */
 recsRouter.get("/recs/usage", async (_req, res) => {
   const day = new Date().toISOString().slice(0, 10);
-  const rows = await prisma.aiUsage.findMany({ where: { day, kind: { in: ["google-rating", "recs-rerank", "recs-tag"] } } });
+  const rows = await prisma.aiUsage.findMany({ where: { day, kind: { in: ["google-rating", "recs-rerank", "recs-tag", "insta"] } } });
   const used = (k: string) => rows.find((r) => r.kind === k)?.count ?? 0;
+  const press = await prisma.buzzCity.findMany({ orderBy: { city: "asc" } });
   res.json({
     day,
     googleRatings: { used: used("google-rating"), cap: env.googleRatingsDailyCap },
     rerank: { used: used("recs-rerank"), cap: env.recsRerankDailyCap },
+    instagram: { used: used("insta"), cap: env.instaDailyCap },
+    press: press.map((p) => ({ city: p.city, readAt: p.refreshedAt, feedsOk: p.feedsOk, feedsFailed: p.feedsFailed.length, articles: p.articles, mentions: p.mentions })),
   });
+});
+
+/**
+ * What food creators on Instagram have been recommending around here lately, found through Google Search (public
+ * Instagram posts from creators and businesses are on Google). Shown only to the person who asked, with Google's
+ * search chip, and never stored (Gemini grounding terms). The phone resolves the names on Apple Maps, adds the ones in
+ * reach to its candidates, and passes the names to /recs/rank as a vote. Only names backed by at least one
+ * instagram.com result come back.
+ */
+recsRouter.post("/recs/instagram", requireAuth, async (req, res) => {
+  const q = z.object({
+    city: z.string().min(1).max(80),
+    area: z.string().max(80).default(""),
+    kind: z.enum(["coffee", "bar", "restaurant", ""]).default(""),
+  }).safeParse(req.body);
+  if (!q.success) return res.status(400).json({ error: "Check the request." });
+  const userId = me(req).userId;
+  if (!env.geminiApiKey) return res.json({ places: [], searchHtml: "", reason: "off" });
+  if (!(await spend(`insta:${userId}`, env.instaPerUser)) || !(await spend("insta", env.instaDailyCap))) {
+    return res.json({ places: [], searchHtml: "", reason: "cap" });
+  }
+  const { city, area, kind } = q.data;
+  const what = kind === "coffee" ? "cafés and coffee spots" : kind === "bar" ? "bars and cocktail spots" : kind === "restaurant" ? "restaurants" : "restaurants, cafés and bars";
+  const where = area ? `${area}, ${city}` : city;
+  const prompt = `Find ${what} in or near ${where} that food creators and food accounts on Instagram have been recommending in the
+last three months. Search Instagram posts and Reels (site:instagram.com) and recent roundups of places that are popular on Instagram.
+Reply with up to 12 lines and nothing else. Each line exactly: Venue name | why people go, max 8 words.
+Only real venues in ${city} that are open. No chains, food courts, hawker stalls or kiosks.`;
+  const g = await geminiGrounded(prompt, { timeoutMs: 15_000 });
+  if (!g) return res.json({ places: [], searchHtml: "", reason: "no-answer" });
+  const fromInstagram = g.sources.filter((s) => /instagram/i.test(s.title) || /instagram\.com/i.test(s.uri)).length;
+  const places = fromInstagram ? instaLines(g.text) : [];
+  res.json({ places, searchHtml: g.searchHtml, fromInstagram, ...(places.length ? {} : { reason: "no-instagram" }) });
 });
 
 

@@ -80,6 +80,10 @@ model User {
   // Sign in with Apple refresh token, encrypted (lib/appleRevoke.ts). Revoked when the account is deleted.
   appleRefreshToken      String?
   shareVisits            Boolean         @default(true)
+  // What friends see on a visit beyond the verdict, dishes and note. Off until the person turns them on.
+  sharePhotos            Boolean         @default(false)
+  shareCompany           Boolean         @default(false)
+  shareSpend             Boolean         @default(false)
   // Opt-in public page of their top 10 places (/u/<friendCode>): names and areas only, never dates, notes or companions.
   publicList             Boolean         @default(false)
   homeCity               String?

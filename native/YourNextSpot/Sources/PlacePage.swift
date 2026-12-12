@@ -258,8 +258,11 @@ struct PlacePage: View {
                 .buttonStyle(.row)
                 .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
             }
-            Hairline()
-            WordOnTheStreet(place: place)
+            // What people are saying is read by AI on our server: only while that's switched on.
+            if Session.shared.user?.ai == true {
+                Hairline()
+                WordOnTheStreet(place: place)
+            }
             Hairline()
         }
     }

@@ -244,8 +244,8 @@ struct PlacePage: View {
             }
             ForEach(Array(fv.enumerated()), id: \.element.id) { i, f in
                 Hairline()
-                // Tap a friend to see their profile.
-                ZoomLink(value: Route.friend(f.friend)) {
+                // Tap a friend to see their visit here.
+                ZoomLink(value: Route.friendVisit(f)) {
                     HStack(spacing: 10) {
                         Text(i == 0 ? "Friends" : "").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
@@ -264,14 +264,14 @@ struct PlacePage: View {
         }
     }
 
-    /// One friend's visit, up top: who and when (tap for their Passport), their verdict, then what they said.
+    /// One friend's visit, up top: who and when (tap for the whole visit), their verdict, then what they said.
     private func friendTake(_ v: FriendVisit) -> some View {
         let name = v.friend.name.split(separator: " ").first.map(String.init) ?? v.friend.name
         let sameYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
         let date = sameYear ? v.visitDate.formatted(.dateTime.day().month(.wide)) : v.visitDate.formatted(.dateTime.day().month(.wide).year())
         let hot = v.rating == .obsessed
         return VStack(alignment: .leading, spacing: 14) {
-            ZoomLink(value: Route.friend(v.friend)) {
+            ZoomLink(value: Route.friendVisit(v)) {
                 HStack(spacing: 12) {
                     Avatar(friend: v.friend, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
@@ -285,7 +285,7 @@ struct PlacePage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.row)
-            .accessibilityHint("Opens \(name)'s Passport")
+            .accessibilityHint("Opens \(name)'s visit")
             HStack(spacing: 7) {
                 Circle().fill(hot ? AnyShapeStyle(Color.white) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)
                 Text(v.rating.word).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hot ? Color.white : Ember.ink)
@@ -387,8 +387,8 @@ struct PlacePage: View {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 SectionHeader(title: "Friends who've been")
                 ForEach(fv) { f in
-                    // Tap a friend to see their profile.
-                    ZoomLink(value: Route.friend(f.friend)) {
+                    // Tap a friend to see their visit here.
+                    ZoomLink(value: Route.friendVisit(f)) {
                         CardBox {
                             HStack(alignment: .top, spacing: 12) {
                                 Avatar(friend: f.friend)

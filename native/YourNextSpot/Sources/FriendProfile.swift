@@ -372,7 +372,7 @@ struct FriendProfileView: View {
                     let shown = showAll ? visits : Array(visits.prefix(8))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
                         if i > 0 { Divider().padding(.leading, 60) }
-                        ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
+                        ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
                     }
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

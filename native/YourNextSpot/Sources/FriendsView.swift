@@ -101,7 +101,7 @@ struct FriendsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             .navigationDestination(for: FriendTake.self) { t in
-                PlacePage(place: t.visit.place, take: t.visit).modifier(TakeZoom(id: t.visit.id))
+                FriendVisitView(visit: t.visit).modifier(TakeZoom(id: t.visit.id))
             }
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
             .toolbar(.visible, for: .tabBar)

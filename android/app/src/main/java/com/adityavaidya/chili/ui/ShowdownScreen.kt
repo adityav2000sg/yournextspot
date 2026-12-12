@@ -355,7 +355,7 @@ private fun SDLobby() {
                 Text("What's the mood?", style = display(24f, -0.5f), color = E.ink)
                 if (sd.isHost) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SDVibe.all.forEach { v -> Chip(v.id, sd.vibe == v) { sd.setVibe(v) } }
+                        SDVibe.all.forEach { v -> Chip(v.id, sd.vibe == v) { sd.pickVibe(v) } }
                     }
                     Text("We'll add up to ten places near you that fit, on top of everyone's hit lists.", style = Typo.subheadline, color = E.ink2)
                 } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

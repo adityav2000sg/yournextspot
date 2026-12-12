@@ -227,7 +227,7 @@ object Showdown {
         scope.launch { sendPicks() }
     }
 
-    fun setVibe(v: SDVibe) {
+    fun pickVibe(v: SDVibe) {
         vibe = v
         scope.launch { findNearby(); sendPicks() }
     }

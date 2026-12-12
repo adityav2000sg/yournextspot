@@ -134,15 +134,19 @@ fun SpotsMap(spots: List<Spot>, dark: Boolean, modifier: Modifier = Modifier, fi
         if (focus != null) {
             m.cameraPosition = CameraPosition.Builder().target(focus).zoom(14.5).build()
         } else if (!fitted && placed.isNotEmpty()) {
-            fitted = true
             // Fit the city you've logged most in, not every city at once (a world view tells you nothing).
             val city = placed.groupBy { it.place.city ?: "" }.maxBy { it.value.size }.value
-            if (city.size == 1) {
-                m.cameraPosition = CameraPosition.Builder().target(LatLng(city[0].place.lat!!, city[0].place.lng!!)).zoom(13.0).build()
-            } else {
-                val b = LatLngBounds.Builder().apply { city.forEach { include(LatLng(it.place.lat!!, it.place.lng!!)) } }.build()
-                runCatching { m.moveCamera(CameraUpdateFactory.newLatLngBounds(b, fitPadding)) }
+            val fit = {
+                if (city.size == 1) {
+                    m.cameraPosition = CameraPosition.Builder().target(LatLng(city[0].place.lat!!, city[0].place.lng!!)).zoom(13.0).build()
+                } else {
+                    val b = LatLngBounds.Builder().apply { city.forEach { include(LatLng(it.place.lat!!, it.place.lng!!)) } }.build()
+                    m.moveCamera(CameraUpdateFactory.newLatLngBounds(b, fitPadding))
+                }
             }
+            // The map needs its size before it can fit bounds; wait for layout if it hasn't happened yet.
+            if (view.width > 0 && view.height > 0) { if (runCatching(fit).isSuccess) fitted = true }
+            else view.post { if (runCatching(fit).isSuccess) fitted = true }
         }
     }
 

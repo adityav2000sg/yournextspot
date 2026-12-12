@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { isDue } from "../server/src/lib/buzzJob.ts";
+
+const H = 3_600_000, now = Date.parse("2026-12-12T14:00:00Z");
+const ago = (h: number) => new Date(now - h * H);
+
+test("a city never read is due", () => assert.equal(isDue(undefined, now), true));
+test("a good read waits a week", () => {
+  assert.equal(isDue({ refreshedAt: ago(24), articles: 12 }, now), false);
+  assert.equal(isDue({ refreshedAt: ago(7 * 24), articles: 12 }, now), true);
+});
+test("a read that found nothing tries again after 6 hours, not a week", () => {
+  assert.equal(isDue({ refreshedAt: ago(2), articles: 0 }, now), false);
+  assert.equal(isDue({ refreshedAt: ago(6), articles: 0 }, now), true);
+  assert.equal(isDue({ refreshedAt: ago(5 * 24 + 12), articles: 0 }, now), true);
+});

@@ -144,7 +144,18 @@ export async function refreshCity(city: string, feeds: Feed[]): Promise<void> {
 
 let running = false;
 
-/** Every 6 hours, refresh any city whose feeds haven't been read for a week. */
+/**
+ * A city is due when it has never been read, its last read is a week old, or its last read found nothing (every
+ * Gemini call failed, or nothing new was out) and is 6 hours old. Without that last rule one bad run waits a
+ * week: on 7 Dec every city ran while the Gemini model was 404ing, so nothing was read until the 14th.
+ */
+export function isDue(row: { refreshedAt: Date; articles: number } | undefined, now = Date.now()): boolean {
+  if (!row) return true;
+  const age = now - row.refreshedAt.getTime();
+  return age >= REFRESH_DAYS * 86_400_000 || (row.articles === 0 && age >= 6 * 3_600_000);
+}
+
+/** Every 6 hours, refresh any city that's due (see isDue). */
 export function startBuzzRefresh(): void {
   if (!env.geminiApiKey) return;
   const tick = async () => {
@@ -152,10 +163,9 @@ export function startBuzzRefresh(): void {
     running = true;
     try {
       const feeds = allFeeds();
-      const done = new Map((await prisma.buzzCity.findMany()).map((c) => [c.city, c.refreshedAt]));
+      const done = new Map((await prisma.buzzCity.findMany()).map((c) => [c.city, c]));
       for (const city of Object.keys(feeds)) {
-        const last = done.get(city);
-        if (last && Date.now() - last.getTime() < REFRESH_DAYS * 86_400_000) continue;
+        if (!isDue(done.get(city))) continue;
         await refreshCity(city, feeds[city]);
       }
     } catch (e) {

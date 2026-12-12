@@ -1,9 +1,10 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Prisma } from "@prisma/client";
-import { env } from "../env.js";
+import { env, hasEmail } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
@@ -11,7 +12,7 @@ import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRev
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { blockedIds } from "../lib/social.js";
-import { sendReportAlert } from "../lib/email.js";
+import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
 import { validTimeZone } from "../lib/archetype.js";
@@ -194,6 +195,62 @@ nativeRouter.post("/auth/google", async (req, res) => {
   } catch {
     res.status(401).json({ error: "Google sign-in could not be verified. Try again." });
   }
+});
+
+// ---------- Email code sign-in (Android, and anyone without Apple or Google) ----------
+// A six-digit code by email. The account is found by email, so someone who signed in on iPhone with Google or
+// with Apple (sharing their real email) lands in the same account. Codes are bcrypt-hashed and last 10 minutes.
+
+const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
+const emailCodeSends = slidingWindow(5, 60 * 60_000);
+const emailCodeSendsByIp = slidingWindow(20, 60 * 60_000);
+const emailCodeChecks = slidingWindow(8, 15 * 60_000);
+const emailCodeChecksByIp = slidingWindow(30, 15 * 60_000);
+const emailField = z.string().trim().toLowerCase().email().max(200);
+
+/** Google Play's reviewers need a way in that doesn't depend on a real inbox: one fixed address and code, set in Railway. */
+function reviewLogin(email: string, code?: string) {
+  const reviewEmail = (process.env.PLAY_REVIEW_EMAIL ?? "").trim().toLowerCase();
+  const reviewCode = (process.env.PLAY_REVIEW_CODE ?? "").trim();
+  if (!reviewEmail || !/^\d{6}$/.test(reviewCode) || email !== reviewEmail) return false;
+  return code === undefined ? true : crypto.timingSafeEqual(Buffer.from(code.padEnd(6)), Buffer.from(reviewCode));
+}
+
+nativeRouter.post("/auth/email/start", async (req, res) => {
+  const email = emailField.safeParse(req.body?.email);
+  if (!email.success) return res.status(400).json({ error: "Enter a valid email." });
+  if (reviewLogin(email.data)) return res.json({ sent: true });
+  if (env.isProd && !hasEmail) return res.status(503).json({ error: "Email sign-in is taking a break. Try Google instead." });
+  const ip = req.ip || "unknown";
+  if (!emailCodeSends.take(email.data) || !emailCodeSendsByIp.take(ip)) return res.status(429).json({ error: "Too many codes asked for. Try again in an hour." });
+  const code = String(crypto.randomInt(100000, 1000000));
+  await prisma.otpCode.updateMany({ where: { email: email.data, consumed: false }, data: { consumed: true } });
+  await prisma.otpCode.create({ data: { email: email.data, codeHash: await bcrypt.hash(code, 10), expiresAt: new Date(Date.now() + EMAIL_CODE_TTL_MS) } });
+  const { delivered } = await sendOtpEmail(email.data, code);
+  if (!delivered && env.isProd) return res.status(502).json({ error: "We couldn't send the email. Try again in a moment." });
+  res.json({ sent: true, ...(!env.isProd && !hasEmail ? { devCode: code } : {}) });
+});
+
+nativeRouter.post("/auth/email/verify", async (req, res) => {
+  const email = emailField.safeParse(req.body?.email);
+  const code = z.string().trim().regex(/^\d{6}$/).safeParse(req.body?.code);
+  if (!email.success || !code.success) return res.status(400).json({ error: "Enter the 6-digit code from the email." });
+  const ip = req.ip || "unknown";
+  if (!emailCodeChecks.take(email.data) || !emailCodeChecksByIp.take(ip)) return res.status(429).json({ error: "Too many tries. Ask for a new code in a few minutes." });
+  if (!reviewLogin(email.data, code.data)) {
+    const record = await prisma.otpCode.findFirst({
+      where: { email: email.data, consumed: false, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!record) return res.status(400).json({ error: "That code has expired. Ask for a new one." });
+    if (!(await bcrypt.compare(code.data, record.codeHash))) return res.status(400).json({ error: "That code isn't right. Check the email and try again." });
+    await prisma.otpCode.update({ where: { id: record.id }, data: { consumed: true } });
+  }
+  let user = await prisma.user.findUnique({ where: { email: email.data } });
+  if (!user) user = await prisma.user.create({ data: { email: email.data, displayName: null } });
+  user = await ensureInviteCode(user.id);
+  const token = signToken({ userId: user.id, email: user.email }, "180d");
+  res.json({ token, user: serializeMe(user) });
 });
 
 // Development and automated tests only. Never enabled in production.

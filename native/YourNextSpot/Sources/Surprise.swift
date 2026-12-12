@@ -20,13 +20,15 @@ enum Surprise {
         var buzz: SmartPicks.Buzz? = nil
         var mapsUri: String? = nil
         var priceLevel: String? = nil
+        var vouch: SmartPicks.Vouch? = nil
     }
 
     private static let junk = ["mart", "minimart", "mini mart", "supermarket", "grocer", "provision", "convenience", "7-eleven", "7 eleven",
                                "cheers", "fairprice", "giant", "cold storage", "sheng siong", "petrol", "shell ", "esso", "caltex", "spc ",
                                "food court", "foodcourt", "kopitiam", "koufu", "food republic", "canteen", "hawker centre", "market",
                                "vending", "kiosk", "pharmacy", "hotel lobby", "catering", "wholesale", "carrefour", "spinneys", "lulu",
-                               "waitrose", "tesco", "sainsbury", "co-op", "spar ", "family mart", "familymart", "lawson", "circle k"]
+                               "waitrose", "tesco", "sainsbury", "co-op", "spar ", "family mart", "familymart", "lawson", "circle k",
+                               "insta chef", "instachef", "vending machine"]
     private static let chains = ["mcdonald", "kfc", "subway", "burger king", "starbucks", "pizza hut", "domino", "jollibee", "popeyes",
                                  "texas chicken", "dunkin", "tim hortons", "costa coffee", "the coffee bean", "long john", "a&w",
                                  "mos burger", "4fingers", "carl's jr", "wendy", "taco bell", "papa john", "nando", "five guys",
@@ -114,7 +116,7 @@ enum Surprise {
             let p = pool.prefix(max(6, pool.count / 2)).randomElement()!
             let close = here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 1500
             let reason = tiers.tier(p.id).map { "From your list · \($0.label)" } ?? (close ? "It's on your hit list, and it's close" : "It's on your hit list")
-            return Pick(place: p, reason: reason)
+            return Pick(place: p, reason: reason, vouch: tiers.tier(p.id).map { SmartPicks.Vouch(kind: "favourite", line: "You did: on your own list as a \($0.label)") })
         }
         // Asked for a tier and none of your own fit: say so rather than guess at someone else's idea of a treat.
         if tier != nil { return nil }
@@ -191,18 +193,38 @@ enum Surprise {
             guard CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) < max(radius, 1500) * 1.2 else { continue }
             talked.append((f.mapItem, p, 1, f.item.why ?? "People in \(store.city.name) are talking about it"))
         }
-        let candidates = Array(scored.prefix(40 - talked.count)) + talked
+        // Places a guide vouches for (the 50 Best lists, MICHELIN, the best coffee lists, Chili's picks), within reach:
+        // up to 20, ahead of whatever Apple lists nearby.
+        var guide: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
+        var guideVouch: [String: SmartPicks.Vouch] = [:], guideSite: [String: Bool] = [:]
+        let guideKinds = filter.map { [$0] } ?? Array(RightNow.order(hour).prefix(2))
+        for k in guideKinds {
+            for f in GuidePicks.shared.places(in: store.city, kind: k) where guide.count < 20 {
+                let p = f.place
+                guard !store.visited(p), suits(p), !rejected.contains(p.id), !guide.contains(where: { $0.place.id == p.id }) else { continue }
+                guard CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) <= radius else { continue }
+                guide.append((MKMapItem(placemark: MKPlacemark(coordinate: p.coordinate)), p, 5, f.line))
+                guideSite[p.id] = f.website
+                guideVouch[p.id] = SmartPicks.Vouch(kind: "guide", line: f.line, source: f.source, url: f.url)
+            }
+        }
+        let guideIDs = Set(guide.map(\.place.id))
+        scored.removeAll { guideIDs.contains($0.place.id) }
+        talked.removeAll { guideIDs.contains($0.place.id) }
+        let candidates = guide + Array(scored.prefix(max(0, 40 - talked.count - guide.count))) + talked
         guard !candidates.isEmpty else { return nil }
 
         // The smart way: our server knows what each place really is (food court, mall unit, aesthetic café...),
         // weighs it against your taste and people like you, and checks Google's rating on the final few.
         let want = filter.map { $0 == .coffee ? "coffee" : $0 == .bar ? "bar" : "restaurant" } ?? ""
-        if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip)) {
+        if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil || guideSite[$0.place.id] == true) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip),
+                                             here: here, radius: radius) {
             let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
             // Well reviewed only: 4.2 stars from at least 40 reviews where Google knows the place. Unrated ones
             // stay in the server's order behind the proven ones, never in front.
-            let proven = smart.filter { ($0.rating ?? 0) >= 4.2 && ($0.ratingCount ?? 0) >= 40 }
-            let unknown = smart.filter { $0.rating == nil }
+            // Anything someone vouches for stays, whatever Google says (or doesn't).
+            let proven = smart.filter { $0.vouch != nil || (($0.rating ?? 0) >= 4.2 && ($0.ratingCount ?? 0) >= 40) }
+            let unknown = smart.filter { $0.vouch == nil && $0.rating == nil }
             // The best three that fit, then one of them at random: the same question shouldn't get the same answer
             // every time (it kept landing on one café when the ranking didn't change).
             var good: [Pick] = []
@@ -211,47 +233,24 @@ enum Surprise {
                 if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
                 // Within the distance you chose, as the crow flies.
                 guard CLLocation(latitude: c.place.lat, longitude: c.place.lng).distance(from: here) <= radius else { continue }
-                good.append(Pick(place: c.place, reason: r.reason.isEmpty ? c.reason : r.reason, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
-                                 signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri, priceLevel: r.google?.priceLevel))
+                let vouch = r.vouch ?? guideVouch[c.place.id]
+                good.append(Pick(place: c.place, reason: vouch?.line ?? (r.reason.isEmpty ? c.reason : r.reason), rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
+                                 signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri, priceLevel: r.google?.priceLevel, vouch: vouch))
                 if good.count == 3 { break }
             }
             // Proven ones come first in the list; keep an unrated one only when fewer than three proven fit.
             if let p = good.randomElement() { return p }
         }
 
-        // No server ranking: fall back to our own scores. The press picks go first (someone reviewed them),
-        // and only places with a real signal behind them (own website, like what you love, a friend's) after.
-        scored = (talked + scored.filter { $0.score >= 2 })
-            .filter { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: here) <= radius }
-        guard !scored.isEmpty else { return nil }
-        // Keep only what's really within reach by Apple Maps travel time (checked for the best few, best first).
-        if let limit {
-            var kept: [(item: MKMapItem, place: Place, score: Double, reason: String)] = []
-            for c in scored.prefix(10) {
-                guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue }
-                kept.append(c)
-                if kept.count == 6 { break }
-            }
-            scored = kept
-            guard !scored.isEmpty else { return nil }
+        // No unvouched fallback: a place only Apple Maps knows about (a vending machine with a website, a mall
+        // kiosk) is never a recommendation. Without the server, only a guide's pick within reach may be shown.
+        var vouched: [Pick] = []
+        for g in guide {
+            if let limit { guard let m = await minutes(from: here, to: g.place, by: limit.transport), m <= limit.minutes else { continue } }
+            vouched.append(Pick(place: g.place, reason: g.reason, vouch: guideVouch[g.place.id]))
+            if vouched.count == 3 { break }
         }
-        // Of the best few, prefer one we can show a real photo of (its website or Wikimedia), not just a street view.
-        let top = Array(scored.prefix(6))
-        var withPhoto: [Int] = []
-        await withTaskGroup(of: (Int, Bool).self) { g in
-            for (i, c) in top.enumerated() {
-                g.addTask { @MainActor in
-                    let size = CGSize(width: 560, height: 380)   // under the Google threshold: no paid photos just to choose
-                    _ = await PlaceImages.shared.image(for: c.place, item: c.item, size: size)
-                    let s = PlaceImages.shared.source(c.place, size: size)
-                    return (i, s == .website || s == .wikimedia)
-                }
-            }
-            for await (i, ok) in g where ok { withPhoto.append(i) }
-        }
-        let pool = withPhoto.isEmpty ? Array(top.indices.prefix(3)) : withPhoto.sorted().prefix(3).map { $0 }
-        guard let i = pool.randomElement() else { return nil }
-        return Pick(place: top[i].place, reason: top[i].reason)
+        return vouched.randomElement()
     }
 
     /// What to search for around you: what you'd go back to, plus the well-reviewed, good-looking places for the
@@ -379,7 +378,6 @@ struct SurpriseSheet: View {
                             .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                     }
-                    if let note { Text(note).font(Typo.secondary).foregroundStyle(Theme.primaryText) }
                     if !recent.isEmpty { recentRow }
                 }
                 .padding(Theme.margin)
@@ -389,13 +387,27 @@ struct SurpriseSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
-                    .disabled(working)
+                VStack(alignment: .leading, spacing: 10) {
+                    // Nothing vouched-for in range: say so plainly, and one tap to look further.
+                    if let note, !working {
+                        Text(note).font(Typo.headline).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                        if let w = widen {
+                            CreamButton(title: w.title, icon: "arrow.up.left.and.arrow.down.right") {
+                                stop = w.stop; go()
+                            }
+                            .sensoryFeedback(.impact(weight: .light), trigger: stop)
+                        }
+                    }
+                    PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
+                        .disabled(working)
+                }
+                .transition(.opacity)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .overlay { if let pick { reveal(pick).transition(.opacity) } }
             .animation(.easeOut(duration: 0.3), value: pick?.place.id)
             .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
+            .task { await GuidePicks.shared.load(city: store.city, kinds: RightNow.order(RightNow.hour) + Experience.allCases.filter { !RightNow.order(RightNow.hour).contains($0) }) }
         }
     }
 
@@ -490,6 +502,9 @@ struct SurpriseSheet: View {
                 await withTaskGroup(of: Outcome.self) { g in
                     g.addTask { @MainActor in
                         await TalkedAbout.shared.load(city: store.city, store: store)
+                        // The guide's places for this kind, resolving in the background; whatever's ready counts now.
+                        let kinds = filter.map { [$0] } ?? Array(RightNow.order(RightNow.hour).prefix(2))
+                        Task { await GuidePicks.shared.load(city: store.city, kinds: kinds) }
                         return await Surprise.pick(near: here, store: store, filter: filter, radius: radius, favourite: favourite,
                                                    within: nil, skipHitList: skip, alsoSkip: skipping, tier: forWhat).map(Outcome.found) ?? .none
                     }
@@ -513,9 +528,21 @@ struct SurpriseSheet: View {
                 note = "That took too long. Check your connection and try again."
             } else {
                 pick = nil
-                note = forTier != nil ? "None of your \(forTier!.label) spots fit that. Slide the distance out, or pick Any." : keepCard ? "That's everything worth it in that range. Slide the distance out, or try another kind of place." : familiar ? "None of your favourites are that close. Slide the distance out a bit." : "Nothing new worth it in that range. Slide the distance out a bit."
+                let range = stop >= Self.stops.count - 1 ? "in \(store.city.name)" : "within \(Self.label(radius))"
+                note = forTier != nil ? "None of your \(forTier!.label) spots \(range). Widen it, or pick Any."
+                    : familiar ? "None of your favourites \(range)."
+                    : keepCard ? "That's everything worth it \(range)."
+                    : "Nothing worth it \(range) right now."
             }
         }
+    }
+
+    /// One step further out than now: a quick ride (8 km), then anywhere in the city.
+    private var widen: (title: String, stop: Int)? {
+        let last = Self.stops.count - 1, ride = Self.stops.firstIndex(of: 8000) ?? last - 3
+        if stop < ride { return ("Try a quick ride", ride) }
+        if stop < last { return ("Anywhere in \(store.city.name)", last) }
+        return nil
     }
 
     private func group<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
@@ -616,12 +643,43 @@ struct PickCard: View {
 
     private var place: Place { pick.place }
 
+    /// Who vouches for this pick, in a line, with the source to check for yourself.
+    private func vouchLine(_ v: SmartPicks.Vouch) -> some View {
+        let icon = switch v.kind {
+        case "favourite": "heart.fill"
+        case "friend": "person.2.fill"
+        case "guide": "book.closed.fill"
+        case "press": "newspaper.fill"
+        default: "person.3.fill"
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Who vouched").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(v.line).font(Typo.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                if let u = v.url.flatMap(URL.init(string:)) {
+                    Button { article = WebPage(url: u) } label: {
+                        HStack(spacing: 3) {
+                            Text(v.source ?? u.host() ?? "Source")
+                            Image(systemName: "arrow.up.right").scaledFont(10, .bold, cap: 1.35)
+                        }
+                        .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
+                    }
+                    .buttonStyle(.plain)
+                    .sensoryFeedback(.selection, trigger: article?.url)
+                } else if let src = v.source {
+                    Text(src).font(Typo.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 hero
                 facts
-                Text(pick.reason).font(Typo.body).foregroundStyle(Theme.ink)
+                if let v = pick.vouch { vouchLine(v) } else { Text(pick.reason).font(Typo.body).foregroundStyle(Theme.ink) }
                 if let sig = pick.signature, !sig.isEmpty {
                     Label("Get the \(sig)", systemImage: "star.bubble").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                 }

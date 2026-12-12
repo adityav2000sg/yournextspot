@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftUI
 
@@ -72,7 +73,11 @@ enum SmartPicks {
     struct Ranked: Decodable {
         let key: String; let reason: String; let rating: Double?; let ratingCount: Int?; let tags: Tags?
         var signature: String? = nil; var buzz: Buzz? = nil; var google: Google? = nil
+        /// Who vouches for it: a favourite of yours, a friend, a guide, the press, people with your taste.
+        var vouch: Vouch? = nil
     }
+    struct Vouch: Decodable, Hashable { let kind: String; let line: String; var source: String? = nil; var url: String? = nil }
+    private struct Here: Encodable { let lat: Double; let lng: Double; let radius: Double }
 
     private struct Cand: Encodable {
         let key, name: String; let lat, lng: Double; let kind, cuisine, area: String; let website: Bool
@@ -87,12 +92,15 @@ enum SmartPicks {
         let city: String; let candidates: [Cand]; let loved: [Cand]; let disliked: [Cand]
         let prefs: Prefs; let notForMe: NotForMe; let rejected: [String]
         let rejectedNames: [String]; let want: String; let occasion: String; let openNow: Bool
+        /// Where you are and how far you'll go, so the server knows the range.
+        var here: Here? = nil
     }
     private struct Out: Decodable { let picks: [Ranked] }
 
     /// `want`: restaurant, coffee, bar, breakfast, brunch, lunch or dinner (empty for anything); `openNow` when the
     /// pick is for right now, so Google's closed-right-now places drop out.
-    static func rank(_ candidates: [(Place, Bool)], store: Store, want: String = "", occasion: String = "", openNow: Bool = false, alsoSkip: [String] = []) async -> [Ranked]? {
+    static func rank(_ candidates: [(Place, Bool)], store: Store, want: String = "", occasion: String = "", openNow: Bool = false, alsoSkip: [String] = [],
+                     here: CLLocation? = nil, radius: Double? = nil) async -> [Ranked]? {
         guard API.token != nil, !AppConfig.demo, !candidates.isEmpty else { return nil }
         // Your strongest opinions: the best-rated places you've been (one visit each), and the ones you didn't like.
         var seen = Set<String>()
@@ -104,7 +112,8 @@ enum SmartPicks {
                         loved: Array(loved), disliked: Array(disliked),
                         prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue, looks: t.looks ? "aesthetic" : "any"),
                         notForMe: .init(tooCasual: c.tooCasual, mall: c.mall, pricey: c.pricey, cuisines: c.cuisines),
-                        rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow)
+                        rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow,
+                        here: here.map { Here(lat: $0.coordinate.latitude, lng: $0.coordinate.longitude, radius: radius ?? 0) })
         guard let out: Out = try? await API.call("POST", "/recs/rank", body: body, timeout: 20), !out.picks.isEmpty else { return nil }
         return out.picks
     }

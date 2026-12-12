@@ -91,10 +91,23 @@ final class PhotoSync {
                 }
                 persist()
             }
+            // Clips go up the same way, after the photos, as MP4.
+            for (i, name) in visit.videoFiles.enumerated() where state.cloudID[name] == nil {
+                guard Videos.size(name) <= Videos.maxBytes, let data = Videos.data(name) else { continue }
+                let id: String
+                do { id = try await upload(data, visit: visit.id, position: visit.photoFiles.count + i, contentType: "video/mp4") }
+                catch APIError.server(let m) where !m.contains("switched on") { continue }
+                if Store.shared.visits.contains(where: { $0.videoFiles.contains(name) }) {
+                    state.cloudID[name] = id
+                } else {
+                    state.deletes.append(id)
+                }
+                persist()
+            }
         }
     }
 
-    private func upload(_ data: Data, visit: String, position: Int) async throws -> String {
+    private func upload(_ data: Data, visit: String, position: Int, contentType: String = "image/jpeg") async throws -> String {
         struct Body: Encodable { let contentType: String; let bytes: Int; let position: Int }
         struct Start: Decodable {
             struct Photo: Decodable { let id: String }
@@ -102,8 +115,8 @@ final class PhotoSync {
             let photo: Photo; let upload: Upload
         }
         let start: Start = try await API.call("POST", "/visits/\(visit)/photos",
-                                              body: Body(contentType: "image/jpeg", bytes: data.count, position: position))
-        var req = URLRequest(url: start.upload.url, timeoutInterval: 60)
+                                              body: Body(contentType: contentType, bytes: data.count, position: position))
+        var req = URLRequest(url: start.upload.url, timeoutInterval: contentType.hasPrefix("video") ? 300 : 60)
         req.httpMethod = "PUT"
         start.upload.headers.forEach { req.setValue($0.value, forHTTPHeaderField: $0.key) }
         let (_, resp): (Data, URLResponse)
@@ -115,19 +128,21 @@ final class PhotoSync {
 
     private func pullMissing() async throws {
         struct R: Decodable { let photos: [Remote] }
-        struct Remote: Decodable { let id: String; let clientKey: String; let position: Int; let url: URL }
+        struct Remote: Decodable { let id: String; let clientKey: String; let position: Int; let url: URL; let kind: String?; let contentType: String? }
         let r: R = try await API.call("GET", "/photos")
         let known = Set(state.cloudID.values)
         let visitIDs = Set(Store.shared.visits.map(\.id))
-        var fetched: [String: [(Int, String)]] = [:]
+        var fetched: [String: [(Int, String)]] = [:], clips: [String: [(Int, String)]] = [:]
         for p in r.photos where !known.contains(p.id) && visitIDs.contains(p.clientKey) && !state.deletes.contains(p.id) {
+            let isVideo = p.kind == "video" || (p.contentType ?? "").hasPrefix("video")
             guard let (data, resp) = try? await URLSession.shared.data(from: p.url),
                   (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let name = Photos.write(data) else { continue }
+                  let name = isVideo ? Videos.write(data) : Photos.write(data) else { continue }
             state.cloudID[name] = p.id
-            fetched[p.clientKey, default: []].append((p.position, name))
+            if isVideo { clips[p.clientKey, default: []].append((p.position, name)) }
+            else { fetched[p.clientKey, default: []].append((p.position, name)) }
         }
-        guard !fetched.isEmpty else { return }
-        Store.shared.attachPhotos(fetched.mapValues { $0.sorted { $0.0 < $1.0 }.map(\.1) })
+        if !fetched.isEmpty { Store.shared.attachPhotos(fetched.mapValues { $0.sorted { $0.0 < $1.0 }.map(\.1) }) }
+        if !clips.isEmpty { Store.shared.attachVideos(clips.mapValues { $0.sorted { $0.0 < $1.0 }.map(\.1) }) }
     }
 }

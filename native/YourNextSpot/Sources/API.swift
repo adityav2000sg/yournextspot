@@ -352,6 +352,7 @@ final class Session: NSObject, ObservableObject {
             let _: API.Empty = try await API.call("DELETE", "/me")
             if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id) }
             Photos.deleteAll()
+            Videos.deleteAll()
             PhotoSync.shared.reset()
             signOut(keepUnsynced: false)
             return true

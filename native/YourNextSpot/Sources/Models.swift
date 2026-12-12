@@ -1292,8 +1292,8 @@ struct Usual {
     init(_ visits: [Visit]) {
         var counts: [String: (name: String, n: Int)] = [:]
         for v in visits {
-            for item in (v.answer("order") ?? "").split(whereSeparator: { ",;\n".contains($0) || $0 == "&" }) {
-                let name = item.trimmingCharacters(in: .whitespaces)
+            for item in v.orderItems {
+                let name = item.name.trimmingCharacters(in: .whitespaces)
                 guard name.count > 1 else { continue }
                 counts[name.lowercased(), default: (name, 0)].n += 1
             }

@@ -16,6 +16,12 @@ enum class Experience(val key: String, val plural: String, val single: String) {
     Coffee("coffee", "Cafés", "Café"),
     Bar("bar", "Bars", "Bar");
 
+    /** The iPhone app's `name`: Restaurants, Cafés, Bars. */
+    val title get() = plural
+
+    /** The moment a new visit starts on, before you pick: the one for now. */
+    val defaultMoment: String get() = momentAt(java.time.LocalTime.now().hour)
+
     val color: Color
         get() = when (this) {
             Restaurant -> Color(0xFFF0433A)
@@ -93,6 +99,29 @@ data class PlaceDto(
     val identity: String get() = key
 }
 
+/** Countries that are one city: their spots file under the country, whatever the city field says. */
+private val cityStates = mapOf("SG" to "Singapore", "HK" to "Hong Kong", "MO" to "Macau", "MC" to "Monaco", "VA" to "Vatican City", "GI" to "Gibraltar")
+
+/** Which city a spot belongs to, the same way the iPhone app works it out. */
+val PlaceDto.cityName: String
+    get() {
+        val cc = country?.uppercase().orEmpty()
+        cityStates[cc]?.let { return it }
+        if (cc.isEmpty() && lat != null && lng != null) {
+            if (lat in 1.15..1.48 && lng in 103.59..104.10) return "Singapore"
+            if (lat in 22.13..22.57 && lng in 113.82..114.45) return "Hong Kong"
+        }
+        return city.orEmpty()
+    }
+val PlaceDto.cityKey: String get() = cityName.ifEmpty { area?.ifEmpty { null } ?: "Elsewhere" }
+/** The neighbourhood, unless it's just the city again. */
+val PlaceDto.areaName: String? get() = area?.trim()?.takeIf { it.isNotEmpty() && it != cityName }
+
+/** A city you've logged or saved spots in, framed on its spots. */
+data class City(val id: String, val name: String, val lat: Double, val lng: Double, val span: Double) {
+    companion object { val anywhere = City("", "Anywhere", 25.0, 10.0, 90.0) }
+}
+
 @Serializable
 data class VisitDto(
     val id: String? = null,
@@ -107,7 +136,10 @@ data class VisitDto(
     val withNames: List<String> = emptyList(),
     val note: String? = null,
     val updatedAt: String? = null,
+    /** Photo files on this phone, newest build only. */
+    val photoFiles: List<String> = emptyList(),
 ) {
+    val placeId get() = place.key
     val rating get() = Verdict.of(verdict)
     val date: LocalDate get() = parseDay(visitDate)
     val order: String? get() = (answers["order"] ?: answers["The dish"] ?: answers["Your order"] ?: answers["Your poison"])?.trim()?.takeIf { it.isNotEmpty() }
@@ -120,6 +152,7 @@ data class VisitInput(
     val place: PlaceDto,
     val visitDate: String,
     val verdict: Int,
+    val rank: Int? = null,
     val moment: String?,
     val vibes: List<String>,
     val answers: Map<String, String>,

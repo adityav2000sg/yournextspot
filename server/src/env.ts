@@ -58,6 +58,10 @@ export const env = {
   googleRatingsDailyCap: Number(process.env.GOOGLE_RATINGS_DAILY_CAP ?? 30),
   // One person's share of those a day, so a few heavy users can't leave everyone else's picks without ratings.
   googleRatingsPerUser: Number(process.env.GOOGLE_RATINGS_PER_USER ?? 10),
+  // "What food creators on Instagram are recommending", found through Google Search (Gemini grounding): one search per
+  // Recommend me session, shown only to the person who asked and never stored. About 150 a day stays in the free tier.
+  instaDailyCap: Number(process.env.INSTA_DAILY_CAP ?? 150),
+  instaPerUser: Number(process.env.INSTA_PER_USER ?? 6),
   // A last look by Gemini Flash-Lite at the best eight against your profile: one small call per pick, capped a day.
   recsRerankDailyCap: Number(process.env.RECS_RERANK_DAILY_CAP ?? 300),
   // "Talked about": Gemini reads new food press/blog article titles once a week per city (a few calls a week).

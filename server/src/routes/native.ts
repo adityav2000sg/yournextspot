@@ -4,10 +4,12 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Prisma } from "@prisma/client";
-import { env, hasEmail } from "../env.js";
+import { env, hasEmail, hasR2 } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
+import { downloadUrl } from "../lib/r2.js";
+import { visitDishes } from "../lib/dishes.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
@@ -90,7 +92,10 @@ async function ensureInviteCode(userId: string, rename = false) {
   return user;
 }
 
-function serializeMe(user: { id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date }) {
+function serializeMe(user: {
+  id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
+  sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
+}) {
   return {
     id: user.id,
     email: user.email.endsWith("@users.yournextspot.app") ? null : user.email,
@@ -99,6 +104,10 @@ function serializeMe(user: { id: string; email: string; displayName: string | nu
     // Signed, so whoever opens it can say yes and be friends at once (see /friends/invite). A typed code sends a request.
     inviteUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/invite/${user.friendCode ?? user.inviteCode}?k=${inviteKey(user.id)}` : null,
     shareVisits: user.shareVisits,
+    // What friends see when they open one of your visits, beyond the verdict, dishes and note.
+    sharePhotos: user.sharePhotos ?? false,
+    shareCompany: user.shareCompany ?? false,
+    shareSpend: user.shareSpend ?? false,
     // Opt-in public page of their top 10 places (pages.ts /u/:code). The link only shows the list while this is on.
     publicList: user.publicList ?? false,
     publicListUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/u/${user.friendCode ?? user.inviteCode}` : null,
@@ -280,6 +289,9 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     displayName: z.string().trim().min(1).max(40).optional(),
     shareVisits: z.boolean().optional(),
     publicList: z.boolean().optional(),
+    sharePhotos: z.boolean().optional(),
+    shareCompany: z.boolean().optional(),
+    shareSpend: z.boolean().optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
@@ -684,6 +696,52 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
       visitDate: v.visitDate,
       createdAt: v.createdAt,
     })),
+  });
+});
+
+/**
+ * A friend's take on one visit: the verdict, when, what it was and the vibe, what they ordered, and their note. Photos,
+ * who they went with and what they paid only when they've chosen to share those with friends.
+ */
+nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const other = String(req.params.id);
+  const notFound = () => res.status(404).json({ error: "Not found" });
+  if (other === userId) return notFound();
+  const [blocked, link, friend, v] = await Promise.all([
+    blockedIds(userId),
+    prisma.friendship.findFirst({
+      where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
+      select: { id: true },
+    }),
+    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, sharePhotos: true, shareCompany: true, shareSpend: true } }),
+    prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: other, verdict: { not: null } } }),
+  ]);
+  if (!friend || !link || blocked.has(other) || !friend.shareVisits || !v) return notFound();
+  const answers = (v.answers ?? {}) as Record<string, unknown>;
+  const text = (k: string) => (typeof answers[k] === "string" ? (answers[k] as string).trim() : "");
+  const media = friend.sharePhotos && v.clientKey && hasR2
+    ? await prisma.cloudPhoto.findMany({ where: { userId: other, visitClientKey: v.clientKey, uploaded: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 15 })
+    : [];
+  res.json({
+    friend: person(friend),
+    visit: {
+      visitId: v.id,
+      place: serializeVisit(v).place,
+      verdict: v.verdict,
+      visitDate: v.visitDate,
+      moment: v.moment,
+      vibes: v.vibes,
+      ...visitDishes(answers),
+      note: v.note,
+      ...(friend.shareCompany && v.withNames.length ? { withNames: v.withNames } : {}),
+      ...(friend.shareSpend && (text("cost") || text("costTable")) ? { spend: text("cost") || text("costTable") } : {}),
+      media: await Promise.all(media.map(async (p) => ({
+        id: p.id, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType, url: await downloadUrl(p.objectKey),
+      }))),
+      // So the app can say why there are no photos: none taken, or not shared.
+      photosShared: friend.sharePhotos,
+    },
   });
 });
 

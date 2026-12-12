@@ -844,10 +844,11 @@ private fun RevealStep(places: List<PlaceDto>, podium: List<PlaceDto>, next: () 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BoxWithConstraints(Modifier.fillMaxWidth().height(10.dp)) {
                     val total = maxOf(1, places.size)
+                    val mw = maxWidth
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         mix.forEach { (e, n) ->
                             Box(
-                                Modifier.width(maxOf(8.dp, (maxWidth - 6.dp) * (n.toFloat() / total * mixP))).fillMaxHeight10().clip(CircleShape)
+                                Modifier.width(maxOf(8.dp, (mw - 6.dp) * (n.toFloat() / total * mixP))).fillMaxHeight10().clip(CircleShape)
                                     .then(if (e == Experience.Restaurant) Modifier.background(Ember.fill) else Modifier.background(mixColor[e]!!))
                             )
                         }

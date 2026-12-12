@@ -62,7 +62,7 @@ sealed interface Route {
     data object Map : Route
     data class Pick(val instant: Boolean) : Route
     data object Showdown : Route
-    data class Spots(val kind: Experience? = null, val ranked: Boolean = false) : Route
+    data class Spots(val kind: Experience? = null, val ranked: Boolean = false, val visits: Boolean = false) : Route
     data class ListDetail(val id: String) : Route
     data object PasteList : Route
 }
@@ -162,7 +162,7 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
                 }
                 is Route.Pick -> PickScreen(nav, r.instant)
                 Route.Showdown -> ShowdownScreen(nav)
-                is Route.Spots -> SpotsScreen(nav, r.kind, r.ranked)
+                is Route.Spots -> SpotsScreen(nav, r.kind, r.ranked, r.visits)
                 is Route.ListDetail -> ListDetailScreen(nav, r.id)
                 Route.PasteList -> PasteListScreen(nav)
             }

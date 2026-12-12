@@ -37,6 +37,7 @@ import com.adityavaidya.chili.data.Experience
 import com.adityavaidya.chili.data.PlaceDto
 import com.adityavaidya.chili.data.Store
 import com.adityavaidya.chili.data.spots
+import com.adityavaidya.chili.data.pretty
 
 /** A pushed page: back button, a big Bricolage title, then the content scrolling under it. */
 @Composable
@@ -71,12 +72,16 @@ fun SpotRow(p: PlaceDto, rank: Int? = null, sub: String? = null, onClick: () -> 
 
 /** The full ranking for one kind, or every spot you've been to. */
 @Composable
-fun SpotsScreen(nav: Nav, kind: Experience?, ranked: Boolean) {
+fun SpotsScreen(nav: Nav, kind: Experience?, ranked: Boolean, visitsMode: Boolean = false) {
     val store = ChiliApp.store
     val visits by store.visits.collectAsState()
     val rankings by store.rankings.collectAsState()
     var k by remember { mutableStateOf(kind ?: Experience.Restaurant) }
-    if (ranked) {
+    if (visitsMode) {
+        PageScaffold(nav, "Every visit", "${visits.size} ${if (visits.size == 1) "visit" else "visits"}") {
+            visits.sortedByDescending { it.visitDate }.forEach { v -> SpotRow(v.place, sub = v.date.pretty() + " · " + v.rating.word) { nav.push(Route.Place(v.place)) } }
+        }
+    } else if (ranked) {
         PageScaffold(nav, "Your ranking", "Best first") {
             Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Experience.entries.forEach { e -> Chip(e.title, e == k) { k = e } }

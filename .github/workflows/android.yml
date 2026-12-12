@@ -57,7 +57,7 @@ jobs:
   screens:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: android
@@ -76,6 +76,9 @@ jobs:
       - name: Build a QA release APK (shrunk like the Play build, signed with the debug key)
         run: chmod +x gradlew && (./gradlew --no-daemon -PchiliQa=true assembleRelease || (sleep 90 && ./gradlew --no-daemon -PchiliQa=true assembleRelease))
       - name: Screenshots on an emulator
+        # Stops before the job's own limit, so the shots taken so far still get attached.
+        timeout-minutes: 32
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

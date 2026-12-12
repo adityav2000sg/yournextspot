@@ -56,12 +56,12 @@ sealed interface Route {
     data object Tabs : Route
     data object Search : Route
     data object Settings : Route
-    data class Place(val place: PlaceDto) : Route
+    data class Place(val place: PlaceDto, val take: String? = null) : Route
     data class Log(val place: PlaceDto, val editing: VisitDto? = null) : Route
     data class Friend(val id: String, val name: String) : Route
     data object Map : Route
     data class Pick(val instant: Boolean) : Route
-    data object Showdown : Route
+    data class Showdown(val code: String? = null, val demo: String? = null) : Route
     data class Spots(val kind: Experience? = null, val ranked: Boolean = false, val visits: Boolean = false) : Route
     data class ListDetail(val id: String) : Route
     data object PasteList : Route
@@ -137,6 +137,7 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
             "ranking" -> nav.push(Route.Spots(Experience.Restaurant, ranked = true))
             "spots" -> nav.push(Route.Spots())
             "map" -> nav.push(Route.Map)
+            else -> if (startScreen?.startsWith("showdown") == true) nav.push(Route.Showdown(demo = startScreen.removePrefix("showdown").removePrefix("-").ifEmpty { "lobby" }))
         }
     }
 
@@ -151,7 +152,7 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
                 Route.Tabs -> MainTabs(nav, invite, inviteHandled)
                 Route.Search -> SearchScreen(nav)
                 Route.Settings -> SettingsScreen(nav, appearance, setAppearance)
-                is Route.Place -> PlaceScreen(nav, r.place)
+                is Route.Place -> PlaceScreen(nav, r.place, r.take)
                 is Route.Log -> LogVisitScreen(nav, r.place, r.editing)
                 is Route.Friend -> FriendProfileScreen(nav, r.id, r.name)
                 Route.Map -> {
@@ -162,7 +163,7 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
                     }
                 }
                 is Route.Pick -> PickScreen(nav, r.instant)
-                Route.Showdown -> ShowdownScreen(nav)
+                is Route.Showdown -> ShowdownScreen(nav, r.code, r.demo)
                 is Route.Spots -> SpotsScreen(nav, r.kind, r.ranked, r.visits)
                 is Route.ListDetail -> ListDetailScreen(nav, r.id)
                 Route.PasteList -> PasteListScreen(nav)

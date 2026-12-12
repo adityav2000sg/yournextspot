@@ -162,23 +162,6 @@ fun PickScreen(nav: Nav, instant: Boolean) {
     }
 }
 
-/** Showdown: settle where to go, live, with friends. */
-@Composable
-fun ShowdownScreen(nav: Nav) {
-    PageScaffold(nav, "Showdown", "Settle it") {
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Ember.band).padding(24.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Where are we going?", style = display(30f, -0.8f), color = Ember.cream)
-                    Text("Everyone swipes the shortlist, then it's head to head until one spot wins.", style = Typo.body, color = Ember.cream.copy(alpha = 0.8f))
-                    Spacer(Modifier.height(4.dp))
-                    Text("Live rooms arrive in the next Android build.", style = Typo.footnote, color = Ember.cream.copy(alpha = 0.7f))
-                }
-            }
-        }
-    }
-}
-
 /** Bookings found in your calendar: tap one to log how it was. */
 @Composable
 fun CalendarScreen(nav: Nav) {

@@ -115,7 +115,7 @@ private val M = 20.dp
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlaceScreen(nav: Nav, place: PlaceDto) {
+fun PlaceScreen(nav: Nav, place: PlaceDto, take: String? = null) {
     val store = ChiliApp.store
     val context = LocalContext.current
     val visits by store.visits.collectAsState()
@@ -183,6 +183,8 @@ fun PlaceScreen(nav: Nav, place: PlaceDto) {
                     }
                 }
             }
+            // A friend's visit this page was opened from: their take first.
+            feed.firstOrNull { it.visitId == take }?.let { v -> FriendTake(v, nav, Modifier.padding(horizontal = M).padding(top = 30.dp)) }
             // Rows with fine lines, not boxes.
             Column(Modifier.padding(horizontal = M).padding(top = 26.dp)) {
                 Hairline()
@@ -218,7 +220,7 @@ fun PlaceScreen(nav: Nav, place: PlaceDto) {
                 history.firstNotNullOfOrNull { it.cost }?.let { Hairline(); Line(if (history.size > 1) "You spend about" else "You spent", it) }
                 history.firstOrNull()?.let { Hairline(); Line("Last went", it.date.pretty()) }
                 info?.facts?.firstOrNull { it.text in setOf("Google Pay", "Contactless", "Card only", "Cash only") }?.let { Hairline(); Line("Pay", it.text) }
-                feed.filter { it.place.key == place.key }.distinctBy { it.friend.id }.forEachIndexed { i, f ->
+                feed.filter { it.place.key == place.key && it.visitId != take }.distinctBy { it.friend.id }.forEachIndexed { i, f ->
                     Hairline()
                     Row(Modifier.fillMaxWidth().rowPress { nav.push(Route.Friend(f.friend.id, f.friend.name)) }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (i == 0) "Friends" else "", style = Typo.body, color = E.ink2)
@@ -431,3 +433,30 @@ fun SaveToListSheet(place: PlaceDto, onDismiss: () -> Unit) {
 
 @Suppress("unused")
 private val dayFmt = DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())
+
+/** One friend's visit, up top: who and when (tap for their Passport), their verdict, then what they said. */
+@Composable
+private fun FriendTake(v: com.adityavaidya.chili.data.FeedItem, nav: Nav, modifier: Modifier) {
+    val name = v.friend.name.split(" ").first()
+    val d = com.adityavaidya.chili.data.parseDay(v.visitDate)
+    val date = d.format(DateTimeFormatter.ofPattern(if (d.year == LocalDate.now().year) "d MMMM" else "d MMMM yyyy", Locale.getDefault()))
+    val hot = v.rating == Verdict.Obsessed
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth().rowPress { nav.push(Route.Friend(v.friend.id, v.friend.name)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(v.friend.name, v.friend.id, 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FitText("$name's take", display(24f, -0.7f), color = E.ink, minScale = 0.8f)
+                Text("Went $date", style = Typo.subheadline, color = E.ink2, maxLines = 1)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = E.ink3, modifier = Modifier.size(18.dp))
+        }
+        Row(
+            Modifier.heightIn(min = 34.dp).clip(CircleShape).then(if (hot) Modifier.background(Ember.fill) else Modifier.background(E.wash)).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (hot) Color.White else v.rating.emberText))
+            Text(v.rating.word, style = Typo.subheadlineBold, color = if (hot) Color.White else E.ink)
+        }
+        v.note?.takeIf { it.isNotBlank() }?.let { Text("\u201C$it\u201D", style = Typo.body, color = E.ink) }
+    }
+}

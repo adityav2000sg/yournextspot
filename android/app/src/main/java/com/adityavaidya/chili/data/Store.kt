@@ -327,6 +327,9 @@ class Store(context: Context) {
         get() = cache.getString("invite.waiting", null)
         set(v) { cache.edit().putString("invite.waiting", v).apply() }
 
+    /** Changes waiting to go up to your account. */
+    val unsynced: Int get() = pending.size
+
     fun signOut() {
         session.token = null
         clearLocal()
@@ -411,8 +414,8 @@ class Store(context: Context) {
 
     // ---------- Profile ----------
 
-    suspend fun updateProfile(displayName: String? = null, shareVisits: Boolean? = null) {
-        val r = api.send<ProfilePatch, MeResult>("PATCH", "/me", ProfilePatch(displayName, shareVisits))
+    suspend fun updateProfile(displayName: String? = null, shareVisits: Boolean? = null, publicList: Boolean? = null) {
+        val r = api.send<ProfilePatch, MeResult>("PATCH", "/me", ProfilePatch(displayName, shareVisits, publicList))
         _me.value = r.user
     }
 
@@ -489,7 +492,7 @@ class Store(context: Context) {
 @Serializable data class EmailStarted(val sent: Boolean = true, val devCode: String? = null)
 @Serializable data class EmailVerify(val email: String, val code: String)
 @Serializable data class GoogleToken(val idToken: String)
-@Serializable data class ProfilePatch(val displayName: String? = null, val shareVisits: Boolean? = null)
+@Serializable data class ProfilePatch(val displayName: String? = null, val shareVisits: Boolean? = null, val publicList: Boolean? = null)
 @Serializable data class InviteCode(val code: String, val key: String? = null)
 @Serializable data class InviterName(val name: String? = null)
 @Serializable data class ReportBody(val visitId: String? = null, val userId: String? = null, val reason: String, val details: String? = null)

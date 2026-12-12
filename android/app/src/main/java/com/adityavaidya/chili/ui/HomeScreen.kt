@@ -225,7 +225,7 @@ private fun HomeActions(nav: Nav, modifier: Modifier = Modifier) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { RoundAction(Icons.Filled.Add, "Log it", primary = true) { nav.push(Route.Search) } }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { RoundAction(Icons.Outlined.Explore, "Recommend") { nav.push(Route.Pick(instant = true)) } }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { RoundAction(Icons.Filled.Casino, "Surprise") { nav.push(Route.Pick(instant = false)) } }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { RoundAction(Icons.Outlined.Flag, "Showdown") { nav.push(Route.Showdown) } }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { RoundAction(Icons.Outlined.Flag, "Showdown") { nav.push(Route.Showdown()) } }
     }
 }
 

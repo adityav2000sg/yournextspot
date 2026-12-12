@@ -35,5 +35,12 @@
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/invite/" />
             </intent-filter>
         </activity>
+            <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

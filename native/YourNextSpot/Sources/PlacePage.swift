@@ -10,12 +10,13 @@ struct PlacePage: View {
     var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
-        case log, cover, edit(Visit), lists, web(URL)
+        case log, cover, edit(Visit), visit(Visit), lists, web(URL)
         var id: String {
             switch self {
             case .log: "log"
             case .cover: "cover"
             case .edit(let v): "edit-" + v.id
+            case .visit(let v): "visit-" + v.id
             case .lists: "lists"
             case .web(let u): "web-" + u.absoluteString
             }
@@ -31,8 +32,11 @@ struct PlacePage: View {
     @State private var chooseMaps = false
     @State private var saved = false
     @State private var deleting: Visit?
-    @State private var viewing: UIImage?
+    /// A visit's photos open full screen, swiping across all of them.
+    @State private var viewing: Viewing?
+    private struct Viewing: Identifiable { let items: [MediaItem]; let start: Int; var id: String { (items.first?.id ?? "") + "#\(start)" } }
     @State private var sharing: ShareCardContent?
+    @State private var opened = 0
     @State private var info: PlaceInfo?
     @State private var showWeek = false
     @State private var showStreet = false
@@ -139,6 +143,11 @@ struct PlacePage: View {
             case .log: LogVisitView(place: enriched)
             case .cover: CoverPicker(place: place) { coverVersion += 1 }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .edit(let v): LogVisitView(place: v.place, editing: v)
+            case .visit(let v):
+                VisitDetailView(visit: store.visits.first { $0.id == v.id } ?? v,
+                                onEdit: { sheet = .edit(v) },
+                                onShare: { after(sheetCloses: { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }) },
+                                onDelete: { after(sheetCloses: { deleting = v }) })
             case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
             }
@@ -148,14 +157,14 @@ struct PlacePage: View {
         .confirmationDialog("Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable("Deleted your visit to \(d.place.name)") { store.deleteVisit(d) } } } }
         }
-        .fullScreenCover(item: Binding(get: { viewing.map(IdentifiedImage.init) }, set: { viewing = $0?.image })) { p in
-            ZStack(alignment: .topTrailing) {
-                Color.black.ignoresSafeArea()
-                Image(uiImage: p.image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
-                IconCircle(icon: "xmark", label: "Close photo", size: 44, overImagery: true) { viewing = nil }
-                    .padding(16)
-            }
-        }
+        .sensoryFeedback(.selection, trigger: opened)
+        .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
+    }
+
+    /// Close the visit sheet, then do something that needs the page (a share or a delete).
+    private func after(sheetCloses action: @escaping () -> Void) {
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: action)
     }
 
     /// Your own photo from a visit beats anything we can find online.
@@ -354,15 +363,15 @@ struct PlacePage: View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: "Your visits")
             ForEach(history) { v in
-                VisitPoster(visit: v, onPhoto: { viewing = $0 }) {
+                VisitPoster(visit: v, onPhoto: { viewing = Viewing(items: MediaItem.of(v), start: $0) }) {
                     Button("Edit", systemImage: "pencil") { sheet = .edit(v) }
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
                     Button("Delete", systemImage: "trash", role: .destructive) { deleting = v }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .onTapGesture { sheet = .edit(v) }
+                .onTapGesture { opened += 1; sheet = .visit(v) }
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint("Opens this visit to edit")
+                .accessibilityHint("Opens this visit")
                 .contextMenu {
                     Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
@@ -776,7 +785,8 @@ private extension View {
 /// then everything you had, what it cost, who came and what you said.
 struct VisitPoster<Actions: View>: View {
     let visit: Visit
-    var onPhoto: (UIImage) -> Void = { _ in }
+    /// Which photo was tapped, to open them all full screen from there.
+    var onPhoto: (Int) -> Void = { _ in }
     @ViewBuilder var actions: Actions
     @State private var page = 0
 
@@ -835,12 +845,13 @@ struct VisitPoster<Actions: View>: View {
             if visit.photoFiles.count > 1 {
                 TabView(selection: $page) {
                     ForEach(Array(visit.photoFiles.enumerated()), id: \.offset) { i, f in
-                        photo(f).tag(i)
+                        photo(f, i).tag(i)
                     }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .automatic))
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .sensoryFeedback(.selection, trigger: page)
             } else if let f = visit.photoFiles.first {
-                photo(f)
+                photo(f, 0)
             } else {
                 PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
             }
@@ -857,8 +868,13 @@ struct VisitPoster<Actions: View>: View {
                 Text("\(visit.date) · \(visit.moment)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
             }
             .padding(14)
-            .padding(.bottom, visit.photoFiles.count > 1 ? 14 : 0)
             .allowsHitTesting(false)
+            if visit.photoFiles.count > 1 {
+                PageDots(count: visit.photoFiles.count, page: page)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(14)
+                    .allowsHitTesting(false)
+            }
         }
         .frame(height: 210)
         .frame(maxWidth: .infinity)
@@ -873,11 +889,11 @@ struct VisitPoster<Actions: View>: View {
         }
     }
 
-    @ViewBuilder private func photo(_ f: String) -> some View {
+    @ViewBuilder private func photo(_ f: String, _ i: Int) -> some View {
         if let img = PhotoCache.large(f) {
             Color.clear.overlay(Image(uiImage: img).resizable().scaledToFill()).clipped()
                 .contentShape(Rectangle())
-                .onTapGesture { onPhoto(img) }
+                .onTapGesture { onPhoto(i) }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel("Photo")
                 .accessibilityHint("Opens it full screen")

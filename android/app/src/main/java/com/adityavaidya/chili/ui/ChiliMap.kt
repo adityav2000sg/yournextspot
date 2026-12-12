@@ -123,7 +123,7 @@ private fun recolour(st: Style, p: MapPalette) {
 }
 
 /** Something drawn over the map at a coordinate. `bottom` anchors it by its foot (a photo bubble's point). */
-class MapPin(val key: String, val lat: Double, val lng: Double, val bottom: Boolean = false, val content: @Composable () -> Unit)
+class MapPin(val key: String, val lat: Double, val lng: Double, val bottom: Boolean = false, val clamp: Boolean = false, val dy: Dp = 0.dp, val content: @Composable () -> Unit)
 
 /** A region, like MapKit's: a centre and a span in degrees of latitude (longitude scaled to match). */
 data class Region(val lat: Double, val lng: Double, val latSpan: Double, val lngSpan: Double = latSpan)
@@ -221,8 +221,9 @@ fun ChiliMap(
                     ps.forEachIndexed { i, pl ->
                         val pin = pins[i]
                         val pt = m.projection.toScreenLocation(LatLng(pin.lat, pin.lng))
-                        val x = pt.x.toInt() - pl.width / 2
-                        val y = if (pin.bottom) pt.y.toInt() - pl.height else pt.y.toInt() - pl.height / 2
+                        var x = pt.x.toInt() - pl.width / 2
+                        if (pin.clamp) { val m = 20.dp.roundToPx(); x = x.coerceIn(m, maxOf(m, c.maxWidth - pl.width - m)) }
+                        val y = (if (pin.bottom) pt.y.toInt() - pl.height else pt.y.toInt() - pl.height / 2) + pin.dy.roundToPx()
                         pl.place(x, y)
                     }
                 }

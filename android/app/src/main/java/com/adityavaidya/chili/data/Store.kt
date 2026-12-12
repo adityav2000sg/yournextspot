@@ -133,7 +133,7 @@ class Store(context: Context) {
     }
 
     /** Demo only: start the onboarding again, for its screenshots. */
-    fun demoOnboarding() { _onboarded.value = false; _visits.value = emptyList(); _rankings.value = emptyMap() }
+    fun demoOnboarding() { _onboarded.value = false }
 
     // ---------- Reading ----------
 
@@ -317,9 +317,15 @@ class Store(context: Context) {
         val mine = _visits.value.map { "v:" + it.clientKey } + _myLists.value.map { "l:" + it.id } + (if (_wantToGo.value.isNotEmpty()) listOf("l:$HIT_LIST") else emptyList())
         pending = (pending + mine).distinct()
         save()
-        finishOnboarding()
         refreshAll()
+        // A friend's code typed before you had an account goes through now.
+        waitingCode?.let { c -> waitingCode = null; runCatching { addByCode(c) } }
     }
+
+    /** A friend's code or invite link from before sign-in: it lands the moment you're in. */
+    var waitingCode: String?
+        get() = cache.getString("invite.waiting", null)
+        set(v) { cache.edit().putString("invite.waiting", v).apply() }
 
     fun signOut() {
         session.token = null
@@ -429,6 +435,15 @@ class Store(context: Context) {
         api.sendNoReply("POST", "/reports", json.encodeToString(ReportBody.serializer(), ReportBody(visitId, userId, reason, details)))
     }
     suspend fun friendProfile(id: String): FriendProfile = api.get("/friends/$id/profile", mapOf("tz" to TimeZone.getDefault().id))
+
+    /** Who's already here: hashed contacts in, people on Chili out. */
+    suspend fun matchContacts(hashes: List<String>): List<ContactMatch> =
+        if (hashes.isEmpty()) emptyList() else api.send<MatchBody, MatchResult>("POST", "/friends/match", MatchBody(hashes)).people
+    suspend fun requestFriend(id: String): String {
+        val s = api.send<Map<String, String>, RequestStatus>("POST", "/friends/$id/request", emptyMap()).status
+        if (s == "friends") runCatching { refreshSocial() }
+        return s
+    }
 
     /** The first name behind an invite code, or null. */
     suspend fun inviterName(code: String): String? = runCatching { api.get<InviterName>("/invite/$code").name?.split(" ")?.firstOrNull() }.getOrNull()

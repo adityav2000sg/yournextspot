@@ -71,14 +71,14 @@ fun PlaceScreen(nav: Nav, place: PlaceDto) {
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (place.lat != null) RoundAction(Icons.Filled.Directions, "Directions", size = 52.dp) {
+                    if (place.lat != null) IconCircle(Icons.Filled.Directions, "Directions", size = 52.dp) {
                         val uri = Uri.parse("geo:${place.lat},${place.lng}?q=" + Uri.encode(place.name))
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                     }
-                    RoundAction(if (wanted) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Want to try", size = 52.dp) {
+                    IconCircle(if (wanted) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Want to try", size = 52.dp) {
                         scope.launch { runCatching { store.toggleWant(place) } }
                     }
-                    RoundAction(Icons.Filled.Share, "Share", size = 52.dp) {
+                    IconCircle(Icons.Filled.Share, "Share", size = 52.dp) {
                         val verdict = best?.let { " My verdict: ${it.word}." } ?: ""
                         val text = "${place.name}${place.city?.let { ", $it" } ?: ""}.$verdict Found on Chili."
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
@@ -112,7 +112,7 @@ fun PlaceScreen(nav: Nav, place: PlaceDto) {
                 }
             }
         }
-        RoundAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.statusBarsPadding().padding(14.dp)) { nav.pop() }
+        IconCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.statusBarsPadding().padding(14.dp)) { nav.pop() }
         EmberButton(
             if (mine.isEmpty()) "Log it" else "Log round ${mine.size + 1}",
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp).fillMaxWidth(), busy = busy,

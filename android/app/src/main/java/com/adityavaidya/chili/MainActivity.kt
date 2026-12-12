@@ -35,7 +35,21 @@ import com.adityavaidya.chili.ui.MainTabs
 import com.adityavaidya.chili.ui.PlaceScreen
 import com.adityavaidya.chili.ui.SearchScreen
 import com.adityavaidya.chili.ui.SettingsScreen
-import com.adityavaidya.chili.ui.SignInScreen
+import com.adityavaidya.chili.data.Experience
+import com.adityavaidya.chili.data.spots
+import com.adityavaidya.chili.ui.IconCircle
+import com.adityavaidya.chili.ui.ListDetailScreen
+import com.adityavaidya.chili.ui.OnboardingScreen
+import com.adityavaidya.chili.ui.PasteListScreen
+import com.adityavaidya.chili.ui.PickScreen
+import com.adityavaidya.chili.ui.ShowdownScreen
+import com.adityavaidya.chili.ui.SpotsMap
+import com.adityavaidya.chili.ui.SpotsScreen
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.unit.dp
 
 /** Where you are in the app. A plain back stack: Home tabs at the bottom, pages pushed on top. */
 sealed interface Route {
@@ -45,6 +59,12 @@ sealed interface Route {
     data class Place(val place: PlaceDto) : Route
     data class Log(val place: PlaceDto, val editing: VisitDto? = null) : Route
     data class Friend(val id: String, val name: String) : Route
+    data object Map : Route
+    data class Pick(val instant: Boolean) : Route
+    data object Showdown : Route
+    data class Spots(val kind: Experience? = null, val ranked: Boolean = false) : Route
+    data class ListDetail(val id: String) : Route
+    data object PasteList : Route
 }
 
 class Nav {
@@ -70,6 +90,8 @@ class MainActivity : ComponentActivity() {
             ChiliApp.store.loadDemo()
             startScreen = intent.getStringExtra("screen")
             com.adityavaidya.chili.ui.lastTab = when (startScreen) { "friends" -> 1; "passport" -> 2; else -> 0 }
+            // "onboard-<step>": the onboarding at that step, with what the earlier steps would have brought in.
+            if (startScreen?.startsWith("onboard") == true) ChiliApp.store.demoOnboarding()
         }
         val prefs = getSharedPreferences("chili.settings", MODE_PRIVATE)
         setContent {
@@ -101,8 +123,9 @@ class MainActivity : ComponentActivity() {
 fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invite: String?, inviteHandled: () -> Unit, startScreen: String? = null) {
     val store = ChiliApp.store
     val signedIn by store.signedIn.collectAsState()
+    val onboarded by store.onboarded.collectAsState()
     val nav = remember { Nav() }
-    LaunchedEffect(signedIn) { if (signedIn) store.refreshAll() else nav.reset() }
+    LaunchedEffect(signedIn) { if (signedIn) store.refreshAll() }
     LaunchedEffect(startScreen) {
         val first = store.visits.value.firstOrNull()?.place
         when (startScreen) {
@@ -110,13 +133,15 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
             "log" -> if (first != null) nav.push(Route.Log(first))
             "search" -> nav.push(Route.Search)
             "settings" -> nav.push(Route.Settings)
-            "signin" -> store.signOut()
+            "ranking" -> nav.push(Route.Spots(Experience.Restaurant, ranked = true))
+            "spots" -> nav.push(Route.Spots())
+            "map" -> nav.push(Route.Map)
         }
     }
 
     Box(Modifier.fillMaxSize().background(E.char)) {
-        if (!signedIn) {
-            SignInScreen(invite)
+        if (!onboarded) {
+            OnboardingScreen(invite, startScreen?.removePrefix("onboard")?.removePrefix("-")?.ifEmpty { null }) { nav.reset() }
             return@Box
         }
         BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
@@ -128,6 +153,18 @@ fun ChiliRoot(appearance: Appearance, setAppearance: (Appearance) -> Unit, invit
                 is Route.Place -> PlaceScreen(nav, r.place)
                 is Route.Log -> LogVisitScreen(nav, r.place, r.editing)
                 is Route.Friend -> FriendProfileScreen(nav, r.id, r.name)
+                Route.Map -> {
+                    val visits by store.visits.collectAsState()
+                    Box(Modifier.fillMaxSize()) {
+                        SpotsMap(visits.spots(), E.dark, Modifier.fillMaxSize()) { nav.push(Route.Place(it.place)) }
+                        IconCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.statusBarsPadding().padding(16.dp)) { nav.pop() }
+                    }
+                }
+                is Route.Pick -> PickScreen(nav, r.instant)
+                Route.Showdown -> ShowdownScreen(nav)
+                is Route.Spots -> SpotsScreen(nav, r.kind, r.ranked)
+                is Route.ListDetail -> ListDetailScreen(nav, r.id)
+                Route.PasteList -> PasteListScreen(nav)
             }
         }
     }

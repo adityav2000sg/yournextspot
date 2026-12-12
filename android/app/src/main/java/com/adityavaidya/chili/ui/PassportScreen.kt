@@ -172,3 +172,17 @@ private fun Stat(n: String, label: String) {
         Text(label, color = E.ink2, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+@Composable
+private fun RankRow(rank: Int, s: com.adityavaidya.chili.data.Spot, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().press(onClick, haptic = false).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("$rank", fontFamily = Bricolage, fontSize = if (rank <= 3) 30.sp else 22.sp, color = if (rank <= 3) Ember.ember else E.ghost, modifier = Modifier.width(44.dp))
+        PlaceThumb(s.place, Modifier.size(58.dp), corner = 14.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.place.name, style = MaterialTheme.typography.titleMedium, color = E.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.place.subtitle, style = MaterialTheme.typography.bodyMedium, color = E.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        VerdictMark(s.best, 28.dp)
+    }
+}

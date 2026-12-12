@@ -104,7 +104,7 @@ fun SearchScreen(nav: Nav) {
 
     Column(Modifier.fillMaxSize().background(E.char).statusBarsPadding().imePadding()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundAction(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
+            IconCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
             Spacer(Modifier.width(10.dp))
             Field(text, { text = it }, "Restaurant, café or bar", modifier = Modifier.weight(1f).focusRequester(focus))
         }

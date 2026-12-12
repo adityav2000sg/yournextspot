@@ -89,10 +89,10 @@ fun FriendProfileScreen(nav: Nav, id: String, name: String) {
             }
         }
         Row(Modifier.statusBarsPadding().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundAction(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
+            IconCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
             Spacer(Modifier.weight(1f))
             Box {
-                RoundAction(Icons.Filled.MoreHoriz, "More") { menu = true }
+                IconCircle(Icons.Filled.MoreHoriz, "More") { menu = true }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(text = { Text("Report or block") }, onClick = { menu = false; reporting = true })
                     DropdownMenuItem(text = { Text("Remove friend") }, onClick = { menu = false; removing = true })

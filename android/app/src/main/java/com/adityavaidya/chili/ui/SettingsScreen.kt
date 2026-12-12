@@ -57,7 +57,7 @@ fun SettingsScreen(nav: Nav, appearance: Appearance, setAppearance: (Appearance)
 
     Column(Modifier.fillMaxSize().background(E.char).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundAction(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
+            IconCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back") { nav.pop() }
         }
         Text("You", style = MaterialTheme.typography.headlineLarge, color = E.ink, modifier = Modifier.padding(horizontal = 20.dp))
         me?.email?.let { Text(it, color = E.ink2, modifier = Modifier.padding(horizontal = 20.dp)) }

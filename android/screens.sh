@@ -16,10 +16,25 @@ shoot() {
   sleep 14
   adb exec-out screencap -p > "shots/$mode-$screen.png"
 }
+# Long screens: the top, then a few swipes down.
+scrolled() {
+  local mode=$1 screen=$2
+  shoot $mode $screen
+  read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
+  for i in 1 2 3 4; do
+    adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600
+    sleep 2
+    adb exec-out screencap -p > "shots/$mode-$screen-scrolled-$i.png"
+  done
+}
+adb shell pm grant $APP android.permission.READ_CALENDAR || true
 adb shell cmd uimode night yes
-for s in home passport friends place log search settings signin; do shoot dark $s; done
+for s in onboard-welcome onboard-bring onboard-rate onboard-rank onboard-reveal onboard-friends onboard-save; do shoot dark $s; done
+scrolled dark home
+for s in log place passport friends search settings ranking spots; do shoot dark $s; done
 adb shell cmd uimode night no
-for s in home passport friends place log; do shoot light $s; done
+scrolled light home
+for s in log onboard-bring onboard-rate onboard-reveal place; do shoot light $s; done
 adb logcat -d -b crash > shots/crash-log.txt || true
 adb logcat -d '*:E' | tail -400 > shots/errors-log.txt || true
 cd shots && zip -q ../screens.zip *

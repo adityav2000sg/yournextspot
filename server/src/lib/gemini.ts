@@ -20,9 +20,20 @@ type GeminiResponse = {
   }[];
 };
 
+/**
+ * How each kind of Gemini call last went since the server started, for GET /recs/usage: when, and on a failure the
+ * HTTP status and Google's short error status (NOT_FOUND, INVALID_ARGUMENT, RESOURCE_EXHAUSTED...). Never the prompt
+ * or the answer.
+ */
+export const geminiHealth: Record<string, { at: string; ok: boolean; status?: number; reason?: string }> = {};
+function note(label: string, ok: boolean, status?: number, reason?: string) {
+  geminiHealth[label] = { at: new Date().toISOString(), ok, ...(status ? { status } : {}), ...(reason ? { reason: reason.slice(0, 160) } : {}) };
+}
+
 /** One structured (JSON schema) Gemini call. Null when there's no key or anything goes wrong. */
-export async function geminiJson<T>(prompt: string, schema: unknown, opts: { model?: string; maxTokens?: number; timeoutMs?: number } = {}): Promise<T | null> {
+export async function geminiJson<T>(prompt: string, schema: unknown, opts: { model?: string; maxTokens?: number; timeoutMs?: number; label?: string } = {}): Promise<T | null> {
   if (!env.geminiApiKey) return null;
+  const label = opts.label ?? "json";
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${opts.model ?? env.receiptAiModel}:generateContent`, {
       method: "POST",
@@ -34,11 +45,17 @@ export async function geminiJson<T>(prompt: string, schema: unknown, opts: { mod
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 25_000),
     });
-    if (!r.ok) return logFailure("json", r);
+    if (!r.ok) return logFailure(label, r);
     const data = (await r.json()) as GeminiResponse;
-    return JSON.parse(data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "null") as T;
+    const c = data.candidates?.[0];
+    const text = c?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    if (!text) { note(label, false, 200, `empty answer (finishReason ${c?.finishReason ?? "none"})`); return null; }
+    const out = JSON.parse(text) as T;
+    note(label, true);
+    return out;
   } catch (e) {
-    console.warn(`gemini json: ${(e as Error).name}`);
+    console.warn(`gemini ${label}: ${(e as Error).name}`);
+    note(label, false, undefined, (e as Error).name);
     return null;
   }
 }
@@ -47,6 +64,12 @@ export async function geminiJson<T>(prompt: string, schema: unknown, opts: { mod
 async function logFailure(kind: string, r: Response): Promise<null> {
   const body = await r.text().catch(() => "");
   console.warn(`gemini ${kind}: ${r.status} ${body.slice(0, 300).replace(/\s+/g, " ")}`);
+  let reason = "";
+  try {
+    const e = (JSON.parse(body) as { error?: { status?: string; message?: string } }).error;
+    reason = [e?.status, e?.message].filter(Boolean).join(": ");
+  } catch { /* not JSON */ }
+  note(kind, false, r.status, reason || undefined);
   return null;
 }
 

@@ -15,3 +15,7 @@ test("a read that found nothing tries again after 6 hours, not a week", () => {
   assert.equal(isDue({ refreshedAt: ago(6), articles: 0 }, now), true);
   assert.equal(isDue({ refreshedAt: ago(5 * 24 + 12), articles: 0 }, now), true);
 });
+test("the first tick after a deploy retries a city whose last read found nothing", () => {
+  assert.equal(isDue({ refreshedAt: ago(1), articles: 0 }, now, true), true);
+  assert.equal(isDue({ refreshedAt: ago(1), articles: 9 }, now, true), false);
+});

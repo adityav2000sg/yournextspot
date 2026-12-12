@@ -252,7 +252,7 @@ enum CloudReceipt {
     }
 
     static func read(_ images: [UIImage]) async -> ReceiptRead? {
-        guard API.token != nil, !AppConfig.demo, let jpeg = stitched(images) else { return nil }
+        guard API.token != nil, !AppConfig.demo, await Session.shared.user?.ai == true, let jpeg = stitched(images) else { return nil }
         struct Body: Encodable { let jpeg: String }
         guard let o: Out = try? await API.call("POST", "/receipt/read", body: Body(jpeg: jpeg.base64EncodedString())) else { return nil }
         let items = o.items.map { ReceiptItem(name: $0.name, price: $0.price, unsure: $0.unsure ?? false) }

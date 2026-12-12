@@ -189,6 +189,8 @@ struct MeUser: Codable, Equatable {
     var sharePhotos: Bool?
     var shareCompany: Bool?
     var shareSpend: Bool?
+    /// The server's AI extras (Gemini) are on. Off unless it says so: then the app hides what only they can do.
+    var ai: Bool?
     /// Set by the server when versions older than this must update to keep working.
     var minVersion: String?
 }

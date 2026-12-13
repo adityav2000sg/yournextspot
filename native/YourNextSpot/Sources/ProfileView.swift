@@ -267,6 +267,9 @@ struct SettingsPage<Content: View>: View {
             .tint(Theme.ink)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .solidTopEdge()
     }
 }
 

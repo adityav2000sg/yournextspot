@@ -237,6 +237,10 @@ struct LogVisitView: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
+            // A solid bar: nothing on the form shows through the title as it scrolls under.
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .solidTopEdge()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }

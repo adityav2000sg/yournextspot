@@ -37,8 +37,8 @@ struct PassportView: View {
                     // Your eating type leads, about all of you, so it stays put whatever the filter: its art fills the top
                     // of the page under the status bar, with the filter, share and profile floating over it on glass.
                     if let a = types.current, !store.visits.isEmpty {
-                        TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 520 + topInset * 0.4,
-                                 textTop: 190 + topInset * 0.4) {
+                        TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 430 + topInset * 0.4,
+                                 textTop: 115 + topInset * 0.4) {
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
@@ -53,9 +53,9 @@ struct PassportView: View {
                     } else {
                         EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 20 : 36)
                         if WrappedData.season && recapReady {
-                            HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(44)
+                            HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(32)
                         } else if WrappedData.teaser {
-                            HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(44)
+                            HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(32)
                         }
                         Group {
                             EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)

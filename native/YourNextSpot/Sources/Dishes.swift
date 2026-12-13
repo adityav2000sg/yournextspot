@@ -75,14 +75,18 @@ struct DishListEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach($items) { $item in
-                HStack(spacing: 10) {
+                // Each row hugs its text: a long dish wraps to three lines at most, never a tall empty box.
+                HStack(alignment: .center, spacing: 10) {
                     TextField("Dish", text: $item.name, axis: .vertical)
+                        .lineLimit(1...3)
                         .font(Typo.body).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .focused($focus, equals: item.id)
-                    Spacer(minLength: 4)
-                    qtyControl($item)
+                    qtyControl($item).fixedSize()
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 14).padding(.vertical, 6)
                 Divider().padding(.leading, 14)
             }
             HStack(spacing: 10) {

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// "Your eating type", opened from Passport's card: the type, why, and the habits behind it, from your own visits.
+/// "Your habits", opened from the type page's last row: the mix, the week and the company behind your type, from your own visits.
+/// The type itself, why you're it and the Wallet card live on the type page above it.
 struct EatingTypeView: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var types = ArchetypeStore.shared
@@ -13,9 +14,6 @@ struct EatingTypeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if let a = types.current { ArchetypeFace(a: a, allFacts: true) }
-                WalletPromo()
-                why
                 mix
                 when
                 goesFor
@@ -26,33 +24,13 @@ struct EatingTypeView: View {
             .opacity(shown ? 1 : 0)
         }
         .background(Theme.ground)
-        .navigationTitle("Your eating type")
+        .navigationTitle("Your habits")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .task {
             withAnimation(.easeOut(duration: 0.3)) { shown = true }
             await types.load()
-            if WalletCard.shared.pass == nil { await WalletCard.shared.load() }
             await profiles.loadAll(store.friends)
-        }
-    }
-
-    // MARK: Why
-
-    @ViewBuilder private var why: some View {
-        if let facts = types.current?.facts, !facts.isEmpty {
-            section("Why you're this") {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(facts, id: \.self) { f in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(Theme.primary).frame(width: 6, height: 6)
-                            Text(f).font(Typo.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Text("Worked out from your own visits: the kinds of spot you go to, when you go, and how you rate them. It changes as you do.")
-                        .font(Typo.caption).foregroundStyle(.secondary).padding(.top, 4)
-                }
-            }
         }
     }
 

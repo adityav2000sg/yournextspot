@@ -428,6 +428,9 @@ struct SurpriseSheet: View {
             .background(Theme.ground)
             .navigationTitle(instant ? "Recommend me" : "Surprise me")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .solidTopEdge()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) { footer }
             .overlay { if let pick { reveal(pick).transition(.opacity) } }

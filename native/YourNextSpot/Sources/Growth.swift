@@ -374,6 +374,8 @@ struct UpdateRequiredView: View {
 struct PhotoShareAsk: View {
     var done: (Bool) -> Void
     var body: some View {
+        // Scrolls when the text is large, so the buttons are never cut off.
+        ScrollView {
         VStack(spacing: 16) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 30, weight: .semibold)).foregroundStyle(Ember.ember)
@@ -396,7 +398,9 @@ struct PhotoShareAsk: View {
             }
         }
         .padding(24)
-        .presentationDetents([.height(380)])
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(380), .large])
         .presentationBackground(Theme.ground)
         .sensoryFeedback(.selection, trigger: true)
     }

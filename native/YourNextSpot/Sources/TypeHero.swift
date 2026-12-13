@@ -206,17 +206,18 @@ struct TypePageView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 360 } action: { _, past in
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 300 } action: { _, past in
             withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
-        }
-        // Scrolled past the art: the page colour comes back behind the status bar.
-        .overlay(alignment: .top) {
-            Theme.ground.frame(height: 0).background(Theme.ground.ignoresSafeArea(edges: .top))
-                .opacity(pastHero ? 1 : 0).allowsHitTesting(false)
         }
         .background(Theme.ground)
         .toolbar(.hidden, for: .tabBar)
+        // At the top the art runs behind the glass back button; scrolled past it, a solid bar with the type's name,
+        // so headings slide cleanly under it instead of being cut in half.
+        .navigationTitle(pastHero ? (types.current?.title ?? "") : "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
+        .solidTopEdge()
         .task {
             await types.load()
             if card.pass == nil, session.user != nil { await card.load() }

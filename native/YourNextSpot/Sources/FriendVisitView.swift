@@ -57,6 +57,7 @@ struct FriendVisitView: View {
     @State private var detail: FriendVisitDetail.Body?
     @State private var failed = false
     @State private var opening: Int?
+    @State private var scrolled = false
 
     private var name: String { visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name }
     private var media: [MediaItem] {
@@ -115,8 +116,14 @@ struct FriendVisitView: View {
             }
         }
         .ignoresSafeArea(edges: media.isEmpty ? [] : .top)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 10 : 240) } action: { _, s in
+            withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
+        }
         .background(Theme.ground)
-        .statusBarScrim()
+        // At rest the photo runs to the top; once you scroll, a solid bar so the take isn't cut in half under the back button.
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(scrolled ? .visible : .hidden, for: .navigationBar)
+        .solidTopEdge()
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)
         }

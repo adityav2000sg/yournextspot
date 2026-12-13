@@ -550,4 +550,8 @@ extension View {
     @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
     }
+    /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
+    @ViewBuilder func solidTopEdge() -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { self }
+    }
 }

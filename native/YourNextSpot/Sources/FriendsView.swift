@@ -19,7 +19,6 @@ struct FriendsView: View {
     @State private var reportingFriend: Friend?
     /// Friends whose line in the summary is open.
     @State private var open: Set<String> = []
-    @AppStorage("league.month") private var leagueMonth = false
 
     @State private var codingShowdown = false
     @State private var showdownCode = ""
@@ -27,6 +26,7 @@ struct FriendsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { proxy in
             ScrollView {
                 TidyStack(spacing: 0) {
                     // Header: the title, a glass search circle and an ember plus.
@@ -69,7 +69,7 @@ struct FriendsView: View {
                             }
                             .gapAbove(20)
                             yourFriends.padding(.horizontal, Theme.margin).gapAbove(40)
-                            league.padding(.horizontal, Theme.margin).gapAbove(44)
+                            FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
                             summary.padding(.horizontal, Theme.margin).gapAbove(28)
                             BothWantSection().gapAbove(48)
                         }
@@ -84,8 +84,14 @@ struct FriendsView: View {
                 // The page itself is cream (or char); only past the end, under the tab bar, is the Showdown red.
                 .background(Theme.ground)
             }
+            #if DEBUG
+            // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
+            .task { if Launch.once("-board") { try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("board", anchor: .top) } }
+            #endif
+            }
             .refreshable {
                 await store.pullFriends(); await Social.shared.refresh()
+                await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
             .task(id: store.friends.map(\.id)) { await profiles.loadAll(store.friends) }
@@ -336,97 +342,6 @@ struct FriendsView: View {
             }
         }
     }
-
-    // MARK: League: a podium for the top three, plain rows after
-
-    private var league: some View {
-        let cal = Calendar.current
-        let monthName = Date.now.formatted(.dateTime.month(.wide))
-        func mine() -> Int {
-            leagueMonth ? Set(store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count
-                        : store.spotCount
-        }
-        var rows: [(name: String, friend: Friend?, count: Int)] = store.friends.map { f in
-            let s = profiles.summary(f, store: store)
-            return (name: f.name, friend: Optional(f), count: s.sharing ? (leagueMonth ? s.monthSpots : s.spots) : 0)
-        }
-        rows.append((name: "You", friend: nil, count: mine()))
-        // Most first; on a tie you're listed first, then by name, so the order never jumps about.
-        rows.sort { a, b in a.count != b.count ? a.count > b.count : (a.friend == nil) != (b.friend == nil) ? a.friend == nil : a.name < b.name }
-        let leader = rows.first
-        let tied = rows.count > 1 && rows[1].count == leader?.count
-        let podium = Array(rows.prefix(3))
-        // Second, first, third: the leader stands in the middle, tallest.
-        let stand: [Int] = podium.count == 3 ? [1, 0, 2] : podium.count == 2 ? [1, 0] : [0]
-        return VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .center) {
-                Text(leagueMonth ? "This month's league" : "The league").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                Spacer(minLength: 8)
-                Segment(options: [(true, "Month"), (false, "All time")], selection: $leagueMonth)
-            }
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(stand, id: \.self) { i in
-                    let r = podium[i]
-                    podiumStep(rank: i, name: r.friend == nil ? "You" : first(r.name), count: r.count, friend: r.friend)
-                }
-            }
-            .animation(.spring(duration: 0.45, bounce: 0.25), value: leagueMonth)
-            if rows.count > 3 {
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.dropFirst(3).prefix(5).enumerated()), id: \.offset) { i, r in
-                        if i > 0 { Hairline() }
-                        if let f = r.friend {
-                            ZoomLink(value: Route.friend(f)) { LeaderRow(rank: i + 4, name: r.name, count: r.count, friend: f).padding(.vertical, 10) }.buttonStyle(.row)
-                        } else {
-                            Button { AppRouter.shared.tab = "passport" } label: {
-                                LeaderRow(rank: i + 4, name: r.name, count: r.count, friend: nil).padding(.vertical, 10)
-                            }
-                            .buttonStyle(.row)
-                            .accessibilityHint("Opens your Passport")
-                        }
-                    }
-                }
-            }
-            Text(leagueMonth && leader?.count == 0 ? "Nobody's logged a spot in \(monthName) yet. First one takes the lead."
-                 : leagueMonth ? "Spots you each visited in \(monthName)." + (tied ? " Neck and neck." : "")
-                 : tied ? "Every spot you've each logged. Neck and neck."
-                 : leader?.friend == nil ? "Every spot you've each logged. You're top."
-                 : "Every spot you've each logged. \(first(leader?.name ?? "A friend")) leads.")
-                .font(.system(size: 13.5)).foregroundStyle(Ember.ink3)
-        }
-    }
-
-    /// One step of the podium: the face, the name, then the block with the count. Yours is ember when you lead.
-    @ViewBuilder private func podiumStep(rank: Int, name: String, count: Int, friend: Friend?) -> some View {
-        let hot = rank == 0 && friend == nil
-        let height: CGFloat = rank == 0 ? 128 : rank == 1 ? 98 : 80
-        let label = VStack(spacing: 8) {
-            Group {
-                if let friend { Avatar(friend: friend, size: 60) } else { MyFace(size: 60) }
-            }
-            .padding(3)
-            .overlay(Circle().strokeBorder(rank == 0 ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Ember.ink.opacity(0.7)), lineWidth: 2.5))
-            Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-            VStack(spacing: 0) {
-                Text("\(count)").font(Typo.display(rank == 0 ? 38 : 32)).tracking(-1).foregroundStyle(Ember.ink)
-                    .contentTransition(.numericText(value: Double(count)))
-                Text(count == 1 ? "spot" : "spots").font(.system(size: 13)).foregroundStyle(hot ? .white.opacity(0.85) : Ember.ink2)
-            }
-            .frame(maxWidth: .infinity, minHeight: height)
-            .background {
-                if hot { EmberFill(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
-                else { GlassFill(shape: RoundedRectangle(cornerRadius: 22, style: .continuous), shadow: false) }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        if let friend {
-            ZoomLink(value: Route.friend(friend)) { label }.buttonStyle(.pressable)
-        } else {
-            Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.pressable).accessibilityHint("Opens your Passport")
-        }
-    }
 }
 
 /// A friend's latest spot as a big photo card: their face and name on top, the spot and their verdict on the fade.
@@ -626,27 +541,6 @@ struct FriendVisitCard: View {
                     Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-}
-
-struct LeaderRow: View {
-    let rank: Int
-    let name: String
-    let count: Int
-    let friend: Friend?
-    var body: some View {
-        HStack(spacing: 12) {
-            Text("\(rank)").scaledFont(17, .semibold).monospacedDigit()
-                .foregroundStyle(.secondary).frame(width: 18)
-            if let friend { Avatar(friend: friend, size: 32) } else {
-                Image(systemName: "person.fill").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 32, height: 32).emberFill(Circle(), glow: false)
-            }
-            Text(name).font(.system(.body, weight: friend == nil ? .semibold : .regular)).foregroundStyle(Ember.ink)
-            Spacer()
-            Text("\(count) \(count == 1 ? "spot" : "spots")").scaledFont(17, .semibold).monospacedDigit().foregroundStyle(Ember.ink)
-            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
         }
     }
 }

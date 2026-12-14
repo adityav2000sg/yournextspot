@@ -1,0 +1,147 @@
+import SwiftUI
+
+// MARK: - Where a server push opens: chilis, comments, crews, lists, the Sunday digest and "just joined"
+
+@MainActor
+enum PushRoutes {
+    /// Handles the server's newer push kinds. Returns false for anything it doesn't know, so older handling carries on.
+    static func open(kind: String?, info: [String: String], title: String) -> Bool {
+        let router = AppRouter.shared
+        switch kind {
+        case "chili", "comment":
+            guard let id = info["visitId"], !id.isEmpty else { router.tab = "friends"; return true }
+            Task { await openVisit(id) }
+            return true
+        case "joined":
+            guard let id = info["userId"], !id.isEmpty else { router.tab = "friends"; return true }
+            router.tab = "friends"
+            router.openJoined = JoinedRef(id: id, name: joinedName(title))
+            return true
+        case "digest":
+            router.tab = "friends"
+            return true
+        case "crew":
+            // No crew screen in this build yet: Friends, where crews will live.
+            router.tab = "friends"
+            return true
+        case "list":
+            // A shared list: open it when it's one of ours on this phone, else Home, where your lists are.
+            let store = Store.shared
+            if let id = info["listId"], store.lists.contains(where: { $0.id == id }) {
+                router.openList = ListRef(id: id)
+            } else {
+                router.tab = "home"
+                Task { await store.refresh() }
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// "Sam just joined Chili" → "Sam".
+    static func joinedName(_ title: String) -> String {
+        let suffix = " just joined Chili"
+        let t = title.hasSuffix(suffix) ? String(title.dropLast(suffix.count)) : ""
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The visit a chili or comment is about: yours (its place page, then the visit) or a friend's (their take).
+    static func openVisit(_ serverId: String) async {
+        let store = Store.shared, router = AppRouter.shared
+        if openOwn(serverId) || openFriends(serverId) { return }
+        // Not on this phone yet: catch up, then try again.
+        await store.pullFriends()
+        if openFriends(serverId) { return }
+        await store.refresh()
+        if openOwn(serverId) { return }
+        router.tab = "friends"
+    }
+
+    private static func openOwn(_ serverId: String) -> Bool {
+        let store = Store.shared
+        guard let key = Reactions.shared.clientKey(forServerId: serverId), let v = store.visits.first(where: { $0.id == key }) else { return false }
+        AppRouter.shared.ownVisitToOpen = key
+        Trips.shared.showPlace = v.place
+        return true
+    }
+
+    private static func openFriends(_ serverId: String) -> Bool {
+        guard let v = Store.shared.friendVisits.first(where: { $0.id == serverId }) else { return false }
+        AppRouter.shared.tab = "friends"
+        AppRouter.shared.openFriendVisit = v
+        return true
+    }
+}
+
+/// Someone from your contacts just joined: their face, and Add. Already friends opens their Passport instead.
+struct JoinedSheet: View {
+    let ref: JoinedRef
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var state: String?   // nil, "requested", "friends"
+    @State private var sending = false
+
+    private var person: Friend { Friend(id: ref.id, name: ref.name.isEmpty ? "Someone you know" : ref.name) }
+    private var already: Friend? { store.friends.first { $0.id == ref.id } }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let f = already {
+                    FriendProfileView(friend: f)
+                } else {
+                    card
+                }
+            }
+            .appDestinations()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
+            }
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Avatar(friend: person, size: 84)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(person.name) just joined Chili").font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("They're in your contacts. Add them and see where they've been eating.")
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            Group {
+                switch state {
+                case "requested":
+                    Label("Request sent. They say yes.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .frame(minHeight: 50)
+                case "friends":
+                    Label("You're friends now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .frame(minHeight: 50)
+                default:
+                    EmberButton(title: sending ? "Adding…" : "Add \(person.name)") { Task { await add() } }
+                        .disabled(sending)
+                }
+            }
+            .transition(.opacity)
+            Spacer()
+        }
+        .padding(.horizontal, Theme.margin).padding(.top, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.ground)
+        .animation(.easeOut(duration: 0.2), value: state)
+    }
+
+    private func add() async {
+        struct R: Decodable { let status: String }
+        sending = true
+        defer { sending = false }
+        if AppConfig.demo { state = "requested"; return }
+        let id = ref.id
+        await store.saving("Couldn't send the request.") {
+            let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())
+            withAnimation(.easeOut(duration: 0.2)) { state = r.status == "friends" ? "friends" : "requested" }
+            if r.status == "friends" { await Store.shared.pullFriends() }
+        }
+    }
+}

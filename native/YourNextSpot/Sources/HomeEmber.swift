@@ -242,7 +242,6 @@ struct MakeItYoursPills: View {
     @State private var calendar = EKEventStore.authorizationStatus(for: .event)
     @State private var notifications: UNAuthorizationStatus? = nil
     @State private var walletAdded = false
-    @State private var taps = 0
     /// Bringing three friends unlocks two card colours; they stay here, ready to use, after the Friends card is put away.
     @AppStorage("reward.colours") private var colours = false
     @State private var tryingColours: ShareCardContent?
@@ -265,20 +264,19 @@ struct MakeItYoursPills: View {
             EmberTitle(title: "Make it yours")
             EmberRowGroup {
                 if importing {
-                    Button { taps += 1; onImport() } label: {
+                    Button { onImport() } label: {
                         EmberRowLabel(icon: "square.and.arrow.down", title: "Bring in your lists", subtitle: "From Google Maps, Apple Maps or Notes")
                     }
                     .buttonStyle(.row)
                 }
                 if bookings {
-                    Button { taps += 1; AppRouter.shared.openCalendar = true } label: {
+                    Button { AppRouter.shared.openCalendar = true } label: {
                         EmberRowLabel(icon: "calendar", title: "Find bookings in your calendar", subtitle: "Chili asks how it was after you go")
                     }
                     .buttonStyle(.row)
                 }
                 if alerts {
                     Button {
-                        taps += 1
                         if notifications == .denied {
                             if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
                         } else {
@@ -293,7 +291,7 @@ struct MakeItYoursPills: View {
                     .buttonStyle(.row)
                 }
                 if walking {
-                    Button { taps += 1; walk.setEnabled(true) } label: {
+                    Button { walk.setEnabled(true) } label: {
                         EmberRowLabel(icon: "figure.walk", title: "Walk-past nudges", subtitle: "A heads-up when you pass a spot on your hit list")
                     }
                     .buttonStyle(.row)
@@ -308,7 +306,7 @@ struct MakeItYoursPills: View {
                     }
                 }
                 if !InviteReward.debugLocked, colours || store.friends.count >= InviteReward.goal {
-                    Button { taps += 1; tryingColours = InviteReward.tryOn(store) } label: {
+                    Button { tryingColours = InviteReward.tryOn(store) } label: {
                         EmberRowLabel(icon: "paintpalette", title: "Ember and Saffron", subtitle: "Unlocked card colours, yours for good") {
                             HStack(spacing: -6) {
                                 ForEach([CardPaint.ember, .saffron]) { p in
@@ -327,7 +325,6 @@ struct MakeItYoursPills: View {
                 .buttonStyle(.row)
             }
         }
-        .sensoryFeedback(.selection, trigger: taps)
         .fullScreenCover(item: $tryingColours) { ShareComposer(content: $0, paint: .ember) }
         .onChange(of: store.friends.count, initial: true) { _, _ in InviteReward.note() }
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }

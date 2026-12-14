@@ -234,7 +234,7 @@ struct WrappedView: View {
                 .padding(.horizontal, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .id(slide.id)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: .opacity))
+                .transition(.opacity)
             // Tap left to go back, right to go on. Hold to pause.
             HStack(spacing: 0) {
                 Color.clear.contentShape(Rectangle()).onTapGesture { go(-1, count: s.count) }

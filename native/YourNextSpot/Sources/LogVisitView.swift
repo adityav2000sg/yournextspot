@@ -183,7 +183,7 @@ struct LogVisitView: View {
                     scoreCard.staggerIn(2)
                     field("When'd you go?") {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
-                        Button { withAnimation(.spring(duration: 0.35, bounce: 0.15)) { pickingDate.toggle() } } label: {
+                        Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
                                     .frame(width: 36, height: 36).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -204,8 +204,8 @@ struct LogVisitView: View {
                                 .datePickerStyle(.graphical).tint(tint)
                                 .padding(8)
                                 .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-                                .onChange(of: visitDate) { _, _ in withAnimation(.snappy) { pickingDate = false } }
+                                .transition(.opacity)
+                                .onChange(of: visitDate) { _, _ in withAnimation(Weight.settle) { pickingDate = false } }
                         }
                         FlowLayout(spacing: 8) {
                             ForEach(spot.experience.moments, id: \.self) { m in
@@ -221,7 +221,7 @@ struct LogVisitView: View {
                             ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
                             ForEach(vibes.sorted().filter { VibeWords.isOccasion($0) && !VibeWords.occasions(spot.experience).contains($0) }, id: \.self) { v in vibeChip(v) }
                             // The pills are suggestions: your own words become a chip of their own.
-                            AddOwnChip { w in OwnWords.addOccasion(w); withAnimation(.snappy) { _ = vibes.insert(w) } }
+                            AddOwnChip { w in OwnWords.addOccasion(w); withAnimation(Weight.settle) { _ = vibes.insert(w) } }
                         }
                     }
                     .staggerIn(3)
@@ -231,7 +231,7 @@ struct LogVisitView: View {
                             ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                             // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
                             ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(spot.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
-                            AddOwnChip { w in withAnimation(.snappy) { _ = vibes.insert(w) } }
+                            AddOwnChip { w in withAnimation(Weight.settle) { _ = vibes.insert(w) } }
                         }
                     }
                     .onChange(of: rating) { _, r in
@@ -239,7 +239,7 @@ struct LogVisitView: View {
                         let fits = Set(VibeWords.vibes(spot.experience, rating: r))
                         // Words you typed yourself stay: only our suggestions that no longer fit come off.
                         let ours = Set(VibeWords.allSuggested(spot.experience))
-                        withAnimation(.snappy) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) || !ours.contains($0) } }
+                        withAnimation(Weight.settle) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) || !ours.contains($0) } }
                     }
                     field("The bill") {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
@@ -255,7 +255,7 @@ struct LogVisitView: View {
                             .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
-                            withAnimation(.snappy) {
+                            withAnimation(Weight.settle) {
                                 // Fill in what you had only if you haven't typed it yourself.
                                 if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
                                 if answers.count > 1 { answers[1] = Money.format(r.currency, r.yourCost) }
@@ -342,7 +342,7 @@ struct LogVisitView: View {
                     PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
                         .disabled(saving || splitProblem != nil)
                 }
-                .animation(.snappy, value: splitProblem)
+                .animation(Weight.settle, value: splitProblem)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
             }
@@ -369,11 +369,11 @@ struct LogVisitView: View {
                 if items.filter(Videos.isVideo).count > clips.count {
                     store.banner = "Three videos a visit. The first \(Videos.perVisit) are in."
                 }
-                withAnimation(.snappy) { loadingPhotos += picked.count; loadingVideos += clips.count }
+                withAnimation(Weight.settle) { loadingPhotos += picked.count; loadingVideos += clips.count }
                 Task {
                     for item in picked {
                         let img = await PhotoLoad.image(item)
-                        withAnimation(.snappy) {
+                        withAnimation(Weight.settle) {
                             loadingPhotos = max(0, loadingPhotos - 1)
                             if let img { photos.append(img) }
                         }
@@ -383,7 +383,7 @@ struct LogVisitView: View {
                 Task {
                     for item in clips {
                         let name = await VideoPrep.importClip(item)
-                        withAnimation(.snappy) {
+                        withAnimation(Weight.settle) {
                             loadingVideos = max(0, loadingVideos - 1)
                             if let name { videos.append(name) } else { store.banner = "That video couldn't be added." }
                         }
@@ -391,7 +391,7 @@ struct LogVisitView: View {
                 }
             }
             .onChange(of: visitDate) { _, d in
-                if !momentTouched { withAnimation(.snappy) { moment = spot.experience.moment(at: d) } }
+                if !momentTouched { withAnimation(Weight.settle) { moment = spot.experience.moment(at: d) } }
             }
             // Cancelled: the clips written for this log go too (saved ones belong to the visit).
             .onDisappear { if !clipsSaved { Videos.discard(videos) } }
@@ -452,7 +452,7 @@ struct LogVisitView: View {
     /// A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list.
     private func setKind(_ e: Experience) {
         let old = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             kind = e
             answers = e.questions.map { old[$0.key] ?? "" }
             rank = nil
@@ -523,6 +523,7 @@ struct LogVisitView: View {
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
         if isEdit {
+            Haptics.verdictSaved()
             store.banner = "Updated \(spot.name)."
             dismiss()
         } else {
@@ -572,7 +573,7 @@ struct LogVisitView: View {
                     ForEach(store.friends) { f in
                         let on = with.contains(f.name)
                         Button {
-                            withAnimation(.snappy) {
+                            withAnimation(Weight.settle) {
                                 if on { with.removeAll { $0 == f.name }; withIds.removeAll { $0 == f.id } }
                                 else { with.append(f.name); if !withIds.contains(f.id) { withIds.append(f.id) } }
                             }
@@ -582,7 +583,7 @@ struct LogVisitView: View {
                         .buttonStyle(.pressable)
                     }
                     ForEach(with.filter { n in !store.friends.contains { $0.name == n } }, id: \.self) { name in
-                        Button { withAnimation(.snappy) { with.removeAll { $0 == name } } } label: {
+                        Button { withAnimation(Weight.settle) { with.removeAll { $0 == name } } } label: {
                             face(Avatar(friend: Friend(id: "contact-" + name, name: name), size: 52), name: name, on: true)
                         }
                         .buttonStyle(.pressable)
@@ -626,7 +627,7 @@ struct LogVisitView: View {
                             .frame(width: 20, height: 20).background(tint, in: Circle())
                             .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
                             .offset(x: 3, y: 3)
-                            .transition(.scale)
+                            .transition(.opacity)
                     }
                 }
                 .opacity(on ? 1 : 0.55)
@@ -637,7 +638,7 @@ struct LogVisitView: View {
     }
 
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { tap(); receiptTable = nil } } label: {
+        Button { withAnimation(Weight.settle) { tap(); receiptTable = nil } } label: {
             HStack(spacing: 8) {
                 Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                 Text(title).font(Typo.headline)
@@ -676,14 +677,14 @@ struct LogVisitView: View {
                                     .frame(width: 130, height: 150)
                                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
-                                        Button { withAnimation(.snappy) { keptPhotos.removeAll { $0 == f } } } label: {
+                                        Button { withAnimation(Weight.settle) { keptPhotos.removeAll { $0 == f } } } label: {
                                             Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
                                                 .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
                                                 .frame(width: 44, height: 44).contentShape(Rectangle())
                                         }
                                         .accessibilityLabel("Remove photo")
                                     }
-                                    .transition(.scale.combined(with: .opacity))
+                                    .transition(.opacity)
                             }
                         }
                         ForEach(Array(photos.enumerated()), id: \.offset) { i, img in
@@ -691,14 +692,14 @@ struct LogVisitView: View {
                                 .frame(width: 130, height: 150)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
-                                    Button { withAnimation(.snappy) { if photos.indices.contains(i) { photos.remove(at: i) } } } label: {
+                                    Button { withAnimation(Weight.settle) { if photos.indices.contains(i) { photos.remove(at: i) } } } label: {
                                         Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
                                             .frame(width: 24, height: 24).background(.black.opacity(0.5), in: Circle())
                                             .frame(width: 44, height: 44).contentShape(Rectangle())
                                     }
                                     .accessibilityLabel("Remove photo")
                                 }
-                                .transition(.scale.combined(with: .opacity))
+                                .transition(.opacity)
                         }
                         ForEach(keptVideos + videos, id: \.self) { f in
                             VideoThumb(name: f)
@@ -706,7 +707,7 @@ struct LogVisitView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
                                     Button {
-                                        withAnimation(.snappy) {
+                                        withAnimation(Weight.settle) {
                                             if videos.contains(f) { videos.removeAll { $0 == f }; Videos.discard([f]) }
                                             else { keptVideos.removeAll { $0 == f } }
                                         }
@@ -717,7 +718,7 @@ struct LogVisitView: View {
                                     }
                                     .accessibilityLabel("Remove video")
                                 }
-                                .transition(.scale.combined(with: .opacity))
+                                .transition(.opacity)
                         }
                         ForEach(0..<(loadingPhotos + loadingVideos), id: \.self) { _ in
                             RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.08))
@@ -822,7 +823,6 @@ struct MomentView: View {
 
                 // The fireworks sit behind the card without taking up room of their own (they used to add 170pt of gap).
                 hero
-                    .scaleEffect(stage >= 1 ? 1 : 0.6)
                     .opacity(stage >= 1 ? 1 : 0)
                     // Fireworks are for a visit worth celebrating, not a Meh.
                     .background { if !VibeWords.low(visit.rating) { Celebration(on: stage >= 1).allowsHitTesting(false) } }
@@ -846,14 +846,12 @@ struct MomentView: View {
                 }
                 .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)
-                .offset(y: stage >= 2 ? 0 : 16)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
                         MomentTile(value: t.value, label: t.label, icon: t.icon)
                             .opacity(stage >= 3 ? 1 : 0)
-                            .offset(y: stage >= 3 ? 0 : 18)
-                            .animation(.spring(duration: 0.5, bounce: 0.3).delay(Double(i) * 0.07), value: stage)
+                            .animation(Weight.settle.delay(Double(i) * 0.07), value: stage)
                     }
                 }
                 .padding(.top, 16)
@@ -937,8 +935,6 @@ struct MomentView: View {
         }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
         .task { await play() }
-        .sensoryFeedback(.impact(weight: .heavy), trigger: stage) { _, s in s == 1 }
-        .sensoryFeedback(.success, trigger: stage) { _, s in s == 2 }
     }
 
     /// The photo, with the name laid over it like a magazine cover.
@@ -1065,13 +1061,14 @@ struct MomentView: View {
         frozenHeadline = headline
         breathe = true
         try? await Task.sleep(for: .milliseconds(120))
-        withAnimation(.spring(duration: 0.55, bounce: 0.4)) { stage = 1 }
+        withAnimation(Weight.settle) { stage = 1 }
+        Haptics.verdictSaved()
         try? await Task.sleep(for: .milliseconds(380))
-        withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 2 }
+        withAnimation(Weight.settle) { stage = 2 }
         try? await Task.sleep(for: .milliseconds(250))
-        withAnimation(.spring(duration: 0.6, bounce: 0.25)) { count = result.spotNumber }
+        withAnimation(Weight.settle) { count = result.spotNumber }
         try? await Task.sleep(for: .milliseconds(200))
-        withAnimation(.spring(duration: 0.5, bounce: 0.3)) { stage = 3 }
+        withAnimation(Weight.settle) { stage = 3 }
         if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
         // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
         if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {

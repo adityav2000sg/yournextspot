@@ -471,7 +471,7 @@ private struct IgnitingMap: View {
                                     .frame(width: w)
                                     .position(x: min(max(pt.x, w / 2 + 20), g.size.width - w / 2 - 20), y: pt.y - 66)
                                     .id(focus)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                                    .transition(.opacity)
                             }
                         }
                         .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
@@ -584,7 +584,7 @@ private struct BringStep: View {
             }
 
             VStack(spacing: 4) {
-                StepButton(title: places.isEmpty ? "Bring in at least one" : "Put \(places.count) on my map", enabled: !places.isEmpty) { buzz(.medium); next() }
+                StepButton(title: places.isEmpty ? "Bring in at least one" : "Put \(places.count) on my map", enabled: !places.isEmpty) { next() }
                 TextLink(title: mode == .search ? "Other ways to bring them in" : "Skip for now") {
                     if mode == .search { withAnimation(.easeInOut(duration: 0.3)) { mode = .choose } } else { next() }
                 }
@@ -652,7 +652,7 @@ private struct BringStep: View {
 
     /// A tall glass door: icon on top, the way in under it.
     private func door(icon: String, title: String, busy: Bool, action: @escaping () -> Void) -> some View {
-        Button { buzz(); action() } label: {
+        Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
                     if busy { ProgressView().tint(Ember.ink) } else {
@@ -868,7 +868,7 @@ private struct RankStep: View {
                         }
                     }
                 } footer: {
-                    PrimaryButton(title: "Build my passport") { buzz(.medium); podium = sorted; next() }
+                    PrimaryButton(title: "Build my passport") { podium = sorted; next() }
                 }
                 .transition(.opacity)
             }
@@ -911,7 +911,6 @@ private struct RankStep: View {
     /// One step of a binary insertion: the challenger beats the rival (moves up) or doesn't (moves down).
     private func choose(_ p: Place) {
         guard let a = challenger, rival != nil else { return }
-        buzz(.medium)
         withAnimation(.easeOut(duration: 0.2)) { picked = p.id }
         Task {
             try? await Task.sleep(for: .milliseconds(380))
@@ -919,6 +918,7 @@ private struct RankStep: View {
             if p.id == a.id { hi = mid } else { lo = mid + 1 }
             if lo >= hi {
                 sorted.insert(a, at: lo)
+                Haptics.ranked()
                 waiting.removeFirst()
                 lo = 0; hi = sorted.count
             }
@@ -993,7 +993,6 @@ private struct RevealStep: View {
                                     Label("Share my top three", systemImage: "square.and.arrow.up")
                                 }
                                 .buttonStyle(GlassButtonStyle(height: 50, wide: true))
-                                .simultaneousGesture(TapGesture().onEnded { buzz() })
                             }
                         }
                         .opacity(cardOn ? 1 : 0)
@@ -1007,7 +1006,7 @@ private struct RevealStep: View {
             .scrollIndicators(.hidden)
             // What's below scrolls softly under the button: the ground fades up behind it over 80pt.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                PrimaryButton(title: "Keep going") { buzz(.medium); next() }
+                PrimaryButton(title: "Keep going") { next() }
                     .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 24)
                     .background {
                         LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground, location: 0.4)],
@@ -1186,7 +1185,7 @@ private struct FriendsStep: View {
                 .aura(0.6, size: 300)
                 codeCard
             } footer: {
-                PrimaryButton(title: "Continue") { buzz(.medium); next() }
+                PrimaryButton(title: "Continue") { next() }
             }
             .task {
                 inviter = await InviterFace.name(invite.code)
@@ -1204,11 +1203,10 @@ private struct FriendsStep: View {
                         Label("Send my invite", systemImage: "paperplane")
                     }
                     .buttonStyle(GlassButtonStyle(height: 50, wide: true))
-                    .simultaneousGesture(TapGesture().onEnded { buzz() })
                     contactsCard
                 }
             } footer: {
-                PrimaryButton(title: "Continue") { buzz(.medium); next() }
+                PrimaryButton(title: "Continue") { next() }
                 TextLink(title: "Skip for now") { next() }.frame(maxWidth: .infinity, minHeight: 44)
             }
             .onChange(of: session.user) { _, u in

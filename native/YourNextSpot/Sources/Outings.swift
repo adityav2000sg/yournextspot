@@ -294,7 +294,14 @@ struct OutingInviteSheet: View {
                         .font(Typo.body).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 80)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    // A steady stand-in while the shared visit loads: no spinner.
+                    VStack(alignment: .leading, spacing: 18) {
+                        RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Ember.wash).frame(height: 220)
+                        PlaceholderLines(lines: 3)
+                    }
+                    .padding(Theme.margin)
+                    .accessibilityElement()
+                    .accessibilityLabel("Loading")
                 }
             }
             .background(Theme.ground)
@@ -694,11 +701,9 @@ struct GuestLinkButton: View {
     let visitID: String
     let name: String
     @State private var busy = false
-    @State private var taps = 0
 
     var body: some View {
         Button {
-            taps += 1
             guard !busy else { return }
             busy = true
             Task {
@@ -714,7 +719,6 @@ struct GuestLinkButton: View {
             }
         }
         .buttonStyle(CreamButtonStyle(height: 36))
-        .sensoryFeedback(.selection, trigger: taps)
         .accessibilityHint("Sends \(name) a link to add their own rating")
     }
 }

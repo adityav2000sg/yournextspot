@@ -330,7 +330,7 @@ struct WalkPastPrimer: View {
             }
             .padding(16)
             .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .transition(.opacity)
         }
     }
 }

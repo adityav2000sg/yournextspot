@@ -1194,7 +1194,7 @@ struct QuickRateView: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens the place page")
                     .id(p.id)
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                    .transition(.opacity)
                     Spacer(minLength: 0)
                     Text("How was it?").font(Typo.headline).foregroundStyle(Theme.ink)
                     HStack(spacing: 8) {
@@ -1211,9 +1211,9 @@ struct QuickRateView: View {
                         }
                     }
                     HStack {
-                        Button("Never been") { withAnimation(.snappy) { queue.remove(p) } }
+                        Button("Never been") { withAnimation(Weight.settle) { queue.remove(p) } }
                         Spacer()
-                        Button("Skip for now") { withAnimation(.snappy) { _ = skipped.insert(p.id) } }
+                        Button("Skip for now") { withAnimation(Weight.settle) { _ = skipped.insert(p.id) } }
                     }
                     .font(Typo.caption).tint(Theme.primaryText)
                 } else {
@@ -1233,7 +1233,7 @@ struct QuickRateView: View {
             .appDestinations()
             // Logged from the place page instead: it's done, so it leaves the queue.
             .onChange(of: store.visits.count) { _, _ in
-                for p in queue.places where store.visits.contains(where: { $0.place.id == p.id }) { withAnimation(.snappy) { queue.remove(p); doneCount += 1 } }
+                for p in queue.places where store.visits.contains(where: { $0.place.id == p.id }) { withAnimation(Weight.settle) { queue.remove(p); doneCount += 1 } }
             }
             .navigationTitle("Rate your spots")
             .navigationBarTitleDisplayMode(.inline)
@@ -1244,11 +1244,11 @@ struct QuickRateView: View {
     }
 
     private func rate(_ p: Place, _ r: Rating) {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.verdictSaved()
         let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
         store.log(v, rankPosition: nil)
-        withAnimation(.snappy) { queue.remove(p); doneCount += 1 }
+        withAnimation(Weight.settle) { queue.remove(p); doneCount += 1 }
     }
 }
 

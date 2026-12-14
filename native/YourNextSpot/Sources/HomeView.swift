@@ -34,7 +34,7 @@ struct HomeView: View {
         await TalkedAbout.shared.load(city: store.city, store: store, force: true)
         let left = 0.9 - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-        withAnimation(.snappy) { refreshing = false }
+        withAnimation(Weight.settle) { refreshing = false }
     }
 
     /// Your lists as decks: the Hit list first, then yours. "New list" sits in the heading, so making one is obvious.
@@ -414,7 +414,7 @@ struct GlobeHero: View {
                             .scaleEffect(pulse ? 3 : 1).opacity(pulse ? 0 : 1)
                         Circle().fill(Theme.primary).frame(width: 16, height: 16).overlay(Circle().stroke(.white, lineWidth: 3))
                     }
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.opacity)
                 }
             }
         }
@@ -441,7 +441,7 @@ struct GlobeHero: View {
                 camera = .camera(MapCamera(centerCoordinate: target, distance: 2_600, heading: 28, pitch: 58))
             }
             try? await Task.sleep(for: .seconds(3.2))
-            withAnimation(.spring(duration: 0.5, bounce: 0.4)) { landed = true }
+            withAnimation(Weight.settle) { landed = true }
             withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
             // Then one gentle turn around you, and it settles.
             var heading = 28.0
@@ -584,10 +584,10 @@ struct FullMapView: View {
             .padding(.horizontal, 14)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Button { taps += 1; withAnimation(.snappy) { filter = nil; selected = nil } } label: { Chip(text: "All", selected: filter == nil) }
+                    Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: "All", selected: filter == nil) }
                         .accessibilityAddTraits(filter == nil ? .isSelected : [])
                     ForEach(kinds.count > 1 ? kinds : []) { e in
-                        Button { taps += 1; withAnimation(.snappy) { filter = filter == e ? nil : e; selected = nil } } label: { Chip(text: e.name, selected: filter == e) }
+                        Button { taps += 1; withAnimation(Weight.settle) { filter = filter == e ? nil : e; selected = nil } } label: { Chip(text: e.name, selected: filter == e) }
                             .accessibilityAddTraits(filter == e ? .isSelected : [])
                     }
                 }

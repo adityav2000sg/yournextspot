@@ -334,7 +334,7 @@ struct Toast: View {
         .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
         // Fades in and out; nothing drops from the top.
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        .transition(.opacity)
     }
 }
 

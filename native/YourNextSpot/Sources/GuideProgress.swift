@@ -299,7 +299,15 @@ struct GuideBookView: View {
                     Text("Couldn't load this list. Check your connection and come back.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                    // Row-sized stand-ins while the list loads, so the page doesn't jump when it arrives.
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(0..<6, id: \.self) { i in
+                            if i > 0 { Hairline() }
+                            PlaceholderRow()
+                        }
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("Loading the list")
                 }
             }
             .padding(.horizontal, Theme.margin)

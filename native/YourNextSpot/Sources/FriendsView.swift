@@ -6,8 +6,6 @@ struct FriendsView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     /// A NavigationPath, not [Route]: a story card pushes a FriendTake (the spot, with that friend's take up top).
     @State private var path = NavigationPath()
-    /// Counts taps on the story cards, for their haptic (.pressable has none of its own).
-    @State private var cardTaps = 0
     @State private var showSearch = false
     @State private var showProfile = false
     @State private var enteringCode = false
@@ -206,14 +204,12 @@ struct FriendsView: View {
                                 .accessibilityHint("Opens \(first(f.name))'s Passport")
                         }
                     }
-                    .simultaneousGesture(TapGesture().onEnded { cardTaps += 1 })
                     .contextMenu { friendActions(f) }
                 }
             }
             .padding(.horizontal, Theme.margin)
         }
         .scrollClipDisabled()
-        .sensoryFeedback(.impact(weight: .light), trigger: cardTaps)
     }
 
     /// Held on a friend's card or row: their Passport, then remove, report and block.

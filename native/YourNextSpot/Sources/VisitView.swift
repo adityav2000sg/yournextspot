@@ -31,8 +31,8 @@ struct MediaPicture: View {
             if let image {
                 Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
             } else {
+                // The frame holds its size while the photo comes in: a quiet wash, no spinner.
                 Rectangle().fill(Ember.ink.opacity(0.06))
-                    .overlay { if !failed { ProgressView() } }
             }
         }
         .task(id: item.id) { await load() }

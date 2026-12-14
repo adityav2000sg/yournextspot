@@ -84,8 +84,9 @@ struct FriendVisitView: View {
                 }
                 VStack(alignment: .leading, spacing: 26) {
                     heading
+                    // Their take on its way: a steady stand-in, not a spinner, so nothing jumps when it lands.
                     if detail == nil && !failed {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
+                        PlaceholderLines(lines: 3).frame(height: 56, alignment: .top).transition(.opacity)
                     }
                     if !occasions.isEmpty { chips("What it was", occasions) }
                     if !otherVibes.isEmpty { chips("The vibe", otherVibes) }

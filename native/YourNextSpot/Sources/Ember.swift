@@ -209,10 +209,8 @@ struct EmberButtonStyle: ButtonStyle {
             .emberFill(Capsule())
             .contentShape(Capsule())
             .environment(\.emberPressed, configuration.isPressed)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
-            .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
-            .sensoryFeedback(.impact(weight: .medium), trigger: configuration.isPressed) { _, new in new && enabled }
+            .weightedPress(configuration.isPressed, feel: PressFeel.primary)
     }
 }
 
@@ -231,10 +229,8 @@ struct GlassButtonStyle: ButtonStyle {
             .glass(Capsule(), dark: dark, shadow: !dark)
             .contentShape(Capsule())
             .environment(\.emberPressed, configuration.isPressed)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
-            .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
-            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, new in new && enabled }
+            .weightedPress(configuration.isPressed, feel: PressFeel.secondary)
     }
 }
 
@@ -250,21 +246,19 @@ struct CreamButtonStyle: ButtonStyle {
             .frame(minHeight: height)
             .background(Ember.cream, in: Capsule())
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(enabled ? 1 : 0.45)
-            .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
-            .sensoryFeedback(.impact(weight: .medium), trigger: configuration.isPressed) { _, new in new && enabled }
+            .weightedPress(configuration.isPressed, feel: PressFeel.firm)
     }
 }
 
-/// Text buttons: link colour, fades while pressed.
+/// Text buttons: link colour, fades while pressed, a light tap going down.
 struct TextLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.subheadline, weight: .semibold))
             .foregroundStyle(Ember.link)
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .weightedPress(configuration.isPressed, feel: PressFeel.secondary, shrink: false, darken: false)
     }
 }
 
@@ -274,22 +268,19 @@ struct RowStyle: ButtonStyle {
         configuration.label
             .contentShape(Rectangle())
             .background(Ember.press.opacity(configuration.isPressed ? 1 : 0).padding(.horizontal, -Theme.margin))
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-            .sensoryFeedback(.selection, trigger: configuration.isPressed) { _, new in new }
+            .weightedPress(configuration.isPressed, feel: PressFeel.row, shrink: false, darken: false)
     }
 }
 
-/// Circles (RoundAction and IconCircle): a bouncier spring.
+/// Circles (RoundAction and IconCircle): the same heavy settle, the tap set by the circle's weight.
 struct CircleButtonStyle: ButtonStyle {
     var weight: SensoryFeedback.Weight = .light
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.emberPressed, configuration.isPressed)
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .opacity(enabled ? 1 : 0.45)
-            .animation(.spring(duration: 0.3, bounce: 0.55), value: configuration.isPressed)
-            .sensoryFeedback(.impact(weight: weight), trigger: configuration.isPressed) { _, new in new && enabled }
+            .weightedPress(configuration.isPressed, feel: .impact(weight: weight))
     }
 }
 

@@ -184,7 +184,6 @@ struct WaitingCard: View {
     var present: (@escaping () -> Void) -> Void = { $0() }
     var onRate: () -> Void
     @State private var open: String?
-    @State private var taps = 0
 
     private var shown: [WaitingItem] { limit.map { Array(items.prefix($0)) } ?? items }
     private var current: String? { shown.contains { $0.id == open } ? open : shown.first?.id }
@@ -198,7 +197,7 @@ struct WaitingCard: View {
             }
             if let limit, items.count > limit {
                 Hairline()
-                Button { taps += 1; onSeeAll() } label: {
+                Button(action: onSeeAll) {
                     HStack(spacing: 6) {
                         Text("See all \(items.count)")
                         Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
@@ -213,9 +212,8 @@ struct WaitingCard: View {
         }
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .animation(.easeInOut(duration: 0.25), value: current)
-        .animation(.easeOut(duration: 0.3), value: items.map(\.id))
-        .sensoryFeedback(.selection, trigger: taps)
+        .animation(Weight.settle, value: current)
+        .animation(Weight.settle, value: items.map(\.id))
     }
 }
 
@@ -259,7 +257,6 @@ struct WaitingRow: View {
         .padding(.vertical, expanded ? 14 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .sensoryFeedback(.selection, trigger: taps)
-        .sensoryFeedback(.success, trigger: picked)
     }
 
     // MARK: What it says
@@ -318,7 +315,7 @@ struct WaitingRow: View {
     @ViewBuilder private var trailing: some View {
         if expanded {
             if case .rate = item.kind {
-                Button { taps += 1; notAVisit() } label: {
+                Button { notAVisit() } label: {
                     Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .frame(width: 36, height: 36).background(Ember.wash, in: Circle())
                         .contentShape(Circle())
@@ -338,7 +335,7 @@ struct WaitingRow: View {
             ShareLink(item: Social.planMessage(m)) { pill("Plan it") }
                 .simultaneousGesture(TapGesture().onEnded { taps += 1 })
         default:
-            Button { taps += 1; capsuleTap() } label: { pill(capsuleTitle) }
+            Button { capsuleTap() } label: { pill(capsuleTitle) }
                 .buttonStyle(.pressable)
         }
     }
@@ -384,7 +381,7 @@ struct WaitingRow: View {
     }
 
     private func primary(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button { taps += 1; action() } label: { primaryLabel(t) }.buttonStyle(.pressable)
+        Button(action: action) { primaryLabel(t) }.buttonStyle(.pressable(PressFeel.primary))
     }
 
     private func primaryLabel(_ t: String) -> some View {
@@ -395,7 +392,7 @@ struct WaitingRow: View {
     }
 
     private func secondary(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button { taps += 1; action() } label: {
+        Button(action: action) {
             Text(t).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Ember.ink.opacity(0.08), in: Capsule())
@@ -424,9 +421,10 @@ struct WaitingRow: View {
     private func rate(_ r: Rating) {
         guard picked == nil, case .rate(let place, let date, let bookings, _) = item.kind else { return }
         withAnimation(.easeOut(duration: 0.2)) { picked = r }
+        Haptics.verdictSaved()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(320))
-            withAnimation(.easeOut(duration: 0.3)) {
+            withAnimation(Weight.settle) {
                 Trips.quickRate(place, r, on: date, notify: false)
                 for b in bookings { CalendarWatch.shared.finished(b, store: store) }
                 DwellLog.shared.remove(place.id)

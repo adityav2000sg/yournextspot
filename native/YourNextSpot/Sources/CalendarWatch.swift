@@ -564,7 +564,7 @@ struct FromCalendarCard: View {
                 .buttonStyle(.plain)
                 VStack(spacing: 0) {
                     ForEach(watch.unlogged.prefix(4)) { b in
-                        CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(.snappy) { watch.hide(b) } })
+                        CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(Weight.settle) { watch.hide(b) } })
                         if b.id != watch.unlogged.prefix(4).last?.id { Hairline().padding(.leading, 72) }
                     }
                     if watch.unlogged.count > 4 {
@@ -637,7 +637,7 @@ struct CalendarFindsView: View {
                             .font(Typo.secondary).foregroundStyle(.secondary)
                     }
                     ForEach(toLog) { b in
-                        CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(.snappy) { watch.hide(b) } })
+                        CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(Weight.settle) { watch.hide(b) } })
                             .listRowInsets(EdgeInsets()).listRowBackground(emberRow)
                     }
                 } header: { Text("To log").textCase(nil) }
@@ -669,7 +669,7 @@ struct CalendarFindsView: View {
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Button("Restore") { withAnimation(.snappy) { watch.restore(b) } }
+                                Button("Restore") { withAnimation(Weight.settle) { watch.restore(b) } }
                                     .scaledFont(14, .semibold).foregroundStyle(Ember.link).buttonStyle(.plain)
                             }
                             .listRowBackground(emberRow)

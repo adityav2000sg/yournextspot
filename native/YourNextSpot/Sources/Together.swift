@@ -173,7 +173,12 @@ struct WhereShouldWeGoRow: View {
 // MARK: - The sheet
 
 struct WhereShouldWeGoSheet: View {
+    /// Friends already picked when the sheet opens (a friend's profile opens it with them in).
+    var preselected: [String] = []
     var onOpen: (Place) -> Void
+    init(preselected: [String] = [], onOpen: @escaping (Place) -> Void) {
+        self.preselected = preselected; self.onOpen = onOpen
+    }
     @EnvironmentObject var store: Store
     @ObservedObject private var together = Together.shared
     @ObservedObject private var profiles = FriendProfiles.shared
@@ -221,6 +226,7 @@ struct WhereShouldWeGoSheet: View {
         .presentationBackground(Theme.ground)
         .task { await profiles.loadAll(store.friends) }
         .onAppear {
+            if !preselected.isEmpty { together.chosen = Set(preselected.prefix(8)) }
             // Someone who stopped sharing (or isn't a friend any more) drops out of the picks.
             together.chosen = together.chosen.intersection(sharing.map(\.id))
         }

@@ -1,0 +1,208 @@
+import { Router, type Request } from "express";
+import { z } from "zod";
+import { prisma } from "../prisma.js";
+import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { PlaceIndex, type MatchPlace } from "../lib/placeMatch.js";
+
+/**
+ * Friend matches and travel lists.
+ *
+ * - GET /native/friends/matches: "You and Priya both want to try Burnt Ends" (both saved it to a list and
+ *   neither has been) and "You've both been to Candlenut" (both logged it).
+ * - GET /native/friends/city?city=London&country=GB: friends' favourites in a city, for when you land there.
+ *
+ * Only accepted friends who have "Let friends see my visits" on, and never anyone blocked either way.
+ * Places match by Apple's place ID, or by the same name within 200 m (older saves and other phones).
+ */
+export const friendMatchesRouter = Router();
+
+function me(req: Request) {
+  return (req as Request & { auth: AuthPayload }).auth;
+}
+
+
+type Person = { id: string; name: string; avatarVersion: number | null };
+
+function person(u: { id: string; displayName: string | null; avatarAt?: Date | null }): Person {
+  return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null };
+}
+
+function visitPlace(v: {
+  applePlaceId: string | null; googlePlaceId: string | null; customName: string | null; id: string; customCategory: string | null;
+  customCuisine: string | null; customArea: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null;
+}): MatchPlace | null {
+  if (!v.customName) return null;
+  return {
+    key: v.applePlaceId ?? v.googlePlaceId ?? v.customName ?? v.id,
+    name: v.customName,
+    experience: v.customCategory ?? "restaurant",
+    cuisine: v.customCuisine,
+    area: v.customArea,
+    city: v.city,
+    country: v.country,
+    lat: v.lat,
+    lng: v.lng,
+    applePlaceId: v.applePlaceId,
+  };
+}
+
+function listPlace(placeKey: string, raw: unknown): MatchPlace | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  if (typeof p.name !== "string" || !p.name) return null;
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const str = (x: unknown) => (typeof x === "string" ? x : null);
+  return {
+    key: str(p.key) ?? placeKey,
+    name: p.name,
+    experience: str(p.experience) ?? "restaurant",
+    cuisine: str(p.cuisine),
+    area: str(p.area),
+    city: str(p.city),
+    country: str(p.country),
+    lat: num(p.lat),
+    lng: num(p.lng),
+    applePlaceId: str(p.applePlaceId),
+  };
+}
+
+const visitSelect = {
+  id: true, userId: true, applePlaceId: true, googlePlaceId: true, customName: true, customCategory: true, customCuisine: true,
+  customArea: true, city: true, country: true, lat: true, lng: true, verdict: true, visitDate: true, note: true,
+} as const;
+
+/** Friends who share their visits, minus anyone blocked either way. */
+async function sharingFriends(userId: string) {
+  const [rows, blocks] = await Promise.all([
+    prisma.friendship.findMany({
+      where: { status: "accepted", OR: [{ requesterId: userId }, { addresseeId: userId }] },
+      include: {
+        requester: { select: { id: true, displayName: true, avatarAt: true, shareVisits: true } },
+        addressee: { select: { id: true, displayName: true, avatarAt: true, shareVisits: true } },
+      },
+    }),
+    prisma.blockedUser.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } }),
+  ]);
+  const blocked = new Set(blocks.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)));
+  const friends = new Map<string, Person>();
+  for (const r of rows) {
+    const other = r.requesterId === userId ? r.addressee : r.requester;
+    if (!blocked.has(other.id) && other.shareVisits) friends.set(other.id, person(other));
+  }
+  return friends;
+}
+
+friendMatchesRouter.get("/friends/matches", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const friends = await sharingFriends(userId);
+  const ids = [...friends.keys()];
+  if (ids.length === 0) return res.json({ bothWant: [], bothBeen: [] });
+
+  const [myVisits, myItems, theirVisits, theirItems] = await Promise.all([
+    prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 3000 }),
+    prisma.placeListItem.findMany({ where: { list: { userId } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { name: true } } }, take: 3000 }),
+    prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null } }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 6000 }),
+    prisma.placeListItem.findMany({ where: { list: { userId: { in: ids } } }, select: { placeKey: true, place: true, createdAt: true, list: { select: { userId: true } } }, take: 6000 }),
+  ]);
+
+  // Everything goes into one index, so the same venue lines up across people however it was saved.
+  type Entry =
+    | { who: "me"; kind: "visit"; verdict: number; at: Date }
+    | { who: "me"; kind: "list"; list: string; at: Date }
+    | { who: string; kind: "visit"; verdict: number; at: Date }
+    | { who: string; kind: "list"; at: Date };
+  const index = new PlaceIndex<Entry>();
+  for (const v of myVisits) { const p = visitPlace(v); if (p) index.add(p, { who: "me", kind: "visit", verdict: v.verdict ?? 3, at: v.visitDate }); }
+  for (const i of myItems) { const p = listPlace(i.placeKey, i.place); if (p) index.add(p, { who: "me", kind: "list", list: i.list.name, at: i.createdAt }); }
+  for (const v of theirVisits) { const p = visitPlace(v); if (p) index.add(p, { who: v.userId, kind: "visit", verdict: v.verdict ?? 3, at: v.visitDate }); }
+  for (const i of theirItems) { const p = listPlace(i.placeKey, i.place); if (p) index.add(p, { who: i.list.userId, kind: "list", at: i.createdAt }); }
+
+  const bothWant: { place: MatchPlace; friends: Person[]; list: string; at: Date }[] = [];
+  const bothBeen: { place: MatchPlace; mine: number; friends: (Person & { verdict: number })[]; at: Date }[] = [];
+  for (const g of index.groups) {
+    const mine = g.items.filter((e) => e.who === "me");
+    if (mine.length === 0) continue;
+    const myVisit = mine.find((e) => e.kind === "visit") as { verdict: number; at: Date } | undefined;
+    const myList = mine.find((e) => e.kind === "list") as { list: string; at: Date } | undefined;
+    const others = new Map<string, Entry[]>();
+    for (const e of g.items) if (e.who !== "me") others.set(e.who, [...(others.get(e.who) ?? []), e]);
+    if (!myVisit && myList) {
+      // Both saved it, and neither of you has been yet.
+      const want = [...others.entries()].filter(([, es]) => es.some((e) => e.kind === "list") && !es.some((e) => e.kind === "visit"));
+      if (want.length) {
+        const at = new Date(Math.max(myList.at.getTime(), ...want.flatMap(([, es]) => es.map((e) => e.at.getTime()))));
+        bothWant.push({ place: g.place, friends: want.map(([id]) => friends.get(id)!).filter(Boolean), list: myList.list, at });
+      }
+    }
+    if (myVisit) {
+      const been = [...others.entries()]
+        .map(([id, es]) => ({ id, v: es.filter((e) => e.kind === "visit").sort((a, b) => b.at.getTime() - a.at.getTime())[0] as { verdict: number; at: Date } | undefined }))
+        .filter((x) => x.v);
+      if (been.length) {
+        const at = new Date(Math.max(myVisit.at.getTime(), ...been.map((x) => x.v!.at.getTime())));
+        bothBeen.push({ place: g.place, mine: myVisit.verdict, friends: been.map((x) => ({ ...friends.get(x.id)!, verdict: x.v!.verdict })), at });
+      }
+    }
+  }
+  bothWant.sort((a, b) => b.friends.length - a.friends.length || b.at.getTime() - a.at.getTime());
+  // Places you both loved first, then the most recent.
+  const love = (x: (typeof bothBeen)[number]) => (x.mine >= 4 ? 1 : 0) + x.friends.filter((f) => f.verdict >= 4).length;
+  bothBeen.sort((a, b) => love(b) - love(a) || b.at.getTime() - a.at.getTime());
+  res.json({
+    bothWant: bothWant.slice(0, 30).map(({ at, ...x }) => ({ ...x, updatedAt: at })),
+    bothBeen: bothBeen.slice(0, 30).map(({ at, ...x }) => ({ ...x, updatedAt: at })),
+  });
+});
+
+const cityQuery = z.object({
+  city: z.string().trim().min(1).max(100),
+  country: z.string().trim().max(3).optional(),
+});
+
+/** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed". */
+friendMatchesRouter.get("/friends/city", requireAuth, async (req, res) => {
+  const q = cityQuery.safeParse(req.query);
+  if (!q.success) return res.status(400).json({ error: "Which city?" });
+  const userId = me(req).userId;
+  const friends = await sharingFriends(userId);
+  const ids = [...friends.keys()];
+  if (ids.length === 0) return res.json({ city: q.data.city, places: [], friends: 0 });
+  const visits = await prisma.visitEntry.findMany({
+    where: {
+      userId: { in: ids },
+      verdict: { gte: 4 },
+      city: { equals: q.data.city, mode: "insensitive" },
+      ...(q.data.country ? { OR: [{ country: { equals: q.data.country, mode: "insensitive" } }, { country: null }] } : {}),
+    },
+    select: visitSelect,
+    orderBy: { visitDate: "desc" },
+    take: 2000,
+  });
+  const index = new PlaceIndex<{ who: string; verdict: number; at: Date; note: string | null }>();
+  for (const v of visits) {
+    const p = visitPlace(v);
+    if (p) index.add(p, { who: v.userId, verdict: v.verdict ?? 4, at: v.visitDate, note: v.note });
+  }
+  const places = index.groups.map((g) => {
+    const byFriend = new Map<string, { who: string; verdict: number; at: Date; note: string | null }>();
+    for (const e of g.items) {
+      const cur = byFriend.get(e.who);
+      if (!cur || e.verdict > cur.verdict || (e.verdict === cur.verdict && e.at > cur.at)) byFriend.set(e.who, e);
+    }
+    const fs = [...byFriend.values()].sort((a, b) => b.verdict - a.verdict || b.at.getTime() - a.at.getTime());
+    const note = fs.find((f) => f.note && f.note.trim().length > 0)?.note?.trim().slice(0, 160) ?? null;
+    return {
+      place: g.place,
+      friends: fs.map((f) => ({ ...friends.get(f.who)!, verdict: f.verdict })),
+      best: fs[0]?.verdict ?? 4,
+      note,
+      at: fs[0]?.at ?? new Date(0),
+    };
+  });
+  places.sort((a, b) => b.friends.length - a.friends.length || b.best - a.best || b.at.getTime() - a.at.getTime());
+  res.json({
+    city: q.data.city,
+    friends: new Set(places.flatMap((p) => p.friends.map((f) => f.id))).size,
+    places: places.slice(0, 60).map(({ at, ...p }) => ({ ...p, lastVisit: at })),
+  });
+});

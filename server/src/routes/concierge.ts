@@ -4,6 +4,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "../prisma.js";
 import { env, hasClaude } from "../env.js";
 import { compactForConcierge, serializeSpotSummary } from "../lib/serialize.js";
+import { requireAuth } from "../lib/auth.js";
+import { spend } from "../lib/gemini.js";
 import type { SpotWithReviews } from "../lib/serialize.js";
 
 export const conciergeRouter = Router();
@@ -13,7 +15,7 @@ const promptSchema = z.object({
   excludeSlugs: z.array(z.string().trim().min(1).max(120)).max(12).optional().default([]),
 });
 
-const anthropic = hasClaude
+const claude = hasClaude
   ? new Anthropic({ apiKey: env.anthropicApiKey })
   : null;
 
@@ -44,12 +46,14 @@ const claudeResponseSchema = z.object({
     .max(6),
 });
 
-conciergeRouter.post("/", async (req, res) => {
+/** Signed-in people only. Claude is asked at most CONCIERGE_DAILY_CAP times a day; after that the local matcher answers. */
+conciergeRouter.post("/", requireAuth, async (req, res) => {
   const parsed = promptSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Tell me a little more." });
   }
   const { prompt, excludeSlugs } = parsed.data;
+  const anthropic = claude && (await spend("concierge", env.conciergeDailyCap)) ? claude : null;
 
   const spots = await prisma.spot.findMany({ include: { reviews: true } });
   const bySlug = new Map(spots.map((s) => [s.slug, s]));
@@ -150,7 +154,7 @@ For clarification responses, return exactly:
 
 Use only slugs present in the catalog.`;
 
-  const message = await anthropic!.messages.create({
+  const message = await claude!.messages.create({
     model: env.anthropicModel,
     max_tokens: 700,
     system,

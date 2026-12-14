@@ -5,20 +5,56 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
-import { env, hasClaude, hasEmail } from "./env.js";
+import { DEFAULT_JWT_SECRET, env, hasClaude, hasEmail } from "./env.js";
 import { prisma } from "./prisma.js";
-import { readToken } from "./lib/auth.js";
+import { readToken, requireAuth, type AuthPayload } from "./lib/auth.js";
+import { spend } from "./lib/gemini.js";
 import { spotsRouter } from "./routes/spots.js";
 import { authRouter } from "./routes/auth.js";
 import { conciergeRouter } from "./routes/concierge.js";
 import { lockersRouter } from "./routes/lockers.js";
 import { photosRouter } from "./routes/photos.js";
 import { reportsRouter } from "./routes/reports.js";
+import { nativeRouter } from "./routes/native.js";
+import { placeFindRouter } from "./routes/placeFind.js";
+import { adminRouter } from "./routes/admin.js";
+import { cloudPhotosRouter } from "./routes/cloudPhotos.js";
+import { outingsRouter } from "./routes/outings.js";
+import { placePhotosRouter } from "./routes/placePhotos.js";
+import { receiptReadRouter } from "./routes/receiptRead.js";
+import { phoneRouter } from "./routes/phone.js";
+import { walletPassRouter } from "./routes/walletPass.js";
+import { recsRouter } from "./routes/recs.js";
+import { startBuzzRefresh } from "./lib/buzzJob.js";
+import { friendMatchesRouter } from "./routes/friendMatches.js";
+import { ensureDemoFriend } from "./lib/demoFriend.js";
+import { pagesRouter } from "./routes/pages.js";
+import { showdownRouter } from "./routes/showdown.js";
+import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
+import { primeAppVersion } from "./lib/appVersion.js";
+
+// A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled promise rejection:", reason);
+});
+// A synchronous throw outside any request leaves the process in an unknown state: log it, then let Railway restart us.
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+  process.exit(1);
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
+// Basic browser hardening for the public pages; harmless for the app's JSON calls.
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  next();
+});
 app.use(express.json({ limit: "6mb" }));
 app.use(cookieParser());
 app.use(
@@ -52,10 +88,27 @@ const api = express.Router();
 api.get("/health", (_req, res) =>
   res.json({ ok: true, claude: hasClaude, email: hasEmail })
 );
-api.get("/places", async (req, res) => {
-  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, req.ip || "unknown");
+// Google Text Search is billed per call: signed-in people only, and a daily cap for everyone together.
+api.get("/places", requireAuth, async (req, res) => {
+  if (process.env.GOOGLE_PLACES_API_KEY && !(await spend("places-search", env.placesSearchDailyCap))) {
+    return res.status(429).set("Cache-Control", "private, no-store").json({ error: "Search has hit today's limit. Try again tomorrow." });
+  }
+  const userId = (req as typeof req & { auth: AuthPayload }).auth.userId;
+  const result = await googlePlaces(new URL(req.originalUrl, "http://localhost").searchParams, `user:${userId}`);
   res.status(result.status).set("Cache-Control", "private, no-store").type("json").send(await result.text());
 });
+api.use("/native/showdown", showdownRouter);
+api.use("/native", friendMatchesRouter);
+api.use("/native", nativeRouter);
+api.use("/native", adminRouter);
+api.use("/native", cloudPhotosRouter);
+api.use("/native", outingsRouter);
+api.use("/native", placePhotosRouter);
+api.use("/native", placeFindRouter);
+api.use("/native", receiptReadRouter);
+api.use("/native", phoneRouter);
+api.use("/native", walletPassRouter);
+api.use("/native", recsRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);
@@ -63,6 +116,7 @@ api.use("/", photosRouter);
 api.use("/", lockersRouter);
 api.use("/", spotsRouter);
 app.use("/api", api);
+app.use("/", pagesRouter);
 
 // ---- Static client (production) ----
 // In the built image, client/dist sits next to server/dist.
@@ -72,6 +126,19 @@ if (fs.existsSync(clientDist)) {
   app.get("*", (_req, res) => {
     res.sendFile(path.join(clientDist, "index.html"));
   });
+}
+
+// Every async handler above now sends its errors to finalErrorHandler instead of crashing the process.
+catchAsyncErrors(app);
+app.use(finalErrorHandler);
+
+ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
+startBuzzRefresh();
+// Must-update: know the App Store version before the first /me.
+primeAppVersion().catch(() => {});
+
+if (env.isProd && env.jwtSecret === DEFAULT_JWT_SECRET) {
+  console.error("\n  !! JWT_SECRET is not set. Anyone could sign tokens as any account. Set a long random JWT_SECRET in Railway.\n");
 }
 
 app.listen(env.port, () => {

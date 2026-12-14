@@ -1,0 +1,114 @@
+import { z } from "zod";
+import { normName, type MatchPlace } from "./placeMatch.js";
+
+/**
+ * Shared visits ("outings"): the rules that don't need the database, so tests can load them.
+ *
+ * Shared between everyone who was there: the place, the day, who came, the photos and the bill.
+ * Each person's own: their rating, rank, vibes, what they ordered and their note.
+ */
+
+export const MAX_TAGGED = 12;
+export const MAX_GUESTS = 20;
+
+/** One person's part of the bill: someone on Chili (userId) or a name. `value` is a % or an amount, by the mode. */
+const partSchema = z.object({
+  userId: z.string().min(1).max(40).optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+  value: z.number().min(0).max(1e9).optional(),
+});
+
+export const billSchema = z.object({
+  currency: z.string().trim().min(1).max(8),
+  total: z.number().positive().max(1e9),
+  mode: z.enum(["even", "percent", "amount"]),
+  parts: z.array(partSchema).min(1).max(MAX_TAGGED + MAX_GUESTS + 1),
+});
+export type Bill = z.infer<typeof billSchema>;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
+/** Why a bill doesn't add up, in the app's voice, or null when it's fine. */
+export function checkBill(b: Bill): string | null {
+  if (b.parts.some((p) => !p.userId && !p.name)) return "Every share needs a person.";
+  const ids = b.parts.map((p) => p.userId).filter(Boolean);
+  if (new Set(ids).size !== ids.length) return "Someone's in the split twice.";
+  if (b.mode === "even") return null;
+  if (b.parts.some((p) => p.value === undefined)) return "Every share needs a number.";
+  const sum = b.parts.reduce((s, p) => s + (p.value ?? 0), 0);
+  if (b.mode === "percent") {
+    return Math.abs(sum - 100) <= 0.5 ? null : `The shares come to ${round2(sum)}%, not 100%.`;
+  }
+  // Amounts: a cent of rounding per person is fine.
+  return Math.abs(sum - b.total) <= 0.01 * b.parts.length ? null : `The shares come to ${money(round2(sum))}, not ${money(b.total)}.`;
+}
+
+export type Share = { userId?: string; name?: string; amount: number };
+
+/**
+ * What each person pays. Even and percent splits are worked out to the cent and the last person takes the leftover
+ * cent, so the shares always add up to the total exactly.
+ */
+export function shares(b: Bill): Share[] {
+  const who = (p: Bill["parts"][number]) => ({ ...(p.userId ? { userId: p.userId } : {}), ...(p.name ? { name: p.name } : {}) });
+  if (b.mode === "amount") return b.parts.map((p) => ({ ...who(p), amount: round2(p.value ?? 0) }));
+  const each = b.parts.map((p) => round2(b.mode === "even" ? b.total / b.parts.length : (b.total * (p.value ?? 0)) / 100));
+  const off = round2(b.total - each.reduce((s, x) => s + x, 0));
+  if (each.length) each[each.length - 1] = round2(each[each.length - 1] + off);
+  return b.parts.map((p, i) => ({ ...who(p), amount: each[i] }));
+}
+
+/** The one push a tagged friend gets. Works for restaurants, cafés and bars alike. */
+export function outingAlert(fromName: string | null | undefined, placeName: string): { title: string; body: string } {
+  const who = (fromName ?? "").trim().split(/\s+/)[0] || "A friend";
+  const place = placeName.trim().length > 40 ? `${placeName.trim().slice(0, 39)}…` : placeName.trim() || "a spot";
+  return { title: `${who} logged ${place} with you`, body: "Add your rating and it's in your Passport too." };
+}
+
+type DatedPlace = Pick<MatchPlace, "key" | "name" | "lat" | "lng"> & { applePlaceId?: string | null; visitDate: Date };
+
+function metres(a: DatedPlace, b: DatedPlace) {
+  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return Infinity;
+  const r = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * The friend already logged this one themselves: the same venue (same Apple place, or the same name within 200 m)
+ * within a day and a half either way, so time zones and late nights still line up.
+ */
+export function sameOuting(a: DatedPlace, b: DatedPlace): boolean {
+  if (Math.abs(a.visitDate.getTime() - b.visitDate.getTime()) > 36 * 3_600_000) return false;
+  const ka = a.applePlaceId ?? a.key;
+  const kb = b.applePlaceId ?? b.key;
+  if (ka && kb && ka === kb) return true;
+  return normName(a.name) === normName(b.name) && metres(a, b) < 200;
+}
+
+export type MemberState = { userId: string; status: "invited" | "joined" | "declined" | "left" };
+
+/**
+ * Who's tagged now versus who the editor wants. New people must be the editor's friends (checked by the caller).
+ * Untagging only takes off people who haven't joined: someone with their own rating keeps their record. Someone who
+ * said no, or deleted theirs, isn't tagged again (no second push).
+ */
+export function reconcileTags(current: MemberState[], wanted: string[], editorId: string): { add: string[]; remove: string[] } {
+  const want = new Set(wanted.filter((id) => id && id !== editorId));
+  const have = new Map(current.map((m) => [m.userId, m.status]));
+  const add = [...want].filter((id) => !have.has(id)).slice(0, Math.max(0, MAX_TAGGED - current.filter((m) => m.userId !== editorId).length));
+  const remove = current.filter((m) => m.userId !== editorId && m.status === "invited" && !want.has(m.userId)).map((m) => m.userId);
+  return { add, remove };
+}
+
+/** Did a save change a part everyone shares (the place, the day or the time of day)? */
+export function sharedChanged(
+  outing: { place: { key?: string; name?: string }; visitDate: Date; moment: string | null },
+  visit: { key: string; name: string; visitDate: Date; moment: string | null },
+): boolean {
+  return outing.visitDate.getTime() !== visit.visitDate.getTime()
+    || (outing.moment ?? null) !== (visit.moment ?? null)
+    || outing.place.key !== visit.key
+    || outing.place.name !== visit.name;
+}

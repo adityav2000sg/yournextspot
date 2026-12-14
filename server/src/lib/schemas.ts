@@ -71,6 +71,8 @@ export const visitSchema = z.object({
     .transform((a) => Object.fromEntries(Object.entries(a).slice(0, MAX_ANSWERS).map(([k, v]) => [clip(k, 60), clip(v, 4000)]))),
   withNames: z.array(z.string()).default([]).transform((xs) => xs.slice(0, 20).map((x) => clip(x, 60))),
   note: text(4000).nullable().optional(),
+  // A shared visit: an id joins it (once you're tagged), null leaves it, left out changes nothing (older apps).
+  outingId: z.string().min(1).max(40).nullable().optional(),
 });
 
 export const listSchema = z.object({

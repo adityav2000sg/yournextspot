@@ -17,7 +17,7 @@ import UserNotifications
 // Screenshots: -demo -onboarding -step <name>, names as in OnboardStep.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, bring, rate, rank, reveal, diet, friends, save
+    case welcome, bring, starter, rate, rank, reveal, diet, friends, save
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
 }
@@ -123,8 +123,19 @@ struct OnboardingView: View {
         switch step {
         case .welcome: HookStep(start: { go(.bring) }, signIn: { signIn = true })
         case .bring: BringStep(found: $found, places: places, next: {
-                if places.isEmpty { go(.diet) } else { go(.rate) }
+                if places.isEmpty { go(.starter) } else { go(.rate) }
             })
+        // Nothing brought in: the 60-second start, a grid of the city's well-known spots to tap, then a verdict each.
+        case .starter: StarterFlow { been, verdicts in
+                guard !been.isEmpty else { go(.diet); return }
+                found = been.map { OnboardFind(id: $0.id, place: $0) }
+                ratings.merge(verdicts) { _, new in new }
+                // Your top three by verdict (ties keep the order you tapped), so the reveal has a podium without another round.
+                podium = Array(been.enumerated().sorted { (verdicts[$0.element.id]?.rawValue ?? 0, -$0.offset) > (verdicts[$1.element.id]?.rawValue ?? 0, -$1.offset) }
+                    .map(\.element).prefix(3))
+                commit()
+                go(.reveal)
+            }
         case .rate: RateStep(pool: Array(places.prefix(3)), ratings: $ratings, next: {
                 if places.count > 1 { go(.rank) } else { podium = Array(places.prefix(1)); commit(); go(.reveal) }
             })

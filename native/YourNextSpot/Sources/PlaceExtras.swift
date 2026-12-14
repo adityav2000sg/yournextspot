@@ -784,13 +784,9 @@ struct PlaceThumb: View {
                 HeroArt(experience: place.experience)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
-            } else if settled {
-                place.experience.color.opacity(0.24)
-                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.9)).padding(size.width > 120 ? 40 : 16))
-                    .transition(.opacity)
             } else {
-                Shimmer(tint: place.experience.color)
-                    .overlay(place.experience.glyph(color: place.experience.color.opacity(0.5)).padding(size.width > 120 ? 40 : 16))
+                // No picture (yet): the place's kind at work. A photo fades in over it when one arrives.
+                PlaceholderScene(kind: place.experience)
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -830,17 +826,9 @@ struct PlaceThumb: View {
 /// large and quiet, and a soft light. Calm and on-brand, never a car park.
 struct HeroArt: View {
     let experience: Experience
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x2A231E)), Color(uiColor: UIColor(hex: 0x1E1A16))], startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [experience.color.opacity(0.45), .clear], center: .topTrailing, startRadius: 10, endRadius: 380)
-            GeometryReader { g in
-                ExperienceIcon(experience: experience, color: experience.color.opacity(0.55))
-                    .frame(width: g.size.height * 0.62, height: g.size.height * 0.62)
-                    .position(x: g.size.width * 0.76, y: g.size.height * 0.40)
-            }
-        }
-    }
+    /// Pictures rendered once (share cards, notifications) pass false: a still frame.
+    var animates = true
+    var body: some View { PlaceholderScene(kind: experience, animates: animates) }
 }
 
 /// A gentle moving highlight, for anything still loading.

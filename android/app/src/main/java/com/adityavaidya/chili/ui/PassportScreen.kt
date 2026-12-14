@@ -324,7 +324,7 @@ fun PassportScreen(nav: Nav) {
             Spacer(Modifier.weight(1f))
             if (visits.isNotEmpty()) IconCircle(Icons.Filled.Share, "Share your Passport", size = 40.dp) {
                 val top = archetype?.title?.let { "I'm $it on Chili. " } ?: ""
-                val text = "${top}${store.spotCount} spots and counting. ${me?.inviteUrl ?: "https://apps.apple.com/app/id6756296178"}"
+                val text = "${top}${store.spotCount} spots and counting. ${me?.inviteUrl ?: "https://apps.apple.com/app/id6843389615"}"
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
             }
             ProfileCircle(nav, size = 40)

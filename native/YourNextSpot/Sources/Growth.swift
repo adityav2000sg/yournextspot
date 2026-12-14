@@ -378,7 +378,7 @@ struct PhotoShareAsk: View {
         ScrollView {
         VStack(spacing: 16) {
             Image(systemName: "photo.on.rectangle.angled")
-                .font(.system(size: 30, weight: .semibold)).foregroundStyle(Ember.ember)
+                .scaledFont(30, .semibold, cap: 1.2).foregroundStyle(Ember.ember)
                 .frame(width: 64, height: 64).background(Ember.ember.opacity(0.12), in: Circle())
             VStack(spacing: 6) {
                 Text("Let friends see your visit photos?").font(Typo.display(24)).foregroundStyle(Theme.ink)

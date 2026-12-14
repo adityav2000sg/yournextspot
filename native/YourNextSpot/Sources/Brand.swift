@@ -200,12 +200,12 @@ struct RatingSlider: View {
                 HStack(spacing: 8) {
                     // The chili warms with the verdict and gives a little jump at the top.
                     ChiliWarmth(rating: rating, jump: rating == .obsessed ? pulse : 0, still: still)
-                    Text("So, how was it?").font(.system(size: 15, weight: .medium)).opacity(0.8)
+                    Text("So, how was it?").scaledFont(15, .medium, cap: 1.8).opacity(0.8)
                     Spacer()
                     // The heat meter: one more flame per level.
                     HStack(spacing: 3) {
                         ForEach(1..<5, id: \.self) { i in
-                            Image(systemName: "flame.fill").font(.system(size: 14, weight: .semibold))
+                            Image(systemName: "flame.fill").scaledFont(14, .semibold, cap: 1.35)
                                 .opacity(rating.rawValue > i ? 1 : 0.28)
                                 .scaleEffect(rating.rawValue == i + 1 ? 1.15 : 1)
                         }
@@ -228,7 +228,7 @@ struct RatingSlider: View {
                         SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
                     }
                 }
-                Text(rating.line).font(.system(size: 17)).opacity(0.85)
+                Text(rating.line).scaledFont(17, cap: 1.8).opacity(0.85)
                     .id("line-\(rating.rawValue)")
                     .transition(.opacity)
                 Spacer(minLength: 18)
@@ -247,7 +247,7 @@ struct RatingSlider: View {
                 }
                 .frame(height: thumb)
                 HStack { Text("Never again"); Spacer(); Text("Obsessed") }
-                    .font(.system(size: 13, weight: .medium)).opacity(0.75).padding(.top, 8)
+                    .scaledFont(13, .medium, cap: 1.8).opacity(0.75).padding(.top, 8)
             }
             .foregroundStyle(.white)
             .padding(20)

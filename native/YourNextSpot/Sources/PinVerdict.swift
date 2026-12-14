@@ -39,7 +39,7 @@ struct PinVerdictBar: View {
                                 .fill(r == .obsessed ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(r.emberText))
                                 .frame(width: 22, height: 22)
                                 .shadow(color: Ember.glow.opacity(r == .obsessed ? 0.5 : 0), radius: 8)
-                            Text(r.short).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(r.short).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .background(Ember.wash.opacity(logged == r ? 3 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))

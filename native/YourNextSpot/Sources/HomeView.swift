@@ -682,7 +682,7 @@ struct FullMapView: View {
                 Text("Everywhere").font(.system(.subheadline, weight: .semibold))
             }
             .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 12).frame(height: 32)
+            .padding(.horizontal, 12).frame(minHeight: 32)
             .glass(Capsule(), shadow: false)
             .padding(.vertical, 6).contentShape(Rectangle())
         }

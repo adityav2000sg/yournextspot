@@ -292,7 +292,7 @@ struct LogoConcept<Icon: View, Word: View>: View {
                     .overlay(icon.padding(14))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(letter). \(name)").font(Typo.display(22))
-                    Text(note).font(.system(size: 15)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(note).scaledFont(15, cap: 1.8).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             wordmark

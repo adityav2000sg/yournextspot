@@ -99,12 +99,12 @@ struct TypeHero<Accessory: View>: View {
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
                                              .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
             VStack(alignment: .leading, spacing: 10) {
-                Text(eyebrow).font(.system(size: 15, weight: .semibold)).opacity(0.75)
+                Text(eyebrow).scaledFont(15, .semibold, cap: 1.8).opacity(0.75)
                 Text(shownTitle).font(Typo.display(oneLine ? 40 : 50)).tracking(-1.6).lineSpacing(-6)
                     .lineLimit(oneLine ? 2 : 3).minimumScaleFactor(0.7)
                     .fixedSize(horizontal: false, vertical: true)
                 if let line, !line.isEmpty {
-                    Text(line).font(.system(size: 17)).frame(maxWidth: 270, alignment: .leading)
+                    Text(line).scaledFont(17, cap: 1.8).frame(maxWidth: 270, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let also, !also.isEmpty {
@@ -139,7 +139,7 @@ struct WhatMakesYouButton: View {
         ZoomLink(value: Route.typePage) {
             HStack(spacing: 6) {
                 Text("What makes you one")
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
             }
             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
             .padding(.horizontal, 16).frame(height: 40)
@@ -158,7 +158,7 @@ struct CollectingSinceRow: View {
     @State private var added = false
     var body: some View {
         HStack(spacing: 12) {
-            Text(since).font(.system(size: 13.5)).foregroundStyle(Ember.ink.opacity(0.6))
+            Text(since).scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink.opacity(0.6))
             Spacer(minLength: 0)
             if let pass = card.pass, card.canAdd, !card.inWallet, !added {
                 // Apple's own button, as Apple requires.
@@ -344,7 +344,7 @@ struct TypePageView: View {
                         .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     if let pass = card.pass, card.canAdd {
                         if added || card.inWallet {
-                            Label("In your Wallet", systemImage: "checkmark.circle.fill").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Ember.ink2)
+                            Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
                         } else {
                             AddPassToWalletButton([pass]) { ok in
                                 if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }

@@ -242,7 +242,7 @@ struct BothWantBand: View {
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(match.place.name).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
-                        Text(match.place.place.subtitle).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(match.place.place.subtitle).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     ShareLink(item: Social.planMessage(match)) { Text("Make a plan") }

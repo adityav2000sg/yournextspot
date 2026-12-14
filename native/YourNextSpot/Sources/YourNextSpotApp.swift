@@ -79,6 +79,9 @@ struct RootView: View {
     @ObservedObject private var trips = Trips.shared
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var past = PastVisits.shared
+    #if !APPCLIP
+    @ObservedObject private var shareIn = ShareIn.shared
+    #endif
     @Environment(\.scenePhase) private var phase
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
@@ -170,6 +173,10 @@ struct RootView: View {
                     await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount)
                     await ClosedPlaces.shared.refresh(store)   // at most once a day per place
                 }
+                #if !APPCLIP
+                // A link or screenshot shared to Chili while it was away: find the spot and ask.
+                if onboarded && !onboarding { shareIn.check() }
+                #endif
             }
             if p == .background { store.saveNow() }
             if p == .background && onboarded {
@@ -200,6 +207,12 @@ struct RootView: View {
         .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
             LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
+        #if !APPCLIP
+        .sheet(item: Binding(get: { shareIn.current }, set: { if $0 == nil { shareIn.finished() } })) { _ in
+            ShareInSheet().environmentObject(store)
+        }
+        .task { if !onboarding { shareIn.check() } }
+        #endif
         .sheet(isPresented: $past.presented) { PastVisitsSheet().environmentObject(store).environmentObject(session) }
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
         .task(id: session.user?.id) { await offerPastVisits() }
@@ -251,6 +264,9 @@ struct RootView: View {
                 await past.load(force: true)
                 past.presented = true
             }
+            #if !APPCLIP
+            if let v = Launch.value("-shareIn"), Launch.once("-shareIn") { try? await Task.sleep(for: .seconds(1)); shareIn.seedDemo(v) }
+            #endif
             // Screenshots: -showBest bar (or restaurant, coffee, or a cuisine like Japanese) opens what Siri's "Show my best" opens.
             if Launch.once("-showBest") {
                 let v = Launch.value("-showBest") ?? ""

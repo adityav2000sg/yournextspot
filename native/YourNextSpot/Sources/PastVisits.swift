@@ -1,0 +1,424 @@
+import SwiftUI
+
+// MARK: - Past visits with friends
+//
+// Visits logged before shared visits existed (or before a friend joined) that look like times you were out together:
+// a friend you typed into "who with", or a friend who logged the same place within a day and a half. Linking one tags
+// them on it the usual way (PUT /outings/by-visit/:clientKey), so it shows up for both of you. Offered once, the first
+// time 1.3.3 opens with something to link; after that from a row in Friends and a line on the visit itself.
+// Server: GET /outings/suggestions in server/src/routes/outings.ts.
+
+/// One of your past visits, and the friends who look like they were there.
+struct PastVisitSuggestion: Decodable, Identifiable, Equatable {
+    struct Person: Decodable, Identifiable, Equatable {
+        let id: String
+        let name: String
+        let avatarVersion: Int64?
+        /// "named": you typed their name on the visit. "same-day": they logged the same place within a day and a half.
+        let why: String?
+        var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
+        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+    }
+    let clientKey: String
+    let place: String
+    let visitDate: Date
+    var friends: [Person]
+    var id: String { clientKey }
+    var firsts: String { Outing.list(friends.map(\.first)) }
+}
+
+@MainActor
+final class PastVisits: ObservableObject {
+    static let shared = PastVisits()
+
+    /// Everything the server suggested, before anything you've linked or skipped is taken out.
+    @Published private(set) var all: [PastVisitSuggestion] = []
+    @Published private(set) var loaded = false
+    /// The sheet, shown from the root so Friends and the first-launch offer open the same one.
+    @Published var presented = false
+    /// "clientKey|friendId" for every row linked or skipped on this phone: none of them comes back.
+    @Published private var done: Set<String>
+    private var loadedAt: Date?
+
+    private static let doneKey = "pastVisits.done"
+    /// The one-time offer, the first time this version opens with something to link.
+    private static let offeredKey = "pastVisits.offered.1.3.3"
+
+    private init() {
+        done = Set(UserDefaults.standard.stringArray(forKey: Self.doneKey) ?? [])
+    }
+
+    /// What's still there to link: skipped and linked people taken out, and visits that are shared already.
+    var open: [PastVisitSuggestion] {
+        let shared = Set(Store.shared.visits.filter { $0.outingId != nil }.map(\.id))
+        return all.compactMap { s in
+            guard !shared.contains(s.clientKey) else { return nil }
+            var s = s
+            let visit = s.clientKey
+            s.friends.removeAll { done.contains(Self.key(visit, $0.id)) }
+            return s.friends.isEmpty ? nil : s
+        }
+    }
+
+    func suggestion(for visitID: String) -> PastVisitSuggestion? { open.first { $0.clientKey == visitID } }
+
+    var offered: Bool { UserDefaults.standard.bool(forKey: Self.offeredKey) }
+
+    /// The one-time sheet: shown, and remembered as shown, however it's closed.
+    func offer() {
+        UserDefaults.standard.set(true, forKey: Self.offeredKey)
+        presented = true
+    }
+
+    func load(force: Bool = false) async {
+        if !force, let t = loadedAt, Date.now.timeIntervalSince(t) < 300 { return }
+        if AppConfig.demo { all = demo(); loaded = true; loadedAt = .now; return }
+        guard API.token != nil else { all = []; loaded = true; return }
+        struct R: Decodable { let suggestions: Lossy<PastVisitSuggestion> }
+        guard let r: R = try? await API.call("GET", "/outings/suggestions") else { loaded = true; return }
+        all = r.suggestions.items
+        loaded = true
+        loadedAt = .now
+    }
+
+    /// Tags everyone still suggested on this visit. Their typed name comes off it, so nobody shows twice.
+    func link(_ s: PastVisitSuggestion, haptic: Bool = true) {
+        let people = suggestion(for: s.clientKey)?.friends ?? s.friends
+        guard !people.isEmpty else { return }
+        let keys = people.map { Self.key(s.clientKey, $0.id) }
+        mark(keys)
+        if haptic { Haptics.verdictSaved() }
+        let friends = people.map(\.friend)
+        let ids = Set(people.map(\.id))
+        // One of them tagged you on this same visit already: yours joins theirs, rather than a second shared visit.
+        let invite = OutingStore.shared.invites.first { o in o.yourMatch == s.clientKey && o.invitedBy.map { ids.contains($0.id) } == true }
+        if Store.shared.tagPastFriends(s.clientKey, friends: friends, joining: invite) {
+            if let invite { OutingStore.shared.joined(invite.id) }
+            return
+        }
+        // Not on this phone yet (still syncing down): tag them straight on the server.
+        guard !AppConfig.demo, API.token != nil else { return }
+        Task {
+            struct B: Encodable { let friendIds: [String] }
+            let status = try? await API.send("PUT", "/outings/by-visit/\(s.clientKey)", body: B(friendIds: friends.map(\.id)))
+            if status.map({ (200..<300).contains($0) }) != true {
+                unmark(keys)
+                Store.shared.fail("Couldn't link that visit. Try again in a moment.")
+            }
+        }
+    }
+
+    /// Links every row still there. Returns how many visits.
+    @discardableResult
+    func linkAll() -> Int {
+        let rows = open
+        for s in rows { link(s, haptic: false) }
+        if !rows.isEmpty { Haptics.verdictSaved() }
+        return rows.count
+    }
+
+    /// Not this one: it never comes back on this phone.
+    func skip(_ s: PastVisitSuggestion) {
+        mark((suggestion(for: s.clientKey)?.friends ?? s.friends).map { Self.key(s.clientKey, $0.id) })
+    }
+
+    /// "Priya" and "priya" and "Priya Shah" are the same person, by first name.
+    nonisolated static func sameName(_ typed: String, _ full: String) -> Bool {
+        let t = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let f = full.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !t.isEmpty, !f.isEmpty else { return false }
+        if t == f { return true }
+        let tf = t.split(separator: " ").first.map(String.init) ?? t
+        let ff = f.split(separator: " ").first.map(String.init) ?? f
+        return tf == ff
+    }
+
+    private static func key(_ visit: String, _ friend: String) -> String { visit + "|" + friend }
+
+    private func mark(_ keys: [String]) {
+        withAnimation(Weight.settle) { done.formUnion(keys) }
+        UserDefaults.standard.set(Array(done), forKey: Self.doneKey)
+    }
+
+    private func unmark(_ keys: [String]) {
+        withAnimation(Weight.settle) { done.subtract(keys) }
+        UserDefaults.standard.set(Array(done), forKey: Self.doneKey)
+    }
+
+    /// Demo mode: three from the demo visits and friends, the named ones first, so screenshots have something to show.
+    private func demo() -> [PastVisitSuggestion] {
+        let store = Store.shared
+        let friends = store.friends
+        guard !friends.isEmpty else { return [] }
+        let unshared = store.visits.filter { $0.outingId == nil }
+        var out: [PastVisitSuggestion] = []
+        for v in unshared where out.count < 3 {
+            let named = friends.filter { f in v.with.contains { Self.sameName($0, f.name) } }
+            guard !named.isEmpty else { continue }
+            out.append(.init(clientKey: v.id, place: v.place.name, visitDate: v.visitDate,
+                             friends: named.map { .init(id: $0.id, name: $0.name, avatarVersion: $0.avatarVersion, why: "named") }))
+        }
+        var turn = 0
+        for v in unshared where out.count < 3 && !out.contains(where: { $0.clientKey == v.id }) {
+            let f = friends[(friends.count - 1 - turn % friends.count)]
+            turn += 1
+            out.append(.init(clientKey: v.id, place: v.place.name, visitDate: v.visitDate,
+                             friends: [.init(id: f.id, name: f.name, avatarVersion: f.avatarVersion, why: "same-day")]))
+        }
+        return out.sorted { $0.visitDate > $1.visitDate }
+    }
+}
+
+// MARK: - The sheet
+
+/// "Been out with friends before?": one grouped list of past visits, a Link on each, and Link all at the bottom.
+struct PastVisitsSheet: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var past = PastVisits.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var linked = 0
+    @State private var taps = 0
+
+    var body: some View {
+        let rows = past.open
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Been out with friends before?")
+                            .font(Typo.display(30)).tracking(-0.6).foregroundStyle(Ember.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("These look like times you were together. Link them and they show up for both of you.")
+                            .font(Typo.body).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    list(rows)
+                }
+                .padding(.horizontal, Theme.margin).padding(.top, 4).padding(.bottom, 24)
+            }
+            .background(Theme.ground)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .solidTopEdge()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(rows.isEmpty && past.loaded ? "Done" : "Not now") { taps += 1; dismiss() }
+                        .tint(Ember.ink)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { bar(rows) }
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        }
+        .presentationBackground(Theme.ground)
+        .task { await past.load() }
+    }
+
+    @ViewBuilder private func list(_ rows: [PastVisitSuggestion]) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+        if !past.loaded {
+            // Steady stand-ins at the rows' own height while the list loads: no spinner.
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { i in
+                    if i > 0 { Hairline() }
+                    PlaceholderRow(height: 84).padding(.horizontal, 14)
+                }
+            }
+            .emberSurface(shape)
+            .accessibilityElement()
+            .accessibilityLabel("Loading")
+        } else if rows.isEmpty {
+            Text(linked > 0 ? "All linked. They'll see them in their Passports to rate." : "Nothing to link right now.")
+                .font(Typo.body).foregroundStyle(Ember.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 84)
+                .padding(.horizontal, 14)
+                .emberSurface(shape)
+                .transition(.opacity)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, s in
+                    if i > 0 { Hairline() }
+                    PastVisitRow(suggestion: s, place: store.visits.first { $0.id == s.clientKey }?.place) {
+                        past.link(s)
+                        linked += 1
+                    } onSkip: {
+                        past.skip(s)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .emberSurface(shape)
+            .animation(Weight.settle, value: rows.map(\.id))
+        }
+    }
+
+    /// A solid bar with the one main action and nothing beside it.
+    private func bar(_ rows: [PastVisitSuggestion]) -> some View {
+        VStack(spacing: 0) {
+            Hairline()
+            Group {
+                if past.loaded && rows.isEmpty {
+                    EmberButton(title: "Done", icon: "checkmark") { dismiss() }
+                } else {
+                    EmberButton(title: "Link all", icon: "link") {
+                        let n = past.linkAll()
+                        linked += n
+                        if n > 0 { store.banner = n == 1 ? "Linked. They'll see it too." : "Linked \(n) visits. They'll see them too." }
+                        dismiss()
+                    }
+                    .disabled(!past.loaded)
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+        }
+        .background(Theme.ground)
+    }
+}
+
+/// One past visit: the place, the day, who looks like they were there, and Link (or Skip).
+private struct PastVisitRow: View {
+    let suggestion: PastVisitSuggestion
+    let place: Place?
+    var onLink: () -> Void
+    var onSkip: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+
+    private var date: String {
+        let d = suggestion.visitDate
+        return Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
+            ? d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            : d.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+
+    /// Why we think so, in a few words.
+    private var why: String? {
+        let w = Set(suggestion.friends.compactMap(\.why))
+        if w == ["same-day"] { return suggestion.friends.count == 1 ? "Logged it the same day" : "They logged it the same day" }
+        if w == ["named"] { return "You named them on it" }
+        return nil
+    }
+
+    var body: some View {
+        let stacked = type.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
+            HStack(alignment: .top, spacing: 12) {
+                thumb
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(suggestion.place.isEmpty ? place?.name ?? "A past visit" : suggestion.place)
+                        .font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                    Text([date, why].compactMap { $0 }.joined(separator: " · "))
+                        .font(Typo.caption).foregroundStyle(Ember.ink2)
+                    FlowLayout(spacing: 10) {
+                        ForEach(suggestion.friends) { p in
+                            HStack(spacing: 6) {
+                                Avatar(friend: p.friend, size: 24)
+                                Text(p.first).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            VStack(spacing: 2) {
+                Button(action: onLink) {
+                    Text("Link").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
+                        .padding(.horizontal, 18).frame(minHeight: 36)
+                        .background(Ember.ink.opacity(0.07), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(HeavyPressStyle())
+                .accessibilityLabel("Link \(suggestion.place) with \(suggestion.firsts)")
+                Button(action: onSkip) {
+                    Text("Skip").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2)
+                        .frame(minWidth: 44, minHeight: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Skip \(suggestion.place)")
+            }
+            .frame(maxWidth: stacked ? .infinity : nil, alignment: .trailing)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var thumb: some View {
+        if let place {
+            PlaceThumb(place: place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: "fork.knife").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
+                .frame(width: 44, height: 44)
+                .background(Ember.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+// MARK: - Quiet ways back in
+
+/// In Friends, while there's something to link: opens the same list.
+struct PastVisitsRow: View {
+    @ObservedObject private var past = PastVisits.shared
+    var body: some View {
+        let n = past.open.count
+        Button { past.presented = true } label: {
+            EmberRowLabel(icon: "link", title: "Link past visits with friends",
+                          subtitle: n == 1 ? "One time you were out together" : "\(n) times you were out together")
+                .padding(.horizontal, 14)
+                .emberSurface(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint("Shows past visits you could share with friends who were there")
+    }
+}
+
+/// On your own visit, when a friend looks like they were there: "Priya was here that day too. Link?" One tap links.
+struct PastVisitLine: View {
+    let visitID: String
+    @ObservedObject private var past = PastVisits.shared
+
+    var body: some View {
+        if let s = past.suggestion(for: visitID) {
+            Button {
+                past.link(s)
+                Store.shared.banner = "Linked with \(s.firsts). They'll see it too."
+            } label: {
+                HStack(spacing: 10) {
+                    HStack(spacing: -8) {
+                        ForEach(s.friends.prefix(3)) { p in
+                            Avatar(friend: p.friend, size: 28)
+                                .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    Text(line(s)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 6)
+                    Image(systemName: "link").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.link)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(minHeight: 48)
+                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(HeavyPressStyle())
+            .accessibilityHint("Links this visit with them, so it shows up for both of you")
+            .transition(.opacity)
+        }
+    }
+
+    private func line(_ s: PastVisitSuggestion) -> String {
+        let names = s.firsts
+        let named = s.friends.allSatisfy { $0.why == "named" }
+        if named { return "You came here with \(names). Link?" }
+        return "\(names) \(s.friends.count == 1 ? "was" : "were") here that day too. Link?"
+    }
+}

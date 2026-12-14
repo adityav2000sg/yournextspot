@@ -604,6 +604,27 @@ final class Store: ObservableObject {
         enqueue(.putVisit(visitID))
     }
 
+    /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
+    /// name comes off the visit so nobody shows twice, as a name and as a face. If one of them already tagged you on
+    /// the same visit, yours joins theirs rather than starting a second one. False when the visit isn't on this phone.
+    @discardableResult
+    func tagPastFriends(_ visitID: String, friends: [Friend], joining invite: Outing? = nil) -> Bool {
+        guard let i = visits.firstIndex(where: { $0.id == visitID }) else { return false }
+        var v = visits[i]
+        if let o = invite, v.outingId == nil {
+            v.outingId = o.id
+            let me = Session.shared.user?.id
+            for p in o.people where p.id != me && !v.withIds.contains(p.id) { v.withIds.append(p.id) }
+            for g in o.guests ?? [] where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
+        }
+        for f in friends where !v.withIds.contains(f.id) { v.withIds.append(f.id) }
+        v.with.removeAll { typed in friends.contains { PastVisits.sameName(typed, $0.name) } }
+        visits[i] = v
+        enqueue(.putVisit(visitID))
+        enqueue(.tagOuting(visitID))
+        return true
+    }
+
     func deleteVisit(_ v: Visit) {
         visits.removeAll { $0.id == v.id }
         enqueue(.deleteVisit(v.id))

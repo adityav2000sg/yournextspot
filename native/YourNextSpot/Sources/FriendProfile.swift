@@ -507,6 +507,7 @@ struct FriendProfileView: View {
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
                         if i > 0 { Divider().padding(.leading, 60) }
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
+                            .swipeRow("profile-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

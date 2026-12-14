@@ -546,6 +546,8 @@ model Outing {
   // The last person to change a shared part, for "Priya changed the date" in the app.
   editedById String?
   editedAt   DateTime?
+  // What they changed: any of place, date, time, bill, who (comma-separated).
+  editedWhat String?
   members    OutingMember[]
   visits     VisitEntry[]
   createdAt  DateTime       @default(now())

@@ -9,7 +9,7 @@ import { blockedIds } from "../lib/social.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { pushToUser } from "../lib/push.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, checkBill, outingAlert, reconcileTags, sameOuting, shares, type Bill } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, checkBill, editedParts, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -30,6 +30,8 @@ const tagSchema = z.object({
   friendIds: z.array(z.string().min(1).max(40)).max(40).default([]),
   guests: z.array(z.string().trim().min(1).max(60)).max(MAX_GUESTS).optional(),
   bill: billSchema.nullable().optional(),
+  // Back to "Just mine": apps that leave nil fields out of the JSON send this instead of bill: null.
+  clearBill: z.boolean().optional(),
 });
 
 type Person = { id: string; displayName: string | null; avatarAt: Date | null };
@@ -126,7 +128,7 @@ async function outingView(outingId: string, viewerId: string) {
     } : {
       yourMatch: await yourMatch(viewerId, o),
     }),
-    edited: o.editedAt && editor && !blocked.has(editor.id) ? { by: person(editor), at: o.editedAt } : null,
+    edited: o.editedAt && editor && !blocked.has(editor.id) ? { by: person(editor), at: o.editedAt, what: editedParts(o.editedWhat) } : null,
     updatedAt: o.updatedAt,
   };
 }
@@ -141,7 +143,8 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   const clientKey = z.string().min(6).max(80).safeParse(req.params.clientKey);
   const body = tagSchema.safeParse(req.body);
   if (!clientKey.success || !body.success) return res.status(400).json({ error: "Check who was there and the bill." });
-  const { friendIds, guests, bill } = body.data;
+  const { friendIds, guests } = body.data;
+  const bill = body.data.clearBill ? null : body.data.bill;
   if (bill) {
     const why = checkBill(bill);
     if (why) return res.status(400).json({ error: why });
@@ -183,8 +186,12 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   if (remove.length) await prisma.outingMember.deleteMany({ where: { outingId, userId: { in: remove }, status: "invited" } });
   if (add.length) await prisma.outingMember.createMany({ data: add.map((id) => ({ outingId: outingId!, userId: id, invitedById: userId })), skipDuplicates: true });
 
-  const changedShared = bill !== undefined || guests !== undefined;
-  if (changedShared) {
+  // Only real changes count as an edit (the app replays this after every save).
+  const now = await prisma.outing.findUnique({ where: { id: outingId }, select: { bill: true, guests: true } });
+  const what: SharedPart[] = [];
+  if (bill !== undefined && stableJson(bill) !== stableJson(now?.bill)) what.push("bill");
+  if ((guests !== undefined && stableJson(guests) !== stableJson(now?.guests ?? [])) || add.length || remove.length) what.push("who");
+  if (what.length) {
     await prisma.outing.update({
       where: { id: outingId },
       data: {
@@ -192,6 +199,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
         ...(bill !== undefined ? { bill: bill === null ? Prisma.DbNull : (bill as unknown as Prisma.InputJsonValue) } : {}),
         editedById: userId,
         editedAt: new Date(),
+        editedWhat: what.join(","),
       },
     });
   }
@@ -293,13 +301,16 @@ export async function dropIfEmpty(outingIds: string[]) {
  * Someone in it changed a shared part on their own visit (the place, the day, the time of day): everyone's record
  * follows, last edit wins, and the app says who changed it. No push.
  */
-export async function spreadShared(userId: string, visit: Prisma.VisitEntryGetPayload<object>) {
+export async function spreadShared(userId: string, visit: Prisma.VisitEntryGetPayload<object>, what: SharedPart[] = []) {
   if (!visit.outingId) return;
   const place = visitPlace(visit);
   await prisma.$transaction([
     prisma.outing.update({
       where: { id: visit.outingId },
-      data: { place: place as Prisma.InputJsonValue, visitDate: visit.visitDate, moment: visit.moment, editedById: userId, editedAt: new Date() },
+      data: {
+        place: place as Prisma.InputJsonValue, visitDate: visit.visitDate, moment: visit.moment,
+        editedById: userId, editedAt: new Date(), editedWhat: what.join(",") || null,
+      },
     }),
     prisma.visitEntry.updateMany({
       where: { outingId: visit.outingId, id: { not: visit.id } },
@@ -320,4 +331,4 @@ export async function spreadShared(userId: string, visit: Prisma.VisitEntryGetPa
   ]);
 }
 
-export { MAX_TAGGED };
+export { MAX_TAGGED, sharedChanges };

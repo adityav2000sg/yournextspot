@@ -29,7 +29,7 @@ import { hasPush, pushFriendEvent } from "../lib/push.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
-import { sharedChanged } from "../lib/outings.js";
+import { sharedChanges } from "../lib/outings.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -461,10 +461,9 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
     // Already in it: a change to the place, the day or the time of day reaches everyone's record.
     const o = await prisma.outing.findUnique({ where: { id: wants }, select: { place: true, visitDate: true, moment: true } });
     const p = serializeVisit(visit).place;
-    if (o && sharedChanged({ place: (o.place ?? {}) as { key?: string; name?: string }, visitDate: o.visitDate, moment: o.moment },
-                           { key: p.key, name: p.name ?? "", visitDate: visit.visitDate, moment: visit.moment })) {
-      await spreadShared(userId, visit);
-    }
+    const what = o ? sharedChanges({ place: (o.place ?? {}) as { key?: string; name?: string }, visitDate: o.visitDate, moment: o.moment },
+                                   { key: p.key, name: p.name ?? "", visitDate: visit.visitDate, moment: visit.moment }) : [];
+    if (what.length) await spreadShared(userId, visit, what);
   }
   if (!wants && was) visit = await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: null } });
   res.json({ visit: serializeVisit(visit) });
@@ -938,6 +937,11 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
     orderBy: { createdAt: "desc" },
     take: 40,
   });
+  // Visits you were at too ("with you"): shared visits you're tagged in or rated yourself.
+  const outingIds = [...new Set(visits.map((v) => v.outingId).filter((x): x is string => !!x))];
+  const mine = outingIds.length
+    ? new Set((await prisma.outingMember.findMany({ where: { userId, outingId: { in: outingIds }, status: { in: ["invited", "joined"] } }, select: { outingId: true } })).map((m) => m.outingId))
+    : new Set<string>();
   res.json({
     items: visits.map((v) => ({
       visitId: v.id,
@@ -947,6 +951,7 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
       note: v.note,
       visitDate: v.visitDate,
       createdAt: v.createdAt,
+      ...(v.outingId && mine.has(v.outingId) ? { outingId: v.outingId, withYou: true } : {}),
     })),
   });
 });

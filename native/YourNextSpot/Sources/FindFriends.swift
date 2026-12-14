@@ -91,17 +91,14 @@ final class FindFriendsModel: ObservableObject {
         guard let i = onChili.firstIndex(where: { $0.match.id == m.id }) else { return }
         let before = onChili[i].match.status
         onChili[i].match.status = "requested"
-        let r: R? = try? await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
-        // Look it up again: the list may have changed while the request was out.
-        guard let j = onChili.firstIndex(where: { $0.match.id == m.id }) else { return }
-        if let r {
-            onChili[j].match.status = r.status
+        let sent = await Store.shared.saving {
+            let r: R = try await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
+            // Look it up again: the list may have changed while the request was out.
+            if let j = self.onChili.firstIndex(where: { $0.match.id == m.id }) { self.onChili[j].match.status = r.status }
             if r.status == "friends" { await Store.shared.pullFriends() }
-        } else {
-            // It didn't go through: don't claim it did.
-            onChili[j].match.status = before
-            Session.shared.error = "Couldn't send that request. Check your connection and try again."
         }
+        // It didn't go through: don't claim it did (Retry on the toast sends it again).
+        if !sent, let j = onChili.firstIndex(where: { $0.match.id == m.id }) { onChili[j].match.status = before }
     }
 }
 

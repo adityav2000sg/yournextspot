@@ -353,6 +353,30 @@ struct UndoToast: View {
     }
 }
 
+/// "Couldn't save. Retry": the one error toast for a change that didn't reach the server.
+struct RetryToast: View {
+    let text: String
+    var retry: () -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Ember.ink)
+            Text(text).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink).lineLimit(2)
+            Spacer(minLength: 8)
+            Button { retry() } label: {
+                Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+            }
+            .buttonStyle(.pressable)
+            .sensoryFeedback(.impact(weight: .medium), trigger: text)
+        }
+        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4)
+        .glass(Capsule(), dark: true)
+        .transition(.opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Retry") { retry() }
+    }
+}
+
 /// A small floating notice at the top of the screen.
 struct Toast: View {
     let icon: String
@@ -461,6 +485,10 @@ struct BannerStack: View {
                 UndoToast(text: u.text) { store.undo() }
                     .task(id: u.id) { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { withAnimation { store.dropUndo(u) } } }
             }
+            if let r = store.retryOffer {
+                RetryToast(text: r.text) { store.retrySave() }
+                    .task(id: r.id) { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { withAnimation { store.dropRetry(r) } } }
+            }
             if let b = store.banner {
                 Toast(icon: store.bannerIsError ? "exclamationmark.circle.fill" : "checkmark.circle.fill", text: b)
                     // Keyed to the text: a newer banner gets its own 3.5 s instead of the old one's timer clearing it.
@@ -472,10 +500,21 @@ struct BannerStack: View {
         .animation(.snappy, value: net.online)
         .animation(.snappy, value: store.banner)
         .animation(.snappy, value: store.undoOffer)
+        .animation(.snappy, value: store.retryOffer)
+        #if DEBUG
+        // -retryToast: shows "Couldn't save. Retry" a second after launch, for screenshots.
+        .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }
+        #endif
         .frame(maxHeight: .infinity, alignment: .top)
-        .onChange(of: store.banner != nil || store.undoOffer != nil || !net.online, initial: true) { _, on in
+        .onChange(of: store.banner != nil || store.undoOffer != nil || store.retryOffer != nil || !net.online, initial: true) { _, on in
             if on { ToastWindow.shared.show(true) }
-            else { Task { try? await Task.sleep(for: .seconds(0.4)); if Store.shared.banner == nil && Store.shared.undoOffer == nil && Connectivity.shared.online { ToastWindow.shared.show(false) } } }
+            else {
+                Task {
+                    try? await Task.sleep(for: .seconds(0.4))
+                    let s = Store.shared
+                    if s.banner == nil && s.undoOffer == nil && s.retryOffer == nil && Connectivity.shared.online { ToastWindow.shared.show(false) }
+                }
+            }
         }
     }
 }

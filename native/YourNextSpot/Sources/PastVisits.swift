@@ -100,11 +100,11 @@ final class PastVisits: ObservableObject {
         guard !AppConfig.demo, API.token != nil else { return }
         Task {
             struct B: Encodable { let friendIds: [String] }
-            let status = try? await API.send("PUT", "/outings/by-visit/\(s.clientKey)", body: B(friendIds: friends.map(\.id)))
-            if status.map({ (200..<300).contains($0) }) != true {
-                unmark(keys)
-                Store.shared.fail("Couldn't link that visit. Try again in a moment.")
+            let ok = await Store.shared.saving {
+                let status = try await API.send("PUT", "/outings/by-visit/\(s.clientKey)", body: B(friendIds: friends.map(\.id)))
+                guard (200..<300).contains(status) else { throw APIError.offline }
             }
+            if !ok { unmark(keys) }
         }
     }
 

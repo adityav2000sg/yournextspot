@@ -287,7 +287,10 @@ final class Showdown: ObservableObject {
         if demo { demoOffer(); return }
         struct Body: Encodable { let cards: [SDCard]; let nearby: [SDCard]?; let vibe: String? }
         let body = Body(cards: myCards(), nearby: isHost ? nearbyPicks : nil, vibe: isHost ? vibe.id : nil)
-        if let r: Wrapped = try? await Self.post(code: room.code, "cards", body: body, secret: secret) { apply(r.room) }
+        await Store.shared.saving {
+            let r: Wrapped = try await Self.post(code: room.code, "cards", body: body, secret: secret)
+            self.apply(r.room)
+        }
     }
 
     /// Up to ten places near the group that match the vibe, from Apple Maps (free).
@@ -343,7 +346,11 @@ final class Showdown: ObservableObject {
         guard let room, let secret, room.phase == .swipe, me?.swiped != true else { return }
         if demo { demoSwiped(); return }
         struct Body: Encodable { let likes: [String] }
-        if let r: Wrapped = try? await Self.post(code: room.code, "swipes", body: Body(likes: Array(myLikes)), secret: secret) { apply(r.room) }
+        let likes = Body(likes: Array(myLikes))
+        await Store.shared.saving {
+            let r: Wrapped = try await Self.post(code: room.code, "swipes", body: likes, secret: secret)
+            self.apply(r.room)
+        }
     }
 
     func vote(_ pick: String) {
@@ -378,8 +385,11 @@ final class Showdown: ObservableObject {
         busy = true; defer { busy = false }
         myLikes = []; swipedIDs = []
         if demo { demoAgain(); return }
-        if let r: Wrapped = try? await Self.post(code: room.code, "again", body: [String: String](), secret: secret) { apply(r.room) }
-        await sendPicks()
+        let again = await Store.shared.saving {
+            let r: Wrapped = try await Self.post(code: room.code, "again", body: [String: String](), secret: secret)
+            self.apply(r.room)
+        }
+        if again { await sendPicks() }
     }
 
     // MARK: SharePlay: start in FaceTime and everyone on the call is pulled into the room

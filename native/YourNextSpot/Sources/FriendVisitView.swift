@@ -106,8 +106,8 @@ struct FriendVisitView: View {
                     }
                     facts
                     if failed {
-                        Text("Couldn't load the rest of \(name)'s visit. Check your connection and come back.")
-                            .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        LoadFailedRow(title: "Couldn't load the rest of \(name)'s visit.") { await load() }
+                            .transition(.opacity)
                     }
                     links
                 }
@@ -138,9 +138,9 @@ struct FriendVisitView: View {
         if AppConfig.demo { detail = Self.demo(visit); return }
         do {
             let d = try await API.call("GET", "/friends/\(visit.friend.id)/visits/\(visit.id)", as: FriendVisitDetail.self)
-            withAnimation(.easeOut(duration: 0.2)) { detail = d.visit }
+            withAnimation(.easeOut(duration: 0.2)) { detail = d.visit; failed = false }
         } catch {
-            failed = true
+            withAnimation(.easeOut(duration: 0.2)) { failed = true }
         }
     }
 

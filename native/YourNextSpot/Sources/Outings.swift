@@ -180,7 +180,10 @@ final class OutingStore: ObservableObject {
         invites.removeAll { $0.id == id }
         byId[id] = nil
         if AppConfig.demo { return }
-        _ = try? await API.send("POST", "/outings/\(id)/decline")
+        await Store.shared.saving {
+            let status = try await API.send("POST", "/outings/\(id)/decline")
+            if status >= 500 || status == 429 { throw APIError.offline }
+        }
     }
 
     /// You added your rating (or linked your own visit): it's yours now, no longer waiting.

@@ -204,7 +204,15 @@ struct PhoneFindRow: View {
                 get: { session.user?.phoneVerified ?? false },
                 set: { on in
                     if on { verifying = true }
-                    else { Task { _ = try? await API.call("DELETE", "/me/phone", as: API.Empty.self); PhoneCheck.last4 = nil; await session.refresh() } }
+                    else {
+                        Task {
+                            await Store.shared.saving {
+                                _ = try await API.call("DELETE", "/me/phone", as: API.Empty.self)
+                                PhoneCheck.last4 = nil
+                            }
+                            await session.refresh()
+                        }
+                    }
                 })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Let friends find me by phone")

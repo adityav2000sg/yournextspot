@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkBill, editedParts, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, type Bill } from "../server/src/lib/outings.ts";
+import { checkBill, editedParts, friendForName, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, type Bill } from "../server/src/lib/outings.ts";
 
 const bill = (b: Partial<Bill>): Bill => ({ currency: "SGD", total: 100, mode: "even", parts: [{ userId: "a" }, { userId: "b" }, { name: "Mei" }], ...b });
 
@@ -83,4 +83,25 @@ test("a bill read back with its keys reordered still counts as unchanged", () =>
   const stored = { mode: "percent", parts: [{ value: 40, userId: "a" }], total: 186, currency: "SGD" };
   assert.equal(stableJson(sent), stableJson(stored));
   assert.notEqual(stableJson(sent), stableJson({ ...stored, total: 187 }));
+});
+
+test("a name typed on an old visit means a friend only when it can't be anyone else", () => {
+  const friends = [
+    { id: "p", displayName: "Priya Shah" }, { id: "k", displayName: "Kai Tan" }, { id: "k2", displayName: "Kai Lim" }, { id: "z", displayName: "Zoë Müller" },
+  ];
+  assert.equal(friendForName("Priya", friends), "p");
+  assert.equal(friendForName("priya s", friends), "p");
+  assert.equal(friendForName("Priya Shah", friends), "p");
+  assert.equal(friendForName("Priya Kumar", friends), null);
+  assert.equal(friendForName("Kai", friends), null);
+  assert.equal(friendForName("Kai Lim", friends), "k2");
+  assert.equal(friendForName("zoe", friends), "z");
+  assert.equal(friendForName("Mum", friends), null);
+  assert.equal(friendForName("  ", friends), null);
+});
+
+test("a visit more than three days old is a past one", () => {
+  const now = Date.parse("2026-12-14T09:00:00Z");
+  assert.equal(isPastVisit(new Date("2026-12-13T20:00:00Z"), now), false);
+  assert.equal(isPastVisit(new Date("2026-12-01T20:00:00Z"), now), true);
 });

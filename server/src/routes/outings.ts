@@ -10,7 +10,7 @@ import { befriend, blockedIds } from "../lib/social.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -26,6 +26,9 @@ function me(req: Request) {
 
 // Fresh tags (each one a push) per person per day: plenty for a busy week of dinners, useless for spamming.
 const tagTries = slidingWindow(60, 24 * 3_600_000);
+// Linking past visits after the fact: one push per friend per day however many you link ("Priya linked past visits
+// with you"); the rest wait quietly in their Waiting on you.
+const pastPushes = slidingWindow(1, 24 * 3_600_000);
 
 const tagSchema = z.object({
   friendIds: z.array(z.string().min(1).max(40)).max(40).default([]),
@@ -230,13 +233,74 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   // One push per new tag, after answering. Fire and forget.
   if (add.length) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
-    const alert = outingAlert(from?.displayName, visit.customName ?? "");
+    const past = isPastVisit(visit.visitDate);
+    const first = (from?.displayName ?? "").trim().split(/\s+/)[0] || "A friend";
+    const alert = past
+      ? { title: `${first} linked past visits with you`, body: "Rate them and they're in your Passport too." }
+      : outingAlert(from?.displayName, visit.customName ?? "");
     for (const id of add) {
+      if (past && !pastPushes.take(`${userId}>${id}`)) continue;
       if (!tagTries.take(userId)) break;
       pushToUser(id, alert, { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId: outingId! } })
         .catch(() => undefined);
     }
   }
+});
+
+/**
+ * Past visits you could share with a friend, for linking them after the update: a friend you named on the visit
+ * (the old "who with" names), or a friend who logged the same place within a day and a half. Only friends who share
+ * their visits, never anyone blocked, and only your own visits that aren't shared yet. Tagging one is the usual
+ * PUT /outings/by-visit/:clientKey; the friend can then link their own visit to it (`yourMatch`).
+ */
+outingsRouter.get("/outings/suggestions", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const [friendSet, blocked] = await Promise.all([friendIdsOf(userId), blockedIds(userId)]);
+  const friends = await prisma.user.findMany({
+    where: { id: { in: [...friendSet].filter((id) => !blocked.has(id)) } },
+    select: { ...personSelect, shareVisits: true },
+  });
+  if (!friends.length) return res.json({ suggestions: [] });
+  const mine = await prisma.visitEntry.findMany({
+    where: { userId, outingId: null, verdict: { not: null }, clientKey: { not: null } },
+    orderBy: { visitDate: "desc" },
+    take: 400,
+    select: { clientKey: true, customName: true, applePlaceId: true, lat: true, lng: true, visitDate: true, withNames: true },
+  });
+  if (!mine.length) return res.json({ suggestions: [] });
+  const sharing = friends.filter((f) => f.shareVisits);
+  const oldest = mine[mine.length - 1].visitDate, newest = mine[0].visitDate;
+  const theirs = sharing.length ? await prisma.visitEntry.findMany({
+    where: {
+      userId: { in: sharing.map((f) => f.id) }, verdict: { not: null },
+      visitDate: { gte: new Date(oldest.getTime() - 36 * 3_600_000), lte: new Date(newest.getTime() + 36 * 3_600_000) },
+    },
+    select: { userId: true, customName: true, applePlaceId: true, lat: true, lng: true, visitDate: true, outing: { select: { members: { select: { userId: true } } } } },
+    take: 5000,
+  }) : [];
+  const byId = new Map(friends.map((f) => [f.id, f]));
+  const out: { clientKey: string; place: string; visitDate: Date; friends: (ReturnType<typeof person> & { why: "named" | "same-day" })[] }[] = [];
+  for (const v of mine) {
+    const found = new Map<string, "named" | "same-day">();
+    for (const n of v.withNames) {
+      const id = friendForName(n, friends);
+      if (id) found.set(id, "named");
+    }
+    const here = { key: v.applePlaceId ?? "", name: v.customName ?? "", lat: v.lat, lng: v.lng, applePlaceId: v.applePlaceId, visitDate: v.visitDate };
+    for (const t of theirs) {
+      if (found.has(t.userId) || t.outing?.members.some((m) => m.userId === userId)) continue;
+      if (sameOuting(here, { key: t.applePlaceId ?? "", name: t.customName ?? "", lat: t.lat, lng: t.lng, applePlaceId: t.applePlaceId, visitDate: t.visitDate })) {
+        found.set(t.userId, "same-day");
+      }
+    }
+    if (!found.size) continue;
+    out.push({
+      clientKey: v.clientKey!, place: v.customName ?? "", visitDate: v.visitDate,
+      friends: [...found].map(([id, why]) => ({ ...person(byId.get(id)!), why })),
+    });
+    if (out.length >= 40) break;
+  }
+  res.json({ suggestions: out });
 });
 
 /** Waiting for you (tagged, not rated yet), and the shared visits you're in. */

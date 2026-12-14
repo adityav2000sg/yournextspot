@@ -9,7 +9,7 @@ import CoreSpotlight
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
-    init() { BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
+    init() { OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -192,6 +192,7 @@ struct RootView: View {
         }
         .task {
             #if DEBUG
+            if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
             #endif
             if Launch.value("-showdown") != nil {
@@ -240,6 +241,8 @@ struct RootView: View {
             claimGuest(guest)
             return
         }
+        // The Lock Screen widget: Log it for where you are.
+        if url.host() == "log" { router.logNearest(); return }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
             trips.showPlace = store.place(id)
             return

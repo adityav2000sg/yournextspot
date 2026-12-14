@@ -53,10 +53,27 @@ struct OpenSpotIntent: OpenIntent {
 
 struct LogSpotIntent: AppIntent {
     static var title: LocalizedStringResource = "Log a spot"
-    static var description = IntentDescription("Open Chili ready to log where you just ate or drank.")
+    static var description = IntentDescription("Open Chili ready to log where you are now, or search for where you just ate or drank.")
     static var openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
-        AppRouter.shared.openSearch = true
+        AppRouter.shared.logNearest()
+        return .result()
+    }
+}
+
+/// "Rate my last visit": the meal Chili spotted most recently (your calendar), straight into Log it on that day.
+/// Nothing spotted: Log it for where you are, or search.
+struct RateLastVisitIntent: AppIntent {
+    static var title: LocalizedStringResource = "Rate my last visit"
+    static var description = IntentDescription("Give the last place Chili spotted a verdict while it's fresh.")
+    static var openAppWhenRun = true
+    @MainActor func perform() async throws -> some IntentResult {
+        if let b = CalendarWatch.shared.unlogged.max(by: { $0.date < $1.date }) {
+            Trips.shared.logDate = b.date
+            Trips.shared.logPlace = b.place
+        } else {
+            AppRouter.shared.logNearest()
+        }
         return .result()
     }
 }
@@ -75,6 +92,8 @@ struct ChiliShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: LogSpotIntent(), phrases: ["Log a spot in \(.applicationName)", "Add a spot to \(.applicationName)"],
                     shortTitle: "Log a spot", systemImageName: "plus.circle.fill")
+        AppShortcut(intent: RateLastVisitIntent(), phrases: ["Rate my last visit in \(.applicationName)", "Rate last night in \(.applicationName)"],
+                    shortTitle: "Rate my last visit", systemImageName: "heart.fill")
         AppShortcut(intent: StartShowdownIntent(), phrases: ["Start a \(.applicationName) Showdown", "Where should we eat, \(.applicationName)"],
                     shortTitle: "Start a Showdown", systemImageName: "flame.fill")
     }
@@ -83,6 +102,24 @@ struct ChiliShortcuts: AppShortcutsProvider {
 /// Small app-wide requests from intents and links.
 @MainActor
 final class AppRouter: ObservableObject {
+    /// Log it for the restaurant, café or bar you're standing in (within about 60 m); anywhere else, search.
+    func logNearest() {
+        Task { @MainActor in
+            if let here = await Here.shared.coordinate() {
+                let req = MKLocalPointsOfInterestRequest(center: here, radius: 60)
+                req.pointOfInterestFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife])
+                if let items = try? await MKLocalSearch(request: req).start().mapItems,
+                   let nearest = items.min(by: { ($0.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity)
+                                               < ($1.placemark.location?.distance(from: .init(latitude: here.latitude, longitude: here.longitude)) ?? .infinity) }) {
+                    Trips.shared.logDate = nil
+                    Trips.shared.logPlace = Place(item: nearest)
+                    return
+                }
+            }
+            openSearch = true
+        }
+    }
+
     static let shared = AppRouter()
     @Published var openSearch = false
     /// A notification asked for a tab: "passport", "friends".

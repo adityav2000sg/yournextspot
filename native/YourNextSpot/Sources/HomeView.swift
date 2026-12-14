@@ -189,6 +189,7 @@ struct HomeView: View {
                     }
                 }
                 .padding(.bottom, 32)   // the tab view already lifts content above the tab bar
+                .readableColumn()
             }
             .ignoresSafeArea(edges: .top)
             .onScrollGeometryChange(for: CGFloat.self) { g in g.contentOffset.y + g.contentInsets.top } action: { _, y in

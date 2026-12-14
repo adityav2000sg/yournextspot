@@ -334,6 +334,7 @@ struct ListDetailView: View {
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
+            .readableColumn()
         }
         .background(Theme.ground)
         .navigationTitle(name)

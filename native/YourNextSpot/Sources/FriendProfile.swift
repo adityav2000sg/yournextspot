@@ -248,6 +248,7 @@ struct FriendProfileView: View {
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 32)
+            .readableColumn()
         }
         .background(Theme.ground)
         .navigationTitle(friend.name)

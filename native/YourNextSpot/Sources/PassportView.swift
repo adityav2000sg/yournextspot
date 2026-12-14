@@ -85,6 +85,7 @@ struct PassportView: View {
                 .padding(.bottom, 40)
                 // No red aura behind the top: it read as a stray dot and stopped in a hard line under the status bar (gone from Friends too).
                 .animation(.snappy, value: filter)
+                .readableColumn()
             }
             .ignoresSafeArea(edges: .top)
             // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.

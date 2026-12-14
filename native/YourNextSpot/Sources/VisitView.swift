@@ -345,6 +345,7 @@ struct VisitDetailView: View {
                 .padding(.top, 22)
                 .padding(.bottom, 40)
             }
+            .readableColumn()
         }
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 260 : 420) - 80 } action: { _, s in

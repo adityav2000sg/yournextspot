@@ -93,6 +93,7 @@ struct PlacePage: View {
                 if !history.isEmpty { historySection.padding(.horizontal, Theme.margin).gapAbove(44) }
             }
             .padding(.bottom, 24)
+            .readableColumn()
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.

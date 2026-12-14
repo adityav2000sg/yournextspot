@@ -128,6 +128,7 @@ struct ProfileView: View {
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 4)
                 .padding(.bottom, 32)
+                .readableColumn()
             }
             .background(Theme.ground)
             .tint(Theme.ink)

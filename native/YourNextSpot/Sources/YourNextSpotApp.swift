@@ -129,6 +129,8 @@ struct RootView: View {
                 .badge(store.incoming.count)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView() }
         }
+        // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
+        .padSidebar()
         // Ember: the system tab bar (Liquid Glass on iOS 26), selected tab in the link colour.
         .tint(Ember.link)
         .environment(\.zoomSpace, zoomSpace)

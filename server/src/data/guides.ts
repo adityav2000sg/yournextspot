@@ -1565,6 +1565,302 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Versátil|Zarza de Granadilla`,
   },
   {
+    // Every two- and three-star table, and the one-stars in the cities people live in and visit most (Paris, Lyon,
+    // Marseille, Nice, Bordeaux, Lille, Toulouse, Strasbourg, Nantes, Montpellier, Monaco, the Riviera and the Alps).
+    id: "michelin-fr-2026", kind: "restaurant", label: "the MICHELIN Guide France 2026 (top tables and big cities)", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/news-and-views/michelin-star-restaurants-france-full-list",
+    line: starLine("France 2026"),
+    rows: `3|Le Clos des Sens|Annecy
+3|L'Oustau de Baumanière|Les Baux-de-Provence
+3|La Villa Madie|Cassis
+3|La Table du Castellet|Le Castellet
+3|Maison Lameloise|Chagny
+3|Le 1947 à Cheval Blanc/Le 1947|Courchevel
+3|Les Prés d'Eugénie - Michel Guérard/Les Prés d'Eugénie|Eugénie-les-Bains
+3|Auberge du Vieux Puits|Fontjoncouse
+3|La Marine|L'Herbaudière
+3|Les Morainières|Jongieux
+3|AM par Alexandre Mazzia|Marseille
+3|Le Petit Nice|Marseille
+3|Flocons de Sel|Megève
+3|Mirazur|Menton
+3|Le Louis XV - Alain Ducasse à l'Hôtel de Paris/Le Louis XV|Monaco
+3|Troisgros - Le Bois sans Feuilles/Troisgros|Ouches
+3|Kei|Paris
+3|Plénitude - Cheval Blanc Paris/Plénitude|Paris
+3|Arpège|Paris
+3|Alléno Paris au Pavillon Ledoyen/Alléno Paris/Pavillon Ledoyen|Paris
+3|Le Cinq|Paris
+3|Épicure|Paris
+3|Le Gabriel - La Réserve Paris/Le Gabriel|Paris
+3|Pierre Gagnaire|Paris
+3|Le Pré Catelan|Paris
+3|Assiette Champenoise|Reims
+3|Christopher Coutanceau|La Rochelle
+3|Restaurant Marcon|Saint-Bonnet-le-Froid
+3|Le Coquillage|Saint-Méloir-des-Ondes
+3|La Vague d'Or - Cheval Blanc St-Tropez/La Vague d'Or|Saint-Tropez
+3|Pic|Valence
+2|Maison Benoît Vidal|Annecy
+2|Cyril Attrazic|Aumont-Aubrac
+2|Christophe Hay - Fleur de Loire/Christophe Hay|Blois
+2|Lalique|Bommes
+2|La Table des Amis|Bonnieux
+2|Maison Nouvelle|Bordeaux
+2|L'Observatoire du Gabriel|Bordeaux
+2|Le Pressoir d'Argent - Gordon Ramsay/Le Pressoir d'Argent|Bordeaux
+2|La Table de Christophe Dufossé|Busnes
+2|La Villa Archange|Le Cannet
+2|La Table de Franck Putelat|Carcassonne
+2|Frédéric Doucet|Charolles
+2|Serge Vieira|Chaudes-Aigues
+2|Ekaitza|Ciboure
+2|Le Pré - Xavier Beaudiment/Le Pré|Clermont-Ferrand
+2|Paul Bocuse|Collonges-au-Mont-d'Or
+2|JY'S|Colmar
+2|Baumanière 1850|Courchevel
+2|Le Sarkara|Courchevel
+2|Sylvestre Wahid - Les Grandes Alpes/Sylvestre Wahid|Courchevel
+2|William Frachot|Dijon
+2|La Chèvre d'Or|Èze
+2|Michel Kayser - Restaurant Alexandre/Michel Kayser|Garons
+2|Auberge de l'Ill|Illhaeusern
+2|La Côte Saint-Jacques|Joigny
+2|La Table d'Olivier Nasti|Kaysersberg
+2|Bulle d'Osier|Langres
+2|La Merise|Laubach
+2|Mère Brazier|Lyon
+2|Le Neuvième Art|Lyon
+2|Takao Takano|Lyon
+2|La Grenouillère|La Madelaine-sous-Montreuil
+2|Rozó|Marcq-en-Barœul
+2|La Grand'Vigne - Les Sources de Caudalie/La Grand'Vigne|Martillac
+2|L'Abysse Monte-Carlo|Monaco
+2|Les Ambassadeurs by Christophe Cussac|Monaco
+2|Blue Bay Marcel Ravin/Blue Bay|Monaco
+2|La Table Lionel Giraud|Narbonne
+2|Flaveur|Nice
+2|Duende|Nîmes
+2|La Fourchette des Ducs|Obernai
+2|Hakuba|Paris
+2|Restaurant Le Meurice Alain Ducasse/Le Meurice|Paris
+2|Sushi Yoshinaga|Paris
+2|L'Ambroisie|Paris
+2|Alliance|Paris
+2|Guy Savoy/Restaurant Guy Savoy|Paris
+2|Marsan par Hélène Darroze/Marsan|Paris
+2|David Toutain|Paris
+2|Le Jules Verne|Paris
+2|L'Abysse Paris/L'Abysse|Paris
+2|Le Clarence|Paris
+2|Le Grand Restaurant - Jean-François Piège/Le Grand Restaurant|Paris
+2|L'Orangerie|Paris
+2|La Scène|Paris
+2|Le Taillevent/Taillevent|Paris
+2|Table - Bruno Verjus/Table|Paris
+2|Virtus|Paris
+2|Blanc|Paris
+2|L'Oiseau Blanc|Paris
+2|Maison Rostang|Paris
+2|Anne de Bretagne|La Plaine-sur-Mer
+2|L'Auberge des Glazicks|Plomodiern
+2|Casadelmar|Porto-Vecchio
+2|Le Skiff Club|Pyla-sur-Mer
+2|La Voile - La Réserve Ramatuelle/La Voile|Ramatuelle
+2|Arbane|Reims
+2|Le Parc Les Crayères|Reims
+2|Racine|Reims
+2|La Table de Pavie|Saint-Émilion
+2|Maison Ronan Kervarrec|Saint-Grégoire
+2|René et Maxime Meilleur|Saint-Martin-de-Belleville
+2|Cédric Burtin|Saint-Rémy
+2|L'Auberge de Saint-Rémy - Fanny Rey & Jonathan Wahid/L'Auberge de Saint-Rémy|Saint-Rémy-de-Provence
+2|La Côte d'Or|Saulieu
+2|L'Auberge de Montmin|Talloires-Montmin
+2|Jean Sulpice|Talloires-Montmin
+2|Py-r|Toulouse
+2|Maison Aribert|Uriage-les-Bains
+2|La Table de Yoann Conte|Veyrier-du-Lac
+2|La Pyramide - Maison Henriroux/La Pyramide|Vienne
+2|Le Corot|Ville-d'Avray
+2|Georges Blanc|Vonnas
+2|Villa René Lalique|Wingen-sur-Moder
+1|L'Esquisse|Annecy
+1|La Rotonde des Trésoms|Annecy
+1|Le Baudelaire|Paris
+1|Espadon|Paris
+1|Granite|Paris
+1|Jin|Paris
+1|Maison Ruggieri Palais Royal/Maison Ruggieri|Paris
+1|Nhome|Paris
+1|Omar Dhiab|Paris
+1|Pantagruel|Paris
+1|Le Tout-Paris|Paris
+1|Accents Table Bourse|Paris
+1|Fleur de Pavé|Paris
+1|Frenchie|Paris
+1|Pur' - Jean-François Rouquette/Pur'|Paris
+1|Shabour|Paris
+1|Sushi B|Paris
+1|Anne|Paris
+1|Datil|Paris
+1|Aldehyde|Paris
+1|Restaurant H|Paris
+1|Le Sergent Recruteur|Paris
+1|AT|Paris
+1|Baieta|Paris
+1|Mavrommatis|Paris
+1|Sola|Paris
+1|Solstice|Paris
+1|Tour d'Argent/La Tour d'Argent|Paris
+1|Armani Ristorante|Paris
+1|Quinsou|Paris
+1|Relais Louis XIII|Paris
+1|Yoshinori|Paris
+1|Ze Kitchen Galerie|Paris
+1|Aida|Paris
+1|Auguste|Paris
+1|Divellec|Paris
+1|ES|Paris
+1|Gaya par Pierre Gagnaire/Gaya|Paris
+1|HANADA|Paris
+1|Nakatani|Paris
+1|Pertinence|Paris
+1|Prévelle|Paris
+1|Tomy & Co|Paris
+1|Le Violon d'Ingres|Paris
+1|Akrame|Paris
+1|Apicius|Paris
+1|L'Arôme|Paris
+1|L'Atelier de Joël Robuchon - Étoile/L'Atelier de Joël Robuchon|Paris
+1|114, Faubourg|Paris
+1|Contraste|Paris
+1|Galanga|Paris
+1|Le George|Paris
+1|Héritages|Paris
+1|Il Carpaccio|Paris
+1|Imperial Treasure|Paris
+1|Irwin|Paris
+1|Jean Imbert au Plaza Athénée|Paris
+1|Lasserre|Paris
+1|Lucas Carton|Paris
+1|Maison Dubois|Paris
+1|Monsieur Dior by Yannick Alléno/Monsieur Dior|Paris
+1|Onor|Paris
+1|Origines Restaurant/Origines|Paris
+1|Pavyllon Paris/Pavyllon|Paris
+1|Trente-Trois|Paris
+1|NESO|Paris
+1|Amâlia|Paris
+1|Automne|Paris
+1|FIEF|Paris
+1|Géosmine|Paris
+1|Qui Plume la Lune|Paris
+1|Septime|Paris
+1|Vaisseau|Paris
+1|MoSuke|Paris
+1|Chakaiseiki Akiyoshi|Paris
+1|Neige d'Été|Paris
+1|Pilgrim|Paris
+1|Alan Geaam|Paris
+1|L'Archeste|Paris
+1|Astrance|Paris
+1|Bellefeuille - Saint James Paris/Bellefeuille|Paris
+1|Comice|Paris
+1|Don Juan II|Paris
+1|Geoélia|Paris
+1|La Grande Cascade|Paris
+1|Nomicos|Paris
+1|Ōrtensia|Paris
+1|Pages|Paris
+1|Substance|Paris
+1|Zostera|Paris
+1|Agapé|Paris
+1|Anona|Paris
+1|Épisodes|Paris
+1|Le Faham|Paris
+1|Frédéric Simonin|Paris
+1|Jacques Faussat|Paris
+1|Mallory Gabsi|Paris
+1|Oxte|Paris
+1|La Scène Thélème|Paris
+1|L'Arcane|Paris
+1|Sushi Shunei|Paris
+1|L'Atelier des Augustins|Lyon
+1|Au 14 Février|Lyon
+1|Burgundy by Matthieu|Lyon
+1|Circle|Lyon
+1|Les Loges|Lyon
+1|Miraflores|Lyon
+1|Ombellule|Lyon
+1|Prairial|Lyon
+1|Rustique|Lyon
+1|Têtedoie|Lyon
+1|Auffo|Marseille
+1|Belle de Mars|Marseille
+1|Une Table, au Sud|Marseille
+1|Les Agitateurs|Nice
+1|L'Aromate|Nice
+1|Le Chantecler|Nice
+1|Épicentre|Nice
+1|JAN|Nice
+1|ONICE|Nice
+1|Racines - Bruno Cirino/Racines|Nice
+1|Amicis|Bordeaux
+1|Cent33|Bordeaux
+1|L'Oiseau Bleu|Bordeaux
+1|Le Pavillon des Boulevards|Bordeaux
+1|Ressources|Bordeaux
+1|Soléna|Bordeaux
+1|La Table d'Hôtes - Le Quatrième Mur/La Table d'Hôtes|Bordeaux
+1|Tentazioni|Bordeaux
+1|Ginko|Lille
+1|Pureté|Lille
+1|Le Restaurant du Cerisier|Lille
+1|Acte 2 Yannick Delpech|Toulouse
+1|Agapes|Toulouse
+1|L'Écorce|Toulouse
+1|Michel Sarran|Toulouse
+1|SEPT|Toulouse
+1|Stéphane Tournié - Les Jardins de l'Opéra/Stéphane Tournié|Toulouse
+1|Au Crocodile|Strasbourg
+1|de:ja|Strasbourg
+1|1741|Strasbourg
+1|Les Funambules|Strasbourg
+1|Guillaume Scheer - Les Plaisirs Gourmands/Guillaume Scheer|Strasbourg
+1|Umami|Strasbourg
+1|L'Atlantide 1874 - Maison Guého/L'Atlantide 1874|Nantes
+1|Les Cadets|Nantes
+1|Freia|Nantes
+1|LuluRouget|Nantes
+1|Le Manoir de la Régate|Nantes
+1|Omija|Nantes
+1|Ébullition|Montpellier
+1|Jardin des Sens|Montpellier
+1|Leclere|Montpellier
+1|Pastis Restaurant/Pastis|Montpellier
+1|Reflet d'Obione|Montpellier
+1|La Réserve Rimbaud|Montpellier
+1|Elsa Marcel Ravin/Elsa|Monaco
+1|Le Grill|Monaco
+1|Pavyllon Monte-Carlo|Monaco
+1|Robuchon Monaco|Monaco
+1|La Table d'Antonio Salvatore au Rampoldi|Monaco
+1|La Palme d'Or|Cannes
+1|Le Millénaire|Reims
+1|L'Impertinent|Biarritz
+1|La Table d'Aurélien Largeau|Biarritz
+1|Arnaud Donckele & Maxime Frédéric at Louis Vuitton|Saint-Tropez
+1|Colette|Saint-Tropez
+1|La Terrasse - Cheval Blanc St-Tropez/La Terrasse|Saint-Tropez
+1|Alpage|Courchevel
+1|L'Altitude|Courchevel
+1|Le Chabichou by Stéphane Buron/Le Chabichou|Courchevel
+1|Le Farçon|Courchevel
+1|La Table de l'Alpaga|Megève
+1|Vous|Megève`,
+  },
+  {
     // Good food at a fair price. Poland has few stars, so its Bibs carry the everyday picks. Not stars: not "michelin-*".
     id: "bib-pl-2026", kind: "restaurant", label: "the MICHELIN Guide Poland 2026 Bib Gourmands", year: 2026, weight: 2,
     url: "https://www.michelin.com/en/publications/products-and-services/the-michelin-guide-poland-2026",

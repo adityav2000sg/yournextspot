@@ -1304,7 +1304,7 @@ private struct FriendsStep: View {
     private var codeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "number").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ember.ink2)
+                Image(systemName: "number").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 TextField("Got a friend's code?", text: $code)
                     .font(Typo.body).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .focused($typing).submitLabel(.send).onSubmit(sendCode)

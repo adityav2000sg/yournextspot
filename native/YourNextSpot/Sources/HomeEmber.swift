@@ -198,6 +198,8 @@ struct ListDeck: View {
     let places: [Place]
     var count: Int? = nil
     var icon = "bookmark.fill"
+    /// "With Priya", on a list you edit with friends.
+    var byline: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
@@ -221,6 +223,7 @@ struct ListDeck: View {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 let n = count ?? places.count
                 Text("\(n) \(n == 1 ? "spot" : "spots")").font(.system(size: 13)).foregroundStyle(Ember.ink2)
+                if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1) }
             }
         }
         .frame(width: 136, alignment: .leading)

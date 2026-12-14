@@ -287,7 +287,7 @@ struct WrappedView: View {
         .accessibilityScrollAction { edge in go(edge == .trailing || edge == .bottom ? 1 : -1, count: s.count) }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             RichShareButton(image: { item.image }, url: nil,
-                            text: "My \(String(d.year)) in spots, on Chili: \(ShareLinks.appStore?.absoluteString ?? AppConfig.apiBase.absoluteString)",
+                            text: "My \(String(d.year)) in spots, on Chili: \(ShareLinks.appStore(.story).absoluteString)",
                             title: "My \(String(d.year)) on Chili") {
                 Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
             }

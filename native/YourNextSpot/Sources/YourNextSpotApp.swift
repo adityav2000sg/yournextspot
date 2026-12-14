@@ -106,6 +106,9 @@ struct RootView: View {
             .tint(Theme.primary)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+            // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
+            .onOpenURL { Attribution.note($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { Attribution.note(u) } }
             .transition(.opacity)
         } else {
             tabs
@@ -141,6 +144,7 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .task(id: session.user?.id) {
             if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() }
+            await Attribution.sendIfNeeded(userID: session.user?.id)
             await askAboutPhotos()
         }
         .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
@@ -263,6 +267,7 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        Attribution.note(url)
         // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
         if url.isFileURL { router.importFile = FileRef(url: url); return }
         if PhoneCheck.handle(url) { return }

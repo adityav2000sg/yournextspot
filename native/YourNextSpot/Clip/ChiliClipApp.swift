@@ -43,7 +43,7 @@ struct ClipRoot: View {
         .onAppear { if name.isEmpty { name = sd.savedName } }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { take(u) } }
         .onOpenURL { take($0) }
-        .appStoreOverlay(isPresented: $getChili) { SKOverlay.AppClipConfiguration(position: .bottom) }
+        .appStoreOverlay(isPresented: $getChili) { ShareLinks.clipOverlay(.clip) }
     }
 
     /// https://…/showdown/CODE

@@ -22,6 +22,12 @@ struct FriendVisitDetail: Decodable {
         let spend: String?
         let media: [Media]?
         let photosShared: Bool?
+        var chilis: Int? = nil
+        var chilied: Bool? = nil
+        var comments: Int? = nil
+        var social: VisitSocial? {
+            chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0)
+        }
     }
     let friend: Who
     let visit: Body
@@ -58,6 +64,8 @@ struct FriendVisitView: View {
     @State private var failed = false
     @State private var opening: Int?
     @State private var scrolled = false
+    /// Bumped by the comment count up top: scrolls down to the conversation.
+    @State private var jump = 0
 
     private var name: String { visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name }
     private var media: [MediaItem] {
@@ -77,6 +85,7 @@ struct FriendVisitView: View {
     private var note: String { detail?.note ?? visit.note }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !media.isEmpty {
@@ -109,12 +118,19 @@ struct FriendVisitView: View {
                         LoadFailedRow(title: "Couldn't load the rest of \(name)'s visit.") { await load() }
                             .transition(.opacity)
                     }
+                    // Chilis and the conversation: one card, the box at the bottom of it.
+                    VisitConversation(visitId: visit.id, fallback: detail?.social ?? visit.social).id("comments")
                     links
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, media.isEmpty ? 64 : 22)
                 .padding(.bottom, 130)   // clear of the tab bar
             }
+        }
+        .onChange(of: jump) { _, j in
+            guard j > 0 else { return }
+            withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("comments", anchor: .top) }
+        }
         }
         .ignoresSafeArea(edges: media.isEmpty ? [] : .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 10 : 240) } action: { _, s in
@@ -134,10 +150,13 @@ struct FriendVisitView: View {
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }
 
+    private func toComments() { jump += 1 }
+
     private func load() async {
         if AppConfig.demo { detail = Self.demo(visit); return }
         do {
             let d = try await API.call("GET", "/friends/\(visit.friend.id)/visits/\(visit.id)", as: FriendVisitDetail.self)
+            if let s = d.visit.social { Reactions.shared.seed(visit.id, s) }
             withAnimation(.easeOut(duration: 0.2)) { detail = d.visit; failed = false }
         } catch {
             withAnimation(.easeOut(duration: 0.2)) { failed = true }
@@ -166,14 +185,22 @@ struct FriendVisitView: View {
             }
             .buttonStyle(.row)
             .accessibilityHint("Opens \(visit.place.name)")
-            HStack(spacing: 6) {
-                RatingMark(rating: rating, size: 18)
-                Text(rating.word).font(.system(.subheadline, weight: .semibold))
+            HStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    RatingMark(rating: rating, size: 18)
+                    Text(rating.word).font(.system(.subheadline, weight: .semibold))
+                }
+                .padding(.horizontal, 11).padding(.vertical, 6)
+                .background(rating.color.opacity(0.14), in: Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(name)'s verdict: \(rating.word)")
+                Spacer(minLength: 8)
+                // Quiet: a chili to give, and how many comments (tap to jump to them).
+                ChiliToggle(visitId: visit.id, fallback: detail?.social ?? visit.social, whose: "\(name)'s")
+                Button { toComments() } label: { CommentCount(visitId: visit.id, fallback: detail?.social ?? visit.social) }
+                    .buttonStyle(.circle(.light))
+                    .accessibilityHint("Goes to the comments")
             }
-            .padding(.horizontal, 11).padding(.vertical, 6)
-            .background(rating.color.opacity(0.14), in: Capsule())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(name)'s verdict: \(rating.word)")
         }
     }
 

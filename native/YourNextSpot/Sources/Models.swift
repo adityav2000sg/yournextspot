@@ -184,6 +184,8 @@ struct FriendVisit: Identifiable, Codable {
     let note: String
     /// A shared visit you were at too.
     var withYou: Bool? = nil
+    /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
+    var social: VisitSocial? = nil
     var when: String {
         let days = Calendar.current.dateComponents([.day], from: createdAt, to: .now).day ?? 0
         if days < 1 { return createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
@@ -1058,6 +1060,7 @@ final class Store: ObservableObject {
             // Kept on this phone only: who was tagged by id, and the split as you set it.
             let localIndex = Dictionary(visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let videoIndex = Dictionary(visits.map { ($0.id, $0.videoFiles) }, uniquingKeysWith: { a, _ in a })
+            Reactions.shared.rememberServerIds(vr.visits.items.compactMap { o in o.id.map { (clientKey: o.clientKey, id: $0) } })
             var merged: [Visit] = [], have = Set<String>()
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
                 var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
@@ -1105,7 +1108,10 @@ final class Store: ObservableObject {
             incoming = fr.incoming.filter { !gone.contains($0.id) }
             outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
         }
-        if let feed { friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) } }
+        if let feed {
+            friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
+            Reactions.shared.feedArrived()
+        }
         if let br {
             let unblocking = Set(pending.compactMap { op -> String? in if case .unblock(let id) = op { return id } else { return nil } })
             let blocking = blocked.filter { f in pending.contains(.block(f.id)) && !br.blocked.contains { $0.id == f.id } }
@@ -1145,6 +1151,7 @@ final class Store: ObservableObject {
     func wipeLocal() {
         retryTask?.cancel(); retryTask = nil
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
+        Reactions.shared.reset()
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
@@ -1359,6 +1366,8 @@ struct VisitDTO: Encodable {
     }
 
     struct Out: Decodable {
+        /// The server's id: comments, chilis and their pushes name it.
+        let id: String?
         let clientKey: String
         let place: PlaceDTO
         let visitDate: Date
@@ -1394,9 +1403,13 @@ struct FeedItem: Decodable {
     let visitDate: Date
     let createdAt: Date
     let withYou: Bool?
+    let chilis: Int?
+    let chilied: Bool?
+    let comments: Int?
     var friendVisit: FriendVisit {
         FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: visitDate, createdAt: createdAt,
-                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou)
+                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou,
+                    social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0))
     }
 }
 

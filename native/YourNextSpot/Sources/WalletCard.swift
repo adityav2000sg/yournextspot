@@ -91,7 +91,8 @@ struct WalletCardSection: View {
                 Section {
                     VStack(spacing: 14) {
                         ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
-                                         cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "")
+                                         cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "",
+                                         number: session.memberNumberText)
                         if added || card.inWallet {
                             Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.headline).foregroundStyle(Theme.ink)
                         } else {
@@ -119,6 +120,8 @@ struct ChiliCardPreview: View {
     let spots: Int
     let cities: Int
     let code: String
+    /// "No. 0142", your founding number, under the name of the card.
+    var number: String? = nil
     @ObservedObject private var types = ArchetypeStore.shared
     /// Your eating type's finish (the house burgundy until we know it).
     private var f: CardFinish { CardFinish.of(types.current?.key, card: types.current?.card) }
@@ -129,9 +132,14 @@ struct ChiliCardPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                HStack(spacing: 6) {
-                    Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 18)
-                    Text("Chili").font(Typo.display(18))
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 18)
+                        Text("Chili").font(Typo.display(18))
+                    }
+                    if let number {
+                        Text(number).font(.system(size: 10, weight: .semibold).monospacedDigit()).tracking(0.4).foregroundStyle(blush)
+                    }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
@@ -205,7 +213,8 @@ struct WalletPromo: View {
                         .accessibilityLabel("Close")
                     }
                     ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
-                                     cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "")
+                                     cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "",
+                                         number: session.memberNumberText)
                 }
                 if added || card.inWallet {
                     Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)

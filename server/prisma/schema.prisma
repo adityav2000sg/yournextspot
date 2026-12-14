@@ -33,8 +33,8 @@ enum PhotoStatus {
 }
 
 model Spot {
-  id            String          @id @default(cuid())
-  slug          String          @unique
+  id            String    @id @default(cuid())
+  slug          String    @unique
   name          String
   category      Category
   cuisine       String?
@@ -48,10 +48,10 @@ model Spot {
   ownerScore    Float?
   ownerVerdict  String?
   notes         String?
-  wishlist      Boolean         @default(false)
-  needsReview   Boolean         @default(false)
+  wishlist      Boolean   @default(false)
+  needsReview   Boolean   @default(false)
   coverImageUrl String?
-  createdAt     DateTime        @default(now())
+  createdAt     DateTime  @default(now())
   reviews       Review[]
   saves         SavedSpot[]
   lockerSpots   LockerSpot[]
@@ -64,73 +64,38 @@ model Spot {
 }
 
 model User {
-  id                     String          @id @default(cuid())
-  email                  String          @unique
-  displayName            String?
-  appleSub               String?         @unique
-  googleSub              String?         @unique
-  inviteCode             String?         @unique
-  // Easy to say and type: first name plus four digits, e.g. ADITYA4821 (older codes have two). inviteCode stays valid for old links.
-  friendCode             String?         @unique
-  // sha256 of the lowercased email, so friends can find you from their contacts without sending emails.
-  emailHash              String?
-  // sha256 of the E.164 phone number, set once it's been confirmed by text. The number itself isn't kept.
-  phoneHash              String?         @unique
-  phoneVerifiedAt        DateTime?
-  // Sign in with Apple refresh token, encrypted (lib/appleRevoke.ts). Revoked when the account is deleted.
-  appleRefreshToken      String?
-  shareVisits            Boolean         @default(true)
-  // What friends see on a visit beyond the verdict, dishes and note. Off until the person turns them on.
-  sharePhotos            Boolean         @default(false)
-  shareCompany           Boolean         @default(false)
-  shareSpend             Boolean         @default(false)
-  // Opt-in public page of their top 10 places (/u/<friendCode>): names and areas only, never dates, notes or companions.
-  publicList             Boolean         @default(false)
-  homeCity               String?
-  // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.
-  timeZone               String?
-  avatarAt               DateTime?
-  avatar                 Avatar?
-  defaultLockersCreated  Boolean         @default(false)
-  createdAt              DateTime        @default(now())
-  reviews                Review[]
-  saves                  SavedSpot[]
-  lockers                Locker[]
-  visitEntries           VisitEntry[]
-  cloudPhotos            CloudPhoto[]
-  photos                 SpotPhoto[]
-  contentReports         ContentReport[]
-  blocksMade             BlockedUser[]   @relation("Blocker")
-  blocksReceived         BlockedUser[]   @relation("Blocked")
-  friendRequestsSent     Friendship[]    @relation("FriendRequester")
-  friendRequestsReceived Friendship[]    @relation("FriendAddressee")
-  lists                  PlaceList[]
-  reportsAgainst         ContentReport[] @relation("ReportedUser")
-  calendarHides          CalendarHide[]
-  pushTokens             PushToken[]
-  recsShown              RecShown[]
-  outings                OutingMember[]
-
-  @@index([emailHash])
+  id          String   @id @default(cuid())
+  email       String   @unique
+  displayName String?
+  defaultLockersCreated Boolean @default(false)
+  createdAt   DateTime @default(now())
+  reviews     Review[]
+  saves       SavedSpot[]
+  lockers     Locker[]
+  visitEntries VisitEntry[]
+  photos      SpotPhoto[]
+  contentReports ContentReport[]
+  blocksMade     BlockedUser[] @relation("Blocker")
+  blocksReceived BlockedUser[] @relation("Blocked")
 }
 
 model Review {
-  id          String          @id @default(cuid())
-  spot        Spot            @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  spot        Spot     @relation(fields: [spotId], references: [id], onDelete: Cascade)
   spotId      String
-  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   userId      String?
   authorName  String
   score       Float
   tier        Tier
   verdict     String
-  wouldReturn Boolean         @default(true)
-  isSeed      Boolean         @default(false)
-  createdAt   DateTime        @default(now())
+  wouldReturn Boolean  @default(true)
+  isSeed      Boolean  @default(false)
+  createdAt   DateTime @default(now())
   reports     ContentReport[]
 
-  @@unique([spotId, userId])
   @@index([spotId])
+  @@unique([spotId, userId])
 }
 
 model OtpCode {
@@ -185,11 +150,11 @@ model LockerSpot {
 }
 
 model VisitEntry {
-  id             String             @id @default(cuid())
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId         String
-  spot           Spot?              @relation(fields: [spotId], references: [id], onDelete: Cascade)
-  spotId         String?
+  id           String   @id @default(cuid())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  spot         Spot?     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  spotId       String?
   googlePlaceId  String?
   memoryPhotos   VisitMemoryPhoto[]
   customName     String?
@@ -197,35 +162,18 @@ model VisitEntry {
   customCuisine  String?
   customArea     String?
   clientKey      String?
-  visitDate      DateTime
-  rating         Float?
-  note           String?
-  favoriteItem   String?
-  companion      String?
-  wouldReturn    Boolean?           @default(true)
-  // Native app fields
-  verdict        Int? // 1 never again … 5 obsessed
-  rank           Int? // position in the user's own ranking for this category
-  moment         String?
-  vibes          String[]           @default([])
-  answers        Json?
-  withNames      String[]           @default([])
-  lat            Float?
-  lng            Float?
-  city           String?
-  country        String?
-  applePlaceId   String?
-  // Logged together with friends: the shared visit this one belongs to (place, day, who, photos, bill).
-  outing         Outing?            @relation(fields: [outingId], references: [id], onDelete: SetNull)
-  outingId       String?
-  reports        ContentReport[]
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  visitDate    DateTime
+  rating       Float?
+  note         String?
+  favoriteItem String?
+  companion    String?
+  wouldReturn  Boolean?  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@unique([userId, clientKey])
   @@index([userId])
   @@index([spotId])
-  @@index([outingId])
 }
 
 model SpotPhoto {
@@ -246,25 +194,20 @@ model SpotPhoto {
 }
 
 model ContentReport {
-  id             String      @id @default(cuid())
-  reporter       User        @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  reporterId     String
-  review         Review?     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  reviewId       String?
-  photo          SpotPhoto?  @relation(fields: [photoId], references: [id], onDelete: Cascade)
-  photoId        String?
-  spot           Spot?       @relation(fields: [spotId], references: [id], onDelete: Cascade)
-  spotId         String?
-  // SetNull: deleting the visit or the account behind a report keeps the report (moderation history).
-  visit          VisitEntry? @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  visitId        String?
-  reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
-  reportedUserId String?
-  reason         String
-  details        String?
-  status         String      @default("open")
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id         String    @id @default(cuid())
+  reporter   User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reporterId String
+  review     Review?   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reviewId   String?
+  photo      SpotPhoto? @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  photoId    String?
+  spot       Spot?     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  spotId     String?
+  reason     String
+  details    String?
+  status     String    @default("open")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   @@index([reporterId])
   @@index([reviewId, status])
@@ -284,286 +227,10 @@ model BlockedUser {
 }
 
 model VisitMemoryPhoto {
-  id      String     @id @default(cuid())
+  id      String @id @default(cuid())
   visitId String
   visit   VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
   jpeg    Bytes
 
   @@index([visitId])
-}
-
-enum FriendStatus {
-  pending
-  accepted
-}
-
-model Friendship {
-  id          String       @id @default(cuid())
-  requester   User         @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  requesterId String
-  addressee   User         @relation("FriendAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
-  addresseeId String
-  status      FriendStatus @default(pending)
-  createdAt   DateTime     @default(now())
-
-  @@unique([requesterId, addresseeId])
-  @@index([addresseeId])
-}
-
-/// Native app lists ("Date night", "Fancy-ish"). Places are snapshots of Apple Maps places.
-model PlaceList {
-  id        String          @id @default(cuid())
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  clientKey String
-  name      String
-  emoji     String?
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  items     PlaceListItem[]
-
-  @@unique([userId, clientKey])
-  @@index([userId])
-}
-
-model PlaceListItem {
-  id        String    @id @default(cuid())
-  list      PlaceList @relation(fields: [listId], references: [id], onDelete: Cascade)
-  listId    String
-  placeKey  String
-  place     Json
-  /// Where it sits in the list (the app's order). Items are rewritten together, so createdAt can't tell them apart.
-  position  Int       @default(0)
-  createdAt DateTime  @default(now())
-
-  @@unique([listId, placeKey])
-}
-
-/// How many food and drink places a city has, from OpenStreetMap. Powers "% of the city".
-model CityIndex {
-  key        String   @id
-  name       String
-  restaurant Int
-  coffee     Int
-  bar        Int
-  source     String   @default("openstreetmap")
-  updatedAt  DateTime @updatedAt
-}
-
-/// A visit photo stored in Cloudflare R2, tied to the account (not the device).
-/// Keyed by the app's visit clientKey so it survives offline logging and edits.
-model CloudPhoto {
-  id             String   @id @default(cuid())
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId         String
-  visitClientKey String
-  objectKey      String   @unique
-  contentType    String
-  bytes          Int
-  position       Int      @default(0)
-  uploaded       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-
-  @@index([userId, visitClientKey])
-}
-
-/// Our place key → Google place ID (Google allows keeping place IDs indefinitely). null = Google has no match.
-model GooglePlaceRef {
-  key       String   @id
-  googleId    String?
-  checkedAt   DateTime @default(now())
-  /// Which of Google's photos (in our ranked order) is the cover: learned when phones reject logos, or picked by hand.
-  coverRank   Int?
-  /// Picked by an admin: phones' automatic skips can't move it.
-  coverLocked Boolean  @default(false)
-}
-
-/// Google photo loads per UTC day, so a hard daily cap keeps the bill predictable.
-model GooglePhotoUsage {
-  day   String @id
-  count Int    @default(0)
-}
-
-/// A small square profile photo (JPEG, a few tens of KB). Kept apart from User so lists don't load the bytes.
-model Avatar {
-  userId    String   @id
-  data      Bytes
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-/// How many paid AI calls of each kind were made each day (the daily caps).
-model AiUsage {
-  day   String
-  kind  String
-  count Int    @default(0)
-
-  @@id([day, kind])
-}
-
-/// Our own description of a venue, written once by Gemini from its name, area and kind and shared by everyone:
-/// what setting it is (hawker, food court, mall unit, standalone...), price tier, vibe, cuisine, who goes, how
-/// well known it is. No Google Places content is stored here.
-model PlaceTag {
-  key        String   @id // the app's place id (Apple Maps identifier)
-  name       String
-  city       String   @default("")
-  setting    String // hawker | food_court | mall | standalone | hotel | destination | kiosk
-  priceTier  Int // 1 to 4
-  vibes      String[] @default([])
-  cuisine    String   @default("")
-  crowd      String   @default("") // locals | mixed | visitors
-  chain      Boolean  @default(false)
-  reputation Int      @default(0) // 0 unknown, 1 known locally, 2 well regarded, 3 acclaimed
-  blurb      String   @default("")
-  /// 0 plain, 1 nice, 2 photogenic and design-led, 3 an Instagram favourite.
-  aesthetic  Int      @default(0)
-  /// What to order there, if it's known for something.
-  signature  String   @default("")
-  /// date | friends | solo | work | family | group | quick
-  bestFor    String[] @default([])
-  /// Tags from before aesthetic/signature/bestFor existed are version 1 and get redone once.
-  version    Int      @default(1)
-  taggedAt   DateTime @default(now())
-}
-
-/// When each city's food press feeds were last read, and how that went.
-model BuzzCity {
-  city        String   @id
-  refreshedAt DateTime
-  feedsOk     Int      @default(0)
-  feedsFailed String[] @default([])
-  articles    Int      @default(0)
-  mentions    Int      @default(0)
-}
-
-/// A food press or blog article we've already read (title and summary only), so it's read once.
-model BuzzArticle {
-  url         String    @id
-  city        String
-  source      String
-  title       String
-  publishedAt DateTime?
-  readAt      DateTime  @default(now())
-
-  @@index([city])
-}
-
-/// Which articles each city has read. A feed shared by several cities (Curly Tales: Dubai and Indian cities) is
-/// read once per city, since each city asks Gemini for its own venues. BuzzArticle keeps the first reader's copy.
-/// A calendar booking someone marked "Not a visit", so every phone they use hides it too. The key is a SHA-256 the
-/// phone makes from the event's own id and start time: nothing from the calendar itself (no title, place or time).
-model CalendarHide {
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  key       String
-  createdAt DateTime @default(now())
-
-  @@id([userId, key])
-}
-
-model BuzzRead {
-  city   String
-  url    String
-  readAt DateTime @default(now())
-
-  @@id([city, url])
-}
-
-/// A venue named in an article: its name, area and our own one-line note, with a link back to the article.
-model BuzzMention {
-  id          String   @id @default(cuid())
-  city        String
-  nameKey     String
-  name        String
-  area        String   @default("")
-  kind        String   @default("restaurant")
-  why         String   @default("")
-  signature   String   @default("")
-  aesthetic   Boolean  @default(false)
-  source      String
-  url         String
-  title       String
-  publishedAt DateTime
-
-  @@unique([url, nameKey])
-  @@index([city, publishedAt])
-}
-
-/// A phone's Apple push address, for whoever is signed in on it. Friend requests, yeses and invite-link adds are
-/// pushed the moment they happen (lib/push.ts). Signing out removes it; another account signing in takes it over.
-model PushToken {
-  token     String   @id
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  // Xcode runs use Apple's sandbox; TestFlight and the App Store use production.
-  sandbox   Boolean  @default(false)
-  // Profile > Notifications > Friends, as last set on that phone.
-  friends   Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId])
-}
-
-/// What Recommend me / Surprise me last put in front of someone, so the same place doesn't come back pick after pick.
-/// Kept a few days, deleted with the account.
-model RecShown {
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId  String
-  key     String
-  // brandKey of the name, so every outlet of a place counts as shown.
-  brand   String   @default("")
-  shownAt DateTime @default(now())
-
-  @@id([userId, key])
-  @@index([userId, shownAt])
-}
-
-enum OutingStatus {
-  invited
-  joined
-  declined
-  left
-}
-
-/// A visit logged together. Each person keeps their own VisitEntry (their rating, rank, vibes, dishes and note) linked
-/// here; the place, the day, who was there, the photos and the bill are shared. Tagged friends are `invited` until they
-/// add their own rating, which makes them `joined`. Deleting your visit makes you `left`: the others keep theirs, and
-/// the outing goes once nobody's in it.
-model Outing {
-  id         String         @id @default(cuid())
-  // Whoever logged it first (null once their account is gone).
-  creatorId  String?
-  // The place, as the app sends it (key, name, experience, cuisine, area, city, country, lat, lng, applePlaceId).
-  place      Json
-  visitDate  DateTime
-  moment     String?
-  // People who were there but aren't on Chili, by name.
-  guests     String[]       @default([])
-  // { currency, total, mode: even | percent | amount, parts: [{ userId | name, value }] }. Only people in it see it.
-  bill       Json?
-  // The last person to change a shared part, for "Priya changed the date" in the app.
-  editedById String?
-  editedAt   DateTime?
-  members    OutingMember[]
-  visits     VisitEntry[]
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-}
-
-model OutingMember {
-  outing         Outing       @relation(fields: [outingId], references: [id], onDelete: Cascade)
-  outingId       String
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId         String
-  status         OutingStatus @default(invited)
-  invitedById    String?
-  // Their own visit, once they've joined.
-  visitClientKey String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@id([outingId, userId])
-  @@index([userId, status])
 }

@@ -19,12 +19,36 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     @Published var completions: [MKLocalSearchCompletion] = []
     @Published var locationDenied = false
 
-    static let singapore = MKCoordinateRegion(
-        center: CLLocationCoordinate2D(latitude: 1.3521, longitude: 103.8198),
-        span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
+    /// Before location or a city is known: the main city of the phone's region (Settings > General > Language &
+    /// Region), else London.
+    static var fallback: MKCoordinateRegion {
+        let c = Locale.current.region.flatMap { regionCities[$0.identifier] } ?? regionCities["GB"]!
+        return MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lng),
+                                  span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
+    }
+
+    /// Each country's capital, or its biggest city where that's where people eat out.
+    static let regionCities: [String: (lat: Double, lng: Double)] = [
+        "SG": (1.3521, 103.8198), "GB": (51.5072, -0.1276), "US": (40.7128, -74.0060), "CA": (43.6532, -79.3832),
+        "MX": (19.4326, -99.1332), "BR": (-23.5505, -46.6333), "AR": (-34.6037, -58.3816), "CL": (-33.4489, -70.6693),
+        "CO": (4.7110, -74.0721), "PE": (-12.0464, -77.0428), "IE": (53.3498, -6.2603), "FR": (48.8566, 2.3522),
+        "DE": (52.5200, 13.4050), "ES": (40.4168, -3.7038), "PT": (38.7223, -9.1393), "IT": (41.9028, 12.4964),
+        "NL": (52.3676, 4.9041), "BE": (50.8503, 4.3517), "LU": (49.6116, 6.1319), "CH": (47.3769, 8.5417),
+        "AT": (48.2082, 16.3738), "DK": (55.6761, 12.5683), "SE": (59.3293, 18.0686), "NO": (59.9139, 10.7522),
+        "FI": (60.1699, 24.9384), "IS": (64.1466, -21.9426), "PL": (52.2297, 21.0122), "CZ": (50.0755, 14.4378),
+        "HU": (47.4979, 19.0402), "GR": (37.9838, 23.7275), "TR": (41.0082, 28.9784), "RO": (44.4268, 26.1025),
+        "HR": (45.8150, 15.9819), "UA": (50.4501, 30.5234), "RU": (55.7558, 37.6173), "IL": (32.0853, 34.7818),
+        "AE": (25.2048, 55.2708), "SA": (24.7136, 46.6753), "QA": (25.2854, 51.5310), "EG": (30.0444, 31.2357),
+        "MA": (31.6295, -7.9811), "ZA": (-33.9249, 18.4241), "NG": (6.5244, 3.3792), "KE": (-1.2921, 36.8219),
+        "IN": (19.0760, 72.8777), "PK": (24.8607, 67.0011), "LK": (6.9271, 79.8612), "BD": (23.8103, 90.4125),
+        "NP": (27.7172, 85.3240), "CN": (31.2304, 121.4737), "HK": (22.3193, 114.1694), "MO": (22.1987, 113.5439),
+        "TW": (25.0330, 121.5654), "JP": (35.6762, 139.6503), "KR": (37.5665, 126.9780), "TH": (13.7563, 100.5018),
+        "MY": (3.1390, 101.6869), "ID": (-6.2088, 106.8456), "PH": (14.5995, 120.9842), "VN": (10.8231, 106.6297),
+        "KH": (11.5564, 104.9282), "AU": (-33.8688, 151.2093), "NZ": (-36.8485, 174.7633),
+    ]
 
     static var start: MKCoordinateRegion {
-        guard let c = CLLocationManager().location?.coordinate else { return singapore }
+        guard let c = CLLocationManager().location?.coordinate else { return fallback }
         return MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
     }
 
@@ -43,7 +67,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         region = MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: lat, longitudeDelta: lng))
         completer.region = region
     }
-    /// Where the phone is when it already knows, else Singapore until a city is set.
+    /// Where the phone is when it already knows, else the phone's region until a city is set.
     private(set) var region = PlaceSearch.start
 
     private let completer = MKLocalSearchCompleter()

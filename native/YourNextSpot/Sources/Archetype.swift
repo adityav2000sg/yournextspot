@@ -40,7 +40,7 @@ final class ArchetypeStore: ObservableObject {
                 current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
                                     mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15),
                                     facts: ["12 spots in 10 areas", "7 of them new this year", "3 cities and counting"],
-                                    peak: "Friday dinners", goTo: "Bar Cicheti",
+                                    peak: "Friday dinners", goTo: DemoSpots.place("cicheti").name,
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
                                                 hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
                                                 heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"))

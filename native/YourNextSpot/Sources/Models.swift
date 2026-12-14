@@ -1201,7 +1201,7 @@ final class Store: ObservableObject {
     func seedDemo(visits: [Visit], wants: [Place], lists: [SpotList], friends: [Friend], feed: [FriendVisit], indexes: [String: CityIndex]) {
         self.visits = visits.sorted { $0.visitDate > $1.visitDate }; wantToGo = wants; self.lists = lists
         self.friends = friends; friendVisits = feed; self.indexes = indexes
-        if cityID.isEmpty { cityID = "Singapore" }
+        if cityID.isEmpty { cityID = DemoSpots.homeCity }
     }
 
     /// A summary of everything you've logged, for "Export everything".

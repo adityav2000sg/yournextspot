@@ -135,8 +135,7 @@ extension FriendSummary {
     /// Demo: Priya with a number to show, Arjun one place short of one.
     static let demoTaste: [String: FriendProfile.Taste] = [
         "f-priya": .init(shared: 7, agreement: 82,
-                         bothLoved: [.init(name: "Bar Cicheti", city: "Singapore"), .init(name: "Kiln", city: "London"),
-                                     .init(name: "Atlas", city: "Singapore")],
+                         bothLoved: ["cicheti", "kiln", "atlas-bar"].map { TasteTwin.Spot(name: DemoSpots.place($0).name, city: DemoSpots.place($0).city) },
                          splits: [.init(name: "Bao Soho", city: "London", mine: 2, theirs: 5)]),
         "f-arjun": .init(shared: 2, agreement: nil, bothLoved: [.init(name: "Dishoom Shoreditch", city: "London")], splits: []),
     ]

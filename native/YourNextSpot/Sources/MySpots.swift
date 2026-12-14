@@ -100,6 +100,8 @@ struct MySpotsView: View {
             return [v.place.name, v.place.area, v.place.city, v.place.cuisine, v.note].contains { $0.localizedCaseInsensitiveContains(q) }
                 || v.vibes.contains { $0.localizedCaseInsensitiveContains(q) }
                 || v.with.contains { $0.localizedCaseInsensitiveContains(q) }
+                || v.orderItems.contains { $0.name.localizedCaseInsensitiveContains(q) }
+                || store.friends.contains { v.withIds.contains($0.id) && $0.name.localizedCaseInsensitiveContains(q) }
         }
     }
 

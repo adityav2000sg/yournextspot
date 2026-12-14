@@ -261,6 +261,8 @@ final class Session: NSObject, ObservableObject {
         Keychain.set(r.token, for: "token")
         Store.shared.adopt(owner: r.user.id)
         save(r.user)
+        // What you said in onboarding goes up now; otherwise your account's copy comes down.
+        Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
     }
 
@@ -279,6 +281,7 @@ final class Session: NSObject, ObservableObject {
             if let o = Store.shared.owner, o != r.user.id { LocalData.wipeAccount(parkFor: o) }
             Store.shared.claim(r.user.id)
             save(r.user)
+            Dietary.shared.adopt(r.user)
         } catch APIError.unauthorized { signOut() } catch {}
     }
 
@@ -393,6 +396,7 @@ final class Session: NSObject, ObservableObject {
         Push.forget(authToken: API.token)
         Keychain.set(nil, for: "token")
         save(nil)
+        Dietary.shared.forget()
         LocalData.wipeAccount(parkFor: keepUnsynced ? id : nil)
     }
 

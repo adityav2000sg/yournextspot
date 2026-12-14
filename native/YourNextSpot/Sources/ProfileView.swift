@@ -14,6 +14,7 @@ struct ProfileView: View {
     /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
     @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")
     @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var diet = Dietary.shared
     @FocusState private var editingName: Bool
 
     private func saveName() {
@@ -82,6 +83,9 @@ struct ProfileView: View {
                         EmberSection(title: "Your Chili card", footer: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.") {
                             WalletRow()
                         }
+                    }
+                    EmberSection(title: "Your taste") {
+                        page("fork.knife", "What you eat", diet.summary) { DietarySettingsView() }
                     }
                     EmberSection(title: "Notifications and privacy") {
                         page("bell.fill", "Notifications", "What Chili tells you, and when") { NotificationsPage() }

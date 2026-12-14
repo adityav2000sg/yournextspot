@@ -183,6 +183,7 @@ enum TotalSurprise {
                 if let cz = c.place.realCuisine?.lowercased(), taste.lovedCuisines.contains(cz) { s += 1 }
                 if let w = taste.experience[c.place.experience], w > 0 { s += w }
                 s -= c.metres / radius * 1.5
+                s += Dietary.shared.fit(c.place)
                 return (c, s)
             }
             .sorted { $0.1 > $1.1 }

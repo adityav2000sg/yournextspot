@@ -109,7 +109,10 @@ final class Together: ObservableObject {
                         city: here == nil && !store.city.id.isEmpty ? store.city.name : nil)
         do {
             let out: Out = try await API.call("POST", "/friends/together", body: body, timeout: 30)
-            withAnimation(.easeOut(duration: 0.25)) { picks = out.picks; askedFor = ids }
+            // What you eat: anywhere that clearly clashes (a bar when you don't drink, a pork place) goes to the end.
+            let diet = Dietary.shared
+            let picks = out.picks.filter { !diet.clashes($0.place) } + out.picks.filter { diet.clashes($0.place) }
+            withAnimation(.easeOut(duration: 0.25)) { self.picks = picks; askedFor = ids }
         } catch {
             self.error = error.localizedDescription
         }

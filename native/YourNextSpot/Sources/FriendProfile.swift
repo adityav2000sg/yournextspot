@@ -34,6 +34,43 @@ struct FriendProfile: Decodable {
     }
     let bothBeenCount: Int?
     let bothBeen: [Both]?
+    /// How alike your verdicts are on places you've both been. agreement is nil under three shared places.
+    struct Taste: Decodable {
+        let shared: Int
+        let agreement: Int?
+        let bothLoved: [TasteTwin.Spot]
+        let splits: [TasteTwin.Split]
+        init(shared: Int, agreement: Int?, bothLoved: [TasteTwin.Spot], splits: [TasteTwin.Split]) {
+            self.shared = shared; self.agreement = agreement; self.bothLoved = bothLoved; self.splits = splits
+        }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            shared = (try? c.decode(Int.self, forKey: .shared)) ?? 0
+            agreement = (try? c.decodeIfPresent(Int.self, forKey: .agreement)) ?? nil
+            bothLoved = (try? c.decode(Lossy<TasteTwin.Spot>.self, forKey: .bothLoved))?.items ?? []
+            splits = (try? c.decode(Lossy<TasteTwin.Split>.self, forKey: .splits))?.items ?? []
+        }
+        enum K: String, CodingKey { case shared, agreement, bothLoved, splits }
+    }
+    let taste: Taste?
+
+    enum CodingKeys: String, CodingKey {
+        case friend, sharing, stats, cities, type, favourites, visits, bothBeenCount, bothBeen, taste
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        friend = try c.decode(Friend.self, forKey: .friend)
+        sharing = try c.decode(Bool.self, forKey: .sharing)
+        stats = try c.decodeIfPresent(Stats.self, forKey: .stats)
+        cities = try c.decodeIfPresent([CityRow].self, forKey: .cities)
+        type = try c.decodeIfPresent(TypeInfo.self, forKey: .type)
+        favourites = try c.decodeIfPresent([PlaceDTO].self, forKey: .favourites)
+        visits = try c.decodeIfPresent([Item].self, forKey: .visits)
+        bothBeenCount = try c.decodeIfPresent(Int.self, forKey: .bothBeenCount)
+        bothBeen = try c.decodeIfPresent([Both].self, forKey: .bothBeen)
+        // Never lets the rest of the profile fail.
+        taste = (try? c.decodeIfPresent(Taste.self, forKey: .taste)) ?? nil
+    }
 
     /// The visits as the app's own type.
     func friendVisits() -> [FriendVisit] {
@@ -55,6 +92,7 @@ struct FriendSummary {
     let favourites: [Place]
     let visits: [FriendVisit]
     let bothBeen: [FriendProfile.Both]
+    let taste: FriendProfile.Taste?
     /// True when this came from the feed on the phone, which only holds their latest few.
     let partial: Bool
 
@@ -67,6 +105,7 @@ struct FriendSummary {
         favourites = (p.favourites ?? []).map(\.place)
         visits = p.friendVisits().sorted { $0.visitDate > $1.visitDate }
         bothBeen = p.bothBeen ?? []
+        taste = p.taste
         partial = false
     }
 
@@ -87,8 +126,20 @@ struct FriendSummary {
         var seen = Set<String>()
         favourites = vs.filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
         bothBeen = []
+        taste = AppConfig.demo ? Self.demoTaste[friend.id] : nil
         partial = true
     }
+}
+
+extension FriendSummary {
+    /// Demo: Priya with a number to show, Arjun one place short of one.
+    static let demoTaste: [String: FriendProfile.Taste] = [
+        "f-priya": .init(shared: 7, agreement: 82,
+                         bothLoved: [.init(name: "Bar Cicheti", city: "Singapore"), .init(name: "Kiln", city: "London"),
+                                     .init(name: "Atlas", city: "Singapore")],
+                         splits: [.init(name: "Bao Soho", city: "London", mine: 2, theirs: 5)]),
+        "f-arjun": .init(shared: 2, agreement: nil, bothLoved: [.init(name: "Dishoom Shoreditch", city: "London")], splits: []),
+    ]
 }
 
 @MainActor
@@ -150,6 +201,7 @@ struct FriendProfileView: View {
                 } else if !s.sharing {
                     note("Keeps their visits to themselves.")
                 } else {
+                    if let t = s.taste { tasteCard(t) }
                     stats(s)
                     if !s.visits.isEmpty { mapCard(s) }
                     if !s.cityRows.isEmpty { citiesRow(s) }
@@ -207,6 +259,43 @@ struct FriendProfileView: View {
             }
         }
         .padding(.top, 8)
+    }
+
+    /// Taste match: the number once you've both been to three places, then what you both loved and where you split.
+    private func tasteCard(_ t: FriendProfile.Taste) -> some View {
+        let them = friend.name.split(separator: " ").first.map(String.init) ?? friend.name
+        let names = t.bothLoved.map(\.name)
+        let loved: String? = names.isEmpty ? nil
+            : names.count <= 3 ? ListFormatter.localizedString(byJoining: names)
+            : names.prefix(2).joined(separator: ", ") + " and \(names.count - 2) more"
+        let split = t.splits.first.flatMap { sp -> String? in
+            guard let mine = Rating(rawValue: sp.mine), let theirs = Rating(rawValue: sp.theirs) else { return nil }
+            return "You split on \(sp.name): you \(mine.word), \(them) \(theirs.word)."
+        }
+        let short = max(1, 3 - t.shared)
+        return VStack(alignment: .leading, spacing: 10) {
+            if let a = t.agreement, t.shared >= 3 {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Taste match").font(.system(.headline)).foregroundStyle(Ember.ink)
+                    Text("\(a)%").font(Typo.display(40)).tracking(-1).foregroundStyle(Ember.ink)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                Text("Taste match").font(.system(.headline)).foregroundStyle(Ember.ink)
+                Text("\(short) more \(short == 1 ? "place" : "places") you've both been and we can tell how alike your taste is.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            if let loved {
+                Text("You both loved \(loved).").font(.system(.subheadline)).foregroundStyle(Ember.ink)
+            }
+            if let split {
+                Text(split).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private func stats(_ s: FriendSummary) -> some View {

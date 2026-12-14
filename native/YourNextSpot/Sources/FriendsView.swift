@@ -21,6 +21,7 @@ struct FriendsView: View {
     @State private var open: Set<String> = []
 
     @State private var codingShowdown = false
+    @State private var showTogether = false
     @State private var showdownCode = ""
     @EnvironmentObject var sd: Showdown
 
@@ -68,6 +69,8 @@ struct FriendsView: View {
                                 }
                             }
                             .gapAbove(20)
+                            WhereShouldWeGoRow { showTogether = true }
+                                .padding(.horizontal, Theme.margin).gapAbove(28)
                             yourFriends.padding(.horizontal, Theme.margin).gapAbove(40)
                             FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
                             summary.padding(.horizontal, Theme.margin).gapAbove(28)
@@ -87,6 +90,12 @@ struct FriendsView: View {
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
             .task { if Launch.once("-board") { try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("board", anchor: .top) } }
+            // -friend f-priya (with -tab friends): opens that friend's profile, for screenshots.
+            .task {
+                if let id = Launch.value("-friend"), Launch.once("-friend"), let f = store.friends.first(where: { $0.id == id }) {
+                    try? await Task.sleep(for: .milliseconds(600)); path.append(Route.friend(f))
+                }
+            }
             #endif
             }
             .refreshable {
@@ -113,6 +122,9 @@ struct FriendsView: View {
             .toolbar(.visible, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
+            .sheet(isPresented: $showTogether) {
+                WhereShouldWeGoSheet { p in path.append(Route.place(p)) }.environmentObject(store)
+            }
             .sheet(isPresented: $findingFriends, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
             .alert("Add a friend by code", isPresented: $enteringCode) {
                 TextField("MAYA4821", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()

@@ -141,7 +141,10 @@ enum WaitingInbox {
     /// then calendar finds further back.
     static func seedDemo(_ n: Int, store: Store) async {
         guard AppConfig.demo, n > 0 else { return }
-        let spots = store.wantToGo
+        await OutingStore.shared.load()
+        // Never the same place twice: hit-list spots that a shared visit already covers are left out.
+        let shared = Set(OutingStore.shared.invites.map { $0.place.name.lowercased() })
+        let spots = store.wantToGo.filter { !shared.contains($0.name.lowercased()) }
         guard let first = spots.first else { return }
         let cal = Calendar.current
         func at(_ daysAgo: Int, _ hour: Int, _ minute: Int = 0) -> Date {
@@ -150,7 +153,6 @@ enum WaitingInbox {
         }
         var bookings = [CalendarWatch.Booking(id: "demo-last-night", place: first, date: at(1, 20), title: "Dinner")]
         var stays = [DwellLog.Stay(place: first, at: at(1, 20, 45))]
-        await OutingStore.shared.load()
         if n < 2 { OutingStore.shared.invites = [] }
         var left = n - min(n, 2)
         var i = 1

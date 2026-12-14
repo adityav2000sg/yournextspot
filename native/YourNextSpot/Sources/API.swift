@@ -216,6 +216,12 @@ struct MeUser: Codable, Equatable {
     var minVersion: String?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
+    /// Your founding number: the 142nd person on Chili is No. 0142. nil from an older server.
+    var memberNo: Int?
+    /// People who joined Chili through you.
+    var invitedCount: Int?
+    /// What you don't eat or drink (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
+    var dietary: [String]?
 }
 
 struct AuthResponse: Decodable { let token: String; let user: MeUser }
@@ -230,6 +236,17 @@ final class Session: NSObject, ObservableObject {
     private var googleOpen = false
 
     var signedIn: Bool { user != nil || AppConfig.demo }
+
+    /// "No. 0142": your founding number, four digits, for the Chili card, Passport and share cards. nil when unknown.
+    var memberNumberText: String? {
+        #if DEBUG
+        if let n = Launch.value("-memberNo").flatMap(Int.init) { return Self.memberNumber(n) }
+        #endif
+        if AppConfig.demo { return Self.memberNumber(142) }
+        return user?.memberNo.map(Self.memberNumber)
+    }
+
+    static func memberNumber(_ n: Int) -> String { "No. " + String(format: "%04d", n) }
 
     override init() {
         super.init()

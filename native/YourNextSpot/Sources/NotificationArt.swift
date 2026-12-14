@@ -200,7 +200,7 @@ private struct CardBackdrop: View {
             if let photo {
                 Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
             } else {
-                HeroArt(experience: experience)
+                HeroArt(experience: experience, animates: false)
             }
             LinearGradient(stops: [.init(color: .black.opacity(0.0), location: 0.25), .init(color: .black.opacity(0.78), location: 1)],
                            startPoint: .top, endPoint: .bottom)

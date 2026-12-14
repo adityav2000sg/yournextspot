@@ -88,7 +88,7 @@ struct ShareCardView: View {
                 if let photo = content.photo {
                     Color.clear.overlay(Image(uiImage: photo).resizable().scaledToFill())
                 } else {
-                    HeroArt(experience: content.place.experience)
+                    HeroArt(experience: content.place.experience, animates: false)
                 }
                 LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.1), .clear], startPoint: .top, endPoint: .bottom)
                 // Melt into the poster colour so the photo and the text read as one piece, not two glued together.

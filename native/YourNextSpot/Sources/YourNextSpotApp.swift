@@ -189,6 +189,9 @@ struct RootView: View {
         .task(id: session.user?.id) { await offerPastVisits() }
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
+        #if DEBUG
+        .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
+        #endif
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }

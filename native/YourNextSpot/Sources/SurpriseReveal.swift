@@ -397,9 +397,8 @@ struct WormholeView: View {
         @State private var photo: UIImage?
         var body: some View {
             ZStack {
-                Color(uiColor: UIColor(hex: 0x1E1A16))
-                RadialGradient(colors: [place.experience.color.opacity(0.75), place.experience.color.opacity(0.18), .clear],
-                               center: .center, startRadius: 0, endRadius: max(size.width, size.height) * 0.7)
+                // With no photo, the aperture opens onto the place's kind at work.
+                PlaceholderScene(kind: place.experience)
                 if let photo {
                     Image(uiImage: photo).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
                 }

@@ -535,10 +535,7 @@ struct TonightCard: View {
                     ZStack(alignment: .bottomLeading) {
                         if PlaceImages.shared.source(place, size: Self.size) == .map {
                             // No real photo anywhere: a branded card beats a pale map.
-                            LinearGradient(colors: [place.experience.color, place.experience.color.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                .overlay(alignment: .topTrailing) {
-                                    ExperienceIcon(experience: place.experience, color: .white.opacity(0.18)).frame(width: 150, height: 150).offset(x: 24, y: -10)
-                                }
+                            PlaceholderScene(kind: place.experience)
                         } else {
                             Color.clear.overlay(PlaceThumb(place: place, size: Self.size, corner: 0, hero: true))
                         }

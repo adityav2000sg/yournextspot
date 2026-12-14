@@ -18,6 +18,9 @@ struct ImportCandidate: Identifiable, Hashable {
     var tier: ListTier?
     var price: String?
     var been: Bool?
+    /// From Beli: the score's verdict, and where it sat in the Beli list (best first).
+    var verdict: Rating?
+    var order: Int?
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 }
@@ -283,6 +286,96 @@ enum HistoryImport {
         }.value
     }
 
+    // MARK: Beli
+
+    /// Beli's own screen words: tabs, filters and headers, never a place.
+    private static let beliNoise: Set<String> = [
+        "been", "want to try", "recs", "recommendations", "lists", "list", "feed", "search", "profile", "leaderboard", "your lists",
+        "reservations", "reserve", "map", "filter", "filters", "sort", "city", "cuisine", "price", "score", "share", "restaurants",
+        "bars", "bakeries", "coffee & tea", "coffee and tea", "dessert", "members", "member", "followers", "following", "add",
+        "see all", "rank", "ranked", "beli", "edit", "done", "cancel", "trending", "nearby", "notifications", "activity",
+        "your rankings", "my lists", "all", "open now", "friends", "you", "home",
+    ]
+
+    /// Beli's 0 to 10 score as a Chili verdict.
+    static func verdict(beliScore s: Double) -> Rating {
+        switch s {
+        case 9.0...: .obsessed
+        case 8.0..<9.0: .goBack
+        case 6.7..<8.0: .solid
+        case 3.4..<6.7: .meh
+        default: .never
+        }
+    }
+
+    /// "8.7", "10.0", "8,7": a Beli score.
+    static func beliScore(_ s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard t.range(of: #"^(10(\.0)?|\d\.\d)$"#, options: .regularExpression) != nil, let v = Double(t), v >= 0, v <= 10 else { return nil }
+        return v
+    }
+
+    /// Screenshots of Beli's Been or Want to try list, in the order picked: each row's name, and the score on its right.
+    /// The small "cuisine · area" line under a name and Beli's own tabs are left out; a row seen on two overlapping
+    /// screenshots comes in once.
+    static func readBeli(_ images: [UIImage]) async -> [ImportCandidate] {
+        await Task.detached(priority: .userInitiated) {
+            var out: [ImportCandidate] = [], seen = Set<String>()
+            for img in images {
+                guard let cg = img.cgImage else { continue }
+                let req = VNRecognizeTextRequest()
+                req.recognitionLevel = .accurate
+                req.usesLanguageCorrection = false
+                try? VNImageRequestHandler(cgImage: cg, orientation: .up).perform([req])
+                let obs = (req.results ?? []).compactMap { o -> (String, CGRect)? in
+                    o.topCandidates(1).first.map { ($0.string, o.boundingBox) }
+                }
+                .sorted { $0.1.midY > $1.1.midY }
+                let scores = obs.compactMap { t, b in b.minX > 0.55 ? beliScore(t).map { ($0, b.midY) } : nil }
+                let heights = obs.map(\.1.height).sorted()
+                let median = heights.isEmpty ? 0 : heights[heights.count / 2]
+                // The status bar and Beli's header sit in the top tenth; tabs in the bottom tenth.
+                let names = obs.filter { t, b in
+                    guard b.midY < 0.92, b.midY > 0.08, b.minX < 0.6, b.height >= median * 0.85 else { return false }
+                    if t.contains("·") || t.contains("|") || t.contains("•") || t.contains("$") { return false }
+                    return !beliNoise.contains(t.lowercased().trimmingCharacters(in: .whitespaces))
+                }
+                for (t, b) in names {
+                    guard let name = clean(t), !beliNoise.contains(name.lowercased()) else { continue }
+                    guard seen.insert(name.lowercased()).inserted else { continue }
+                    // The score is level with the name, give or take a line.
+                    let score = scores.min { abs($0.1 - b.midY) < abs($1.1 - b.midY) }.flatMap { abs($0.1 - b.midY) < 0.05 ? $0.0 : nil }
+                    var c = ImportCandidate(query: name)
+                    c.verdict = score.map(verdict(beliScore:))
+                    c.order = out.count
+                    out.append(c)
+                    if out.count >= maxLines * 2 { return out }
+                }
+            }
+            return out
+        }.value
+    }
+
+    /// A CSV from Beli or a sheet copied from it: name, score and city columns, in rank order.
+    static func beliRows(_ rows: [[String]]) -> [ImportCandidate]? {
+        guard let head = rows.first?.map({ $0.lowercased().trimmingCharacters(in: .whitespaces) }),
+              let n = head.firstIndex(where: { ["name", "restaurant", "place", "title"].contains($0) }),
+              let s = head.firstIndex(where: { ["score", "rating", "beli score", "your score"].contains($0) }) else { return nil }
+        let city = head.firstIndex(where: { ["city", "location", "area", "neighborhood", "neighbourhood"].contains($0) })
+        var out: [ImportCandidate] = []
+        for r in rows.dropFirst() where r.indices.contains(n) {
+            let name = r[n].trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { continue }
+            let where_ = city.flatMap { r.indices.contains($0) ? r[$0].trimmingCharacters(in: .whitespaces) : nil } ?? ""
+            var c = ImportCandidate(query: where_.isEmpty ? name : "\(name) \(where_)")
+            c.verdict = r.indices.contains(s) ? beliScore(r[s]).map(verdict(beliScore:)) : nil
+            c.been = c.verdict != nil ? true : nil
+            c.order = out.count
+            out.append(c)
+        }
+        return out.isEmpty ? nil : out
+    }
+
     // MARK: Matching
 
     /// The best Apple Maps match for a line, and a few others to pick from.
@@ -395,6 +488,9 @@ struct ImportHistoryView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var queue = RateQueue.shared
+    /// Opened from "Coming from Beli?": Beli first, its how-to open.
+    var startWithBeli = false
+    @State private var beliHelp = false
 
     enum Step { case source, matching, review, done }
     enum Kind: String, CaseIterable { case been = "Been", want = "Want to try" }
@@ -421,6 +517,9 @@ struct ImportHistoryView: View {
     /// Parsed once per change to the text, not three times every render.
     @State private var parsed: [ImportCandidate] = []
     @State private var pickerItems: [PhotosPickerItem] = []
+    /// The screenshots are of Beli: read rows and scores, not just names.
+    @State private var fromBeli = false
+    @State private var beliItems: [PhotosPickerItem] = []
     @State private var importingFile = false
     @State private var reading = false
     @State private var kind: Kind = .been
@@ -431,6 +530,8 @@ struct ImportHistoryView: View {
     @State private var progress = 0
     @State private var total = 0
     @State private var added = (been: 0, want: 0)
+    /// Came with a verdict (a Beli score) and went straight onto the map.
+    @State private var ranked = 0
     @State private var rating = false
     /// Apple Maps short links being opened, and the ones already tried (so a dead link isn't retried on every keystroke).
     @State private var openingLinks = false
@@ -461,12 +562,29 @@ struct ImportHistoryView: View {
                 guard let data = try? Data(contentsOf: url) else { return }
                 openFile(data, name: url.lastPathComponent)
             }
+            .onChange(of: beliItems) { _, items in
+                guard !items.isEmpty else { return }
+                fromBeli = true
+                pickerItems = items
+                beliItems = []
+            }
             .onChange(of: pickerItems) { _, items in
                 guard !items.isEmpty else { return }
                 reading = true
                 Task {
                     var imgs: [UIImage] = []
                     for i in items { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { imgs.append(img) } }
+                    if fromBeli {
+                        let c = await HistoryImport.readBeli(imgs)
+                        reading = false
+                        pickerItems = []
+                        // Scores mean Been; no scores is the Want to try list.
+                        if !c.isEmpty { kind = c.contains { $0.verdict != nil } ? .been : .want; mixed = false }
+                        fromBeli = false
+                        if c.isEmpty { fileNote = "Couldn't read a Beli list in those. Pick screenshots of Been or Want to try." }
+                        start(c)
+                        return
+                    }
                     let t = await HistoryImport.read(imgs)
                     reading = false
                     pickerItems = []
@@ -497,6 +615,11 @@ struct ImportHistoryView: View {
         }
         if lower.hasSuffix(".csv") {
             let rows = HistoryImport.csvRows(String(decoding: data, as: UTF8.self))
+            // Name and score columns: a Beli list, scores and order kept.
+            if let beli = HistoryImport.beliRows(rows) {
+                mixed = beli.contains { $0.been == nil }; fileNote = nil
+                start(beli); return
+            }
             if SheetImport.looksLikeSheet(rows) {
                 mixed = true; fileNote = nil
                 start(SheetImport.candidates(rows: rows, sheet: name)); return
@@ -525,10 +648,12 @@ struct ImportHistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your whole map, on day one.").font(Typo.display(30)).foregroundStyle(Theme.ink)
-                    Text("Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
+                    Text(startWithBeli ? "Your Beli list, ranked." : "Your whole map, on day one.").font(Typo.display(30)).foregroundStyle(Theme.ink)
+                    Text(startWithBeli ? "Screenshot your Been list in Beli as you scroll, then pick the screenshots. Your scores and order come with them."
+                                       : "Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
                         .font(Typo.body).foregroundStyle(.secondary)
                 }
+                if startWithBeli { beliTile; beliHowTo }
 
                 // Ask once, up front, what the list is. A mixed list gets sorted place by place in the review.
                 VStack(alignment: .leading, spacing: 8) {
@@ -583,9 +708,11 @@ struct ImportHistoryView: View {
 
                 Text("Or").font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
 
+                if !startWithBeli { beliTile }
+
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
-                    SourceTile(icon: "camera.viewfinder", title: reading ? "Reading your screenshots…" : "Screenshots",
-                               sub: "Of a Notes list, a Google or Apple Maps list, an Instagram save…", busy: reading)
+                    SourceTile(icon: "camera.viewfinder", title: reading && !fromBeli ? "Reading your screenshots…" : "Screenshots",
+                               sub: "Of a Notes list, a Google or Apple Maps list, an Instagram save…", busy: reading && !fromBeli)
                 }
                 .buttonStyle(.pressable)
                 .disabled(reading)
@@ -609,6 +736,8 @@ struct ImportHistoryView: View {
                 }
                 .tint(Theme.primaryText)
 
+                if !startWithBeli { beliHowTo }
+
                 DisclosureGroup {
                     Text("Saved places and guides: in Apple Maps, open Library, then Places or one of your Guides. Take screenshots as you scroll, then pick them above.\n\nA few favourites: tap a place, then Share and Copy Link, and paste the links in the box. Paste as many as you like; each one comes in at its exact spot.")
                         .font(Typo.caption).foregroundStyle(.secondary).padding(.top, 6)
@@ -623,6 +752,26 @@ struct ImportHistoryView: View {
             .padding(Theme.margin)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var beliTile: some View {
+        PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
+            SourceTile(icon: "list.number", title: reading && fromBeli ? "Reading your Beli list…" : "From Beli",
+                       sub: "Screenshots of Been or Want to try. Your scores and order come too.", busy: reading && fromBeli)
+        }
+        .buttonStyle(.pressable)
+        .disabled(reading)
+    }
+
+    private var beliHowTo: some View {
+        DisclosureGroup(isExpanded: $beliHelp) {
+            Text("In Beli, open your Profile, then Been. Take screenshots as you scroll to the bottom, then pick them all with From Beli above. Do the same for Want to try.\n\nYour scores become verdicts (9 and up is Obsessed, 8s are Would go back, 7s Solid), and your Beli order becomes your starting ranking. You can change any of it after.\n\nGot a CSV with name and score columns? Pick it with A spreadsheet.")
+                .font(Typo.caption).foregroundStyle(.secondary).padding(.top, 6)
+        } label: {
+            Text("How do I bring my Beli list?").font(Typo.caption).foregroundStyle(Theme.primaryText)
+        }
+        .tint(Theme.primaryText)
+        .onAppear { if startWithBeli { beliHelp = true } }
     }
 
     private func kindChoice(_ title: String, _ icon: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
@@ -745,11 +894,24 @@ struct ImportHistoryView: View {
             if let t = r.candidate.tier { ListTiers.shared.set(t, for: p.id) }
         }
         for p in want.reversed() where !store.visited(p) { store.setHitList(p, on: true) }
-        let newBeen = been.filter { !store.visited($0) }
+        // Beli scores are verdicts already: straight onto the map, ranked in Beli's order after anything ranked before.
+        var scored = Set<String>()
+        var next: [Experience: Int] = [:]
+        for r in rows.filter({ $0.on && $0.kind == .been && $0.candidate.verdict != nil }).sorted(by: { ($0.candidate.order ?? 0) < ($1.candidate.order ?? 0) }) {
+            guard let p = r.place, let verdict = r.candidate.verdict, !store.visited(p) else { continue }
+            let at = next[p.experience] ?? store.ranked(p.experience).count
+            let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
+                          rating: verdict, rank: nil, vibes: [], answers: [:], note: "", with: [])
+            _ = store.log(v, rankPosition: at)
+            next[p.experience] = at + 1
+            scored.insert(p.id)
+        }
+        let newBeen = been.filter { !store.visited($0) && !scored.contains($0.id) }
         queue.add(newBeen)
         if let busiest = Dictionary(grouping: (been + want).filter { !$0.city.isEmpty }, by: \.city).max(by: { $0.value.count < $1.value.count })?.key,
            store.visits.isEmpty { store.cityID = busiest }
         added = (newBeen.count, want.count)
+        ranked = scored.count
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation { step = .done }
     }
@@ -760,8 +922,10 @@ struct ImportHistoryView: View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer()
             Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Ember.ember)
-            Text(added.been + added.want == 0 ? "All already on your map." : "In. \(added.been + added.want) \(added.been + added.want == 1 ? "place" : "places") added.")
+            let all = added.been + added.want + ranked
+            Text(all == 0 ? "All already on your map." : "In. \(all) \(all == 1 ? "place" : "places") added.")
                 .font(Typo.display(32)).foregroundStyle(Theme.ink)
+            if ranked > 0 { Label("\(ranked) on your map, ranked with your scores", systemImage: "list.number").font(Typo.body).foregroundStyle(Theme.ink) }
             if added.want > 0 { Label("\(added.want) on your hit list", systemImage: "bookmark.fill").font(Typo.body).foregroundStyle(Theme.ink) }
             if added.been > 0 {
                 Text("Give the \(added.been) you've been to a verdict and they land on your map, ranked. One tap each.")

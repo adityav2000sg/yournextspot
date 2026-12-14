@@ -11,12 +11,12 @@ enum BoardPeriod: String, CaseIterable, Hashable {
 
 enum BoardMetric: String, CaseIterable, Hashable {
     case newSpots, cities, guidePlaces
-    var label: String { self == .newSpots ? "New spots" : self == .cities ? "Cities" : "Guide places" }
+    var label: String { self == .newSpots ? "New spots" : self == .cities ? "Cities" : "List spots" }
     func count(_ n: Int) -> String {
         switch self {
         case .newSpots: "\(n) \(n == 1 ? "spot" : "spots")"
         case .cities: "\(n) \(n == 1 ? "city" : "cities")"
-        case .guidePlaces: "\(n) \(n == 1 ? "place" : "places")"
+        case .guidePlaces: "\(n) list \(n == 1 ? "spot" : "spots")"
         }
     }
     /// What the number means, under the board.
@@ -27,8 +27,8 @@ enum BoardMetric: String, CaseIterable, Hashable {
         case (.newSpots, _): return "Spots each of you went to for the first time \(span)."
         case (.cities, .all): return "Every city each of you has logged a visit in."
         case (.cities, _): return "Cities each of you logged a visit in \(span)."
-        case (.guidePlaces, .all): return "Places from the food and drink guides each of you has ticked off."
-        case (.guidePlaces, _): return "Places from the food and drink guides each of you ticked off \(span)."
+        case (.guidePlaces, .all): return "Spots off the best-of lists each of you has ticked off."
+        case (.guidePlaces, _): return "Spots off the best-of lists each of you ticked off \(span)."
         }
     }
 }

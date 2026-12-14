@@ -60,10 +60,8 @@ enum Route: Hashable {
     case coverage
     case eatingType
     case typePage
-    /// One guide list, in its own order, with the places you've been ticked.
+    /// One best-of list, in its own order, with the places you've been ticked (opened from a cred).
     case guide(GuideProgress.Book)
-    /// The guides that aren't on your Passport, optionally of one kind.
-    case guides(Experience?)
 }
 
 struct RootView: View {
@@ -408,7 +406,6 @@ extension View {
                 case .eatingType: EatingTypeView()
                 case .typePage: TypePageView()
                 case .guide(let b): GuideBookView(book: b)
-                case .guides(let e): AllGuidesView(filter: e)
                 case .friend(let f): FriendProfileView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 }

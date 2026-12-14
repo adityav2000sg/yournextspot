@@ -19,6 +19,8 @@ struct SearchAddView: View {
     @State private var note: String?
     @State private var nearTitle = "Near you"
     @State private var expanded: Set<String> = []
+    /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
+    @State private var allVisits = false
     var startFilter: Experience? = nil
     private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
     private func remember(_ q: String) {
@@ -81,6 +83,7 @@ struct SearchAddView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
+            .onChange(of: apple.query) { _, _ in if allVisits { allVisits = false } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
             .fullScreenCover(isPresented: $surprise) {
                 SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { focused = true })
@@ -103,7 +106,7 @@ struct SearchAddView: View {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
                 .foregroundStyle(focused ? Ember.ember : .secondary)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
-            TextField("Any spot, any city", text: $apple.query)
+            TextField("A spot, a city, or a dish you had", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
                 Button { withAnimation(.snappy) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
@@ -253,6 +256,26 @@ struct SearchAddView: View {
                 }
             }
         }
+        // Your own history: a dish, a note, who came, the city or a vibe. A spot already above isn't repeated here.
+        let history = HistorySearch.find(apple.query, in: store, kind: filter, skipping: Set(known.map(\.id)))
+        if !history.isEmpty {
+            ResultGroup(title: "Your visits") {
+                ForEach(Array(history.prefix(allVisits ? history.count : 5).enumerated()), id: \.element.id) { i, h in
+                    ZoomLink(value: Route.place(h.visit.place)) { HistoryHitRow(hit: h) }
+                        .buttonStyle(.pressable)
+                        .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
+                        .staggerIn(i)
+                }
+                if history.count > 5 && !allVisits {
+                    Button { withAnimation(.easeOut(duration: 0.2)) { allVisits = true } } label: {
+                        Text("Show all \(history.count)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            .transition(.opacity)
+        }
         let sections = self.sections
         let groups = sections.flatMap(\.groups)
         if apple.loading && groups.isEmpty {
@@ -292,7 +315,7 @@ struct SearchAddView: View {
           }
             Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
                 .font(Typo.caption).foregroundStyle(.secondary)
-        } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && apple.items.isEmpty {
+        } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 if !Connectivity.shared.online {
                     // Offline, Apple Maps can't search: don't pretend the place doesn't exist.

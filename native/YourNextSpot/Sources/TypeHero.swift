@@ -78,6 +78,8 @@ struct TypeHero<Accessory: View>: View {
     var line: String? = nil
     let card: TypeCard?
     var eyebrow = "Your eating type"
+    /// One quiet line under the type's line: "Also: Certified bar snob, Star collector." Plain text, no chips.
+    var also: String? = nil
     var height: CGFloat = 520
     /// The title on one line (the type page) or wrapping after "The" (Passport).
     var oneLine = false
@@ -105,6 +107,12 @@ struct TypeHero<Accessory: View>: View {
                     Text(line).font(.system(size: 17)).frame(maxWidth: 270, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if let also, !also.isEmpty {
+                    Text(also).font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.7))
+                        .frame(maxWidth: 300, alignment: .leading)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
                 accessory.padding(.top, 8)
             }
             .foregroundStyle(Ember.ink)
@@ -119,8 +127,9 @@ struct TypeHero<Accessory: View>: View {
 
 extension TypeHero where Accessory == EmptyView {
     init(key: String, title: String, line: String? = nil, card: TypeCard?, eyebrow: String = "Your eating type",
-         height: CGFloat = 520, oneLine: Bool = false, textTop: CGFloat = 190) {
-        self.init(key: key, title: title, line: line, card: card, eyebrow: eyebrow, height: height, oneLine: oneLine, textTop: textTop) { EmptyView() }
+         also: String? = nil, height: CGFloat = 520, oneLine: Bool = false, textTop: CGFloat = 190) {
+        self.init(key: key, title: title, line: line, card: card, eyebrow: eyebrow, also: also, height: height, oneLine: oneLine,
+                  textTop: textTop) { EmptyView() }
     }
 }
 
@@ -176,6 +185,8 @@ struct TypePageView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var added = false
     @State private var pastHero = false
+    @State private var credTaps = 0
+    @State private var openList: GuideProgress.Book?
 
     var body: some View {
         ScrollView {
@@ -218,6 +229,7 @@ struct TypePageView: View {
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         .solidTopEdge()
+        .navigationDestination(item: $openList) { GuideBookView(book: $0) }
         .task {
             await types.load()
             if card.pass == nil, session.user != nil { await card.load() }
@@ -248,7 +260,8 @@ struct TypePageView: View {
 
     @ViewBuilder private func why(_ a: ArchetypeStore.Archetype) -> some View {
         let rows = facts(a)
-        if !rows.isEmpty {
+        let creds = Cred.clean(a.creds)
+        if !rows.isEmpty || !creds.isEmpty {
             let accent = TypeColours.accent(a.key, a.card, scheme)
             VStack(alignment: .leading, spacing: 14) {
                 Text("Why you're \(article(a.title)) \(a.title.replacingOccurrences(of: "The ", with: ""))")
@@ -267,8 +280,47 @@ struct TypePageView: View {
                         .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Ember.line).frame(height: 1) } }
                     }
                 }
+                if !creds.isEmpty { credRows(creds, after: !rows.isEmpty) }
             }
         }
+    }
+
+    /// What the best-of lists say about you, as part of the description: the title, what's true, the joke.
+    /// A row opens the list behind it (its strongest), titled with the list's own name.
+    private func credRows(_ creds: [Cred], after: Bool) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(creds.enumerated()), id: \.element.id) { i, c in
+                let list = c.lists.first
+                Button {
+                    guard let list else { return }
+                    credTaps += 1
+                    openList = GuideProgress.shared.book(for: list)
+                } label: {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(c.title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            if !c.fact.isEmpty {
+                                Text(c.fact).font(.system(.body)).foregroundStyle(Ember.ink)
+                            }
+                            if !c.quip.isEmpty {
+                                Text(c.quip).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        if list != nil { EmberChevron() }
+                    }
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.row)
+                .disabled(list == nil)
+                .overlay(alignment: .top) { if i > 0 || after { Rectangle().fill(Ember.line).frame(height: 1) } }
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(list.map { "Opens \($0.title)" } ?? "")
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: credTaps)
     }
 
     private func article(_ title: String) -> String {

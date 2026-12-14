@@ -10,7 +10,6 @@ struct PassportView: View {
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var card = WalletCard.shared
     @ObservedObject private var types = ArchetypeStore.shared
-    @ObservedObject private var guides = GuideProgress.shared
     /// The status bar's height: the page runs up under it, so the type's art reaches the top edge.
     @State private var topInset: CGFloat = 59
     /// Scrolled past the art: the status bar gets the page colour behind it again.
@@ -38,8 +37,10 @@ struct PassportView: View {
                     // Your eating type leads, about all of you, so it stays put whatever the filter: its art fills the top
                     // of the page under the status bar, with the filter, share and profile floating over it on glass.
                     if let a = types.current, !store.visits.isEmpty {
-                        TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 430 + topInset * 0.4,
-                                 textTop: 115 + topInset * 0.4) {
+                        // Creds ride along in the type's description, one quiet line; the hero grows to keep it clear of the button.
+                        let also = a.alsoLine
+                        TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, also: also,
+                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4) {
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
@@ -57,10 +58,6 @@ struct PassportView: View {
                             HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(32)
                         } else if WrappedData.teaser {
                             HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(32)
-                        }
-                        // Guides come right after the type and the big number: "6 of Asia's 50 Best Bars".
-                        if !guides.featured(filter).isEmpty || !guides.rest(filter).isEmpty {
-                            PassportGuides(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                         }
                         Group {
                             EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -98,7 +95,6 @@ struct PassportView: View {
             .background(Theme.ground)
             .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
             .task(id: store.spotCount) { await types.load() }
-            .task(id: store.spotCount) { await guides.load() }
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
                 if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }

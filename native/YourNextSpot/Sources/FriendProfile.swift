@@ -7,7 +7,22 @@ import MapKit
 struct FriendProfile: Decodable {
     struct Stats: Decodable { let spots: Int; let visits: Int; let cities: Int; let thisMonthSpots: Int; let since: Date? }
     struct CityRow: Decodable, Hashable { let name: String; let country: String?; let spots: Int }
-    struct TypeInfo: Decodable { let key: String; let name: String; let card: ArchetypeStore.Archetype.Card? }
+    struct TypeInfo: Decodable {
+        let key: String; let name: String; let card: ArchetypeStore.Archetype.Card?
+        /// Their top creds (title, fact, quip), strongest first. Older servers don't send them; a bad one never sinks the type.
+        var creds: [Cred]? = nil
+        init(key: String, name: String, card: ArchetypeStore.Archetype.Card?, creds: [Cred]? = nil) {
+            self.key = key; self.name = name; self.card = card; self.creds = creds
+        }
+        private enum K: String, CodingKey { case key, name, card, creds }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            key = try c.decode(String.self, forKey: .key)
+            name = try c.decode(String.self, forKey: .name)
+            card = try c.decodeIfPresent(ArchetypeStore.Archetype.Card.self, forKey: .card)
+            creds = (try? c.decodeIfPresent([Cred].self, forKey: .creds)) ?? nil
+        }
+    }
     struct Item: Decodable {
         let visitId: String
         let place: PlaceDTO
@@ -122,7 +137,7 @@ struct FriendSummary {
         cities = cityRows.count
         monthSpots = Set(vs.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.map { Outlet.key($0.place) }).count
         since = vs.last?.visitDate
-        type = nil
+        type = AppConfig.demo ? Self.demoType[friend.id] : nil
         var seen = Set<String>()
         favourites = vs.filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
         bothBeen = []
@@ -132,6 +147,16 @@ struct FriendSummary {
 }
 
 extension FriendSummary {
+    /// Demo: Priya's type, with a cred to show under it.
+    static let demoType: [String: FriendProfile.TypeInfo] = [
+        "f-priya": .init(key: "cocktail", name: "The Cocktail Scout",
+                         card: .init(name: "Negroni", background: "#150206", foreground: "#FFF0E8", label: "#F0A096",
+                                     hero: AppConfig.apiBase.absoluteString + "/brand/cards/cocktail-hero@3x.jpg",
+                                     heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/cocktail-herolight@3x.jpg"),
+                         creds: [Cred(key: "bars", level: 2, title: "Cocktail critic",
+                                      fact: "6 bars off the best-of lists, 4 from Asia's 50 Best Bars 2026.",
+                                      quip: "You've started judging garnishes.", count: 6)]),
+    ]
     /// Demo: Priya with a number to show, Arjun one place short of one.
     static let demoTaste: [String: FriendProfile.Taste] = [
         "f-priya": .init(shared: 7, agreement: 82,
@@ -317,9 +342,11 @@ struct FriendProfileView: View {
     /// Their type the way yours leads your Passport: its art in its own colour, fading into the page.
     @ViewBuilder private func typeHero(_ s: FriendSummary) -> some View {
         if let t = s.type {
+            // Their top cred, the same quiet way as yours: one line of plain text, nothing more next to the taste match.
+            let also = Cred.also(t.creds, max: 1)
             TypeHero(key: t.key, title: t.name, card: t.card,
                      eyebrow: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type",
-                     height: 300, textTop: 120)
+                     also: also, height: also == nil ? 300 : 330, textTop: 120)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }

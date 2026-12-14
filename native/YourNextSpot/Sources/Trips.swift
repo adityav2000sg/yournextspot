@@ -172,6 +172,7 @@ extension Experience {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         PhoneCheck.configure()
+        Diagnostics.start()
         MainActor.assumeIsolated {
             Trips.shared.setUp()
             NotificationArt.registerCategories()

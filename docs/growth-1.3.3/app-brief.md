@@ -72,3 +72,26 @@ beats a stack, never show the same item twice, cheeky copy (no Gen Z/Aussie slan
   "Tell them they're loved on Chili" share row (sends the url, which has the sticker, QR and story image for the venue).
 - G8 Hot Takes page (LIVE SOON): POST /api/native/hottakes/share {title, line, typeKey, stats:{spots,cities,countries},
   top:[{name, city}] (max 5)} -> {url}. Put the url on the Hot Takes share card + text.
+
+# Round two (Boss 18:50 SGT, same "build it all into 1.3.3")
+App-only:
+- R3 "My year on the map" video: 15 s 1080x1920 (AVAssetWriter from a MapKit snapshot sequence or SwiftUI render): pins drop
+  in visit order city by city, counters tick, ends on the Chili card + App Store link (ct=story). Share to Reels/TikTok/Stories.
+- R4 60-second start in onboarding: grid of well-known spots in their city (from /api/native/recs/guide or list spots; server
+  endpoint GET /api/native/starter?lat&lng -> 24 places, LIVE SOON). Tap = "been" (verdict asked later in a quick pass).
+- R6 Camera log: point at a shopfront/menu, VisionKit DataScanner/Live Text -> Apple Maps search near you -> confirm -> log.
+- Accessibility: full VoiceOver pass (labels, traits, grouping), 44 pt targets, first-use one-line hints for rank, verdict,
+  Showdown (shown once each).
+- S6 Scale test: 5,000 visits (seed via backup import D4). Page/cache Passport, Home, sync where slow.
+- S7 Visit day: store/display the visit's local calendar date (no shifting when time zone changes); test across zones.
+Server-backed (contracts, LIVE SOON):
+- R1 Crews: POST /api/native/crews {name, memberIds} ; GET /api/native/crews ; GET /api/native/crews/:id -> {name, members,
+  list:[place], map:[visits of members who share], match (group taste %), nextPicker:{person}} ; PUT /crews/:id {name?,
+  addIds?, removeIds?} ; POST /crews/:id/list {place} DELETE /crews/:id/list/:key ; POST /crews/:id/picked (rotates whose turn);
+  POST /crews/:id/leave. Push kind "crew" {crewId}. Mutual friends only.
+- R2 Shared lists: PUT /lists/:clientKey accepts collaboratorIds:[userId] (owner only). GET /lists returns lists you collaborate
+  on too (field owner:{person}, role: owner|editor). Editors PUT items. Push kind "list" {listId}.
+- R5 Hot right now: GET /api/native/hot?city=<name>&lat&lng -> {places:[{place, logs, friends?}]} (last 14 days, min 3 people).
+- S3 Comments and list names go through a word filter server-side; 400 {error} on blocked words. A comment reported twice is hidden.
+- S4 Link sign-ins: POST /api/native/me/link {provider: apple|google, idToken} links another sign-in to this account; Settings >
+  Sign-in methods lists them. GET /me adds signIns:[apple,google,email].

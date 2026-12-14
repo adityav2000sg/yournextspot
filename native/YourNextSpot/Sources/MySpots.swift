@@ -246,6 +246,7 @@ struct MySpotsView: View {
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
             .animation(.easeOut(duration: 0.2), value: mode)
             .animation(.easeOut(duration: 0.2), value: picked?.word)
+            .readableColumn()
         }
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
@@ -256,6 +257,7 @@ struct MySpotsView: View {
             if selecting {
                 SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: "Add to list",
                           onMove: { moving = true }, onDelete: deletePicked)
+                    .readableColumn()
             }
         }
         .sensoryFeedback(.selection, trigger: ticked)

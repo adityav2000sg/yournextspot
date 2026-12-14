@@ -126,6 +126,7 @@ struct FriendVisitView: View {
                 .padding(.top, media.isEmpty ? 64 : 22)
                 .padding(.bottom, 130)   // clear of the tab bar
             }
+            .readableColumn()
         }
         .onChange(of: jump) { _, j in
             guard j > 0 else { return }

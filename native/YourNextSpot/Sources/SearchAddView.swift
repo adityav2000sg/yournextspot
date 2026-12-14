@@ -78,6 +78,7 @@ struct SearchAddView: View {
                 .padding(.bottom, 32)
                 .animation(.snappy, value: apple.loading)
                 .animation(.snappy, value: filter)
+                .readableColumn()
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.ground)

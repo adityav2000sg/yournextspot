@@ -307,6 +307,7 @@ struct ShareInSheet: View {
         .background(Theme.ground)
         .animation(.easeOut(duration: 0.25), value: model.phase)
         .presentationDetents([.medium, .large])
+        .padSheet()   // iPad: a centred form, not a page-wide sheet
         .presentationBackground(Theme.ground)
         .onChange(of: model.phase) { _, _ in picked = 0; searching = false }
     }

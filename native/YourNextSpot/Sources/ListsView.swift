@@ -345,6 +345,7 @@ struct ListDetailView: View {
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
+            .readableColumn()
         }
         .background(Theme.ground)
         .navigationTitle(name)
@@ -353,6 +354,7 @@ struct ListDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
                 SelectBar(count: picked.count, noun: ("spot", "spots"), onMove: { moving = true }, onDelete: { removePicked(from: name) })
+                    .readableColumn()
             }
         }
         .sensoryFeedback(.selection, trigger: picked)

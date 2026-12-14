@@ -469,7 +469,7 @@ struct CrewView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 if let c = crew {
-                    content(c, proxy: proxy)
+                    content(c, proxy: proxy).readableColumn()
                 } else if crews.detailFailed.contains(crewId) {
                     LoadFailedRow(title: "Couldn't load the crew.") { await crews.loadDetail(crewId) }
                         .padding(.horizontal, Theme.margin).padding(.top, 20)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkBill, outingAlert, reconcileTags, sameOuting, sharedChanged, shares, type Bill } from "../server/src/lib/outings.ts";
+import { checkBill, editedParts, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, type Bill } from "../server/src/lib/outings.ts";
 
 const bill = (b: Partial<Bill>): Bill => ({ currency: "SGD", total: 100, mode: "even", parts: [{ userId: "a" }, { userId: "b" }, { name: "Mei" }], ...b });
 
@@ -69,4 +69,18 @@ test("only the place, the day or the time of day count as a shared change", () =
   assert.equal(sharedChanged(o, { key: "I1", name: "Bar Cicheti", visitDate: cicheti.visitDate, moment: "dinner" }), false);
   assert.equal(sharedChanged(o, { key: "I1", name: "Bar Cicheti", visitDate: new Date("2026-12-11T12:00:00Z"), moment: "dinner" }), true);
   assert.equal(sharedChanged(o, { key: "I1", name: "Bar Cicheti", visitDate: cicheti.visitDate, moment: "late" }), true);
+});
+
+test("the app is told what changed, so it can say \"Priya changed the date\"", () => {
+  const o = { place: { key: "I1", name: "Bar Cicheti" }, visitDate: cicheti.visitDate, moment: "dinner" };
+  assert.deepEqual(sharedChanges(o, { key: "I2", name: "Bar Cicheti", visitDate: new Date("2026-12-11T12:00:00Z"), moment: "dinner" }), ["place", "date"]);
+  assert.deepEqual(editedParts("date,bill,nonsense"), ["date", "bill"]);
+  assert.deepEqual(editedParts(null), []);
+});
+
+test("a bill read back with its keys reordered still counts as unchanged", () => {
+  const sent = { currency: "SGD", total: 186, mode: "percent", parts: [{ userId: "a", value: 40 }] };
+  const stored = { mode: "percent", parts: [{ value: 40, userId: "a" }], total: 186, currency: "SGD" };
+  assert.equal(stableJson(sent), stableJson(stored));
+  assert.notEqual(stableJson(sent), stableJson({ ...stored, total: 187 }));
 });

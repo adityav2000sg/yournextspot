@@ -102,13 +102,40 @@ export function reconcileTags(current: MemberState[], wanted: string[], editorId
   return { add, remove };
 }
 
-/** Did a save change a part everyone shares (the place, the day or the time of day)? */
+/** JSON with keys in a fixed order, so a bill read back from Postgres (which reorders keys) compares equal. */
+export function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.keys(v as object).filter((k) => (v as Record<string, unknown>)[k] !== undefined).sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
+export type SharedPart = "place" | "date" | "time" | "bill" | "who";
+
+/** Which shared parts a save changed (the place, the day, the time of day), for "Priya changed the date". */
+export function sharedChanges(
+  outing: { place: { key?: string; name?: string }; visitDate: Date; moment: string | null },
+  visit: { key: string; name: string; visitDate: Date; moment: string | null },
+): SharedPart[] {
+  const out: SharedPart[] = [];
+  if (outing.place.key !== visit.key || outing.place.name !== visit.name) out.push("place");
+  if (outing.visitDate.getTime() !== visit.visitDate.getTime()) out.push("date");
+  if ((outing.moment ?? null) !== (visit.moment ?? null)) out.push("time");
+  return out;
+}
+
+/** Did a save change a part everyone shares? */
 export function sharedChanged(
   outing: { place: { key?: string; name?: string }; visitDate: Date; moment: string | null },
   visit: { key: string; name: string; visitDate: Date; moment: string | null },
 ): boolean {
-  return outing.visitDate.getTime() !== visit.visitDate.getTime()
-    || (outing.moment ?? null) !== (visit.moment ?? null)
-    || outing.place.key !== visit.key
-    || outing.place.name !== visit.name;
+  return sharedChanges(outing, visit).length > 0;
+}
+
+/** The stored "what changed" back as a list, known parts only. */
+export function editedParts(s: string | null | undefined): SharedPart[] {
+  const known = new Set<SharedPart>(["place", "date", "time", "bill", "who"]);
+  return (s ?? "").split(",").map((x) => x.trim()).filter((x): x is SharedPart => known.has(x as SharedPart));
 }

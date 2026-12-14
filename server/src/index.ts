@@ -34,6 +34,7 @@ import { growthRouter } from "./routes/growth.js";
 import { visitsSocialRouter } from "./routes/visitsSocial.js";
 import { crewsRouter } from "./routes/crews.js";
 import { discoverRouter } from "./routes/discover.js";
+import { publicApiRouter, publicPagesRouter } from "./routes/publicPages.js";
 import { startDigest } from "./lib/digest.js";
 import { showdownRouter } from "./routes/showdown.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
@@ -122,6 +123,7 @@ api.use("/native", growthRouter);
 api.use("/native", visitsSocialRouter);
 api.use("/native", crewsRouter);
 api.use("/native", discoverRouter);
+api.use("/native", publicApiRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);
@@ -130,6 +132,7 @@ api.use("/", lockersRouter);
 api.use("/", spotsRouter);
 app.use("/api", api);
 app.use("/", pagesRouter);
+app.use("/", publicPagesRouter);
 
 // ---- Static client (production) ----
 // In the built image, client/dist sits next to server/dist.

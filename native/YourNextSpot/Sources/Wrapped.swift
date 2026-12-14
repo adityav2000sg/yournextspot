@@ -293,12 +293,16 @@ struct WrappedView: View {
         .accessibilityAction(named: "Previous slide") { go(-1, count: s.count) }
         .accessibilityScrollAction { edge in go(edge == .trailing || edge == .bottom ? 1 : -1, count: s.count) }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
-            RichShareButton(image: { item.image }, url: nil,
-                            text: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)",
-                            title: "My \(String(d.year)) on Chili") {
-                Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
+            VStack(spacing: 18) {
+                RichShareButton(image: { item.image }, url: nil,
+                                text: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)",
+                                title: "My \(String(d.year)) on Chili") {
+                    Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
+                }
+                // The year as a 15-second map video, for Reels, TikTok and Stories: a quiet line well under the share button.
+                if YearVideo.available(store: store, year: d.year) { YearVideoButton(year: d.year) }
             }
-            .presentationDetents([.height(160)]).presentationBackground(Theme.ground)
+            .presentationDetents([.height(YearVideo.available(store: store, year: d.year) ? 220 : 160)]).presentationBackground(Theme.ground)
         }
         // Drawn at a fixed size: the text never grows with Dynamic Type.
         .dynamicTypeSize(.large)

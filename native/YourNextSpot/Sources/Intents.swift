@@ -145,6 +145,8 @@ final class AppRouter: ObservableObject {
     @Published var openFriendVisit: FriendVisit?
     /// "Sam just joined Chili": their card, with Add.
     @Published var openJoined: JoinedRef?
+    /// A crew push ("Sam put you in Thursday dinner lot"): Friends, then that crew.
+    @Published var openCrew: CrewRef?
     /// A chili or comment push about your own visit: the place page opens it once it's up (by client key).
     var ownVisitToOpen: String?
 }

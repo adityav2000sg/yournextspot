@@ -190,6 +190,13 @@ struct FriendProfileView: View {
     @State private var reporting = false
     @State private var blocking = false
     @State private var camera: MapCameraPosition?
+    @EnvironmentObject var session: Session
+    @State private var together = false
+    @State private var openPlace: Place?
+    #if DEBUG
+    struct PreviewCard: Identifiable { let id = UUID(); let card: TasteShareCard }
+    @State private var sharePreview: PreviewCard?
+    #endif
 
     var body: some View {
         let s = profiles.summary(friend, store: store)
@@ -197,11 +204,17 @@ struct FriendProfileView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header(s)
                 if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
+                    typeHero(s)
                     note("You're not friends any more, so their spots are hidden.")
                 } else if !s.sharing {
+                    typeHero(s)
                     note("Keeps their visits to themselves.")
                 } else {
-                    if let t = s.taste { tasteCard(t) }
+                    if let t = taste(s) {
+                        TasteMatchHero(friend: friend, taste: t, summary: s,
+                                       onTogether: { together = true }, onShare: { shareMatch(t) })
+                    }
+                    typeHero(s)
                     stats(s)
                     if !s.visits.isEmpty { mapCard(s) }
                     if !s.cityRows.isEmpty { citiesRow(s) }
@@ -237,6 +250,54 @@ struct FriendProfileView: View {
         }
         .task { await profiles.load(friend) }
         .refreshable { await profiles.load(friend, force: true) }
+        .sheet(isPresented: $together) {
+            WhereShouldWeGoSheet(preselected: [friend.id]) { p in
+                Task { try? await Task.sleep(for: .milliseconds(350)); openPlace = p }
+            }
+            .environmentObject(store).environmentObject(session)
+        }
+        .navigationDestination(item: $openPlace) { PlacePage(place: $0) }
+        #if DEBUG
+        .sheet(item: $sharePreview) { c in
+            TasteSharePreview(card: c.card) { present(c.card) }.environmentObject(store).environmentObject(session)
+        }
+        .task {
+            // -tasteShare: the story card on screen, ready to screenshot or share.
+            if Launch.once("-tasteShare"), let t = taste(profiles.summary(friend, store: store)), let card = shareCard(t) {
+                try? await Task.sleep(for: .milliseconds(700))
+                sharePreview = PreviewCard(card: card)
+            }
+        }
+        #endif
+    }
+
+    // MARK: Taste match
+
+    private func taste(_ s: FriendSummary) -> FriendProfile.Taste? {
+        #if DEBUG
+        return TasteMatch.debugOverride(s.taste)
+        #else
+        return s.taste
+        #endif
+    }
+
+    private func shareCard(_ t: FriendProfile.Taste) -> TasteShareCard? {
+        guard let a = t.agreement, t.shared >= TasteMatch.threshold else { return nil }
+        let me = session.user?.displayName.map(TasteMatch.first).flatMap { $0.isEmpty ? nil : $0 } ?? "Me"
+        let hue = session.user.map { Friend(id: $0.id, name: me, avatarVersion: nil).hue } ?? 0.3
+        return TasteShareCard(me: me, meHue: hue, friend: friend, agreement: a, loved: t.bothLoved.prefix(3).map(\.name))
+    }
+
+    private func shareMatch(_ t: FriendProfile.Taste) {
+        guard let card = shareCard(t) else { return }
+        present(card)
+    }
+
+    private func present(_ card: TasteShareCard) {
+        let v = TasteMatch.verdict(card.agreement)
+        RichShare.present(image: TasteShareCard.image(card), url: nil,
+                          text: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name).",
+                          title: "Our taste match")
     }
 
     private func header(_ s: FriendSummary) -> some View {
@@ -250,52 +311,18 @@ struct FriendProfileView: View {
                     }
                 }
             }
-            if let t = s.type {
-                // Their type the way yours leads your Passport: its art in its own colour, fading into the page.
-                TypeHero(key: t.key, title: t.name, card: t.card,
-                         eyebrow: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type",
-                         height: 300, textTop: 120)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            }
         }
         .padding(.top, 8)
     }
 
-    /// Taste match: the number once you've both been to three places, then what you both loved and where you split.
-    private func tasteCard(_ t: FriendProfile.Taste) -> some View {
-        let them = friend.name.split(separator: " ").first.map(String.init) ?? friend.name
-        let names = t.bothLoved.map(\.name)
-        let loved: String? = names.isEmpty ? nil
-            : names.count <= 3 ? ListFormatter.localizedString(byJoining: names)
-            : names.prefix(2).joined(separator: ", ") + " and \(names.count - 2) more"
-        let split = t.splits.first.flatMap { sp -> String? in
-            guard let mine = Rating(rawValue: sp.mine), let theirs = Rating(rawValue: sp.theirs) else { return nil }
-            return "You split on \(sp.name): you \(mine.word), \(them) \(theirs.word)."
+    /// Their type the way yours leads your Passport: its art in its own colour, fading into the page.
+    @ViewBuilder private func typeHero(_ s: FriendSummary) -> some View {
+        if let t = s.type {
+            TypeHero(key: t.key, title: t.name, card: t.card,
+                     eyebrow: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type",
+                     height: 300, textTop: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        let short = max(1, 3 - t.shared)
-        return VStack(alignment: .leading, spacing: 10) {
-            if let a = t.agreement, t.shared >= 3 {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("Taste match").font(.system(.headline)).foregroundStyle(Ember.ink)
-                    Text("\(a)%").font(Typo.display(40)).tracking(-1).foregroundStyle(Ember.ink)
-                }
-                .accessibilityElement(children: .combine)
-            } else {
-                Text("Taste match").font(.system(.headline)).foregroundStyle(Ember.ink)
-                Text("\(short) more \(short == 1 ? "place" : "places") you've both been and we can tell how alike your taste is.")
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-            }
-            if let loved {
-                Text("You both loved \(loved).").font(.system(.subheadline)).foregroundStyle(Ember.ink)
-            }
-            if let split {
-                Text(split).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private func stats(_ s: FriendSummary) -> some View {

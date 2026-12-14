@@ -1,0 +1,64 @@
+<!doctype html><html><head><style>
+@font-face{font-family:Bric;src:url(../bricolage-semibold.ttf);}
+@font-face{font-family:Inter;font-weight:400;src:url(../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2);}
+@font-face{font-family:Inter;font-weight:500;src:url(../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2);}
+@font-face{font-family:Inter;font-weight:600;src:url(../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2);}
+@font-face{font-family:Inter;font-weight:700;src:url(../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2);}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1920px;overflow:hidden;position:relative;background:#1A0B03;color:#FFF4E6;font-family:Inter;-webkit-font-smoothing:antialiased}
+.blob{position:absolute;border-radius:50%;filter:blur(150px)}
+.grain{position:absolute;inset:0;background:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'300'%20height%3D'300'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.9'%20numOctaves%3D'3'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%201%20%200%200%200%200%201%20%200%200%200%200%201%20%200%200%200%20.55%200'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20filter%3D'url(%2523n)'%2F%3E%3C%2Fsvg%3E");opacity:.07;mix-blend-mode:overlay;pointer-events:none;z-index:50}
+.safe{position:absolute;left:80px;right:80px;top:260px;bottom:360px;z-index:5}
+.who{position:absolute;top:44px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:18px;font:600 30px Inter;letter-spacing:-.2px;opacity:.78}
+.who img{width:60px;height:60px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.06));border:1.5px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),0 30px 60px rgba(0,0,0,.28);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%)}
+.stats{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:16px}
+.stat{padding:16px 28px;border-radius:999px;font:600 30px Inter;letter-spacing:-.3px}
+.stat b{font-family:Bric;font-weight:600;font-size:34px;margin-right:8px}
+.cta{position:absolute;left:0;right:0;bottom:24px;height:150px;border-radius:40px;display:flex;align-items:center;padding:0 30px 0 26px;gap:24px}
+.cta .ic{width:98px;height:98px;border-radius:23px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.cta .tx{flex:1;display:flex;flex-direction:column;gap:6px}
+.cta .tx b{font:600 38px Bric;letter-spacing:-.6px}
+.cta .tx span{font:500 24px Inter;opacity:.66;letter-spacing:-.1px}
+.cta .code{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.cta .code span{font:500 22px Inter;opacity:.62}
+.cta .code b{font:600 44px Bric;letter-spacing:-.4px}
+h1{font-family:Bric;font-weight:600;letter-spacing:-.04em;line-height:.98;text-align:center}
+.sub{text-wrap:balance;font:500 34px/1.34 Inter;letter-spacing:-.3px;text-align:center;opacity:.72}
+
+.list{position:absolute;top:410px;left:0;right:0;border-radius:44px;padding:14px 36px;overflow:hidden}
+.row{display:flex;align-items:center;gap:26px;height:106px;border-bottom:1.5px solid rgba(255,255,255,.09)}
+.row:last-child{border-bottom:0}
+.row .n{width:44px;font:600 46px Bric;opacity:.55;letter-spacing:-.04em}
+.row .nm{flex:1;display:flex;flex-direction:column;gap:6px}
+.row .nm b{font:600 36px Inter;letter-spacing:-.5px}
+.row .nm span{font:500 24px Inter;opacity:.62;display:flex;align-items:center;gap:10px}
+.row .nm i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.row .v{font:600 26px Inter;opacity:.7}
+.row .v.hot{color:#FF7A66;opacity:1}
+.row.locked{filter:blur(14px);opacity:.75}
+.lock{position:absolute;left:50%;transform:translateX(-50%);top:798px;padding:20px 34px;border-radius:999px;font:600 30px Inter;letter-spacing:-.3px;white-space:nowrap;z-index:6}
+</style></head><body>
+<div class="blob" style="width:900px;height:900px;left:380px;top:120px;background:#F2A93B;opacity:.5"></div>
+<div class="blob" style="width:800px;height:800px;left:-300px;top:860px;background:#E5432D;opacity:.45"></div>
+<div class="blob" style="width:1100px;height:800px;left:0;top:1450px;background:#5A1A06;opacity:.8"></div>
+<div class="safe"><div class="who"><img src="../icon.png">Aditya on Chili</div>
+  <h1 style="position:absolute;top:140px;left:0;right:0;font-size:124px">Steal my list.</h1>
+  <p class="sub" style="position:absolute;top:290px;left:40px;right:40px">My 26 favourite spots in 5 cities, ranked.</p>
+  <div class="list glass"><div class="row">
+  <div class="n">1</div><div class="nm"><b>Atlas Coffeehouse</b><span><i style="background:#F2A93B"></i>Café</span></div>
+  <div class="v hot">Obsessed</div></div><div class="row">
+  <div class="n">2</div><div class="nm"><b>Burnt Ends</b><span><i style="background:#FF6B5E"></i>Restaurant</span></div>
+  <div class="v hot">Obsessed</div></div><div class="row">
+  <div class="n">3</div><div class="nm"><b>Jigger & Pony</b><span><i style="background:#B6F03C"></i>Bar</span></div>
+  <div class="v">Would go back</div></div><div class="row locked">
+  <div class="n">4</div><div class="nm"><b>Odette</b><span><i style="background:#FF6B5E"></i>Restaurant</span></div>
+  <div class="v hot">Obsessed</div></div><div class="row locked">
+  <div class="n">5</div><div class="nm"><b>Tippling Club</b><span><i style="background:#B6F03C"></i>Bar</span></div>
+  <div class="v">Would go back</div></div></div>
+  <div class="lock glass">+ 23 more when you add me</div>
+  <div class="cta glass"><img class="ic" src="../icon.png">
+  <div class="tx"><b>Get my list on Chili</b><span>Free on the App Store</span></div>
+  <div class="code"><span>Add me</span><b>ADITYA83</b></div></div>
+</div><div class="grain"></div></body></html>

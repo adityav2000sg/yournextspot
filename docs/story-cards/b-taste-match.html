@@ -1,0 +1,53 @@
+<!doctype html><html><head><style>
+@font-face{font-family:Bric;src:url(../bricolage-semibold.ttf);}
+@font-face{font-family:Inter;font-weight:400;src:url(../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2);}
+@font-face{font-family:Inter;font-weight:500;src:url(../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2);}
+@font-face{font-family:Inter;font-weight:600;src:url(../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2);}
+@font-face{font-family:Inter;font-weight:700;src:url(../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2);}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1920px;overflow:hidden;position:relative;background:#160706;color:#FFF5EA;font-family:Inter;-webkit-font-smoothing:antialiased}
+.blob{position:absolute;border-radius:50%;filter:blur(150px)}
+.grain{position:absolute;inset:0;background:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'300'%20height%3D'300'%3E%3Cfilter%20id%3D'n'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'.9'%20numOctaves%3D'3'%20stitchTiles%3D'stitch'%2F%3E%3CfeColorMatrix%20values%3D'0%200%200%200%201%20%200%200%200%200%201%20%200%200%200%200%201%20%200%200%200%20.55%200'%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20filter%3D'url(%2523n)'%2F%3E%3C%2Fsvg%3E");opacity:.07;mix-blend-mode:overlay;pointer-events:none;z-index:50}
+.safe{position:absolute;left:80px;right:80px;top:260px;bottom:360px;z-index:5}
+.who{position:absolute;top:44px;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:18px;font:600 30px Inter;letter-spacing:-.2px;opacity:.78}
+.who img{width:60px;height:60px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.06));border:1.5px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),0 30px 60px rgba(0,0,0,.28);backdrop-filter:blur(40px) saturate(170%);-webkit-backdrop-filter:blur(40px) saturate(170%)}
+.stats{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:16px}
+.stat{padding:16px 28px;border-radius:999px;font:600 30px Inter;letter-spacing:-.3px}
+.stat b{font-family:Bric;font-weight:600;font-size:34px;margin-right:8px}
+.cta{position:absolute;left:0;right:0;bottom:24px;height:150px;border-radius:40px;display:flex;align-items:center;padding:0 30px 0 26px;gap:24px}
+.cta .ic{width:98px;height:98px;border-radius:23px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.cta .tx{flex:1;display:flex;flex-direction:column;gap:6px}
+.cta .tx b{font:600 38px Bric;letter-spacing:-.6px}
+.cta .tx span{font:500 24px Inter;opacity:.66;letter-spacing:-.1px}
+.cta .code{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.cta .code span{font:500 22px Inter;opacity:.62}
+.cta .code b{font:600 44px Bric;letter-spacing:-.4px}
+h1{font-family:Bric;font-weight:600;letter-spacing:-.04em;line-height:.98;text-align:center}
+.sub{text-wrap:balance;font:500 34px/1.34 Inter;letter-spacing:-.3px;text-align:center;opacity:.72}
+
+.av{position:absolute;top:390px;width:210px;height:210px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.me{left:110px;background:radial-gradient(circle at 35% 30%,#FF8A5C,#C21E2B 60%,#6B0F1F);box-shadow:0 0 0 8px rgba(255,245,234,.92),0 30px 70px rgba(229,67,45,.5)}
+.me b{font:600 108px Bric;color:#FFF5EA;letter-spacing:-.04em}
+.you{right:110px;border:5px dashed rgba(255,245,234,.55);background:rgba(255,255,255,.06);backdrop-filter:blur(30px)}
+.you b{font:600 46px Bric;color:rgba(255,245,234,.85)}
+.link{position:absolute;top:492px;left:350px;right:350px;height:6px;border-radius:3px;background:linear-gradient(90deg,#FFB020,#FF5A3C);box-shadow:0 0 24px #FF7A3C,0 0 60px rgba(255,122,60,.6)}
+.pct{position:absolute;top:610px;left:0;right:0;text-align:center;font:600 290px Bric;letter-spacing:-.06em;line-height:1;
+  background:linear-gradient(180deg,#FFE2B0 0%,#FFB020 38%,#FF4A2E 100%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 20px 60px rgba(255,90,40,.45))}
+.lbl{position:absolute;top:735px;left:0;right:0;text-align:center}
+</style></head><body>
+<div class="blob" style="width:900px;height:900px;left:-200px;top:300px;background:#E5432D;opacity:.55"></div>
+<div class="blob" style="width:800px;height:800px;left:520px;top:760px;background:#FFB020;opacity:.4"></div>
+<div class="blob" style="width:1100px;height:800px;left:-60px;top:1450px;background:#6B0F1F;opacity:.75"></div>
+<div class="safe"><div class="who"><img src="../icon.png">Aditya on Chili</div>
+  <h1 style="position:absolute;top:140px;left:0;right:0;font-size:92px">How close is your<br>taste to mine?</h1>
+  <div class="av me"><b>A</b></div><div class="link"></div><div class="av you"><b>You</b></div>
+  <div class="pct">?%</div>
+  <p class="sub" style="position:absolute;top:918px;left:60px;right:60px">Add me, rate a few spots, and Chili works out our match.</p>
+  <div class="stats" style="top:1030px">
+  <div class="stat glass"><b>26</b>spots</div><div class="stat glass"><b>5</b>cities</div><div class="stat glass"><b>3</b>countries</div></div>
+  <div class="cta glass"><img class="ic" src="../icon.png">
+  <div class="tx"><b>Find out on Chili</b><span>Free on the App Store</span></div>
+  <div class="code"><span>Add me</span><b>ADITYA83</b></div></div>
+</div><div class="grain"></div></body></html>

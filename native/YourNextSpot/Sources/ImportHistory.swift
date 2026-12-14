@@ -23,6 +23,10 @@ struct ImportCandidate: Identifiable, Hashable {
     var order: Int?
     /// Beli's own score, shown next to the verdict it becomes.
     var score: Double?
+    /// From Google Maps Timeline or Swarm: the days you were there (date and hour only), and only a restaurant, café or bar
+    /// counts as a match.
+    var stamps: [ImportStamp] = []
+    var foodOnly = false
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 }
@@ -471,20 +475,29 @@ enum HistoryImport {
 final class RateQueue: ObservableObject {
     static let shared = RateQueue()
     @Published private(set) var places: [Place] = [] { didSet { save() } }
+    /// From Timeline or Swarm: the days you were at a place, so one verdict logs each of them on its own day.
+    @Published private(set) var stamps: [String: [ImportStamp]] = [:] { didSet { saveStamps() } }
     private static let key = "rateQueue.v1"
+    private static let stampsKey = "rateQueue.stamps.v1"
 
     private init() {
         if let d = UserDefaults.standard.data(forKey: Self.key), let p = try? JSONDecoder().decode([Place].self, from: d) { places = p }
+        if let d = UserDefaults.standard.data(forKey: Self.stampsKey), let s = try? JSONDecoder().decode([String: [ImportStamp]].self, from: d) { stamps = s }
     }
     private func save() { if let d = try? JSONEncoder().encode(places) { UserDefaults.standard.set(d, forKey: Self.key) } }
+    private func saveStamps() { if let d = try? JSONEncoder().encode(stamps) { UserDefaults.standard.set(d, forKey: Self.stampsKey) } }
 
     func add(_ ps: [Place]) {
         let have = Set(places.map(\.id))
         places += ps.filter { !have.contains($0.id) }
     }
-    func remove(_ p: Place) { places.removeAll { $0.id == p.id } }
+    func add(_ p: Place, days: [ImportStamp]) {
+        add([p])
+        if !days.isEmpty { stamps[p.id] = TimelineImport.merge(stamps[p.id] ?? [], days) }
+    }
+    func remove(_ p: Place) { places.removeAll { $0.id == p.id }; stamps[p.id] = nil }
     /// Sign-out: these were the last person's imports.
-    func wipe() { places = [] }
+    func wipe() { places = []; stamps = [:] }
 }
 
 // MARK: - The import screen
@@ -495,6 +508,8 @@ struct ImportHistoryView: View {
     @ObservedObject private var queue = RateQueue.shared
     /// Opened from "Coming from Beli?": Beli first, its how-to open.
     var startWithBeli = false
+    /// A Timeline, Swarm or list file shared to Chili or opened in it: straight into matching.
+    var file: URL? = nil
     @State private var beliHelp = false
 
     enum Step { case source, matching, review, done }
@@ -549,6 +564,11 @@ struct ImportHistoryView: View {
     @State private var triedLinks = Set<String>()
     /// Why a file couldn't be read.
     @State private var fileNote: String?
+    /// The app a file came from ("Google Maps", "Swarm"), for the title; and a big file being read.
+    @State private var fromApp: String?
+    @State private var readingFile = false
+    /// Timeline or Swarm stops with no restaurant, café or bar there: home, work, the gym.
+    @State private var notFood = 0
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -562,7 +582,7 @@ struct ImportHistoryView: View {
                 }
             }
             .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle(beli && step != .source ? "From Beli" : "Bring your history")
+            .navigationTitle(step == .source ? "Bring your history" : beli ? "From Beli" : fromApp.map { "From \($0)" } ?? "Bring your history")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -576,11 +596,10 @@ struct ImportHistoryView: View {
             .fileImporter(isPresented: $importingFile, allowedContentTypes: [.commaSeparatedText, .json, .plainText, UTType(filenameExtension: "geojson") ?? .json,
                                                                          UTType(filenameExtension: "xlsx") ?? .spreadsheet, .spreadsheet]) { r in
                 guard case .success(let url) = r else { return }
-                let ok = url.startAccessingSecurityScopedResource()
-                defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                guard let data = try? Data(contentsOf: url) else { return }
-                openFile(data, name: url.lastPathComponent)
+                load(url)
             }
+            // Shared from Files, Mail or Google Maps, or opened in Chili.
+            .task { if let file { load(file) } }
             .onChange(of: beliItems) { _, items in
                 guard !items.isEmpty else { return }
                 fromBeli = true
@@ -624,9 +643,38 @@ struct ImportHistoryView: View {
         .sessionErrors()
     }
 
-    /// A spreadsheet (Excel, or a CSV with columns like Price and Classification) comes in with its tiers; anything else as before.
+    private func load(_ url: URL) {
+        let ok = url.startAccessingSecurityScopedResource()
+        defer { if ok { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { fileNote = "Couldn't open that file. Try saving it to Files first."; return }
+        // A copy iOS made for us when the file was shared in: ours to tidy away.
+        if url.path.contains("/Documents/Inbox/") || url.path.contains("/tmp/") { try? FileManager.default.removeItem(at: url) }
+        openFile(data, name: url.lastPathComponent)
+    }
+
+    /// A spreadsheet (Excel, or a CSV with columns like Price and Classification) comes in with its tiers; a Timeline or Swarm
+    /// export with its days; anything else as before.
     private func openFile(_ data: Data, name: String) {
         let lower = name.lowercased()
+        fromApp = nil
+        if lower.hasSuffix(".json") {
+            // Timeline files run to tens of megabytes: read off the main thread.
+            readingFile = true
+            Task {
+                let read = await Task.detached(priority: .userInitiated) { () -> (TimelineImport.Source, [ImportCandidate], Int)? in
+                    guard let (src, stops) = TimelineImport.stops(json: data) else { return nil }
+                    return (src, TimelineImport.candidates(stops), stops.count)
+                }.value
+                readingFile = false
+                guard let (src, list, n) = read else { start(HistoryImport.candidates(fromFile: data, name: name)); return }
+                guard !list.isEmpty else {
+                    fileNote = n == 0 ? "No visits in that file. Check it's the Timeline export, not your saved places." : nil
+                    return
+                }
+                startTimeline(list, from: src)
+            }
+            return
+        }
         if lower.hasSuffix(".xlsx") {
             let c = SheetImport.candidates(sheets: SheetImport.sheets(xlsx: data))
             guard !c.isEmpty else { fileNote = "Couldn't read that spreadsheet. Try File, Download as, CSV, then pick that."; return }
@@ -640,12 +688,23 @@ struct ImportHistoryView: View {
                 mixed = list.contains { $0.been == false }; fileNote = nil; beli = true
                 start(list); return
             }
+            // Swarm's checkins: a venue, where it is and when.
+            if let stops = TimelineImport.stops(csv: rows) {
+                startTimeline(TimelineImport.candidates(stops), from: .swarm); return
+            }
             if SheetImport.looksLikeSheet(rows) {
                 mixed = true; fileNote = nil
                 start(SheetImport.candidates(rows: rows, sheet: name)); return
             }
         }
         start(HistoryImport.candidates(fromFile: data, name: name))
+    }
+
+    private func startTimeline(_ list: [ImportCandidate], from src: TimelineImport.Source) {
+        guard !list.isEmpty else { return }
+        fromApp = src == .timeline ? "Google Maps" : "Swarm"
+        beli = false; mixed = false; kind = .been; fileNote = nil
+        start(list)
     }
 
     /// Pasted Apple Maps links (short ones especially) are swapped for links that carry the place's name.
@@ -728,24 +787,7 @@ struct ImportHistoryView: View {
 
                 Text("Or").font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
 
-                if !startWithBeli { beliTile }
-
-                PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
-                    SourceTile(icon: "camera.viewfinder", title: reading && !fromBeli ? "Reading your screenshots…" : "Screenshots",
-                               sub: "Of a Notes list, a Google or Apple Maps list, an Instagram save…", busy: reading && !fromBeli)
-                }
-                .buttonStyle(.pressable)
-                .disabled(reading)
-
-                Button { importingFile = true } label: {
-                    SourceTile(icon: "tablecells", title: "A spreadsheet", sub: "Excel or CSV, one place a row. Your tiers, prices and tabs come too.")
-                }
-                .buttonStyle(.pressable)
-
-                Button { importingFile = true } label: {
-                    SourceTile(icon: "doc.badge.arrow.up", title: "Google Maps export", sub: "A saved list or starred places from Google Takeout")
-                }
-                .buttonStyle(.pressable)
+                sourceRows
                 if let fileNote { Text(fileNote).font(Typo.caption).foregroundStyle(Theme.primaryText) }
 
                 DisclosureGroup {
@@ -772,6 +814,52 @@ struct ImportHistoryView: View {
             .padding(Theme.margin)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// Every other app, as rows in one card: what to pick, and one line on how to get it out of that app.
+    private var sourceRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("From another app").font(Typo.headline).foregroundStyle(Theme.ink)
+            VStack(spacing: 0) {
+                if !startWithBeli {
+                    PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
+                        SourceRow(icon: "list.number", title: reading && fromBeli ? "Reading your Beli list…" : "Beli",
+                                  sub: "Screenshot Been or Want to try as you scroll. Scores and order come too.", busy: reading && fromBeli)
+                    }
+                    .buttonStyle(.pressable).disabled(reading)
+                    Hairline().padding(.leading, 62)
+                }
+                Button { taps += 1; importingFile = true } label: {
+                    SourceRow(icon: "clock.arrow.circlepath", title: readingFile ? "Reading your Timeline…" : "Google Maps Timeline",
+                              sub: "In Google Maps, open Settings, then Location, then Export Timeline data. Pick the file.", busy: readingFile)
+                }
+                .buttonStyle(.pressable).disabled(readingFile)
+                Hairline().padding(.leading, 62)
+                Button { taps += 1; importingFile = true } label: {
+                    SourceRow(icon: "checkmark.seal", title: "Swarm",
+                              sub: "Ask Foursquare for your data in its privacy settings, then pick the check-ins file.")
+                }
+                .buttonStyle(.pressable)
+                Hairline().padding(.leading, 62)
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots) {
+                    SourceRow(icon: "camera.viewfinder", title: reading && !fromBeli ? "Reading your screenshots…" : "Screenshots",
+                              sub: "Of a Notes list, a Google or Apple Maps list, an Instagram save.", busy: reading && !fromBeli)
+                }
+                .buttonStyle(.pressable).disabled(reading)
+                Hairline().padding(.leading, 62)
+                Button { taps += 1; importingFile = true } label: {
+                    SourceRow(icon: "doc.badge.arrow.up", title: "Google Maps lists",
+                              sub: "Saved lists or starred places from takeout.google.com. Pick the CSV or JSON.")
+                }
+                .buttonStyle(.pressable)
+                Hairline().padding(.leading, 62)
+                Button { taps += 1; importingFile = true } label: {
+                    SourceRow(icon: "tablecells", title: "A spreadsheet", sub: "Excel or CSV, one place a row. Tiers, prices and tabs come too.")
+                }
+                .buttonStyle(.pressable)
+            }
+            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        }
     }
 
     private var beliTile: some View {
@@ -826,7 +914,7 @@ struct ImportHistoryView: View {
 
     private func start(_ candidates: [ImportCandidate]) {
         guard !candidates.isEmpty else { return }
-        total = candidates.count; progress = 0; rows = []; missed = []
+        total = candidates.count; progress = 0; rows = []; missed = []; notFood = 0
         withAnimation { step = .matching }
         let city = store.city
         let region: MKCoordinateRegion? = city.id.isEmpty ? nil
@@ -839,20 +927,31 @@ struct ImportHistoryView: View {
             for chunkStart in stride(from: 0, to: candidates.count, by: 4) {
                 let chunk = Array(candidates[chunkStart..<min(chunkStart + 4, candidates.count)].enumerated())
                 await withTaskGroup(of: (Int, ImportCandidate, [MKMapItem]).self) { g in
-                    for (i, c) in chunk { g.addTask { (chunkStart + i, c, await HistoryImport.match(c, around: region)) } }
+                    for (i, c) in chunk {
+                        g.addTask { (chunkStart + i, c, c.foodOnly ? await TimelineImport.match(c) : await HistoryImport.match(c, around: region)) }
+                    }
                     for await (i, c, items) in g {
                         progress += 1
-                        guard let best = items.first else { misses.append((i, c.query)); continue }
-                        let sure = HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
+                        // A Timeline stop with nothing to eat or drink there was somewhere else: not a miss, just not ours.
+                        guard let best = items.first else { if c.foodOnly { notFood += 1 } else { misses.append((i, c.query)) }; continue }
+                        // A stop is sure when it's at the door; a named one when the name matches too.
+                        let sure = c.foodOnly && c.query.isEmpty ? TimelineImport.distance(c, best) <= 40
+                            : HistoryImport.similarity(c.query, best.name ?? "") >= 0.5
                         let row = Row(candidate: c, options: items, pick: 0, on: (sure || c.address.map { HistoryImport.at($0, best) } == true) && !known.contains(Place(item: best).id),
                                       kind: c.been.map { $0 ? .been : .want } ?? defaultKind)
                         found.append((i, row))
                     }
                 }
             }
-            // One row per real place, in the order they were given.
-            var seen = Set<String>()
-            rows = found.sorted { $0.0 < $1.0 }.map(\.1).filter { r in r.place.map { seen.insert($0.id).inserted } ?? false }
+            // One row per real place, in the order they were given. Two Timeline stops at one place: their days together.
+            var at: [String: Int] = [:], merged: [Row] = []
+            for r in found.sorted(by: { $0.0 < $1.0 }).map(\.1) {
+                guard let id = r.place?.id else { continue }
+                if let j = at[id] {
+                    if !r.candidate.stamps.isEmpty { merged[j].candidate.stamps = TimelineImport.merge(merged[j].candidate.stamps, r.candidate.stamps) }
+                } else { at[id] = merged.count; merged.append(r) }
+            }
+            rows = merged
             missed = misses.sorted { $0.0 < $1.0 }.map(\.1)
             withAnimation { step = .review }
         }
@@ -868,7 +967,9 @@ struct ImportHistoryView: View {
             Section {
                 EmptyView()
             } header: {
-                Text("\(found) \(found == 1 ? "place" : "places") found. Tap a row to fix the match\(mixed ? ", swipe to move it" : "").")
+                Text(fromApp != nil
+                     ? "\(found) \(found == 1 ? "restaurant, café or bar" : "restaurants, cafés and bars") in your \(fromApp == "Swarm" ? "check-ins" : "Timeline"). Tap a row to fix the match.\(notFood > 0 ? " \(notFood) other \(notFood == 1 ? "stop" : "stops") left out." : "")"
+                     : "\(found) \(found == 1 ? "place" : "places") found. Tap a row to fix the match\(mixed ? ", swipe to move it" : "").")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2).textCase(nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -971,7 +1072,10 @@ struct ImportHistoryView: View {
             scored.insert(p.id)
         }
         let newBeen = been.filter { !store.visited($0) && !scored.contains($0.id) }
-        queue.add(newBeen)
+        // Timeline and Swarm days ride along, so the verdict lands on each day you were there.
+        var days: [String: [ImportStamp]] = [:]
+        for r in rows where r.on && r.kind == .been { if let id = r.place?.id { days[id] = r.candidate.stamps } }
+        for p in newBeen { queue.add(p, days: days[p.id] ?? []) }
         if let busiest = Dictionary(grouping: (been + want).filter { !$0.city.isEmpty }, by: \.city).max(by: { $0.value.count < $1.value.count })?.key,
            store.visits.isEmpty { store.cityID = busiest }
         added = (newBeen.count, want.count)
@@ -1077,6 +1181,29 @@ private struct SourceTile: View {
     }
 }
 
+private struct SourceRow: View {
+    let icon: String, title: String, sub: String
+    var busy = false
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35) }
+            }
+            .foregroundStyle(Theme.onPrimary).frame(width: 36, height: 36).emberFill(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
+                Text(sub).font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(minHeight: 60)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct ImportRowView: View {
     @Binding var row: ImportHistoryView.Row
     let already: Bool
@@ -1110,7 +1237,10 @@ private struct ImportRowView: View {
                             Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                             if already {
                                 Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink3)
-                            } else if HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
+                            } else if let last = row.candidate.stamps.first {
+                                Text(ImportStamp.summary(row.candidate.stamps, last: last, kind: p.experience))
+                                    .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
+                            } else if !row.candidate.query.isEmpty, HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
                                 Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
                             } else if let t = row.candidate.tier {
                                 Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: " · "))
@@ -1187,6 +1317,10 @@ struct QuickRateView: View {
                                 Image(systemName: "chevron.right").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                             }
                             Text(p.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                            if let days = queue.stamps[p.id], let last = days.first {
+                                Text(ImportStamp.summary(days, last: last, kind: p.experience))
+                                    .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker)
+                            }
                         }
                         .multilineTextAlignment(.leading)
                         .contentShape(Rectangle())
@@ -1245,9 +1379,19 @@ struct QuickRateView: View {
 
     private func rate(_ p: Place, _ r: Rating) {
         Haptics.verdictSaved()
-        let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
-                      rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
-        store.log(v, rankPosition: nil)
+        // From Timeline or Swarm: one visit for each day you were there, on that day and at that meal. Otherwise today.
+        let days = queue.stamps[p.id] ?? []
+        if days.isEmpty {
+            let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
+                          rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
+            store.log(v, rankPosition: nil)
+        } else {
+            for d in days {
+                let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: d.day, moment: p.experience.moment(hour: d.hour),
+                              rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
+                store.log(v, rankPosition: nil)
+            }
+        }
         withAnimation(Weight.settle) { queue.remove(p); doneCount += 1 }
     }
 }

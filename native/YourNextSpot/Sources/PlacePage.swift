@@ -164,6 +164,11 @@ struct PlacePage: View {
             }
             if Launch.once("-visit"), let v = history.first { sheet = .visit(v) }
             #endif
+            // Opened from a chili or comment push about your visit here: straight to that visit and its comments.
+            if let key = AppRouter.shared.ownVisitToOpen, let v = history.first(where: { $0.id == key }) {
+                AppRouter.shared.ownVisitToOpen = nil
+                sheet = .visit(v)
+            }
             await load()
         }
         .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? "Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {

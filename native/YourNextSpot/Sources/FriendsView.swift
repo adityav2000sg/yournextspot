@@ -5,6 +5,7 @@ struct FriendsView: View {
     @EnvironmentObject var session: Session
     @ObservedObject private var profiles = FriendProfiles.shared
     @ObservedObject private var past = PastVisits.shared
+    @ObservedObject private var router = AppRouter.shared
     /// A NavigationPath, not [Route]: a story card pushes a FriendTake (the spot, with that friend's take up top).
     @State private var path = NavigationPath()
     @State private var showSearch = false
@@ -77,6 +78,8 @@ struct FriendsView: View {
                             if !past.open.isEmpty {
                                 PastVisitsRow().padding(.horizontal, Theme.margin).gapAbove(12).transition(.opacity)
                             }
+                            CrewsSection { id in path.append(Route.crew(id)) }
+                                .padding(.horizontal, Theme.margin).gapAbove(40)
                             yourFriends.padding(.horizontal, Theme.margin).gapAbove(40)
                             FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
                             summary.padding(.horizontal, Theme.margin).gapAbove(28)
@@ -85,7 +88,8 @@ struct FriendsView: View {
                         FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true })
                             .padding(.horizontal, Theme.margin).gapAbove(52)
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
-                        InviteRewardCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
+                        // The invite ladder, one card: 1 friend a Founding stamp, 3 Ember and Saffron, 10 the Scoville finish.
+                        InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
                         ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(52)
                     }
                 }
@@ -95,9 +99,9 @@ struct FriendsView: View {
             }
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
-            // -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the colour reward card.
+            // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the invite ladder.
             .task {
-                if Launch.has("-unlockReveal") || Launch.has("-unlockLocked") {
+                if Launch.has("-invited") || Launch.has("-unlockReveal") || Launch.has("-unlockLocked") {
                     try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("unlock", anchor: .center)
                 }
             }
@@ -111,7 +115,7 @@ struct FriendsView: View {
             #endif
             }
             .refreshable {
-                await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true)
+                await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
@@ -129,6 +133,12 @@ struct FriendsView: View {
             }
             .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
+            // A crew push (or -crew): open that crew on top of Friends.
+            .onReceive(router.$openCrew) { ref in
+                guard let ref else { return }
+                router.openCrew = nil
+                path.append(Route.crew(ref.id))
+            }
             .appDestinations()
             .navigationDestination(for: FriendTake.self) { t in
                 FriendVisitView(visit: t.visit).modifier(TakeZoom(id: t.visit.id))

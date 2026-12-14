@@ -21,8 +21,12 @@ enum PushRoutes {
             router.tab = "friends"
             return true
         case "crew":
-            // No crew screen in this build yet: Friends, where crews will live.
+            // Friends, where crews live, then the crew itself.
             router.tab = "friends"
+            if let id = info["crewId"], !id.isEmpty {
+                router.openCrew = CrewRef(id: id)
+                Task { await Crews.shared.load() }
+            }
             return true
         case "list":
             // A shared list: open it when it's one of ours on this phone, else Home, where your lists are.

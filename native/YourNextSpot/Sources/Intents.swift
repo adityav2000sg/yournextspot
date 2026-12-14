@@ -149,6 +149,8 @@ final class AppRouter: ObservableObject {
     @Published var openSharedList: SharedListRef?
     /// A Chili web page with no screen of its own in the app (someone's Hot Takes): in-app Safari.
     @Published var openWeb: WebRef?
+    /// A crew push ("Sam put you in Thursday dinner lot"): Friends, then that crew.
+    @Published var openCrew: CrewRef?
     /// A chili or comment push about your own visit: the place page opens it once it's up (by client key).
     var ownVisitToOpen: String?
 }

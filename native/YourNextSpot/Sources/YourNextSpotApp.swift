@@ -69,6 +69,8 @@ enum Route: Hashable {
     case guide(GuideProgress.Book)
     /// "Where now?": the Hit list, open ones only, nearest first.
     case whereNow
+    /// A crew: its list, map, taste match and whose turn it is.
+    case crew(String)
 }
 
 struct RootView: View {
@@ -253,6 +255,8 @@ struct RootView: View {
             #if DEBUG
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
+            // -demo -crew: Friends, then the demo crew's page.
+            if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             if Launch.once("-joined") { try? await Task.sleep(for: .seconds(1)); router.openJoined = JoinedRef(id: "demo-joined", name: "Sam") }
             if Launch.once("-pushComment"), let v = store.friendVisits.first { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "comment", info: ["visitId": v.id], title: "") }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }
@@ -555,6 +559,7 @@ extension View {
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
+                case .crew(let id): CrewView(crewId: id)
                 }
             }
         }

@@ -525,6 +525,7 @@ final class CalendarWatch: ObservableObject {
         c.userInfo = ["kind": "calendar"]
         if b.count == 1, let json = try? JSONEncoder().encode(first.place) {
             c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": first.date.timeIntervalSince1970, "booking": first.id]
+            c.categoryIdentifier = TripNudge.category   // one booking: rate it straight from the banner
         }
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "calendar-\(first.id)", content: c, trigger: nil))
     }

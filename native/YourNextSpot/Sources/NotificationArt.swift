@@ -23,7 +23,13 @@ enum NotificationArt {
         let open = UNNotificationAction(identifier: "open", title: "See the list", options: [.foreground],
                                         icon: UNNotificationActionIcon(systemImageName: "list.star"))
         let trip = UNNotificationCategory(identifier: tripCategory, actions: [open], intentIdentifiers: [], options: [])
-        let howWas = UNNotificationCategory(identifier: TripNudge.category, actions: [], intentIdentifiers: [], options: [])
+        // "How was it?": hold the banner and give it a verdict without opening Chili. Tapping the banner still opens the log screen.
+        let verdicts: [(Rating, String)] = [(.obsessed, "heart.fill"), (.goBack, "arrow.uturn.backward"), (.solid, "hand.thumbsup"),
+                                            (.meh, "minus.circle"), (.never, "xmark.circle")]
+        let rate = verdicts.map { r, icon in
+            UNNotificationAction(identifier: "rate-\(r.rawValue)", title: r.word, options: [], icon: UNNotificationActionIcon(systemImageName: icon))
+        }
+        let howWas = UNNotificationCategory(identifier: TripNudge.category, actions: rate, intentIdentifiers: [], options: [])
         UNUserNotificationCenter.current().setNotificationCategories([walk, trip, howWas])
     }
 

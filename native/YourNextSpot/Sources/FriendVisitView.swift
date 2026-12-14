@@ -220,6 +220,23 @@ struct FriendVisitView: View {
     }
 
     private var links: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            // Their take sold you: one tap puts the place on your Hit list.
+            if !store.visited(visit.place) {
+                let on = store.wantToGo.contains(visit.place)
+                CreamButton(title: on ? "On your Hit list" : "I want to go", icon: on ? "checkmark" : "plus") {
+                    store.undoable(on ? "Took \(visit.place.name) off your Hit list" : "Added \(visit.place.name) to your Hit list") {
+                        store.setHitList(visit.place, on: !on)
+                    }
+                }
+                .sensoryFeedback(.selection, trigger: on)
+                .accessibilityHint(on ? "Takes it off your Hit list" : "Saves \(visit.place.name) to your Hit list")
+            }
+            passportLink
+        }
+    }
+
+    private var passportLink: some View {
         ZoomLink(value: Route.friend(visit.friend)) {
             HStack(spacing: 12) {
                 Avatar(friend: visit.friend, size: 32)

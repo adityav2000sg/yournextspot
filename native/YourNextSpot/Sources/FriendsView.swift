@@ -319,7 +319,15 @@ struct FriendsView: View {
                     ForEach(vs) { v in
                         ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
                             .buttonStyle(.row)
-                            .contextMenu { Button("Report post", systemImage: "flag") { reporting = v } }
+                            .contextMenu {
+                                if !store.visited(v.place) {
+                                    let on = store.wantToGo.contains(v.place)
+                                    Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") {
+                                        store.setHitList(v.place, on: !on)
+                                    }
+                                }
+                                Button("Report post", systemImage: "flag") { reporting = v }
+                            }
                     }
                     TextLink(title: "See all of \(first(f.name))'s spots") { path.append(Route.friend(f)) }
                         .frame(maxWidth: .infinity, minHeight: 44)

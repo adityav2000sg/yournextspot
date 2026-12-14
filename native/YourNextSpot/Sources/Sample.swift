@@ -70,7 +70,11 @@ enum Sample {
         let lists = [
             SpotList(id: "l1", name: "Date night", emoji: "🕯️", places: [cicheti, kiln, burnt, candlenut],
                      serverId: "demo-l1", shared: true, shareUrl: AppConfig.apiBase.appending(path: "l/demo").absoluteString),
-            SpotList(id: "l2", name: "Fancy-ish", emoji: "🥂", places: [tippling, level33, brat]),
+            SpotList(id: "l2", name: "Fancy-ish", emoji: "🥂", places: [tippling, level33, brat],
+                     serverId: "demo-l2", role: "owner", collaborators: [friends[1]]),
+            // A list Priya owns and you edit with her.
+            SpotList(id: Store.editorPrefix + "demo-l5", name: "Birthday dinners", emoji: "🎂", places: [odette, candlenut, burnt],
+                     serverId: "demo-l5", role: "editor", owner: friends[0], collaborators: [friends[2]]),
             SpotList(id: "l3", name: "Cheap and cheerful", emoji: "🍜", places: [maxwell, bao, dishoom]),
             SpotList(id: "l4", name: "Laptop cafés", emoji: "💻", places: [commonMan, prufrock, atlasCoffee]),
         ]

@@ -260,8 +260,35 @@ struct SpotList: Identifiable, Codable, Hashable {
     /// Public: anyone with `shareUrl` sees it on the web, and Chili users can save it all ("Steal my list").
     var shared: Bool? = nil
     var shareUrl: String? = nil
+    // R2, lists friends edit together.
+    /// "owner" or "editor". An editor's list is someone else's: it's sent by its server id and never deleted, only left.
+    var role: String? = nil
+    /// Whose list it is (set on lists you edit).
+    var owner: Friend? = nil
+    /// Friends who can edit it, besides the owner.
+    var collaborators: [Friend]? = nil
+    /// The server's version of the list this phone last saw, and its spots then. An edit goes up with the version it
+    /// started from; if someone changed the list since, both sets of changes are merged against these spots.
+    var version: Int64? = nil
+    var baseIDs: [String]? = nil
 
     var isShared: Bool { shared == true && shareUrl != nil }
+    var isEditor: Bool { role == "editor" }
+    /// Everyone on it apart from you: the owner (when it isn't you) and the other editors.
+    func people(except me: String?) -> [Friend] {
+        var seen = Set<String>()
+        return ([owner].compactMap { $0 } + (collaborators ?? [])).filter { $0.id != me && seen.insert($0.id).inserted }
+    }
+    /// "With Priya", "With Priya and Sam", "With Priya and 2 others". Nil for a list only you edit.
+    func withLine(except me: String?) -> String? {
+        let names = people(except: me).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        switch names.count {
+        case 0: return nil
+        case 1: return "With \(names[0])"
+        case 2: return "With \(names[0]) and \(names[1])"
+        default: return "With \(names[0]) and \(names.count - 1) others"
+        }
+    }
 }
 
 struct AreaStamp: Identifiable {
@@ -551,8 +578,17 @@ final class Store: ObservableObject {
         for (id, v) in then where now[id] != v { enqueue(.putVisit(id)) }
         if wantToGo != snap.wantToGo { wantToGo = snap.wantToGo; enqueue(.putList(Self.hitListKey)) }
         let nowL = Dictionary(lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let thenL = Dictionary(snap.lists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        lists = snap.lists
+        // The spots and name go back; what the server knows (version, people, link) stays current, or the undo
+        // would go up against an old version and be merged away.
+        let snapLists = snap.lists.map { l -> SpotList in
+            guard let n = nowL[l.id] else { return l }
+            var l = l
+            l.serverId = n.serverId; l.shared = n.shared; l.shareUrl = n.shareUrl; l.role = n.role; l.owner = n.owner
+            l.collaborators = n.collaborators; l.version = n.version; l.baseIDs = n.baseIDs
+            return l
+        }
+        let thenL = Dictionary(snapLists.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        lists = snapLists
         for id in nowL.keys where thenL[id] == nil { enqueue(.deleteList(id)) }
         for (id, l) in thenL where nowL[id] != l { enqueue(.putList(id)) }
         rankings = snap.rankings
@@ -950,22 +986,23 @@ final class Store: ObservableObject {
             if on, lists[i].shareUrl == nil { lists[i].shareUrl = AppConfig.apiBase.appending(path: "l/demo-\(id)").absoluteString }
             return true
         }
+        guard !lists[i].isEditor else { return false }
         return await saving(on ? "Couldn't share the list." : "Couldn't stop sharing it.") { [weak self] in
-            guard let self, var body = listBody(id) else { return }
-            body.shared = on
-            let (status, data) = try await API.sendReading("PUT", "/lists/\(id)", body: body)
-            guard (200..<300).contains(status) else { throw Self.listError(status, data) }
-            if let out = try? JSONDecoder.api.decode(ListDTO.Out.self, from: data) { adoptServer(out, for: id) }
+            try await self?.putOwnNow(id) { $0.shared = on }
         }
     }
 
-    /// What the server said about a list (its id and link), kept without touching the spots: an edit made while
-    /// this was on its way stays.
+    /// What the server said about a list (its id, link, people and version), kept without touching the spots: an
+    /// edit made while this was on its way stays, and goes up next against this version.
     private func adoptServer(_ out: ListDTO.Out, for id: String) {
         guard let i = lists.firstIndex(where: { $0.id == id }) else { return }
         lists[i].serverId = out.listId ?? lists[i].serverId
         lists[i].shared = out.shared
         lists[i].shareUrl = out.shareUrl
+        lists[i].role = out.role ?? lists[i].role
+        lists[i].owner = out.owner ?? lists[i].owner
+        lists[i].collaborators = out.collaborators ?? lists[i].collaborators
+        if let v = out.version { lists[i].version = v; lists[i].baseIDs = out.items.map { $0.place.place.id } }
         save()
     }
 
@@ -1202,9 +1239,10 @@ final class Store: ObservableObject {
         case .deleteVisit(let id):
             return try await API.send("DELETE", "/visits/\(id)")
         case .putList(let id):
-            guard let body = listBody(id) else { return 200 }
-            return try await API.send("PUT", "/lists/\(id)", body: body)
+            return try await sendList(id)
         case .deleteList(let id):
+            // Someone else's list isn't yours to delete: you step off it.
+            if let sid = Self.editorServerId(id) { return try await API.send("POST", "/lists/by-id/\(sid)/leave") }
             return try await API.send("DELETE", "/lists/\(id)")
         case .block(let id):
             return try await API.send("POST", "/blocks/\(id)")
@@ -1235,7 +1273,110 @@ final class Store: ObservableObject {
     private func listBody(_ id: String) -> ListDTO? {
         if id == Self.hitListKey { return ListDTO(name: "Hit list", emoji: "📌", items: wantToGo.map { .init(placeKey: $0.id, place: .init($0)) }) }
         guard let l = lists.first(where: { $0.id == id }) else { return nil }
-        return ListDTO(name: l.name, emoji: l.emoji, items: l.places.map { .init(placeKey: $0.id, place: .init($0)) })
+        // Always with the version it started from. Not known (an older list, or changed on another phone): 0, which
+        // a list with collaborators turns away with the latest, so nothing of theirs is written over.
+        return ListDTO(name: l.name, emoji: l.emoji, items: l.places.map { .init(placeKey: $0.id, place: .init($0)) },
+                       baseVersion: l.serverId == nil && l.version == nil ? nil : (l.version ?? 0))
+    }
+
+    // MARK: Lists friends edit together (R2)
+
+    /// Lists you edit but someone else owns go by "with-<server id>" on this phone.
+    static let editorPrefix = "with-"
+    static func editorServerId(_ id: String) -> String? {
+        id.hasPrefix(editorPrefix) ? String(id.dropFirst(editorPrefix.count)) : nil
+    }
+
+    /// The list a push or link names by its server id.
+    func list(serverId: String) -> SpotList? { lists.first { $0.serverId == serverId } }
+
+    /// Both sides' changes since `base`: everything either of you added stays; what either of you took off stays off.
+    /// Their order first, then your additions. Without a base (never synced), nothing is taken off: it's a union.
+    static func merge(base: [String]?, mine: [Place], theirs: [Place]) -> [Place] {
+        let mineIDs = Set(mine.map(\.id))
+        let baseIDs = base.map(Set.init) ?? mineIDs.intersection(theirs.map(\.id))
+        let takenOffByMe = baseIDs.subtracting(mineIDs)
+        var out = theirs.filter { !takenOffByMe.contains($0.id) }
+        var have = Set(out.map(\.id))
+        for p in mine where !baseIDs.contains(p.id) && have.insert(p.id).inserted { out.append(p) }
+        return out
+    }
+
+    /// A 409: the list as it is now on the server, with this phone's changes laid over it.
+    private func mergeConflict(_ id: String, with latest: ListDTO.Out) {
+        guard let i = lists.firstIndex(where: { $0.id == id }) else { return }
+        let merged = Self.merge(base: lists[i].baseIDs, mine: lists[i].places, theirs: latest.items.map { $0.place.place })
+        adoptServer(latest, for: id)
+        lists[i].places = merged
+        save()
+    }
+
+    /// One list up to the server, from the sync queue. Yours goes by its key; one you edit by its server id. If
+    /// someone changed it meanwhile (409), their copy comes back: it's merged with yours and sent once more. Never
+    /// written over. Still out of date after that: tried again later, as for a busy server.
+    private func sendList(_ id: String) async throws -> Int {
+        for attempt in 0..<2 {
+            guard let body = listBody(id) else { return 200 }   // gone since; nothing to send
+            let editing = Self.editorServerId(id)
+            let path = editing.map { "/lists/by-id/\($0)/items" } ?? "/lists/\(id)"
+            let (status, data) = try await API.sendReading("PUT", path, body: body)
+            if (200..<300).contains(status) {
+                if let out = try? JSONDecoder.api.decode(ListDTO.Out.self, from: data) { adoptServer(out, for: id) }
+                return status
+            }
+            if status == 409, let c = try? JSONDecoder.api.decode(ListDTO.Conflict.self, from: data) {
+                mergeConflict(id, with: c.list)
+                if attempt == 0 { continue }
+                return 503
+            }
+            // Taken off a list you were editing (or it was deleted): it goes from this phone too.
+            if editing != nil, status == 404 || status == 403 {
+                lists.removeAll { $0.id == id }
+                return 200
+            }
+            return status
+        }
+        return 503
+    }
+
+    /// Owner only: who can edit the list with you (your friends). Shows "Couldn't save. Retry" when it doesn't land.
+    @discardableResult
+    func setEditors(_ id: String, _ ids: [String]) async -> Bool {
+        guard let i = lists.firstIndex(where: { $0.id == id }), !lists[i].isEditor else { return false }
+        if demo {
+            lists[i].collaborators = friends.filter { ids.contains($0.id) }
+            lists[i].role = "owner"
+            return true
+        }
+        return await saving("Couldn't update who edits it.") { [weak self] in
+            try await self?.putOwnNow(id) { $0.collaboratorIds = ids }
+        }
+    }
+
+    /// Steps off a list someone else owns. It goes from this phone now and from the server when the queue sends it.
+    func leaveList(_ l: SpotList) {
+        guard l.isEditor else { return }
+        lists.removeAll { $0.id == l.id }
+        enqueue(.deleteList(l.id))
+    }
+
+    /// Your own list, sent now (not queued) with one change to the body: sharing it, or who edits it. A 409 is merged
+    /// and sent once more, as in the queue.
+    private func putOwnNow(_ id: String, _ change: (inout ListDTO) -> Void) async throws {
+        for attempt in 0..<2 {
+            guard var body = listBody(id) else { return }
+            change(&body)
+            let (status, data) = try await API.sendReading("PUT", "/lists/\(id)", body: body)
+            if (200..<300).contains(status) {
+                if let out = try? JSONDecoder.api.decode(ListDTO.Out.self, from: data) { adoptServer(out, for: id) }
+                return
+            }
+            if status == 409, attempt == 0, let c = try? JSONDecoder.api.decode(ListDTO.Conflict.self, from: data) {
+                mergeConflict(id, with: c.list)
+                continue
+            }
+            throw Self.listError(status, data)
+        }
     }
 
     /// Pull to refresh: push what's waiting, take the server's copy, and let photos follow on their own, so the
@@ -1280,12 +1421,13 @@ final class Store: ObservableObject {
             visits = merged.sorted { $0.visitDate > $1.visitDate }
 
             if !waiting.contains("l:" + Self.hitListKey) {
-                wantToGo = lr.lists.items.first { $0.clientKey == Self.hitListKey }?.items.map { $0.place.place } ?? wantToGo
+                wantToGo = lr.lists.items.first { $0.clientKey == Self.hitListKey && !$0.isEditor }?.items.map { $0.place.place } ?? wantToGo
             }
+            // A list with a change still on its way up stays as this phone has it, version and all: the change goes
+            // up against the version it was made on, and the server's 409 brings any newer edits to merge.
             let local = lists.filter { waiting.contains("l:" + $0.id) }
-            lists = lr.lists.items.filter { $0.clientKey != Self.hitListKey && !waiting.contains("l:" + $0.clientKey) }
-                .map { SpotList(id: $0.clientKey, name: $0.name, emoji: $0.emoji ?? "✨", places: $0.items.map { $0.place.place },
-                                serverId: $0.listId, shared: $0.shared, shareUrl: $0.shareUrl) } + local
+            lists = lr.lists.items.filter { !($0.clientKey == Self.hitListKey && !$0.isEditor) && !waiting.contains("l:" + $0.localID) }
+                .map(\.spotList) + local
             await pullFriends()
             rebuildRankings()
             save()
@@ -1543,7 +1685,8 @@ final class Store: ObservableObject {
         let addW = wants.filter { !haveW.contains($0.id) && !visited($0) }
         if !addW.isEmpty { wantToGo += addW; ops.append(.putList(Self.hitListKey)) }
         var newLists = 0
-        for l in incoming where l.id != Self.hitListKey {
+        // Someone else's list you edited isn't yours to bring back.
+        for l in incoming where l.id != Self.hitListKey && (Self.editorServerId(l.id) == nil || lists.contains { $0.id == l.id }) {
             if let i = lists.firstIndex(where: { $0.id == l.id }) {
                 let ids = Set(lists[i].placeIDs)
                 let more = l.places.filter { !ids.contains($0.id) }
@@ -1552,6 +1695,7 @@ final class Store: ObservableObject {
                 // Comes back as yours alone: the old public link and server id belonged to the list as it was.
                 var l = l
                 l.serverId = nil; l.shared = nil; l.shareUrl = nil
+                l.role = nil; l.owner = nil; l.collaborators = nil; l.version = nil; l.baseIDs = nil
                 lists.append(l); newLists += 1; ops.append(.putList(l.id))
             }
         }
@@ -1725,12 +1869,30 @@ struct ListDTO: Encodable {
     let items: [Item]
     /// Left out: stays as it is. True gives the list a public page (shareUrl); false takes it down.
     var shared: Bool? = nil
+    /// The version the edit started from. On a list with collaborators, a stale one is refused (409, with the latest).
+    var baseVersion: Int64? = nil
+    /// Owner only: the friends who can edit it. Left out: unchanged.
+    var collaboratorIds: [String]? = nil
     struct Out: Decodable {
         let clientKey: String; let name: String; let emoji: String?; let items: [Item]
         var listId: String? = nil
         var shared: Bool? = nil
         var shareUrl: String? = nil
+        var role: String? = nil
+        var owner: Friend? = nil
+        var collaborators: [Friend]? = nil
+        var version: Int64? = nil
+        var isEditor: Bool { role == "editor" }
+        /// The ID it goes by on this phone: your own by its key, someone else's by theirs (keys only differ per owner).
+        var localID: String { isEditor ? Store.editorPrefix + (listId ?? clientKey) : clientKey }
+        var spotList: SpotList {
+            SpotList(id: localID, name: name, emoji: emoji ?? "✨", places: items.map { $0.place.place },
+                     serverId: listId, shared: shared, shareUrl: shareUrl, role: role, owner: owner,
+                     collaborators: collaborators, version: version, baseIDs: items.map { $0.place.place.id })
+        }
     }
+    /// The 409's body: the list as it is now.
+    struct Conflict: Decodable { let list: Out }
 }
 
 struct FeedItem: Decodable {

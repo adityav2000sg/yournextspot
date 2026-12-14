@@ -29,13 +29,18 @@ enum PushRoutes {
             }
             return true
         case "list":
-            // A shared list: open it when it's one of ours on this phone, else Home, where your lists are.
+            // A list you edit with friends ("Priya added Kiln"): the push names its server id, which this phone keeps
+            // on each list. Not here yet (you've just been added): catch up first, then open it. Else Home.
             let store = Store.shared
-            if let id = info["listId"], store.lists.contains(where: { $0.id == id }) {
-                router.openList = ListRef(id: id)
+            guard let id = info["listId"], !id.isEmpty else { router.tab = "home"; return true }
+            if let l = store.list(serverId: id) ?? store.lists.first(where: { $0.id == id }) {
+                router.openList = ListRef(id: l.id)
             } else {
                 router.tab = "home"
-                Task { await store.refresh() }
+                Task {
+                    await store.refresh()
+                    if let l = store.list(serverId: id) { router.openList = ListRef(id: l.id) }
+                }
             }
             return true
         default:

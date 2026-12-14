@@ -4,21 +4,6 @@ import MapKit
 import Vision
 import ImageIO
 
-// MARK: - Where a Hit list spot came from ("From TikTok")
-
-/// Kept on this phone by place id: the server's list items have no room for it. Shown on Hit list rows.
-enum SavedFrom {
-    private static let key = "savedFrom"
-    static func text(_ placeID: String) -> String? { (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[placeID] }
-    static func set(_ placeID: String, _ text: String) {
-        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
-        all[placeID] = text
-        // A few hundred at most: the oldest reasons matter least, and nobody misses them.
-        if all.count > 400 { all.removeValue(forKey: all.keys.first { $0 != placeID }!) }
-        UserDefaults.standard.set(all, forKey: key)
-    }
-}
-
 // MARK: - Finding the place in what was shared
 
 /// POST /links/read: the server reads a TikTok, Instagram or web page and pulls out what look like place names.
@@ -405,7 +390,8 @@ struct ShareInSheet: View {
     }
 
     private func add(_ p: Place) {
-        SavedFrom.set(p.id, model.source)
+        // The row says where it came from, like a friend's: "From TikTok".
+        WantReasons.shared.set(p.id, friend: model.source.hasPrefix("From ") ? String(model.source.dropFirst(5)) : model.source)
         store.undoable("Added \(p.name) to your Hit list") { store.setHitList(p, on: true) }
         dismiss()
     }

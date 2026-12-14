@@ -324,7 +324,7 @@ struct VisitDetailView: View {
                     if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: "What you had") }
                     facts
                     // A shared visit: who else came, how they rated it, their photos and the split.
-                    if visit.outingId != nil { TogetherSection(visit: visit) }
+                    if visit.outingId != nil { TogetherSection(visit: visit) } else { GuestLinksSection(visit: visit) }
                     if !visit.note.isEmpty {
                         Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)

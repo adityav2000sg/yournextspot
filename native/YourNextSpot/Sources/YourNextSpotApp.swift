@@ -208,12 +208,23 @@ struct RootView: View {
             NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations() }
                 .environmentObject(store).environmentObject(session)
         }
+        .sheet(item: $router.openFriendVisit) { v in
+            NavigationStack {
+                FriendVisitView(visit: v).appDestinations()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openFriendVisit = nil } } }
+            }
+            .environmentObject(store).environmentObject(session)
+        }
+        .sheet(item: $router.openJoined) { j in JoinedSheet(ref: j).environmentObject(store).environmentObject(session) }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }
         .task {
             #if DEBUG
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
+            // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
+            if Launch.once("-joined") { try? await Task.sleep(for: .seconds(1)); router.openJoined = JoinedRef(id: "demo-joined", name: "Sam") }
+            if Launch.once("-pushComment"), let v = store.friendVisits.first { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "comment", info: ["visitId": v.id], title: "") }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }
             // Screenshots: -storyCard writes the three Instagram story cards to the app's tmp folder (story-type.png,
             // story-match.png, story-list.png).

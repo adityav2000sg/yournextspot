@@ -209,8 +209,43 @@ struct ListDetailView: View {
     @State private var adding = false
     @State private var saving: Place?
     @State private var sharing: ShareCardContent?
+    /// Select mode: tick spots, then move them to another list or take them off this one. `-selectList` starts in it.
+    @State private var selecting = Launch.has("-selectList")
+    @State private var picked: Set<String> = []
+    @State private var moving = false
 
     private var isHitList: Bool { listID == Store.hitListKey }
+
+    private func toggle(_ id: String) {
+        withAnimation(.easeOut(duration: 0.15)) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
+    }
+
+    private func endSelecting() {
+        withAnimation(.easeOut(duration: 0.2)) { selecting = false; picked = [] }
+    }
+
+    private func spots(_ n: Int) -> String { n == 1 ? "1 spot" : "\(n) spots" }
+
+    /// Ticked spots onto another list and off this one, as one change Undo takes back.
+    private func move(to id: String, named target: String) {
+        let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
+        guard !chosen.isEmpty else { return }
+        withAnimation(.snappy) {
+            store.undoable("Moved \(spots(chosen.count)) to \(target)") {
+                for p in chosen { store.set(p, inList: id, on: true); store.set(p, inList: listID, on: false) }
+            }
+        }
+        endSelecting()
+    }
+
+    private func removePicked(from name: String) {
+        let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
+        guard !chosen.isEmpty else { return }
+        withAnimation(.snappy) {
+            store.undoable("Took \(spots(chosen.count)) off \(name)") { for p in chosen { store.set(p, inList: listID, on: false) } }
+        }
+        endSelecting()
+    }
 
     private func remove(_ p: Place, from name: String) {
         withAnimation(.snappy) { store.undoable("Took \(p.name) off \(name)") { store.set(p, inList: listID, on: false) } }
@@ -236,10 +271,13 @@ struct ListDetailView: View {
                         Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         LazyVStack(spacing: 0) {
                             ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
-                                ZoomLink(value: Route.place(p)) {
-                                    ListSpotRow(place: p, been: store.visited(p),
-                                                zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil)
-                                }
+                                let row = ListSpotRow(place: p, been: store.visited(p),
+                                                      zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil)
+                                if selecting {
+                                    SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
+                                        .transition(.opacity)
+                                } else {
+                                ZoomLink(value: Route.place(p)) { row }
                                 .buttonStyle(.row)
                                 .swipeRow("list-\(p.id)", [
                                     .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
@@ -251,11 +289,12 @@ struct ListDetailView: View {
                                     Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) }
                                     Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
                                 }
-                                if i < places.count - 1 { EmberHairline(inset: ListSpotRow.thumb + 16) }
+                                }
+                                if i < places.count - 1 { EmberHairline(inset: ListSpotRow.thumb + 16 + (selecting ? 42 : 0)) }
                             }
                         }
                     }
-                    EmberButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 6)
+                    if !selecting { EmberButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 6) }
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
@@ -264,8 +303,26 @@ struct ListDetailView: View {
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selecting {
+                SelectBar(count: picked.count, noun: ("spot", "spots"), onMove: { moving = true }, onDelete: { removePicked(from: name) })
+            }
+        }
+        .sensoryFeedback(.selection, trigger: picked)
+        .sensoryFeedback(.impact(weight: .light), trigger: selecting)
+        .sheet(isPresented: $moving) {
+            ListPickerSheet(title: "Move \(spots(picked.count)) to…", excluding: listID) { id, target in move(to: id, named: target) }
+        }
         .toolbar {
-            if !isHitList {
+            if !places.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(selecting ? "Done" : "Select") {
+                        if selecting { endSelecting() } else { withAnimation(.easeOut(duration: 0.2)) { selecting = true } }
+                    }
+                    .fontWeight(selecting ? .semibold : .regular)
+                }
+            }
+            if !isHitList && !selecting {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Rename", systemImage: "pencil") { renaming = true }

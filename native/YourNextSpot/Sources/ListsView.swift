@@ -382,6 +382,10 @@ struct ListSpotRow: View {
 
     private var what: String {
         let area = (place.areaName ?? place.area).ifEmpty(place.city)
+        #if !APPCLIP
+        // Shared in from TikTok, Instagram or a link: where it came from, so you remember why it's here.
+        if let from = SavedFrom.text(place.id) { return [place.realCuisine ?? place.experience.single, from].joined(separator: " · ") }
+        #endif
         return [place.realCuisine ?? place.experience.single, area].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

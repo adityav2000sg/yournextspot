@@ -321,10 +321,15 @@ struct ReceiptButton: View {
     var body: some View {
         Button {
             if AppConfig.demo {
-                read = ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
-                                           ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
-                                   total: 124.70, currency: "S$", subtotal: 104,
-                                   charges: [ReceiptItem(name: "Service charge 10%", price: 10.40), ReceiptItem(name: "GST 9%", price: 10.30)])
+                read = DemoSpots.singapore
+                    ? ReceiptRead(items: [ReceiptItem(name: "Crab spaghettini", price: 38), ReceiptItem(name: "Burrata", price: 26),
+                                          ReceiptItem(name: "Negroni", price: 24, unsure: true), ReceiptItem(name: "Tiramisu", price: 16)],
+                                  total: 124.70, currency: "S$", subtotal: 104,
+                                  charges: [ReceiptItem(name: "Service charge 10%", price: 10.40), ReceiptItem(name: "GST 9%", price: 10.30)])
+                    : ReceiptRead(items: [ReceiptItem(name: "Cacio e pepe", price: 28), ReceiptItem(name: "Burrata", price: 22),
+                                          ReceiptItem(name: "Negroni", price: 18, unsure: true), ReceiptItem(name: "Tiramisu", price: 14)],
+                                  total: 89.28, currency: "$", subtotal: 82,
+                                  charges: [ReceiptItem(name: "Sales tax 8.875%", price: 7.28)])
             } else if VNDocumentCameraViewController.isSupported {
                 choosing = true
             } else {

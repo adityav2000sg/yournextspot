@@ -22,8 +22,8 @@ enum Currency {
         return Locale(identifier: "und_\(country.uppercased())").currency?.identifier
     }
 
-    /// Your phone's own currency.
-    static var home: String { Locale.current.currency?.identifier ?? "SGD" }
+    /// Your phone's own currency: the region's (Settings > General > Language & Region), else dollars.
+    static var home: String { Locale.current.currency?.identifier ?? code(forCountry: Locale.current.region?.identifier ?? "") ?? "USD" }
 
     /// What a saved symbol means. "$" depends on where you were, so the spot's country breaks the tie.
     static func code(forSymbol s: String, country: String) -> String? {

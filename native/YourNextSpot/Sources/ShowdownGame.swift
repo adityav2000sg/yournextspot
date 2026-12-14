@@ -604,7 +604,7 @@ final class Showdown: ObservableObject {
 
     private static var demoNearby: [SDCard] {
         let s = Store.shared
-        let all = s.places.filter { $0.city == "Singapore" }
+        let all = s.places.filter { $0.city == DemoSpots.place("cicheti").city }
         return all.prefix(10).map { p in SDCard(place: p, from: [], rating: s.visits(at: p).first?.rating) }
     }
 

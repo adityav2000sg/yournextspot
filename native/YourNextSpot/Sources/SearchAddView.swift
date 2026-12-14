@@ -108,7 +108,7 @@ struct SearchAddView: View {
             if !apple.query.isEmpty {
                 Button { withAnimation(.snappy) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
                     .accessibilityLabel("Clear search")
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, 16)

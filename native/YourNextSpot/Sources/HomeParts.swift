@@ -91,14 +91,14 @@ struct HomeHero: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        Button { withAnimation(.snappy) { kind = nil } } label: {
+                        Button { withAnimation(Weight.settle) { kind = nil } } label: {
                             Chip(text: "All \(store.spotCount)", selected: kind == nil, overImagery: true)
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(kind == nil ? .isSelected : [])
                         if kinds.count > 1 {
                             ForEach(kinds) { e in
-                                Button { withAnimation(.snappy) { kind = kind == e ? nil : e } } label: {
+                                Button { withAnimation(Weight.settle) { kind = kind == e ? nil : e } } label: {
                                     Chip(text: e.name, selected: kind == e, overImagery: true)
                                 }
                                 .buttonStyle(.pressable)
@@ -420,7 +420,7 @@ struct TonightCard: View {
             // Shown everything nearby: say so, and start the round again next tap.
             stuck += 1
             Self.seen.removeAll()
-            withAnimation(.snappy) { outOfIdeas = true }
+            withAnimation(Weight.settle) { outOfIdeas = true }
             return
         }
         outOfIdeas = false
@@ -520,7 +520,7 @@ struct TonightCard: View {
             await weather.refresh(city: store.city)
             await choose()
         }
-        .animation(.snappy, value: shown)
+        .animation(Weight.settle, value: shown)
         .onChange(of: store.city.id) { swapped = nil }
         .animation(.spring(duration: 0.45), value: swapped)
         .sensoryFeedback(.impact(weight: .light), trigger: swaps)
@@ -575,7 +575,7 @@ struct TonightCard: View {
                 }
                 .buttonStyle(.pressable)
                 .id(place.id)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)), removal: .opacity))
+                .transition(.opacity)
                 .overlay(alignment: .topTrailing) {
                     Button { Task { await shuffle() } } label: {
                         Group {
@@ -742,11 +742,11 @@ struct BestOfCard: View {
                     // Scrolls sideways on a small phone or with large text, rather than squashing the pills.
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            Button { withAnimation(.snappy) { kind = nil } } label: { Chip(text: "Overall", selected: current == nil) }
+                            Button { withAnimation(Weight.settle) { kind = nil } } label: { Chip(text: "Overall", selected: current == nil) }
                                 .buttonStyle(.pressable)
                                 .accessibilityAddTraits(current == nil ? .isSelected : [])
                             ForEach(kinds) { e in
-                                Button { withAnimation(.snappy) { kind = e } } label: { Chip(text: e.name, selected: e == current) }
+                                Button { withAnimation(Weight.settle) { kind = e } } label: { Chip(text: e.name, selected: e == current) }
                                     .buttonStyle(.pressable)
                                     .accessibilityAddTraits(e == current ? .isSelected : [])
                             }

@@ -37,7 +37,7 @@ struct DropPin<Content: View>: View {
             }
             .onAppear {
                 guard !shown else { return }
-                withAnimation(.spring(duration: 0.5, bounce: 0.45).delay(delay)) { shown = true }
+                withAnimation(Weight.settle.delay(delay)) { shown = true }
                 if pulse { withAnimation(.easeOut(duration: 1.1).delay(delay + 0.2)) { ring = true } }
             }
     }

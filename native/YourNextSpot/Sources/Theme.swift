@@ -222,15 +222,16 @@ extension View {
 
 // MARK: - Motion
 
-/// Buttons and cards give a little under your thumb.
+/// Buttons and cards give a little under your thumb, with a light tap, and settle back heavily.
 struct PressableStyle: ButtonStyle {
+    /// Light by default; ember-filled cards that are a screen's main action press heavier.
+    var feel: SensoryFeedback = PressFeel.secondary
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.emberPressed, configuration.isPressed)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(!enabled ? 0.45 : 1)
-            .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
+            .weightedPress(configuration.isPressed, feel: feel)
     }
 }
 
@@ -249,9 +250,10 @@ extension View {
 
 extension ButtonStyle where Self == PressableStyle {
     static var pressable: PressableStyle { PressableStyle() }
+    static func pressable(_ feel: SensoryFeedback) -> PressableStyle { PressableStyle(feel: feel) }
 }
 
-/// Rows and cards rise into place one after another.
+/// Rows and cards fade in and settle one after another: a fade on the heavy spring, nothing slides.
 struct StaggerIn: ViewModifier {
     let index: Int
     var step: Double = 0.05
@@ -259,10 +261,9 @@ struct StaggerIn: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 14)
             .onAppear {
                 guard !shown else { return }
-                withAnimation(.spring(duration: 0.5, bounce: 0.25).delay(Double(min(index, 10)) * step)) { shown = true }
+                withAnimation(Weight.settle.delay(Double(min(index, 10)) * step)) { shown = true }
             }
     }
 }

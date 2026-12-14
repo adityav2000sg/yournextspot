@@ -38,7 +38,7 @@ struct CalendarInboxView: View {
                             ForEach(m.bookings) { b in
                                 BookingCard(booking: b, log: { logging = b },
                                             hide: { withAnimation(.snappy) { watch.hide(b) } })
-                                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                                    .transition(.opacity)
                             }
                         } header: {
                             HStack {

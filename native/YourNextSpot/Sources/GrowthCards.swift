@@ -127,7 +127,6 @@ struct InviteRewardCard: View {
     @State private var rise = false
     @State private var sheen: CGFloat = 0
     @State private var sheening = false
-    @State private var cheer = 0
     @State private var trying: ShareCardContent?
 
     private static let cardHeight: CGFloat = 110
@@ -205,17 +204,16 @@ struct InviteRewardCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Ember.band, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .sameInBothModes()
-        .sensoryFeedback(.success, trigger: cheer)
         .onScrollVisibilityChange(threshold: 0.6) { if $0 { reveal() } }
     }
 
-    /// Once ever, the first time the unlocked card is on screen: the cards spring up, one sheen crosses them, a success tap.
+    /// Once ever, the first time the unlocked card is on screen: the cards spring up, one sheen crosses them, and the unlock haptic swells and lands.
     /// With Reduce Motion they only fade in.
     private func reveal() {
         guard isUnlocked, !revealed, !rise else { return }
         rise = true
         revealed = true
-        cheer += 1
+        Haptics.unlocked()
         guard !still else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(520))
@@ -236,7 +234,7 @@ struct InviteRewardCard: View {
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
                 .offset(y: waiting && !still ? 44 : 0)
                 .opacity(waiting ? 0 : 1)
-                .animation(still ? .easeInOut(duration: 0.45) : .spring(duration: 0.6, bounce: 0.38).delay(Double(i) * 0.09), value: rise)
+                .animation(still ? .easeInOut(duration: 0.45) : Weight.settle.delay(Double(i) * 0.09), value: rise)
         }
         .overlay {
             if sheening {

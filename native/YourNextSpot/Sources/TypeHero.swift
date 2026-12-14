@@ -185,7 +185,6 @@ struct TypePageView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var added = false
     @State private var pastHero = false
-    @State private var credTaps = 0
     @State private var openList: GuideProgress.Book?
 
     var body: some View {
@@ -293,7 +292,6 @@ struct TypePageView: View {
                 let list = c.lists.first
                 Button {
                     guard let list else { return }
-                    credTaps += 1
                     openList = GuideProgress.shared.book(for: list)
                 } label: {
                     HStack(alignment: .center, spacing: 12) {
@@ -320,7 +318,6 @@ struct TypePageView: View {
                 .accessibilityHint(list.map { "Opens \($0.title)" } ?? "")
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: credTaps)
     }
 
     private func article(_ title: String) -> String {

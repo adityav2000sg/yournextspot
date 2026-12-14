@@ -35,6 +35,7 @@ struct HomeView: View {
         await CalendarWatch.shared.scan(store: store)
         await WeatherPicks.shared.refresh(city: store.city, force: true)
         await TalkedAbout.shared.load(city: store.city, store: store, force: true)
+        await HotRightNow.shared.load(store.city, force: true)
         let left = 0.9 - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         withAnimation(Weight.settle) { refreshing = false }
@@ -176,6 +177,9 @@ struct HomeView: View {
                     }
 
                     listsShelf
+
+                    // What people on Chili have logged most here in the last two weeks (hides itself when there's nothing).
+                    HotRightNowShelf().scrollReveal().gapAbove(Self.section)
 
                     // What the city's food press is writing about (hides itself when we have nothing for this city).
                     TalkedAboutShelf().scrollReveal().gapAbove(Self.section)

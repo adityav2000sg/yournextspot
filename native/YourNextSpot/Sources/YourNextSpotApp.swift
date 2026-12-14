@@ -9,7 +9,12 @@ import CoreSpotlight
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
-    init() { OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
+    init() {
+        OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
+        #if !APPCLIP
+        WatchBridge.shared.start()
+        #endif
+    }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -102,6 +107,9 @@ struct RootView: View {
             .tint(Theme.primary)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+            // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
+            .onOpenURL { Attribution.note($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { Attribution.note(u) } }
             .transition(.opacity)
         } else {
             tabs
@@ -137,6 +145,7 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .task(id: session.user?.id) {
             if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() }
+            await Attribution.sendIfNeeded(userID: session.user?.id)
             await askAboutPhotos()
         }
         .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
@@ -174,9 +183,10 @@ struct RootView: View {
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { handle(u) } }
         // A spot picked from iPhone search opens its place page.
         .onContinueUserActivity(CSSearchableItemActionType) { a in
-            guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String,
-                  let enc = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-                  let url = URL(string: "yournextspot://place/\(enc)") else { return }
+            guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+            let list = id.hasPrefix(SpotlightIndex.listPrefix)
+            guard let enc = String(id.dropFirst(list ? SpotlightIndex.listPrefix.count : 0)).addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                  let url = URL(string: "yournextspot://\(list ? "mylist" : "place")/\(enc)") else { return }
             handle(url)
         }
         .onChange(of: router.tab) { _, t in if let t { tab = t; router.tab = nil } }
@@ -207,6 +217,14 @@ struct RootView: View {
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
         #endif
+        .sheet(item: $router.openList) { l in
+            NavigationStack { ListDetailView(listID: l.id).appDestinations() }.environmentObject(store).environmentObject(session)
+        }
+        // "Show my best Japanese": the ranking, cut to that kind or cuisine.
+        .sheet(item: $router.openBest) { b in
+            NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations() }
+                .environmentObject(store).environmentObject(session)
+        }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }
@@ -231,6 +249,11 @@ struct RootView: View {
             #if !APPCLIP
             if let v = Launch.value("-shareIn"), Launch.once("-shareIn") { try? await Task.sleep(for: .seconds(1)); shareIn.seedDemo(v) }
             #endif
+            // Screenshots: -showBest bar (or restaurant, coffee, or a cuisine like Japanese) opens what Siri's "Show my best" opens.
+            if Launch.once("-showBest") {
+                let v = Launch.value("-showBest") ?? ""
+                router.openBest = BestRef(kind: Experience(rawValue: v), cuisine: Experience(rawValue: v) == nil && !v.hasPrefix("-") && !v.isEmpty ? v : nil)
+            }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
             #endif
             if Launch.value("-showdown") != nil {
@@ -258,6 +281,7 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        Attribution.note(url)
         // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
         if url.isFileURL { router.importFile = FileRef(url: url); return }
         if PhoneCheck.handle(url) { return }
@@ -285,6 +309,11 @@ struct RootView: View {
         if url.host() == "log" { router.logNearest(); return }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
             trips.showPlace = store.place(id)
+            return
+        }
+        // One of your own lists, from iPhone search. (yournextspot://list/<token> is kept for shared lists.)
+        if url.host() == "mylist", let id = parts.first?.removingPercentEncoding {
+            if store.lists.contains(where: { $0.id == id }) { router.openList = ListRef(id: id) }
             return
         }
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)

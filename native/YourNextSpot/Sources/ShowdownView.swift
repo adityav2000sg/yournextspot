@@ -1009,7 +1009,7 @@ struct SDWinnerScreen: View {
             .padding(.horizontal, 8).padding(.top, 6)
         }
         .padding(.horizontal, 16)
-        .appStoreOverlay(isPresented: $getChili) { SKOverlay.AppClipConfiguration(position: .bottom) }
+        .appStoreOverlay(isPresented: $getChili) { ShareLinks.clipOverlay(.showdown) }
     }
     #else
     private func actions(_ place: Place, _ w: SDCard) -> some View {

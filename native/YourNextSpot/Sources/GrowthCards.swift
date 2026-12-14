@@ -104,7 +104,7 @@ struct MiniShareCard: View {
     static func width(_ height: CGFloat) -> CGFloat { height * 360 / 640 }
     var body: some View {
         let s = height / 640
-        ShareCardView(content: content, paint: paint, link: ShareLinks.appStore ?? AppConfig.apiBase)
+        ShareCardView(content: content, paint: paint, link: ShareLinks.appStore(.shareCard))
             .scaleEffect(s, anchor: .topLeading)
             .frame(width: Self.width(height), height: height, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -335,7 +335,7 @@ struct VenueTableCard: View {
                 .background(cream, in: Capsule())
             }
             Spacer(minLength: 0)
-            QRCode(text: ShareLinks.appStore?.absoluteString ?? AppConfig.apiBase.absoluteString)
+            QRCode(text: ShareLinks.appStore(.venue).absoluteString)
                 .frame(width: 150, height: 150)
                 .padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             Text("Scan to keep your own list of the best restaurants, cafés and bars.")

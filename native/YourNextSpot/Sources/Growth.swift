@@ -220,7 +220,7 @@ struct InviteAskCard: View {
 final class AppNews: ObservableObject {
     static let shared = AppNews()
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
-    static let storeURL = URL(string: "https://apps.apple.com/app/id6843389615")!
+    static var storeURL: URL { ShareLinks.appStorePage }
 
     /// The newer version on the App Store, when there is one you haven't waved away.
     @Published private(set) var available: String?

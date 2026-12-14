@@ -1,16 +1,39 @@
 import SwiftUI
+import StoreKit
 import CoreImage.CIFilterBuiltins
 
 // MARK: - Share cards: a story-sized poster of a spot, coloured by how much you loved it
 
 enum ShareLinks {
-    /// Chili on the App Store: every poster, card and recap carries it, so whoever sees one can get the app.
-    static let appStore: URL? = URL(string: "https://apps.apple.com/app/id6843389615")
+    /// Where an App Store link was shared from, as App Store Connect's campaign (`ct`), so App Analytics can say
+    /// which card, link or page brought each download.
+    enum Source: String, CaseIterable {
+        case invite, guest, list, city, hottakes, venue, showdown, clip, shareCard = "share-card", story
+    }
 
-    @MainActor static func download(_ session: Session) -> URL {
+    /// Chili on the App Store. Every App Store link in the app comes from here, tagged with where it was shared.
+    static func appStore(_ source: Source) -> URL {
+        var c = URLComponents(string: "https://apps.apple.com/app/id6843389615")!
+        c.queryItems = [URLQueryItem(name: "ct", value: source.rawValue)]
+        return c.url!
+    }
+
+    /// The plain App Store page (for updating, not for sharing: an update isn't a download to attribute).
+    static let appStorePage = URL(string: "https://apps.apple.com/app/id6843389615")!
+
+    /// A spot's share card: every poster, card and recap carries a link, so whoever sees one can get the app.
+    static var appStore: URL? { appStore(.shareCard) }
+
+    /// The App Clip's "Get Chili" sheet, tagged the same way.
+    static func clipOverlay(_ source: Source) -> SKOverlay.AppClipConfiguration {
+        let c = SKOverlay.AppClipConfiguration(position: .bottom)
+        c.campaignToken = source.rawValue
+        return c
+    }
+
+    @MainActor static func download(_ session: Session, from source: Source = .shareCard) -> URL {
         // Posters are public: never your invite link (it carries a key that makes whoever opens it a friend).
-        if let appStore { return appStore }
-        return AppConfig.apiBase
+        appStore(source)
     }
 }
 
@@ -22,6 +45,8 @@ struct ShareCardContent: Identifiable {
     var rankLine: String?
     var dateLine: String?
     var photo: UIImage?
+    /// "No. 0142", the sharer's founding number, small in the corner by the App Store line.
+    var memberNo: String? = nil
 
     @MainActor
     static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
@@ -34,7 +59,8 @@ struct ShareCardContent: Identifiable {
                                 rankLine: ranked.count > 1 ? rank : nil,
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
                                 // Chose the venue's photo as this spot's cover: the poster uses it too.
-                                photo: CoverPrefs.shared.usesVenue(place.id) ? nil : visit?.photoFiles.first.flatMap(Photos.load))
+                                photo: CoverPrefs.shared.usesVenue(place.id) ? nil : visit?.photoFiles.first.flatMap(Photos.load),
+                                memberNo: Session.shared.memberNumberText)
     }
 
     var kicker: String {
@@ -163,6 +189,10 @@ struct ShareCardView: View {
                         Text("Chili on the App Store").font(.system(size: 12)).opacity(0.8)
                     }
                     Spacer(minLength: 0)
+                    if let n = content.memberNo {
+                        Text(n).font(.system(size: 12, weight: .semibold).monospacedDigit()).tracking(0.4).opacity(0.7)
+                            .accessibilityLabel("Member number \(n.dropFirst(4))")
+                    }
                 }
                 .padding(.top, 16)
                 .overlay(alignment: .top) { Rectangle().fill(ink.opacity(0.18)).frame(height: 1) }

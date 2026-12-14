@@ -374,10 +374,8 @@ struct TasteShareCard: View {
             }
             Spacer(minLength: 24)
             HStack(spacing: 12) {
-                if let url = ShareLinks.appStore {
-                    QRCode(text: url.absoluteString).frame(width: 42, height: 42)
-                        .padding(5).background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                }
+                QRCode(text: ShareLinks.appStore(.shareCard).absoluteString).frame(width: 42, height: 42)
+                    .padding(5).background(.white, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Find your taste match").font(.system(size: 14, weight: .semibold))
                     Text("Chili on the App Store").font(.system(size: 12)).opacity(0.8)

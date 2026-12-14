@@ -162,10 +162,11 @@ struct PlacePage: View {
                 if let c = Launch.value("-cost") { v.answers["cost"] = c }
                 sheet = .edit(v)
             }
+            if Launch.once("-visit"), let v = history.first { sheet = .visit(v) }
             #endif
             await load()
         }
-        .confirmationDialog("Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? "Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable("Deleted your visit to \(d.place.name)") { store.deleteVisit(d) } } } }
         }
         .sensoryFeedback(.selection, trigger: opened)

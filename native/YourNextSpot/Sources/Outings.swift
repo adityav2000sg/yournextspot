@@ -1,0 +1,608 @@
+import SwiftUI
+
+// MARK: - Shared visits
+//
+// Log a spot with friends and they're tagged: each gets one notification, and it goes into their Passport once they
+// add their own rating. Shared by everyone who was there: the place, the day, who came, the photos and the bill.
+// Each person's own: their rating, rank, vibes, what they had and their note. Deleting yours leaves theirs alone.
+// Server: server/src/routes/outings.ts.
+
+/// The table's bill and how it's split. The same shape the server checks.
+struct OutingBill: Codable, Hashable {
+    enum Mode: String, Codable, CaseIterable, Hashable {
+        case even, percent, amount
+        var label: String {
+            switch self { case .even: "Evenly"; case .percent: "By %"; case .amount: "By amount" }
+        }
+    }
+    /// One person's part: someone on Chili (userId) or a name. `value` is a % or an amount, by the mode.
+    struct Part: Codable, Hashable {
+        var userId: String? = nil
+        var name: String? = nil
+        var value: Double? = nil
+    }
+    var currency: String
+    var total: Double
+    var mode: Mode
+    var parts: [Part]
+
+    /// Why it doesn't add up, in the app's voice, or nil when it's fine. Mirrors the server's check.
+    var problem: String? {
+        if mode == .even { return nil }
+        if parts.contains(where: { $0.value == nil }) { return "Every share needs a number." }
+        let sum = parts.reduce(0) { $0 + ($1.value ?? 0) }
+        if mode == .percent {
+            return abs(sum - 100) <= 0.5 ? nil : "The shares come to \(Self.number(sum))%, not 100%."
+        }
+        return abs(sum - total) <= 0.01 * Double(parts.count) ? nil
+            : "The shares come to \(Money.format(currency, sum)), not \(Money.format(currency, total))."
+    }
+
+    /// What each person pays, to the cent. The last person takes the leftover cent, as on the server.
+    var amounts: [Double] {
+        let r = { (x: Double) in (x * 100).rounded() / 100 }
+        if mode == .amount { return parts.map { r($0.value ?? 0) } }
+        var each = parts.map { r(mode == .even ? total / Double(max(1, parts.count)) : total * ($0.value ?? 0) / 100) }
+        if !each.isEmpty { each[each.count - 1] = r(each[each.count - 1] + total - each.reduce(0, +)) }
+        return each
+    }
+
+    static func number(_ x: Double) -> String {
+        x.rounded() == x ? String(Int(x)) : String(format: "%.1f", x)
+    }
+}
+
+struct OutingTagBody: Encodable {
+    let friendIds: [String]
+    let guests: [String]
+    let bill: OutingBill?
+}
+
+/// One shared visit, as the server shows it to you.
+struct Outing: Decodable, Identifiable {
+    struct You: Decodable { let status: String; let clientKey: String? }
+    struct Member: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let avatarVersion: Int64?
+        let status: String
+        let visitId: String?
+        let verdict: Int?
+        var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
+        var first: String { name.split(separator: " ").first.map(String.init) ?? name }
+        var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
+        var joined: Bool { status == "joined" }
+    }
+    struct Media: Decodable, Identifiable {
+        let id: String
+        let userId: String
+        let kind: String
+        let url: String
+        let mine: Bool?
+    }
+    struct Share: Decodable { let userId: String?; let name: String?; let amount: Double }
+    struct Edited: Decodable { let by: Friend; let at: Date }
+
+    let id: String
+    let place: PlaceDTO
+    let visitDate: Date
+    let moment: String?
+    let guests: [String]?
+    let you: You
+    let invitedBy: Friend?
+    let people: [Member]
+    let media: [Media]?
+    let bill: OutingBill?
+    let shares: [Share]?
+    let yourShare: Double?
+    let yourMatch: String?
+    let edited: Edited?
+
+    var invited: Bool { you.status == "invited" }
+    /// Everyone who came, by first name: Chili friends, then the names typed in.
+    var names: [String] { people.map(\.first) + (guests ?? []) }
+    var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? "A friend" }
+}
+
+extension Outing {
+    /// "Priya and Arjun", "Priya, Arjun and Mei".
+    static func list(_ names: [String]) -> String {
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        default: return names.dropLast().joined(separator: ", ") + " and " + names.last!
+        }
+    }
+
+    /// Asked before deleting your visit to a shared one: yours goes, theirs stay.
+    @MainActor static func deleteQuestion(_ v: Visit) -> String {
+        guard v.outingId != nil else { return "Delete this visit and its photos?" }
+        let joined = OutingStore.shared.byId[v.outingId ?? ""]?.people.filter(\.joined).map(\.first) ?? []
+        let others = joined.isEmpty ? v.with : joined
+        if others.isEmpty { return "Delete your visit? Everyone else keeps theirs." }
+        return "Delete your visit? \(list(others)) \(others.count == 1 ? "keeps theirs" : "keep theirs")."
+    }
+}
+
+/// The shared visits you're in and the ones waiting on you.
+@MainActor
+final class OutingStore: ObservableObject {
+    static let shared = OutingStore()
+    /// Tagged by a friend, not rated yet.
+    @Published var invites: [Outing] = []
+    @Published private(set) var byId: [String: Outing] = [:]
+
+    func load() async {
+        if AppConfig.demo { loadDemo(); return }
+        guard API.token != nil else { return }
+        struct R: Decodable { let invites: Lossy<Outing>; let outings: Lossy<Outing> }
+        guard let r: R = try? await API.call("GET", "/outings") else { return }
+        invites = r.invites.items
+        for o in r.invites.items + r.outings.items { byId[o.id] = o }
+    }
+
+    func get(_ id: String) async -> Outing? {
+        if AppConfig.demo { loadDemo(); return byId[id] }
+        struct R: Decodable { let outing: Outing }
+        guard let r: R = try? await API.call("GET", "/outings/\(id)") else { return byId[id] }
+        byId[id] = r.outing
+        if !r.outing.invited { invites.removeAll { $0.id == id } }
+        return r.outing
+    }
+
+    /// "Wasn't me": the tag goes, and nobody can tag you on this one again.
+    func decline(_ id: String) async {
+        invites.removeAll { $0.id == id }
+        byId[id] = nil
+        if AppConfig.demo { return }
+        _ = try? await API.send("POST", "/outings/\(id)/decline")
+    }
+
+    /// You added your rating (or linked your own visit): it's yours now, no longer waiting.
+    func joined(_ id: String) {
+        invites.removeAll { $0.id == id }
+        byId[id] = nil
+    }
+
+    func forget(_ id: String) { byId[id] = nil }
+
+    private func loadDemo() {
+        guard byId.isEmpty else { return }
+        let dec = JSONDecoder.api
+        let day = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -1, to: .now)!)
+        let two = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -2, to: .now)!)
+        let invite = """
+        {"id":"demo-invite","place":{"key":"burnt-ends","name":"Burnt Ends","experience":"restaurant","cuisine":"Modern BBQ","area":"Dempsey","city":"Singapore","country":"SG","lat":1.305,"lng":103.81},
+         "visitDate":"\(day)","moment":"Dinner","guests":["Sam"],"you":{"status":"invited"},
+         "invitedBy":{"id":"f-arjun","name":"Arjun"},
+         "people":[{"id":"f-arjun","name":"Arjun","status":"joined"},{"id":"f-mei","name":"Mei","status":"invited"}],
+         "yourMatch":null,"edited":null}
+        """
+        let shared = """
+        {"id":"demo-outing","place":{"key":"cicheti","name":"Bar Cicheti","experience":"restaurant","cuisine":"Italian","area":"Keong Saik","city":"Singapore","country":"SG","lat":1.2797,"lng":103.842},
+         "visitDate":"\(two)","moment":"Dinner","guests":[],"you":{"status":"joined","clientKey":"demo-cicheti-2"},
+         "invitedBy":null,
+         "people":[{"id":"f-priya","name":"Priya","status":"joined","visitId":"fv-priya","verdict":5},
+                   {"id":"f-arjun","name":"Arjun","status":"joined","visitId":"fv-arjun","verdict":4}],
+         "media":[],
+         "bill":{"currency":"S$","total":186,"mode":"percent","parts":[{"userId":"me","value":40},{"userId":"f-priya","value":30},{"userId":"f-arjun","value":30}]},
+         "shares":[{"userId":"me","amount":74.4},{"userId":"f-priya","amount":55.8},{"userId":"f-arjun","amount":55.8}],
+         "yourShare":74.4,
+         "edited":{"by":{"id":"f-priya","name":"Priya"},"at":"\(day)"}}
+        """
+        if let i = try? dec.decode(Outing.self, from: Data(invite.utf8)) { invites = [i]; byId[i.id] = i }
+        if let o = try? dec.decode(Outing.self, from: Data(shared.utf8)) { byId[o.id] = o }
+    }
+}
+
+// MARK: - The invite
+
+/// "Priya logged Bar Cicheti with you": add your own rating, link the visit you logged yourself, or say it wasn't you.
+struct OutingInviteSheet: View {
+    let outingId: String
+    @EnvironmentObject var store: Store
+    @ObservedObject private var outings = OutingStore.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var outing: Outing?
+    @State private var loaded = false
+    @State private var rating = false
+    @State private var taps = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let o = outing ?? outings.byId[outingId] {
+                    content(o)
+                } else if loaded {
+                    Text("That shared visit isn't there any more.")
+                        .font(Typo.body).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, 80)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                }
+            }
+            .background(Theme.ground)
+            .navigationTitle("Logged with you")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .solidTopEdge()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .sheet(isPresented: $rating, onDismiss: {
+                // Saved your rating: it's in your Passport now, so this is done too.
+                if store.visits.contains(where: { $0.outingId == outingId }) { outings.joined(outingId); dismiss() }
+            }) {
+                if let o = outing ?? outings.byId[outingId] {
+                    LogVisitView(place: o.place.place, joining: o).environmentObject(store)
+                }
+            }
+            .sensoryFeedback(.selection, trigger: taps)
+        }
+        .presentationBackground(Theme.ground)
+        .task {
+            outing = await outings.get(outingId)
+            loaded = true
+        }
+    }
+
+    @ViewBuilder private func content(_ o: Outing) -> some View {
+        let place = o.place.place
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(spacing: 14) {
+                PlaceThumb(place: place, size: CGSize(width: 180, height: 180), corner: 16).frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(place.name).font(Typo.title).foregroundStyle(Ember.ink)
+                    Text(place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(o.inviterName) logged \(place.name) with you")
+                    .font(Typo.display(28)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(when(o)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            }
+            if !o.names.isEmpty { whoCame(o) }
+            if o.invited {
+                VStack(spacing: 10) {
+                    PrimaryButton(title: "Add your rating") { taps += 1; rating = true }
+                    if let match = o.yourMatch, let mine = store.visits.first(where: { $0.id == match }) {
+                        SecondaryButton(title: "You logged this too. Link them") {
+                            taps += 1
+                            store.link(mine.id, toOuting: o.id)
+                            outings.joined(o.id)
+                            store.banner = "Linked with \(o.inviterName)'s visit."
+                            dismiss()
+                        }
+                    }
+                    Button("Wasn't me") {
+                        taps += 1
+                        Task { await outings.decline(o.id); dismiss() }
+                    }
+                    .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
+                    .font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
+            }
+        }
+        .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
+    }
+
+    private func when(_ o: Outing) -> String {
+        let d = o.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return [d, o.moment].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+
+    private func whoCame(_ o: Outing) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Who came").font(.system(.headline)).foregroundStyle(Ember.ink)
+            FlowLayout(spacing: 10) {
+                ForEach(o.people) { m in
+                    HStack(spacing: 8) {
+                        Avatar(friend: m.friend, size: 28)
+                        Text(m.first).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
+                    }
+                    .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
+                    .emberSurface(Capsule())
+                }
+                ForEach(o.guests ?? [], id: \.self) { g in
+                    Text(g).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .emberSurface(Capsule())
+                }
+            }
+        }
+    }
+}
+
+/// Home, under Waiting on you: friends who logged somewhere with you, until you answer.
+struct OutingInviteRows: View {
+    @ObservedObject private var outings = OutingStore.shared
+    var body: some View {
+        ForEach(outings.invites) { o in
+            Button { AppRouter.shared.openOuting = OutingRef(id: o.id) } label: {
+                HStack(spacing: 12) {
+                    if let f = o.invitedBy { Avatar(friend: f, size: 42) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(o.inviterName) logged \(o.place.name) with you").font(Typo.headline).foregroundStyle(Theme.ink)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                        Text("Add your rating and it's in your Passport too").font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                }
+                .padding(12)
+                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+        }
+    }
+}
+
+struct OutingRef: Identifiable, Equatable { let id: String }
+
+// MARK: - Together, on a shared visit
+
+/// On your visit to a shared one: who came and how they rated it, everyone's photos, and the split.
+struct TogetherSection: View {
+    let visit: Visit
+    @EnvironmentObject var store: Store
+    @ObservedObject private var outings = OutingStore.shared
+    @State private var take: FriendVisit?
+    @State private var opening: Int?
+    @State private var reporting: Outing.Media?
+
+    private var outing: Outing? { visit.outingId.flatMap { outings.byId[$0] } }
+
+    var body: some View {
+        // A stack, not a Group: an empty Group has nothing for the loading task to hang on.
+        VStack(alignment: .leading, spacing: 0) {
+            if let o = outing {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Together").font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    people(o)
+                    if !(o.media ?? []).isEmpty { photos(o) }
+                    if let bill = o.bill { split(o, bill) }
+                    if let e = o.edited, e.by.id != Session.shared.user?.id {
+                        let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
+                        Text("\(who) changed the shared details \(e.at.formatted(.relative(presentation: .named))).")
+                            .font(Typo.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .task(id: visit.outingId) {
+            if let id = visit.outingId { _ = await outings.get(id) }
+        }
+        .sheet(item: $take) { fv in
+            NavigationStack { FriendVisitView(visit: fv).appDestinations() }.environmentObject(store)
+        }
+        .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
+            MediaViewer(items: media(outing), start: o.index)
+        }
+        .confirmationDialog("Report this photo?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+            Button("Report", role: .destructive) {
+                if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
+                    let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                         rating: who.rating ?? .solid, note: "")
+                    Task { await store.report(visit: fv, user: nil, reason: "inappropriate") }
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: opening)
+    }
+
+    private struct Opening: Identifiable { let index: Int; var id: Int { index } }
+
+    private func media(_ o: Outing?) -> [MediaItem] {
+        (o?.media ?? []).compactMap { m in MediaFetch.resolve(m.url).map { MediaItem(id: m.id, kind: m.kind == "video" ? .video : .photo, url: $0) } }
+    }
+
+    private func people(_ o: Outing) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(o.people.enumerated()), id: \.element.id) { i, m in
+                Button {
+                    guard m.joined, let vid = m.visitId else { return }
+                    take = FriendVisit(id: vid, friend: m.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                       rating: m.rating ?? .solid, note: "")
+                } label: {
+                    HStack(spacing: 12) {
+                        Avatar(friend: m.friend, size: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.first).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            if m.joined, let r = m.rating {
+                                Text(r.word).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            } else {
+                                Text("Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        if m.joined, let r = m.rating { RatingMark(rating: r, size: 26) }
+                        if m.joined, m.visitId != nil { EmberChevron() }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.row)
+                .disabled(!m.joined || m.visitId == nil)
+                .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? "rated"). See their take" : "\(m.first) hasn't rated it yet")
+                if i < o.people.count - 1 { Divider().padding(.leading, 66) }
+            }
+            ForEach(o.guests ?? [], id: \.self) { g in
+                Divider().padding(.leading, 66)
+                HStack(spacing: 12) {
+                    Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                        .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+                    Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                    Spacer()
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+            }
+        }
+        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func photos(_ o: Outing) -> some View {
+        let items = media(o)
+        let all = o.media ?? []
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Everyone's photos").font(.system(.headline)).foregroundStyle(Ember.ink)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                        let m = all.first { $0.id == item.id }
+                        let who = m?.mine == true ? "You" : (o.people.first { $0.id == m?.userId }?.first ?? "")
+                        Button { opening = i } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Color.clear.frame(width: 120, height: 150)
+                                    .overlay { MediaPicture(item: item, maxSide: 600) }
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(alignment: .bottomTrailing) {
+                                        if item.kind == .video {
+                                            Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                                .frame(width: 26, height: 26).background(.black.opacity(0.45), in: Circle()).padding(8)
+                                        }
+                                    }
+                                Text(who).font(.system(.caption, weight: .medium)).foregroundStyle(Ember.ink2)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            if m?.mine != true, let m {
+                                Button("Report", systemImage: "flag") { reporting = m }
+                            }
+                        }
+                        .accessibilityLabel(who.isEmpty ? "Photo" : "\(who)'s \(item.kind == .video ? "video" : "photo")")
+                    }
+                }
+            }
+        }
+    }
+
+    private func split(_ o: Outing, _ bill: OutingBill) -> some View {
+        let me = Session.shared.user?.id
+        let rows: [(String, Double)] = (o.shares ?? []).map { s in
+            let who = s.userId == me || (AppConfig.demo && s.userId == "me") ? "You"
+                : (s.userId.flatMap { id in o.people.first { $0.id == id }?.first } ?? s.name ?? "Someone")
+            return (who, s.amount)
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("The bill").font(.system(.headline)).foregroundStyle(Ember.ink)
+                Spacer()
+                Text("\(Money.format(bill.currency, bill.total)) · \(bill.mode == .even ? "split evenly" : bill.mode == .percent ? "split by %" : "split by amount")")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                    HStack {
+                        Text(r.0).font(.system(.body, weight: r.0 == "You" ? .semibold : .regular)).foregroundStyle(Ember.ink)
+                        Spacer()
+                        Text(Money.format(bill.currency, r.1)).font(.system(.body, weight: r.0 == "You" ? .semibold : .regular).monospacedDigit())
+                            .foregroundStyle(Ember.ink)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                    if i < rows.count - 1 { Divider().padding(.leading, 14) }
+                }
+            }
+            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+}
+
+// MARK: - Splitting the bill
+
+/// Under "Whole table": evenly, by percentage or by amount, a row per person, and whether it adds up.
+struct BillSplitEditor: View {
+    struct Person: Identifiable, Hashable {
+        let id: String        // "me", "u:<friend id>" or "n:<name>"
+        let label: String
+    }
+    let people: [Person]
+    let currency: String
+    let total: Double?
+    @Binding var mode: OutingBill.Mode
+    @Binding var values: [String: String]
+    var problem: String?
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                ForEach(OutingBill.Mode.allCases, id: \.self) { m in
+                    Button {
+                        taps += 1
+                        let changed = m != mode
+                        withAnimation(.snappy) { mode = m; if changed, m != .even { fill(m) } }
+                    } label: {
+                        Text(m.label).font(.system(.subheadline, weight: .semibold))
+                            .foregroundStyle(mode == m ? Theme.onPrimary : Ember.ink)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background {
+                                if mode == m { Capsule().fill(Ember.ink) } else { Capsule().fill(Ember.ink.opacity(0.06)) }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(mode == m ? .isSelected : [])
+                }
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
+                    HStack(spacing: 10) {
+                        Text(p.label).font(.system(.body, weight: p.id == "me" ? .semibold : .regular)).foregroundStyle(Ember.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        if mode == .even {
+                            Text(total.map { Money.format(currency, $0 / Double(max(1, people.count))) } ?? "1/\(people.count)")
+                                .font(.system(.body).monospacedDigit()).foregroundStyle(Ember.ink2)
+                        } else {
+                            HStack(spacing: 4) {
+                                if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                                TextField("0", text: Binding(get: { values[p.id] ?? "" }, set: { values[p.id] = $0 }))
+                                    .keyboardType(.decimalPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .font(.system(.body, weight: .medium).monospacedDigit())
+                                    .frame(width: 84)
+                                if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                            }
+                            .padding(.horizontal, 10).frame(minHeight: 36)
+                            .background(Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .accessibilityLabel("\(p.label)'s share")
+                        }
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 52)
+                    if i < people.count - 1 { Divider().padding(.leading, 14) }
+                }
+            }
+            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if mode != .even {
+                HStack(spacing: 6) {
+                    Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    Text(problem ?? "Adds up").fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(.subheadline, weight: .medium))
+                .foregroundStyle(problem == nil ? Color(red: 0.24, green: 0.55, blue: 0.3) : Ember.ember)
+                .animation(.snappy, value: problem)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: taps)
+    }
+
+    /// Switching to % or amounts starts from an even split, so it adds up before you change anything.
+    private func fill(_ m: OutingBill.Mode) {
+        let n = Double(max(1, people.count))
+        for (i, p) in people.enumerated() {
+            if m == .percent {
+                let each = (100 / n * 10).rounded(.down) / 10
+                values[p.id] = OutingBill.number(i == people.count - 1 ? 100 - each * (n - 1) : each)
+            } else if let total {
+                let each = (total / n * 100).rounded(.down) / 100
+                let v = i == people.count - 1 ? total - each * (n - 1) : each
+                values[p.id] = String(format: "%.2f", v)
+            }
+        }
+    }
+}

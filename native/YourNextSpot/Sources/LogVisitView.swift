@@ -10,6 +10,8 @@ struct LogVisitView: View {
     var editing: Visit? = nil
     /// When it happened, if we already know (a booking from your calendar).
     var date: Date? = nil
+    /// A friend logged this with you: your own rating of their shared visit (the place, day and who came are theirs).
+    var joining: Outing? = nil
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
@@ -24,6 +26,13 @@ struct LogVisitView: View {
     @State private var dishes: [OrderItem] = []
     @State private var note = ""
     @State private var with: [String] = []
+    /// The Chili friends among them, by id: they're tagged and get a notification.
+    @State private var withIds: [String] = []
+    /// Who was tagged and the bill when the form opened, so saving only re-sends them when they changed.
+    @State private var initialTag = ""
+    /// How a whole-table bill is split, and each person's % or amount as typed.
+    @State private var splitMode: OutingBill.Mode = .even
+    @State private var splitValues: [String: String] = [:]
     @State private var picking = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var photos: [UIImage] = []
@@ -85,6 +94,76 @@ struct LogVisitView: View {
         return visitDate.formatted(.dateTime.month(.wide).year())
     }
     private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
+
+    // MARK: The split
+
+    private var myID: String { Session.shared.user?.id ?? (AppConfig.demo ? "me" : "") }
+
+    /// Everyone at the table, you first: tagged friends, the other names, then anyone not named.
+    private var splitPeople: [BillSplitEditor.Person] {
+        let tagged = store.friends.filter { withIds.contains($0.id) }
+        let taggedNames = Set(tagged.map(\.name))
+        let named = with.filter { !taggedNames.contains($0) }
+        var out = [BillSplitEditor.Person(id: "me", label: "You")]
+        out += tagged.map { .init(id: "u:" + $0.id, label: $0.name) }
+        out += named.map { .init(id: "n:" + $0, label: $0) }
+        let extra = max(0, people - out.count)
+        if extra > 0 { out += (1...extra).map { .init(id: "x:\($0)", label: extra == 1 ? "Someone else" : "Someone else \($0)") } }
+        return out
+    }
+
+    /// What the whole table paid: the receipt's total, or what's typed in "What did it cost?".
+    private var tableTotal: (symbol: String, value: Double)? {
+        guard costIsTable else { return nil }
+        if let t = receiptTable, let m = Money.parse(t) { return m }
+        guard let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count else { return nil }
+        return Money.parse(answers[i])
+    }
+
+    private var currentBill: OutingBill? {
+        guard costIsTable, let t = tableTotal, t.value > 0 else { return nil }
+        let parts = splitPeople.map { p -> OutingBill.Part in
+            let v = splitMode == .even ? nil : Double((splitValues[p.id] ?? "").replacingOccurrences(of: ",", with: "."))
+            switch p.id.prefix(2) {
+            case "u:": return .init(userId: String(p.id.dropFirst(2)), value: v)
+            case "n:": return .init(name: String(p.id.dropFirst(2)), value: v)
+            default: return p.id == "me" ? (myID.isEmpty ? .init(name: "You", value: v) : .init(userId: myID, value: v)) : .init(name: p.label, value: v)
+            }
+        }
+        return OutingBill(currency: t.symbol, total: t.value, mode: splitMode, parts: parts)
+    }
+
+    /// What stops saving: a split that doesn't add up.
+    private var splitProblem: String? {
+        guard costIsTable, splitMode != .even else { return nil }
+        guard let b = currentBill else { return splitMode == .amount ? "Add what the table paid to split it by amount." : nil }
+        return b.problem
+    }
+
+    private var tagFingerprint: String {
+        let b = (currentBill.flatMap { try? JSONEncoder().encode($0) }).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return [withIds.sorted().joined(separator: ","), with.joined(separator: ","), b].joined(separator: "|")
+    }
+
+    /// A bill saved with the visit, back into the form.
+    private func loadSplit(_ b: OutingBill) {
+        costIsTable = true
+        tableSize = max(2, b.parts.count)
+        splitMode = b.mode
+        var values: [String: String] = [:]
+        var extra = 0
+        for p in b.parts {
+            let key: String
+            if let u = p.userId { key = (u == myID || u == "me") ? "me" : "u:" + u }
+            else if let n = p.name, with.contains(n) { key = "n:" + n }
+            else { extra += 1; key = "x:\(extra)" }
+            if let v = p.value { values[key] = b.mode == .percent ? OutingBill.number(v) : String(format: "%.2f", v) }
+        }
+        splitValues = values
+        if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
+            answers[i] = Money.format(b.currency, b.total)
+        }
+    }
 
     private var tint: Color { spot.experience.color }
     /// Ten photos a visit.
@@ -189,9 +268,11 @@ struct LogVisitView: View {
                         if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
                             Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
                             CostField(text: $answers[i], country: spot.country, tint: tint)
-                            if costIsTable, receiptTable == nil, let m = Money.parse(answers[i]) {
-                                Text("That's about \(Money.format(m.symbol, m.value / Double(people))) each, split \(people) ways.")
-                                    .font(Typo.caption).foregroundStyle(.secondary)
+                            if costIsTable {
+                                // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
+                                BillSplitEditor(people: splitPeople, currency: tableTotal?.symbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? ""),
+                                                total: tableTotal?.value, mode: $splitMode, values: $splitValues, problem: splitProblem)
+                                    .padding(.top, 4)
                             }
                         }
                     }
@@ -221,7 +302,7 @@ struct LogVisitView: View {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
                             .font(Typo.body).frame(maxWidth: .infinity, minHeight: 44)
                             // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
-                            .confirmationDialog("Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            .confirmationDialog(editing.map(Outing.deleteQuestion) ?? "Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {
                                     if let editing { withAnimation { store.undoable("Deleted your visit to \(editing.place.name)") { store.deleteVisit(editing) } } }
                                     dismiss()
@@ -235,7 +316,7 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(isEdit ? "Edit visit" : "How'd it go?")
+            .navigationTitle(isEdit ? "Edit visit" : joining != nil ? "Your rating" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             // A solid bar: nothing on the form shows through the title as it scrolls under.
             .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -251,13 +332,27 @@ struct LogVisitView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
-                    .disabled(saving)
-                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                    .background(Theme.ground)
+                VStack(spacing: 8) {
+                    // Says why Save waits: a split that doesn't add up.
+                    if let splitProblem {
+                        Text(splitProblem).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ember)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .transition(.opacity)
+                    }
+                    PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
+                        .disabled(saving || splitProblem != nil)
+                }
+                .animation(.snappy, value: splitProblem)
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                .background(Theme.ground)
+            }
+            .onChange(of: with) { _, names in
+                // A friend taken off "who came" is untagged too.
+                let gone = store.friends.filter { !names.contains($0.name) }.map(\.id)
+                if !gone.isEmpty { withIds.removeAll { gone.contains($0) } }
             }
             .sheet(isPresented: $picking) {
-                WhoWasThereSheet(selected: $with).environmentObject(store)
+                WhoWasThereSheet(selected: $with, friendIds: $withIds).environmentObject(store)
             }
             .fullScreenCover(item: $savedVisit) { v in
                 MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
@@ -329,9 +424,20 @@ struct LogVisitView: View {
             dishes = v.orderItems
             note = v.note
             with = v.with
+            withIds = v.withIds
+            if let b = v.bill { loadSplit(b) }
             keptPhotos = v.photoFiles
             keptVideos = v.videoFiles
             rank = store.ranked(spot.experience).firstIndex { Outlet.same($0, spot) }
+        } else if let o = joining {
+            // Their shared visit: the day, the time of day and who came are already set. The rating's yours.
+            answers = spot.experience.questions.map { _ in "" }
+            visitDate = o.visitDate
+            moment = o.moment.flatMap { $0.isEmpty ? nil : $0 } ?? spot.experience.moment(at: o.visitDate)
+            momentTouched = true
+            with = o.names
+            withIds = o.people.map(\.id)
+            if let b = o.bill { loadSplit(b) }
         } else {
             answers = spot.experience.questions.map { _ in "" }
             moment = spot.experience.defaultMoment
@@ -340,6 +446,7 @@ struct LogVisitView: View {
                                    vibes: ["Date night", "Worth the wait"], answers: [:], note: "", with: ["Priya"])
             }
         }
+        initialTag = tagFingerprint
     }
 
     /// A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list.
@@ -391,15 +498,25 @@ struct LogVisitView: View {
         }
         a["dishes"] = OrderItem.encode(dishes)
         if dishes.isEmpty { a["order"] = nil }
+        // Split by % or amount: what you paid is your part of it.
+        let bill = currentBill
+        if let bill, bill.mode != .even, bill.problem == nil, let mine = bill.amounts.first {
+            a["cost"] = Money.format(bill.currency, mine)
+            a["costTable"] = Money.format(bill.currency, bill.total)
+        }
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
-                          videoFiles: keptVideos + videos)
+                          videoFiles: keptVideos + videos, outingId: joining?.id ?? editing?.outingId, withIds: withIds, bill: bill)
+        // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
+        let tag = (!withIds.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
         clipsSaved = true
         result = store.undoable(isEdit ? "Saved your changes to \(spot.name)" : "Logged \(spot.name)") {
             if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
             return store.log(visit, rankPosition: rank)
         }
+        if tag { store.shareOuting(visit.id) }
+        if let joining { OutingStore.shared.joined(joining.id) }
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
@@ -452,7 +569,12 @@ struct LogVisitView: View {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(store.friends) { f in
                         let on = with.contains(f.name)
-                        Button { withAnimation(.snappy) { if on { with.removeAll { $0 == f.name } } else { with.append(f.name) } } } label: {
+                        Button {
+                            withAnimation(.snappy) {
+                                if on { with.removeAll { $0 == f.name }; withIds.removeAll { $0 == f.id } }
+                                else { with.append(f.name); if !withIds.contains(f.id) { withIds.append(f.id) } }
+                            }
+                        } label: {
                             face(Avatar(friend: f, size: 52), name: f.name, on: on)
                         }
                         .buttonStyle(.pressable)
@@ -475,6 +597,11 @@ struct LogVisitView: View {
                     .buttonStyle(.pressable)
                 }
                 .padding(.vertical, 4)
+            }
+            // Friends newly tagged hear about it, and can add their own rating.
+            if !withIds.isEmpty, joining == nil, editing?.outingId == nil {
+                Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
+                    .font(Typo.caption).foregroundStyle(.secondary)
             }
             let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
             if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {

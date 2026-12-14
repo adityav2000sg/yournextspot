@@ -14,7 +14,8 @@ export type MatchPlace = {
 };
 
 export function normName(s: string) {
-  return s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  // Letters NFKD can't take apart (Wrocław, Smørrebrød, Straße) fold by hand.
+  return s.toLowerCase().replace(/ł/g, "l").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ß/g, "ss").replace(/đ/g, "d").replace(/ı/g, "i").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function metres(a: MatchPlace, b: MatchPlace) {

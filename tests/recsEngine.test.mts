@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { areaQueries, buildProfile, isProven, junkType, looksWeight, qualityScore, ratingBand, tasteFit, twinOf, type Tag } from "../server/src/lib/recsEngine.ts";
+import { areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, qualityScore, ratingBand, tasteFit, twinOf, type Tag } from "../server/src/lib/recsEngine.ts";
 
 const tag = (key: string, o: Partial<Tag> = {}): Tag => ({
   key, name: key, city: "Singapore", setting: "standalone", priceTier: 2, vibes: [], cuisine: "", crowd: "mixed", chain: false,
@@ -84,4 +84,21 @@ test("with no logs, what you told us stands in", () => {
   assert.equal(p.places, 0);
   assert.ok(p.price > 3);
   assert.equal(looksWeight(p, "aesthetic"), 1.4);
+});
+
+test("chains never need recommending, matched on the brand wherever the outlet is", async () => {
+  const { brandKey } = await import("../server/src/lib/placeMatch.ts");
+  assert.equal(isChain(brandKey("Starbucks Reserve - Orchard")), true);
+  assert.equal(isChain(brandKey("McDonald's (Soho)")), true);
+  assert.equal(isChain(brandKey("Pret A Manger @ Paddington")), true);
+  assert.equal(isChain(brandKey("Five Guys | Covent Garden")), true);
+  assert.equal(isChain(brandKey("Odette")), false);
+  assert.equal(isChain(brandKey("Leon's Bistro")), false);
+});
+
+test("the crowd is a vote only when lots of people rate it highly", () => {
+  assert.equal(crowdLine(4.7, 2300), "4.7 on Google from 2,300 people");
+  assert.equal(crowdLine(4.8, 90), null);
+  assert.equal(crowdLine(4.3, 5000), null);
+  assert.equal(crowdLine(undefined, undefined), null);
 });

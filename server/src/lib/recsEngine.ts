@@ -176,3 +176,35 @@ export function profileLine(p: Profile): string {
     `vibes: ${top(p.vibe, 4).join(", ") || "varied"}; price tier about ${p.price.toFixed(1)} of 4; cares about looks: ${p.looks >= 1.2 ? "a lot" : "somewhat"}`,
   ].join("\n");
 }
+
+/**
+ * Chains people go to anyway and never need recommending, worldwide. With Gemini off nothing else tells a Starbucks
+ * from a find, so this is the free check: matched on the brand (the name before " - Orchard", "@ ION", "(Soho)").
+ */
+const CHAIN_NAMES = [
+  "Starbucks", "Starbucks Reserve", "McDonald's", "KFC", "Burger King", "Subway", "Domino's", "Domino's Pizza", "Pizza Hut", "Papa John's",
+  "Tim Hortons", "Dunkin'", "Dunkin", "Costa", "Costa Coffee", "Caffè Nero", "Caffe Nero", "Pret A Manger", "Pret", "Greggs", "Nando's",
+  "Five Guys", "Chipotle", "Chipotle Mexican Grill", "Taco Bell", "Wendy's", "Popeyes", "Arby's", "Sonic Drive-In", "Panera Bread",
+  "Panda Express", "Chick-fil-A", "Jollibee", "Mos Burger", "Yoshinoya", "Sukiya", "Matsuya", "Coco Ichibanya", "CoCo Ichibanya",
+  "Toast Box", "Ya Kun", "Ya Kun Kaya Toast", "Old Chang Kee", "Kopitiam", "Food Republic", "Koufu", "Kopi & Tarts",
+  "The Coffee Bean & Tea Leaf", "Coffee Bean", "Gloria Jean's", "Hard Rock Cafe", "TGI Fridays", "Applebee's", "Olive Garden",
+  "Wagamama", "Itsu", "Le Pain Quotidien", "Vapiano", "Telepizza", "100 Montaditos", "Max Premium Burgers",
+  "North Island", "Bonchon", "Texas Chicken", "Carl's Jr.", "Shake Shack", "In-N-Out Burger", "Krispy Kreme", "Auntie Anne's",
+  "Baskin-Robbins", "Häagen-Dazs", "Gong Cha", "LiHO", "KOI Thé", "Chagee", "Mixue", "Luckin Coffee", "Luckin", "% Arabica",
+  "Flash Coffee", "Joe & The Juice", "Sweetgreen", "Côte", "Zizzi", "Pizza Express", "PizzaExpress",
+  "Prezzo", "Frankie & Benny's", "Harvester", "Toby Carvery", "Wetherspoon", "JD Wetherspoon", "Hooters", "Outback Steakhouse", "Denny's",
+  "IHOP", "Cracker Barrel", "Red Lobster", "Buffalo Wild Wings", "Jack in the Box", "Whataburger", "Raising Cane's", "Wingstop",
+];
+const CHAINS = new Set(CHAIN_NAMES.map((n) => n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "")));
+export function isChain(brand: string): boolean {
+  return CHAINS.has(brand);
+}
+
+/**
+ * The crowd as a vote: enough people rate it highly on Google that it's a safe bet anywhere in the world. Stricter than
+ * "good": 4.5 weighed for how many gave it, from at least 150 people. Shown with Google's name, never stored.
+ */
+export function crowdLine(rating?: number, count?: number): string | null {
+  if (!rating || !count || count < 150 || ratingBand(rating, count) !== "great") return null;
+  return `${rating.toFixed(1)} on Google from ${count.toLocaleString("en")} people`;
+}

@@ -16,6 +16,9 @@ export type GuideList = {
 };
 
 const ranked = (label: string) => (rank?: number) => (rank ? `No. ${rank} on ${label}` : `On ${label}`);
+/** "Two MICHELIN stars, Portugal 2026": the rank column holds the stars. */
+const starLine = (guide: string) => (stars?: number) =>
+  `${stars === 3 ? "Three" : stars === 2 ? "Two" : "One"} MICHELIN star${stars === 1 ? "" : "s"}, ${guide}`;
 
 export const GUIDE_LISTS: GuideList[] = [
   {
@@ -861,6 +864,350 @@ export const GUIDE_LISTS: GuideList[] = [
 48|Leo|Bogotá
 49|Kotori|São Paulo
 50|Yumcha|Santiago`,
+  },
+  // MICHELIN beyond Asia. The rank column holds the stars.
+  {
+    id: "michelin-gbi-2026", kind: "restaurant", label: "the MICHELIN Guide Great Britain & Ireland 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/gb/en/article/michelin-guide-ceremony/every-michelin-star-restaurant-in-great-britain-ireland",
+    line: starLine("Great Britain & Ireland 2026"),
+    rows: `3|Alain Ducasse at The Dorchester/Alain Ducasse|London
+3|CORE by Clare Smyth/Core|London
+3|Hélène Darroze at The Connaught/Hélène Darroze|London
+3|L'Enclume|Cartmel
+3|Moor Hall|Aughton
+3|Restaurant Gordon Ramsay|London
+3|Sketch, The Lecture Room & Library/Sketch|London
+3|The Fat Duck/Fat Duck|Bray
+3|The Ledbury/Ledbury|London
+3|Waterside Inn/The Waterside Inn|Bray
+2|A.Wong/A Wong|London
+2|Alex Dilling at Hotel Café Royal/Alex Dilling|London
+2|Bonheur by Matt Abé/Bonheur|London
+2|Brooklands by Claude Bosi/Brooklands|London
+2|Chapter One by Mickael Viljanen/Chapter One|Dublin
+2|Da Terra|London
+2|dede|Baltimore
+2|Dinner by Heston Blumenthal/Dinner|London
+2|Gymkhana|London
+2|Hand and Flowers/The Hand and Flowers|Marlow
+2|hide and fox|Saltwood
+2|Humble Chicken|London
+2|Ikoyi|London
+2|Kitchen Table|London
+2|Liath|Blackrock
+2|Midsummer House|Cambridge
+2|Opheem|Birmingham
+2|Patrick Guilbaud/Restaurant Patrick Guilbaud|Dublin
+2|Restaurant Andrew Fairlie/Andrew Fairlie|Auchterarder
+2|Restaurant Sat Bains/Sat Bains|Nottingham
+2|Restaurant Story/Story|London
+2|Row on 5|London
+2|Terre|Castlemartyr
+2|The Clove Club/Clove Club|London
+2|The Glenturret Lalique|Crieff
+2|The Ritz Restaurant/The Ritz|London
+2|Trivet|London
+2|Ynyshir|Machynlleth
+1|1887|Torridon
+1|1890 by Gordon Ramsay|London
+1|33 The Homend|Ledbury
+1|64 Goodge Street|London
+1|Àclèaf|Plymouth
+1|Adam's|Birmingham
+1|Akoko|London
+1|alchemilla|Nottingham
+1|Allium at Askham Hall/Askham Hall|Askham
+1|Amaya|London
+1|Ambassadors Clubhouse|London
+1|Angler|London
+1|AngloThai|London
+1|Aniar|Galway
+1|Artichoke|Amersham
+1|Aulis|London
+1|AVERY|Edinburgh
+1|Ballyfin|Ballyfin
+1|Bastible|Dublin
+1|Bastion|Kinsale
+1|Beach House|Oxwich
+1|Behind|London
+1|Ben Wilkinson at The Pass/The Pass|Horsham
+1|Benares|London
+1|Black Swan|Oldstead
+1|Bohemia|St Helier
+1|Brat|London
+1|Bulrush|Bristol
+1|Bybrook|Castle Combe
+1|Cail Bruich|Glasgow
+1|Campagne|Kilkenny
+1|Caractère|London
+1|Casa Fofō|London
+1|Cedar Tree by Hrishikesh Desai|Brampton
+1|Chestnut|Ballydehob
+1|Chez Bruce|London
+1|Chishuru|London
+1|Condita|Edinburgh
+1|Corenucopia by Clare Smyth/Corenucopia|London
+1|Cornus|London
+1|Cycene|London
+1|Dining Room at The Goring/The Goring|London
+1|Dog and Gun Inn|Skelton
+1|D'Olier Street|Dublin
+1|Dorian|London
+1|Dysart Petersham|London
+1|Elephant|Torquay
+1|Elystan Street|London
+1|Evelyn's Table|London
+1|FIFTY TWO|Harrogate
+1|Fordwich Arms|Fordwich
+1|Forest Avenue|Dublin
+1|Forest Side|Grasmere
+1|Forge|Middleton Tyas
+1|Frog by Adam Handling/Frog|London
+1|Galvin La Chapelle|London
+1|Gidleigh Park|Chagford
+1|Glovers Alley|Dublin
+1|Gorse|Cardiff
+1|Grace & Savour|Hampton in Arden
+1|Gravetye Manor|East Grinstead
+1|Hambleton Hall|Hambleton
+1|heft|Newton in Cartmel
+1|Heron|Edinburgh
+1|HIDE|London
+1|Hinds Head|Bray
+1|Home|Penarth
+1|Homestead Cottage|Doolin
+1|House|Ardmore
+1|Interlude|Lower Beeding
+1|Jamavar|London
+1|John's House|Mountsorrel
+1|JÖRO|Oughtibridge
+1|Kerfield Arms|London
+1|Killiecrankie House|Killiecrankie
+1|Kitchen W8|London
+1|KOL|London
+1|La Trompette|London
+1|Labombe by Trivet/Labombe|London
+1|Lady Helen|Thomastown
+1|Lake Road Kitchen|Ambleside
+1|Latymer|Bagshot
+1|Le Champignon Sauvage|Cheltenham
+1|Legado|London
+1|Lignum|Bullaun
+1|Lita|London
+1|Luca|London
+1|Lumière|Cheltenham
+1|LYLA|Edinburgh
+1|Lympstone Manor|Lympstone
+1|mana|Manchester
+1|Maré by Rafael Cagali/Maré|Brighton
+1|Martin Wishart/Restaurant Martin Wishart|Edinburgh
+1|Mauro Colagreco at Raffles London at The OWO/Mauro Colagreco|London
+1|Meadowsweet|Holt
+1|Michael Caines at The Stafford|London
+1|Morston Hall|Morston
+1|Mountain|London
+1|Murano|London
+1|Muse by Tom Aikens/Muse|London
+1|mýse|Hovingham
+1|Northcote|Langho
+1|Nut Tree Inn|Murcott
+1|Old Stamp House|Ambleside
+1|Olive Tree|Bath
+1|OMA|London
+1|Ormer Mayfair/Ormer|London
+1|Osip|Bruton
+1|Outlaw's Fish Kitchen|Port Isaac
+1|OX|Belfast
+1|Paul Ainsworth at No.6/Paul Ainsworth|Padstow
+1|Pavyllon London/Pavyllon|London
+1|Pea Porridge|Bury St Edmunds
+1|Pentonbridge Inn|Penton
+1|Pétrus by Gordon Ramsay/Pétrus|London
+1|Pied à Terre|London
+1|Pine|East Wallhouses
+1|Pipe and Glass|South Dalton
+1|Plates London/Plates|London
+1|Portland|London
+1|Quilon|London
+1|Restaurant Gordon Ramsay High|London
+1|Restaurant Hywel Jones by Lucknam Park/Restaurant Hywel Jones|Colerne
+1|Restaurant Twenty-Two/Twenty-Two|Cambridge
+1|River Café/The River Café|London
+1|Rogan & Co|Cartmel
+1|Roots|York
+1|Sabor|London
+1|Shaun Rankin at Grantley Hall|Ripon
+1|Skof|Manchester
+1|Sollip|London
+1|Sō–Lō/So-Lo|Aughton
+1|SOLSTICE BY KENNY ATKINSON/Solstice|Newcastle upon Tyne
+1|Sosban & The Old Butchers|Menai Bridge
+1|SOURCE at Gilpin Hotel/Source|Bowness-on-Windermere
+1|St. Barts/St Barts|London
+1|St. JOHN/St John|London
+1|Star Inn at Harome/The Star Inn|Harome
+1|Stark|East Mersea
+1|Starling|Esher
+1|Sushi Kanesaka|London
+1|The Angel|Hetton
+1|The Barn|Aughton
+1|The Bishop's Buttery|Cashel
+1|The Boat|Lichfield
+1|The Coach|Marlow
+1|The Cottage in the Wood|Braithwaite
+1|The Cross|Kenilworth
+1|The Dining Room|Malmesbury
+1|The Harwood Arms/Harwood Arms|London
+1|The Kitchin|Edinburgh
+1|The Morrison Room|Maynooth
+1|The Muddlers Club|Belfast
+1|The Neptune|Hunstanton
+1|The Ninth|London
+1|The Oak Room|Adare
+1|The Peat Inn|Peat Inn
+1|The Pullman|Galway
+1|The Royal Oak|Whatcote
+1|The Samling|Ambleside
+1|The Sportsman|Seasalter
+1|The Tudor Pass|Egham
+1|The White Swan|Fence
+1|The Whitebrook|Whitebrook
+1|The Wilderness|Birmingham
+1|Timberyard|Edinburgh
+1|Tom Brown at The Capital|London
+1|Trinity|London
+1|Trishna|London
+1|Ugly Butterfly by Adam Handling/Ugly Butterfly|Newquay
+1|Umu|London
+1|Unalome by Graeme Cheevers/Unalome|Glasgow
+1|Upstairs by Tom Shepherd|Lichfield
+1|Variety Jones|Dublin
+1|Veeraswamy|London
+1|Vraic|Vale
+1|Walnut Tree|Llanddewi Skirrid
+1|Wild Honey St James/Wild Honey|London
+1|Wilsons|Bristol
+1|Winteringham Fields|Winteringham
+1|Woven by Adam Smith/Woven|Ascot`,
+  },
+  {
+    id: "michelin-pt-2026", kind: "restaurant", label: "the MICHELIN Guide Portugal 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/en/article/michelin-guide-ceremony/All%20MICHELIN-Starred%20Restaurants%20in%20Portugal%202026",
+    line: starLine("Portugal 2026"),
+    rows: `2|Vila Joya|Albufeira
+2|Il Gallo d'Oro|Funchal
+2|Casa de Chá da Boa Nova|Leça da Palmeira
+2|Henrique Sá Pessoa|Lisbon
+2|Belcanto|Lisbon
+2|Fifty Seconds|Lisbon
+2|Ocean|Porches
+2|Antiqvvm|Porto
+2|The Yeatman/The Yeatman Gastronomic Restaurant|Vila Nova de Gaia
+1|Gusto by Heinz Beck/Gusto|Almancil
+1|Largo do Paço|Amarante
+1|Palatial|Braga
+1|G Pousada|Bragança
+1|Fortaleza do Guincho|Cascais
+1|Kappo|Cascais
+1|A Cozinha do Paço|Évora
+1|Alameda|Faro
+1|Desarma|Funchal
+1|William|Funchal
+1|A Cozinha|Guimarães
+1|Bon Bon|Lagoa
+1|2Monkeys|Lisbon
+1|CURA|Lisbon
+1|Encanto|Lisbon
+1|EPUR|Lisbon
+1|Feitoria|Lisbon
+1|Grenache|Lisbon
+1|Kabuki Lisboa/Kabuki|Lisbon
+1|Kanazawa|Lisbon
+1|Loco|Lisbon
+1|Marlene|Lisbon
+1|SÁLA de João Sá/SÁLA|Lisbon
+1|YŌSO/Yoso|Lisbon
+1|MAPA|Montemor-o-Novo
+1|Mesa de Lemos|Passos de Silgueiros
+1|Schistó|Peso da Régua
+1|Vista|Portimão
+1|Blind|Porto
+1|dop/DOP|Porto
+1|Éon|Porto
+1|Euskalduna Studio|Porto
+1|Gastro by Elemento/Elemento|Porto
+1|In Diferente|Porto
+1|Pedro Lemos|Porto
+1|Le Monument|Porto
+1|Vila Foz|Porto
+1|Herdade do Esporão|Reguengos de Monsaraz
+1|Ó Balcão|Santarém
+1|Lab by Sergi Arola|Sintra
+1|Midori|Sintra
+1|A Ver Tavira|Tavira
+1|Oculto|Vila do Conde
+1|Vinha|Vila Nova de Gaia`,
+  },
+  {
+    id: "michelin-pl-2026", kind: "restaurant", label: "the MICHELIN Guide Poland 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/pl/en/article/michelin-guide-ceremony/the-full-list-of-michelin-star-restaurants-in-poland",
+    line: starLine("Poland 2026"),
+    rows: `2|Bottiglieria 1881|Kraków
+1|Alon Omakase|Warsaw
+1|Arco by Paco Pérez/Arco|Gdańsk
+1|BABA|Wrocław
+1|Giewont|Kościelisko
+1|hub.praga|Warsaw
+1|Most|Wrocław
+1|Muga|Poznań
+1|NUTA|Warsaw
+1|Rozbrat 20|Warsaw
+1|Steampunk|Pszczyna`,
+  },
+  {
+    // Good food at a fair price. Poland has few stars, so its Bibs carry the everyday picks. Not stars: not "michelin-*".
+    id: "bib-pl-2026", kind: "restaurant", label: "the MICHELIN Guide Poland 2026 Bib Gourmands", year: 2026, weight: 2,
+    url: "https://www.michelin.com/en/publications/products-and-services/the-michelin-guide-poland-2026",
+    line: () => "Bib Gourmand, MICHELIN Guide Poland 2026",
+    rows: `|Kwestia Czasu/NAGO|Białystok
+|Sztuka Chleba i Wina|Białystok
+|KRZYWA Sztuka Wina|Katowice
+|Farmer & Sons|Skórzewo
+|The Moment|Kielce
+|Piernicova|Toruń
+|Naama|Rzeszów
+|Da Andrea|Olsztyn
+|Acanti|Łódź
+|Biblioteka|Wałbrzych
+|2PiEr|Lublin
+|Blisko Bar|Warsaw
+|WIN wine bar & shop/WIN|Warsaw
+|WANDAL|Warsaw
+|AHAAN|Warsaw
+|Nat Bistro|Kraków
+|Bufet KRK|Kraków
+|Pijalni|Wrocław
+|Brut Bistro|Gdańsk
+|IDA kuchnia i wino|Wrocław
+|Tarasowa|Wrocław
+|NOAH|Kraków
+|Stary Niedźwiedź|Zakopane
+|Posto|Poznań
+|Wyraj|Warsaw
+|Hewelke|Gdańsk
+|Treinta y Tres|Gdańsk
+|Folga|Kraków
+|MOLÁM|Kraków
+|Fromażeria|Poznań
+|SPOT.|Poznań
+|TU.REStAURANT|Poznań
+|1911 Restaurant|Sopot
+|Vinissimo|Sopot
+|Ceviche Bar|Warsaw
+|Kieliszki na Próżnej|Warsaw
+|Koneser Grill|Warsaw
+|kontakt|Warsaw
+|Le Braci|Warsaw`,
   },
   {
     id: "chili-picks-restaurant", group: "chili-picks", kind: "restaurant", label: "Chili's picks", year: 2026, weight: 2, url: "",

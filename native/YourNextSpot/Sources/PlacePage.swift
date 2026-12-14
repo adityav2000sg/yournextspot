@@ -41,10 +41,13 @@ struct PlacePage: View {
     @State private var showWeek = false
     @State private var showStreet = false
     @ObservedObject private var coverPrefs = CoverPrefs.shared
+    @ObservedObject private var closedPlaces = ClosedPlaces.shared
     @ObservedObject private var diet = Dietary.shared
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
+    /// Three or more people called it Obsessed: the venue has a Loved on Chili page to send them (G4).
+    @State private var loved: LovedOnChili?
 
     /// The place, with a cuisine filled in from OpenStreetMap when Apple Maps only gave a category.
     private var enriched: Place {
@@ -56,6 +59,21 @@ struct PlacePage: View {
 
     private var history: [Visit] { store.visits(at: place) }
 
+    /// Closed for good: one quiet line, and a way to say it's still going.
+    private var closedNote: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            ClosedForGoodLabel()
+            Text(closedPlaces.saidClosed(place) ? "You said so. It's left out of picks." : "People on Chili say so. It's left out of picks.")
+                .font(.system(.footnote)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if closedPlaces.saidClosed(place) {
+                Button("Still open") { Task { await closedPlaces.unflag(place) } }
+                    .buttonStyle(.textLink)
+                    .frame(minHeight: 44)
+            }
+        }
+    }
+
     /// The photo has scrolled away: the bar gets a char backdrop.
     @State private var pastHero = false
     static let heroHeight: CGFloat = 470
@@ -66,6 +84,7 @@ struct PlacePage: View {
             TidyStack(spacing: 0) {
                 hero
                 actions.padding(.horizontal, Theme.margin).gapAbove(22)
+                if closedPlaces.isClosed(place) { closedNote.padding(.horizontal, Theme.margin).gapAbove(18).transition(.opacity) }
                 if let take { friendTake(take).padding(.horizontal, Theme.margin).gapAbove(30) }
                 rows.padding(.horizontal, Theme.margin).gapAbove(26)
                 OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(28)
@@ -116,6 +135,13 @@ struct PlacePage: View {
                     }
                     if session.user?.admin == true, ownPhoto == nil {
                         Button("Change cover photo", systemImage: "photo.on.rectangle.angled") { sheet = .cover }
+                    }
+                    // Shut for good: say so (it's dimmed and left out of picks), or take it back.
+                    Divider()
+                    if closedPlaces.saidClosed(place) {
+                        Button("It's still open", systemImage: "arrow.uturn.backward") { Task { await closedPlaces.unflag(place) } }
+                    } else if !closedPlaces.isClosed(place) {
+                        Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
                     }
                 } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share and more")
@@ -277,6 +303,10 @@ struct PlacePage: View {
                 }
                 .buttonStyle(.row)
                 .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
+            }
+            if let loved {
+                Hairline()
+                LovedOnChiliRow(place: place, loved: loved).transition(.opacity)
             }
             // What people are saying is read by AI on our server: only while that's switched on.
             if Session.shared.user?.ai == true {
@@ -607,6 +637,8 @@ struct PlacePage: View {
             bookLink = await TableBooking.find(place, site: site)
         }
         withAnimation(.snappy) { info = found; loadingInfo = false }
+        let l = await LovedOnChili.check(place)
+        withAnimation(.easeOut(duration: 0.25)) { loved = l }
     }
 
     private func lookUp() async {

@@ -21,6 +21,8 @@ struct WrappedData {
     let split: [(Experience, Int)]
     /// The year's best three: best verdict, then most visits, then the latest. For the share card.
     var top3: [(place: Place, visits: Int, rating: Rating)] = []
+    /// The same order, five deep: for the Hot Takes page.
+    var top5: [(place: Place, visits: Int, rating: Rating)] = []
     /// Visits in each month, January first.
     var months: [Int] = []
     /// Visits at each verdict, Never again first, Obsessed last.
@@ -63,7 +65,7 @@ struct WrappedData {
         let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
         let crew = top(vs.flatMap(\.with))
         let split = Experience.allCases.map { e in (e, vs.filter { $0.place.experience == e }.count) }
-        let top3: [(place: Place, visits: Int, rating: Rating)] = byPlace.values.compactMap { g in
+        let ranked: [(place: Place, visits: Int, rating: Rating)] = byPlace.values.compactMap { g in
             guard let latest = g.max(by: { $0.visitDate < $1.visitDate }) else { return nil }
             return (place: latest.place, visits: g.count, rating: g.map(\.rating).max { $0.rawValue < $1.rawValue } ?? latest.rating)
         }
@@ -72,7 +74,7 @@ struct WrappedData {
             if a.visits != b.visits { return a.visits > b.visits }
             return a.place.name < b.place.name
         }
-        .prefix(3).map { $0 }
+        let top3 = Array(ranked.prefix(3))
 
         return WrappedData(
             year: year, visits: vs.count, spots: spotIDs.count, firstTimers: spotIDs.subtracting(before).count,
@@ -85,6 +87,7 @@ struct WrappedData {
             crew: crew.map { (name: $0.0, visits: $0.1) },
             split: split,
             top3: top3,
+            top5: Array(ranked.prefix(5)),
             months: (1...12).map { m in vs.filter { cal.component(.month, from: $0.visitDate) == m }.count },
             verdicts: Rating.allCases.map { r in vs.filter { $0.rating == r }.count }
         )
@@ -215,6 +218,8 @@ struct WrappedView: View {
     @State private var index = Launch.value("-slide").flatMap(Int.init) ?? 0
     @State private var paused = false
     @State private var shareImage: UIImage?
+    /// Your Hot Takes page (G8), once the server has made it: on the poster and in the share text.
+    @State private var hotLink: URL?
     /// Built once: the progress bar ticks on its own, so the slides never rebuild 20 times a second.
     @State private var built: [WrappedSlide] = []
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -279,7 +284,9 @@ struct WrappedView: View {
             if built.isEmpty { built = makeSlides() }
             RecapMusic.shared.start()
             if let p = d.number1?.place { Task { await PlaceImages.shared.prefetchCovers([p]) } }
+            if hotLink == nil { hotLink = HotTakesLink.cached(d.year) }
         }
+        .task { if let u = await HotTakesLink.publish(d, store: store) { hotLink = u } }
         .onDisappear { RecapMusic.shared.stop() }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Next slide") { go(1, count: s.count) }
@@ -287,7 +294,7 @@ struct WrappedView: View {
         .accessibilityScrollAction { edge in go(edge == .trailing || edge == .bottom ? 1 : -1, count: s.count) }
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             RichShareButton(image: { item.image }, url: nil,
-                            text: "My \(String(d.year)) in spots, on Chili: \(ShareLinks.appStore(.story).absoluteString)",
+                            text: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)",
                             title: "My \(String(d.year)) on Chili") {
                 Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
             }
@@ -475,7 +482,7 @@ struct WrappedView: View {
                 poster.frame(width: 360, height: 640).scaleEffect(0.75).frame(width: 270, height: 480)
                     .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
                 Button {
-                    let r = ImageRenderer(content: poster.frame(width: 360, height: 640))
+                    let r = ImageRenderer(content: posterView(HotTakesLink.cached(d.year)).frame(width: 360, height: 640))
                     r.scale = 3
                     shareImage = r.uiImage
                 } label: {
@@ -492,8 +499,11 @@ struct WrappedView: View {
         return out
     }
 
-    private var poster: AnyView {
-        d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d)) : AnyView(WrappedSummaryCard(d: d))
+    private var poster: AnyView { posterView(HotTakesLink.cached(d.year)) }
+
+    private func posterView(_ link: URL?) -> AnyView {
+        let l = link.map(HotTakesLink.short)
+        return d.top3.isEmpty ? AnyView(WrappedFactsCard(d: d, link: l)) : AnyView(WrappedSummaryCard(d: d, link: l))
     }
 }
 
@@ -631,6 +641,8 @@ private struct HTVerdicts: View {
 /// The poster that gets shared: story-sized, char with an ember glow, your top three of the year as big ranked rows.
 struct WrappedSummaryCard: View {
     let d: WrappedData
+    /// Your Hot Takes page, without the scheme. Takes the place of the "Get Chili" line.
+    var link: String? = nil
     private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
 
     /// One line under a ranked name: the facts that fit, then the verdict in the kicker colour.
@@ -687,7 +699,7 @@ struct WrappedSummaryCard: View {
                     Text(d.cities.count == 1 ? "city" : "cities").font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 }
             }
-            Text("What's your top three? Get Chili.").font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream.opacity(0.5)).padding(.top, 6)
+            hotTakesFooter(link, "What's your top three? Get Chili.").padding(.top, 6)
         }
         .foregroundStyle(HT.cream)
         .padding(26)
@@ -706,6 +718,7 @@ struct WrappedSummaryCard: View {
 /// The poster for a year with no spots to rank: your count and the year's facts, in the same Ember look.
 struct WrappedFactsCard: View {
     let d: WrappedData
+    var link: String? = nil
     private func heading(_ s: CGFloat) -> Font { .custom("BricolageDisplay-SemiBold", fixedSize: s) }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -727,7 +740,7 @@ struct WrappedFactsCard: View {
                 if !d.cities.isEmpty { fact(d.cities.count == 1 ? "City" : "Cities", d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
             }
             Spacer(minLength: 16)
-            Text("What's your year look like? Get Chili.").font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream.opacity(0.5))
+            hotTakesFooter(link, "What's your year look like? Get Chili.")
         }
         .foregroundStyle(HT.cream)
         .padding(24)
@@ -803,5 +816,17 @@ struct WrappedEntryCard: View {
         }
         .buttonStyle(.pressable)
         .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { shimmer = true } }
+    }
+}
+
+/// The poster's last line: your Hot Takes page when there is one, else the nudge to get Chili.
+@ViewBuilder func hotTakesFooter(_ link: String?, _ fallback: String) -> some View {
+    if let link {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("All my picks").font(.system(size: 13, weight: .semibold)).foregroundStyle(HT.kicker)
+            Text(link).font(.system(size: 14, weight: .semibold)).foregroundStyle(HT.cream.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.6)
+        }
+    } else {
+        Text(fallback).font(.system(size: 14, weight: .medium)).foregroundStyle(HT.cream.opacity(0.5))
     }
 }

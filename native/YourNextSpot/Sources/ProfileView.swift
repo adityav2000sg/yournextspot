@@ -316,6 +316,15 @@ struct PrivacyPage: View {
                         Text("Friends always see your verdict, what it was, what you ordered and your note. These add more, and they're off unless you turn them on.")
                     }
                     .tint(Ember.ember)
+                    Section {
+                        Toggle("Show me on friends' leaderboards", isOn: Binding(
+                            get: { session.user?.leaderboards ?? true },
+                            set: { v in Task { await session.update(leaderboards: v) } }))
+                            .tint(Ember.ember)
+                            .sensoryFeedback(.selection, trigger: session.user?.leaderboards)
+                    } header: { Text("Sharing") } footer: {
+                        Text("Friends see how many new spots, cities and guide places you've logged. Never which ones. You still see the board either way.")
+                    }
                 }
                 Section {
                     Toggle("Public best-spots page", isOn: Binding(

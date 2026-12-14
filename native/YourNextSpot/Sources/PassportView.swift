@@ -66,6 +66,8 @@ struct PassportView: View {
                             EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            let best = BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
+                            if !best.isEmpty { EmberBestDishes(dishes: best).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.cities.isEmpty { EmberCities(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.bests.isEmpty { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }

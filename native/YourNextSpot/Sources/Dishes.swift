@@ -1,19 +1,29 @@
 import SwiftUI
 
-// MARK: - What you ordered, dish by dish: a name and how many.
-// Stored as answers["dishes"] (JSON [{name, qty}]), with answers["order"] kept as a readable line for older builds
+// MARK: - What you ordered, dish by dish: a name, how many, and whether it was a standout.
+// Stored as answers["dishes"] (JSON [{name, qty, star?}]; "star" only when true), with answers["order"] kept as a readable line for older builds
 // and the export: "Iced latte ×1, Chorizo, eggs and avo ×1".
 
 struct OrderItem: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
     var qty: Int = 1
-    private enum CodingKeys: String, CodingKey { case name, qty }
-    init(name: String, qty: Int = 1) { self.name = name; self.qty = qty }
+    /// A standout dish: the one you'd tell people to order. Feeds "Your best dishes" on Passport.
+    var star = false
+    private enum CodingKeys: String, CodingKey { case name, qty, star }
+    init(name: String, qty: Int = 1, star: Bool = false) { self.name = name; self.qty = qty; self.star = star }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         name = try c.decode(String.self, forKey: .name)
         qty = max(1, (try? c.decode(Int.self, forKey: .qty)) ?? 1)
+        // Older dishes have no "star"; anything odd there reads as not starred.
+        star = (try? c.decodeIfPresent(Bool.self, forKey: .star)) ?? false
+    }
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(qty, forKey: .qty)
+        if star { try c.encode(true, forKey: .star) }
     }
     /// "2× Iced latte"
     var label: String { qty > 1 ? "\(qty)× \(name)" : name }
@@ -83,6 +93,7 @@ struct DishListEditor: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .focused($focus, equals: item.id)
+                    starToggle($item)
                     qtyControl($item).fixedSize()
                 }
                 .frame(minHeight: 44)
@@ -105,6 +116,25 @@ struct DishListEditor: View {
         }
         .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .animation(.easeOut(duration: 0.2), value: items.count)
+    }
+
+    /// Marks a dish as a standout: an outline star when off, filled ember when on.
+    private func starToggle(_ item: Binding<OrderItem>) -> some View {
+        let on = item.wrappedValue.star
+        return Button {
+            withAnimation(.easeOut(duration: 0.2)) { item.wrappedValue.star.toggle() }
+        } label: {
+            ZStack {
+                Image(systemName: "star").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).opacity(on ? 0 : 1)
+                Image(systemName: "star.fill").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ember).opacity(on ? 1 : 0)
+            }
+            .frame(width: 36, height: 36).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Standout dish")
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: on)
     }
 
     private func qtyControl(_ item: Binding<OrderItem>) -> some View {

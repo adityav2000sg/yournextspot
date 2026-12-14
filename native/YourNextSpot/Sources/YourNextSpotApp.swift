@@ -229,6 +229,17 @@ struct RootView: View {
             } else { showdown.open(code: game) }
             return
         }
+        // A guest link: yournextspot://outing/TOKEN or https://…/o/TOKEN. Signed out, it waits for sign-in.
+        let guest: String? = url.host() == "outing" ? parts.first : (parts.first == "o" ? parts.dropFirst().first : nil)
+        if let guest {
+            if API.token == nil && !AppConfig.demo || onboarding {
+                UserDefaults.standard.set(guest, forKey: "outing.waiting")
+                if API.token == nil, !onboarding { store.banner = "Sign in from your profile and their visit will be waiting." }
+                return
+            }
+            claimGuest(guest)
+            return
+        }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
             trips.showPlace = store.place(id)
             return
@@ -258,7 +269,24 @@ struct RootView: View {
 
     private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }
 
+    /// Claims a guest link, then opens its shared visit to add your rating. The server's words when it can't.
+    private func claimGuest(_ token: String) {
+        Task {
+            let r = await OutingStore.shared.claim(token)
+            if let id = r.outingId {
+                await store.pullFriends()
+                router.openOuting = OutingRef(id: id)
+            } else if let e = r.error {
+                store.fail(e)
+            }
+        }
+    }
+
     private func showWaitingInvite() {
+        if API.token != nil, !onboarding, let guest = UserDefaults.standard.string(forKey: "outing.waiting") {
+            UserDefaults.standard.removeObject(forKey: "outing.waiting")
+            claimGuest(guest)
+        }
         guard API.token != nil, !onboarding, pendingInvite == nil,
               let saved = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let code = saved.first else { return }
         UserDefaults.standard.removeObject(forKey: "invite.waiting")

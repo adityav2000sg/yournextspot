@@ -75,7 +75,7 @@ struct LogVisitView: View {
 
     private var fingerprint: String {
         [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
-         answers.joined(separator: "\u{1}"), OrderItem.text(dishes), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
+         answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
          String(costIsTable), String(tableSize), kind?.rawValue ?? ""].joined(separator: "\u{2}")
     }

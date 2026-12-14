@@ -485,6 +485,7 @@ private struct BringStep: View {
     @State private var calendarOff = false
     @State private var usingCalendar = false
     @State private var importing = false
+    @State private var importingBeli = false
     @State private var before: (visits: Set<String>, queued: Set<String>) = ([], [])
     @State private var shownCount = 0
     @FocusState private var focused: Bool
@@ -530,6 +531,27 @@ private struct BringStep: View {
                         Text(calendarLine).font(.system(size: 14)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                             .padding(.horizontal, 4)
+                        // Your rankings live somewhere else: bring the whole list, scores and order.
+                        Button {
+                            buzz()
+                            before = (Set(store.visits.map(\.place.id)), Set(RateQueue.shared.places.map(\.id)))
+                            importingBeli = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "list.number").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ember)
+                                    .frame(width: 36, height: 36).background(Ember.ember.opacity(0.12), in: Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Coming from Beli?").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                    Text("Bring your list with its scores and order.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                                }
+                                Spacer(minLength: 0)
+                                EmberChevron()
+                            }
+                            .padding(14)
+                            .contentShape(Rectangle())
+                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
                     }
                     .padding(.horizontal, Theme.margin).padding(.vertical, 16)
                 }
@@ -560,6 +582,7 @@ private struct BringStep: View {
             }
         }
         .sheet(isPresented: $importing, onDismiss: collectImport) { ImportHistoryView() }
+        .sheet(isPresented: $importingBeli, onDismiss: collectImport) { ImportHistoryView(startWithBeli: true) }
         .sensoryFeedback(.increase, trigger: shownCount)
     }
 

@@ -191,6 +191,51 @@ final class OutingStore: ObservableObject {
 
     func forget(_ id: String) { byId[id] = nil }
 
+    /// The server's own sentence from an error answer, written for people.
+    private static func message(_ data: Data, or fallback: String) -> String {
+        struct E: Decodable { let error: String? }
+        return (try? JSONDecoder().decode(E.self, from: data))?.error ?? fallback
+    }
+
+    /// A link for someone who was there but isn't on Chili. Returns the message to send, or why not.
+    func guestLink(visitID: String, name: String) async -> (text: String?, url: URL?, error: String?) {
+        if AppConfig.demo {
+            let url = URL(string: "https://server-production-86e3bd3e.up.railway.app/o/demoGuestLink0001")
+            return ("I logged this with you on Chili. Add your own rating here: \(url?.absoluteString ?? "")", url, nil)
+        }
+        struct B: Encodable { let name: String }
+        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String }; let outing: O? }
+        guard let (status, data) = try? await API.sendReading("POST", "/outings/by-visit/\(visitID)/guest-link", body: B(name: name)) else {
+            return (nil, nil, "Couldn't make the link. Check your connection and try again.")
+        }
+        guard (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data) else {
+            return (nil, nil, Self.message(data, or: "Couldn't make the link. Try again in a moment."))
+        }
+        if let o = r.outing {
+            forget(o.id)
+            if let i = Store.shared.visits.firstIndex(where: { $0.id == visitID }), Store.shared.visits[i].outingId == nil {
+                Store.shared.link(visitID, toOuting: o.id)
+            }
+        }
+        return (r.text, URL(string: r.url), nil)
+    }
+
+    /// A guest link opened in Chili, signed in: you're friends with whoever sent it and tagged on the visit.
+    /// Returns the shared visit to open, or the server's sentence for why not.
+    func claim(_ token: String) async -> (outingId: String?, error: String?) {
+        if AppConfig.demo { loadDemo(); return ("demo-invite", nil) }
+        struct R: Decodable { struct O: Decodable { let id: String }; let outing: O }
+        guard let (status, data) = try? await API.sendReading("POST", "/outings/claim/\(token)") else {
+            return (nil, "Couldn't open the invite. Check your connection and try again.")
+        }
+        guard (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data) else {
+            return (nil, Self.message(data, or: "Couldn't open that invite."))
+        }
+        byId[r.outing.id] = nil
+        await load()
+        return (r.outing.id, nil)
+    }
+
     private func loadDemo() {
         guard byId.isEmpty else { return }
         let dec = JSONDecoder.api
@@ -205,7 +250,7 @@ final class OutingStore: ObservableObject {
         """
         let shared = """
         {"id":"demo-outing","place":{"key":"cicheti","name":"Bar Cicheti","experience":"restaurant","cuisine":"Italian","area":"Keong Saik","city":"Singapore","country":"SG","lat":1.2797,"lng":103.842},
-         "visitDate":"\(two)","moment":"Dinner","guests":[],"you":{"status":"joined","clientKey":"demo-cicheti-2"},
+         "visitDate":"\(two)","moment":"Dinner","guests":["Sam"],"you":{"status":"joined","clientKey":"demo-cicheti-2"},
          "invitedBy":null,
          "people":[{"id":"f-priya","name":"Priya","status":"joined","visitId":"fv-priya","verdict":5},
                    {"id":"f-arjun","name":"Arjun","status":"joined","visitId":"fv-arjun","verdict":4}],
@@ -461,8 +506,12 @@ struct TogetherSection: View {
                 HStack(spacing: 12) {
                     Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
                         .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
-                    Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Text("Not on Chili yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
                     Spacer()
+                    GuestLinkButton(visitID: visit.id, name: g)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 12)
             }
@@ -627,6 +676,74 @@ struct BillSplitEditor: View {
                 let each = (total / n * 100).rounded(.down) / 100
                 let v = i == people.count - 1 ? total - each * (n - 1) : each
                 values[p.id] = String(format: "%.2f", v)
+            }
+        }
+    }
+}
+
+// MARK: - Guest links: for whoever was there and isn't on Chili
+
+/// "Send link" next to a name: makes their link and opens the share sheet with a ready message.
+struct GuestLinkButton: View {
+    let visitID: String
+    let name: String
+    @State private var busy = false
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            guard !busy else { return }
+            busy = true
+            Task {
+                let r = await OutingStore.shared.guestLink(visitID: visitID, name: name)
+                busy = false
+                if let e = r.error { Store.shared.fail(e); return }
+                RichShare.present(image: nil, url: r.url, text: r.text ?? "", title: "Add your rating on Chili")
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.small) } else { Image(systemName: "paperplane") }
+                Text("Send link")
+            }
+        }
+        .buttonStyle(CreamButtonStyle(height: 36))
+        .sensoryFeedback(.selection, trigger: taps)
+        .accessibilityHint("Sends \(name) a link to add their own rating")
+    }
+}
+
+/// On a visit that isn't shared yet: the people you named who aren't on Chili, each with a link to send.
+struct GuestLinksSection: View {
+    let visit: Visit
+    @EnvironmentObject var store: Store
+
+    private var guests: [String] {
+        let friendNames = Set(store.friends.filter { visit.withIds.contains($0.id) }.map { $0.name.lowercased() })
+        let allFriends = Set(store.friends.map { $0.name.lowercased() })
+        return visit.with.filter { !friendNames.contains($0.lowercased()) && !allFriends.contains($0.lowercased()) }
+    }
+
+    var body: some View {
+        if visit.outingId == nil, !guests.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Not on Chili yet").font(.system(.headline)).foregroundStyle(Ember.ink)
+                Text("Send them a link to add their own rating. They'll see your visit when they open it.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 0) {
+                    ForEach(Array(guests.enumerated()), id: \.offset) { i, g in
+                        if i > 0 { Divider().padding(.leading, 66) }
+                        HStack(spacing: 12) {
+                            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+                            Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                            Spacer()
+                            GuestLinkButton(visitID: visit.id, name: g)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                    }
+                }
+                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
     }

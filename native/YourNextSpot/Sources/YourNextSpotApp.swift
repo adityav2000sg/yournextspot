@@ -258,6 +258,7 @@ struct RootView: View {
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.
+            if Launch.has("-lottieBounds") { KindLottie.logBounds() }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
             if Launch.once("-pushList") { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "list", info: ["listId": "demo-l5"], title: "") }

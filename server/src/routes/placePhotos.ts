@@ -64,7 +64,7 @@ async function spend(): Promise<boolean> {
 }
 
 const me = (req: Request) => (req as Request & { auth?: AuthPayload }).auth;
-const personPhotos = slidingWindow(20, 24 * 3_600_000);
+const personPhotos = slidingWindow(20, 24 * 3_600_000, "placePhotos.personPhotos");
 const isAdmin = (req: Request) => env.adminEmails.includes((me(req)?.email ?? "").toLowerCase());
 
 /** Google's photos for a place, best first (listing them is free: Place Details, IDs only). */

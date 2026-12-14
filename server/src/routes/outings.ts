@@ -25,10 +25,10 @@ function me(req: Request) {
 }
 
 // Fresh tags (each one a push) per person per day: plenty for a busy week of dinners, useless for spamming.
-const tagTries = slidingWindow(60, 24 * 3_600_000);
+const tagTries = slidingWindow(60, 24 * 3_600_000, "outings.tagTries");
 // Linking past visits after the fact: one push per friend per day however many you link ("Priya linked past visits
 // with you"); the rest wait quietly in their Waiting on you.
-const pastPushes = slidingWindow(1, 24 * 3_600_000);
+const pastPushes = slidingWindow(1, 24 * 3_600_000, "outings.pastPushes");
 
 const tagSchema = z.object({
   friendIds: z.array(z.string().min(1).max(40)).max(40).default([]),
@@ -329,7 +329,7 @@ outingsRouter.get("/outings/:id", requireAuth, async (req, res) => {
 // ---------- Guests who aren't on Chili yet ----------
 
 // New guest links per person per day.
-const guestTries = slidingWindow(60, 24 * 3_600_000);
+const guestTries = slidingWindow(60, 24 * 3_600_000, "outings.guestTries");
 export const guestUrl = (token: string) => `${env.publicWebBase}/o/${token}`;
 
 /**

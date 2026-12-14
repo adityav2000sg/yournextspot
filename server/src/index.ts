@@ -30,9 +30,12 @@ import { startBuzzRefresh } from "./lib/buzzJob.js";
 import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
+import { growthRouter } from "./routes/growth.js";
 import { showdownRouter } from "./routes/showdown.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
 import { primeAppVersion } from "./lib/appVersion.js";
+import { startRateStore } from "./lib/rateStore.js";
+import { startGrowthSnapshots } from "./lib/growth.js";
 
 // A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
 process.on("unhandledRejection", (reason) => {
@@ -111,6 +114,7 @@ api.use("/native", receiptReadRouter);
 api.use("/native", phoneRouter);
 api.use("/native", walletPassRouter);
 api.use("/native", recsRouter);
+api.use("/native", growthRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);
@@ -136,6 +140,8 @@ app.use(finalErrorHandler);
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();
+startRateStore().catch((e) => console.error("Rate store failed:", e));
+startGrowthSnapshots();
 // Must-update: know the App Store version before the first /me.
 primeAppVersion().catch(() => {});
 

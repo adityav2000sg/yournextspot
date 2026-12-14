@@ -4,6 +4,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { notifyContactsJoined } from "../lib/contactsJoined.js";
 
 /**
  * "Let friends find me by phone". The phone checks the number with Firebase Phone Auth (one SMS with a code),
@@ -66,6 +67,7 @@ phoneRouter.post("/me/phone", requireAuth, async (req, res) => {
   // A number belongs to one person: if it moved to a new account, the old one lets go of it.
   await prisma.user.updateMany({ where: { phoneHash: hash, id: { not: userId } }, data: { phoneHash: null, phoneVerifiedAt: null } });
   await prisma.user.update({ where: { id: userId }, data: { phoneHash: hash, phoneVerifiedAt: new Date() } });
+  void notifyContactsJoined(userId);
   res.json({ ok: true, last4: phone.slice(-4) });
 });
 

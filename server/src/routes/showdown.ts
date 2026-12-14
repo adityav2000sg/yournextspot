@@ -29,7 +29,7 @@ function limitCreate(ip: string) {
 setInterval(() => created.clear(), 60 * 60_000).unref();
 
 // Wrong codes per IP: 30 a minute is plenty for typos, far too few to sweep the code space.
-const misses = slidingWindow(30, 60_000);
+const misses = slidingWindow(30, 60_000, "showdown.misses");
 const ipOf = (req: Request) => req.ip || "unknown";
 const tooManyMisses = (req: Request, res: Response) => {
   if (misses.allowed(ipOf(req))) return false;
@@ -126,7 +126,7 @@ showdownRouter.post("/:code/vote", act((code, s, b) => vote(code, s, Number(b.ma
 showdownRouter.post("/:code/again", act((code, s) => playAgain(code, s)));
 // Invite friends into a game in its lobby: each gets a push that opens the game. Friends only, at most
 // 10 invite rounds per person in 10 minutes, and a repeat invite to the same game replaces the last one.
-const invites = slidingWindow(10, 10 * 60_000);
+const invites = slidingWindow(10, 10 * 60_000, "showdown.invites");
 showdownRouter.post("/:code/invite", requireAuth, async (req, res) => {
   const userId = (req as Request & { auth: AuthPayload }).auth.userId;
   if (!invites.take(`user:${userId}`)) return res.status(429).json({ error: "That's a lot of invites. Try again in a few minutes." });

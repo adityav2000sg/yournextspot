@@ -1,7 +1,22 @@
 /**
- * In-memory sliding-window limits: at most `limit` hits per key in any `windowMs`. Chili runs as one server, so
- * memory is enough; a restart forgets the counts, which errs on the friendly side. Self-contained for tests.
+ * Sliding-window limits: at most `limit` hits per key in any `windowMs`. Counting happens in memory (Chili runs as one
+ * server). A limiter given a `name` also reports each hit to an attached store (lib/rateStore.ts writes them to the
+ * database), and the store replays recent hits at startup, so a deploy or restart no longer wipes the caps.
+ * Without a store (tests, local runs) it is memory only. Self-contained for tests.
  */
+export type HitStore = { record(name: string, key: string, at: number): void };
+let store: HitStore | null = null;
+const named = new Map<string, { windowMs: number; replay(key: string, at: number): void }>();
+
+/** Every hit on a named limiter goes to `s` from now on. */
+export function attachHitStore(s: HitStore | null) { store = s; }
+/** Named limiters and their windows, so the store knows how far back to load. */
+export function namedLimiters(): { name: string; windowMs: number }[] {
+  return [...named.entries()].map(([name, l]) => ({ name, windowMs: l.windowMs }));
+}
+/** Puts a stored hit back into a named limiter (startup). Unknown names are ignored. */
+export function replayHit(name: string, key: string, at: number) { named.get(name)?.replay(key, at); }
+
 export type Limiter = {
   /** Counts a hit and says yes, or says no (without counting) when the key is at its limit. */
   take(key: string, now?: number): boolean;
@@ -12,7 +27,7 @@ export type Limiter = {
   reset(): void;
 };
 
-export function slidingWindow(limit: number, windowMs: number): Limiter {
+export function slidingWindow(limit: number, windowMs: number, name?: string): Limiter {
   const hits = new Map<string, number[]>();
   let swept = 0;
 
@@ -34,7 +49,20 @@ export function slidingWindow(limit: number, windowMs: number): Limiter {
     const list = recent(key, now);
     list.push(now);
     hits.set(key, list);
+    if (name && store) store.record(name, key, now);
   };
+  if (name) {
+    named.set(name, {
+      windowMs,
+      replay(key, at) {
+        if (Date.now() - at >= windowMs) return;
+        const list = hits.get(key) ?? [];
+        list.push(at);
+        list.sort((a, b) => a - b);
+        hits.set(key, list);
+      },
+    });
+  }
 
   return {
     take(key, now = Date.now()) {

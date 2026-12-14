@@ -281,7 +281,7 @@ const kindOf = (want: string, type?: string) =>
   want === "coffee" || type === "cafe" ? "coffee" : want === "bar" || type === "bar" ? "bar" : "restaurant";
 
 // One person can't spend everyone's daily Google and Gemini allowance: 120 picks a day is far past real use.
-const rankTries = slidingWindow(120, 24 * 3_600_000);
+const rankTries = slidingWindow(120, 24 * 3_600_000, "recs.rankTries");
 
 recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const t0 = Date.now();

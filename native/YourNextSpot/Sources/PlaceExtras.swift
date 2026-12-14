@@ -739,7 +739,8 @@ struct PlaceThumb: View {
 
     var body: some View {
         ZStack {
-            if hero, image != nil, !real {
+            if hero, image == nil || !real {
+                // A hero waits on its own art, so nothing moves when the picture lands: a photo fades in over it.
                 HeroArt(experience: place.experience)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)

@@ -259,7 +259,7 @@ enum Surprise {
         // weighs it against your taste and people like you, and checks Google's rating on the final few.
         let want = filter.map { $0 == .coffee ? "coffee" : $0 == .bar ? "bar" : "restaurant" } ?? ""
         if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil || guideSite[$0.place.id] == true) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip),
-                                             here: here, radius: radius) {
+                                             here: here, radius: radius, strict: true) {
             let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
             // Well reviewed only: 4.2 stars from at least 40 reviews where Google knows the place. Unrated ones
             // stay in the server's order behind the proven ones, never in front.
@@ -737,7 +737,9 @@ struct PickCard: View {
         case "favourite": "heart.fill"
         case "friend": "person.2.fill"
         case "guide": "book.closed.fill"
-        case "press": "newspaper.fill"
+        case "press", "instagram": "newspaper.fill"
+        case "chili": "flame.fill"
+        case "crowd": "chart.line.uptrend.xyaxis"
         default: "person.3.fill"
         }
         return HStack(alignment: .firstTextBaseline, spacing: 10) {

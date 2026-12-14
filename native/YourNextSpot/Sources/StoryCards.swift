@@ -432,7 +432,13 @@ struct StoryShareSheet: View {
                 .accessibilityHidden(true)
                 Text(page.name).font(Typo.headline).foregroundStyle(Ember.ink2).padding(.top, 8)
                 Button {
-                    RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title)
+                    // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
+                    if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {
+                        RichShare.present(image: images[page] ?? data.render(page), url: u,
+                                          text: "Steal my list on Chili: \(l.name).", title: "\(l.name) on Chili")
+                    } else {
+                        RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title)
+                    }
                 } label: {
                     Label("Share to your story", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }

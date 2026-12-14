@@ -196,6 +196,13 @@ struct RootView: View {
             #if DEBUG
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }
+            // Screenshots: -storyCard writes the Instagram story invite card to the app's tmp folder as story-card.png.
+            if Launch.has("-storyCard") {
+                let r = ImageRenderer(content: InviteCard(name: "Aditya", spots: 26, cities: 5, third: (3, "countries"),
+                                                          best: ("Atlas Coffeehouse", "Obsessed"), code: "ADITYA83"))
+                r.scale = 3
+                if let d = r.uiImage?.pngData() { try? d.write(to: FileManager.default.temporaryDirectory.appending(path: "story-card.png")) }
+            }
             if Launch.once("-pastVisits") {
                 try? await Task.sleep(for: .seconds(1.2))
                 await past.load(force: true)

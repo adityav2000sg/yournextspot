@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import LinkPresentation
+import UniformTypeIdentifiers
 
 /// One share sheet that gives every app what it can use: Instagram (and its Stories) gets the picture, since it
 /// can't take a link; Messages, WhatsApp, Mail and the rest get the link (with its rich preview) and the words.
@@ -19,10 +20,15 @@ enum RichShare {
     final class ImageItem: NSObject, UIActivityItemSource {
         let image: UIImage
         let alwaysImage: Bool
-        init(_ image: UIImage, alwaysImage: Bool) { self.image = image; self.alwaysImage = alwaysImage }
+        /// Picked Instagram: what to do as it hands off (the invite link goes on the clipboard for a Link sticker).
+        var onInstagram: (() -> Void)?
+        init(_ image: UIImage, alwaysImage: Bool, onInstagram: (() -> Void)? = nil) {
+            self.image = image; self.alwaysImage = alwaysImage; self.onInstagram = onInstagram
+        }
         func activityViewControllerPlaceholderItem(_ c: UIActivityViewController) -> Any { image }
         func activityViewController(_ c: UIActivityViewController, itemForActivityType t: UIActivity.ActivityType?) -> Any? {
             // With a link to share, only Instagram (and "Save Image") take the picture; with no link, everyone does.
+            if isInstagram(t), let onInstagram { DispatchQueue.main.async(execute: onInstagram) }
             if alwaysImage || isInstagram(t) || t == .saveToCameraRoll || wantsImageToo(t) { return image }
             return nil
         }
@@ -57,7 +63,14 @@ enum RichShare {
     /// Opens the share sheet over whatever is on screen.
     @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String) {
         var items: [Any] = []
-        if let image { items.append(ImageItem(image, alwaysImage: url == nil)) }
+        if let image {
+            // Instagram can't take a link, but its Link sticker offers whatever is on the clipboard: put the link there.
+            let copy: (() -> Void)? = url.map { u in {
+                UIPasteboard.general.setItems([[UTType.url.identifier: u, UTType.utf8PlainText.identifier: u.absoluteString]])
+                Store.shared.banner = "Invite link copied. Add a Link sticker in Instagram to make it tappable."
+            } }
+            items.append(ImageItem(image, alwaysImage: url == nil, onInstagram: copy))
+        }
         if let url { items.append(LinkItem(url, title: title, icon: image ?? UIImage(named: "Logo"))) }
         if !text.isEmpty { items.append(TextItem(text)) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)

@@ -22,6 +22,10 @@ struct MySpotsView: View {
     /// Swiped: the spot going onto a list, or the card being shared.
     @State private var saving: Place?
     @State private var sharing: ShareCardContent?
+    /// Select mode: tick spots (or visits), then put them on a list or delete them. `-selectSpots` starts in it.
+    @State private var selecting = Launch.has("-selectSpots")
+    @State private var ticked: Set<String> = []
+    @State private var moving = false
 
     /// Spots broken down by one thing at a time, each section with its count.
     enum GroupBy: String, CaseIterable, Identifiable {
@@ -41,10 +45,11 @@ struct MySpotsView: View {
     }
 
     /// Opened from your spots count: newest first. Opened from Your best: the full ranking, of the kind you picked.
-    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil) {
+    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil, cuisine: String? = nil) {
         _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
         var f = SpotFilter()
         f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity
+        if let cuisine { f.cuisines = [cuisine] }
         _filter = State(initialValue: f)
     }
 
@@ -95,6 +100,8 @@ struct MySpotsView: View {
             return [v.place.name, v.place.area, v.place.city, v.place.cuisine, v.note].contains { $0.localizedCaseInsensitiveContains(q) }
                 || v.vibes.contains { $0.localizedCaseInsensitiveContains(q) }
                 || v.with.contains { $0.localizedCaseInsensitiveContains(q) }
+                || v.orderItems.contains { $0.name.localizedCaseInsensitiveContains(q) }
+                || store.friends.contains { v.withIds.contains($0.id) && $0.name.localizedCaseInsensitiveContains(q) }
         }
     }
 
@@ -245,7 +252,29 @@ struct MySpotsView: View {
         .sensoryFeedback(.selection, trigger: taps)
         .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? "Your spots") : "Your visits")
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selecting {
+                SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: "Add to list",
+                          onMove: { moving = true }, onDelete: deletePicked)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: ticked)
+        .sensoryFeedback(.impact(weight: .light), trigger: selecting)
+        .onChange(of: mode) { _, _ in ticked = [] }
+        .sheet(isPresented: $moving) {
+            let n = pickedPlaces().count
+            ListPickerSheet(title: "Add \(n == 1 ? "1 spot" : "\(n) spots") to…") { id, name in addPicked(to: id, named: name) }
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if selecting {
+                    Button("Done") { endSelecting() }.fontWeight(.semibold)
+                } else {
+                    Button("Select") { withAnimation(.easeOut(duration: 0.2)) { selecting = true } }
+                        .disabled(store.visits.isEmpty)
+                }
+            }
+            if !selecting {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { filtering = true } label: {
                     Image(systemName: filter.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
@@ -269,6 +298,7 @@ struct MySpotsView: View {
                 .sensoryFeedback(.selection, trigger: visitOrder)
                 .accessibilityLabel("Sort")
             }
+            }
         }
         .sheet(isPresented: $filtering) {
             SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind })
@@ -278,6 +308,50 @@ struct MySpotsView: View {
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         .refreshable { await store.refresh() }
+    }
+
+    // MARK: Select mode
+
+    private func toggle(_ id: String) {
+        withAnimation(.easeOut(duration: 0.15)) { if ticked.contains(id) { ticked.remove(id) } else { ticked.insert(id) } }
+    }
+
+    private func endSelecting() {
+        withAnimation(.easeOut(duration: 0.2)) { selecting = false; ticked = [] }
+    }
+
+    /// The visits ticked: themselves, or every visit to a ticked spot.
+    private func pickedVisits() -> [Visit] {
+        mode == .visits ? store.visits.filter { ticked.contains($0.id) } : store.visits.filter { ticked.contains(Outlet.key($0.place)) }
+    }
+
+    /// One place per ticked spot or visit: the outlet you went to last.
+    private func pickedPlaces() -> [Place] {
+        var seen = Set<String>()
+        return pickedVisits().compactMap { seen.insert(Outlet.key($0.place)).inserted ? $0.place : nil }
+    }
+
+    private func addPicked(to id: String, named name: String) {
+        let places = pickedPlaces()
+        guard !places.isEmpty else { return }
+        withAnimation(.snappy) {
+            store.undoable("Added \(places.count == 1 ? places[0].name : "\(places.count) spots") to \(name)") {
+                for p in places { store.set(p, inList: id, on: true) }
+            }
+        }
+        endSelecting()
+    }
+
+    /// Ticked visits go, or every visit to the ticked spots. One Undo brings them all back.
+    private func deletePicked() {
+        let gone = pickedVisits()
+        guard !gone.isEmpty else { return }
+        let spots = Set(gone.map { Outlet.key($0.place) }).count
+        let text = mode == .visits
+            ? (gone.count == 1 ? "Deleted your visit to \(gone[0].place.name)" : "Deleted \(gone.count) visits")
+            : (spots == 1 ? "Deleted \(gone[0].place.name)" : "Deleted \(spots) spots") + (gone.count > spots ? " and \(spots == 1 ? "its" : "their") \(gone.count) visits" : "")
+        withAnimation(.snappy) { store.undoable(text) { for v in gone { store.deleteVisit(v) } } }
+        endSelecting()
     }
 
     /// Search, as a glass capsule like Home's.
@@ -457,6 +531,10 @@ struct MySpotsView: View {
         let gutter: CGFloat = numbered ? Self.numeral(rows.count) : 0
         return LazyVStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                if selecting {
+                    SelectableRow(on: ticked.contains(r.id), toggle: { toggle(r.id) }) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
+                        .transition(.opacity)
+                } else {
                 ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
                     .buttonStyle(.row)
                     // A spot is every visit to it, so there's no delete here: that lives on each visit.
@@ -464,7 +542,8 @@ struct MySpotsView: View {
                         .share { sharing = ShareCardContent.make(place: r.place, visit: store.visits(at: r.place).first, store: store) },
                         .addToList { saving = r.place },
                     ])
-                if i < rows.count - 1 { EmberHairline(inset: (numbered ? gutter + 14 : 0) + 56 + 16) }
+                }
+                if i < rows.count - 1 { EmberHairline(inset: (numbered ? gutter + 14 : 0) + 56 + 16 + (selecting ? 42 : 0)) }
             }
         }
     }
@@ -485,13 +564,18 @@ struct MySpotsView: View {
                     .padding(.top, day.id == all.first?.id ? 0 : 18).padding(.bottom, 2)
                 }
                 ForEach(Array(day.visits.enumerated()), id: \.element.id) { i, v in
+                    if selecting {
+                        SelectableRow(on: ticked.contains(v.id), toggle: { toggle(v.id) }) { visitRow(v, dated: day.title.isEmpty) }
+                            .transition(.opacity)
+                    } else {
                     ZoomLink(value: Route.place(v.place)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
                         .swipeRow("visit-\(v.id)", [
                             .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
                             .addToList { saving = v.place },
                             .delete { withAnimation(.snappy) { store.undoable("Deleted your visit to \(v.place.name)") { store.deleteVisit(v) } } },
                         ])
-                    if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16) }
+                    }
+                    if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16 + (selecting ? 42 : 0)) }
                 }
             }
         }

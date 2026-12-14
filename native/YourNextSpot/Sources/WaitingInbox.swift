@@ -518,6 +518,8 @@ struct WaitingAllView: View {
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 16)
             }
+            // Pulled down: friends' tags, your visits (something logged on another phone answers a row) and the calendar.
+            .refreshable { await outings.load(); await store.refresh(); await watch.scan(store: store) }
             .background(Theme.ground)
             .navigationTitle("Waiting on you")
             .navigationBarTitleDisplayMode(.inline)

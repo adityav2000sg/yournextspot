@@ -982,8 +982,14 @@ final class Store: ObservableObject {
         return ListDTO(name: l.name, emoji: l.emoji, items: l.places.map { .init(placeKey: $0.id, place: .init($0)) })
     }
 
+    /// Pull to refresh: push what's waiting, take the server's copy, and let photos follow on their own, so the
+    /// refresh control lets go as soon as the rows are fresh.
+    func refresh() async {
+        await pullEverything(waitForPhotos: false)
+    }
+
     /// After sign-in and on launch: push local changes, then take the server's copy.
-    func pullEverything() async {
+    func pullEverything(waitForPhotos: Bool = true) async {
         guard !demo, !loadBlocked, API.token != nil else { return }
         await flush()
         let who = owner
@@ -1021,7 +1027,7 @@ final class Store: ObservableObject {
             await pullFriends()
             rebuildRankings()
             save()
-            await PhotoSync.shared.run(download: true)
+            if waitForPhotos { await PhotoSync.shared.run(download: true) } else { Task { await PhotoSync.shared.run(download: true) } }
         } catch APIError.unauthorized {
             Session.shared.signOut()
         } catch {}

@@ -520,14 +520,14 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     /// The pick: the ranking's favourite that has a vote behind it, else the strongest vote. Never one without a vote.
     func top(in shown: [ExploreSpot]) -> ExploreSpot? {
-        let open = shown.filter { $0.vouched && !skipped.contains($0.id) }
+        let open = shown.filter { $0.vouched && !skipped.contains($0.id) && !ClosedPlaces.shared.isClosed($0.place) }
         return open.filter { $0.rank != nil }.min { $0.rank! < $1.rank! } ?? open.first
     }
 
     /// Another: the next one with a vote. Out of those, ask the ranking again for more, then start over.
     func another(after s: ExploreSpot, in shown: [ExploreSpot]) {
         skipped.insert(s.id)
-        let left = shown.filter { $0.vouched && !skipped.contains($0.id) }
+        let left = shown.filter { $0.vouched && !skipped.contains($0.id) && !ClosedPlaces.shared.isClosed($0.place) }
         if left.count < 2, !AppConfig.demo, API.token != nil {
             let gen = generation
             Task { await rank(gen) }
@@ -1143,6 +1143,7 @@ struct ExploreRow: View {
     var onOpen: () -> Void
     var onSave: () -> Void
     @State private var open: OpenToday = .unknown
+    @ObservedObject private var closedPlaces = ClosedPlaces.shared
 
     static func distance(_ p: Place, from o: CLLocation) -> String {
         let m = CLLocation(latitude: p.lat, longitude: p.lng).distance(from: o)
@@ -1173,7 +1174,9 @@ struct ExploreRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
                         Text(Self.meta(spot, origin: origin)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
-                        if let o = openText {
+                        if closedPlaces.isClosed(spot.place) {
+                            ClosedForGoodLabel()
+                        } else if let o = openText {
                             Text(o.0).font(Typo.caption.weight(.semibold)).foregroundStyle(o.1 ? Theme.green : Ember.ink3)
                         }
                         ForEach(spot.vouches.sorted { $0.strength > $1.strength }, id: \.self) { v in badge(v) }
@@ -1183,6 +1186,7 @@ struct ExploreRow: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .opacity(closedPlaces.isClosed(spot.place) ? 0.5 : 1)
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())
             }

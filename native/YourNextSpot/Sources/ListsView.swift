@@ -414,6 +414,8 @@ struct ListSpotRow: View {
     var reason: String? = nil
     /// Fetched on first show so a row carries hours and a fact, not just a name.
     @State private var info: PlaceInfo?
+    @ObservedObject private var closedPlaces = ClosedPlaces.shared
+    private var gone: Bool { closedPlaces.isClosed(place) }
 
     var body: some View {
         HStack(spacing: 16) {
@@ -426,11 +428,13 @@ struct ListSpotRow: View {
                 if let reason {
                     Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
-                facts
+                if gone { ClosedForGoodLabel() } else { facts }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             EmberChevron()
         }
+        // Closed for good: still there (you may want the memory), but dimmed.
+        .opacity(gone ? 0.5 : 1)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

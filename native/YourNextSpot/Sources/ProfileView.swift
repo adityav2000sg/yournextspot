@@ -394,6 +394,7 @@ struct DataPage: View {
                 // The file is written when you share it, not every time this screen draws.
                 DownloadSpotsButton()
             } footer: { Text("Every visit as a spreadsheet (CSV), and everything, lists included, as one file (JSON).") }
+            BackupRows()
             Section {
                 Button { importing = true } label: { Label("Bring your lists", systemImage: "square.and.arrow.down.on.square") }
             } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }

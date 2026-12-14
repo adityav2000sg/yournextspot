@@ -355,9 +355,9 @@ struct Lossy<T: Decodable>: Decodable {
 final class Store: ObservableObject {
     static let shared = Store()
 
-    @Published private(set) var visits: [Visit] = []      // newest first
-    @Published private(set) var wantToGo: [Place] = []
-    @Published private(set) var lists: [SpotList] = []
+    @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
+    @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
+    @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var friends: [Friend] = []
     @Published private(set) var incoming: [Friend] = []
     /// Requests you've sent that they haven't said yes to yet.
@@ -369,7 +369,21 @@ final class Store: ObservableObject {
     @Published private(set) var indexes: [String: CityIndex] = [:]
     /// Cities whose count couldn't be had this launch.
     @Published private(set) var indexUnavailable: Set<String> = []
-    @Published private(set) var rankings: [String: [String]] = [:]   // experience → place ids, best first
+    @Published private(set) var rankings: [String: [String]] = [:] { didSet { memo.ranked = [:] } }   // experience → place ids, best first
+
+    /// Worked out once per change, not on every read: with thousands of visits, Home, Passport and every list row
+    /// asking "been here?" or "which cities?" each render added up to seconds.
+    private final class Memo {
+        var byPlace: [String: [Visit]]?
+        var cities: [City]?
+        var places: [Place]?
+        var placeByID: [String: Place]?
+        var ranked: [Experience: [Place]] = [:]
+        var stamps: [AreaStamp]?
+        func visitsChanged() { byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        func placesChanged() { cities = nil; places = nil; placeByID = nil }
+    }
+    private let memo = Memo()
     @Published var cityID: String = Launch.value("-city") ?? UserDefaults.standard.string(forKey: "city") ?? "" {
         didSet { UserDefaults.standard.set(cityID, forKey: "city") }
     }
@@ -497,28 +511,44 @@ final class Store: ObservableObject {
     // MARK: Reading
 
     var places: [Place] {
+        if let p = memo.places { return p }
         var seen = Set<String>(), out: [Place] = []
         for p in visits.map(\.place) + wantToGo + lists.flatMap(\.places) where seen.insert(p.id).inserted { out.append(p) }
+        memo.places = out
         return out
     }
-    func place(_ id: String) -> Place? { places.first { $0.id == id } }
-    func visits(at p: Place) -> [Visit] { visits.filter { $0.place.id == p.id } }
-    func visited(_ p: Place) -> Bool { visits.contains { $0.place.id == p.id } }
+    func place(_ id: String) -> Place? {
+        if memo.placeByID == nil { memo.placeByID = Dictionary(places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+        return memo.placeByID?[id]
+    }
+    /// Each place's visits, newest first (visits is kept newest first).
+    private var byPlace: [String: [Visit]] {
+        if let b = memo.byPlace { return b }
+        var b: [String: [Visit]] = [:]
+        for v in visits { b[v.place.id, default: []].append(v) }
+        memo.byPlace = b
+        return b
+    }
+    func visits(at p: Place) -> [Visit] { byPlace[p.id] ?? [] }
+    func visited(_ p: Place) -> Bool { byPlace[p.id] != nil }
     func isSaved(_ p: Place) -> Bool { wantToGo.contains(p) || lists.contains { $0.placeIDs.contains(p.id) } }
     /// Spots you've been, counting a brand with several outlets once.
     var spotCount: Int { Set(visits.map { Outlet.key($0.place) }).count }
 
     /// Cities you've logged or saved spots in, busiest first.
     var cities: [City] {
+        if let c = memo.cities { return c }
         let all = visits.map(\.place) + wantToGo
         let groups = Dictionary(grouping: all, by: \.cityKey)
+        // Visits per city and the latest one, in one pass (visits is newest first).
+        var counts: [String: Int] = [:], latest: [String: Date] = [:]
+        for v in visits { counts[v.place.cityKey, default: 0] += 1; if latest[v.place.cityKey] == nil { latest[v.place.cityKey] = v.visitDate } }
         let made = groups.map { name, ps -> (city: City, count: Int, last: Date) in
             let lats = ps.map(\.lat), lngs = ps.map(\.lng)
             let span = max(0.05, min(0.6, max((lats.max()! - lats.min()!), (lngs.max()! - lngs.min()!)) * 1.3))
             let c = City(id: name, name: name, flag: City.flag(ps.first { !$0.country.isEmpty }?.country ?? ""),
                          lat: (lats.max()! + lats.min()!) / 2, lng: (lngs.max()! + lngs.min()!) / 2, span: span)
-            let here = visits.filter { $0.place.cityKey == name }
-            return (c, here.count, here.first?.visitDate ?? .distantPast)
+            return (c, counts[name] ?? 0, latest[name] ?? .distantPast)
         }
         // Busiest first; a tie goes to the one you ate in most recently, then by name, so the order never shuffles
         // between launches (a dictionary has no order of its own).
@@ -527,7 +557,9 @@ final class Store: ObservableObject {
             if a.last != b.last { return a.last > b.last }
             return a.city.name < b.city.name
         }.map(\.city)
-        return sorted.isEmpty ? [.anywhere] : sorted
+        let out = sorted.isEmpty ? [City.anywhere] : sorted
+        memo.cities = out
+        return out
     }
     var city: City { cities.first { $0.id == cityID } ?? cities[0] }
     var cityVisits: [Visit] { visits.filter { $0.place.cityKey == city.id } }
@@ -565,6 +597,13 @@ final class Store: ObservableObject {
 
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
+        if let s = memo.stamps { return s }
+        let s = workOutStamps()
+        memo.stamps = s
+        return s
+    }
+
+    private func workOutStamps() -> [AreaStamp] {
         let named = visits.compactMap { v in v.place.areaName.map { (visit: v, area: $0) } }
         let groups = Dictionary(grouping: named, by: { $0.visit.place.cityKey + "|" + $0.area })
         return groups.values.compactMap { rows -> AreaStamp? in
@@ -580,8 +619,18 @@ final class Store: ObservableObject {
 
     /// Your places of one kind, best first (Beli-style ranking, falling back to verdicts).
     func ranked(_ e: Experience) -> [Place] {
+        if let r = memo.ranked[e] { return r }
+        let r = workOutRanked(e)
+        memo.ranked[e] = r
+        return r
+    }
+
+    private func workOutRanked(_ e: Experience) -> [Place] {
         // One entry per brand: several outlets of the same place rank once, shown as the one you went to last.
         let mine = visits.filter { $0.place.experience == e }.sorted { $0.visitDate > $1.visitDate }
+        // The newest visit's place for each place ID: looked up once, not scanned for every ID in the order.
+        var latestPlace: [String: Place] = [:]
+        for v in mine where latestPlace[v.place.id] == nil { latestPlace[v.place.id] = v.place }
         var best: [String: (Place, Rating)] = [:]
         for v in mine {
             let k = Outlet.key(v.place)
@@ -590,7 +639,7 @@ final class Store: ObservableObject {
         let order = rankings[e.rawValue] ?? []
         var placed = Set<String>(), ranked: [Place] = []
         for id in order {
-            guard let p = mine.first(where: { $0.place.id == id })?.place else { continue }
+            guard let p = latestPlace[id] else { continue }
             let k = Outlet.key(p)
             if placed.insert(k).inserted, let b = best[k] { ranked.append(b.0) }
         }
@@ -1144,6 +1193,8 @@ final class Store: ObservableObject {
     /// Sign-out: forget this account's data on this phone (photos stay, in case you sign back in).
     func wipeLocal() {
         retryTask?.cancel(); retryTask = nil
+        // A save still being written belongs to the account going away: let it land, then remove the file.
+        Self.writer.sync {}
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
         loadBlocked = false
@@ -1268,13 +1319,39 @@ final class Store: ObservableObject {
         return s
     }
 
+    /// Several changes in one go (an import, a sync) are written once, at the end of this turn of the run loop, and the
+    /// encoding and writing happen off the main thread, in order. With thousands of visits, encoding the whole store on
+    /// every tap was a visible hitch.
     func save() {
+        guard !demo, !loadBlocked, !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            saveScheduled = false
+            guard !demo, !loadBlocked else { return }
+            let snap = snapshot(), url = Self.file
+            Self.writer.async {
+                if let data = try? JSONEncoder.api.encode(snap) {
+                    try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                }
+            }
+            PhotoIndex.save(visits)
+            SpotlightIndex.refresh(self)
+        }
+    }
+    private var saveScheduled = false
+    private static let writer = DispatchQueue(label: "chili.store.save", qos: .utility)
+
+    /// The app is going to the background: whatever is waiting is written before iOS suspends it.
+    func saveNow() {
         guard !demo, !loadBlocked else { return }
-        if let data = try? JSONEncoder.api.encode(snapshot()) {
-            try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let snap = snapshot(), url = Self.file
+        Self.writer.sync {
+            if let data = try? JSONEncoder.api.encode(snap) {
+                try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            }
         }
         PhotoIndex.save(visits)
-        SpotlightIndex.refresh(self)
     }
 
     /// For demo mode only.
@@ -1284,10 +1361,88 @@ final class Store: ObservableObject {
         if cityID.isEmpty { cityID = DemoSpots.homeCity }
     }
 
+    /// A .chili backup coming back. Visits this phone hasn't got (by client key) are added; a visit already here is left
+    /// as it is. Lists are merged by ID (missing spots added), the hit list is joined, and rankings fill in where this
+    /// phone has none. Everything is queued for sync in one go and saved once, so 5,000 visits don't mean 5,000 writes.
+    func restore(visits new: [Visit], wantToGo wants: [Place], lists incoming: [SpotList], rankings ranks: [String: [String]]) -> (visits: Int, lists: Int, wants: Int) {
+        var ops: [PendingOp] = []
+        let have = Set(visits.map(\.id))
+        var seen = Set<String>()
+        let fresh = new.filter { !have.contains($0.id) && seen.insert($0.id).inserted }
+        if !fresh.isEmpty {
+            visits = (visits + fresh).sorted { $0.visitDate > $1.visitDate }
+            ops += fresh.map { .putVisit($0.id) }
+        }
+        let haveW = Set(wantToGo.map(\.id))
+        let addW = wants.filter { !haveW.contains($0.id) && !visited($0) }
+        if !addW.isEmpty { wantToGo += addW; ops.append(.putList(Self.hitListKey)) }
+        var newLists = 0
+        for l in incoming where l.id != Self.hitListKey {
+            if let i = lists.firstIndex(where: { $0.id == l.id }) {
+                let ids = Set(lists[i].placeIDs)
+                let more = l.places.filter { !ids.contains($0.id) }
+                if !more.isEmpty { lists[i].places += more; ops.append(.putList(l.id)) }
+            } else {
+                lists.append(l); newLists += 1; ops.append(.putList(l.id))
+            }
+        }
+        for (k, order) in ranks {
+            let mine = rankings[k] ?? []
+            let known = Set(mine)
+            let more = order.filter { !known.contains($0) }
+            if !more.isEmpty { rankings[k] = mine + more }
+        }
+        let targets = Set(ops.map(\.target))
+        pending.removeAll { targets.contains($0.target) }
+        pending += ops
+        for t in targets { rejected.remove(t); generation[t, default: 0] += 1 }
+        save()
+        Task { await flush() }
+        return (fresh.count, newLists, addW.count)
+    }
+
+    #if DEBUG
+    /// -seedVisits 5000: synthetic visits for scale testing, on this phone only. Never queued for sync, and only when
+    /// signed out or in demo mode, so nothing reaches an account.
+    func seedSynthetic(_ n: Int) {
+        guard API.token == nil || demo else { banner = "Sign out first: seeded visits stay on this phone."; return }
+        let cities: [(String, String, Double, Double)] = [("Singapore", "SG", 1.30, 103.83), ("London", "GB", 51.51, -0.12),
+                                                         ("Tokyo", "JP", 35.68, 139.76), ("New York", "US", 40.73, -73.99),
+                                                         ("Paris", "FR", 48.86, 2.35), ("Melbourne", "AU", -37.81, 144.96)]
+        let areas = ["Old Town", "Riverside", "Market Quarter", "Hill Street", "Harbour", "Garden District", "Station Road", "North End"]
+        let cuisines = ["Japanese", "Italian", "Thai", "Mexican", "Korean", "Indian", "French", "Chinese", "Vietnamese", "Spanish"]
+        let words = ["Ember", "Salt", "Copper", "Juniper", "Fig", "Olive", "Smoke", "Lantern", "Pepper", "Saffron", "Ivy", "Brass"]
+        let ends = ["Kitchen", "House", "Room", "Table", "Bar", "Bakery", "Diner", "Social", "Club", "Canteen"]
+        var rng = SystemRandomNumberGenerator()
+        // About one place for every three visits, so revisits and rankings are realistic too.
+        let placeCount = max(1, n / 3)
+        let places: [Place] = (0..<placeCount).map { i in
+            let c = cities[i % cities.count]
+            let e = Experience.allCases[i % 3]
+            return Place(id: "seed-place-\(i)", name: "\(words[i % words.count]) \(ends[(i / words.count) % ends.count]) \(i)",
+                         experience: e, cuisine: e == .restaurant ? cuisines[i % cuisines.count] : e.single,
+                         area: areas[(i / 7) % areas.count], lat: c.2 + Double.random(in: -0.08...0.08, using: &rng),
+                         lng: c.3 + Double.random(in: -0.08...0.08, using: &rng), city: c.0, country: c.1)
+        }
+        let fiveYears: TimeInterval = 5 * 365 * 86_400
+        let seeded: [Visit] = (0..<n).map { i in
+            let p = places[Int.random(in: 0..<placeCount, using: &rng)]
+            let day = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-Double.random(in: 0...fiveYears, using: &rng)))
+            return Visit(id: "seed-\(i)", place: p, visitDate: day, moment: p.experience.moments.randomElement(using: &rng) ?? "",
+                         rating: Rating.allCases.randomElement(using: &rng) ?? .solid, rank: nil, vibes: [], answers: [:], note: "", with: [])
+        }
+        visits = (visits.filter { !$0.id.hasPrefix("seed-") } + seeded).sorted { $0.visitDate > $1.visitDate }
+        save()
+        banner = "Seeded \(n) visits on this phone."
+    }
+    #endif
+
     /// A summary of everything you've logged, for "Export everything".
     func exportFile() -> URL? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Chili export.json")
-        let e = JSONEncoder.api
+        // Its own encoder: changing the shared one's formatting would pretty-print store.json and every request after.
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         struct Export: Encodable { let visits: [Visit]; let hitList: [Place]; let lists: [SpotList] }
         guard let data = try? e.encode(Export(visits: visits, hitList: wantToGo, lists: lists)) else { return nil }
@@ -1317,8 +1472,11 @@ enum PhotoIndex {
     }
     static func save(_ visits: [Visit]) {
         var all = cache ?? (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+        let before = all
         for v in visits { all[v.id] = v.photoFiles.isEmpty ? nil : v.photoFiles }
         cache = all
+        // Nothing new: no write (this runs after every change to the store).
+        if all == before { return }
         if let data = try? JSONEncoder().encode(all) { try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
     }
     static func wipe() { cache = [:]; try? FileManager.default.removeItem(at: file) }

@@ -282,7 +282,10 @@ struct MonthLine: View {
     var body: some View {
         let cal = Calendar.current
         let month = store.visits.filter { cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }
-        let firsts = Set(month.map(\.place.id)).filter { id in !store.visits.contains { $0.place.id == id && !cal.isDate($0.visitDate, equalTo: .now, toGranularity: .month) } }
+        // Places you'd been to before this month, in one pass (not a scan of every visit for each place).
+        let monthStart = cal.dateInterval(of: .month, for: .now)?.start ?? .now
+        let before = Set(store.visits.lazy.filter { $0.visitDate < monthStart }.map(\.place.id))
+        let firsts = Set(month.map(\.place.id)).subtracting(before)
         let stamps = store.stamps.filter { cal.isDate($0.earned, equalTo: .now, toGranularity: .month) }.count
         VStack(alignment: .leading, spacing: 8) {
             Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(.secondary)
@@ -681,7 +684,7 @@ struct FullMapView: View {
     }
 
     private func card(_ p: Place) -> some View {
-        let last = store.visits.filter { $0.place.id == p.id }.max { $0.visitDate < $1.visitDate }
+        let last = store.visits(at: p).first   // newest first
         return ZStack(alignment: .topTrailing) {
           ZoomLink(value: Route.place(p)) {
             HStack(spacing: 12) {

@@ -139,6 +139,8 @@ final class AppRouter: ObservableObject {
     @Published var openBest: BestRef?
     /// A Timeline, Swarm or list file shared to Chili or opened in it.
     @Published var importFile: FileRef?
+    /// A .chili backup opened in Chili.
+    @Published var restoreFile: FileRef?
 }
 
 struct FileRef: Identifiable { let id = UUID(); let url: URL }

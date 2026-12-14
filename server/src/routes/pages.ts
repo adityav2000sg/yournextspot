@@ -15,12 +15,12 @@ export const pagesRouter = Router();
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "hello@yournextspot.app";
 
 // Chili on the App Store. Override with APP_STORE_ID if the listing ever changes.
-const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
-const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+export const APP_STORE_ID = process.env.APP_STORE_ID ?? "6843389615";
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 // Set APP_CLIP_BUNDLE_ID (com.adityavaidya.chili.Clip) once the Showdown App Clip is live, so Safari offers it on Showdown links.
 const APP_CLIP_BUNDLE_ID = process.env.APP_CLIP_BUNDLE_ID ?? "";
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 function page(title: string, body: string, meta = "") {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -45,7 +45,7 @@ function page(title: string, body: string, meta = "") {
 }
 
 /** The pages a friend lands on from a link (invite, Showdown): Ember, with the app icon up top, so they look like Chili. */
-function brandPage(title: string, body: string, meta = "") {
+export function brandPage(title: string, body: string, meta = "") {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B0807"><meta name="color-scheme" content="dark">
@@ -112,7 +112,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
       details: [
         {
           appIDs: [...new Set([...env.appleBundleIds, "com.adityavaidya.chili"])].map((b) => `${env.appleTeamId}.${b}`),
-          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }],
+          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }, { "/": "/l/*" }, { "/": "/h/*" }],
         },
       ],
     },
@@ -123,7 +123,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 10 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 14 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
@@ -134,13 +134,19 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>What never leaves your phone</h2>
 <p>Your precise location is used on your device to find places near you and is not stored by us. If you turn on walk-past nudges, your phone watches for the places on your hit list itself; your location isn't sent to us. When you arrive in a new city, only the city's name is sent, to find your friends' favourites there. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
 <h2>Finding friends from your contacts</h2>
-<p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, numbers and addresses themselves never leave your phone, and we don't keep the codes. Nobody is added or messaged without you choosing to.</p>
+<p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, numbers and addresses themselves never leave your phone. Codes that match nobody yet are kept for up to 180 days, only so we can tell you when that person joins Chili ("Sam just joined"); they're deleted once used, after 180 days, or when you delete your account. Nobody is added or messaged without you choosing to.</p>
 <h2>Your phone number</h2>
 <p>Optional. If you turn on "Let friends find me by phone", we text your number a code through Google Firebase to check it's yours. We then keep only a one-way code (SHA-256 hash) of the number, never the number itself, so friends who have you in their contacts can find you. Turn it off in your profile at any time and the code is deleted.</p>
 <h2>Who can see your visits</h2>
 <p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
 <p>If you turn on "Public best-spots page" in your profile, anyone with your link can see your top 10 places: each place's name, type and area, and whether you'd go back. Never dates, notes, photos or who you went with. It's off until you turn it on, search engines are asked not to list it, and turning it off hides it straight away.</p>
 <p>With that setting on, Chili can also tell a friend when you've both saved the same place or both been there, and show your favourites in a city when a friend travels there. Turning it off stops all of this.</p>
+<h2>Comments, chilis, crews and shared lists</h2>
+<p>Chilis and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
+<h2>Pages you choose to share</h2>
+<p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
+<h2>Keeping Chili working</h2>
+<p>We count which days you open the app and where you first came from (for example a friend's invite link), to understand how Chili grows. If your phone sends Apple's crash and performance reports, we keep those for a few weeks to fix bugs; they contain app details, not your data. None of this is used for ads or shared with anyone.</p>
 <h2>Services we use</h2>
 <p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places, Google Places for photos of venues (we send Google the place name and location, never anything about you), and Google Gemini to read receipts the phone couldn't. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
 <h2>What we don't do</h2>

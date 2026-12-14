@@ -67,7 +67,11 @@ export async function snapshotGrowth(now = new Date()): Promise<number> {
 }
 
 export function startGrowthSnapshots() {
-  const run = () => snapshotGrowth().catch((e) => console.warn("Growth snapshot failed:", (e as Error).message));
+  const run = async () => {
+    await snapshotGrowth().catch((e) => console.warn("Growth snapshot failed:", (e as Error).message));
+    // Crash reports are kept 60 days (privacy policy: "a few weeks").
+    await prisma.appDiagnostic.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 60 * DAY) } } }).catch(() => {});
+  };
   setTimeout(run, 60_000).unref();
   setInterval(run, 3_600_000).unref();
 }

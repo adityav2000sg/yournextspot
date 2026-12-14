@@ -244,6 +244,9 @@ struct MakeItYoursPills: View {
     @State private var notifications: UNAuthorizationStatus? = nil
     @State private var walletAdded = false
     @State private var taps = 0
+    /// Bringing three friends unlocks two card colours; they stay here, ready to use, after the Friends card is put away.
+    @AppStorage("reward.colours") private var colours = false
+    @State private var tryingColours: ShareCardContent?
     @ObservedObject private var router = AppRouter.shared
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
@@ -305,6 +308,20 @@ struct MakeItYoursPills: View {
                         .frame(width: 120, height: 38)
                     }
                 }
+                if !InviteReward.debugLocked, colours || store.friends.count >= InviteReward.goal {
+                    Button { taps += 1; tryingColours = InviteReward.tryOn(store) } label: {
+                        EmberRowLabel(icon: "paintpalette", title: "Ember and Saffron", subtitle: "Unlocked card colours, yours for good") {
+                            HStack(spacing: -6) {
+                                ForEach([CardPaint.ember, .saffron]) { p in
+                                    Circle().fill(p.fill(for: nil)).frame(width: 26, height: 26)
+                                        .overlay(Circle().strokeBorder(Ember.char, lineWidth: 2))
+                                }
+                            }
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.row)
+                }
                 InviteShareLink {
                     EmberRowLabel(icon: "person.2", title: "Invite friends", subtitle: "See each other's spots and settle where to go")
                 }
@@ -312,6 +329,8 @@ struct MakeItYoursPills: View {
             }
         }
         .sensoryFeedback(.selection, trigger: taps)
+        .fullScreenCover(item: $tryingColours) { ShareComposer(content: $0, paint: .ember) }
+        .onChange(of: store.friends.count, initial: true) { _, _ in InviteReward.note() }
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
         .task { await checkNotifications() }
         .onChange(of: phase) { _, p in if p == .active { Task { await checkNotifications() } } }

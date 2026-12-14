@@ -79,7 +79,7 @@ struct FriendsView: View {
                         FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true })
                             .padding(.horizontal, Theme.margin).gapAbove(52)
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
-                        InviteRewardCard().padding(.horizontal, Theme.margin).gapAbove(20)
+                        InviteRewardCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
                         ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(52)
                     }
                 }
@@ -89,6 +89,12 @@ struct FriendsView: View {
             }
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
+            // -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the colour reward card.
+            .task {
+                if Launch.has("-unlockReveal") || Launch.has("-unlockLocked") {
+                    try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("unlock", anchor: .center)
+                }
+            }
             .task { if Launch.once("-board") { try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("board", anchor: .top) } }
             // -friend f-priya (with -tab friends): opens that friend's profile, for screenshots.
             .task {

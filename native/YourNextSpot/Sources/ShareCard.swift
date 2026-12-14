@@ -265,6 +265,12 @@ struct ShareComposer: View {
     @State private var saved = false
     @State private var copied = false
 
+    /// `paint` picks the colour it opens on (the colour reward opens on Ember).
+    init(content: ShareCardContent, paint: CardPaint = .rating) {
+        self.content = content
+        _paint = State(initialValue: paint)
+    }
+
     private var effective: ShareCardContent {
         var c = content
         c.photo = usePhoto ? (content.photo ?? streetPhoto) : nil

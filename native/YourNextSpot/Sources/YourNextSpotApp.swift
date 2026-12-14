@@ -107,8 +107,8 @@ struct RootView: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
             // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
-            .onOpenURL { Attribution.note($0) }
-            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { Attribution.note(u) } }
+            .onOpenURL { Attribution.note($0); PublicList.wait($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { Attribution.note(u); PublicList.wait(u) } }
             .transition(.opacity)
         } else {
             tabs
@@ -207,6 +207,8 @@ struct RootView: View {
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
+        // -sharedList: someone's shared list as a link opens it (add -sharedListChoose for the Save all choice).
+        .task { if Launch.once("-sharedList") { try? await Task.sleep(for: .seconds(1)); router.openSharedList = SharedListRef(id: "demo") } }
         #endif
         .sheet(item: $router.openList) { l in
             NavigationStack { ListDetailView(listID: l.id).appDestinations() }.environmentObject(store).environmentObject(session)
@@ -224,6 +226,8 @@ struct RootView: View {
             .environmentObject(store).environmentObject(session)
         }
         .sheet(item: $router.openJoined) { j in JoinedSheet(ref: j).environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.openSharedList) { r in SharedListView(token: r.id).environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.openWeb) { w in SafariView(url: w.url).ignoresSafeArea() }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }
@@ -316,6 +320,15 @@ struct RootView: View {
             trips.showPlace = store.place(id)
             return
         }
+        // Someone's shared list: read-only, with Save all to Chili. Mid-onboarding, it waits until you're in.
+        if let token = PublicList.token(url) {
+            if onboarding { PublicList.wait(url) } else { router.openSharedList = SharedListRef(id: token) }
+            return
+        }
+        // Hot Takes: yours from the app's own link; someone else's page (…/h/<token>) in Safari, inside Chili, since
+        // the app has no screen for another person's year.
+        if url.scheme == "yournextspot", url.host() == "hottakes" { tab = "passport"; router.openRecap = true; return }
+        if PublicList.isHotTakes(url) { router.openWeb = WebRef(url: url); return }
         // One of your own lists, from iPhone search. (yournextspot://list/<token> is kept for shared lists.)
         if url.host() == "mylist", let id = parts.first?.removingPercentEncoding {
             if store.lists.contains(where: { $0.id == id }) { router.openList = ListRef(id: id) }
@@ -371,6 +384,7 @@ struct RootView: View {
     }
 
     private func showWaitingInvite() {
+        if !onboarding, let token = PublicList.takeWaiting() { router.openSharedList = SharedListRef(id: token) }
         if API.token != nil, !onboarding, let guest = UserDefaults.standard.string(forKey: "outing.waiting") {
             UserDefaults.standard.removeObject(forKey: "outing.waiting")
             claimGuest(guest)

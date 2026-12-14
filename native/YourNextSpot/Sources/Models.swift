@@ -116,7 +116,8 @@ struct Place: Identifiable, Hashable, Codable {
 struct Visit: Identifiable, Hashable, Codable {
     var id: String              // our client key, stable across devices
     var place: Place
-    var visitDate: Date
+    /// When it was. Changing it (the date picker) moves `day` with it, in the time zone you're in when you change it.
+    var visitDate: Date { didSet { day = Visit.dayKey(visitDate) } }
     var moment: String
     var rating: Rating
     var rank: Int?
@@ -135,6 +136,58 @@ struct Visit: Identifiable, Hashable, Codable {
     var bill: OutingBill? = nil
     /// Set when you took the bill off a shared visit, until the server has heard.
     var clearBill: Bool? = nil
+    /// The calendar day it was where you were ("2026-12-14"). `visitDate` is an instant, so in another time zone a
+    /// visit logged for midnight on the 14th would read as the 13th; this keeps the day, and `visitDate` is moved
+    /// onto it (same time of day) wherever you are now. Older visits get theirs from the zone they're first read in.
+    var day: String? = nil
+
+    init(id: String, place: Place, visitDate: Date, moment: String, rating: Rating, rank: Int? = nil, vibes: [String],
+         answers: [String: String], note: String, with: [String], photoFiles: [String] = [], videoFiles: [String] = [],
+         outingId: String? = nil, withIds: [String] = [], bill: OutingBill? = nil, clearBill: Bool? = nil, day: String? = nil) {
+        self.id = id; self.place = place; self.moment = moment; self.rating = rating; self.rank = rank; self.vibes = vibes
+        self.answers = answers; self.note = note; self.with = with; self.photoFiles = photoFiles; self.videoFiles = videoFiles
+        self.outingId = outingId; self.withIds = withIds; self.bill = bill; self.clearBill = clearBill
+        let d = day.flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
+        self.day = d
+        self.visitDate = Visit.anchored(visitDate, to: d)
+    }
+
+    /// "2026-12-14" for an instant, in the time zone you're in now.
+    static func dayKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// A day key as it was stored, or nil if it isn't one.
+    static func validDay(_ s: String) -> String? {
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, (1...9999).contains(p[0]), (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
+        return s
+    }
+
+    /// The same time of day, moved onto `day` where you are now. Unchanged when it's already on that day.
+    static func anchored(_ date: Date, to day: String) -> Date {
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, dayKey(date) != day else { return date }
+        var t = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        t.year = p[0]; t.month = p[1]; t.day = p[2]
+        return Calendar.current.date(from: t) ?? date
+    }
+
+    /// Puts it on this day, keeping the time of day.
+    mutating func pin(to d: String) {
+        visitDate = Visit.anchored(visitDate, to: d)
+        day = d
+    }
+
+    /// After a time zone change: back onto its own day. True if it moved.
+    mutating func reanchor() -> Bool {
+        guard let day else { return false }
+        let moved = Visit.anchored(visitDate, to: day)
+        guard moved != visitDate else { return false }
+        visitDate = moved   // didSet works the day out again: the same day, by construction
+        return true
+    }
 
     /// "Sat 6 Dec" this year; "6 Dec 2025" for anything older, so last year's visits don't pass for this year's.
     var date: String {
@@ -155,7 +208,7 @@ struct Visit: Identifiable, Hashable, Codable {
     /// Every field counts: a list only redraws a row when its visit compares unequal, so an edited date, order
     /// or area has to count as a change too.
     static func == (a: Visit, b: Visit) -> Bool {
-        guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.moment == b.moment, a.rank == b.rank else { return false }
+        guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.day == b.day, a.moment == b.moment, a.rank == b.rank else { return false }
         guard a.note == b.note, a.vibes == b.vibes, a.answers == b.answers, a.with == b.with, a.photoFiles == b.photoFiles,
               a.videoFiles == b.videoFiles else { return false }
         let p = a.place, q = b.place
@@ -334,6 +387,10 @@ extension Visit {
         withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
+        // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
+        let d = ((try? c.decodeIfPresent(String.self, forKey: .day)) ?? nil).flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
+        day = d
+        visitDate = Visit.anchored(visitDate, to: d)
     }
 }
 
@@ -357,9 +414,9 @@ struct Lossy<T: Decodable>: Decodable {
 final class Store: ObservableObject {
     static let shared = Store()
 
-    @Published private(set) var visits: [Visit] = []      // newest first
-    @Published private(set) var wantToGo: [Place] = []
-    @Published private(set) var lists: [SpotList] = []
+    @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
+    @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
+    @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var friends: [Friend] = []
     @Published private(set) var incoming: [Friend] = []
     /// Requests you've sent that they haven't said yes to yet.
@@ -371,7 +428,21 @@ final class Store: ObservableObject {
     @Published private(set) var indexes: [String: CityIndex] = [:]
     /// Cities whose count couldn't be had this launch.
     @Published private(set) var indexUnavailable: Set<String> = []
-    @Published private(set) var rankings: [String: [String]] = [:]   // experience → place ids, best first
+    @Published private(set) var rankings: [String: [String]] = [:] { didSet { memo.ranked = [:] } }   // experience → place ids, best first
+
+    /// Worked out once per change, not on every read: with thousands of visits, Home, Passport and every list row
+    /// asking "been here?" or "which cities?" each render added up to seconds.
+    private final class Memo {
+        var byPlace: [String: [Visit]]?
+        var cities: [City]?
+        var places: [Place]?
+        var placeByID: [String: Place]?
+        var ranked: [Experience: [Place]] = [:]
+        var stamps: [AreaStamp]?
+        func visitsChanged() { byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        func placesChanged() { cities = nil; places = nil; placeByID = nil }
+    }
+    private let memo = Memo()
     @Published var cityID: String = Launch.value("-city") ?? UserDefaults.standard.string(forKey: "city") ?? "" {
         didSet { UserDefaults.standard.set(cityID, forKey: "city") }
     }
@@ -493,34 +564,67 @@ final class Store: ObservableObject {
     static let hitListKey = "hit-list"
 
     private init() {
+        #if DEBUG
+        // -tz America/Los_Angeles: reads everything as if you'd flown there, to check visits keep their day.
+        if let id = Launch.value("-tz"), let z = TimeZone(identifier: id) { NSTimeZone.default = z }
+        #endif
         if demo { Sample.load(into: self) } else { load() }
+        // Landed somewhere else: every visit stays on the day it was, wherever you are now.
+        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Store.shared.timeZoneChanged() }
+        }
+    }
+
+    /// Moves each visit's instant back onto its own day in the new time zone. Nothing to send: the day hasn't changed.
+    func timeZoneChanged() {
+        var moved = false
+        for i in visits.indices where visits[i].reanchor() { moved = true }
+        guard moved else { return }
+        visits.sort { $0.visitDate > $1.visitDate }
+        save()
     }
 
     // MARK: Reading
 
     var places: [Place] {
+        if let p = memo.places { return p }
         var seen = Set<String>(), out: [Place] = []
         for p in visits.map(\.place) + wantToGo + lists.flatMap(\.places) where seen.insert(p.id).inserted { out.append(p) }
+        memo.places = out
         return out
     }
-    func place(_ id: String) -> Place? { places.first { $0.id == id } }
-    func visits(at p: Place) -> [Visit] { visits.filter { $0.place.id == p.id } }
-    func visited(_ p: Place) -> Bool { visits.contains { $0.place.id == p.id } }
+    func place(_ id: String) -> Place? {
+        if memo.placeByID == nil { memo.placeByID = Dictionary(places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+        return memo.placeByID?[id]
+    }
+    /// Each place's visits, newest first (visits is kept newest first).
+    private var byPlace: [String: [Visit]] {
+        if let b = memo.byPlace { return b }
+        var b: [String: [Visit]] = [:]
+        for v in visits { b[v.place.id, default: []].append(v) }
+        memo.byPlace = b
+        return b
+    }
+    func visits(at p: Place) -> [Visit] { byPlace[p.id] ?? [] }
+    func visited(_ p: Place) -> Bool { byPlace[p.id] != nil }
     func isSaved(_ p: Place) -> Bool { wantToGo.contains(p) || lists.contains { $0.placeIDs.contains(p.id) } }
     /// Spots you've been, counting a brand with several outlets once.
     var spotCount: Int { Set(visits.map { Outlet.key($0.place) }).count }
 
     /// Cities you've logged or saved spots in, busiest first.
     var cities: [City] {
+        if let c = memo.cities { return c }
         let all = visits.map(\.place) + wantToGo
         let groups = Dictionary(grouping: all, by: \.cityKey)
+        // Visits per city and the latest one, in one pass (visits is newest first).
+        var counts: [String: Int] = [:], latest: [String: Date] = [:]
+        for v in visits { counts[v.place.cityKey, default: 0] += 1; if latest[v.place.cityKey] == nil { latest[v.place.cityKey] = v.visitDate } }
         let made = groups.map { name, ps -> (city: City, count: Int, last: Date) in
             let lats = ps.map(\.lat), lngs = ps.map(\.lng)
             let span = max(0.05, min(0.6, max((lats.max()! - lats.min()!), (lngs.max()! - lngs.min()!)) * 1.3))
             let c = City(id: name, name: name, flag: City.flag(ps.first { !$0.country.isEmpty }?.country ?? ""),
                          lat: (lats.max()! + lats.min()!) / 2, lng: (lngs.max()! + lngs.min()!) / 2, span: span)
-            let here = visits.filter { $0.place.cityKey == name }
-            return (c, here.count, here.first?.visitDate ?? .distantPast)
+            return (c, counts[name] ?? 0, latest[name] ?? .distantPast)
         }
         // Busiest first; a tie goes to the one you ate in most recently, then by name, so the order never shuffles
         // between launches (a dictionary has no order of its own).
@@ -529,7 +633,9 @@ final class Store: ObservableObject {
             if a.last != b.last { return a.last > b.last }
             return a.city.name < b.city.name
         }.map(\.city)
-        return sorted.isEmpty ? [.anywhere] : sorted
+        let out = sorted.isEmpty ? [City.anywhere] : sorted
+        memo.cities = out
+        return out
     }
     var city: City { cities.first { $0.id == cityID } ?? cities[0] }
     var cityVisits: [Visit] { visits.filter { $0.place.cityKey == city.id } }
@@ -567,6 +673,13 @@ final class Store: ObservableObject {
 
     /// Area stamps: earned with your first spot in a neighbourhood.
     var stamps: [AreaStamp] {
+        if let s = memo.stamps { return s }
+        let s = workOutStamps()
+        memo.stamps = s
+        return s
+    }
+
+    private func workOutStamps() -> [AreaStamp] {
         let named = visits.compactMap { v in v.place.areaName.map { (visit: v, area: $0) } }
         let groups = Dictionary(grouping: named, by: { $0.visit.place.cityKey + "|" + $0.area })
         return groups.values.compactMap { rows -> AreaStamp? in
@@ -582,8 +695,18 @@ final class Store: ObservableObject {
 
     /// Your places of one kind, best first (Beli-style ranking, falling back to verdicts).
     func ranked(_ e: Experience) -> [Place] {
+        if let r = memo.ranked[e] { return r }
+        let r = workOutRanked(e)
+        memo.ranked[e] = r
+        return r
+    }
+
+    private func workOutRanked(_ e: Experience) -> [Place] {
         // One entry per brand: several outlets of the same place rank once, shown as the one you went to last.
         let mine = visits.filter { $0.place.experience == e }.sorted { $0.visitDate > $1.visitDate }
+        // The newest visit's place for each place ID: looked up once, not scanned for every ID in the order.
+        var latestPlace: [String: Place] = [:]
+        for v in mine where latestPlace[v.place.id] == nil { latestPlace[v.place.id] = v.place }
         var best: [String: (Place, Rating)] = [:]
         for v in mine {
             let k = Outlet.key(v.place)
@@ -592,7 +715,7 @@ final class Store: ObservableObject {
         let order = rankings[e.rawValue] ?? []
         var placed = Set<String>(), ranked: [Place] = []
         for id in order {
-            guard let p = mine.first(where: { $0.place.id == id })?.place else { continue }
+            guard let p = latestPlace[id] else { continue }
             let k = Outlet.key(p)
             if placed.insert(k).inserted, let b = best[k] { ranked.append(b.0) }
         }
@@ -1065,7 +1188,11 @@ final class Store: ObservableObject {
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
                 var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
                 v.videoFiles = videoIndex[o.clientKey] ?? []
-                if let l = localIndex[o.clientKey] { v.withIds = l.withIds; v.bill = l.bill }
+                if let l = localIndex[o.clientKey] {
+                    v.withIds = l.withIds; v.bill = l.bill
+                    // Logged before the day went up with visits: this phone's day stands over one read from the instant.
+                    if o.answers?[Visit.dayAnswer] == nil, let d = l.day { v.pin(to: d) }
+                }
                 merged.append(v)
             }
             // Yours wins for anything still on its way up (an edit the server hasn't got yet, a visit it refused).
@@ -1150,6 +1277,8 @@ final class Store: ObservableObject {
     /// Sign-out: forget this account's data on this phone (photos stay, in case you sign back in).
     func wipeLocal() {
         retryTask?.cancel(); retryTask = nil
+        // A save still being written belongs to the account going away: let it land, then remove the file.
+        Self.writer.sync {}
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         Reactions.shared.reset()
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
@@ -1275,13 +1404,39 @@ final class Store: ObservableObject {
         return s
     }
 
+    /// Several changes in one go (an import, a sync) are written once, at the end of this turn of the run loop, and the
+    /// encoding and writing happen off the main thread, in order. With thousands of visits, encoding the whole store on
+    /// every tap was a visible hitch.
     func save() {
+        guard !demo, !loadBlocked, !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            saveScheduled = false
+            guard !demo, !loadBlocked else { return }
+            let snap = snapshot(), url = Self.file
+            Self.writer.async {
+                if let data = try? JSONEncoder.api.encode(snap) {
+                    try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                }
+            }
+            PhotoIndex.save(visits)
+            SpotlightIndex.refresh(self)
+        }
+    }
+    private var saveScheduled = false
+    private static let writer = DispatchQueue(label: "chili.store.save", qos: .utility)
+
+    /// The app is going to the background: whatever is waiting is written before iOS suspends it.
+    func saveNow() {
         guard !demo, !loadBlocked else { return }
-        if let data = try? JSONEncoder.api.encode(snapshot()) {
-            try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let snap = snapshot(), url = Self.file
+        Self.writer.sync {
+            if let data = try? JSONEncoder.api.encode(snap) {
+                try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            }
         }
         PhotoIndex.save(visits)
-        SpotlightIndex.refresh(self)
     }
 
     /// For demo mode only.
@@ -1291,10 +1446,88 @@ final class Store: ObservableObject {
         if cityID.isEmpty { cityID = DemoSpots.homeCity }
     }
 
+    /// A .chili backup coming back. Visits this phone hasn't got (by client key) are added; a visit already here is left
+    /// as it is. Lists are merged by ID (missing spots added), the hit list is joined, and rankings fill in where this
+    /// phone has none. Everything is queued for sync in one go and saved once, so 5,000 visits don't mean 5,000 writes.
+    func restore(visits new: [Visit], wantToGo wants: [Place], lists incoming: [SpotList], rankings ranks: [String: [String]]) -> (visits: Int, lists: Int, wants: Int) {
+        var ops: [PendingOp] = []
+        let have = Set(visits.map(\.id))
+        var seen = Set<String>()
+        let fresh = new.filter { !have.contains($0.id) && seen.insert($0.id).inserted }
+        if !fresh.isEmpty {
+            visits = (visits + fresh).sorted { $0.visitDate > $1.visitDate }
+            ops += fresh.map { .putVisit($0.id) }
+        }
+        let haveW = Set(wantToGo.map(\.id))
+        let addW = wants.filter { !haveW.contains($0.id) && !visited($0) }
+        if !addW.isEmpty { wantToGo += addW; ops.append(.putList(Self.hitListKey)) }
+        var newLists = 0
+        for l in incoming where l.id != Self.hitListKey {
+            if let i = lists.firstIndex(where: { $0.id == l.id }) {
+                let ids = Set(lists[i].placeIDs)
+                let more = l.places.filter { !ids.contains($0.id) }
+                if !more.isEmpty { lists[i].places += more; ops.append(.putList(l.id)) }
+            } else {
+                lists.append(l); newLists += 1; ops.append(.putList(l.id))
+            }
+        }
+        for (k, order) in ranks {
+            let mine = rankings[k] ?? []
+            let known = Set(mine)
+            let more = order.filter { !known.contains($0) }
+            if !more.isEmpty { rankings[k] = mine + more }
+        }
+        let targets = Set(ops.map(\.target))
+        pending.removeAll { targets.contains($0.target) }
+        pending += ops
+        for t in targets { rejected.remove(t); generation[t, default: 0] += 1 }
+        save()
+        Task { await flush() }
+        return (fresh.count, newLists, addW.count)
+    }
+
+    #if DEBUG
+    /// -seedVisits 5000: synthetic visits for scale testing, on this phone only. Never queued for sync, and only when
+    /// signed out or in demo mode, so nothing reaches an account.
+    func seedSynthetic(_ n: Int) {
+        guard API.token == nil || demo else { banner = "Sign out first: seeded visits stay on this phone."; return }
+        let cities: [(String, String, Double, Double)] = [("Singapore", "SG", 1.30, 103.83), ("London", "GB", 51.51, -0.12),
+                                                         ("Tokyo", "JP", 35.68, 139.76), ("New York", "US", 40.73, -73.99),
+                                                         ("Paris", "FR", 48.86, 2.35), ("Melbourne", "AU", -37.81, 144.96)]
+        let areas = ["Old Town", "Riverside", "Market Quarter", "Hill Street", "Harbour", "Garden District", "Station Road", "North End"]
+        let cuisines = ["Japanese", "Italian", "Thai", "Mexican", "Korean", "Indian", "French", "Chinese", "Vietnamese", "Spanish"]
+        let words = ["Ember", "Salt", "Copper", "Juniper", "Fig", "Olive", "Smoke", "Lantern", "Pepper", "Saffron", "Ivy", "Brass"]
+        let ends = ["Kitchen", "House", "Room", "Table", "Bar", "Bakery", "Diner", "Social", "Club", "Canteen"]
+        var rng = SystemRandomNumberGenerator()
+        // About one place for every three visits, so revisits and rankings are realistic too.
+        let placeCount = max(1, n / 3)
+        let places: [Place] = (0..<placeCount).map { i in
+            let c = cities[i % cities.count]
+            let e = Experience.allCases[i % 3]
+            return Place(id: "seed-place-\(i)", name: "\(words[i % words.count]) \(ends[(i / words.count) % ends.count]) \(i)",
+                         experience: e, cuisine: e == .restaurant ? cuisines[i % cuisines.count] : e.single,
+                         area: areas[(i / 7) % areas.count], lat: c.2 + Double.random(in: -0.08...0.08, using: &rng),
+                         lng: c.3 + Double.random(in: -0.08...0.08, using: &rng), city: c.0, country: c.1)
+        }
+        let fiveYears: TimeInterval = 5 * 365 * 86_400
+        let seeded: [Visit] = (0..<n).map { i in
+            let p = places[Int.random(in: 0..<placeCount, using: &rng)]
+            let day = Calendar.current.startOfDay(for: Date.now.addingTimeInterval(-Double.random(in: 0...fiveYears, using: &rng)))
+            return Visit(id: "seed-\(i)", place: p, visitDate: day, moment: p.experience.moments.randomElement(using: &rng) ?? "",
+                         rating: Rating.allCases.randomElement(using: &rng) ?? .solid, rank: nil, vibes: [], answers: [:], note: "", with: [])
+        }
+        visits = (visits.filter { !$0.id.hasPrefix("seed-") } + seeded).sorted { $0.visitDate > $1.visitDate }
+        save()
+        banner = "Seeded \(n) visits on this phone."
+    }
+    #endif
+
     /// A summary of everything you've logged, for "Export everything".
     func exportFile() -> URL? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Chili export.json")
-        let e = JSONEncoder.api
+        // Its own encoder: changing the shared one's formatting would pretty-print store.json and every request after.
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         struct Export: Encodable { let visits: [Visit]; let hitList: [Place]; let lists: [SpotList] }
         guard let data = try? e.encode(Export(visits: visits, hitList: wantToGo, lists: lists)) else { return nil }
@@ -1324,8 +1557,11 @@ enum PhotoIndex {
     }
     static func save(_ visits: [Visit]) {
         var all = cache ?? (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+        let before = all
         for v in visits { all[v.id] = v.photoFiles.isEmpty ? nil : v.photoFiles }
         cache = all
+        // Nothing new: no write (this runs after every change to the store).
+        if all == before { return }
         if let data = try? JSONEncoder().encode(all) { try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
     }
     static func wipe() { cache = [:]; try? FileManager.default.removeItem(at: file) }
@@ -1347,6 +1583,11 @@ struct PlaceDTO: Codable {
     }
 }
 
+extension Visit {
+    /// The answers key the day travels under to the server and back. Never shown: it's taken out on the way in.
+    static let dayAnswer = "_day"
+}
+
 struct VisitDTO: Encodable {
     let place: PlaceDTO
     let visitDate: Date
@@ -1361,7 +1602,12 @@ struct VisitDTO: Encodable {
     let outingId: String?
     init(_ v: Visit) {
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank
-        moment = v.moment; vibes = v.vibes; answers = v.answers; withNames = v.with; note = v.note.isEmpty ? nil : v.note
+        // The day rides along in answers (the server keeps them as they are), so another phone or a reinstall
+        // gets the day you logged, not the one the instant falls on where it's read.
+        moment = v.moment; vibes = v.vibes; withNames = v.with; note = v.note.isEmpty ? nil : v.note
+        var a = v.answers
+        a[Visit.dayAnswer] = v.day ?? Visit.dayKey(v.visitDate)
+        answers = a
         outingId = v.outingId
     }
 
@@ -1380,8 +1626,10 @@ struct VisitDTO: Encodable {
         let note: String?
         let outingId: String?
         func visit(photos: [String]) -> Visit {
-            Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
-                  rank: rank, vibes: vibes, answers: answers ?? [:], note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId)
+            var a = answers ?? [:]
+            let day = a.removeValue(forKey: Visit.dayAnswer)
+            return Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
+                         rank: rank, vibes: vibes, answers: a, note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId, day: day)
         }
     }
 }

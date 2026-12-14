@@ -175,6 +175,7 @@ struct RootView: View {
                 if onboarded && !onboarding { shareIn.check() }
                 #endif
             }
+            if p == .background { store.saveNow() }
             if p == .background && onboarded {
                 Retention.schedule(spots: store.spotCount)
                 CheckIn.schedule(visits: store.visits, spots: store.spotCount)
@@ -213,6 +214,7 @@ struct RootView: View {
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
         .task(id: session.user?.id) { await offerPastVisits() }
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         #if DEBUG
@@ -267,6 +269,8 @@ struct RootView: View {
                 let v = Launch.value("-showBest") ?? ""
                 router.openBest = BestRef(kind: Experience(rawValue: v), cuisine: Experience(rawValue: v) == nil && !v.hasPrefix("-") && !v.isEmpty ? v : nil)
             }
+            // Scale testing: -seedVisits 5000 adds that many synthetic visits on this phone (signed out or -demo only).
+            if let n = Launch.value("-seedVisits").flatMap(Int.init), Launch.once("-seedVisits") { store.seedSynthetic(n) }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
             #endif
             if Launch.value("-showdown") != nil {
@@ -296,7 +300,11 @@ struct RootView: View {
     private func handle(_ url: URL) {
         Attribution.note(url)
         // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
-        if url.isFileURL { router.importFile = FileRef(url: url); return }
+        // A .chili backup goes to Restore instead.
+        if url.isFileURL {
+            if url.pathExtension.lowercased() == "chili" { router.restoreFile = FileRef(url: url) } else { router.importFile = FileRef(url: url) }
+            return
+        }
         if PhoneCheck.handle(url) { return }
         let parts = url.pathComponents.filter { $0 != "/" }
         let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)

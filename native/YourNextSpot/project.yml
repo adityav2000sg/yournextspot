@@ -65,6 +65,18 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.comma-separated-values-text]
+          - CFBundleTypeName: Chili backup
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.adityavaidya.chili.backup]
+        # One-file backup (Backup.swift): a .chili file is JSON.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.adityavaidya.chili.backup
+            UTTypeDescription: Chili backup
+            UTTypeConformsTo: [public.json, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [chili]
+              public.mime-type: [application/x-chili-backup]
         NSSupportsGroupActivities: true
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.adityavaidya.chili.refresh]

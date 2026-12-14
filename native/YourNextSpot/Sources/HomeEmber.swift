@@ -135,14 +135,23 @@ struct LatelyTile: View {
 struct VisitStrip: View {
     @EnvironmentObject var store: Store
     private static let days = 35
+
+    private static func perDay(_ visits: [Visit], since start: Date) -> [Date: Int] {
+        var byDay: [Date: Int] = [:]
+        for v in visits {
+            if v.visitDate < start { break }
+            byDay[Calendar.current.startOfDay(for: v.visitDate), default: 0] += 1
+        }
+        return byDay
+    }
     var body: some View {
         let cal = Calendar.current
         let today = cal.startOfDay(for: .now)
-        let counts: [Int] = (0..<Self.days).reversed().map { back in
-            let d = cal.date(byAdding: .day, value: -back, to: today)!
-            return store.visits.filter { cal.isDate($0.visitDate, inSameDayAs: d) }.count
-        }
         let start = cal.date(byAdding: .day, value: -(Self.days - 1), to: today)!
+        // Visits newest first: count the last 35 days by day in one pass and stop at the first older one, instead of
+        // checking every visit for each of the 35 days.
+        let byDay = Self.perDay(store.visits, since: start)
+        let counts: [Int] = (0..<Self.days).reversed().map { back in byDay[cal.date(byAdding: .day, value: -back, to: today)!] ?? 0 }
         let run = CheckIn.streak(store.visits)
         NavigationLink(value: Route.visits) {
             VStack(alignment: .leading, spacing: 14) {

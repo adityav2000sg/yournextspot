@@ -16,6 +16,8 @@ struct PassportView: View {
     @State private var pastHero = false
     /// Worked out when the filter or your visits change, not on every render.
     @State private var data: (key: String, d: PassportData)?
+    /// Best dishes, worked out with the rest (reading every order on every scroll frame added up with thousands of visits).
+    @State private var dishes: (key: String, list: [BestDish])?
     private var dataKey: String {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
@@ -63,7 +65,8 @@ struct PassportView: View {
                             EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            let best = BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
+                            let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
+                                ?? BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
                             if !best.isEmpty { EmberBestDishes(dishes: best).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.cities.isEmpty { EmberCities(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
@@ -95,7 +98,10 @@ struct PassportView: View {
             .onChange(of: outer.safeAreaInsets.top) { _, t in topInset = t }
           }
             .background(Theme.ground)
-            .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
+            .task(id: dataKey) {
+                data = (dataKey, PassportData.make(filter, store: store))
+                dishes = (dataKey, BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store))
+            }
             .task(id: store.spotCount) { await types.load() }
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
@@ -287,8 +293,11 @@ struct PassportData {
 
         // Cities
         let verb = e == .coffee ? "sipped" : e == .bar ? "drunk your way through" : e == .restaurant ? "eaten" : "explored"
+        // Spots per city in one pass, not a scan of every visit for each city.
+        var spotsIn: [String: Set<String>] = [:]
+        for v in vs { spotsIn[v.place.cityKey, default: []].insert(Outlet.key(v.place)) }
         let cities = store.cities.filter { !$0.id.isEmpty }.map { c in
-            (id: c.id, spots: Set(vs.filter { $0.place.cityKey == c.id }.map { Outlet.key($0.place) }).count, index: store.indexes[c.id]?.count(e) ?? 0)
+            (id: c.id, spots: spotsIn[c.id]?.count ?? 0, index: store.indexes[c.id]?.count(e) ?? 0)
         }.filter { $0.spots > 0 }
 
         // Personal bests

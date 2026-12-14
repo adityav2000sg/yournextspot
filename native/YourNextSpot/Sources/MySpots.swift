@@ -41,10 +41,11 @@ struct MySpotsView: View {
     }
 
     /// Opened from your spots count: newest first. Opened from Your best: the full ranking, of the kind you picked.
-    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil) {
+    init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil, cuisine: String? = nil) {
         _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
         var f = SpotFilter()
         f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity
+        if let cuisine { f.cuisines = [cuisine] }
         _filter = State(initialValue: f)
     }
 

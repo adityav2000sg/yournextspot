@@ -167,9 +167,10 @@ struct RootView: View {
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { handle(u) } }
         // A spot picked from iPhone search opens its place page.
         .onContinueUserActivity(CSSearchableItemActionType) { a in
-            guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String,
-                  let enc = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-                  let url = URL(string: "yournextspot://place/\(enc)") else { return }
+            guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+            let list = id.hasPrefix(SpotlightIndex.listPrefix)
+            guard let enc = String(id.dropFirst(list ? SpotlightIndex.listPrefix.count : 0)).addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                  let url = URL(string: "yournextspot://\(list ? "mylist" : "place")/\(enc)") else { return }
             handle(url)
         }
         .onChange(of: router.tab) { _, t in if let t { tab = t; router.tab = nil } }
@@ -193,6 +194,14 @@ struct RootView: View {
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         #endif
+        .sheet(item: $router.openList) { l in
+            NavigationStack { ListDetailView(listID: l.id).appDestinations() }.environmentObject(store).environmentObject(session)
+        }
+        // "Show my best Japanese": the ranking, cut to that kind or cuisine.
+        .sheet(item: $router.openBest) { b in
+            NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations() }
+                .environmentObject(store).environmentObject(session)
+        }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }
@@ -211,6 +220,11 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(1.2))
                 await past.load(force: true)
                 past.presented = true
+            }
+            // Screenshots: -showBest bar (or restaurant, coffee, or a cuisine like Japanese) opens what Siri's "Show my best" opens.
+            if Launch.once("-showBest") {
+                let v = Launch.value("-showBest") ?? ""
+                router.openBest = BestRef(kind: Experience(rawValue: v), cuisine: Experience(rawValue: v) == nil && !v.hasPrefix("-") && !v.isEmpty ? v : nil)
             }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
             #endif
@@ -266,6 +280,11 @@ struct RootView: View {
         if url.host() == "log" { router.logNearest(); return }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
             trips.showPlace = store.place(id)
+            return
+        }
+        // One of your own lists, from iPhone search. (yournextspot://list/<token> is kept for shared lists.)
+        if url.host() == "mylist", let id = parts.first?.removingPercentEncoding {
+            if store.lists.contains(where: { $0.id == id }) { router.openList = ListRef(id: id) }
             return
         }
         let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)

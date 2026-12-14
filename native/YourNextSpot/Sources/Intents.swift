@@ -94,6 +94,9 @@ struct ChiliShortcuts: AppShortcutsProvider {
                     shortTitle: "Log a spot", systemImageName: "plus.circle.fill")
         AppShortcut(intent: RateLastVisitIntent(), phrases: ["Rate my last visit in \(.applicationName)", "Rate last night in \(.applicationName)"],
                     shortTitle: "Rate my last visit", systemImageName: "heart.fill")
+        AppShortcut(intent: ShowBestIntent(), phrases: ["Show my best \(\.$pick) in \(.applicationName)", "My best \(\.$pick) in \(.applicationName)",
+                                                       "Show my best spots in \(.applicationName)", "My \(.applicationName) ranking"],
+                    shortTitle: "Show my best", systemImageName: "list.number")
         AppShortcut(intent: StartShowdownIntent(), phrases: ["Start a \(.applicationName) Showdown", "Where should we eat, \(.applicationName)"],
                     shortTitle: "Start a Showdown", systemImageName: "flame.fill")
     }
@@ -130,11 +133,76 @@ final class AppRouter: ObservableObject {
     @Published var openCalendar = false
     /// A friend logged somewhere with you: open their invite.
     @Published var openOuting: OutingRef?
+    /// One of your lists, from iPhone search.
+    @Published var openList: ListRef?
+    /// "Show my best bars" (Siri, Shortcuts, Spotlight): the ranking of one kind or cuisine.
+    @Published var openBest: BestRef?
     /// A Timeline, Swarm or list file shared to Chili or opened in it.
     @Published var importFile: FileRef?
 }
 
 struct FileRef: Identifiable { let id = UUID(); let url: URL }
+struct ListRef: Identifiable { let id: String }
+struct BestRef: Identifiable { let id = UUID(); var kind: Experience?; var cuisine: String? }
+
+// MARK: - "Show my best <kind or cuisine>"
+
+/// Restaurants, cafés, bars, or a cuisine you've logged.
+struct BestPick: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Kind or cuisine"
+    static var defaultQuery = BestPickQuery()
+    /// "kind:bar" or "cuisine:Japanese".
+    var id: String
+    var title: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+
+    var kind: Experience? { id.hasPrefix("kind:") ? Experience(rawValue: String(id.dropFirst(5))) : nil }
+    var cuisine: String? { id.hasPrefix("cuisine:") ? String(id.dropFirst(8)) : nil }
+
+    init(kind: Experience) { id = "kind:" + kind.rawValue; title = kind.name.lowercased() }
+    init(cuisine: String) { id = "cuisine:" + cuisine; title = cuisine }
+}
+
+struct BestPickQuery: EntityStringQuery {
+    /// The three kinds, then every cuisine you've logged, most logged first.
+    @MainActor static func all() -> [BestPick] {
+        var counts: [String: Int] = [:]
+        for v in Store.shared.visits { if let c = v.place.realCuisine { counts[c, default: 0] += 1 } }
+        let cuisines = counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }
+        return Experience.allCases.map(BestPick.init(kind:)) + cuisines.prefix(40).map(BestPick.init(cuisine:))
+    }
+    @MainActor func entities(for identifiers: [String]) async throws -> [BestPick] {
+        let all = Self.all()
+        return identifiers.compactMap { id in
+            all.first { $0.id == id } ?? (id.hasPrefix("cuisine:") ? BestPick(cuisine: String(id.dropFirst(8))) : nil)
+        }
+    }
+    @MainActor func entities(matching string: String) async throws -> [BestPick] {
+        let q = string.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces)
+        // "coffee", "cafe", "drinks", "food" say a kind in other words.
+        let words: [Experience: [String]] = [.restaurant: ["restaurant", "food", "dinner", "lunch", "places to eat"],
+                                             .coffee: ["cafe", "coffee", "brunch"], .bar: ["bar", "drink", "cocktail", "pub"]]
+        let kinds = Experience.allCases.filter { k in words[k]!.contains { q.contains($0) } }.map(BestPick.init(kind:))
+        let rest = Self.all().filter { p in
+            p.cuisine.map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(q) } == true
+        }
+        return kinds + rest
+    }
+    @MainActor func suggestedEntities() async throws -> [BestPick] { Self.all() }
+}
+
+/// Opens your ranking of one kind or cuisine.
+struct ShowBestIntent: AppIntent {
+    static var title: LocalizedStringResource = "Show my best"
+    static var description = IntentDescription("Open your ranking of restaurants, cafés or bars, or of one cuisine.")
+    static var openAppWhenRun = true
+    @Parameter(title: "Kind or cuisine") var pick: BestPick?
+
+    @MainActor func perform() async throws -> some IntentResult {
+        AppRouter.shared.openBest = BestRef(kind: pick?.kind, cuisine: pick?.cuisine)
+        return .result()
+    }
+}
 
 // MARK: Visual Intelligence: point the camera at a dish or a shopfront and see matching spots
 

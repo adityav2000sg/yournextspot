@@ -13,7 +13,10 @@ struct ProfileView: View {
     @State private var copied = false
     /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
     @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")
+    /// DEBUG `-demo -profile -signIns`: opens straight on Sign-in methods.
+    @State private var openSignIns = SignInMethodsPage.demoData && Launch.once("-signIns")
     @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var diet = Dietary.shared
     @FocusState private var editingName: Bool
 
     private func saveName() {
@@ -26,6 +29,12 @@ struct ProfileView: View {
 
     private var setupNote: String? {
         CalendarWatch.shared.unlogged.isEmpty ? nil : "\(CalendarWatch.shared.unlogged.count) to log"
+    }
+    private var signInsNote: String? {
+        if SignInMethodsPage.demoData { return "Apple" }
+        guard let s = session.user?.signIns, !s.isEmpty else { return nil }
+        let names = s.map { ["apple": "Apple", "google": "Google", "email": "Email code"][$0] ?? $0.capitalized }
+        return ListFormatter.localizedString(byJoining: names)
     }
     private var privacyNote: String? {
         guard session.user != nil else { return nil }
@@ -83,6 +92,9 @@ struct ProfileView: View {
                             WalletRow()
                         }
                     }
+                    EmberSection(title: "Your taste") {
+                        page("fork.knife", "What you eat", diet.summary) { DietarySettingsView() }
+                    }
                     EmberSection(title: "Notifications and privacy") {
                         page("bell.fill", "Notifications", "What Chili tells you, and when") { NotificationsPage() }
                         page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
@@ -100,6 +112,9 @@ struct ProfileView: View {
                         }
                         if session.user?.admin == true || GrowthAdminView.demoData {
                             page("chart.line.uptrend.xyaxis", "Growth", "Users, retention, sources and crashes") { GrowthAdminView() }
+                        }
+                        if session.user != nil || SignInMethodsPage.demoData {
+                            page("key.fill", "Sign-in methods", signInsNote) { SignInMethodsPage() }
                         }
                         if session.user != nil {
                             page("person.crop.circle.fill", "Account", "Sign out or delete your account") {
@@ -125,6 +140,7 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .navigationDestination(isPresented: $openGrowth) { GrowthAdminView() }
+            .navigationDestination(isPresented: $openSignIns) { SignInMethodsPage() }
             .onAppear { name = session.user?.displayName ?? "" }
             .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }

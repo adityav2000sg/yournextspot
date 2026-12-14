@@ -41,6 +41,7 @@ struct PlacePage: View {
     @State private var showWeek = false
     @State private var showStreet = false
     @ObservedObject private var coverPrefs = CoverPrefs.shared
+    @ObservedObject private var diet = Dietary.shared
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
@@ -164,6 +165,11 @@ struct PlacePage: View {
             }
             if Launch.once("-visit"), let v = history.first { sheet = .visit(v) }
             #endif
+            // Opened from a chili or comment push about your visit here: straight to that visit and its comments.
+            if let key = AppRouter.shared.ownVisitToOpen, let v = history.first(where: { $0.id == key }) {
+                AppRouter.shared.ownVisitToOpen = nil
+                sheet = .visit(v)
+            }
             await load()
         }
         .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? "Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
@@ -216,6 +222,8 @@ struct PlacePage: View {
                     Text(place.name).font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
                     Text([place.experience.single, enriched.realCuisine ?? "", place.area.ifEmpty(place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
+                    if diet.fitsClearly(enriched) { FitsYouChip().padding(.top, 2).transition(.opacity) }
                     if let v = history.first {
                         HStack(spacing: 6) {
                             Circle().fill(v.rating == .obsessed ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)

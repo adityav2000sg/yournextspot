@@ -214,6 +214,8 @@ struct MeUser: Codable, Equatable {
     var ai: Bool?
     /// Set by the server when versions older than this must update to keep working.
     var minVersion: String?
+    /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
+    var signIns: [String]?
     /// Your founding number: the 142nd person on Chili is No. 0142. nil from an older server.
     var memberNo: Int?
     /// People who joined Chili through you.
@@ -261,6 +263,8 @@ final class Session: NSObject, ObservableObject {
         Keychain.set(r.token, for: "token")
         Store.shared.adopt(owner: r.user.id)
         save(r.user)
+        // What you said in onboarding goes up now; otherwise your account's copy comes down.
+        Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
     }
 
@@ -279,6 +283,7 @@ final class Session: NSObject, ObservableObject {
             if let o = Store.shared.owner, o != r.user.id { LocalData.wipeAccount(parkFor: o) }
             Store.shared.claim(r.user.id)
             save(r.user)
+            Dietary.shared.adopt(r.user)
         } catch APIError.unauthorized { signOut() } catch {}
     }
 
@@ -300,8 +305,20 @@ final class Session: NSObject, ObservableObject {
 
     // Google, via the system web sheet with PKCE (no SDK needed)
     func signInWithGoogle() async {
+        do {
+            guard let idToken = try await googleIDToken() else { return }
+            struct Body: Encodable { let idToken: String }
+            await run { try await API.call("POST", "/auth/google", body: Body(idToken: idToken)) }
+        } catch {
+            self.error = "Google sign-in didn't finish. Try again."
+        }
+    }
+
+    /// Google's ID token for whoever signs in on the web sheet. nil when they cancel (or a sheet is already up);
+    /// throws when Google didn't finish. Used to sign in and to link Google to this account.
+    func googleIDToken() async throws -> String? {
         let clientID = AppConfig.googleClientID
-        guard !clientID.isEmpty, !googleOpen else { return }
+        guard !clientID.isEmpty, !googleOpen else { return nil }
         googleOpen = true; defer { googleOpen = false }
         let scheme = "com.googleusercontent.apps." + clientID.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
         let redirect = "\(scheme):/oauth2redirect"
@@ -311,30 +328,41 @@ final class Session: NSObject, ObservableObject {
         c.queryItems = [.init(name: "client_id", value: clientID), .init(name: "redirect_uri", value: redirect),
                         .init(name: "response_type", value: "code"), .init(name: "scope", value: "openid email profile"),
                         .init(name: "code_challenge", value: challenge), .init(name: "code_challenge_method", value: "S256")]
+        let callback: URL
         do {
-            let callback: URL = try await withCheckedThrowingContinuation { cont in
+            callback = try await withCheckedThrowingContinuation { cont in
                 let s = ASWebAuthenticationSession(url: c.url!, callbackURLScheme: scheme) { url, err in
                     if let url { cont.resume(returning: url) } else { cont.resume(throwing: err ?? APIError.server("Cancelled")) }
                 }
                 s.presentationContextProvider = self
                 s.start()
             }
-            guard let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else { return }
-            var req = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
-            req.httpMethod = "POST"
-            req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            req.httpBody = ["code": code, "client_id": clientID, "redirect_uri": redirect, "grant_type": "authorization_code", "code_verifier": verifier]
-                .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }.joined(separator: "&").data(using: .utf8)
-            let (data, _) = try await URLSession.shared.data(for: req)
-            guard let idToken = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["id_token"] as? String else {
-                error = "Google sign-in didn't finish. Try again."; return
-            }
-            struct Body: Encodable { let idToken: String }
-            await run { try await API.call("POST", "/auth/google", body: Body(idToken: idToken)) }
         } catch {
-            if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return }
-            self.error = "Google sign-in didn't finish. Try again."
+            if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return nil }
+            throw error
         }
+        guard let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else { return nil }
+        var req = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
+        req.httpMethod = "POST"
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.httpBody = ["code": code, "client_id": clientID, "redirect_uri": redirect, "grant_type": "authorization_code", "code_verifier": verifier]
+            .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }.joined(separator: "&").data(using: .utf8)
+        let (data, _) = try await URLSession.shared.data(for: req)
+        guard let idToken = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["id_token"] as? String else {
+            throw APIError.server("Google sign-in didn't finish. Try again.")
+        }
+        return idToken
+    }
+
+    // Linking another sign-in (S4): POST /me/link {provider, idToken} -> {signIns}
+
+    /// Links Apple or Google to the signed-in account and keeps the answer. Throws the server's own words
+    /// (already someone else's Chili, couldn't verify, not switched on) for the page to show inline.
+    func link(provider: String, idToken: String) async throws {
+        struct Body: Encodable { let provider: String; let idToken: String }
+        struct R: Decodable { let signIns: [String] }
+        let r: R = try await API.call("POST", "/me/link", body: Body(provider: provider, idToken: idToken))
+        if var u = user { u.signIns = r.signIns; save(u) }
     }
 
     private func run(_ call: () async throws -> AuthResponse) async {
@@ -393,6 +421,7 @@ final class Session: NSObject, ObservableObject {
         Push.forget(authToken: API.token)
         Keychain.set(nil, for: "token")
         save(nil)
+        Dietary.shared.forget()
         LocalData.wipeAccount(parkFor: keepUnsynced ? id : nil)
     }
 

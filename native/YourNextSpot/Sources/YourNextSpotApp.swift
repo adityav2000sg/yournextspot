@@ -9,7 +9,12 @@ import CoreSpotlight
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
-    init() { OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
+    init() {
+        OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
+        #if !APPCLIP
+        WatchBridge.shared.start()
+        #endif
+    }
     var body: some Scene {
         WindowGroup {
             RootView()

@@ -109,6 +109,7 @@ model User {
   calendarHides          CalendarHide[]
   pushTokens             PushToken[]
   recsShown              RecShown[]
+  outings                OutingMember[]
 
   @@index([emailHash])
 }
@@ -214,6 +215,9 @@ model VisitEntry {
   city           String?
   country        String?
   applePlaceId   String?
+  // Logged together with friends: the shared visit this one belongs to (place, day, who, photos, bill).
+  outing         Outing?            @relation(fields: [outingId], references: [id], onDelete: SetNull)
+  outingId       String?
   reports        ContentReport[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
@@ -221,6 +225,7 @@ model VisitEntry {
   @@unique([userId, clientKey])
   @@index([userId])
   @@index([spotId])
+  @@index([outingId])
 }
 
 model SpotPhoto {
@@ -513,4 +518,52 @@ model RecShown {
 
   @@id([userId, key])
   @@index([userId, shownAt])
+}
+
+enum OutingStatus {
+  invited
+  joined
+  declined
+  left
+}
+
+/// A visit logged together. Each person keeps their own VisitEntry (their rating, rank, vibes, dishes and note) linked
+/// here; the place, the day, who was there, the photos and the bill are shared. Tagged friends are `invited` until they
+/// add their own rating, which makes them `joined`. Deleting your visit makes you `left`: the others keep theirs, and
+/// the outing goes once nobody's in it.
+model Outing {
+  id         String         @id @default(cuid())
+  // Whoever logged it first (null once their account is gone).
+  creatorId  String?
+  // The place, as the app sends it (key, name, experience, cuisine, area, city, country, lat, lng, applePlaceId).
+  place      Json
+  visitDate  DateTime
+  moment     String?
+  // People who were there but aren't on Chili, by name.
+  guests     String[]       @default([])
+  // { currency, total, mode: even | percent | amount, parts: [{ userId | name, value }] }. Only people in it see it.
+  bill       Json?
+  // The last person to change a shared part, for "Priya changed the date" in the app.
+  editedById String?
+  editedAt   DateTime?
+  members    OutingMember[]
+  visits     VisitEntry[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model OutingMember {
+  outing         Outing       @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  outingId       String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  status         OutingStatus @default(invited)
+  invitedById    String?
+  // Their own visit, once they've joined.
+  visitClientKey String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@id([outingId, userId])
+  @@index([userId, status])
 }

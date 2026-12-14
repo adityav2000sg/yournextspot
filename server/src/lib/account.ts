@@ -5,6 +5,7 @@ import { prisma } from "../prisma.js";
 import { forgetAccount } from "./auth.js";
 import { removePrefix } from "./r2.js";
 import { deleteCloudPhotos } from "../routes/cloudPhotos.js";
+import { dropIfEmpty } from "../routes/outings.js";
 
 /**
  * Permanently deletes an account and what's attached to it: visit photos in R2 (the rows, then everything under
@@ -15,6 +16,8 @@ import { deleteCloudPhotos } from "../routes/cloudPhotos.js";
 export async function deleteAccount(userId: string) {
   if (!userId) throw new Error("deleteAccount needs a user id");
   const spotPhotos = await prisma.spotPhoto.findMany({ where: { userId }, select: { imageUrl: true } });
+  // Shared visits they were in: their record and photos go, the others keep theirs, and any left empty go too.
+  const outings = await prisma.outingMember.findMany({ where: { userId }, select: { outingId: true } });
   await deleteCloudPhotos({ userId });
   await prisma.$transaction([
     prisma.review.deleteMany({ where: { userId } }),
@@ -22,6 +25,9 @@ export async function deleteAccount(userId: string) {
     prisma.user.deleteMany({ where: { id: userId } }),   // deleteMany: a second tap finds nothing and doesn't throw
   ]);
   forgetAccount(userId);
+  await dropIfEmpty(outings.map((o) => o.outingId));
+  await prisma.outing.updateMany({ where: { creatorId: userId }, data: { creatorId: null } });
+  await prisma.outing.updateMany({ where: { editedById: userId }, data: { editedById: null, editedAt: null } });
   // Same layout as cloudPhotos.ts: u/<userId>/<uuid>.<ext>
   await removePrefix(`u/${userId}/`);
   await Promise.all(spotPhotos.map(async ({ imageUrl }) => {

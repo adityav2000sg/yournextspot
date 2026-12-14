@@ -28,6 +28,8 @@ import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent } from "../lib/push.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
+import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
+import { sharedChanged } from "../lib/outings.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -402,6 +404,7 @@ function serializeVisit(v: Prisma.VisitEntryGetPayload<object>) {
     answers: v.answers ?? {},
     withNames: v.withNames,
     note: v.note,
+    outingId: v.outingId,
     updatedAt: v.updatedAt,
   };
 }
@@ -442,17 +445,38 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
     lng: place.lng ?? null,
     applePlaceId: place.applePlaceId ?? place.key,
   };
-  const visit = await prisma.visitEntry.upsert({
+  const before = await prisma.visitEntry.findUnique({ where: { userId_clientKey: { userId, clientKey: clientKey.data } }, select: { outingId: true } });
+  let visit = await prisma.visitEntry.upsert({
     where: { userId_clientKey: { userId, clientKey: clientKey.data } },
     create: { userId, clientKey: clientKey.data, ...data },
     update: data,
   });
+  // Shared visits: an id joins (or links a visit you'd logged yourself), null leaves, left out keeps what it was.
+  const was = before?.outingId ?? null;
+  const wants = rest.outingId === undefined ? was : rest.outingId;
+  if (was && wants !== was) await leaveOuting(userId, was);
+  if (wants && wants !== was) {
+    if (await joinOuting(userId, wants, visit)) visit = await prisma.visitEntry.findUniqueOrThrow({ where: { id: visit.id } });
+  } else if (wants && wants === was) {
+    // Already in it: a change to the place, the day or the time of day reaches everyone's record.
+    const o = await prisma.outing.findUnique({ where: { id: wants }, select: { place: true, visitDate: true, moment: true } });
+    const p = serializeVisit(visit).place;
+    if (o && sharedChanged({ place: (o.place ?? {}) as { key?: string; name?: string }, visitDate: o.visitDate, moment: o.moment },
+                           { key: p.key, name: p.name ?? "", visitDate: visit.visitDate, moment: visit.moment })) {
+      await spreadShared(userId, visit);
+    }
+  }
+  if (!wants && was) visit = await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: null } });
   res.json({ visit: serializeVisit(visit) });
 });
 
 nativeRouter.delete("/visits/:clientKey", requireAuth, async (req, res) => {
-  await prisma.visitEntry.deleteMany({ where: { userId: me(req).userId, clientKey: req.params.clientKey } });
-  await deleteCloudPhotos({ userId: me(req).userId, visitClientKey: req.params.clientKey });
+  const userId = me(req).userId;
+  // Deleting yours never deletes theirs: in a shared visit you leave it, and the others keep their records.
+  const shared = await prisma.visitEntry.findMany({ where: { userId, clientKey: req.params.clientKey, outingId: { not: null } }, select: { outingId: true } });
+  await prisma.visitEntry.deleteMany({ where: { userId, clientKey: req.params.clientKey } });
+  await deleteCloudPhotos({ userId, visitClientKey: req.params.clientKey });
+  for (const s of shared) if (s.outingId) await leaveOuting(userId, s.outingId);
   res.status(204).end();
 });
 

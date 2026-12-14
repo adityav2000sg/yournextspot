@@ -24,7 +24,7 @@ struct InviteShareLink<Label: View>: View {
                         .presentationDragIndicator(.visible)
                 }
         } else {
-            ShareLink(item: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore?.absoluteString ?? "")", label: label)
+            ShareLink(item: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore(.invite).absoluteString)", label: label)
         }
     }
 }

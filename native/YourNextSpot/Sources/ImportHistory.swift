@@ -698,7 +698,7 @@ struct ImportHistoryView: View {
                             .scrollContentBackground(.hidden)
                             .font(Typo.body)
                         if text.isEmpty {
-                            Text("Burnt Ends\nTiong Bahru Bakery – get the croissant\nThe Library, Keong Saik\n…")
+                            Text("Dishoom\nPrufrock Coffee – get the flat white\nAttaboy, Lower East Side\n…")
                                 .font(Typo.body).foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
                         }
                     }

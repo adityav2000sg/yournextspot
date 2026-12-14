@@ -31,7 +31,7 @@ final class GuideProgress: ObservableObject {
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: K.self)
             id = try c.decode(String.self, forKey: .id)
-            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? "Guide"
+            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? "Best-of list"
             kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? "restaurant"
             year = try? c.decodeIfPresent(Int.self, forKey: .year)
             url = try? c.decodeIfPresent(String.self, forKey: .url)
@@ -143,7 +143,15 @@ final class GuideProgress: ObservableObject {
         books.filter { (kind == nil || $0.experience == kind) && !($0.been > 0 || $0.yours) }
     }
 
-    /// Apple Maps for a guide place by name and city: the spot page needs a real place.
+    /// The list behind a cred, as the list screen wants it: the loaded one if we have it, else enough to open it by id.
+    func book(for ref: Cred.ListRef) -> Book {
+        if let b = books.first(where: { $0.id == ref.id }) { return b }
+        if AppConfig.demo, let b = Self.demoBooks.first(where: { $0.id == ref.id }) { return b }
+        return Book(id: ref.id, title: ref.title.isEmpty ? "Best-of list" : ref.title, kind: "restaurant", year: nil, total: 0,
+                    been: ref.been, cities: [], yours: true)
+    }
+
+    /// Apple Maps for a list place by name and city: the spot page needs a real place.
     static func find(_ row: Row) async -> Place? {
         let req = MKLocalSearch.Request()
         req.naturalLanguageQuery = row.city.isEmpty ? row.name : "\(row.name), \(row.city)"
@@ -179,13 +187,24 @@ final class GuideProgress: ObservableObject {
         ("Atlas Coffeehouse", "Singapore"), ("Homeground Coffee Roasters", "Singapore"), ("Alchemist", "Singapore"), ("Tanamera", "Singapore"),
     ]
 
+    /// Outside Singapore's demo, a coffee guide for its London, New York and Tokyo spots.
+    private static let demoWorldCoffee: [(String, String)] = [
+        ("Koffee Mameya", "Tokyo"), ("Fuglen Tokyo", "Tokyo"), ("Onibus Coffee", "Tokyo"), ("Glitch Coffee", "Tokyo"),
+        ("Prufrock Coffee", "London"), ("Monmouth Coffee", "London"), ("Origin Coffee", "London"),
+        ("Devoción", "New York"), ("Sey Coffee", "New York"), ("Abraço", "New York"),
+    ]
+
     private static let demoBooks: [Book] = [
-        Book(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", kind: "bar", year: 2026, total: 50, been: 2,
+        Book(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", kind: "bar", year: 2026, total: 50, been: DemoSpots.singapore ? 10 : 1,
              cities: ["Hong Kong", "Singapore", "Tokyo"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -4, to: .now)),
-        Book(id: "sg-coffee-2026", title: "Singapore's best coffee 2026", kind: "coffee", year: 2026, total: 10, been: 2,
-             cities: ["Singapore"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -6, to: .now)),
-        Book(id: "asia-restaurants-2026", title: "Asia's 50 Best Restaurants 2026", kind: "restaurant", year: 2026, total: 50, been: 0,
-             cities: ["Tokyo", "Bangkok", "Singapore"], yours: true),
+        DemoSpots.singapore
+            ? Book(id: "sg-coffee-2026", title: "Singapore's best coffee 2026", kind: "coffee", year: 2026, total: 10, been: 3,
+                   cities: ["Singapore"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -6, to: .now))
+            : Book(id: "world-coffee-2026", title: "Coffee worth the trip 2026", kind: "coffee", year: 2026, total: 10, been: 2,
+                   cities: ["Tokyo", "London", "New York"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -6, to: .now)),
+        Book(id: "asia-restaurants-2026", title: "Asia's 50 Best Restaurants 2026", kind: "restaurant", year: 2026, total: 50,
+             been: DemoSpots.singapore ? 3 : 0, cities: ["Tokyo", "Bangkok", "Singapore"], yours: true,
+             lastTick: DemoSpots.singapore ? Calendar.current.date(byAdding: .day, value: -12, to: .now) : nil),
         Book(id: "world-restaurants-2026", title: "The World's 50 Best Restaurants 2026", kind: "restaurant", year: 2026, total: 50, been: 0,
              cities: ["Lima", "Copenhagen", "Paris"], yours: false),
         Book(id: "world-bars-2026", title: "The World's 50 Best Bars 2026", kind: "bar", year: 2026, total: 50, been: 0,
@@ -198,83 +217,23 @@ final class GuideProgress: ObservableObject {
         let book = demoBooks.first { $0.id == id } ?? demoBooks[0]
         let names: [(String, String)], been: Set<String>
         switch book.kind {
-        case "bar": names = book.id == "asia-bars-2026" ? demoBars : []; been = ["Jigger & Pony", "Atlas"]
-        case "coffee": names = demoCoffee; been = ["Common Man Coffee Roasters", "Atlas Coffeehouse"]
-        default: names = book.id == "asia-restaurants-2026" ? demoRestaurants : []; been = []
+        case "bar":
+            names = book.id == "asia-bars-2026" ? demoBars : []
+            been = DemoSpots.singapore ? ["Jigger & Pony", "Atlas", "Sago House", "Analogue Initiative", "Nutmeg & Clove",
+                                          "Bar Leone", "Coa", "Mostly Harmless", "Argo", "Penicillin"] : ["Bar Benfiddich"]
+        case "coffee":
+            names = DemoSpots.singapore ? demoCoffee : demoWorldCoffee
+            been = DemoSpots.singapore ? ["Common Man Coffee Roasters", "Atlas Coffeehouse", "Nylon Coffee Roasters"] : ["Fuglen Tokyo", "Koffee Mameya"]
+        default:
+            names = book.id == "asia-restaurants-2026" ? demoRestaurants : []
+            been = DemoSpots.singapore ? ["Odette", "Burnt Ends", "Gaggan"] : []
         }
         let rows = names.enumerated().map { i, n in Row(n.0, n.1, book.kind == "coffee" ? nil : i + 1, book.kind, been: been.contains(n.0)) }
         return Detail(book: book, places: rows)
     }
 }
 
-// MARK: - On the Passport
-
-/// "Guides": a card per guide you've started or that covers your cities, then a row for all the others.
-struct PassportGuides: View {
-    let filter: Experience?
-    @ObservedObject private var guides = GuideProgress.shared
-    @State private var taps = 0
-
-    var body: some View {
-        let cards = guides.featured(filter)
-        let rest = guides.rest(filter)
-        if !cards.isEmpty || !rest.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                EmberTitle(title: "Guides")
-                    .accessibilityAddTraits(.isHeader)
-                Text("The lists critics swear by, and how many you've ticked off.")
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: 10) {
-                    ForEach(cards) { b in
-                        NavigationLink(value: Route.guide(b)) { GuideCard(book: b) }
-                            .buttonStyle(.pressable)
-                            .simultaneousGesture(TapGesture().onEnded { taps += 1 })
-                            .accessibilityHint("Shows every place on the list")
-                    }
-                }
-                if !rest.isEmpty {
-                    NavigationLink(value: Route.guides(filter)) {
-                        EmberRowLabel(icon: "books.vertical.fill", title: "All guides",
-                                      subtitle: "\(rest.count) more \(rest.count == 1 ? "list" : "lists") from around the world")
-                    }
-                    .buttonStyle(.row)
-                }
-            }
-            .sensoryFeedback(.impact(weight: .light), trigger: taps)
-        }
-    }
-}
-
-/// One guide: "6 of 50", its title, where it covers, and how far along you are.
-struct GuideCard: View {
-    let book: GuideProgress.Book
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(book.been)").font(Typo.display(40)).tracking(-1.2)
-                    .foregroundStyle(book.been > 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink))
-                Text("of \(book.total)").font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink2)
-                Spacer(minLength: 8)
-                Image(systemName: book.experience.icon).scaledFont(15, .semibold, cap: 1.4).foregroundStyle(Ember.ink3)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(book.title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(book.yours && book.been == 0 ? "Covers \(book.reach), where you go" : book.reach)
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
-            }
-            GuideBar(share: book.share)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .emberSurface(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(book.been) of \(book.total), \(book.title)")
-    }
-}
+// MARK: - One best-of list, opened from a cred on the type page (TypeHero.swift)
 
 /// The Ember track: honey to ember, glowing.
 struct GuideBar: View {
@@ -297,41 +256,7 @@ struct GuideBar: View {
     }
 }
 
-// MARK: - All guides
-
-struct AllGuidesView: View {
-    let filter: Experience?
-    @ObservedObject private var guides = GuideProgress.shared
-    @State private var taps = 0
-    var body: some View {
-        let rest = guides.rest(filter)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(rest) { b in
-                    NavigationLink(value: Route.guide(b)) { GuideCard(book: b) }
-                        .buttonStyle(.pressable)
-                        .simultaneousGesture(TapGesture().onEnded { taps += 1 })
-                }
-                if rest.isEmpty {
-                    Text("You're on every guide already.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 40)
-                }
-            }
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 12)
-            .padding(.bottom, 120)
-        }
-        .background(Theme.ground)
-        .navigationTitle("All guides")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.ground, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .solidTopEdge()
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
-        .task { await guides.load() }
-    }
-}
-
-// MARK: - One guide, in its own order
+// MARK: - One list, in its own order
 
 struct GuideBookView: View {
     let book: GuideProgress.Book
@@ -350,12 +275,15 @@ struct GuideBookView: View {
                     Text(b.title).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(b.been)").font(Typo.display(56)).tracking(-2).hotText()
-                        Text("of \(b.total) \(b.total == 1 ? "place" : "places") been").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink2)
+                    // Opened from a cred, the total arrives with the list: no "of 0" in the meantime.
+                    if b.total > 0 {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("\(b.been)").font(Typo.display(56)).tracking(-2).hotText()
+                            Text("of \(b.total) \(b.total == 1 ? "place" : "places") been").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink2)
+                        }
+                        .accessibilityElement(children: .combine)
+                        GuideBar(share: b.share)
                     }
-                    .accessibilityElement(children: .combine)
-                    GuideBar(share: b.share)
                 }
                 if let detail {
                     VStack(alignment: .leading, spacing: 0) {
@@ -365,10 +293,10 @@ struct GuideBookView: View {
                         }
                     }
                     if detail.places.isEmpty {
-                        Text("This guide's places aren't here yet.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        Text("This list's places aren't here yet.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     }
                 } else if failed {
-                    Text("Couldn't load this guide. Check your connection and come back.")
+                    Text("Couldn't load this list. Check your connection and come back.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)

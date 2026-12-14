@@ -381,7 +381,12 @@ struct SearchAddView: View {
     /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
         VStack(spacing: 10) {
-            Button { note = nil; focused = false; surprise = true } label: {
+            Button {
+                note = nil; focused = false
+                // The reveal fades in over this screen: no slide.
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { surprise = true }
+            } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "dice.fill").scaledFont(20, .semibold, cap: 1.35)
                         .foregroundStyle(Ember.ember)

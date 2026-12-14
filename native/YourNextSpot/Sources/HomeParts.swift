@@ -813,69 +813,6 @@ struct BestOfCard: View {
     }
 }
 
-/// A friend request on Home: one tap to say yes.
-struct FriendRequestRow: View {
-    let friend: Friend
-    @ObservedObject private var store = Store.shared
-    var body: some View {
-        HStack(spacing: 12) {
-            Avatar(friend: friend, size: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(friend.name) wants to be friends").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(2)
-                Text("Say yes and you see each other's spots.").font(Typo.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            Button { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) } } label: {
-                Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.secondary)
-                    .frame(width: 36, height: 36).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityLabel("Not now")
-            Button { Task { await store.acceptRequest(friend) } } label: {
-                Text("Yes").scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                    .padding(.horizontal, 16).frame(minHeight: 36).emberFill(Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(14)
-        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .transition(.opacity)
-    }
-}
-
-/// Home: things waiting on you, under one title. The section isn't there at all when nothing is.
-struct OnYourPlate: View {
-    @ObservedObject private var watch = CalendarWatch.shared
-    @ObservedObject private var queue = RateQueue.shared
-    @ObservedObject private var social = Social.shared
-    @ObservedObject private var store = Store.shared
-    @ObservedObject private var outings = OutingStore.shared
-    var onRate: () -> Void
-    var body: some View {
-        // The same tests each card makes for itself, so the title never sits over an empty section.
-        Group {
-        if !store.incoming.isEmpty || !outings.invites.isEmpty || !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
-            TidyStack(spacing: 12) {
-                EmberTitle(title: "Waiting on you").padding(.bottom, 4)
-                // Someone added your code: say yes right here.
-                ForEach(store.incoming) { f in FriendRequestRow(friend: f) }
-                // A friend logged somewhere with you: add your own rating.
-                OutingInviteRows()
-                // Landed somewhere new, or you and a friend both want the same spot.
-                SocialHomeCards()
-                // Last night's meal from your calendar: a verdict in one tap.
-                if let fresh = watch.fresh { RateLastNight(booking: fresh).transition(.opacity) }
-                // Bookings your calendar remembers and you haven't logged (not again when it's only last night's).
-                if watch.fresh == nil || watch.unlogged.count > 1 { CalendarHomeRow() }
-                // Spots you brought in, still to rate.
-                RateImportsRow(onRate: onRate)
-            }
-            .transition(.opacity)
-        }
-        }
-        .task { await outings.load() }
-    }
-}
-
 /// Home: deciding where to go, as a section of its own. A Showdown with friends, and Surprise me
 /// once you've logged enough for us to know your taste.
 struct DecideSection: View {

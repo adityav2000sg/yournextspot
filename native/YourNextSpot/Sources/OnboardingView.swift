@@ -201,7 +201,7 @@ struct OnboardingView: View {
     private func prepareForScreenshot() {
         guard AppConfig.demo, step != .welcome else { return }
         var seen = Set<String>()
-        let mine = store.visits.map(\.place).filter { $0.city == "Singapore" && seen.insert($0.id).inserted }
+        let mine = store.visits.map(\.place).filter { (!DemoSpots.singapore || $0.city == "Singapore") && seen.insert($0.id).inserted }
         found = mine.prefix(step == .bring ? 9 : 6).map { OnboardFind(id: $0.id, place: $0, logged: true) }
         if step.progress > OnboardStep.rank.progress {
             podium = Array(places.prefix(3))
@@ -398,7 +398,31 @@ private struct IgnitingMap: View {
         Spot(name: "Labyrinth", lat: 1.2897, lng: 103.8555, e: .restaurant, r: .obsessed),
         Spot(name: "Common Man", lat: 1.2905, lng: 103.8380, e: .coffee, r: .solid),
     ]
-    static let spots: [Spot] = TimeZone.current.identifier.hasPrefix("Asia/") || TimeZone.current.identifier.hasPrefix("Australia/") ? Self.singapore : Self.london
+    private static let tokyo: [Spot] = [
+        Spot(name: "Den", lat: 35.6731, lng: 139.7125, e: .restaurant, r: .obsessed),
+        Spot(name: "Bar Benfiddich", lat: 35.6905, lng: 139.6961, e: .bar, r: .obsessed),
+        Spot(name: "Koffee Mameya", lat: 35.6672, lng: 139.7093, e: .coffee, r: .goBack),
+        Spot(name: "Fuglen", lat: 35.6656, lng: 139.6929, e: .coffee, r: .obsessed),
+        Spot(name: "New York Bar", lat: 35.6856, lng: 139.6907, e: .bar, r: .goBack),
+        Spot(name: "Florilège", lat: 35.6669, lng: 139.7186, e: .restaurant, r: .solid),
+    ]
+    private static let newYork: [Spot] = [
+        Spot(name: "Via Carota", lat: 40.7333, lng: -74.0036, e: .restaurant, r: .obsessed),
+        Spot(name: "Attaboy", lat: 40.7194, lng: -73.9910, e: .bar, r: .obsessed),
+        Spot(name: "Katz's", lat: 40.7223, lng: -73.9874, e: .restaurant, r: .goBack),
+        Spot(name: "Devoción", lat: 40.7163, lng: -73.9645, e: .coffee, r: .obsessed),
+        Spot(name: "Death & Co", lat: 40.7259, lng: -73.9843, e: .bar, r: .goBack),
+        Spot(name: "Semma", lat: 40.7340, lng: -74.0003, e: .restaurant, r: .obsessed),
+        Spot(name: "Dominique Ansel", lat: 40.7251, lng: -74.0030, e: .coffee, r: .solid),
+    ]
+    /// Singapore's spots for a phone set to Singapore (or Singapore's demo), else the nearest of Tokyo, New York and London.
+    static let spots: [Spot] = {
+        if DemoSpots.singapore { return singapore }
+        let zone = TimeZone.current.identifier
+        if zone.hasPrefix("Asia/") || zone.hasPrefix("Australia/") || zone.hasPrefix("Pacific/") { return tokyo }
+        if zone.hasPrefix("America/") { return newYork }
+        return london
+    }()
     private let spots = IgnitingMap.spots
     @State private var lit = 0
     @Environment(\.accessibilityReduceMotion) private var still

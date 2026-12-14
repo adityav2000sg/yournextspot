@@ -13,7 +13,8 @@ struct HomeView: View {
     @State private var showSurprise = Launch.has("-surprise") || SurpriseReveal.launchFlag
     /// "Where should we go?": pick friends, get spots that suit everyone. `-together` opens it (screenshots).
     @State private var showTogether = Launch.has("-together")
-    @State private var showNow = false
+    /// Explore: spots around you or any area (Recommend opens it). `-explore` opens it on launch (screenshots).
+    @State private var showNow = ExploreView.launchOpen
     @State private var showImport = Launch.has("-import")
     @State private var showRate = false
     @State private var pull: CGFloat = 0
@@ -70,6 +71,12 @@ struct HomeView: View {
         }
     }
 
+    private func withoutSlide(_ change: () -> Void) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t, change)
+    }
+
     /// Room between Ember sections.
     static let section: CGFloat = 48
 
@@ -100,7 +107,7 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)
 
-                    HomeActions(onLog: { showSearch = true }, onRecommend: { showNow = true }, onSurprise: { showSurprise = true })
+                    HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
                     // With friends: pick who's coming and get a few spots that suit all of you.
@@ -180,8 +187,9 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
-            .sheet(isPresented: $showNow) {
-                SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("recommend")
+            // Explore fades in and out over Home, no slide.
+            .fullScreenCover(isPresented: $showNow) {
+                ExploreView { withoutSlide { showNow = false } }.presentationBackground(.clear)
             }
             .sheet(isPresented: $showTogether) {
                 WhereShouldWeGoSheet { p in path.append(.place(p)) }.environmentObject(store)

@@ -30,7 +30,8 @@ enum TotalSurprise {
     }
     enum Outcome {
         case found(Surprise.Pick, [Vote])
-        case nothing
+        /// Nothing vouched in reach: the nearest vouched place anywhere, when there is one.
+        case nothing(Surprise.Nearest?)
     }
 
     /// Demo builds have no server, so no guide lists: the demo city's best-of lists, for a real-looking reason.
@@ -188,7 +189,9 @@ enum TotalSurprise {
             // Any of the best five, as the server does.
             if let c = local.prefix(5).randomElement()?.0 { chosen = (c, nil) }
         }
-        guard let chosen else { return .nothing }
+        guard let chosen else {
+            return .nothing(await capped(4) { await Surprise.nearestVouched(from: here, store: store, filter: nil, beyond: 0, skipping: skipping) })
+        }
         let (c, r) = chosen
         var votes = c.votes
         // What the server knows about who vouched, when it's a vote we didn't already have: a guide, Google's
@@ -199,7 +202,7 @@ enum TotalSurprise {
                 votes.append(Vote(kind: kind, source: v.source, line: v.line, url: v.url))
             }
         }
-        guard !votes.isEmpty else { return .nothing }
+        guard !votes.isEmpty else { return .nothing(nil) }
         let line = reason(votes)
         let lead = votes.min { $0.kind.rawValue < $1.kind.rawValue }
         let vouch = lead.map {
@@ -432,6 +435,8 @@ struct SurpriseReveal: View {
     @State private var stage: Stage = .tunnel
     @State private var pick: Surprise.Pick?
     @State private var votes: [TotalSurprise.Vote] = []
+    /// With nothing in reach: the nearest vouched place, to go to anyway.
+    @State private var nearest: Surprise.Nearest?
     @State private var outcome: TotalSurprise.Outcome?
     @State private var names: [String] = []
     @State private var started = Date.now
@@ -440,7 +445,8 @@ struct SurpriseReveal: View {
     @State private var skipped: Set<String> = []
     @State private var run = 0
     @State private var haptics = RevealHaptics()
-    @State private var taps = 0
+    /// The whole screen fades in over what's under it, and out again: never a slide.
+    @State private var shown = false
 
     private static let coal = Ember.c(0x0B0807)
     private static let cream = Ember.cream
@@ -469,7 +475,7 @@ struct SurpriseReveal: View {
             if stage == .nothing { nothing.transition(.opacity) }
         }
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: {
+            Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
                     .background(Color.white.opacity(0.1), in: Circle())
@@ -482,9 +488,12 @@ struct SurpriseReveal: View {
         .contentShape(Rectangle())
         .onTapGesture { if stage == .tunnel { skip() } }
         .accessibilityAction(named: "Skip") { if stage == .tunnel { skip() } }
+        .opacity(shown ? 1 : 0)
+        .presentationBackground(.clear)
         .environment(\.colorScheme, .dark)
         .statusBarHidden(stage == .tunnel)
         .onAppear {
+            withAnimation(.easeOut(duration: 0.3)) { shown = true }
             guard run == 0 else { return }
             #if DEBUG
             if Launch.has("-surpriseResult") { start(length: 0); return }
@@ -534,7 +543,8 @@ struct SurpriseReveal: View {
             pick = p; votes = v
             _ = RecentPick.remember(p)
             withAnimation(settle) { stage = .result }
-        case .nothing:
+        case .nothing(let n):
+            nearest = n
             haptics.stop()
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
             withAnimation(settle) { stage = .nothing }
@@ -557,9 +567,22 @@ struct SurpriseReveal: View {
         m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
     }
 
+    /// Fade out, then leave without the cover's slide.
+    private func close(then next: (() -> Void)? = nil) {
+        haptics.stop()
+        run += 1
+        withAnimation(.easeOut(duration: 0.25)) { shown = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { dismiss() }
+            next?()
+        }
+    }
+
     private func open(_ p: Place) {
-        dismiss()
-        onOpen(p)
+        close { onOpen(p) }
     }
 
     // MARK: Nothing to show
@@ -570,15 +593,29 @@ struct SurpriseReveal: View {
             Text("Nothing new with a vote behind it near you yet")
                 .font(Typo.display(30)).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here.")
-                .font(Typo.body).foregroundStyle(Self.cream.opacity(0.7))
-                .fixedSize(horizontal: false, vertical: true)
+            if let n = nearest {
+                let how = n.metres > 1500 ? "by car" : "on foot"
+                Text("Nearest with a vote: \(n.pick.place.name), \(n.minutes) min \(how).")
+                    .font(Typo.body).foregroundStyle(Self.cream.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here.")
+                    .font(Typo.body).foregroundStyle(Self.cream.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer()
             Button {
-                dismiss()
-                onSearch?()
+                if let n = nearest {
+                    // That one, as the pick.
+                    haptics.thud()
+                    pick = n.pick; votes = []
+                    _ = RecentPick.remember(n.pick)
+                    withAnimation(settle) { stage = .result }
+                } else {
+                    close { onSearch?() }
+                }
             } label: {
-                Label("Find a spot", systemImage: "magnifyingglass")
+                Label(nearest == nil ? "Find a spot" : "Show me", systemImage: nearest == nil ? "magnifyingglass" : "arrow.right")
                     .font(Typo.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .emberFill(Capsule())
@@ -637,7 +674,7 @@ private struct ResultCard: View {
         case .friend: "person.2.fill"
         case .mine: "bookmark.fill"
         case .guide: "book.closed.fill"
-        case .other: pick.vouch?.kind == "crowd" ? "star.fill" : pick.vouch?.kind == "chili" ? "flame.fill" : "checkmark.seal.fill"
+        case .other: pick.vouch?.kind == "crowd" ? "chart.line.uptrend.xyaxis" : pick.vouch?.kind == "chili" ? "flame.fill" : "checkmark.seal.fill"
         case nil: "checkmark.seal.fill"
         }
     }

@@ -25,6 +25,82 @@ final class ArchetypeStore: ObservableObject {
             var heroLight: String? = nil
         }
         let card: Card?
+        /// Creds: what the best-of lists say about you ("Certified bar snob"), strongest first. Part of the type's
+        /// description, never a section of their own. Older servers don't send them.
+        var creds: [Cred]? = nil
+
+        /// Up to two titles, for one quiet line under the type: "Also: Certified bar snob, Star collector."
+        var alsoLine: String? { Cred.also(creds, max: 2) }
+    }
+
+    /// One cred. Every field is optional on the wire; a bad one decodes to an empty title and is dropped.
+    struct Cred: Decodable, Equatable, Hashable, Identifiable {
+        struct ListRef: Decodable, Equatable, Hashable { let id: String; let title: String; let been: Int }
+        let key: String
+        let level: Int
+        let title: String
+        let fact: String
+        let quip: String
+        let count: Int
+        let lists: [ListRef]
+        var id: String { key }
+
+        init(key: String, level: Int, title: String, fact: String, quip: String, count: Int, lists: [ListRef] = []) {
+            self.key = key; self.level = level; self.title = title; self.fact = fact; self.quip = quip; self.count = count; self.lists = lists
+        }
+        private enum K: String, CodingKey { case key, level, title, fact, quip, count, lists }
+        private struct LossyRef: Decodable {
+            let value: ListRef?
+            private enum K: String, CodingKey { case id, title, been }
+            init(from decoder: Decoder) throws {
+                guard let c = try? decoder.container(keyedBy: K.self), let id = try? c.decode(String.self, forKey: .id), !id.isEmpty
+                else { value = nil; return }
+                value = ListRef(id: id, title: (try? c.decodeIfPresent(String.self, forKey: .title)) ?? "",
+                                been: (try? c.decodeIfPresent(Int.self, forKey: .been)) ?? 0)
+            }
+        }
+        init(from decoder: Decoder) throws {
+            let c = try? decoder.container(keyedBy: K.self)
+            key = (try? c?.decodeIfPresent(String.self, forKey: .key)) ?? ""
+            level = (try? c?.decodeIfPresent(Int.self, forKey: .level)) ?? 1
+            title = (try? c?.decodeIfPresent(String.self, forKey: .title)) ?? ""
+            fact = (try? c?.decodeIfPresent(String.self, forKey: .fact)) ?? ""
+            quip = (try? c?.decodeIfPresent(String.self, forKey: .quip)) ?? ""
+            count = (try? c?.decodeIfPresent(Int.self, forKey: .count)) ?? 0
+            lists = ((try? c?.decodeIfPresent([LossyRef].self, forKey: .lists)) ?? []).compactMap(\.value)
+        }
+
+        /// The usable ones: a title to show, each family once.
+        static func clean(_ creds: [Cred]?) -> [Cred] {
+            var seen = Set<String>()
+            return (creds ?? []).filter { !$0.title.isEmpty && seen.insert($0.key.isEmpty ? $0.title : $0.key).inserted }
+        }
+        static func also(_ creds: [Cred]?, max: Int) -> String? {
+            let titles = clean(creds).prefix(max).map(\.title)
+            return titles.isEmpty ? nil : "Also: " + titles.joined(separator: ", ") + "."
+        }
+
+        /// Demo creds, matching the demo lists in GuideProgress (Singapore's demo, or the worldwide one).
+        static var demo: [Cred] { DemoSpots.singapore ? singaporeDemo : worldDemo }
+        private static let worldDemo: [Cred] = [
+            Cred(key: "coffee", level: 1, title: "Bean-curious", fact: "2 cafés off the best-of lists, all from Coffee worth the trip 2026.",
+                 quip: "Instant is dead to you now.", count: 2,
+                 lists: [.init(id: "world-coffee-2026", title: "Coffee worth the trip 2026", been: 2)]),
+            Cred(key: "bars", level: 1, title: "Bar-curious", fact: "One bar off the best-of lists: Bar Benfiddich, Tokyo.",
+                 quip: "The rest of the list has been warned.", count: 1,
+                 lists: [.init(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", been: 1)]),
+        ]
+        private static let singaporeDemo: [Cred] = [
+            Cred(key: "bars", level: 3, title: "Certified bar snob", fact: "10 bars off the best-of lists, all from Asia's 50 Best Bars 2026.",
+                 quip: "Bartenders greet you by your usual.", count: 10,
+                 lists: [.init(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", been: 10)]),
+            Cred(key: "tables", level: 2, title: "Amuse-bouche regular", fact: "3 restaurants off the best-of lists, all from Asia's 50 Best Restaurants 2026.",
+                 quip: "Small plates, big opinions.", count: 3,
+                 lists: [.init(id: "asia-restaurants-2026", title: "Asia's 50 Best Restaurants 2026", been: 3)]),
+            Cred(key: "coffee", level: 2, title: "Flat white pilgrim", fact: "3 cafés off the best-of lists, all from Singapore's best coffee 2026.",
+                 quip: "You've said \"stone fruit\" about a drink. Out loud.", count: 3,
+                 lists: [.init(id: "sg-coffee-2026", title: "Singapore's best coffee 2026", been: 3)]),
+        ]
     }
 
     @Published private(set) var current: Archetype?
@@ -40,10 +116,11 @@ final class ArchetypeStore: ObservableObject {
                 current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
                                     mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15),
                                     facts: ["12 spots in 10 areas", "7 of them new this year", "3 cities and counting"],
-                                    peak: "Friday dinners", goTo: "Bar Cicheti",
+                                    peak: "Friday dinners", goTo: DemoSpots.place("cicheti").name,
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
                                                 hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
-                                                heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"))
+                                                heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"),
+                                    creds: Cred.demo)
             }
             return current
         }
@@ -134,3 +211,4 @@ struct ArchetypeFace: View {
     }
 }
 typealias Archetype = ArchetypeStore.Archetype
+typealias Cred = ArchetypeStore.Cred

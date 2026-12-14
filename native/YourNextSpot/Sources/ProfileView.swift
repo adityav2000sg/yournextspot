@@ -323,7 +323,7 @@ struct PrivacyPage: View {
                             .tint(Ember.ember)
                             .sensoryFeedback(.selection, trigger: session.user?.leaderboards)
                     } header: { Text("Sharing") } footer: {
-                        Text("Friends see how many new spots, cities and guide places you've logged. Never which ones. You still see the board either way.")
+                        Text("Friends see how many new spots, cities and best-of list spots you've logged. Never which ones. You still see the board either way.")
                     }
                 }
                 Section {

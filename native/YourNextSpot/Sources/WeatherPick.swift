@@ -30,7 +30,9 @@ final class WeatherPicks: ObservableObject {
         if fetchedFor != city.id { now = nil; fetchedAt = nil }
         if let fetchedAt, fetchedAt.timeIntervalSinceNow > (force ? -60 : -1800), now != nil { return }
         if AppConfig.demo {
-            now = WeatherNow(temp: 31, unit: "°", symbol: "cloud.bolt.rain.fill", condition: "Thunderstorms", raining: true, hot: true, cold: false)
+            now = DemoSpots.singapore
+                ? WeatherNow(temp: 31, unit: "°", symbol: "cloud.bolt.rain.fill", condition: "Thunderstorms", raining: true, hot: true, cold: false)
+                : WeatherNow(temp: 18, unit: "°", symbol: "cloud.sun.fill", condition: "Partly cloudy", raining: false, hot: false, cold: false)
             return
         }
         // The weather where Home is looking: yours when you're there, the city's when you're browsing it from afar.

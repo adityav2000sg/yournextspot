@@ -732,9 +732,9 @@ struct PickCard: View {
         case "favourite": "heart.fill"
         case "friend": "person.2.fill"
         case "guide": "book.closed.fill"
-        case "press": "newspaper.fill"
-        case "crowd": "star.fill"
+        case "press", "instagram": "newspaper.fill"
         case "chili": "flame.fill"
+        case "crowd": "chart.line.uptrend.xyaxis"
         default: "person.3.fill"
         }
         return HStack(alignment: .firstTextBaseline, spacing: 10) {

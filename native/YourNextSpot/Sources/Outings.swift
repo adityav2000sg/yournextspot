@@ -241,21 +241,27 @@ final class OutingStore: ObservableObject {
         let dec = JSONDecoder.api
         let day = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -1, to: .now)!)
         let two = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -2, to: .now)!)
+        func place(_ id: String) -> String {
+            let p = DemoSpots.place(id)
+            return """
+            {"key":"\(p.id)","name":"\(p.name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
+            """
+        }
         let invite = """
-        {"id":"demo-invite","place":{"key":"burnt-ends","name":"Burnt Ends","experience":"restaurant","cuisine":"Modern BBQ","area":"Dempsey","city":"Singapore","country":"SG","lat":1.305,"lng":103.81},
+        {"id":"demo-invite","place":\(place("burnt-ends")),
          "visitDate":"\(day)","moment":"Dinner","guests":["Sam"],"you":{"status":"invited"},
          "invitedBy":{"id":"f-arjun","name":"Arjun"},
          "people":[{"id":"f-arjun","name":"Arjun","status":"joined"},{"id":"f-mei","name":"Mei","status":"invited"}],
          "yourMatch":null,"edited":null}
         """
         let shared = """
-        {"id":"demo-outing","place":{"key":"cicheti","name":"Bar Cicheti","experience":"restaurant","cuisine":"Italian","area":"Keong Saik","city":"Singapore","country":"SG","lat":1.2797,"lng":103.842},
+        {"id":"demo-outing","place":\(place("cicheti")),
          "visitDate":"\(two)","moment":"Dinner","guests":["Sam"],"you":{"status":"joined","clientKey":"demo-cicheti-2"},
          "invitedBy":null,
          "people":[{"id":"f-priya","name":"Priya","status":"joined","visitId":"fv-priya","verdict":5},
                    {"id":"f-arjun","name":"Arjun","status":"joined","visitId":"fv-arjun","verdict":4}],
          "media":[],
-         "bill":{"currency":"S$","total":186,"mode":"percent","parts":[{"userId":"me","value":40},{"userId":"f-priya","value":30},{"userId":"f-arjun","value":30}]},
+         "bill":{"currency":"\(DemoSpots.money)","total":186,"mode":"percent","parts":[{"userId":"me","value":40},{"userId":"f-priya","value":30},{"userId":"f-arjun","value":30}]},
          "shares":[{"userId":"me","amount":74.4},{"userId":"f-priya","amount":55.8},{"userId":"f-arjun","amount":55.8}],
          "yourShare":74.4,
          "edited":{"by":{"id":"f-priya","name":"Priya"},"at":"\(day)","what":["date"]}}

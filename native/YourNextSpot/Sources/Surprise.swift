@@ -157,7 +157,8 @@ enum Surprise {
             let p = pool.prefix(max(6, pool.count / 2)).randomElement()!
             let close = here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 1500
             let reason = tiers.tier(p.id).map { "From your list · \($0.label)" } ?? (close ? "It's on your hit list, and it's close" : "It's on your hit list")
-            return Pick(place: p, reason: reason, vouch: tiers.tier(p.id).map { SmartPicks.Vouch(kind: "favourite", line: "You did: on your own list as a \($0.label)") })
+            return Pick(place: p, reason: reason, vouch: tiers.tier(p.id).map { SmartPicks.Vouch(kind: "favourite", line: "You did: on your own list as a \($0.label)") }
+                        ?? SmartPicks.Vouch(kind: "favourite", line: reason))
         }
         // Asked for a tier and none of your own fit: say so rather than guess at someone else's idea of a treat.
         if tier != nil { return nil }
@@ -259,27 +260,21 @@ enum Surprise {
         // weighs it against your taste and people like you, and checks Google's rating on the final few.
         let want = filter.map { $0 == .coffee ? "coffee" : $0 == .bar ? "bar" : "restaurant" } ?? ""
         if let smart = await SmartPicks.rank(candidates.map { ($0.place, $0.item.url != nil || guideSite[$0.place.id] == true) }, store: store, want: want, openNow: true, alsoSkip: Array(alsoSkip),
-                                             here: here, radius: radius) {
+                                             here: here, radius: radius, strict: true) {
             let byID = Dictionary(candidates.map { ($0.place.id, $0) }, uniquingKeysWith: { a, _ in a })
-            // Well reviewed only: 4.2 stars from at least 40 reviews where Google knows the place. Unrated ones
-            // stay in the server's order behind the proven ones, never in front.
-            // Anything someone vouches for stays, whatever Google says (or doesn't).
-            let proven = smart.filter { $0.vouch != nil || (($0.rating ?? 0) >= 4.2 && ($0.ratingCount ?? 0) >= 40) }
-            let unknown = smart.filter { $0.vouch == nil && $0.rating == nil }
-            // The best three that fit, then one of them at random: the same question shouldn't get the same answer
-            // every time (it kept landing on one café when the ranking didn't change).
+            // Vouched only: a vote from the server (a friend, a guide, the press, Chili, Google's crowd) or a guide's
+            // own pick. Never an unknown: a place nobody vouches for is a gamble, not a recommendation.
             var good: [Pick] = []
-            for r in proven + unknown {
-                guard let c = byID[r.key] else { continue }
+            for r in smart {
+                guard let c = byID[r.key], let vouch = r.vouch ?? guideVouch[c.place.id] else { continue }
                 if let limit { guard let m = await minutes(from: here, to: c.place, by: limit.transport), m <= limit.minutes else { continue } }
                 // Within the distance you chose, as the crow flies.
                 guard CLLocation(latitude: c.place.lat, longitude: c.place.lng).distance(from: here) <= radius else { continue }
-                let vouch = r.vouch ?? guideVouch[c.place.id]
-                good.append(Pick(place: c.place, reason: vouch?.line ?? (r.reason.isEmpty ? c.reason : r.reason), rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
+                good.append(Pick(place: c.place, reason: vouch.line, rating: r.rating, ratingCount: r.ratingCount, tags: r.tags,
                                  signature: r.signature, buzz: r.buzz, mapsUri: r.google?.mapsUri, priceLevel: r.google?.priceLevel, vouch: vouch))
                 if good.count == 3 { break }
             }
-            // Proven ones come first in the list; keep an unrated one only when fewer than three proven fit.
+            // The best three vouched ones, then one of them at random: the same question shouldn't get the same answer.
             if let p = good.randomElement() { return p }
         }
 
@@ -738,6 +733,8 @@ struct PickCard: View {
         case "friend": "person.2.fill"
         case "guide": "book.closed.fill"
         case "press": "newspaper.fill"
+        case "crowd": "star.fill"
+        case "chili": "flame.fill"
         default: "person.3.fill"
         }
         return HStack(alignment: .firstTextBaseline, spacing: 10) {

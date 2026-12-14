@@ -222,6 +222,7 @@ enum Surprise {
             if let w = taste.experience[place.experience], w > 0 { score += w; reason = "You rate \(place.experience.name.lowercased()) highly" }
             if let w = taste.cuisine[place.cuisine.lowercased()], w > 0 { score += w * 1.5; reason = "You keep rating \(place.cuisine.lowercased()) well" }
             if friendIDs.contains(place.id) { score += 3; reason = "A friend would go back" }
+            score += Dietary.shared.fit(place)   // what you eat, weighed as the server does
             scored.append((item, place, score, reason))
         }
         scored.removeAll { rejected.contains($0.place.id) }
@@ -281,7 +282,7 @@ enum Surprise {
         // No unvouched fallback: a place only Apple Maps knows about (a vending machine with a website, a mall
         // kiosk) is never a recommendation. Without the server, only a guide's pick within reach may be shown.
         var vouched: [Pick] = []
-        for g in guide {
+        for g in guide where !Dietary.shared.clashes(g.place) {
             if let limit { guard let m = await minutes(from: here, to: g.place, by: limit.transport), m <= limit.minutes else { continue } }
             vouched.append(Pick(place: g.place, reason: g.reason, vouch: guideVouch[g.place.id]))
             if vouched.count == 3 { break }

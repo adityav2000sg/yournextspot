@@ -11,7 +11,10 @@ struct ProfileView: View {
     @State private var name = ""
     @State private var deleting = false
     @State private var copied = false
+    /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
+    @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")
     @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var diet = Dietary.shared
     @FocusState private var editingName: Bool
 
     private func saveName() {
@@ -81,6 +84,9 @@ struct ProfileView: View {
                             WalletRow()
                         }
                     }
+                    EmberSection(title: "Your taste") {
+                        page("fork.knife", "What you eat", diet.summary) { DietarySettingsView() }
+                    }
                     EmberSection(title: "Notifications and privacy") {
                         page("bell.fill", "Notifications", "What Chili tells you, and when") { NotificationsPage() }
                         page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
@@ -95,6 +101,9 @@ struct ProfileView: View {
                         page("info.circle.fill", "About Chili", nil) { AboutPage() }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
+                        }
+                        if session.user?.admin == true || GrowthAdminView.demoData {
+                            page("chart.line.uptrend.xyaxis", "Growth", "Users, retention, sources and crashes") { GrowthAdminView() }
                         }
                         if session.user != nil {
                             page("person.crop.circle.fill", "Account", "Sign out or delete your account") {
@@ -119,6 +128,7 @@ struct ProfileView: View {
                                   : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .navigationDestination(isPresented: $openGrowth) { GrowthAdminView() }
             .onAppear { name = session.user?.displayName ?? "" }
             .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }

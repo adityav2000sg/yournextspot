@@ -141,7 +141,15 @@ final class AppRouter: ObservableObject {
     @Published var importFile: FileRef?
     /// A .chili backup opened in Chili.
     @Published var restoreFile: FileRef?
+    /// A chili or comment push about a friend's visit: their take, with the conversation.
+    @Published var openFriendVisit: FriendVisit?
+    /// "Sam just joined Chili": their card, with Add.
+    @Published var openJoined: JoinedRef?
+    /// A chili or comment push about your own visit: the place page opens it once it's up (by client key).
+    var ownVisitToOpen: String?
 }
+
+struct JoinedRef: Identifiable { let id: String; let name: String }
 
 struct FileRef: Identifiable { let id = UUID(); let url: URL }
 struct ListRef: Identifiable { let id: String }

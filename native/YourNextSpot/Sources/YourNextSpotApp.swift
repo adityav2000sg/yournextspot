@@ -9,7 +9,12 @@ import CoreSpotlight
 struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
-    init() { OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared) }
+    init() {
+        OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
+        #if !APPCLIP
+        WatchBridge.shared.start()
+        #endif
+    }
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -99,6 +104,9 @@ struct RootView: View {
             .tint(Theme.primary)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+            // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
+            .onOpenURL { Attribution.note($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { Attribution.note(u) } }
             .transition(.opacity)
         } else {
             tabs
@@ -134,6 +142,7 @@ struct RootView: View {
         .task { await session.refresh(); await store.pullEverything() }
         .task(id: session.user?.id) {
             if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() }
+            await Attribution.sendIfNeeded(userID: session.user?.id)
             await askAboutPhotos()
         }
         .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
@@ -205,12 +214,23 @@ struct RootView: View {
             NavigationStack { MySpotsView(order: .ranked, kind: b.kind, cuisine: b.cuisine).appDestinations() }
                 .environmentObject(store).environmentObject(session)
         }
+        .sheet(item: $router.openFriendVisit) { v in
+            NavigationStack {
+                FriendVisitView(visit: v).appDestinations()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { router.openFriendVisit = nil } } }
+            }
+            .environmentObject(store).environmentObject(session)
+        }
+        .sheet(item: $router.openJoined) { j in JoinedSheet(ref: j).environmentObject(store).environmentObject(session) }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }
         .task {
             #if DEBUG
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
+            // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
+            if Launch.once("-joined") { try? await Task.sleep(for: .seconds(1)); router.openJoined = JoinedRef(id: "demo-joined", name: "Sam") }
+            if Launch.once("-pushComment"), let v = store.friendVisits.first { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "comment", info: ["visitId": v.id], title: "") }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }
             // Screenshots: -storyCard writes the three Instagram story cards to the app's tmp folder (story-type.png,
             // story-match.png, story-list.png).
@@ -260,6 +280,7 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        Attribution.note(url)
         // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
         // A .chili backup goes to Restore instead.
         if url.isFileURL {

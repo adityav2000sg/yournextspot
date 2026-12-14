@@ -348,17 +348,25 @@ struct FriendsView: View {
             if isOpen {
                 VStack(spacing: 0) {
                     ForEach(vs) { v in
-                        ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
-                            .buttonStyle(.row)
-                            .contextMenu {
-                                if !store.visited(v.place) {
-                                    let on = store.wantToGo.contains(v.place)
-                                    Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") {
-                                        store.setHitList(v.place, on: !on)
+                        HStack(spacing: 0) {
+                            ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
+                                .buttonStyle(.row)
+                                .contextMenu {
+                                    if !store.visited(v.place) {
+                                        let on = store.wantToGo.contains(v.place)
+                                        Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") {
+                                            store.setHitList(v.place, on: !on)
+                                        }
                                     }
+                                    Button("Comments", systemImage: "bubble.left") { path.append(Route.friendVisit(v)) }
+                                    Button("Report post", systemImage: "flag") { reporting = v }
                                 }
-                                Button("Report post", systemImage: "flag") { reporting = v }
-                            }
+                            // A chili to give, and the comments (which open their take, where the conversation is).
+                            ChiliToggle(visitId: v.id, fallback: v.social, whose: "\(first(v.friend.name))'s")
+                            ZoomLink(value: Route.friendVisit(v)) { CommentCount(visitId: v.id, fallback: v.social) }
+                                .buttonStyle(.circle(.light))
+                                .accessibilityHint("Opens \(first(v.friend.name))'s take and its comments")
+                        }
                     }
                     TextLink(title: "See all of \(first(f.name))'s spots") { path.append(Route.friend(f)) }
                         .frame(maxWidth: .infinity, minHeight: 44)

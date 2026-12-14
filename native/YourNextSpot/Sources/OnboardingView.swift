@@ -17,7 +17,7 @@ import UserNotifications
 // Screenshots: -demo -onboarding -step <name>, names as in OnboardStep.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, bring, rate, rank, reveal, friends, save
+    case welcome, bring, rate, rank, reveal, diet, friends, save
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
 }
@@ -123,13 +123,14 @@ struct OnboardingView: View {
         switch step {
         case .welcome: HookStep(start: { go(.bring) }, signIn: { signIn = true })
         case .bring: BringStep(found: $found, places: places, next: {
-                if places.isEmpty { go(.friends) } else { go(.rate) }
+                if places.isEmpty { go(.diet) } else { go(.rate) }
             })
         case .rate: RateStep(pool: Array(places.prefix(3)), ratings: $ratings, next: {
                 if places.count > 1 { go(.rank) } else { podium = Array(places.prefix(1)); commit(); go(.reveal) }
             })
         case .rank: RankStep(pool: Array(places.prefix(3)), podium: $podium, next: { commit(); go(.reveal) })
-        case .reveal: RevealStep(places: mapped, podium: podium, next: { go(.friends) })
+        case .reveal: RevealStep(places: mapped, podium: podium, next: { go(.diet) })
+        case .diet: DietStep(next: { go(.friends) })
         case .friends: FriendsStep(next: { if session.user == nil { go(.save) } else { go(.save) } }, signIn: { signIn = true })
         case .save: SaveStep(count: mapped.count, places: mapped.isEmpty ? store.visits.map(\.place) : mapped, leaving: leaving,
                              signedIn: session.user != nil, done: leave)
@@ -150,7 +151,7 @@ struct OnboardingView: View {
         guard step != .reveal else { return }
         let all = OnboardStep.allCases
         guard let prev = history.popLast() ?? all.firstIndex(of: step).flatMap({ $0 > 0 ? all[$0 - 1] : nil }) else { return }
-        withAnimation(.easeInOut(duration: 0.35)) { step = prev == .reveal ? .friends : prev }
+        withAnimation(.easeInOut(duration: 0.35)) { step = prev == .reveal ? .diet : prev }
     }
 
     /// Puts what you brought in on your map. The three you rated get your verdicts; the rest Solid (you went, it
@@ -1146,6 +1147,22 @@ private struct TopThreeCard: View {
         }
         .overlay { if !fixed { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
         .environment(\.colorScheme, .dark)
+    }
+}
+
+// MARK: - 4b. What you eat (skippable)
+
+private struct DietStep: View {
+    var next: () -> Void
+    @ObservedObject private var diet = Dietary.shared
+    var body: some View {
+        StepScaffold(kicker: "Your taste", title: "Anything you don't eat?",
+                     text: "Pick any that apply and picks lean your way. Nothing picked means anything goes.") {
+            DietaryChips()
+        } footer: {
+            PrimaryButton(title: "Continue") { next() }
+            TextLink(title: "Skip for now") { next() }.frame(maxWidth: .infinity, minHeight: 44)
+        }
     }
 }
 

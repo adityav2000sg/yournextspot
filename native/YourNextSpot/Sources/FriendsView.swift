@@ -355,7 +355,7 @@ struct FriendsView: View {
                                     if !store.visited(v.place) {
                                         let on = store.wantToGo.contains(v.place)
                                         Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") {
-                                            store.setHitList(v.place, on: !on)
+                                            store.wantFrom(v)
                                         }
                                     }
                                     Button("Comments", systemImage: "bubble.left") { path.append(Route.friendVisit(v)) }
@@ -367,6 +367,7 @@ struct FriendsView: View {
                                 .buttonStyle(.circle(.light))
                                 .accessibilityHint("Opens \(first(v.friend.name))'s take and its comments")
                         }
+                        .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
                     TextLink(title: "See all of \(first(f.name))'s spots") { path.append(Route.friend(f)) }
                         .frame(maxWidth: .infinity, minHeight: 44)

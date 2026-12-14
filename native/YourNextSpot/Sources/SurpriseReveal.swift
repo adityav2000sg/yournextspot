@@ -406,10 +406,10 @@ struct WormholeView: View {
             }
             .frame(width: size.width, height: size.height)
             .task(id: place.id) {
+                // The same picture the card shows (started as soon as the pick came in): a photo, or Apple's street view.
                 let s = CGSize(width: 900, height: 700)
-                if PlaceImages.isReal(PlaceImages.shared.source(place, size: s)), let c = PlaceImages.shared.cached(place, size: s) {
-                    photo = c
-                }
+                let img = await PlaceImages.shared.image(for: place, size: s, real: true)
+                if PlaceImages.shared.source(place, size: s) != .map { photo = img }
             }
         }
     }
@@ -531,6 +531,8 @@ struct SurpriseReveal: View {
         Task {
             let o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } }
             guard id == run else { return }
+            // Start the spot's picture now, so the aperture opens onto it.
+            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), real: true) } }
             outcome = o
             land(id)
         }

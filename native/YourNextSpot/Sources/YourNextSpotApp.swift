@@ -223,6 +223,8 @@ struct RootView: View {
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
+        // Writes "My year on the map" to the app's tmp folder and logs the path (sample cities when nothing is logged this year).
+        .task { if Launch.once("-yearVideo") { try? await Task.sleep(for: .seconds(2)); await YearVideo.debugWrite(store: store, session: session) } }
         #endif
         .sheet(item: $router.openList) { l in
             NavigationStack { ListDetailView(listID: l.id).appDestinations() }.environmentObject(store).environmentObject(session)

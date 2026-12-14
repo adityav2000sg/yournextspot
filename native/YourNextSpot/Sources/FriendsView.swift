@@ -85,7 +85,8 @@ struct FriendsView: View {
                         FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true })
                             .padding(.horizontal, Theme.margin).gapAbove(52)
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
-                        InviteRewardCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
+                        // The invite ladder, one card: 1 friend a Founding stamp, 3 Ember and Saffron, 10 the Scoville finish.
+                        InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
                         ShowdownEntryCard(onCode: { codingShowdown = true }, closing: true).gapAbove(52)
                     }
                 }
@@ -95,9 +96,9 @@ struct FriendsView: View {
             }
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
-            // -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the colour reward card.
+            // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the invite ladder.
             .task {
-                if Launch.has("-unlockReveal") || Launch.has("-unlockLocked") {
+                if Launch.has("-invited") || Launch.has("-unlockReveal") || Launch.has("-unlockLocked") {
                     try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("unlock", anchor: .center)
                 }
             }

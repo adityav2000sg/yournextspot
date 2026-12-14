@@ -143,3 +143,26 @@ export function editedParts(s: string | null | undefined): SharedPart[] {
   const known = new Set<SharedPart>(["place", "date", "time", "bill", "who"]);
   return (s ?? "").split(",").map((x) => x.trim()).filter((x): x is SharedPart => known.has(x as SharedPart));
 }
+
+/** A visit this old is a past one: linking it after the fact is quieter (one push per friend a day, not one per visit). */
+export const PAST_VISIT_MS = 3 * 86_400_000;
+export const isPastVisit = (visitDate: Date, now = Date.now()) => now - visitDate.getTime() > PAST_VISIT_MS;
+
+/**
+ * Which friend a name typed on an old visit ("Priya", "priya s", "Priya Shah") means: the whole name, or a first name
+ * only one friend has. Null when it's nobody or could be two people: never a guess.
+ */
+export function friendForName(typed: string, friends: { id: string; displayName: string | null }[]): string | null {
+  const t = normName(typed);
+  if (!t) return null;
+  const whole = friends.filter((f) => f.displayName && normName(f.displayName) === t);
+  if (whole.length === 1) return whole[0].id;
+  if (whole.length > 1) return null;
+  const first = t.split(" ")[0];
+  const byFirst = friends.filter((f) => f.displayName && normName(f.displayName).split(" ")[0] === first);
+  if (byFirst.length !== 1) return null;
+  // "Priya S" still means Priya Shah; "Priya Kumar" doesn't.
+  const rest = t.split(" ").slice(1).join(" ");
+  const theirs = normName(byFirst[0].displayName!).split(" ").slice(1).join(" ");
+  return !rest || theirs.startsWith(rest) ? byFirst[0].id : null;
+}

@@ -129,10 +129,10 @@ struct PassportView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(filter?.name ?? "Everything")
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "chevron.down").scaledFont(11, .bold, cap: 1.35)
                 }
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                .padding(.horizontal, 16).frame(height: 40)
+                .padding(.horizontal, 16).frame(minHeight: 40)
                 .glass(Capsule())
             }
             .sensoryFeedback(.selection, trigger: filter)

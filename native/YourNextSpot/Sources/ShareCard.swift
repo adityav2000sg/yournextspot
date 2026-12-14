@@ -236,8 +236,8 @@ struct ToggleChip: View {
     var body: some View {
         Button { withAnimation(.snappy) { on.toggle() } } label: {
             HStack(spacing: 6) {
-                Image(systemName: on ? "checkmark" : "plus").font(.system(size: 12, weight: .bold))
-                Text(title).font(.system(size: 14, weight: .semibold))
+                Image(systemName: on ? "checkmark" : "plus").scaledFont(12, .bold, cap: 1.35)
+                Text(title).scaledFont(14, .semibold, cap: 1.8)
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
             .foregroundStyle(on ? Theme.ground : Theme.ink)
@@ -252,8 +252,8 @@ struct CardFact: View {
     let icon: String, text: String
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).frame(width: 18)
-            Text(text).font(.system(size: 15, weight: .medium)).lineLimit(1)
+            Image(systemName: icon).scaledFont(13, .semibold, cap: 1.35).frame(width: 18)
+            Text(text).scaledFont(15, .medium, cap: 1.5).lineLimit(1)
         }
     }
 }
@@ -457,7 +457,7 @@ struct QuickAction: View {
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, .semibold, cap: 1.8)
                 .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

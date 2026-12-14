@@ -139,7 +139,7 @@ struct MoneyEntryCard: View {
                         Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year")
                         if each > 0 { Text("\(Money.format(sym, each)) a go") }
                     }
-                    .font(.system(size: 14)).foregroundStyle(Ember.ink2).fixedSize()
+                    .scaledFont(14, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize()
                 }
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(0..<12, id: \.self) { m in
@@ -148,7 +148,7 @@ struct MoneyEntryCard: View {
                                 .fill(m == peak && months[m] > 0 ? AnyShapeStyle(Ember.fill) : months[m] > 0 ? AnyShapeStyle(Ember.c(0xFF8E5E).opacity(0.35 + 0.5 * months[m] / maxM)) : AnyShapeStyle(Ember.ink.opacity(0.12)))
                                 .frame(height: 6 + 84 * months[m] / maxM)
                                 .shadow(color: Ember.glow.opacity(m == peak && months[m] > 0 ? 0.6 : 0), radius: 10)
-                            Text(cal.veryShortStandaloneMonthSymbols[m]).font(.system(size: 11, weight: m == peak ? .semibold : .regular))
+                            Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, m == peak ? .semibold : .regular, cap: 1.3)
                                 .foregroundStyle(m == peak ? Ember.link : Ember.ink3)
                         }
                         .frame(maxWidth: .infinity)
@@ -158,11 +158,11 @@ struct MoneyEntryCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     if months[peak] > 0 {
                         Text("\(cal.standaloneMonthSymbols[peak]) did the damage: \(Money.format(sym, months[peak])).")
-                            .font(.system(size: 14.5)).foregroundStyle(Ember.ink2)
+                            .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)
                     NavigationLink { MoneyView() } label: {
-                        HStack(spacing: 3) { Text("Money"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                        HStack(spacing: 3) { Text("Money"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
                     }
                     .buttonStyle(.textLink)
                 }
@@ -462,14 +462,14 @@ struct TasteTwinCard: View {
     @EnvironmentObject var store: Store
     private func twinSpot(_ label: String, _ name: String, _ line: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(.system(size: 13)).foregroundStyle(Ember.ink3)
+            Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
             HStack(spacing: 10) {
                 if let p = store.visits.first(where: { $0.place.name == name })?.place {
                     PlaceThumb(place: p, size: CGSize(width: 100, height: 100), corner: 12).frame(width: 44, height: 44)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                    Text(line).font(.system(size: 12.5)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(line).scaledFont(12.5, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
             }
         }
@@ -495,7 +495,7 @@ struct TasteTwinCard: View {
                     }
                     .buttonStyle(.pressable)
                     Text("You and \(first) agree on \(t.agreement)% of the \(t.shared) spots you've both been to.")
-                        .font(.system(size: 14.5)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .top, spacing: 16) {
                         if let s = t.bothLoved.first {
                             twinSpot("You both love", s.name, "Obsessed, both")

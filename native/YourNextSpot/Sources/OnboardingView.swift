@@ -377,7 +377,7 @@ private struct VerdictCallout: View {
             RatingMark(rating: spot.r, size: 44)
                 .shadow(color: spot.r.color.opacity(0.6), radius: 12)
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(spot.name) · \(spot.e.single)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text("\(spot.name) · \(spot.e.single)").scaledFont(13, .semibold, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                 Text(spot.r.word).font(Typo.display(30)).tracking(-1).hotText().lineLimit(1).minimumScaleFactor(0.6)
             }
             Spacer(minLength: 0)
@@ -564,7 +564,7 @@ private struct BringStep: View {
                                 focused = true
                             }
                         }
-                        Text(calendarLine).font(.system(size: 14)).foregroundStyle(Ember.ink2)
+                        Text(calendarLine).scaledFont(14, cap: 1.8).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                             .padding(.horizontal, 4)
                         // Your rankings live somewhere else: bring the whole list, scores and order.
@@ -668,7 +668,7 @@ private struct BringStep: View {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
                     if busy { ProgressView().tint(Ember.ink) } else {
-                        Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Image(systemName: icon).scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                     }
                 }
                 .frame(width: 44, height: 44).emberFill(Circle(), glow: false)
@@ -717,7 +717,7 @@ private struct BringStep: View {
                                 }
                                 Spacer(minLength: 0)
                                 Image(systemName: on ? "checkmark" : "plus")
-                                    .font(.system(size: 15, weight: .bold)).foregroundStyle(Ember.ink)
+                                    .scaledFont(15, .bold, cap: 1.8).foregroundStyle(Ember.ink)
                                     .frame(width: 34, height: 34)
                                     .background { if on { Circle().fill(Ember.fill) } else { Circle().fill(Ember.ink.opacity(0.08)) } }
                                     .contentTransition(.symbolEffect(.replace))
@@ -809,7 +809,7 @@ private struct RateStep: View {
                         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                         .overlay(alignment: .bottomLeading) {
                             Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.ink)
+                                .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.ink)
                                 .padding(.horizontal, 12).frame(height: 30).glass(Capsule(), shadow: false).padding(12)
                         }
                     RatingSlider(rating: Binding(get: { ratings[p.id] ?? .goBack }, set: { ratings[p.id] = $0 }))
@@ -994,7 +994,7 @@ private struct RevealStep: View {
                             .frame(width: 340 * (compact ? 0.56 : 0.72), height: 340 / 1.586 * (compact ? 0.56 : 0.72))
                             .frame(maxWidth: .infinity)
                         Text(session.user == nil ? "It goes in Apple Wallet once you're signed in." : "Add it to Apple Wallet from your Passport.")
-                            .font(.system(size: 13)).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
+                            .scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3).frame(maxWidth: .infinity)
                     }
                     .opacity(typeOn ? 1 : 0)
                     if !podium.isEmpty {
@@ -1304,7 +1304,7 @@ private struct FriendsStep: View {
     private var codeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "number").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ember.ink2)
+                Image(systemName: "number").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 TextField("Got a friend's code?", text: $code)
                     .font(Typo.body).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .focused($typing).submitLabel(.send).onSubmit(sendCode)

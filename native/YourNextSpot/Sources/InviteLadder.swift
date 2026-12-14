@@ -52,8 +52,8 @@ struct FoundingStamp: View {
     var ink: Color
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "seal.fill").font(.system(size: 10, weight: .bold))
-            Text("Founding").font(.system(size: 11.5, weight: .semibold))
+            Image(systemName: "seal.fill").scaledFont(10, .bold, cap: 1.35)
+            Text("Founding").scaledFont(11.5, .semibold, cap: 1.5)
         }
         .foregroundStyle(ink)
         .padding(.horizontal, 8).frame(height: 22)

@@ -202,7 +202,7 @@ struct EmberButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: height >= 46 ? 17 : 15, weight: .semibold))
+            .scaledFont(height >= 46 ? 17 : 15, .semibold, cap: 1.6)
             .foregroundStyle(.white)
             .padding(.horizontal, height >= 46 ? 22 : 16)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
@@ -222,7 +222,7 @@ struct GlassButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .scaledFont(15, .semibold, cap: 1.6)
             .foregroundStyle(Ember.ink)
             .padding(.horizontal, 18)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
@@ -240,7 +240,7 @@ struct CreamButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .scaledFont(16, .semibold, cap: 1.6)
             .foregroundStyle(Ember.emberLo)
             .padding(.horizontal, 20)
             .frame(minHeight: height)
@@ -349,7 +349,7 @@ struct TextLink: View {
         Button(action: action) {
             HStack(spacing: 3) {
                 Text(title)
-                if chevron { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                if chevron { Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
             }
         }
         .buttonStyle(.textLink)
@@ -375,7 +375,7 @@ struct RoundAction: View {
                         if primary { EmberFill(shape: Circle()) } else { GlassFill(shape: Circle(), dark: !overImagery) }
                     }
                 Text(label)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .scaledFont(12.5, .semibold, cap: 1.5)
                     .foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -524,7 +524,7 @@ struct CloseButton: View {
                 .sensoryFeedback(.impact(weight: .light), trigger: taps)
         } else {
             Button(action: action) {
-                Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Ember.ink)
+                Image(systemName: "xmark").scaledFont(14, .bold, cap: 1.35).foregroundStyle(Ember.ink)
                     .frame(width: 32, height: 32).glass(Circle(), shadow: false)
             }
             .buttonStyle(.circle)

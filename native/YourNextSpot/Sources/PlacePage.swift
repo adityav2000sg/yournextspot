@@ -547,7 +547,7 @@ struct PlacePage: View {
                 FlowLayout(spacing: 8) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
                         Label(f.text, systemImage: f.icon)
-                            .font(.system(size: 14, weight: .medium)).foregroundStyle(Ember.ink)
+                            .scaledFont(14, .medium, cap: 1.8).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 12).frame(minHeight: 34)
                             .glass(Capsule(), shadow: false)
                             .staggerIn(i, step: 0.04)
@@ -567,7 +567,7 @@ struct PlacePage: View {
                         Spacer(minLength: 8)
                         let st = h.status(in: item?.timeZone)
                         Text(st?.text ?? "See the week").font(.system(.body)).foregroundStyle(st?.open == false ? Ember.link : Ember.ink)
-                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                        Image(systemName: "chevron.down").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                             .rotationEffect(.degrees(showWeek ? 180 : 0))
                     }
                     .padding(.vertical, 16)
@@ -585,7 +585,7 @@ struct PlacePage: View {
                             .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
                             .foregroundStyle(i == today ? Ember.link : Ember.ink2)
                         }
-                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").font(.system(size: 13)).foregroundStyle(Ember.ink3)
+                        Text("Hours from OpenStreetMap. Worth a check before a long trip.").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
                     }
                     .padding(.bottom, 14)
@@ -693,7 +693,7 @@ struct InfoRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.system(size: 13)).foregroundStyle(Ember.ink2)
+                    Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                     Text(value).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)

@@ -158,7 +158,8 @@ struct FriendsLeaderboard: View {
         let p = period.wrappedValue
         // While another period loads, the last one stays up, faded, so the switch doesn't vanish under your thumb.
         let board = boards.boards[p] ?? boards.boards.values.first
-        Group {
+        // A stack, not a Group: an empty Group has nothing for the loading task to hang on, so the board never loaded.
+        VStack(spacing: 0) {
             if let board, board.people.count >= 2 {
                 content(board, loading: boards.boards[p] == nil)
             }

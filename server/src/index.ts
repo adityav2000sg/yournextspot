@@ -35,6 +35,7 @@ import { visitsSocialRouter } from "./routes/visitsSocial.js";
 import { crewsRouter } from "./routes/crews.js";
 import { discoverRouter } from "./routes/discover.js";
 import { publicApiRouter, publicPagesRouter } from "./routes/publicPages.js";
+import { pressRouter } from "./routes/pressPage.js";
 import { startDigest } from "./lib/digest.js";
 import { startBackups } from "./lib/backup.js";
 import { startShowdownStore } from "./lib/showdownStore.js";
@@ -135,6 +136,7 @@ api.use("/", spotsRouter);
 app.use("/api", api);
 app.use("/", pagesRouter);
 app.use("/", publicPagesRouter);
+app.use("/", pressRouter);
 
 // ---- Static client (production) ----
 // In the built image, client/dist sits next to server/dist.

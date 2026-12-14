@@ -324,63 +324,100 @@ final class RevealHaptics {
     }
 }
 
-// MARK: - The tunnel
+// MARK: - The wormhole
 
-/// Concentric rings of ember light streaming out of the centre, quickening as the reveal goes on.
-/// Abstract light only: nothing here is a photo.
-struct EmberTunnel: View {
+/// The reveal: the screen you were on is pulled into a lens at the centre, then a tunnel of ember light rushes
+/// past (Wormhole.metal), then an aperture opens at the far end onto the spot and floods the screen.
+struct WormholeView: View {
     let start: Date
-    /// How long the build-up lasts; after it the rings hold their top speed until the spot lands.
-    let duration: Double
+    /// When the build-up has run its course: from here the tunnel cruises until the answer is in.
+    let build: Double
+    /// Set when the answer is in and the exit begins.
+    let exitStart: Date?
+    let exitLength: Double
+    /// The screen underneath at the moment you tapped, for the pull-in. Nil on Another.
+    let snapshot: UIImage?
+    let place: Place?
     var paused = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: paused)) { tl in
-            Canvas { ctx, size in
-                Self.draw(&ctx, size: size, t: max(0, tl.date.timeIntervalSince(start)), length: duration)
+        GeometryReader { g in
+            let size = g.size
+            TimelineView(.animation(minimumInterval: nil, paused: paused)) { tl in
+                let f = Frame(now: tl.date, start: start, build: build, exitStart: exitStart, exitLength: exitLength,
+                              pulling: snapshot != nil)
+                ZStack {
+                    if let place, exitStart != nil {
+                        ExitView(place: place, size: size)
+                    }
+                    if let snapshot, f.pull < 1 {
+                        Image(uiImage: snapshot).resizable().frame(width: size.width, height: size.height)
+                            .layerEffect(ShaderLibrary.wormLens(.float2(size), .float(f.pull)), maxSampleOffset: .zero)
+                    }
+                    Rectangle().fill(.black)
+                        .colorEffect(ShaderLibrary.wormhole(.float2(size), .float(f.t), .float(f.travel), .float(f.speed),
+                                                            .float(f.open), .float(f.hole), .float(f.flash)))
+                }
             }
         }
+        .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 
-    private static let rings = 18
-    /// Distance travelled, in rings: a steady start that builds (the integral of a speed rising with t²).
-    nonisolated static func travel(_ t: Double, _ length: Double) -> Double {
-        let a = 3.5, b = 16.0, T = max(length, 0.4)
-        if t <= T { return a * t + b * t * t * t / (3 * T * T) }
-        return a * T + b * T / 3 + (a + b) * (t - T)
+    /// Everything the shaders need at one moment.
+    struct Frame {
+        var t = 0.0, pull = 1.0, open = 2.0, travel = 0.0, speed = 0.0, hole = 0.0, flash = 0.0
+
+        init(now: Date, start: Date, build: Double, exitStart: Date?, exitLength: Double, pulling: Bool) {
+            t = max(0, now.timeIntervalSince(start))
+            let lead = pulling ? 0.5 : 0.25
+            pull = min(1, t / lead)
+            let o = min(1, max(0, (t - lead * 0.3) / (lead * 0.9)))
+            open = 2.2 * o * o
+            // Speed builds with the square of time, then cruises: travel is its integral, so the flow never jumps.
+            let T = max(build, 0.5), tt = min(t, T)
+            speed = 0.25 + 0.75 * (tt / T) * (tt / T)
+            travel = 0.25 * tt + 0.75 * tt * tt * tt / (3 * T * T) + max(0, t - T)
+            if let exitStart {
+                let x = max(0, now.timeIntervalSince(exitStart)), L = max(exitLength, 0.2)
+                let e = min(1, x / L)
+                speed += 1.4 * e
+                travel += 0.7 * x * x / L
+                hole = 1.7 * pow(e, 2.4)
+                flash = e < 0.75 ? 0 : sin((e - 0.75) / 0.25 * .pi) * 0.9
+            }
+        }
     }
 
-    nonisolated static func draw(_ ctx: inout GraphicsContext, size: CGSize, t: Double, length: Double) {
-        let c = CGPoint(x: size.width / 2, y: size.height / 2)
-        let reach = hypot(size.width, size.height) / 2 * 1.05
-        let q = min(1, t / max(length, 0.4))
-        let n = Double(rings)
-        let phase = travel(t, length)
-        ctx.blendMode = .plusLighter
-
-        // The light at the far end, brightening as you near it.
-        let core = 70 + 150 * q
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - core, y: c.y - core, width: core * 2, height: core * 2)),
-                 with: .radialGradient(Gradient(colors: [Ember.emberHi.opacity(0.2 + 0.5 * q), Ember.ember.opacity(0.12 + 0.2 * q), Ember.emberLo.opacity(0)]),
-                                       center: c, startRadius: 0, endRadius: core))
-
-        var paths: [(Path, Color, CGFloat, Double)] = []
-        for i in 0..<rings {
-            let u = (Double(i) + phase).truncatingRemainder(dividingBy: n) / n
-            let r = reach * pow(u, 2.4)
-            guard r > 1.5 else { continue }
-            let color = u < 0.25 ? Ember.emberHi : (u < 0.65 ? Ember.ember : Ember.emberLo)
-            let alpha = min(1, u * 6) * (0.35 + 0.65 * q)
-            paths.append((Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), color, 0.8 + 10 * u * u, alpha))
+    /// What the aperture opens onto: the spot's real photo, full-bleed, or (with none) its colour as warm light.
+    /// Never a giant icon or a street view.
+    private struct ExitView: View {
+        let place: Place
+        let size: CGSize
+        @State private var photo: UIImage?
+        var body: some View {
+            ZStack {
+                Color(uiColor: UIColor(hex: 0x1E1A16))
+                RadialGradient(colors: [place.experience.color.opacity(0.75), place.experience.color.opacity(0.18), .clear],
+                               center: .center, startRadius: 0, endRadius: max(size.width, size.height) * 0.7)
+                if let photo {
+                    Image(uiImage: photo).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .task(id: place.id) {
+                let s = CGSize(width: 900, height: 700)
+                if PlaceImages.isReal(PlaceImages.shared.source(place, size: s)), let c = PlaceImages.shared.cached(place, size: s) {
+                    photo = c
+                }
+            }
         }
-        // The glow: the same rings, wide and blurred, under the sharp ones.
-        ctx.drawLayer { g in
-            g.addFilter(.blur(radius: 12))
-            g.blendMode = .plusLighter
-            for p in paths { g.stroke(p.0, with: .color(Ember.glow.opacity(p.3 * 0.7)), lineWidth: p.2 * 3.5) }
-        }
-        for p in paths { ctx.stroke(p.0, with: .color(p.1.opacity(p.3)), lineWidth: p.2) }
+    }
+
+    /// What is on screen right now, under the reveal (which is still invisible when this runs).
+    @MainActor static func screen() -> UIImage? {
+        guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
+        return UIGraphicsImageRenderer(bounds: w.bounds).image { _ in _ = w.drawHierarchy(in: w.bounds, afterScreenUpdates: false) }
     }
 }
 
@@ -403,7 +440,7 @@ struct SurpriseReveal: View {
     static var launchFlag: Bool { false }
     #endif
 
-    private enum Stage: Equatable { case tunnel, result, nothing }
+    private enum Stage: Equatable { case tunnel, exit, result, nothing }
     @State private var stage: Stage = .tunnel
     @State private var pick: Surprise.Pick?
     @State private var votes: [TotalSurprise.Vote] = []
@@ -412,7 +449,10 @@ struct SurpriseReveal: View {
     @State private var outcome: TotalSurprise.Outcome?
     @State private var names: [String] = []
     @State private var started = Date.now
-    @State private var length = 2.5
+    @State private var length = 1.9
+    @State private var exitStart: Date?
+    @State private var exitLength = 0.7
+    @State private var snapshot: UIImage?
     @State private var minimumDone = false
     @State private var skipped: Set<String> = []
     @State private var run = 0
@@ -428,16 +468,11 @@ struct SurpriseReveal: View {
         ZStack {
             Self.coal.ignoresSafeArea()
             if !reduceMotion, length > 0 {
-                EmberTunnel(start: started, duration: length, paused: stage != .tunnel)
-                    .ignoresSafeArea()
-                    .opacity(stage == .tunnel ? 1 : 0)
-                    .animation(.easeOut(duration: 0.35), value: stage)
-            }
-            if stage == .tunnel {
-                ScanNames(names: names, start: started)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 120)
-                    .transition(.opacity)
+                WormholeView(start: started, build: length, exitStart: exitStart, exitLength: exitLength,
+                             snapshot: snapshot, place: stage == .exit || stage == .result ? pick?.place : nil,
+                             paused: stage != .tunnel && stage != .exit)
+                    .opacity(stage == .tunnel || stage == .exit ? 1 : 0)
+                    .animation(.easeOut(duration: 0.45), value: stage)
             }
             if stage == .result, let pick {
                 ResultCard(pick: pick, votes: votes, onGo: { go(pick.place) }, onOpen: { open(pick.place) },
@@ -463,14 +498,16 @@ struct SurpriseReveal: View {
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
         .environment(\.colorScheme, .dark)
-        .statusBarHidden(stage == .tunnel)
+        .statusBarHidden(stage == .tunnel || stage == .exit)
         .onAppear {
-            withAnimation(.easeOut(duration: 0.3)) { shown = true }
             guard run == 0 else { return }
+            // The pull-in starts from exactly what was on screen, so the cover can appear at once without a seam.
+            if !reduceMotion { snapshot = WormholeView.screen() }
+            if snapshot != nil { shown = true } else { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
             #if DEBUG
-            if Launch.has("-surpriseResult") { start(length: 0); return }
+            if Launch.has("-surpriseResult") { snapshot = nil; start(length: 0); return }
             #endif
-            start(length: 2.5)
+            start(length: 1.9)
         }
         .onDisappear { haptics.stop() }
     }
@@ -483,6 +520,8 @@ struct SurpriseReveal: View {
         let d = reduceMotion ? min(length, 0.6) : length
         self.length = d
         started = .now
+        exitStart = nil
+        exitLength = 0.7
         minimumDone = d == 0
         outcome = nil
         names = []
@@ -511,10 +550,23 @@ struct SurpriseReveal: View {
         switch outcome {
         case .found(let p, let v):
             guard minimumDone else { return }
-            haptics.thud()
             pick = p; votes = v
             _ = RecentPick.remember(p)
-            withAnimation(settle) { stage = .result }
+            guard !reduceMotion, length > 0 else {
+                haptics.thud()
+                withAnimation(settle) { stage = .result }
+                return
+            }
+            // Out through the aperture onto the spot, then the thud as it fills the screen.
+            exitStart = .now
+            stage = .exit
+            Task {
+                try? await Task.sleep(for: .seconds(exitLength))
+                guard id == run, stage == .exit else { return }
+                haptics.thud()
+                snapshot = nil
+                withAnimation(settle) { stage = .result }
+            }
         case .nothing(let n):
             nearest = n
             haptics.stop()
@@ -524,13 +576,16 @@ struct SurpriseReveal: View {
     }
 
     private func skip() {
+        exitLength = 0.4
         minimumDone = true
         land(run)
     }
 
     private func another(after p: Surprise.Pick) {
         skipped.insert(p.place.id)
-        start(length: 1.2)
+        snapshot = nil
+        exitLength = 0.7
+        start(length: 1.0)
     }
 
     private func go(_ p: Place) {
@@ -598,37 +653,6 @@ struct SurpriseReveal: View {
     }
 }
 
-/// While the rings run: a few real candidate names, fading in and out in small type, as if being scanned.
-private struct ScanNames: View {
-    let names: [String]
-    let start: Date
-    @State private var index = 0
-    var body: some View {
-        ZStack {
-            if !names.isEmpty {
-                Text(names[index % names.count])
-                    .font(Typo.caption)
-                    .foregroundStyle(Ember.cream.opacity(0.55))
-                    .lineLimit(1)
-                    .id(index)
-                    .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 40)
-        .accessibilityHidden(true)
-        .task(id: names) {
-            index = 0
-            guard names.count > 1 else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(340))
-                withAnimation(.easeInOut(duration: 0.22)) { index += 1 }
-            }
-        }
-    }
-}
-
-/// The spot: one big card on coal. Photo, name, what and where, and the one reason it was picked.
 private struct ResultCard: View {
     let pick: Surprise.Pick
     let votes: [TotalSurprise.Vote]

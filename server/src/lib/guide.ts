@@ -38,6 +38,8 @@ const CITY_ALIASES: Record<string, string> = {
   donostia: "san sebastian", "donostia san sebastian": "san sebastian", "donostia san sebastian gipuzkoa": "san sebastian",
   alacant: "alicante", eivissa: "ibiza", "ibiza town": "ibiza", javea: "xabia", sevilla: "seville", "palma de mallorca": "palma",
   calpe: "calp", "valencia city": "valencia", axpe: "atxondo",
+  milano: "milan", roma: "rome", firenze: "florence", napoli: "naples", venezia: "venice", torino: "turin", genova: "genoa",
+  munchen: "munich", koln: "cologne", nurnberg: "nuremberg", hannover: "hanover", "frankfurt am main": "frankfurt",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

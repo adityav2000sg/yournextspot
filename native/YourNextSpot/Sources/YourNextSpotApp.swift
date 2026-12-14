@@ -192,6 +192,7 @@ struct RootView: View {
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
+        .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
         #endif
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
@@ -200,12 +201,14 @@ struct RootView: View {
             #if DEBUG
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }
-            // Screenshots: -storyCard writes the Instagram story invite card to the app's tmp folder as story-card.png.
+            // Screenshots: -storyCard writes the three Instagram story cards to the app's tmp folder (story-type.png,
+            // story-match.png, story-list.png).
             if Launch.has("-storyCard") {
-                let r = ImageRenderer(content: InviteCard(name: "Aditya", spots: 26, cities: 5, third: (3, "countries"),
-                                                          best: ("Atlas Coffeehouse", "Obsessed"), code: "ADITYA83"))
-                r.scale = 3
-                if let d = r.uiImage?.pngData() { try? d.write(to: FileManager.default.temporaryDirectory.appending(path: "story-card.png")) }
+                try? await Task.sleep(for: .seconds(2))
+                let d = StoryData.current(session)
+                for k in StoryKind.allCases {
+                    if let png = d.render(k)?.pngData() { try? png.write(to: FileManager.default.temporaryDirectory.appending(path: "story-\(k.rawValue).png")) }
+                }
             }
             if Launch.once("-pastVisits") {
                 try? await Task.sleep(for: .seconds(1.2))

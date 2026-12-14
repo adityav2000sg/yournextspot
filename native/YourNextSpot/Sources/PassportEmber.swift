@@ -14,11 +14,15 @@ struct MetalCard: View {
     let a: Archetype
     var name: String
     var number: String
+    /// The invite ladder: the Founding stamp (one friend brought) and the Scoville finish (ten, when picked).
+    @ObservedObject private var session = Session.shared
+    @AppStorage(InviteLadder.finishKey) private var finishKey = ""
     var body: some View {
-        let f = CardFinish.of(a.key, card: a.card)
+        let scoville = finishKey == "scoville" && InviteLadder.hasScoville
+        let f = scoville ? CardFinish.scoville : CardFinish.of(a.key, card: a.card)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         ZStack(alignment: .topLeading) {
-            if let art = UIImage(named: "Card-\(a.key)") {
+            if !scoville, let art = UIImage(named: "Card-\(a.key)") {
                 f.base
                 Image(uiImage: art).resizable().scaledToFill().accessibilityHidden(true)
             } else {
@@ -34,8 +38,12 @@ struct MetalCard: View {
                 Text(a.title).font(Typo.display(27)).tracking(-0.8).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 190, alignment: .leading)   // stays left of the C
-                if !name.isEmpty {
-                    Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub).padding(.top, 4)
+                if !name.isEmpty || InviteLadder.hasFounding {
+                    HStack(spacing: 10) {
+                        if !name.isEmpty { Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub) }
+                        if InviteLadder.hasFounding { FoundingStamp(ink: f.sub) }
+                    }
+                    .padding(.top, 4)
                 }
             }
             .padding(20)
@@ -45,7 +53,7 @@ struct MetalCard: View {
         .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
         .shadow(color: f.sub.opacity(0.35), radius: 30, y: 16)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your eating type: \(a.title)")
+        .accessibilityLabel("Your eating type: \(a.title)" + (InviteLadder.hasFounding ? ", Founding stamp" : ""))
     }
 
     /// The plate for a type with no art: colour, edge light, sheen, grain and the pressed mark.

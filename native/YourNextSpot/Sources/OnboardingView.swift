@@ -1213,14 +1213,30 @@ private struct FriendsStep: View {
                 }
             }
         } else {
-            StepScaffold(kicker: "Your people", title: "Bring your people.", text: "See their spots, swap verdicts, settle the where-should-we-go debate.") {
+            // Who do you eat with? One person from Contacts (the system picker: nothing is uploaded) or your link in
+            // the share sheet, both with the words filled in. Skippable, and nothing waits on it.
+            StepScaffold(kicker: "Your people", title: "Who do you eat with?", text: "Bring them along. See their spots, swap verdicts, settle the where-should-we-go debate.") {
                 VStack(alignment: .leading, spacing: 18) {
-                    codeCard
-                    InviteShareLink {
-                        Label("Send my invite", systemImage: "paperplane")
+                    VStack(spacing: 0) {
+                        TextAFriendRow {
+                            row(icon: "message", title: "Text a friend", text: "Pick someone from Contacts. Your invite's written for you.")
+                                .padding(.horizontal, 14)
+                        }
+                        Hairline().padding(.leading, 72)
+                        InviteShareLink {
+                            row(icon: "square.and.arrow.up", title: "Share your invite link", text: "WhatsApp, Instagram, wherever your people are.")
+                                .padding(.horizontal, 14)
+                        }
+                        .buttonStyle(.row)
                     }
-                    .buttonStyle(GlassButtonStyle(height: 50, wide: true))
+                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Bring friends, get perks").font(Typo.headline).foregroundStyle(Ember.ink)
+                        LadderRows(count: InviteLadder.count, actions: false)
+                    }
+                    .padding(.horizontal, 4)
                     contactsCard
+                    codeCard
                 }
             } footer: {
                 PrimaryButton(title: "Continue") { next() }

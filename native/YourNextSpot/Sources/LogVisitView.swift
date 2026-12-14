@@ -46,6 +46,9 @@ struct LogVisitView: View {
     /// Set once the clips belong to a saved visit, so closing the sheet doesn't clear them away.
     @State private var clipsSaved = false
     @State private var savedVisit: Visit? = nil
+    /// Already logged here that day: the question in place of Log it, and whether you chose to log it separately.
+    @State private var sameDay: Visit?
+    @State private var separate = false
     @State private var saving = false
     @State private var loaded = false
     @State private var confirmDelete = false
@@ -339,10 +342,15 @@ struct LogVisitView: View {
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
                     }
-                    PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
-                        .disabled(saving || splitProblem != nil)
+                    if let sameDay {
+                        sameDayStep(sameDay)
+                    } else {
+                        PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
+                            .disabled(saving || splitProblem != nil)
+                    }
                 }
                 .animation(Weight.settle, value: splitProblem)
+                .animation(.easeOut(duration: 0.25), value: sameDay?.id)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
             }
@@ -390,6 +398,8 @@ struct LogVisitView: View {
                     }
                 }
             }
+            // A different day isn't the same visit: the question goes, and Log it asks again if it needs to.
+            .onChange(of: visitDate) { _, _ in if sameDay != nil { sameDay = nil }; separate = false }
             .onChange(of: visitDate) { _, d in
                 if !momentTouched { withAnimation(Weight.settle) { moment = spot.experience.moment(at: d) } }
             }
@@ -441,6 +451,13 @@ struct LogVisitView: View {
         } else {
             answers = spot.experience.questions.map { _ in "" }
             moment = spot.experience.defaultMoment
+            #if DEBUG
+            // Screenshots: `-sameDay` opens on the question, as if you'd logged this place earlier today.
+            if Launch.has("-sameDay"), let v = store.visits.first(where: { $0.place.id == spot.id }) ?? store.visits.first {
+                var earlier = v; earlier.visitDate = Calendar.current.date(bySettingHour: 13, minute: 0, second: 0, of: .now) ?? .now
+                sameDay = earlier
+            }
+            #endif
             if Launch.has("-moment") {
                 savedVisit = Visit(id: "demo-moment", place: spot, visitDate: .now, moment: moment, rating: .obsessed, rank: 1,
                                    vibes: ["Date night", "Worth the wait"], answers: [:], note: "", with: ["Priya"])
@@ -460,8 +477,75 @@ struct LogVisitView: View {
         }
     }
 
+    /// Your visit to this place on the day you picked, if there is one (a new log only).
+    private var sameDayVisit: Visit? {
+        guard !isEdit, joining == nil else { return nil }
+        return store.visits.first { $0.place.id == spot.id && Calendar.current.isDate($0.visitDate, inSameDayAs: visitDate) }
+    }
+
+    /// "You logged this today. Add to that visit?": in the bar where Log it was, not a pop-up.
+    private func sameDayStep(_ v: Visit) -> some View {
+        let day = Calendar.current.isDateInToday(v.visitDate) ? "today" : Calendar.current.isDateInYesterday(v.visitDate) ? "yesterday"
+            : "on " + v.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return VStack(spacing: 10) {
+            VStack(spacing: 3) {
+                Text("You logged this \(day). Add to that visit?")
+                    .font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
+                Text("Your new photos, notes and dishes go on your \(v.moment.isEmpty ? "earlier" : v.moment.lowercased()) visit. Its verdict stays.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            PrimaryButton(title: saving ? "Adding…" : "Add to that visit") { addToSameDay(v) }
+                .disabled(saving)
+            Button("Log separately") { separate = true; sameDay = nil; save() }
+                .buttonStyle(.textLink)
+                .frame(minHeight: 44)
+                .disabled(saving)
+        }
+        .transition(.opacity)
+    }
+
+    /// Adds this log's new photos, clips, note and dishes to the visit already there that day, as one change Undo takes back.
+    private func addToSameDay(_ v: Visit) {
+        guard !saving else { return }
+        saving = true
+        let picked = photos
+        Task {
+            let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
+            var merged = store.visits.first { $0.id == v.id } ?? v
+            let photoRoom = max(0, 10 - merged.photoFiles.count)
+            merged.photoFiles += written.prefix(photoRoom)
+            Photos.delete(Array(written.dropFirst(photoRoom)))
+            let clipRoom = max(0, Videos.perVisit - merged.videoFiles.count)
+            merged.videoFiles += videos.prefix(clipRoom)
+            Videos.discard(Array(videos.dropFirst(clipRoom)))
+            clipsSaved = true
+            let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !n.isEmpty, !merged.note.contains(n) { merged.note = merged.note.isEmpty ? n : merged.note + "\n\n" + n }
+            var items = merged.orderItems
+            for d in dishes where !d.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                if let i = items.firstIndex(where: { $0.name.caseInsensitiveCompare(d.name) == .orderedSame }) {
+                    items[i].qty += d.qty
+                    items[i].star = items[i].star || d.star
+                } else {
+                    items.append(d)
+                }
+            }
+            if !items.isEmpty {
+                merged.answers["dishes"] = OrderItem.encode(items)
+                merged.answers["order"] = OrderItem.text(items)
+            }
+            store.undoable("Added to your visit to \(spot.name)") { _ = store.log(merged, rankPosition: nil) }
+            saving = false
+            Haptics.verdictSaved()
+            dismiss()
+        }
+    }
+
     private func save() {
         guard !saving else { return }
+        // Already logged here that day: ask first (once), in place of the button.
+        if !separate, sameDay == nil, let match = sameDayVisit { sameDay = match; return }
         saving = true
         // Resizing and writing up to ten photos takes a moment: do it off the main thread, with "Saving…" showing.
         let picked = photos

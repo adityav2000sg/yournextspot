@@ -116,7 +116,8 @@ struct Place: Identifiable, Hashable, Codable {
 struct Visit: Identifiable, Hashable, Codable {
     var id: String              // our client key, stable across devices
     var place: Place
-    var visitDate: Date
+    /// When it was. Changing it (the date picker) moves `day` with it, in the time zone you're in when you change it.
+    var visitDate: Date { didSet { day = Visit.dayKey(visitDate) } }
     var moment: String
     var rating: Rating
     var rank: Int?
@@ -135,6 +136,58 @@ struct Visit: Identifiable, Hashable, Codable {
     var bill: OutingBill? = nil
     /// Set when you took the bill off a shared visit, until the server has heard.
     var clearBill: Bool? = nil
+    /// The calendar day it was where you were ("2026-12-14"). `visitDate` is an instant, so in another time zone a
+    /// visit logged for midnight on the 14th would read as the 13th; this keeps the day, and `visitDate` is moved
+    /// onto it (same time of day) wherever you are now. Older visits get theirs from the zone they're first read in.
+    var day: String? = nil
+
+    init(id: String, place: Place, visitDate: Date, moment: String, rating: Rating, rank: Int? = nil, vibes: [String],
+         answers: [String: String], note: String, with: [String], photoFiles: [String] = [], videoFiles: [String] = [],
+         outingId: String? = nil, withIds: [String] = [], bill: OutingBill? = nil, clearBill: Bool? = nil, day: String? = nil) {
+        self.id = id; self.place = place; self.moment = moment; self.rating = rating; self.rank = rank; self.vibes = vibes
+        self.answers = answers; self.note = note; self.with = with; self.photoFiles = photoFiles; self.videoFiles = videoFiles
+        self.outingId = outingId; self.withIds = withIds; self.bill = bill; self.clearBill = clearBill
+        let d = day.flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
+        self.day = d
+        self.visitDate = Visit.anchored(visitDate, to: d)
+    }
+
+    /// "2026-12-14" for an instant, in the time zone you're in now.
+    static func dayKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// A day key as it was stored, or nil if it isn't one.
+    static func validDay(_ s: String) -> String? {
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, (1...9999).contains(p[0]), (1...12).contains(p[1]), (1...31).contains(p[2]) else { return nil }
+        return s
+    }
+
+    /// The same time of day, moved onto `day` where you are now. Unchanged when it's already on that day.
+    static func anchored(_ date: Date, to day: String) -> Date {
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, dayKey(date) != day else { return date }
+        var t = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        t.year = p[0]; t.month = p[1]; t.day = p[2]
+        return Calendar.current.date(from: t) ?? date
+    }
+
+    /// Puts it on this day, keeping the time of day.
+    mutating func pin(to d: String) {
+        visitDate = Visit.anchored(visitDate, to: d)
+        day = d
+    }
+
+    /// After a time zone change: back onto its own day. True if it moved.
+    mutating func reanchor() -> Bool {
+        guard let day else { return false }
+        let moved = Visit.anchored(visitDate, to: day)
+        guard moved != visitDate else { return false }
+        visitDate = moved   // didSet works the day out again: the same day, by construction
+        return true
+    }
 
     /// "Sat 6 Dec" this year; "6 Dec 2025" for anything older, so last year's visits don't pass for this year's.
     var date: String {
@@ -155,7 +208,7 @@ struct Visit: Identifiable, Hashable, Codable {
     /// Every field counts: a list only redraws a row when its visit compares unequal, so an edited date, order
     /// or area has to count as a change too.
     static func == (a: Visit, b: Visit) -> Bool {
-        guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.moment == b.moment, a.rank == b.rank else { return false }
+        guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.day == b.day, a.moment == b.moment, a.rank == b.rank else { return false }
         guard a.note == b.note, a.vibes == b.vibes, a.answers == b.answers, a.with == b.with, a.photoFiles == b.photoFiles,
               a.videoFiles == b.videoFiles else { return false }
         let p = a.place, q = b.place
@@ -334,6 +387,10 @@ extension Visit {
         withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
+        // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
+        let d = ((try? c.decodeIfPresent(String.self, forKey: .day)) ?? nil).flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
+        day = d
+        visitDate = Visit.anchored(visitDate, to: d)
     }
 }
 
@@ -499,7 +556,24 @@ final class Store: ObservableObject {
     static let hitListKey = "hit-list"
 
     private init() {
+        #if DEBUG
+        // -tz America/Los_Angeles: reads everything as if you'd flown there, to check visits keep their day.
+        if let id = Launch.value("-tz"), let z = TimeZone(identifier: id) { NSTimeZone.default = z }
+        #endif
         if demo { Sample.load(into: self) } else { load() }
+        // Landed somewhere else: every visit stays on the day it was, wherever you are now.
+        NotificationCenter.default.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Store.shared.timeZoneChanged() }
+        }
+    }
+
+    /// Moves each visit's instant back onto its own day in the new time zone. Nothing to send: the day hasn't changed.
+    func timeZoneChanged() {
+        var moved = false
+        for i in visits.indices where visits[i].reanchor() { moved = true }
+        guard moved else { return }
+        visits.sort { $0.visitDate > $1.visitDate }
+        save()
     }
 
     // MARK: Reading
@@ -1071,7 +1145,11 @@ final class Store: ObservableObject {
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
                 var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
                 v.videoFiles = videoIndex[o.clientKey] ?? []
-                if let l = localIndex[o.clientKey] { v.withIds = l.withIds; v.bill = l.bill }
+                if let l = localIndex[o.clientKey] {
+                    v.withIds = l.withIds; v.bill = l.bill
+                    // Logged before the day went up with visits: this phone's day stands over one read from the instant.
+                    if o.answers?[Visit.dayAnswer] == nil, let d = l.day { v.pin(to: d) }
+                }
                 merged.append(v)
             }
             // Yours wins for anything still on its way up (an edit the server hasn't got yet, a visit it refused).
@@ -1354,6 +1432,11 @@ struct PlaceDTO: Codable {
     }
 }
 
+extension Visit {
+    /// The answers key the day travels under to the server and back. Never shown: it's taken out on the way in.
+    static let dayAnswer = "_day"
+}
+
 struct VisitDTO: Encodable {
     let place: PlaceDTO
     let visitDate: Date
@@ -1368,7 +1451,12 @@ struct VisitDTO: Encodable {
     let outingId: String?
     init(_ v: Visit) {
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank
-        moment = v.moment; vibes = v.vibes; answers = v.answers; withNames = v.with; note = v.note.isEmpty ? nil : v.note
+        // The day rides along in answers (the server keeps them as they are), so another phone or a reinstall
+        // gets the day you logged, not the one the instant falls on where it's read.
+        moment = v.moment; vibes = v.vibes; withNames = v.with; note = v.note.isEmpty ? nil : v.note
+        var a = v.answers
+        a[Visit.dayAnswer] = v.day ?? Visit.dayKey(v.visitDate)
+        answers = a
         outingId = v.outingId
     }
 
@@ -1387,8 +1475,10 @@ struct VisitDTO: Encodable {
         let note: String?
         let outingId: String?
         func visit(photos: [String]) -> Visit {
-            Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
-                  rank: rank, vibes: vibes, answers: answers ?? [:], note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId)
+            var a = answers ?? [:]
+            let day = a.removeValue(forKey: Visit.dayAnswer)
+            return Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
+                         rank: rank, vibes: vibes, answers: a, note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId, day: day)
         }
     }
 }

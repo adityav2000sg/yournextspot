@@ -21,6 +21,9 @@ struct SearchAddView: View {
     @State private var expanded: Set<String> = []
     /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
     @State private var allVisits = false
+    /// The camera log: Live Text on a shopfront or menu, then the normal log for the spot you confirm.
+    @State private var scanning = false
+    @State private var logging: Place?
     var startFilter: Experience? = nil
     private var recent: [String] { recentRaw.split(separator: "\n").map(String.init) }
     private func remember(_ q: String) {
@@ -85,6 +88,14 @@ struct SearchAddView: View {
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: apple.query) { _, _ in if allVisits { allVisits = false } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
+            #if !APPCLIP
+            .fullScreenCover(isPresented: $scanning) {
+                CameraLogView { p in Task { try? await Task.sleep(for: .milliseconds(450)); logging = p } }
+            }
+            .sheet(item: $logging) { p in LogVisitView(place: p).environmentObject(store) }
+            // Screenshots on a phone: -cameraLog opens the scanner with the search.
+            .task { if Launch.once("-cameraLog"), CameraLog.supported { scanning = true } }
+            #endif
             .fullScreenCover(isPresented: $surprise) {
                 SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { focused = true })
             }
@@ -428,6 +439,13 @@ struct SearchAddView: View {
             HStack(spacing: 10) {
                 Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "Maps, Google") }.staggerIn(1)
                 PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll find it") }.staggerIn(2)
+                #if !APPCLIP
+                if CameraLog.supported {
+                    Button { note = nil; focused = false; scanning = true } label: { WayTile(icon: "camera.viewfinder", title: "Camera", sub: "Read the sign") }
+                        .staggerIn(3)
+                        .accessibilityHint("Point the camera at a shopfront or menu to find the spot and log it")
+                }
+                #endif
             }
         }
         .buttonStyle(.pressable)

@@ -10,6 +10,7 @@ struct PassportView: View {
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var card = WalletCard.shared
     @ObservedObject private var types = ArchetypeStore.shared
+    @ObservedObject private var guides = GuideProgress.shared
     /// The status bar's height: the page runs up under it, so the type's art reaches the top edge.
     @State private var topInset: CGFloat = 59
     /// Scrolled past the art: the status bar gets the page colour behind it again.
@@ -57,6 +58,10 @@ struct PassportView: View {
                         } else if WrappedData.teaser {
                             HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(32)
                         }
+                        // Guides come right after the type and the big number: "6 of Asia's 50 Best Bars".
+                        if !guides.featured(filter).isEmpty || !guides.rest(filter).isEmpty {
+                            PassportGuides(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                        }
                         Group {
                             EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -93,6 +98,7 @@ struct PassportView: View {
             .background(Theme.ground)
             .task(id: dataKey) { data = (dataKey, PassportData.make(filter, store: store)) }
             .task(id: store.spotCount) { await types.load() }
+            .task(id: store.spotCount) { await guides.load() }
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
                 if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }

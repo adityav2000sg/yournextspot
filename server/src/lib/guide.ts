@@ -31,6 +31,9 @@ const CITY_ALIASES: Record<string, string> = {
   "ciudad de panama": "panama city", panama: "panama city", "guatemala": "guatemala city",
   "ciudad de guatemala": "guatemala city", "bogota d c": "bogota", "santiago de chile": "santiago", "caba": "buenos aires",
   "ciudad autonoma de buenos aires": "buenos aires", "miraflores": "lima", "barranco": "lima",
+  // Europe, as Apple names cities in English and in the local language.
+  warszawa: "warsaw", lisboa: "lisbon", "brighton and hove": "brighton", "saint helier": "st helier", leith: "edinburgh",
+  "dublin city": "dublin", "city of edinburgh": "edinburgh", "glasgow city": "glasgow", "porto municipality": "porto",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

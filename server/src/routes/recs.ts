@@ -10,7 +10,7 @@ import { feedsFor } from "../lib/buzz.js";
 import { brandKey, normName } from "../lib/placeMatch.js";
 import { instaLines } from "../lib/insta.js";
 import {
-  areaQueries, buildProfile, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
+  areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
 } from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
 import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
@@ -82,6 +82,10 @@ const body = z.object({
   // Names /recs/instagram gave this person moments ago (food creators on Instagram are posting about them). The phone
   // shows Google's search chip with any pick they vouch for; nothing of it is kept on either side.
   instagram: z.array(z.string().min(1).max(120)).max(20).default([]),
+  // Newer apps: only picks with a vote behind them, or none at all (the app then says so), never a gamble.
+  strict: z.boolean().default(false),
+  // Surprise me: somewhere new to you (never one you've logged), and any of the best few can win.
+  surprise: z.boolean().default(false),
 });
 
 const TAG_VERSION = 2;
@@ -328,7 +332,9 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     b.prefs,
   );
   const draft = profileNow();
-  const queries = areaQueries(b.want, "", draft, b.hour);
+  // One area search per ask: twenty rated places for one call. The free allowance is about 30 a day for everyone, so
+  // a second search (and one-by-one lookups) would leave most asks with no ratings at all.
+  const queries = areaQueries(b.want, "", draft, b.hour).slice(0, 1);
 
   // Google's live ratings for the area (two searches at most), at the same time as tagging new places.
   const areaJob = Promise.all(queries.map((q) => googleArea(userId, q, mid, mid.radius, b.openNow, 3500)));
@@ -420,6 +426,17 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
   }
 
+  // Loved on Chili: at least three people (who share their visits, never anyone blocked) rated it 4 or 5. Counts only.
+  const chiliLoved = new Map<string, number>();
+  {
+    const blocked = await blockedIds(userId);
+    const rows = await prisma.visitEntry.groupBy({
+      by: ["applePlaceId", "userId"],
+      where: { applePlaceId: { in: pool.map((c) => c.key).filter((k) => !k.startsWith("g:")) }, verdict: { gte: 4 }, userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true } },
+    });
+    for (const r of rows) if (r.applePlaceId) chiliLoved.set(r.applePlaceId, (chiliLoved.get(r.applePlaceId) ?? 0) + 1);
+  }
+
   // Places you've been can come back (your favourites are fair game), but never anywhere you rated badly, and
   // "Not for me" covers every outlet of a place.
   const beenBrands = new Set(mine.map((v) => brandKey(v.customName ?? "")).filter(Boolean));
@@ -434,7 +451,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const buzz = await buzzFor(b.city).catch(() => []);
 
   // Who vouches for a pick, shown with it: your own favourite, a friend, a guide, the press, or people with your taste.
-  type Vouch = { kind: "favourite" | "friend" | "guide" | "instagram" | "press" | "people"; line: string; source?: string; url?: string };
+  type Vouch = { kind: "favourite" | "friend" | "guide" | "chili" | "instagram" | "press" | "people" | "crowd"; line: string; source?: string; url?: string };
   const insta = b.instagram.map((name) => ({ name, nameKey: normName(name) })).filter((x) => x.nameKey);
   type Scored = {
     c: Cand; t?: Tag; g?: Area; score: number; reason: string; personal: boolean; proven: boolean; bz?: (typeof buzz)[number]; been: boolean;
@@ -444,6 +461,12 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   for (const c of pool) {
     const brand = brandKey(c.name);
     if (noBrands.has(brand)) continue;
+    const been = beenBrands.has(brand);
+    // Surprise is somewhere new: never a place you've logged.
+    if (b.surprise && been) continue;
+    const fv = friendVotes.get(c.key);
+    // A chain only shows when a friend or you loved that one.
+    if (isChain(brand) && !fv && !lovedBrands.has(brand)) continue;
     if (byHour && !suitsHour(c.kind, b.hour!)) continue;
     const t = have.get(c.key);
     const g = areaFor.get(c.key);
@@ -452,17 +475,17 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     if (g && (g.closed || junkType(g.primaryType) || (b.openNow && g.openNow === false))) continue;
     const band = ratingBand(g?.rating, g?.count);
     if (band === "bad") continue;
-    const been = beenBrands.has(brand);
     const bz = matchBuzz(c.name, buzz);
     const peers = peerBoost.get(c.key) ?? 0;
     const gv = matchGuide(c.name, c.kind, b.city);
-    const fv = friendVotes.get(c.key);
+    const loved = chiliLoved.get(c.key) ?? 0;
     const iv = insta.length ? matchBuzz(c.name, insta) : undefined;
 
     let score = qualityScore({ rating: g?.rating, count: g?.count, reputation: t?.reputation, buzz: bz ? 1 + bz.score : 0, peers });
     if (c.website) score += 0.3;
     if (gv) score += gv.weight;
     if (fv) score += 2 + 0.5 * Math.min(2, fv.length - 1);
+    if (loved >= MIN_PEERS) score += 1 + 0.25 * Math.min(4, loved - MIN_PEERS);
     if (iv) score += 1.5;
     let reason = "", personal = false;
     if (t) {
@@ -502,9 +525,11 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     if (been && lovedBrands.has(brand)) vouch = { kind: "favourite", line: reason };
     else if (fv) vouch = { kind: "friend", line: fv.length === 1 ? `${fv[0]} loved it` : `${fv[0]} and ${fv.length - 1} more friend${fv.length > 2 ? "s" : ""} loved it` };
     else if (gv) vouch = { kind: "guide", line: gv.line, source: gv.source, ...(gv.url ? { url: gv.url } : {}) };
+    else if (loved >= MIN_PEERS) vouch = { kind: "chili", line: `Loved by ${loved} people on Chili` };
     else if (iv) vouch = { kind: "instagram", line: "Food creators are posting about it on Instagram", source: "Instagram, via Google Search" };
     else if (bz) vouch = { kind: "press", line: buzzLine(bz), source: bz.top.source, url: bz.top.url };
     else if (peers > 0) vouch = { kind: "people", line: "People with your taste loved it" };
+    else if (g && crowdLine(g.rating, g.count)) vouch = { kind: "crowd", line: crowdLine(g.rating, g.count)!, source: "Google Maps" };
     if (vouch) { reason = vouch.line; personal = personal || vouch.kind === "favourite" || vouch.kind === "friend"; }
     const proven = isProven({ band, reputation: t?.reputation, aesthetic: t?.aesthetic, buzz: !!bz, peers }) || (been && lovedBrands.has(brand)) || !!vouch;
     scored.push({ c, t, g, score, reason, personal, proven, bz, been, gv, vouch });
@@ -534,7 +559,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const facts = new Map<string, GoogleFacts>();
   let lookups = 0;
   for (const s of scored.slice(0, 6)) {
-    if (s.g || s.c.key.startsWith("g:") || lookups >= 2 || left() < 5000) continue;
+    if (s.g || s.c.key.startsWith("g:") || lookups >= 1 || left() < 5000) continue;
     lookups++;
     const g = await googleFacts(userId, s.c, 2500);
     if (!g) continue;
@@ -543,8 +568,13 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     if (g.closed || band === "bad" || !servesWhat(s.c.kind, b.want, g) || (b.openNow && g.openNow === false)) { s.score = -Infinity; continue; }
     s.score += qualityScore({ rating: g.rating, count: g.count });
     if (band === "great" || band === "good") s.proven = true;
+    const crowd = crowdLine(g.rating, g.count);
+    if (crowd && !s.vouch) { s.vouch = { kind: "crowd", line: crowd, source: "Google Maps" }; s.reason = crowd; }
   }
   scored = scored.filter((s) => s.score > -Infinity).sort((a, b2) => b2.score - a.score);
+  // Newer apps: a vote behind every pick, or nothing. An empty answer means "nothing vouched for here", and the
+  // app says so (with the nearest vouched place) instead of guessing.
+  if (b.strict || b.surprise) scored = scored.filter((s) => s.vouch);
 
   // The last word: Gemini weighs the best eight against this person's profile, the way a friend who knows them would.
   const top = scored.slice(0, 8);
@@ -576,7 +606,8 @@ mall food unless they go for that), and good-looking if they care about looks. G
   }
 
   // Near-equals take turns: any of the best three within a whisker of the top can lead, so two picks in a row differ.
-  const close = scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
+  // Surprise: any of the best five vouched places can win, so it really is a surprise.
+  const close = b.surprise ? scored.slice(0, 5) : scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
   if (close.length > 1) {
     const lead = close[Math.floor(Math.random() * close.length)];
     scored = [lead, ...scored.filter((x) => x !== lead)];
@@ -605,7 +636,8 @@ mall food unless they go for that), and good-looking if they care about looks. G
   });
   // The phone shows the first well-reviewed pick (4.2+ from 40+ people), or else the first Google doesn't know:
   // remember that one, so the next ask brings something else.
-  const showing = out.find((o) => (o.rating ?? 0) >= 4.2 && (o.ratingCount ?? 0) >= 40) ?? out.find((o) => o.rating === undefined);
+  const showing = b.strict || b.surprise ? out[0]
+    : out.find((o) => (o.rating ?? 0) >= 4.2 && (o.ratingCount ?? 0) >= 40) ?? out.find((o) => o.rating === undefined);
   if (showing) {
     const brand = brandKey(scored.find((x) => x.c.key === showing.key)?.c.name ?? "");
     await prisma.recShown.upsert({

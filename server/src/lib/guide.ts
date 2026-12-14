@@ -35,6 +35,9 @@ const CITY_ALIASES: Record<string, string> = {
   warszawa: "warsaw", lisboa: "lisbon", "brighton and hove": "brighton", "saint helier": "st helier", leith: "edinburgh",
   "dublin city": "dublin", "city of edinburgh": "edinburgh", "glasgow city": "glasgow", "porto municipality": "porto",
   "saint helena": "st helena", "st helena": "st helena", "carmel": "carmel-by-the-sea", "carmel by the sea": "carmel-by-the-sea",
+  donostia: "san sebastian", "donostia san sebastian": "san sebastian", "donostia san sebastian gipuzkoa": "san sebastian",
+  alacant: "alicante", eivissa: "ibiza", "ibiza town": "ibiza", javea: "xabia", sevilla: "seville", "palma de mallorca": "palma",
+  calpe: "calp", "valencia city": "valencia", axpe: "atxondo",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

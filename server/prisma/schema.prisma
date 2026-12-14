@@ -95,7 +95,21 @@ model User {
   avatarAt               DateTime?
   avatar                 Avatar?
   defaultLockersCreated  Boolean         @default(false)
+  // Founding-member number: 1 for the first account, 2 for the next... Shown on the Chili card ("No. 0142").
+  memberNo               Int             @unique @default(autoincrement())
+  // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
+  // clip, appstore, other. sourceRef is the person or page that brought them (a user id, list token or city slug).
+  // Q6 dietary profile: vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free. Picks respect it.
+  dietary                String[]        @default([])
+  source                 String?
+  sourceRef              String?
   createdAt              DateTime        @default(now())
+  contactWatches         ContactWatch[]
+  activeDays             ActiveDay[]
+  chilis                 VisitChili[]
+  comments               VisitComment[]
+  closedFlags            ClosedFlag[]
+  hotTakesShares         HotTakesShare[]
   reviews                Review[]
   saves                  SavedSpot[]
   lockers                Locker[]
@@ -222,6 +236,8 @@ model VisitEntry {
   outing         Outing?            @relation(fields: [outingId], references: [id], onDelete: SetNull)
   outingId       String?
   reports        ContentReport[]
+  chilis         VisitChili[]
+  comments       VisitComment[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -263,6 +279,9 @@ model ContentReport {
   visitId        String?
   reportedUser   User?       @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
   reportedUserId String?
+  // A comment on a visit (G10). Kept as text: the comment itself may be deleted by then.
+  commentId      String?
+  commentText    String?
   reason         String
   details        String?
   status         String      @default("open")
@@ -321,6 +340,10 @@ model PlaceList {
   clientKey String
   name      String
   emoji     String?
+  // G2 "Steal my list": a public page at /l/<shareToken> while shared is on. Turning it off keeps the token, so an
+  // old link comes back to life only if the owner shares again.
+  shared     Boolean        @default(false)
+  shareToken String?        @unique
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
   items     PlaceListItem[]
@@ -588,4 +611,110 @@ model OutingMember {
 
   @@id([outingId, userId])
   @@index([userId, status])
+}
+
+/// A hit on a named rate limit (lib/rateLimit.ts), so caps survive restarts. Kept about a day.
+model RateHit {
+  id   BigInt   @id @default(autoincrement())
+  name String
+  key  String
+  at   DateTime
+
+  @@index([at])
+}
+
+/// Crash, hang and slow-launch reports from Apple's MetricKit on people's phones (no personal data in them).
+model AppDiagnostic {
+  id         String   @id @default(cuid())
+  userId     String?
+  kind       String // crash | hang | launch | disk | cpu
+  appVersion String
+  build      String
+  os         String
+  device     String
+  // What groups the same problem together: the exception or signal plus the top frames of our own code.
+  signature  String
+  payload    Json
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([signature])
+}
+
+/// A contact someone looked up who wasn't on Chili yet (only the sha256 of their email or phone). When that person
+/// joins, the owner hears "Sam just joined Chili". Deleted once used, after 180 days, or with the owner's account.
+model ContactWatch {
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   String
+  hash      String
+  createdAt DateTime @default(now())
+
+  @@id([ownerId, hash])
+  @@index([hash])
+}
+
+/// One row per day of Chili's growth numbers (lib/growth.ts), kept forever: the story of how Chili grew.
+model GrowthDay {
+  day       String   @id // YYYY-MM-DD, Singapore time
+  data      Json
+  createdAt DateTime @default(now())
+}
+
+/// Days someone opened Chili (their own calendar day), for daily, weekly and monthly active counts. Counts only.
+model ActiveDay {
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  day    String // YYYY-MM-DD, Singapore time
+
+  @@id([userId, day])
+  @@index([day])
+}
+
+/// G10: a friend gave your visit a chili (the one reaction Chili has).
+model VisitChili {
+  visit     VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId   String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime   @default(now())
+
+  @@id([visitId, userId])
+}
+
+/// G10: a short comment on a friend's visit. Seen by the visit's owner and their friends who can see the visit.
+model VisitComment {
+  id        String     @id @default(cuid())
+  visit     VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId   String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  text      String
+  createdAt DateTime   @default(now())
+
+  @@index([visitId, createdAt])
+}
+
+/// Q8: someone says this place has closed for good. Two different people and it's dimmed for everyone.
+model ClosedFlag {
+  placeKey  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+
+  @@id([placeKey, userId])
+  @@index([placeKey])
+}
+
+/// G8: a Hot Takes card someone shared. The page /h/<token> shows only what they put on the card.
+model HotTakesShare {
+  token     String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  year      Int
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, year])
 }

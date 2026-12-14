@@ -6,7 +6,7 @@ import { slidingWindow } from "./rateLimit.js";
  * Both name the owner, so wrong codes are counted per IP across both: without that, either would be a free way
  * to find working codes. Link previews (WhatsApp, iMessage) only open real codes, so they never count.
  */
-export const inviteMisses = slidingWindow(30, 3_600_000);
+export const inviteMisses = slidingWindow(30, 3_600_000, "inviteLookup.inviteMisses");
 
 export function cleanInviteCode(raw: string): string {
   return raw.replace(/[^A-Za-z0-9]/g, "").slice(0, 14).toUpperCase();

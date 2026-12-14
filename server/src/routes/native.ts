@@ -14,6 +14,8 @@ import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRev
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { befriend, blockedIds } from "../lib/social.js";
+import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
+import { markActive } from "../lib/growth.js";
 import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
@@ -78,6 +80,7 @@ async function ensureInviteCode(userId: string, rename = false) {
   }
   if (!user.emailHash && isRealEmail(user.email)) {
     user = await prisma.user.update({ where: { id: userId }, data: { emailHash: emailHash(user.email) } });
+    void notifyContactsJoined(userId);
   }
   // A placeholder CHILI code gets a real one once we know your name.
   const wantsNew = !user.friendCode || (rename && user.friendCode.startsWith("CHILI") && codeStem(user.displayName) !== "CHILI");
@@ -95,6 +98,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 }
 
 function serializeMe(user: {
+  memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
   leaderboards?: boolean;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
@@ -120,6 +124,10 @@ function serializeMe(user: {
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
     memberSince: user.createdAt,
+    // Founding-member number for the Chili card ("No. 0142").
+    memberNo: user.memberNo ?? null,
+    // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
+    dietary: user.dietary ?? [],
     // Editors can hand-pick venue cover photos for everyone (see placePhotos.ts).
     admin: env.adminEmails.includes(user.email.toLowerCase()),
     // Apps older than this show "Update Chili to keep going" (lib/appVersion.ts). Null: any version is fine.
@@ -218,10 +226,10 @@ nativeRouter.post("/auth/google", async (req, res) => {
 // with Apple (sharing their real email) lands in the same account. Codes are bcrypt-hashed and last 10 minutes.
 
 const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
-const emailCodeSends = slidingWindow(5, 60 * 60_000);
-const emailCodeSendsByIp = slidingWindow(20, 60 * 60_000);
-const emailCodeChecks = slidingWindow(8, 15 * 60_000);
-const emailCodeChecksByIp = slidingWindow(30, 15 * 60_000);
+const emailCodeSends = slidingWindow(5, 60 * 60_000, "native.emailCodeSends");
+const emailCodeSendsByIp = slidingWindow(20, 60 * 60_000, "native.emailCodeSendsByIp");
+const emailCodeChecks = slidingWindow(8, 15 * 60_000, "native.emailCodeChecks");
+const emailCodeChecksByIp = slidingWindow(30, 15 * 60_000, "native.emailCodeChecksByIp");
 const emailField = z.string().trim().toLowerCase().email().max(200);
 
 /** Google Play's reviewers need a way in that doesn't depend on a real inbox: one fixed address and code, set in Railway. */
@@ -282,13 +290,18 @@ nativeRouter.post("/auth/dev", async (req, res) => {
 // The app calls this on every launch. A sign-in more than a week old gets a fresh 180-day token back, so someone
 // who keeps using Chili is never signed out by the clock (older apps ignore the extra field).
 const RENEW_AFTER_S = 7 * 24 * 3600;
+export const DIETARY = ["vegetarian", "vegan", "halal", "kosher", "no-pork", "no-alcohol", "gluten-free"] as const;
+
 nativeRouter.get("/me", requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: me(req).userId } });
   if (!user) return res.status(401).json({ error: "Account not found." });
   const iat = (req as typeof req & { auth?: { iat?: number } }).auth?.iat;
   const stale = typeof iat !== "number" || Date.now() / 1000 - iat > RENEW_AFTER_S;
   const token = stale ? signToken({ userId: user.id, email: user.email }, "180d") : undefined;
-  res.json({ user: serializeMe(await ensureInviteCode(user.id)), ...(token ? { token } : {}) });
+  markActive(user.id);
+  // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
+  const invitedCount = await prisma.user.count({ where: { sourceRef: user.id } });
+  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount }, ...(token ? { token } : {}) });
 });
 
 nativeRouter.patch("/me", requireAuth, async (req, res) => {
@@ -301,9 +314,13 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     shareSpend: z.boolean().optional(),
     leaderboards: z.boolean().optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
+    dietary: z.array(z.enum(DIETARY)).max(DIETARY.length).optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
-  const user = await prisma.user.update({ where: { id: me(req).userId }, data: body.data });
+  const data = body.data.dietary ? { ...body.data, dietary: [...new Set(body.data.dietary)] } : body.data;
+  const user = await prisma.user.update({ where: { id: me(req).userId }, data });
+  // A newcomer who just told us their name can now be announced to friends who have them in their contacts.
+  if (body.data.displayName) void notifyContactsJoined(user.id);
   res.json({ user: serializeMe(body.data.displayName ? await ensureInviteCode(user.id, true) : user) });
 });
 
@@ -603,7 +620,7 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
  * "Download my spots": everything you've put into Chili. JSON by default (profile, every visit, every list);
  * ?format=csv for one spreadsheet row per visit. Ten a day is plenty.
  */
-const exportsLimit = slidingWindow(10, 24 * 60 * 60_000);
+const exportsLimit = slidingWindow(10, 24 * 60 * 60_000, "native.exportsLimit");
 nativeRouter.get("/me/export", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!exportsLimit.take(userId)) return res.status(429).json(TOO_MANY);
@@ -787,11 +804,11 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
 });
 
 // Guessing friend codes or sweeping the user base by contact hashes: a person needs a handful of these a day, not hundreds.
-const inviteTries = slidingWindow(20, 3_600_000);        // 20 codes an hour
-const codeMisses = slidingWindow(10, 24 * 3_600_000);   // 10 wrong codes a day: plenty for typos, useless for guessing
-const matchTries = slidingWindow(10, 24 * 3_600_000);   // 10 contact lookups a day (up to 3,000 hashes each)
-const requestTries = slidingWindow(60, 24 * 3_600_000); // 60 friend requests a day
-const reportTries = slidingWindow(30, 24 * 3_600_000);  // 30 reports a day
+const inviteTries = slidingWindow(20, 3_600_000, "native.inviteTries");        // 20 codes an hour
+const codeMisses = slidingWindow(10, 24 * 3_600_000, "native.codeMisses");   // 10 wrong codes a day: plenty for typos, useless for guessing
+const matchTries = slidingWindow(10, 24 * 3_600_000, "native.matchTries");   // 10 contact lookups a day (up to 3,000 hashes each)
+const requestTries = slidingWindow(60, 24 * 3_600_000, "native.requestTries"); // 60 friend requests a day
+const reportTries = slidingWindow(30, 24 * 3_600_000, "native.reportTries");  // 30 reports a day
 
 /**
  * Typing someone's friend code sends them a friend request: they say yes before either of you sees the other's
@@ -880,6 +897,9 @@ nativeRouter.post("/friends/match", requireAuth, async (req, res) => {
     const matched = u.phoneHash && hashes.includes(u.phoneHash) ? u.phoneHash : u.emailHash;
     return { ...person(u), emailHash: matched, status };
   });
+  // Contacts not on Chili yet: remember their hashes, so this person hears when one of them joins.
+  const matchedHashes = new Set(found.flatMap((u) => [u.emailHash, u.phoneHash]).filter(Boolean));
+  void watchContacts(userId, hashes.filter((h) => !matchedHashes.has(h))).catch(() => {});
   res.json({ people });
 });
 
@@ -1039,7 +1059,7 @@ nwr["amenity"~"^(bar|pub|biergarten)$"]${around}->.b; .b out count;`;
   return { restaurant: totals[0], coffee: totals[1], bar: totals[2] };
 }
 
-const indexTries = slidingWindow(20, 3_600_000);
+const indexTries = slidingWindow(20, 3_600_000, "native.indexTries");
 /** One decimal place (about 11 km), without a separate "-0.0" cell. */
 const gridCoord = (x: number) => {
   const s = x.toFixed(1);

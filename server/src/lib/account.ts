@@ -31,6 +31,10 @@ export async function deleteAccount(userId: string) {
   // Guest links they sent stop working; links they opened forget who opened them.
   await prisma.outingGuest.deleteMany({ where: { invitedById: userId } });
   await prisma.outingGuest.updateMany({ where: { claimedById: userId }, data: { claimedById: null } });
+  // Crash reports stay (they're about the app, not the person) but forget whose phone sent them; people they
+  // brought in no longer point back at them.
+  await prisma.appDiagnostic.updateMany({ where: { userId }, data: { userId: null } });
+  await prisma.user.updateMany({ where: { sourceRef: userId }, data: { sourceRef: null } });
   // Same layout as cloudPhotos.ts: u/<userId>/<uuid>.<ext>
   await removePrefix(`u/${userId}/`);
   await Promise.all(spotPhotos.map(async ({ imageUrl }) => {

@@ -23,7 +23,7 @@ const MAX_VIDEOS_PER_VISIT = 3;
 const MAX_VIDEO_BYTES_PER_ACCOUNT = 3 * 1024 * 1024 * 1024;
 // Storage is paid by the gigabyte, so one account can't fill the bucket: about 40 GB at most, far past any real log.
 const MAX_PER_ACCOUNT = 5000;
-const reservations = slidingWindow(300, 24 * 3_600_000);
+const reservations = slidingWindow(300, 24 * 3_600_000, "cloudPhotos.reservations");
 const types = {
   "image/jpeg": "jpg", "image/heic": "heic", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov",
 } as const;

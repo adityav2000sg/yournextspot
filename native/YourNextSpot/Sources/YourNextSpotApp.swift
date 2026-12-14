@@ -498,6 +498,10 @@ struct BannerStack: View {
         .animation(.snappy, value: store.banner)
         .animation(.snappy, value: store.undoOffer)
         .animation(.snappy, value: store.retryOffer)
+        #if DEBUG
+        // -retryToast: shows "Couldn't save. Retry" a second after launch, for screenshots.
+        .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }
+        #endif
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: store.banner != nil || store.undoOffer != nil || store.retryOffer != nil || !net.online, initial: true) { _, on in
             if on { ToastWindow.shared.show(true) }

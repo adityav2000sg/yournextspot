@@ -103,6 +103,8 @@ enum NotificationArt {
 
     /// Still there 45 minutes later: you probably went in. Cancelled if you leave sooner or log it.
     static func scheduleDwell(_ p: Place, after seconds: TimeInterval = 45 * 60) {
+        // Home asks too, in "Waiting on you", once the question is due.
+        DwellLog.shared.record(p, at: Date.now.addingTimeInterval(max(60, seconds)))
         let c = UNMutableNotificationContent()
         c.title = "So... how was \(p.name)?"
         c.body = switch p.experience {
@@ -120,6 +122,7 @@ enum NotificationArt {
     }
 
     static func cancelDwell(_ placeID: String) {
+        DwellLog.shared.remove(placeID)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["dwell-" + placeID])
     }
 

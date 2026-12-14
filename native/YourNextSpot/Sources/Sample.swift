@@ -62,8 +62,8 @@ enum Sample {
         }
         let friends = [Friend(id: "f-priya", name: "Priya"), Friend(id: "f-arjun", name: "Arjun"), Friend(id: "f-mei", name: "Mei")]
         let feed = [
-            FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: sg ? "The buah keluak fried rice. Go." : "The fried chicken, in a takeaway box. Go."),
-            FriendVisit(id: "fv2", friend: friends[1], place: level33, visitDate: .now.addingTimeInterval(-90000), createdAt: .now.addingTimeInterval(-90000), rating: .solid, note: sg ? "View carries it, beer is fine." : "View carries it, drinks are fine."),
+            FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: sg ? "The buah keluak fried rice. Go." : "The fried chicken, in a takeaway box. Go.", social: VisitSocial(chilis: 4, chilied: true, comments: 3)),
+            FriendVisit(id: "fv2", friend: friends[1], place: level33, visitDate: .now.addingTimeInterval(-90000), createdAt: .now.addingTimeInterval(-90000), rating: .solid, note: sg ? "View carries it, beer is fine." : "View carries it, drinks are fine.", social: VisitSocial(chilis: 1, chilied: false, comments: 0)),
             FriendVisit(id: "fv3", friend: friends[0], place: tiong, visitDate: .now.addingTimeInterval(-260000), createdAt: .now.addingTimeInterval(-260000), rating: .goBack, note: "Kouign-amann still the best in town."),
             FriendVisit(id: "fv4", friend: friends[0], place: cicheti, visitDate: .now.addingTimeInterval(-172800), createdAt: .now.addingTimeInterval(-150000), rating: .obsessed, note: "Counter seats, always.", withYou: true),
         ]

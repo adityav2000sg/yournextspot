@@ -333,6 +333,8 @@ struct VisitDetailView: View {
                         Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // Friends' chilis and comments on it, once there are any.
+                    OwnVisitConversation(clientKey: visit.id)
                     HStack(spacing: 10) {
                         CreamButton(title: "Share", icon: "square.and.arrow.up") { onShare() }
                         CreamButton(title: "Delete", icon: "trash") { onDelete() }

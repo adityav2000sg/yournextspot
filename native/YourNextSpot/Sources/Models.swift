@@ -254,6 +254,14 @@ struct SpotList: Identifiable, Codable, Hashable {
     var emoji: String
     var places: [Place]
     var placeIDs: [String] { places.map(\.id) }
+    // What the server knows about it (none of it on a list that hasn't synced yet).
+    /// The server's own id for the list.
+    var serverId: String? = nil
+    /// Public: anyone with `shareUrl` sees it on the web, and Chili users can save it all ("Steal my list").
+    var shared: Bool? = nil
+    var shareUrl: String? = nil
+
+    var isShared: Bool { shared == true && shareUrl != nil }
 }
 
 struct AreaStamp: Identifiable {
@@ -903,6 +911,71 @@ final class Store: ObservableObject {
         return l.id
     }
 
+    /// "Save all to Chili" from someone's shared list: a new list of yours with all of it. Returns its ID.
+    @discardableResult
+    func newList(_ name: String, places ps: [Place]) -> String {
+        var seen = Set<String>()
+        let l = SpotList(id: "list-" + UUID().uuidString.prefix(12).lowercased(), name: name, emoji: "",
+                         places: ps.filter { seen.insert($0.id).inserted })
+        lists.insert(l, at: 0)
+        enqueue(.putList(l.id))
+        return l.id
+    }
+
+    /// Several spots onto the Hit list in one change (one sync, not one per spot). Returns how many were new.
+    @discardableResult
+    func addToHitList(_ ps: [Place]) -> Int {
+        var have = Set(wantToGo.map(\.id))
+        let more = ps.filter { have.insert($0.id).inserted }
+        guard !more.isEmpty else { return 0 }
+        wantToGo.insert(contentsOf: more, at: 0)
+        enqueue(.putList(Self.hitListKey))
+        return more.count
+    }
+
+    // MARK: Public lists (G2): a web page anyone can open, and "Save all to Chili" for people with the app
+
+    /// Your shared list with the most spots: the "Steal my list" story card links to it.
+    var bestSharedList: SpotList? {
+        lists.filter(\.isShared).max { $0.places.count < $1.places.count }
+    }
+
+    /// Turns a list's public page on or off. On, the server gives it a link (shareUrl) to send. Shows "Couldn't save.
+    /// Retry" when it doesn't land. Returns whether it did.
+    @discardableResult
+    func setShared(_ id: String, on: Bool) async -> Bool {
+        guard let i = lists.firstIndex(where: { $0.id == id }) else { return false }
+        if demo {
+            lists[i].shared = on
+            if on, lists[i].shareUrl == nil { lists[i].shareUrl = AppConfig.apiBase.appending(path: "l/demo-\(id)").absoluteString }
+            return true
+        }
+        return await saving(on ? "Couldn't share the list." : "Couldn't stop sharing it.") { [weak self] in
+            guard let self, var body = listBody(id) else { return }
+            body.shared = on
+            let (status, data) = try await API.sendReading("PUT", "/lists/\(id)", body: body)
+            guard (200..<300).contains(status) else { throw Self.listError(status, data) }
+            if let out = try? JSONDecoder.api.decode(ListDTO.Out.self, from: data) { adoptServer(out, for: id) }
+        }
+    }
+
+    /// What the server said about a list (its id and link), kept without touching the spots: an edit made while
+    /// this was on its way stays.
+    private func adoptServer(_ out: ListDTO.Out, for id: String) {
+        guard let i = lists.firstIndex(where: { $0.id == id }) else { return }
+        lists[i].serverId = out.listId ?? lists[i].serverId
+        lists[i].shared = out.shared
+        lists[i].shareUrl = out.shareUrl
+        save()
+    }
+
+    /// A refused list change as an error "saving" can show: the server's own words, or busy for a 5xx.
+    static func listError(_ status: Int, _ data: Data) -> APIError {
+        struct F: Decodable { let error: String? }
+        if status >= 500 || status == 429 { return .server(APIError.busy) }
+        return .server((try? JSONDecoder().decode(F.self, from: data))?.error ?? "That didn't work. Try again.")
+    }
+
     func renameList(_ id: String, to name: String) {
         guard let i = lists.firstIndex(where: { $0.id == id }), !name.isEmpty else { return }
         lists[i].name = name
@@ -1211,7 +1284,8 @@ final class Store: ObservableObject {
             }
             let local = lists.filter { waiting.contains("l:" + $0.id) }
             lists = lr.lists.items.filter { $0.clientKey != Self.hitListKey && !waiting.contains("l:" + $0.clientKey) }
-                .map { SpotList(id: $0.clientKey, name: $0.name, emoji: $0.emoji ?? "✨", places: $0.items.map { $0.place.place }) } + local
+                .map { SpotList(id: $0.clientKey, name: $0.name, emoji: $0.emoji ?? "✨", places: $0.items.map { $0.place.place },
+                                serverId: $0.listId, shared: $0.shared, shareUrl: $0.shareUrl) } + local
             await pullFriends()
             rebuildRankings()
             save()
@@ -1475,6 +1549,9 @@ final class Store: ObservableObject {
                 let more = l.places.filter { !ids.contains($0.id) }
                 if !more.isEmpty { lists[i].places += more; ops.append(.putList(l.id)) }
             } else {
+                // Comes back as yours alone: the old public link and server id belonged to the list as it was.
+                var l = l
+                l.serverId = nil; l.shared = nil; l.shareUrl = nil
                 lists.append(l); newLists += 1; ops.append(.putList(l.id))
             }
         }
@@ -1646,7 +1723,14 @@ struct ListDTO: Encodable {
     let name: String
     let emoji: String?
     let items: [Item]
-    struct Out: Decodable { let clientKey: String; let name: String; let emoji: String?; let items: [Item] }
+    /// Left out: stays as it is. True gives the list a public page (shareUrl); false takes it down.
+    var shared: Bool? = nil
+    struct Out: Decodable {
+        let clientKey: String; let name: String; let emoji: String?; let items: [Item]
+        var listId: String? = nil
+        var shared: Bool? = nil
+        var shareUrl: String? = nil
+    }
 }
 
 struct FeedItem: Decodable {

@@ -209,6 +209,7 @@ struct ListDetailView: View {
     @State private var adding = false
     @State private var saving: Place?
     @State private var sharing: ShareCardContent?
+    @State private var menuTaps = 0
     /// Select mode: tick spots, then move them to another list or take them off this one. `-selectList` starts in it.
     @State private var selecting = Launch.has("-selectList")
     @State private var picked: Set<String> = []
@@ -362,9 +363,21 @@ struct ListDetailView: View {
             if !isHitList && !selecting {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        // A public page for the list: anyone with the link sees it, Chili users can save it all.
+                        Button("Share this list", systemImage: "square.and.arrow.up") {
+                            menuTaps += 1
+                            Task { await PublicList.share(listID, store: store) }
+                        }
+                        if list?.isShared == true {
+                            Button("Stop sharing", systemImage: "eye.slash") {
+                                menuTaps += 1
+                                Task { if await store.setShared(listID, on: false) { store.banner = "The link doesn't open it any more." } }
+                            }
+                        }
                         Button("Rename", systemImage: "pencil") { renaming = true }
                         Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: { Image(systemName: "ellipsis.circle") }
+                    .sensoryFeedback(.impact(weight: .light), trigger: menuTaps)
                     .accessibilityLabel("List options")
                     .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete list", role: .destructive) { if let list { store.undoable("Deleted \(list.name)") { store.deleteList(list) }; dismiss() } }

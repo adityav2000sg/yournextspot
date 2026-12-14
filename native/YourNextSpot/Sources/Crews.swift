@@ -1,0 +1,892 @@
+import SwiftUI
+import MapKit
+
+// MARK: - Crews (R1): small groups of friends who eat out together. A shared list, a map of where the crew has been,
+// a group taste match, and whose turn it is to pick.
+
+struct CrewRef: Identifiable, Equatable { let id: String }
+
+/// A place as the server sends it back: every field may be missing, so one odd row never sinks the whole crew.
+struct LoosePlace: Decodable {
+    var key: String?, name: String?, experience: String?, cuisine: String?, area: String?
+    var city: String?, country: String?, lat: Double?, lng: Double?, applePlaceId: String?
+    var place: Place? {
+        guard let name, !name.isEmpty else { return nil }
+        let e = experience.flatMap(Experience.init(rawValue:)) ?? .restaurant
+        return Place(id: applePlaceId ?? key ?? name, name: name, experience: e, cuisine: cuisine ?? e.single, area: area ?? "",
+                     lat: lat ?? 0, lng: lng ?? 0, city: city ?? "", country: country ?? "")
+    }
+}
+
+struct CrewSummary: Decodable, Identifiable, Equatable {
+    let id: String
+    var name: String
+    var members: [Friend]
+    var places: Int
+    var nextPicker: Friend?
+}
+
+struct CrewDetail: Decodable {
+    struct Item: Decodable, Identifiable {
+        let placeKey: String
+        let place: Place
+        let addedBy: String?
+        var id: String { placeKey }
+        private enum K: String, CodingKey { case placeKey, place, addedBy }
+        init(placeKey: String, place: Place, addedBy: String?) { self.placeKey = placeKey; self.place = place; self.addedBy = addedBy }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            placeKey = try c.decode(String.self, forKey: .placeKey)
+            let loose = try? c.decode(LoosePlace.self, forKey: .place)
+            guard let p = loose?.place else { throw DecodingError.dataCorruptedError(forKey: .place, in: c, debugDescription: "No place") }
+            place = p
+            addedBy = try? c.decodeIfPresent(String.self, forKey: .addedBy)
+        }
+    }
+    struct Pin: Decodable {
+        let by: String
+        let place: Place
+        private enum K: String, CodingKey { case by, place }
+        init(by: String, place: Place) { self.by = by; self.place = place }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: K.self)
+            by = try c.decode(String.self, forKey: .by)
+            guard let p = (try? c.decode(LoosePlace.self, forKey: .place))?.place, p.lat != 0 || p.lng != 0 else {
+                throw DecodingError.dataCorruptedError(forKey: .place, in: c, debugDescription: "No place")
+            }
+            place = p
+        }
+    }
+    struct Match: Decodable { let agreement: Int; let pairs: Int }
+
+    let id: String
+    var name: String
+    var members: [Friend]
+    var nextPicker: Friend?
+    var list: [Item]
+    var map: [Pin]
+    var match: Match?
+
+    private enum K: String, CodingKey { case id, name, members, nextPicker, list, map, match }
+    init(id: String, name: String, members: [Friend], nextPicker: Friend?, list: [Item], map: [Pin], match: Match?) {
+        self.id = id; self.name = name; self.members = members; self.nextPicker = nextPicker; self.list = list; self.map = map; self.match = match
+    }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        members = (try? c.decode([Friend].self, forKey: .members)) ?? []
+        nextPicker = try? c.decodeIfPresent(Friend.self, forKey: .nextPicker)
+        list = (try? c.decode([Lossy<Item>].self, forKey: .list))?.compactMap(\.value) ?? []
+        map = (try? c.decode([Lossy<Pin>].self, forKey: .map))?.compactMap(\.value) ?? []
+        match = try? c.decodeIfPresent(Match.self, forKey: .match)
+    }
+    private struct Lossy<T: Decodable>: Decodable {
+        let value: T?
+        init(from d: Decoder) throws { value = try? T(from: d) }
+    }
+}
+
+@MainActor
+final class Crews: ObservableObject {
+    static let shared = Crews()
+    @Published private(set) var all: [CrewSummary] = []
+    @Published private(set) var loadFailed = false
+    @Published private(set) var details: [String: CrewDetail] = [:]
+    @Published private(set) var detailFailed: Set<String> = []
+
+    static let maxMembers = 20
+
+    /// You, as a crew member.
+    var me: Friend {
+        if let u = Session.shared.user { return Friend(id: u.id, name: u.displayName ?? "You", avatarVersion: u.avatarVersion) }
+        return Friend(id: "me", name: "You")
+    }
+    func isMe(_ f: Friend?) -> Bool { f?.id == me.id }
+
+    // MARK: Reads
+
+    func load() async {
+        if AppConfig.demo { seedDemo(); return }
+        guard Session.shared.user != nil else { return }
+        struct Out: Decodable { let crews: [CrewSummary] }
+        do {
+            let r: Out = try await API.call("GET", "/crews")
+            all = r.crews
+            loadFailed = false
+        } catch {
+            loadFailed = true
+        }
+    }
+
+    func loadDetail(_ id: String) async {
+        if AppConfig.demo { seedDemo(); return }
+        do {
+            let d: CrewDetail = try await API.call("GET", "/crews/\(id)")
+            details[id] = d
+            detailFailed.remove(id)
+            if let i = all.firstIndex(where: { $0.id == id }) {
+                all[i].name = d.name; all[i].members = d.members; all[i].places = d.list.count; all[i].nextPicker = d.nextPicker
+            }
+        } catch {
+            detailFailed.insert(id)
+        }
+    }
+
+    // MARK: Writes (each one says "Couldn't save. Retry" when it doesn't land)
+
+    /// Returns the new crew's id.
+    func create(name: String, memberIds: [String]) async -> String? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if AppConfig.demo {
+            let id = "demo-crew-\(UUID().uuidString.prefix(6))"
+            let members = [me] + Store.shared.friends.filter { memberIds.contains($0.id) }
+            details[id] = CrewDetail(id: id, name: name, members: members, nextPicker: me, list: [], map: [], match: nil)
+            all.insert(CrewSummary(id: id, name: name, members: members, places: 0, nextPicker: me), at: 0)
+            return id
+        }
+        struct Body: Encodable { let name: String; let memberIds: [String] }
+        struct Out: Decodable { let id: String }
+        var made: String?
+        let ok = await Store.shared.saving("Couldn't start the crew.") { [weak self] in
+            let r: Out = try await API.call("POST", "/crews", body: Body(name: name, memberIds: memberIds))
+            made = r.id
+            await self?.load()
+        }
+        return ok ? made : nil
+    }
+
+    func rename(_ id: String, to name: String) async {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        if AppConfig.demo { patch(id) { $0.name = name }; return }
+        struct Body: Encodable { let name: String }
+        await Store.shared.saving("Couldn't rename the crew.") { [weak self] in
+            let _: API.Empty = try await API.call("PUT", "/crews/\(id)", body: Body(name: name))
+            await self?.loadDetail(id)
+        }
+    }
+
+    func add(_ id: String, people: [String]) async {
+        guard !people.isEmpty else { return }
+        if AppConfig.demo {
+            let more = Store.shared.friends.filter { people.contains($0.id) }
+            patch(id) { d in d.members += more.filter { f in !d.members.contains(where: { $0.id == f.id }) } }
+            return
+        }
+        struct Body: Encodable { let addIds: [String] }
+        await Store.shared.saving("Couldn't add them to the crew.") { [weak self] in
+            let _: API.Empty = try await API.call("PUT", "/crews/\(id)", body: Body(addIds: people))
+            await self?.loadDetail(id)
+        }
+    }
+
+    func addPlace(_ id: String, _ place: Place) async {
+        guard details[id]?.list.contains(where: { $0.placeKey == place.id }) != true else { return }
+        let before = details[id]
+        patch(id) { $0.list.insert(.init(placeKey: place.id, place: place, addedBy: self.me.id), at: 0) }
+        if AppConfig.demo { return }
+        struct Body: Encodable { let placeKey: String; let place: PlaceDTO }
+        let ok = await Store.shared.saving("Couldn't add \(place.name) to the crew list.") { [weak self] in
+            let _: API.Empty = try await API.call("POST", "/crews/\(id)/list", body: Body(placeKey: place.id, place: PlaceDTO(place)))
+            await self?.loadDetail(id)
+        }
+        if !ok, let before { details[id] = before }
+    }
+
+    func removePlace(_ id: String, _ item: CrewDetail.Item) async {
+        let before = details[id]
+        patch(id) { $0.list.removeAll { $0.placeKey == item.placeKey } }
+        if AppConfig.demo { return }
+        let ok = await Store.shared.saving("Couldn't take \(item.place.name) off the list.") { [weak self] in
+            let _: API.Empty = try await API.call("DELETE", "/crews/\(id)/list/\(item.placeKey)")
+            await self?.loadDetail(id)
+        }
+        if !ok, let before { details[id] = before }
+    }
+
+    /// Whoever's turn it was has picked: the turn moves on.
+    func picked(_ id: String) async {
+        if AppConfig.demo {
+            patch(id) { d in
+                let i = d.members.firstIndex { $0.id == d.nextPicker?.id } ?? -1
+                d.nextPicker = d.members.isEmpty ? nil : d.members[(i + 1) % d.members.count]
+            }
+            return
+        }
+        struct Out: Decodable { let nextPicker: Friend? }
+        await Store.shared.saving("Couldn't pass the turn on.") { [weak self] in
+            let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: [String: String]())
+            self?.patch(id) { $0.nextPicker = r.nextPicker }
+        }
+    }
+
+    /// Returns whether you're out.
+    func leave(_ id: String) async -> Bool {
+        if AppConfig.demo { drop(id); return true }
+        return await Store.shared.saving("Couldn't leave the crew.") { [weak self] in
+            let _: API.Empty = try await API.call("POST", "/crews/\(id)/leave", body: [String: String]())
+            self?.drop(id)
+        }
+    }
+
+    private func drop(_ id: String) {
+        all.removeAll { $0.id == id }
+        details[id] = nil
+    }
+
+    /// Changes the crew here, and its row in Friends to match.
+    private func patch(_ id: String, _ change: (inout CrewDetail) -> Void) {
+        guard var d = details[id] else { return }
+        change(&d)
+        details[id] = d
+        if let i = all.firstIndex(where: { $0.id == id }) {
+            all[i].name = d.name; all[i].members = d.members; all[i].places = d.list.count; all[i].nextPicker = d.nextPicker
+        }
+    }
+
+    // MARK: Demo (-demo): one crew of you and three friends, four places on its list, Priya to pick
+
+    private var seeded = false
+    private func seedDemo() {
+        guard !seeded else { return }
+        seeded = true
+        let store = Store.shared
+        let friends = store.friends
+        guard !friends.isEmpty else { seeded = false; return }
+        let members = [me] + friends.prefix(3)
+        let picks = ["odette", "burnt-ends", "candlenut", "tippling"].map { DemoSpots.place($0) }
+        let adders = members.map(\.id)
+        let list = picks.enumerated().map { i, p in CrewDetail.Item(placeKey: p.id, place: p, addedBy: adders[i % adders.count]) }
+        var pins: [CrewDetail.Pin] = store.visits.map { .init(by: me.id, place: $0.place) }
+        pins += store.friendVisits.map { .init(by: $0.friend.id, place: $0.place) }
+        let id = "demo-crew"
+        let d = CrewDetail(id: id, name: "Thursday dinner lot", members: members, nextPicker: members.count > 1 ? members[1] : me,
+                           list: list, map: pins, match: .init(agreement: 78, pairs: 6))
+        details[id] = d
+        all = [CrewSummary(id: id, name: d.name, members: d.members, places: d.list.count, nextPicker: d.nextPicker)]
+    }
+}
+
+// MARK: - Friends: the Crews section (one card, a row per crew, and Start a crew)
+
+struct CrewsSection: View {
+    @ObservedObject private var crews = Crews.shared
+    @State private var creating = false
+    var onOpen: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Crews").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
+                .accessibilityAddTraits(.isHeader)
+            if crews.all.isEmpty && crews.loadFailed {
+                LoadFailedRow(title: "Couldn't load your crews.") { await crews.load() }
+            } else {
+                EmberRowGroup {
+                    ForEach(crews.all) { c in row(c) }
+                    Button { creating = true } label: {
+                        EmberRowLabel(icon: "person.3.fill", title: crews.all.isEmpty ? "Start a crew" : "Start another crew",
+                                      subtitle: crews.all.isEmpty ? "The people you always eat with: a shared list, a group taste match and whose turn it is to pick" : nil)
+                    }
+                    .buttonStyle(.row)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            }
+        }
+        .task { await crews.load() }
+        .sheet(isPresented: $creating) {
+            CrewCreateSheet { id in onOpen(id) }
+        }
+    }
+
+    private func row(_ c: CrewSummary) -> some View {
+        Button { onOpen(c.id) } label: {
+            HStack(spacing: 14) {
+                CrewFaces(people: c.members, size: 30, ring: Theme.card)
+                    .frame(minWidth: 38, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                EmberChevron()
+            }
+            .padding(.vertical, 12)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the crew")
+    }
+
+    private func subtitle(_ c: CrewSummary) -> String {
+        let turn: String? = c.nextPicker.map { crews.isMe($0) ? "Your turn to pick" : "\(TasteMatch.first($0.name))'s turn to pick" }
+        let places = c.places == 0 ? nil : "\(c.places) \(c.places == 1 ? "place" : "places") on the list"
+        return [turn, places].compactMap { $0 }.joined(separator: " · ").ifEmpty("\(c.members.count) of you")
+    }
+}
+
+/// Overlapping faces, with "+3" when there are more.
+struct CrewFaces: View {
+    let people: [Friend]
+    var size: CGFloat = 30
+    var ring: Color = Theme.ground
+    var max = 4
+    var body: some View {
+        HStack(spacing: -size * 0.32) {
+            ForEach(people.prefix(max), id: \.id) { f in
+                Avatar(friend: f, size: size).overlay(Circle().strokeBorder(ring, lineWidth: 2))
+            }
+            if people.count > max {
+                Text("+\(people.count - max)").font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(Ember.ink)
+                    .frame(width: size, height: size)
+                    .background(Circle().fill(Ember.wash))
+                    .overlay(Circle().strokeBorder(ring, lineWidth: 2))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(people.map(\.name).joined(separator: ", "))
+    }
+}
+
+// MARK: - Picking friends for a crew: a grid of faces
+
+struct CrewPeopleGrid: View {
+    let friends: [Friend]
+    @Binding var chosen: Set<String>
+    var limit: Int
+    @State private var taps = 0
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 10)], alignment: .leading, spacing: 16) {
+            ForEach(friends) { f in
+                FriendPickFace(friend: f, on: chosen.contains(f.id)) {
+                    taps += 1
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        if chosen.contains(f.id) { chosen.remove(f.id) } else if chosen.count < limit { chosen.insert(f.id) }
+                    }
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: taps)
+    }
+}
+
+// MARK: - Start a crew: name it, pick friends, Start the crew
+
+struct CrewCreateSheet: View {
+    var onCreated: (String) -> Void
+    @EnvironmentObject var store: Store
+    @ObservedObject private var crews = Crews.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var chosen: Set<String> = []
+    @State private var saving = false
+    @FocusState private var naming: Bool
+
+    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !chosen.isEmpty && !saving }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    Text("The people you always end up eating with. You get a shared list, a map of where you've all been, and a fair rotation of who picks.")
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 10) {
+                        EmberTitle(title: "Name it").accessibilityAddTraits(.isHeader)
+                        TextField("Thursday dinner lot", text: $name)
+                            .font(.system(.body, weight: .semibold))
+                            .focused($naming)
+                            .submitLabel(.done)
+                            .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
+                            .padding(.horizontal, 16).frame(minHeight: 52)
+                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        EmberTitle(title: "Who's in", count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
+                        if store.friends.isEmpty {
+                            Text("Add friends first. A crew is made of people who've said yes to you.")
+                                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            CrewPeopleGrid(friends: store.friends, chosen: $chosen, limit: Crews.maxMembers - 1)
+                        }
+                    }
+                }
+                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.ground)
+            .navigationTitle("Start a crew")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .solidTopEdge()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    Hairline()
+                    EmberButton(title: saving ? "Starting…" : "Start the crew", icon: "person.3.fill") { Task { await create() } }
+                        .disabled(!ready).opacity(ready ? 1 : 0.5)
+                        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                }
+                .background(Theme.ground)
+            }
+        }
+        .presentationBackground(Theme.ground)
+        .onAppear { naming = true }
+    }
+
+    private func create() async {
+        saving = true
+        defer { saving = false }
+        guard let id = await crews.create(name: name, memberIds: Array(chosen)) else { return }
+        dismiss()
+        onCreated(id)
+    }
+}
+
+// MARK: - The crew page
+
+struct CrewView: View {
+    let crewId: String
+    @EnvironmentObject var store: Store
+    @ObservedObject private var crews = Crews.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding = false
+    @State private var renaming = false
+    @State private var addingPeople = false
+    @State private var confirmingLeave = false
+    @State private var leaving = false
+    @State private var passing = false
+    @State private var turns = 0
+
+    private var crew: CrewDetail? { crews.details[crewId] }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                if let c = crew {
+                    content(c, proxy: proxy)
+                } else if crews.detailFailed.contains(crewId) {
+                    LoadFailedRow(title: "Couldn't load the crew.") { await crews.loadDetail(crewId) }
+                        .padding(.horizontal, Theme.margin).padding(.top, 20)
+                } else {
+                    ProgressView().tint(Ember.ink3).frame(maxWidth: .infinity).padding(.top, 80)
+                }
+            }
+        }
+        .background(Theme.ground)
+        .navigationTitle(crew?.name ?? "Crew")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .solidTopEdge()
+        .toolbar {
+            if let c = crew {
+                ToolbarItem(placement: .topBarTrailing) { menu(c) }
+            }
+        }
+        .task { await crews.loadDetail(crewId) }
+        .refreshable { await crews.loadDetail(crewId) }
+        .sheet(isPresented: $adding) { CrewAddPlaceSheet(crewId: crewId).environmentObject(store) }
+        .sheet(isPresented: $renaming) { CrewRenameSheet(crewId: crewId, name: crew?.name ?? "") }
+        .sheet(isPresented: $addingPeople) { CrewAddPeopleSheet(crewId: crewId).environmentObject(store) }
+        .sensoryFeedback(.impact(weight: .medium), trigger: turns)
+    }
+
+    @ViewBuilder private func content(_ c: CrewDetail, proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if confirmingLeave {
+                leaveConfirm(c).padding(.bottom, 20).transition(.opacity).id("leave")
+            }
+            header(c)
+            whoseTurn(c).padding(.top, 36)
+            theList(c).padding(.top, 40)
+            if !pins(c).isEmpty { theMap(c).padding(.top, 40) }
+        }
+        .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+        .animation(.easeOut(duration: 0.2), value: confirmingLeave)
+        .onChange(of: confirmingLeave) { _, on in if on { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("leave", anchor: .top) } } }
+    }
+
+    // MARK: Header: name, faces, group taste match (the taste match band, for the whole crew)
+
+    private func header(_ c: CrewDetail) -> some View {
+        let cream = Ember.cream
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                CrewFaces(people: c.members, size: 44, ring: Ember.bandA, max: 5)
+                Text(c.members.count == 1 ? "Just you so far" : "\(c.members.count) of you")
+                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(cream.opacity(0.78))
+                Spacer(minLength: 0)
+            }
+            Text(c.name).font(Typo.display(36)).tracking(-1).foregroundStyle(cream)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Group taste match").font(.system(.subheadline, weight: .semibold)).foregroundStyle(cream.opacity(0.78))
+                if let m = c.match {
+                    let v = TasteMatch.verdict(m.agreement)
+                    Text("\(m.agreement)%").font(Typo.display(72)).tracking(-2.4).monospacedDigit().foregroundStyle(cream)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(v.name).font(Typo.display(24)).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
+                    Text("Averaged over \(m.pairs) \(m.pairs == 1 ? "pair" : "pairs") of you with enough places in common.")
+                        .font(.system(.footnote)).foregroundStyle(.white.opacity(0.62)).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Not enough places in common yet. Eat out together and it turns up.")
+                        .font(Typo.display(22)).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ember.band, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .environment(\.colorScheme, .dark)
+    }
+
+    // MARK: Whose turn
+
+    private func whoseTurn(_ c: CrewDetail) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            EmberTitle(title: "Whose turn").accessibilityAddTraits(.isHeader)
+            if let p = c.nextPicker {
+                HStack(spacing: 14) {
+                    Avatar(friend: p, size: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(crews.isMe(p) ? "Your turn to pick" : "\(TasteMatch.first(p.name))'s turn to pick")
+                            .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(after(c).map { "Then \(crews.isMe($0) ? "you" : TasteMatch.first($0.name))" } ?? "Pick somewhere, then tap Picked")
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    EmberButton(title: passing ? "…" : "Picked", height: 40, wide: false) {
+                        turns += 1
+                        Task { passing = true; await crews.picked(crewId); passing = false }
+                    }
+                    .disabled(passing)
+                    .accessibilityHint("Passes the turn to the next person")
+                }
+                .padding(14)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .animation(.easeOut(duration: 0.2), value: p.id)
+            }
+        }
+    }
+
+    private func after(_ c: CrewDetail) -> Friend? {
+        guard c.members.count > 1, let i = c.members.firstIndex(where: { $0.id == c.nextPicker?.id }) else { return nil }
+        return c.members[(i + 1) % c.members.count]
+    }
+
+    // MARK: The crew list
+
+    private func theList(_ c: CrewDetail) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            EmberTitle(title: "The list", count: c.list.isEmpty ? nil : "\(c.list.count)").accessibilityAddTraits(.isHeader)
+            EmberRowGroup {
+                ForEach(c.list) { item in listRow(item, c) }
+                Button { adding = true } label: {
+                    EmberRowLabel(icon: "plus", title: "Add a place",
+                                  subtitle: c.list.isEmpty ? "From your I want to go, or search for any restaurant, café or bar" : nil)
+                }
+                .buttonStyle(.row)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 2)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        }
+    }
+
+    private func listRow(_ item: CrewDetail.Item, _ c: CrewDetail) -> some View {
+        HStack(spacing: 12) {
+            NavigationLink(value: Route.place(item.place)) {
+                HStack(spacing: 12) {
+                    PlaceThumb(place: item.place, size: CGSize(width: 96, height: 96), corner: 11).frame(width: 48, height: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                        Text(rowLine(item, c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+            Menu {
+                Button(role: .destructive) { Task { await crews.removePlace(crewId, item) } } label: {
+                    Label("Take off the list", systemImage: "minus.circle")
+                }
+            } label: {
+                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.3).foregroundStyle(Ember.ink3)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("More for \(item.place.name)")
+        }
+        .accessibilityAction(named: "Take off the list") { Task { await crews.removePlace(crewId, item) } }
+    }
+
+    private func rowLine(_ item: CrewDetail.Item, _ c: CrewDetail) -> String {
+        let by = item.addedBy.flatMap { id in c.members.first { $0.id == id } }
+        let who = by.map { crews.isMe($0) ? "Added by you" : "Added by \(TasteMatch.first($0.name))" }
+        return [item.place.subtitle.isEmpty ? nil : item.place.subtitle, who].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    // MARK: The map: where the crew has been (members who share their spots)
+
+    private struct MapPin: Identifiable { let id: String; let place: Place; let who: Friend }
+
+    private func pins(_ c: CrewDetail) -> [MapPin] {
+        var seen = Set<String>()
+        var out: [MapPin] = []
+        for p in c.map where out.count < 150 {
+            guard seen.insert(p.place.id).inserted, let who = c.members.first(where: { $0.id == p.by }) else { continue }
+            out.append(MapPin(id: p.place.id, place: p.place, who: who))
+        }
+        return out
+    }
+
+    /// Framed on the crew's busiest city, so one trip abroad doesn't zoom out to the planet.
+    private func framing(_ all: [MapPin]) -> MapCameraPosition {
+        let main = Dictionary(grouping: all, by: { $0.place.city }).max { $0.value.count < $1.value.count }?.value ?? all
+        let lats = main.map(\.place.lat), lngs = main.map(\.place.lng)
+        let span = max(0.04, min(40, max((lats.max() ?? 0) - (lats.min() ?? 0), (lngs.max() ?? 0) - (lngs.min() ?? 0)) * 1.4))
+        let centre = CLLocationCoordinate2D(latitude: ((lats.max() ?? 0) + (lats.min() ?? 0)) / 2, longitude: ((lngs.max() ?? 0) + (lngs.min() ?? 0)) / 2)
+        return .region(MKCoordinateRegion(center: centre, span: .init(latitudeDelta: span, longitudeDelta: span)))
+    }
+
+    private func theMap(_ c: CrewDetail) -> some View {
+        let all = pins(c)
+        return VStack(alignment: .leading, spacing: 10) {
+            EmberTitle(title: "Where you've been", count: "\(all.count)").accessibilityAddTraits(.isHeader)
+            Map(initialPosition: framing(all)) {
+                ForEach(all) { p in
+                    Annotation(p.place.name, coordinate: p.place.coordinate, anchor: .center) {
+                        Avatar(friend: p.who, size: 24).overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+            .allowsHitTesting(false)
+            .frame(height: 240)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .accessibilityLabel("Map of \(all.count) places the crew has been")
+            Text("Each face is who went. Only people who share their spots show up here.")
+                .font(.system(.footnote)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: ••• and leaving
+
+    private func menu(_ c: CrewDetail) -> some View {
+        Menu {
+            Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
+            Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }
+                .disabled(c.members.count >= Crews.maxMembers)
+            Divider()
+            Button(role: .destructive) { confirmingLeave = true } label: { Label("Leave crew", systemImage: "rectangle.portrait.and.arrow.right") }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Crew options")
+    }
+
+    private func leaveConfirm(_ c: CrewDetail) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Leave \(c.name)?").font(Typo.display(22)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+            Text(c.members.count <= 1 ? "You're the last one in, so the crew and its list go with you."
+                                      : "The crew carries on without you. Someone can add you back later.")
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 16) {
+                EmberButton(title: leaving ? "Leaving…" : "Leave crew", height: 44, wide: false) {
+                    Task {
+                        leaving = true
+                        let out = await crews.leave(crewId)
+                        leaving = false
+                        if out { dismiss() }
+                    }
+                }
+                .disabled(leaving)
+                TextLink(title: "Stay", chevron: false) { confirmingLeave = false }
+                    .frame(minHeight: 44)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.ember.opacity(0.5), lineWidth: 1))
+    }
+}
+
+// MARK: - Add a place to the crew list: from I want to go, or any search
+
+struct CrewAddPlaceSheet: View {
+    let crewId: String
+    @EnvironmentObject var store: Store
+    @ObservedObject private var crews = Crews.shared
+    @StateObject private var search = PlaceSearch()
+    @Environment(\.dismiss) private var dismiss
+    @State private var taps = 0
+
+    private var onList: Set<String> { Set(crews.details[crewId]?.list.map(\.placeKey) ?? []) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if search.query.trimmingCharacters(in: .whitespaces).count < 2 {
+                    Section {
+                        if store.wantToGo.isEmpty {
+                            Text("Nothing on your I want to go yet. Search for a place instead.")
+                                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).listRowBackground(emberRow)
+                        }
+                        ForEach(store.wantToGo) { p in row(p) }
+                    } header: { Text("From I want to go") }
+                } else {
+                    Section {
+                        if search.items.isEmpty && !search.loading {
+                            Text("No restaurants, cafés or bars by that name. Try fewer words.")
+                                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).listRowBackground(emberRow)
+                        }
+                        ForEach(search.items, id: \.self) { item in row(Place(item: item)) }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search restaurants, cafés and bars")
+            .navigationTitle("Add to the crew list")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .sensoryFeedback(.selection, trigger: taps)
+        }
+        .presentationBackground(Theme.ground)
+    }
+
+    private func row(_ p: Place) -> some View {
+        let on = onList.contains(p.id)
+        return Button {
+            taps += 1
+            guard !on else { return }
+            Task { await crews.addPlace(crewId, p) }
+        } label: {
+            HStack(spacing: 12) {
+                PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").scaledFont(22, cap: 1.3)
+                    .foregroundStyle(on ? Ember.ember : Ember.ink3)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(emberRow)
+        .accessibilityLabel(on ? "\(p.name), on the crew list" : "Add \(p.name)")
+    }
+}
+
+// MARK: - Rename
+
+struct CrewRenameSheet: View {
+    let crewId: String
+    @State var name: String
+    @ObservedObject private var crews = Crews.shared
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let ready = !name.trimmingCharacters(in: .whitespaces).isEmpty
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                TextField("Crew name", text: $name)
+                    .font(.system(.body, weight: .semibold))
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit { if ready { save() } }
+                    .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
+                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                EmberButton(title: "Save") { save() }
+                    .disabled(!ready).opacity(ready ? 1 : 0.5)
+                Spacer()
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 12)
+            .background(Theme.ground)
+            .navigationTitle("Rename the crew")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+        }
+        .presentationDetents([.height(240)])
+        .presentationBackground(Theme.ground)
+        .onAppear { focused = true }
+    }
+
+    private func save() {
+        let n = name
+        dismiss()
+        Task { await crews.rename(crewId, to: n) }
+    }
+}
+
+// MARK: - Add people
+
+struct CrewAddPeopleSheet: View {
+    let crewId: String
+    @EnvironmentObject var store: Store
+    @ObservedObject private var crews = Crews.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Set<String> = []
+
+    var body: some View {
+        let inCrew = Set(crews.details[crewId]?.members.map(\.id) ?? [])
+        let free = store.friends.filter { !inCrew.contains($0.id) }
+        let room = max(0, Crews.maxMembers - inCrew.count)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if free.isEmpty {
+                        Text("Every friend you've got is in already. Add more friends, then bring them in.")
+                            .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Only your friends can go in. They get a notification that they're in.")
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        CrewPeopleGrid(friends: free, chosen: $chosen, limit: room)
+                    }
+                }
+                .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Add people")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !free.isEmpty {
+                    VStack(spacing: 0) {
+                        Hairline()
+                        EmberButton(title: chosen.isEmpty ? "Pick who to add" : "Add \(chosen.count)", icon: "person.badge.plus") {
+                            let ids = Array(chosen)
+                            dismiss()
+                            Task { await crews.add(crewId, people: ids) }
+                        }
+                        .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
+                        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                    }
+                    .background(Theme.ground)
+                }
+            }
+        }
+        .presentationBackground(Theme.ground)
+    }
+}

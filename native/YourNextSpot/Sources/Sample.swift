@@ -68,7 +68,8 @@ enum Sample {
             FriendVisit(id: "fv4", friend: friends[0], place: cicheti, visitDate: .now.addingTimeInterval(-172800), createdAt: .now.addingTimeInterval(-150000), rating: .obsessed, note: "Counter seats, always.", withYou: true),
         ]
         let lists = [
-            SpotList(id: "l1", name: "Date night", emoji: "🕯️", places: [cicheti, kiln, burnt, candlenut]),
+            SpotList(id: "l1", name: "Date night", emoji: "🕯️", places: [cicheti, kiln, burnt, candlenut],
+                     serverId: "demo-l1", shared: true, shareUrl: AppConfig.apiBase.appending(path: "l/demo").absoluteString),
             SpotList(id: "l2", name: "Fancy-ish", emoji: "🥂", places: [tippling, level33, brat]),
             SpotList(id: "l3", name: "Cheap and cheerful", emoji: "🍜", places: [maxwell, bao, dishoom]),
             SpotList(id: "l4", name: "Laptop cafés", emoji: "💻", places: [commonMan, prufrock, atlasCoffee]),

@@ -324,7 +324,11 @@ struct VisitDetailView: View {
                     if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: "What you had") }
                     facts
                     // A shared visit: who else came, how they rated it, their photos and the split.
-                    if visit.outingId != nil { TogetherSection(visit: visit) } else { GuestLinksSection(visit: visit) }
+                    if visit.outingId != nil { TogetherSection(visit: visit) } else {
+                        // A friend who looks like they were there: one tap links it for both of you.
+                        PastVisitLine(visitID: visit.id)
+                        GuestLinksSection(visit: visit)
+                    }
                     if !visit.note.isEmpty {
                         Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
@@ -346,6 +350,7 @@ struct VisitDetailView: View {
         }
         .solidTopEdge()
         .background(Theme.ground)
+        .task { if visit.outingId == nil { await PastVisits.shared.load() } }
         .overlay(alignment: .top) {
             HStack {
                 IconCircle(icon: "xmark", label: "Close", size: 40, overImagery: !scrolled) { dismiss() }

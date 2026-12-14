@@ -71,6 +71,7 @@ struct RootView: View {
     @EnvironmentObject var showdown: Showdown
     @ObservedObject private var trips = Trips.shared
     @ObservedObject private var router = AppRouter.shared
+    @ObservedObject private var past = PastVisits.shared
     @Environment(\.scenePhase) private var phase
     @AppStorage("onboarded") private var onboarded = false
     @State private var tab = Launch.value("-tab") ?? "home"
@@ -183,6 +184,9 @@ struct RootView: View {
         .sheet(item: $trips.logPlace, onDismiss: { trips.logDate = nil }) { p in
             LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
+        .sheet(isPresented: $past.presented) { PastVisitsSheet().environmentObject(store).environmentObject(session) }
+        // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
+        .task(id: session.user?.id) { await offerPastVisits() }
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         .sheet(item: $trips.showPlace) { p in
@@ -192,6 +196,11 @@ struct RootView: View {
             #if DEBUG
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }
+            if Launch.once("-pastVisits") {
+                try? await Task.sleep(for: .seconds(1.2))
+                await past.load(force: true)
+                past.presented = true
+            }
             if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
             #endif
             if Launch.value("-showdown") != nil {
@@ -265,8 +274,19 @@ struct RootView: View {
     /// The one-time photo question, a few seconds in, never over onboarding or an invite.
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
-        guard !onboarding, !firstRun, pendingInvite == nil, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
+        guard !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
         askPhotos = true
+    }
+
+    /// Once, the first time this version opens signed in, and only when there's something to link. Never over
+    /// onboarding or another sheet; if one's up, it waits for the next launch.
+    private func offerPastVisits() async {
+        guard !AppConfig.demo, session.user != nil, API.token != nil, !past.offered else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        await past.load(force: true)
+        guard !Task.isCancelled, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
+              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.open.isEmpty else { return }
+        past.offer()
     }
 
     private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }

@@ -346,16 +346,25 @@ struct OutingInviteSheet: View {
             }
             if !o.names.isEmpty { whoCame(o) }
             if o.invited {
+                // Logged it yourself already (often a past visit a friend has just linked): link yours rather than
+                // logging it twice. Your rating, rank and notes stay as they are; only the shared details join up.
+                let mine = o.yourMatch.flatMap { m in store.visits.first { $0.id == m && $0.outingId == nil } }
                 VStack(spacing: 10) {
-                    PrimaryButton(title: "Add your rating") { taps += 1; rating = true }
-                    if let match = o.yourMatch, let mine = store.visits.first(where: { $0.id == match }) {
-                        SecondaryButton(title: "You logged this too. Link them") {
+                    if let mine {
+                        Text("You logged \(place.name) that day too. Link it and your rating stays yours.")
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        PrimaryButton(title: "Link my visit") {
                             taps += 1
+                            Haptics.verdictSaved()
                             store.link(mine.id, toOuting: o.id)
                             outings.joined(o.id)
                             store.banner = "Linked with \(o.inviterName)'s visit."
                             dismiss()
                         }
+                    } else {
+                        PrimaryButton(title: "Add your rating") { taps += 1; rating = true }
                     }
                     Button("Wasn't me") {
                         taps += 1
@@ -410,7 +419,9 @@ struct OutingInviteRows: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(o.inviterName) logged \(o.place.name) with you").font(Typo.headline).foregroundStyle(Theme.ink)
                             .lineLimit(2).multilineTextAlignment(.leading)
-                        Text("Add your rating and it's in your Passport too").font(Typo.caption).foregroundStyle(.secondary)
+                        Text(o.yourMatch.map { m in Store.shared.visits.contains { $0.id == m && $0.outingId == nil } } == true
+                             ? "You logged it too. Link yours, your rating stays" : "Add your rating and it's in your Passport too")
+                            .font(Typo.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)

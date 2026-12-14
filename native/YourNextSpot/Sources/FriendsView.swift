@@ -4,6 +4,7 @@ struct FriendsView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var profiles = FriendProfiles.shared
+    @ObservedObject private var past = PastVisits.shared
     /// A NavigationPath, not [Route]: a story card pushes a FriendTake (the spot, with that friend's take up top).
     @State private var path = NavigationPath()
     @State private var showSearch = false
@@ -69,6 +70,10 @@ struct FriendsView: View {
                             .gapAbove(20)
                             WhereShouldWeGoRow { showTogether = true }
                                 .padding(.horizontal, Theme.margin).gapAbove(28)
+                            // Only while there's something left to link (nothing skipped or linked comes back).
+                            if !past.open.isEmpty {
+                                PastVisitsRow().padding(.horizontal, Theme.margin).gapAbove(12).transition(.opacity)
+                            }
                             yourFriends.padding(.horizontal, Theme.margin).gapAbove(40)
                             FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
                             summary.padding(.horizontal, Theme.margin).gapAbove(28)
@@ -103,11 +108,14 @@ struct FriendsView: View {
             #endif
             }
             .refreshable {
-                await store.pullFriends(); await Social.shared.refresh()
+                await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true)
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
             }
-            .task(id: store.friends.map(\.id)) { await profiles.loadAll(store.friends) }
+            .task(id: store.friends.map(\.id)) {
+                if session.signedIn, !store.friends.isEmpty { await past.load() }
+                await profiles.loadAll(store.friends)
+            }
             // Pulled past the end, the Showdown red carries on rather than a strip of cream.
             .background {
                 VStack(spacing: 0) {

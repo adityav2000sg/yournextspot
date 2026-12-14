@@ -1,0 +1,237 @@
+import SwiftUI
+
+// MARK: - Your best dishes: what you've had, grouped across every visit, best first.
+// Best means: a dish you starred as a standout, then your verdict on the place, then where the place sits in your ranking.
+
+/// One place you had a dish at.
+struct BestDishSpot: Identifiable {
+    let id: String          // the brand (outlets of one place count once)
+    var place: Place
+    var star: Bool
+    var rating: Rating
+    /// Where the place sits in your ranking of its kind; lower is better, Int.max when unranked.
+    var rank: Int
+    var last: Date
+
+    /// Best first: starred, then the higher verdict, then your ranking, then the more recent.
+    static func better(_ a: BestDishSpot, _ b: BestDishSpot) -> Bool {
+        if a.star != b.star { return a.star }
+        if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
+        if a.rank != b.rank { return a.rank < b.rank }
+        if a.last != b.last { return a.last > b.last }
+        return a.place.name.localizedCaseInsensitiveCompare(b.place.name) == .orderedAscending
+    }
+}
+
+/// One dish, however you spelled it, and every place you had it, best first.
+struct BestDish: Identifiable {
+    let id: String
+    var name: String
+    var times: Int
+    var spots: [BestDishSpot]
+    var starred: Bool { spots.contains(where: \.star) }
+
+    var detail: String {
+        guard let first = spots.first else { return "" }
+        let more = spots.count - 1
+        return more == 0 ? "At \(first.place.name)" : "At \(first.place.name) and \(more) more"
+    }
+
+    /// Case- and plural-insensitive: "Crab spaghettini" and "crab spaghettinis" are one dish.
+    static func key(_ s: String) -> String {
+        var words = s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        guard var last = words.last else { return "" }
+        if last.count > 3 {
+            if last.hasSuffix("s"), !last.hasSuffix("ss") { last.removeLast() }
+            // "-es" and a word's own "-e" both drop, so "tomatoes"/"tomato" and "lattes"/"latte" meet.
+            if last.count > 3, last.hasSuffix("e") { last.removeLast() }
+        }
+        words[words.count - 1] = last
+        return words.joined(separator: " ")
+    }
+
+    @MainActor
+    static func make(_ visits: [Visit], store: Store) -> [BestDish] {
+        var rankOf: [String: Int] = [:]
+        for e in Set(visits.map(\.place.experience)) {
+            for (i, p) in store.ranked(e).enumerated() where rankOf[Outlet.key(p)] == nil { rankOf[Outlet.key(p)] = i }
+        }
+        var spellings: [String: [String: Int]] = [:]
+        var times: [String: Int] = [:]
+        var spots: [String: [String: BestDishSpot]] = [:]
+        for v in visits {
+            let brand = Outlet.key(v.place)
+            for item in v.orderItems {
+                let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let k = key(name)
+                guard !k.isEmpty else { continue }
+                spellings[k, default: [:]][name, default: 0] += 1
+                times[k, default: 0] += 1
+                if var s = spots[k]?[brand] {
+                    s.star = s.star || item.star
+                    if v.rating.rawValue > s.rating.rawValue { s.rating = v.rating }
+                    if v.visitDate > s.last { s.last = v.visitDate; s.place = v.place }
+                    spots[k]?[brand] = s
+                } else {
+                    spots[k, default: [:]][brand] = BestDishSpot(id: brand, place: v.place, star: item.star, rating: v.rating,
+                                                                rank: rankOf[brand] ?? .max, last: v.visitDate)
+                }
+            }
+        }
+        let dishes: [BestDish] = spots.compactMap { k, byBrand in
+            // The spelling you use most; a tie goes alphabetically, so it reads the same every time.
+            guard let spelled = spellings[k]?.max(by: { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key })?.key else { return nil }
+            return BestDish(id: k, name: spelled.prefix(1).uppercased() + spelled.dropFirst(), times: times[k] ?? 0,
+                            spots: byBrand.values.sorted(by: BestDishSpot.better))
+        }
+        return dishes.sorted { a, b in
+            // Each dish by its best place: starred, then verdict, then your ranking; then how often you've had it.
+            if let x = a.spots.first, let y = b.spots.first {
+                if x.star != y.star { return x.star }
+                if x.rating != y.rating { return x.rating.rawValue > y.rating.rawValue }
+                if x.rank != y.rank { return x.rank < y.rank }
+            }
+            if a.times != b.times { return a.times > b.times }
+            return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+        }
+    }
+}
+
+/// The Passport section: your top dishes, each opening the places you had it.
+struct EmberBestDishes: View {
+    let dishes: [BestDish]
+    static let shown = 5
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Your best dishes").kicker().padding(.bottom, 8)
+            VStack(spacing: 0) {
+                ForEach(Array(dishes.prefix(Self.shown).enumerated()), id: \.element.id) { i, d in
+                    if i > 0 { Hairline() }
+                    NavigationLink { BestDishPlacesView(dish: d) } label: { BestDishRow(dish: d) }
+                        .buttonStyle(.row)
+                }
+            }
+            if dishes.count > Self.shown {
+                NavigationLink { AllBestDishesView(dishes: dishes) } label: {
+                    HStack(spacing: 6) {
+                        Text("See all \(dishes.count)")
+                        EmberChevron()
+                    }
+                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(.row)
+                .padding(.top, 4)
+            }
+        }
+    }
+}
+
+/// A dish: the standout mark when you starred it, its name, where you had it best, and a chevron.
+struct BestDishRow: View {
+    let dish: BestDish
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if dish.starred {
+                        Image(systemName: "star.fill").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
+                            .accessibilityLabel("Standout dish")
+                    }
+                    Text(dish.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                }
+                Text(dish.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let best = dish.spots.first {
+                Text(best.rating.word).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink3).lineLimit(1)
+            }
+            EmberChevron()
+        }
+        .padding(.vertical, 12)
+        .frame(minHeight: 60)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Every dish you've had, best first.
+struct AllBestDishesView: View {
+    let dishes: [BestDish]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
+                    if i > 0 { Hairline() }
+                    NavigationLink { BestDishPlacesView(dish: d) } label: { BestDishRow(dish: d) }
+                        .buttonStyle(.row)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+        }
+        .background(Theme.ground)
+        .navigationTitle("Your best dishes")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .solidTopEdge()
+    }
+}
+
+/// One dish: every place you had it, best first. Each opens the place.
+struct BestDishPlacesView: View {
+    let dish: BestDish
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(dish.name).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(dish.times == 1 ? "Had once" : "Had \(dish.times) times, at \(dish.spots.count == 1 ? "1 place" : "\(dish.spots.count) places")")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    .padding(.top, 4).padding(.bottom, 12)
+                ForEach(Array(dish.spots.enumerated()), id: \.element.id) { i, s in
+                    if i > 0 { Hairline() }
+                    NavigationLink(value: Route.place(s.place)) { row(s) }
+                        .buttonStyle(.row)
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+        }
+        .background(Theme.ground)
+        .navigationTitle(dish.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .solidTopEdge()
+    }
+
+    private func row(_ s: BestDishSpot) -> some View {
+        HStack(spacing: 16) {
+            PlaceThumb(place: s.place, size: CGSize(width: 112, height: 112), corner: 14)
+                .frame(width: 56, height: 56)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                HStack(spacing: 6) {
+                    if s.star {
+                        Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
+                            .accessibilityLabel("Standout dish")
+                    }
+                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            EmberChevron()
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}

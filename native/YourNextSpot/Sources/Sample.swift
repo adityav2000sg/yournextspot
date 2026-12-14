@@ -61,7 +61,11 @@ enum Sample {
                                     parts: [.init(userId: "me", value: 40), .init(userId: "f-priya", value: 30), .init(userId: "f-arjun", value: 30)])
                 v.answers["cost"] = "S$74.40"
                 v.answers["costTable"] = "S$186"
+                v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Crab spaghettini", star: true), OrderItem(name: "Burrata")])
             }
+            // Standout dishes, for "Your best dishes" on Passport.
+            if v.id == "demo-kiln-52" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Glass noodles", star: true), OrderItem(name: "Sour curry")]) }
+            if v.id == "demo-jigger-8" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Negroni", qty: 2)]) }
             #if DEBUG
             // -demoPhotos: the photos already on this simulator go on the first demo visit, to try the photo viewer.
             if ProcessInfo.processInfo.arguments.contains("-demoPhotos"), v.id == "demo-cicheti-2" {

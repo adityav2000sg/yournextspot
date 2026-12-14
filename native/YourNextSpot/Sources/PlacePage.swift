@@ -93,6 +93,7 @@ struct PlacePage: View {
                 if !history.isEmpty { historySection.padding(.horizontal, Theme.margin).gapAbove(44) }
             }
             .padding(.bottom, 24)
+            .readableColumn()
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
@@ -159,6 +160,7 @@ struct PlacePage: View {
                 PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : nil) { sheet = .log }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 6)
+            .readableColumn()
             .background {
                 LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -18).ignoresSafeArea()

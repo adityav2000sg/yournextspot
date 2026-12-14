@@ -131,7 +131,11 @@ struct StarterFlow: View {
     @State private var at = 0
     @State private var verdicts: [String: Rating] = [:]
 
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Two tiles across on a phone, three in the wider iPad column.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: Pad.isPad && sizeClass == .regular ? 3 : 2)
+    }
 
     var body: some View {
         Group {

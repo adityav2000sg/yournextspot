@@ -76,7 +76,7 @@ enum RichShare {
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         guard var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
         while let p = top.presentedViewController { top = p }
-        vc.popoverPresentationController?.sourceView = top.view
+        vc.anchorPopover(in: top.view)   // iPad: a share sheet needs a place to sit, or the app stops
         top.present(vc, animated: true)
     }
 }

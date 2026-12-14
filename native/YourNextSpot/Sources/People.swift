@@ -179,6 +179,7 @@ enum ContactsPresenter {
         let d = Delegate(done: done)
         delegate = d
         picker.delegate = d
+        picker.anchorPopover(in: vc.view)   // iPad: if it shows as a popover, it needs somewhere to sit
         vc.present(picker, animated: true)
     }
 

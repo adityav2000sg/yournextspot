@@ -1,15 +1,16 @@
+import crypto from "node:crypto";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { hasR2 } from "../env.js";
+import { env, hasR2 } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { downloadUrl } from "../lib/r2.js";
-import { blockedIds } from "../lib/social.js";
+import { befriend, blockedIds } from "../lib/social.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
-import { pushToUser } from "../lib/push.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, checkBill, editedParts, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
+import { pushFriendEvent, pushToUser } from "../lib/push.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -133,6 +134,25 @@ async function outingView(outingId: string, viewerId: string) {
   };
 }
 
+const lower = (s: string) => s.trim().toLowerCase();
+
+/** A shared visit made from one of your own visits, with you in it. */
+async function createOuting(userId: string, visit: Prisma.VisitEntryGetPayload<object>, guests: string[], bill: Bill | null): Promise<string> {
+  const created = await prisma.outing.create({
+    data: {
+      creatorId: userId,
+      place: visitPlace(visit) as Prisma.InputJsonValue,
+      visitDate: visit.visitDate,
+      moment: visit.moment,
+      guests,
+      ...(bill ? { bill: bill as unknown as Prisma.InputJsonValue } : {}),
+      members: { create: { userId, status: "joined", visitClientKey: visit.clientKey } },
+    },
+  });
+  await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: created.id } });
+  return created.id;
+}
+
 /**
  * Tag friends on one of your visits, and set or change the bill. Idempotent, keyed by the visit, so the app can
  * replay it after being offline. Send everyone who should be tagged: the people already in it stay even if they
@@ -143,7 +163,8 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   const clientKey = z.string().min(6).max(80).safeParse(req.params.clientKey);
   const body = tagSchema.safeParse(req.body);
   if (!clientKey.success || !body.success) return res.status(400).json({ error: "Check who was there and the bill." });
-  const { friendIds, guests } = body.data;
+  const { friendIds } = body.data;
+  let guests = body.data.guests;
   const bill = body.data.clearBill ? null : body.data.bill;
   if (bill) {
     const why = checkBill(bill);
@@ -159,27 +180,20 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   }
   if (!outingId) {
     if (friendIds.length === 0 && !bill) return res.json({ outing: null });
-    const created = await prisma.outing.create({
-      data: {
-        creatorId: userId,
-        place: visitPlace(visit) as Prisma.InputJsonValue,
-        visitDate: visit.visitDate,
-        moment: visit.moment,
-        guests: guests ?? [],
-        ...(bill ? { bill: bill as unknown as Prisma.InputJsonValue } : {}),
-        members: { create: { userId, status: "joined", visitClientKey: visit.clientKey } },
-      },
-    });
-    outingId = created.id;
-    await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId } });
+    outingId = await createOuting(userId, visit, guests ?? [], bill ?? null);
   }
 
   // Who's in now, and who the editor wants.
-  const [members, friends, blocked] = await Promise.all([
+  const [members, friends, blocked, links] = await Promise.all([
     prisma.outingMember.findMany({ where: { outingId }, select: { userId: true, status: true } }),
     friendIdsOf(userId),
     blockedIds(userId),
+    prisma.outingGuest.findMany({ where: { outingId }, select: { name: true, claimedById: true } }),
   ]);
+  // A name that's since joined through its link is a person now: an app replaying its old guest list doesn't bring
+  // the name back.
+  const claimed = new Set(links.filter((l) => l.claimedById).map((l) => lower(l.name)));
+  if (guests) guests = guests.filter((g) => !claimed.has(lower(g)));
   const inIt = new Set(members.map((m) => m.userId));
   const allowed = friendIds.filter((id) => inIt.has(id) || (friends.has(id) && !blocked.has(id)));
   const { add, remove } = reconcileTags(members, allowed, userId);
@@ -202,6 +216,13 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
         editedWhat: what.join(","),
       },
     });
+  }
+
+  // A guest taken off the table loses their unused link.
+  if (guests !== undefined) {
+    const keep = new Set(guests.map(lower));
+    const drop = links.filter((l) => !l.claimedById && !keep.has(lower(l.name))).map((l) => l.name);
+    if (drop.length) await prisma.outingGuest.deleteMany({ where: { outingId, claimedById: null, name: { in: drop } } });
   }
 
   res.json({ outing: await outingView(outingId, userId) });
@@ -239,6 +260,125 @@ outingsRouter.get("/outings/:id", requireAuth, async (req, res) => {
   const view = await outingView(String(req.params.id), me(req).userId);
   if (!view) return res.status(404).json({ error: "That shared visit isn't there any more." });
   res.json({ outing: view });
+});
+
+// ---------- Guests who aren't on Chili yet ----------
+
+// New guest links per person per day.
+const guestTries = slidingWindow(60, 24 * 3_600_000);
+export const guestUrl = (token: string) => `${env.publicWebBase}/o/${token}`;
+
+/**
+ * A link for someone who was there but isn't on Chili: sent by WhatsApp or text from the app. The page names who
+ * logged it and where; opened in Chili it makes them friends with whoever sent it and tags them (POST /outings/claim).
+ * Makes the shared visit if there isn't one yet, and adds the name to who was there. Same name, same link.
+ */
+outingsRouter.post("/outings/by-visit/:clientKey/guest-link", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const clientKey = z.string().min(6).max(80).safeParse(req.params.clientKey);
+  const body = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(req.body);
+  if (!clientKey.success || !body.success) return res.status(400).json({ error: "Who's the link for?" });
+  const visit = await prisma.visitEntry.findFirst({ where: { userId, clientKey: clientKey.data, verdict: { not: null } } });
+  if (!visit) return res.status(404).json({ error: "Save the visit first." });
+
+  let outingId = visit.outingId;
+  if (outingId) {
+    const member = await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } } });
+    if (member?.status !== "joined") outingId = null;
+  }
+  if (!outingId) outingId = await createOuting(userId, visit, [body.data.name], null);
+  const outing = await prisma.outing.findUnique({ where: { id: outingId }, select: { guests: true, place: true } });
+  if (!outing) return res.status(404).json({ error: "That shared visit isn't there any more." });
+  const name = outing.guests.find((g) => lower(g) === lower(body.data.name)) ?? body.data.name;
+  if (!outing.guests.includes(name)) {
+    if (outing.guests.length >= MAX_GUESTS) return res.status(400).json({ error: "That's a full table already." });
+    await prisma.outing.update({
+      where: { id: outingId },
+      data: { guests: [...outing.guests, name], editedById: userId, editedAt: new Date(), editedWhat: "who" },
+    });
+  }
+
+  let link = await prisma.outingGuest.findUnique({ where: { outingId_name: { outingId, name } } });
+  if (link?.claimedById) return res.status(409).json({ error: `${name} is already in.` });
+  if (link && guestLinkExpired(link)) {
+    await prisma.outingGuest.deleteMany({ where: { token: link.token, claimedById: null } });
+    link = null;
+  }
+  if (!link) {
+    if (!guestTries.take(userId)) return res.status(429).json({ error: "That's a lot of invites for one day. Try again tomorrow." });
+    try {
+      link = await prisma.outingGuest.create({ data: { token: crypto.randomBytes(12).toString("base64url"), outingId, name, invitedById: userId } });
+    } catch (e) {
+      // Two taps at once: the other one made it.
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      link = await prisma.outingGuest.findUniqueOrThrow({ where: { outingId_name: { outingId, name } } });
+    }
+  }
+  const url = guestUrl(link.token);
+  const place = placeOf(outing).name?.trim() || "dinner";
+  res.json({
+    name,
+    url,
+    text: `I logged ${place} with you on Chili. Add your own rating here: ${url}`,
+    outing: await outingView(outingId, userId),
+  });
+});
+
+/**
+ * Opening a guest link in the app, signed in: you're friends with whoever sent it (they sent it to you, you opened
+ * it, like an invite link), and tagged on the visit, so you can add your own rating. Your name comes off the guest
+ * list and your share of the bill becomes yours. One person per link; the same person again is fine.
+ */
+outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const gone = () => res.status(404).json({ error: "This invite has run out. Ask whoever sent it for a new link." });
+  const token = z.string().regex(/^[A-Za-z0-9_-]{16}$/).safeParse(req.params.token);
+  if (!token.success) return gone();
+  const link = await prisma.outingGuest.findUnique({ where: { token: token.data }, include: { outing: { select: { guests: true, bill: true } } } });
+  if (!link) return gone();
+  if (link.invitedById === userId) return res.status(400).json({ error: `That's your own link. Send it to ${link.name}.` });
+  if (link.claimedById && link.claimedById !== userId) return res.status(410).json({ error: "Someone's already used this invite. Ask for a new link." });
+  if (!link.claimedById && guestLinkExpired(link)) return gone();
+  const [blocked, inviter] = await Promise.all([
+    blockedIds(userId),
+    prisma.user.findUnique({ where: { id: link.invitedById }, select: personSelect }),
+  ]);
+  if (!inviter || blocked.has(inviter.id)) return gone();
+  const outingId = link.outingId;
+
+  if (!link.claimedById) {
+    const took = await prisma.outingGuest.updateMany({ where: { token: link.token, claimedById: null }, data: { claimedById: userId, claimedAt: new Date() } });
+    if (took.count === 0) {
+      const now = await prisma.outingGuest.findUnique({ where: { token: link.token }, select: { claimedById: true } });
+      if (now?.claimedById !== userId) return res.status(410).json({ error: "Someone's already used this invite. Ask for a new link." });
+    } else {
+      if (await befriend(inviter.id, userId)) void pushFriendEvent(inviter.id, userId, "added");
+      const member = await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } } });
+      if (!member) {
+        await prisma.outingMember.create({ data: { outingId, userId, invitedById: inviter.id } }).catch((e) => {
+          if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+        });
+      } else if (member.status === "declined" || member.status === "left") {
+        await prisma.outingMember.update({ where: { outingId_userId: { outingId, userId } }, data: { status: "invited", invitedById: inviter.id } });
+      }
+      // The name at the table is them now.
+      const same = (n?: string) => Boolean(n) && lower(n!) === lower(link.name);
+      const bill = link.outing.bill as unknown as Bill | null;
+      const theirs = bill && !bill.parts.some((p) => p.userId === userId)
+        ? { ...bill, parts: bill.parts.map((p) => (!p.userId && same(p.name) ? { userId, value: p.value } : p)) }
+        : null;
+      await prisma.outing.update({
+        where: { id: outingId },
+        data: {
+          guests: link.outing.guests.filter((g) => !same(g)),
+          ...(theirs ? { bill: theirs as unknown as Prisma.InputJsonValue } : {}),
+        },
+      });
+    }
+  }
+  const view = await outingView(outingId, userId);
+  if (!view) return gone();
+  res.json({ outing: view, friend: person(inviter) });
 });
 
 /** "Wasn't me" or "not now": the tag goes, and nobody tags them on this one again. */

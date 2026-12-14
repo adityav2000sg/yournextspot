@@ -11,6 +11,10 @@ import { normName, type MatchPlace } from "./placeMatch.js";
 export const MAX_TAGGED = 12;
 export const MAX_GUESTS = 20;
 
+/** An unused guest link (someone at the table who isn't on Chili) stops working after this long. */
+export const GUEST_LINK_MS = 60 * 86_400_000;
+export const guestLinkExpired = (l: { createdAt: Date }, now = Date.now()) => now - l.createdAt.getTime() > GUEST_LINK_MS;
+
 /** One person's part of the bill: someone on Chili (userId) or a name. `value` is a % or an amount, by the mode. */
 const partSchema = z.object({
   userId: z.string().min(1).max(40).optional(),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { PlaceIndex, type MatchPlace } from "../lib/placeMatch.js";
+import { pickTogether, type TogetherPerson } from "../lib/together.js";
 
 /**
  * Friend matches and travel lists.
@@ -204,5 +205,56 @@ friendMatchesRouter.get("/friends/city", requireAuth, async (req, res) => {
     city: q.data.city,
     friends: new Set(places.flatMap((p) => p.friends.map((f) => f.id))).size,
     places: places.slice(0, 60).map(({ at, ...p }) => ({ ...p, lastVisit: at })),
+  });
+});
+
+const togetherBody = z.object({
+  friendIds: z.array(z.string().min(1).max(40)).min(1).max(8),
+  kind: z.enum(["restaurant", "coffee", "bar"]).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  city: z.string().trim().min(1).max(100).optional(),
+});
+
+/**
+ * "Where should we go?": pick friends, get a few places that suit all of you (lib/together.ts). Only friends who
+ * share their visits count; anyone else picked is left out. Nothing is stored and nothing is sent to them.
+ */
+friendMatchesRouter.post("/friends/together", requireAuth, async (req, res) => {
+  const body = togetherBody.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Pick up to eight friends." });
+  const userId = me(req).userId;
+  const friends = await sharingFriends(userId);
+  const ids = [...new Set(body.data.friendIds)].filter((id) => friends.has(id));
+  if (ids.length === 0) return res.status(400).json({ error: "Those friends don't share their spots yet." });
+  const all = [userId, ...ids];
+  const [visits, items, self] = await Promise.all([
+    prisma.visitEntry.findMany({ where: { userId: { in: all }, verdict: { not: null } }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 20_000 }),
+    prisma.placeListItem.findMany({ where: { list: { userId: { in: all } } }, select: { placeKey: true, place: true, list: { select: { userId: true } } }, take: 10_000 }),
+    prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
+  ]);
+  const people: TogetherPerson[] = all.map((id) => ({
+    id,
+    name: id === userId ? self?.displayName ?? "You" : friends.get(id)!.name,
+    visits: visits.filter((v) => v.userId === id).flatMap((v) => {
+      const p = visitPlace(v);
+      return p && v.verdict != null ? [{ place: p, verdict: v.verdict, visitDate: v.visitDate }] : [];
+    }),
+    saves: items.filter((i) => i.list.userId === id).flatMap((i) => {
+      const p = listPlace(i.placeKey, i.place);
+      return p ? [p] : [];
+    }),
+  }));
+  const { kind, lat, lng, city } = body.data;
+  const picks = pickTogether(people, userId, { kind, city, here: lat != null && lng != null ? { lat, lng } : undefined });
+  res.json({
+    friends: ids.map((id) => friends.get(id)!),
+    picks: picks.map((p) => ({
+      place: p.place,
+      why: p.why,
+      wants: p.wants.map((id) => (id === userId ? "me" : id)),
+      loved: p.loved.map((l) => ({ ...l, id: l.id === userId ? "me" : l.id })),
+      been: p.been,
+    })),
   });
 });

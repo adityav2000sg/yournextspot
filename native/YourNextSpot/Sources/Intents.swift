@@ -91,6 +91,8 @@ final class AppRouter: ObservableObject {
     @Published var openRecap = false
     /// "3 spots from your calendar": open the calendar list.
     @Published var openCalendar = false
+    /// A friend logged somewhere with you: open their invite.
+    @Published var openOuting: OutingRef?
 }
 
 // MARK: Visual Intelligence: point the camera at a dish or a shopfront and see matching spots

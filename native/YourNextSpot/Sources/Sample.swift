@@ -51,11 +51,21 @@ enum Sample {
             v(kiln, 52, "Dinner", .obsessed, ["Worth the wait", "Hidden gem"], "Clay pot glass noodles. Counter seats only.", ["Priya"], order: "Glass noodles"),
             v(bao, 53, "Lunch", .meh, ["Great value"], "Fine, the queue isn't worth it.", order: "Classic bao"),
         ].map { v -> Visit in
+            var v = v
+            // Bar Cicheti was with Priya and Arjun: a shared visit, split by percentage.
+            if v.id == "demo-cicheti-2" {
+                v.with = ["Priya", "Arjun"]
+                v.withIds = ["f-priya", "f-arjun"]
+                v.outingId = "demo-outing"
+                v.bill = OutingBill(currency: "S$", total: 186, mode: .percent,
+                                    parts: [.init(userId: "me", value: 40), .init(userId: "f-priya", value: 30), .init(userId: "f-arjun", value: 30)])
+                v.answers["cost"] = "S$74.40"
+                v.answers["costTable"] = "S$186"
+            }
             #if DEBUG
             // -demoPhotos: the photos already on this simulator go on the first demo visit, to try the photo viewer.
             if ProcessInfo.processInfo.arguments.contains("-demoPhotos"), v.id == "demo-cicheti-2" {
                 let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")
-                var v = v
                 v.photoFiles = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".jpg") }.sorted()
                 return v
             }

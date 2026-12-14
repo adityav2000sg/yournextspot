@@ -104,6 +104,15 @@ struct API {
         return status
     }
 
+    /// `send`, with what the server said back.
+    static func sendReading(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> (Int, Data) {
+        let (data, status) = try await raw(method, path, body: body, query: [:])
+        if (200..<300).contains(status), !data.isEmpty, (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) == nil {
+            throw APIError.offline
+        }
+        return (status, data)
+    }
+
     /// The request, sent. Anything that isn't our server answering counts as offline: no connection, a timeout,
     /// a failed secure connection, or a hotel or airport wifi sign-in page that grabbed the request. So nothing
     /// that page says is ever taken as the server saving a change.

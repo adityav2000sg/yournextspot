@@ -84,6 +84,14 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             await MainActor.run { Showdown.shared.open(code: code) }
             return
         }
+        // A friend logged somewhere with you: their invite, to add your own rating.
+        if kind == "outing", let id = info["outingId"] as? String, !id.isEmpty {
+            await MainActor.run {
+                AppRouter.shared.openOuting = OutingRef(id: id)
+                Task { await OutingStore.shared.load() }
+            }
+            return
+        }
         // The evening check-in: straight to search, to log today's spot. Last week's note: your Passport.
         if kind == "checkin" {
             await MainActor.run { AppRouter.shared.openSearch = true }

@@ -182,10 +182,14 @@ struct RootView: View {
             LogVisitView(place: p, date: trips.logDate).environmentObject(store).environmentObject(session)
         }
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         .sheet(item: $trips.showPlace) { p in
             NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session)
         }
         .task {
+            #if DEBUG
+            if Launch.once("-invite") { try? await Task.sleep(for: .seconds(1.5)); router.openOuting = OutingRef(id: "demo-invite") }
+            #endif
             if Launch.value("-showdown") != nil {
                 showdown.presented = true
                 if Launch.value("-showdown") != "start" { await showdown.create() }

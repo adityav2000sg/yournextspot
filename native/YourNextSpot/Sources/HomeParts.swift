@@ -848,14 +848,18 @@ struct OnYourPlate: View {
     @ObservedObject private var queue = RateQueue.shared
     @ObservedObject private var social = Social.shared
     @ObservedObject private var store = Store.shared
+    @ObservedObject private var outings = OutingStore.shared
     var onRate: () -> Void
     var body: some View {
         // The same tests each card makes for itself, so the title never sits over an empty section.
-        if !store.incoming.isEmpty || !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
+        Group {
+        if !store.incoming.isEmpty || !outings.invites.isEmpty || !watch.unlogged.isEmpty || !queue.places.isEmpty || social.trip != nil || !social.bothWant.isEmpty {
             TidyStack(spacing: 12) {
                 EmberTitle(title: "Waiting on you").padding(.bottom, 4)
                 // Someone added your code: say yes right here.
                 ForEach(store.incoming) { f in FriendRequestRow(friend: f) }
+                // A friend logged somewhere with you: add your own rating.
+                OutingInviteRows()
                 // Landed somewhere new, or you and a friend both want the same spot.
                 SocialHomeCards()
                 // Bookings your calendar remembers and you haven't logged.
@@ -865,6 +869,8 @@ struct OnYourPlate: View {
             }
             .transition(.opacity)
         }
+        }
+        .task { await outings.load() }
     }
 }
 

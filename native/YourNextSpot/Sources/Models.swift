@@ -126,6 +126,12 @@ struct Visit: Identifiable, Hashable, Codable {
     var photoFiles: [String] = []
     /// Short clips (720p HEVC, a minute at most), stored like photos: on this phone, backed up to the account.
     var videoFiles: [String] = []
+    /// A shared visit: the outing everyone who came is in. Each person keeps their own rating, vibes, dishes and note.
+    var outingId: String? = nil
+    /// Chili friends tagged on this visit by id (they get a notification). Older visits only have names in `with`.
+    var withIds: [String] = []
+    /// The table's bill and how it's split, when it was a shared bill.
+    var bill: OutingBill? = nil
 
     /// "Sat 6 Dec" this year; "6 Dec 2025" for anything older, so last year's visits don't pass for this year's.
     var date: String {
@@ -317,6 +323,9 @@ extension Visit {
         with = (try? c.decodeIfPresent([String].self, forKey: .with)) ?? []
         photoFiles = (try? c.decodeIfPresent([String].self, forKey: .photoFiles)) ?? []
         videoFiles = (try? c.decodeIfPresent([String].self, forKey: .videoFiles)) ?? []
+        outingId = (try? c.decodeIfPresent(String.self, forKey: .outingId)) ?? nil
+        withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
+        bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
     }
 }
 
@@ -577,6 +586,19 @@ final class Store: ObservableObject {
         save()
     }
 
+    /// Sends who came along and the bill for a saved visit (after the visit itself). Friends newly tagged get a notification.
+    func shareOuting(_ visitID: String) {
+        guard visits.contains(where: { $0.id == visitID }) else { return }
+        enqueue(.tagOuting(visitID))
+    }
+
+    /// Links a visit you logged yourself to the shared visit a friend tagged you on.
+    func link(_ visitID: String, toOuting outingId: String) {
+        guard let i = visits.firstIndex(where: { $0.id == visitID }) else { return }
+        visits[i].outingId = outingId
+        enqueue(.putVisit(visitID))
+    }
+
     func deleteVisit(_ v: Visit) {
         visits.removeAll { $0.id == v.id }
         enqueue(.deleteVisit(v.id))
@@ -791,9 +813,12 @@ final class Store: ObservableObject {
     fileprivate enum PendingOp: Codable, Equatable {
         case putVisit(String), deleteVisit(String), putList(String), deleteList(String)
         case block(String), unblock(String), unfriend(String)
+        /// Who came along (friends tagged by id, other names) and the bill, for a visit: sent after the visit itself.
+        case tagOuting(String)
         var target: String {
             switch self {
             case .putVisit(let id), .deleteVisit(let id): "v:" + id
+            case .tagOuting(let id): "o:" + id
             case .putList(let id), .deleteList(let id): "l:" + id
             case .block(let id), .unblock(let id), .unfriend(let id): "f:" + id
             }
@@ -813,6 +838,8 @@ final class Store: ObservableObject {
     private func enqueue(_ op: PendingOp) {
         pending.removeAll { $0.target == op.target }
         pending.append(op)
+        // The tags on a visit go after the visit itself, or the server hasn't got it to tag.
+        if case .putVisit(let id) = op, let i = pending.firstIndex(of: .tagOuting(id)) { pending.append(pending.remove(at: i)) }
         rejected.remove(op.target)
         generation[op.target, default: 0] += 1
         save()
@@ -875,6 +902,19 @@ final class Store: ObservableObject {
         case .putVisit(let id):
             guard let v = visits.first(where: { $0.id == id }) else { return 200 }   // gone since; nothing to send
             return try await API.send("PUT", "/visits/\(id)", body: VisitDTO(v))
+        case .tagOuting(let id):
+            guard let v = visits.first(where: { $0.id == id }) else { return 200 }
+            let tagged = Set(friends.filter { v.withIds.contains($0.id) }.map(\.name))
+            let body = OutingTagBody(friendIds: v.withIds, guests: v.with.filter { !tagged.contains($0) }, bill: v.bill)
+            let (status, data) = try await API.sendReading("PUT", "/outings/by-visit/\(id)", body: body)
+            // The visit now belongs to a shared visit: remember which, so the Together section can show it.
+            struct R: Decodable { struct O: Decodable { let id: String }; let outing: O? }
+            if (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data),
+               let i = visits.firstIndex(where: { $0.id == id }), visits[i].outingId != r.outing?.id, let o = r.outing {
+                visits[i].outingId = o.id
+                OutingStore.shared.forget(o.id)
+            }
+            return status
         case .deleteVisit(let id):
             return try await API.send("DELETE", "/visits/\(id)")
         case .putList(let id):
@@ -929,11 +969,14 @@ final class Store: ObservableObject {
             let waiting = Set(pending.map(\.target)).union(rejected)
 
             let photoIndex = Dictionary(visits.map { ($0.id, $0.photoFiles) }, uniquingKeysWith: { a, _ in a })
+            // Kept on this phone only: who was tagged by id, and the split as you set it.
+            let localIndex = Dictionary(visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let videoIndex = Dictionary(visits.map { ($0.id, $0.videoFiles) }, uniquingKeysWith: { a, _ in a })
             var merged: [Visit] = [], have = Set<String>()
             for o in vr.visits.items where !waiting.contains("v:" + o.clientKey) && have.insert(o.clientKey).inserted {
                 var v = o.visit(photos: photoIndex[o.clientKey] ?? PhotoIndex.files(for: o.clientKey))
                 v.videoFiles = videoIndex[o.clientKey] ?? []
+                if let l = localIndex[o.clientKey] { v.withIds = l.withIds; v.bill = l.bill }
                 merged.append(v)
             }
             // Yours wins for anything still on its way up (an edit the server hasn't got yet, a visit it refused).
@@ -1220,9 +1263,12 @@ struct VisitDTO: Encodable {
     let answers: [String: String]
     let withNames: [String]
     let note: String?
+    /// Left out when there isn't one, which keeps whatever the server has: null would mean "leave it".
+    let outingId: String?
     init(_ v: Visit) {
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank
         moment = v.moment; vibes = v.vibes; answers = v.answers; withNames = v.with; note = v.note.isEmpty ? nil : v.note
+        outingId = v.outingId
     }
 
     struct Out: Decodable {
@@ -1236,9 +1282,10 @@ struct VisitDTO: Encodable {
         let answers: [String: String]?
         let withNames: [String]
         let note: String?
+        let outingId: String?
         func visit(photos: [String]) -> Visit {
             Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
-                  rank: rank, vibes: vibes, answers: answers ?? [:], note: note ?? "", with: withNames, photoFiles: photos)
+                  rank: rank, vibes: vibes, answers: answers ?? [:], note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId)
         }
     }
 }

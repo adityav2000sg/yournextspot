@@ -7,6 +7,8 @@ import ContactsUI
 /// be added by typing their name. Without Contacts access, Apple's own picker opens (with its own search).
 struct WhoWasThereSheet: View {
     @Binding var selected: [String]
+    /// The Chili friends picked, by id, so they can be tagged. Names typed or from Contacts stay names.
+    var friendIds: Binding<[String]>? = nil
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -144,6 +146,10 @@ struct WhoWasThereSheet: View {
 
     private func toggle(_ n: String) {
         if let i = selected.firstIndex(of: n) { selected.remove(at: i) } else { selected.append(n) }
+        if let ids = friendIds, let f = store.friends.first(where: { $0.name == n }) {
+            if selected.contains(n) { if !ids.wrappedValue.contains(f.id) { ids.wrappedValue.append(f.id) } }
+            else { ids.wrappedValue.removeAll { $0 == f.id } }
+        }
     }
 
     /// Given and family name, sorted. Read on the phone only; nothing leaves it, and only the first name is kept.

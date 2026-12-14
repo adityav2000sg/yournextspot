@@ -7,6 +7,7 @@ import { env } from "../env.js";
 import { bestPlaces } from "../lib/friendStats.js";
 import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
+import { guestLinkExpired } from "../lib/outings.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
 export const pagesRouter = Router();
@@ -111,7 +112,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
       details: [
         {
           appIDs: [...new Set([...env.appleBundleIds, "com.adityavaidya.chili"])].map((b) => `${env.appleTeamId}.${b}`),
-          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }],
+          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }],
         },
       ],
     },
@@ -210,6 +211,56 @@ ${spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span><
 <li><span>Get Chili from the App Store. It's free.</span></li>
 <li><span>Come back and tap this link again.</span></li>
 <li><span>You're friends with ${them}. Or type <span class="code">${code}</span> in Friends.</span></li>
+</ol>`, meta));
+});
+
+/**
+ * A guest link from a shared visit (routes/outings.ts guest-link): someone logged a place with you and you're not
+ * on Chili yet. Shows who and where only: never the date, the others at the table, photos or the bill.
+ */
+pagesRouter.get("/o/:token", async (req, res) => {
+  const token = /^[A-Za-z0-9_-]{16}$/.test(req.params.token) ? req.params.token : "";
+  const ip = req.ip || "unknown";
+  const link = token && inviteMisses.allowed(ip)
+    ? await prisma.outingGuest.findUnique({ where: { token }, select: { invitedById: true, claimedById: true, createdAt: true, outing: { select: { place: true } } } }).catch(() => null)
+    : null;
+  const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true } }).catch(() => null) : null;
+  if (!link || !inviter || link.claimedById || guestLinkExpired(link)) {
+    if (!link) inviteMisses.hit(ip);
+    return res.status(404).set("Cache-Control", "no-store").type("html").send(brandPage("Chili", `
+<p class="kick">Chili</p>
+<h1>This invite's been <span class="hot">used</span></h1>
+<p>Ask whoever sent it for a new link. Chili keeps every restaurant, café and bar you love, rated your way.</p>
+<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
+  }
+  const first = firstNameOf(inviter.displayName);
+  const who = first ? esc(first) : "A friend";
+  const p = (link.outing.place ?? {}) as Record<string, unknown>;
+  const place = typeof p.name === "string" && p.name.trim() ? esc(p.name.trim()) : "a spot";
+  const appLink = `yournextspot://outing/${token}`;
+  const title = `${who} logged ${place} with you`;
+  const desc = "Add your own rating on Chili and it goes in your Passport too. The photos and the bill are there once you're in.";
+  const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
+  const meta = `
+<meta property="og:site_name" content="Chili">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${base}/og/invite.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:type" content="website"><meta property="og:url" content="${base}/o/${token}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${appLink}">`;
+  res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `
+<p class="kick">From ${who}</p>
+<h1>${who} logged <span class="hot">${place}</span> with you</h1>
+<p>${desc}</p>
+<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn glass" href="${appLink}">I have Chili, open it</a>
+<ol class="how">
+<li><span>Get Chili from the App Store. It's free.</span></li>
+<li><span>Come back and tap this link again.</span></li>
+<li><span>Add your rating. You and ${who} are friends on Chili from then on.</span></li>
 </ol>`, meta));
 });
 

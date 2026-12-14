@@ -28,6 +28,9 @@ export async function deleteAccount(userId: string) {
   await dropIfEmpty(outings.map((o) => o.outingId));
   await prisma.outing.updateMany({ where: { creatorId: userId }, data: { creatorId: null } });
   await prisma.outing.updateMany({ where: { editedById: userId }, data: { editedById: null, editedAt: null } });
+  // Guest links they sent stop working; links they opened forget who opened them.
+  await prisma.outingGuest.deleteMany({ where: { invitedById: userId } });
+  await prisma.outingGuest.updateMany({ where: { claimedById: userId }, data: { claimedById: null } });
   // Same layout as cloudPhotos.ts: u/<userId>/<uuid>.<ext>
   await removePrefix(`u/${userId}/`);
   await Promise.all(spotPhotos.map(async ({ imageUrl }) => {

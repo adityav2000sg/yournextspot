@@ -86,6 +86,9 @@ model User {
   shareSpend             Boolean         @default(false)
   // Opt-in public page of their top 10 places (/u/<friendCode>): names and areas only, never dates, notes or companions.
   publicList             Boolean         @default(false)
+  // On friends' monthly leaderboards (counts only: new spots, cities, guide ticks). Friends who see your visits
+  // could count these anyway; this lets you sit out.
+  leaderboards           Boolean         @default(true)
   homeCity               String?
   // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.
   timeZone               String?
@@ -550,8 +553,25 @@ model Outing {
   editedWhat String?
   members    OutingMember[]
   visits     VisitEntry[]
+  guestLinks OutingGuest[]
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
+}
+
+// A link for someone at the table who isn't on Chili yet (a name in Outing.guests). The page names who logged it;
+// opened in the app it makes them friends with whoever sent it and tags them on the visit. One person, one use.
+model OutingGuest {
+  token       String    @id
+  outing      Outing    @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  outingId    String
+  name        String
+  invitedById String
+  claimedById String?
+  claimedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([outingId, name])
+  @@index([invitedById])
 }
 
 model OutingMember {

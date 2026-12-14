@@ -13,7 +13,7 @@ import { visitDishes } from "../lib/dishes.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
-import { blockedIds } from "../lib/social.js";
+import { befriend, blockedIds } from "../lib/social.js";
 import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
@@ -22,7 +22,7 @@ import { codeStem, friendCodeFor } from "../lib/friendCodes.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
-import { compareTaste, pickTwin, sharedPlaces } from "../lib/tasteTwin.js";
+import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } from "../lib/tasteTwin.js";
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent } from "../lib/push.js";
@@ -96,6 +96,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 
 function serializeMe(user: {
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
+  leaderboards?: boolean;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -113,6 +114,8 @@ function serializeMe(user: {
     // Opt-in public page of their top 10 places (pages.ts /u/:code). The link only shows the list while this is on.
     publicList: user.publicList ?? false,
     publicListUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/u/${user.friendCode ?? user.inviteCode}` : null,
+    // On friends' leaderboards (counts only). Off: you still see the boards, friends don't see you on them.
+    leaderboards: user.leaderboards ?? true,
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -296,6 +299,7 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     sharePhotos: z.boolean().optional(),
     shareCompany: z.boolean().optional(),
     shareSpend: z.boolean().optional(),
+    leaderboards: z.boolean().optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
@@ -525,6 +529,16 @@ nativeRouter.delete("/lists/:clientKey", requireAuth, async (req, res) => {
 
 // ---------- Friends ----------
 
+/** A friend's taste match for their profile: the number only once there's enough to go on, with the reasons. */
+function tasteSummary(m: TasteMatch) {
+  return {
+    shared: m.shared,
+    agreement: m.shared >= MIN_SHARED ? m.agreement : null,
+    bothLoved: m.bothLoved.slice(0, 5),
+    splits: m.splits.slice(0, 3),
+  };
+}
+
 function person(u: { id: string; displayName: string | null; avatarAt?: Date | null }) {
   return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null };
 }
@@ -704,6 +718,8 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
     cities: cityBreakdown(visits),
     type: { key: a.key, name: a.title, card: cardFor(a.key) },
     favourites: favouritePlaces(visits, 12).map(visitPlace),
+    // How close your verdicts are on the places you've both been, and why (both loved, where you split).
+    taste: tasteSummary(compareTaste(mine, visits)),
     bothBeenCount: both.length,
     bothBeen: both.slice(0, 200).map((b) => ({
       place: serializeVisit(b.mine).place,
@@ -835,25 +851,6 @@ async function requestOrAccept(userId: string, other: string): Promise<"friends"
 }
 
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
-
-/**
- * Idempotent: a double tap (two requests at once) ends with one accepted friendship, not a unique-constraint error.
- * True when this made them friends (they weren't already), so the other side is told once.
- */
-async function befriend(a: string, b: string): Promise<boolean> {
-  const pair = { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] };
-  const updated = await prisma.friendship.updateMany({ where: { ...pair, status: "pending" }, data: { status: "accepted" } });
-  if (updated.count > 0) return true;
-  if (await prisma.friendship.findFirst({ where: { ...pair, status: "accepted" }, select: { id: true } })) return false;
-  try {
-    await prisma.friendship.create({ data: { requesterId: a, addresseeId: b, status: "accepted" } });
-    return true;
-  } catch (e) {
-    if (!isDuplicate(e)) throw e;
-    await prisma.friendship.updateMany({ where: pair, data: { status: "accepted" } });
-    return false;
-  }
-}
 
 /**
  * Find friends from your contacts. The phone sends sha256 hashes of the email addresses in your contacts,

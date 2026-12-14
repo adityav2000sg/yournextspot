@@ -112,3 +112,13 @@ export function guideFor(city: string, kind?: string): GuidePlace[] {
 export function guideCities(): string[] {
   return [...INDEX.keys()];
 }
+
+export type GuideEntry = Entry;
+
+/** Every place on every list, one entry per list it's on. */
+export const GUIDE_ENTRIES: Entry[] = [...INDEX.values()].flat();
+
+/** The list entries this place counts for (one per list that names it), for guide progress. */
+export function guideEntriesFor(name: string, kind: string, city: string): Entry[] {
+  return (INDEX.get(cityKey(city)) ?? []).filter((e) => matches(e, name, kind));
+}

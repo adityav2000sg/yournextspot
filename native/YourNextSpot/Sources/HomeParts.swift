@@ -862,8 +862,10 @@ struct OnYourPlate: View {
                 OutingInviteRows()
                 // Landed somewhere new, or you and a friend both want the same spot.
                 SocialHomeCards()
-                // Bookings your calendar remembers and you haven't logged.
-                CalendarHomeRow()
+                // Last night's meal from your calendar: a verdict in one tap.
+                if let fresh = watch.fresh { RateLastNight(booking: fresh).transition(.opacity) }
+                // Bookings your calendar remembers and you haven't logged (not again when it's only last night's).
+                if watch.fresh == nil || watch.unlogged.count > 1 { CalendarHomeRow() }
                 // Spots you brought in, still to rate.
                 RateImportsRow(onRate: onRate)
             }

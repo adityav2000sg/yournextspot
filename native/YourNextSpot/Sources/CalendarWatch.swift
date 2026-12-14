@@ -32,6 +32,13 @@ final class CalendarWatch: ObservableObject {
 
     /// Past bookings you haven't logged yet.
     @Published private(set) var unlogged: [Booking] = []
+    #if DEBUG
+    /// Screenshots: -demo -lastNight puts last night's dinner at a demo place in "to log".
+    func seedDemo(_ p: Place) {
+        let d = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: .now.addingTimeInterval(-86400)) ?? .now
+        unlogged = [Booking(id: "demo-last-night", place: p, date: d, title: "Dinner")]
+    }
+    #endif
     /// Ones you said weren't visits. Kept so they can be restored.
     @Published private(set) var hidden: [Booking] = []
     /// Ones you've logged. If the visit is deleted later, the booking goes back to "to log".
@@ -714,5 +721,68 @@ struct CalendarFindsRow: View {
             }
             .sheet(isPresented: $open) { CalendarFindsView() }
         }
+    }
+}
+
+extension CalendarWatch {
+    /// Last night's (or today's) meal, if the calendar found one: rated in one tap, details later.
+    var fresh: Booking? {
+        unlogged.filter { $0.date > .now.addingTimeInterval(-36 * 3600) && $0.date < .now }.max { $0.date < $1.date }
+    }
+}
+
+/// "Rate last night?": a meal your calendar found, a verdict in one tap. Photos, dishes and who came can come later.
+struct RateLastNight: View {
+    let booking: CalendarWatch.Booking
+    @EnvironmentObject var store: Store
+    @ObservedObject private var watch = CalendarWatch.shared
+    @State private var picked: Rating?
+
+    private var question: String {
+        let cal = Calendar.current
+        let evening = cal.component(.hour, from: booking.date) >= 17
+        if cal.isDateInToday(booking.date) { return evening ? "How was tonight?" : "How was it today?" }
+        if cal.isDateInYesterday(booking.date) { return evening ? "Rate last night?" : "How was it yesterday?" }
+        return "How was it?"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(question).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 6) {
+                ForEach(Rating.allCases.reversed()) { r in
+                    Button { rate(r) } label: {
+                        VStack(spacing: 5) {
+                            RatingMark(rating: r, size: 26)
+                            Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Ember.ink)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background(picked == r ? r.color.opacity(0.18) : Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(r.word)
+                    .disabled(picked != nil)
+                }
+            }
+            Text("Photos, dishes and who came can come later.").font(.system(.caption)).foregroundStyle(Ember.ink2)
+        }
+        .padding(14)
+        .emberSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .sensoryFeedback(.success, trigger: picked)
+    }
+
+    private func rate(_ r: Rating) {
+        withAnimation(.easeOut(duration: 0.2)) { picked = r }
+        Trips.quickRate(booking.place, r, on: booking.date, notify: false)
+        watch.finished(booking, store: store)
+        store.banner = "\(booking.place.name): \(r.word). Add photos and dishes any time."
     }
 }

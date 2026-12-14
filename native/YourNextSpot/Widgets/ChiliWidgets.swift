@@ -7,6 +7,69 @@ import AppIntents
 struct ChiliWidgets: WidgetBundle {
     var body: some Widget {
         ShowdownLiveActivity()
+        LogSpotControl()
+        LogSpotAccessory()
+    }
+}
+
+/// Control Center, the Lock Screen and the Action button: one tap to Log it.
+struct LogSpotControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.adityavaidya.chili.log") {
+            ControlWidgetButton(action: OpenLogItIntent()) {
+                Label("Log a spot", systemImage: "fork.knife")
+            }
+        }
+        .displayName("Log a spot")
+        .description("Open Chili ready to log where you are.")
+    }
+}
+
+/// A Lock Screen widget that opens Log it.
+struct LogSpotAccessory: Widget {
+    struct Entry: TimelineEntry { let date: Date }
+    struct Provider: TimelineProvider {
+        func placeholder(in context: Context) -> Entry { Entry(date: .now) }
+        func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: .now)) }
+        func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+            completion(Timeline(entries: [Entry(date: .now)], policy: .never))
+        }
+    }
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "com.adityavaidya.chili.log.accessory", provider: Provider()) { _ in
+            LogSpotAccessoryView()
+                .containerBackground(.clear, for: .widget)
+                .widgetURL(URL(string: "yournextspot://log"))
+        }
+        .configurationDisplayName("Log a spot")
+        .description("One tap to log where you are.")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+private struct LogSpotAccessoryView: View {
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "fork.knife").font(.system(size: 20, weight: .semibold))
+            }
+            .accessibilityLabel("Log a spot")
+        case .accessoryInline:
+            Label("Log a spot", systemImage: "fork.knife")
+        default:
+            HStack(spacing: 8) {
+                Image(systemName: "fork.knife").font(.system(size: 18, weight: .semibold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Log a spot").font(.system(.headline))
+                    Text("Chili").font(.system(.caption))
+                }
+                Spacer(minLength: 0)
+            }
+        }
     }
 }
 

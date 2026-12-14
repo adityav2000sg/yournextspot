@@ -26,29 +26,43 @@ enum SpotlightIndex {
             guard key != lastKey else { return }
             lastKey = key
             let index = CSSearchableIndex.default()
-            try? await index.deleteSearchableItems(withDomainIdentifiers: [domain])
+            try? await index.deleteSearchableItems(withDomainIdentifiers: [domain, listDomain])
             if !items.isEmpty { try? await index.indexSearchableItems(items) }
+            // "Show my best Japanese": Siri learns the cuisines you've actually logged.
+            ChiliShortcuts.updateAppShortcutParameters()
         }
     }
+
+    /// Lists are found by name too; their ID is "list:<id>", which a tap turns into yournextspot://mylist/<id>.
+    private static let listDomain = "lists"
+    static let listPrefix = "list:"
+
 
     /// Signing out or switching accounts: the old account's spots leave iPhone search too.
     static func clear() {
         pending?.cancel()
         lastKey = ""
-        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in }
+        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain, listDomain]) { _ in }
     }
 
     private static func makeItems(_ store: Store) -> [CSSearchableItem] {
         var out: [CSSearchableItem] = []
         var seen = Set<String>()
+        // Each place's visits, newest first, in one pass (store.visits is already newest first): thousands of visits
+        // shouldn't mean thousands of scans.
+        var byPlace: [String: [Visit]] = [:]
+        for v in store.visits { byPlace[v.place.id, default: []].append(v) }
         for p in store.visits.map(\.place) + store.wantToGo where seen.insert(p.id).inserted {
-            let visits = store.visits(at: p)
+            let visits = byPlace[p.id] ?? []
             let attrs = CSSearchableItemAttributeSet(contentType: .content)
             attrs.title = p.name
             var bits: [String] = []
             if let last = visits.first {
+                // The verdict and the day: "Obsessed · Sat 14 Mar · Been 3 times".
                 bits.append(last.rating.word)
-                bits.append(visits.count == 1 ? "Been once" : "Been \(visits.count) times")
+                bits.append(last.date)
+                if visits.count > 1 { bits.append("Been \(visits.count) times") }
+                attrs.contentModificationDate = last.visitDate
             } else {
                 bits.append("On your hit list")
             }
@@ -60,6 +74,14 @@ enum SpotlightIndex {
             attrs.longitude = NSNumber(value: p.lng)
             attrs.supportsNavigation = true
             out.append(CSSearchableItem(uniqueIdentifier: p.id, domainIdentifier: domain, attributeSet: attrs))
+        }
+        for l in store.lists where !l.places.isEmpty {
+            let attrs = CSSearchableItemAttributeSet(contentType: .content)
+            attrs.title = l.name
+            let names = l.places.prefix(3).map(\.name).joined(separator: ", ")
+            attrs.contentDescription = "\(l.places.count) \(l.places.count == 1 ? "spot" : "spots") · \(names)"
+            attrs.keywords = ["list", "Chili"] + l.places.prefix(20).map(\.name)
+            out.append(CSSearchableItem(uniqueIdentifier: listPrefix + l.id, domainIdentifier: listDomain, attributeSet: attrs))
         }
         return out
     }

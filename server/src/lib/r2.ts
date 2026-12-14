@@ -63,3 +63,26 @@ export async function removePrefix(prefix: string) {
     }
   } while (token);
 }
+
+/** Writes one object (server-side files such as the nightly backup). */
+export async function putObject(key: string, body: Buffer, contentType: string) {
+  await r2().send(new PutObjectCommand({ Bucket: env.r2Bucket, Key: key, Body: body, ContentType: contentType }));
+}
+
+/** Reads one object back (restoring a backup). */
+export async function getObject(key: string): Promise<Buffer> {
+  const out = await r2().send(new GetObjectCommand({ Bucket: env.r2Bucket, Key: key }));
+  return Buffer.from(await out.Body!.transformToByteArray());
+}
+
+/** Keys under a prefix, up to `max`. */
+export async function listKeys(prefix: string, max = 10_000): Promise<{ key: string; size: number; at: Date | undefined }[]> {
+  const out: { key: string; size: number; at: Date | undefined }[] = [];
+  let token: string | undefined;
+  do {
+    const page = await r2().send(new ListObjectsV2Command({ Bucket: env.r2Bucket, Prefix: prefix, ContinuationToken: token, MaxKeys: 1000 }));
+    for (const o of page.Contents ?? []) if (o.Key) out.push({ key: o.Key, size: o.Size ?? 0, at: o.LastModified });
+    token = page.IsTruncated && out.length < max ? page.NextContinuationToken : undefined;
+  } while (token);
+  return out;
+}

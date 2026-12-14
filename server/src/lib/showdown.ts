@@ -125,12 +125,41 @@ function sweep(now = Date.now()) {
       if (r.timer) clearTimeout(r.timer);
       r.waiters.forEach((w) => w());
       rooms.delete(code);
+      roomsDirty = true;
     }
   }
 }
 setInterval(sweep, 60_000).unref();
 
+/** Set when any room changed since the store last saved (lib/showdownStore.ts). */
+export let roomsDirty = false;
+export const markSaved = () => { roomsDirty = false; };
+
+/** Every live room as plain data (no timers or waiting requests), for saving across restarts. */
+export function snapshotRooms(): Omit<Room, "timer" | "waiters">[] {
+  return [...rooms.values()].map(({ timer: _t, waiters: _w, ...rest }) => rest);
+}
+
+/**
+ * Puts saved rooms back after a restart or deploy, and restarts their clocks: a swipe round ends when it would have,
+ * and a face-off in progress ends on time. Rooms older than the TTL are skipped.
+ */
+export function restoreRooms(saved: Omit<Room, "timer" | "waiters">[], now = Date.now()): number {
+  let n = 0;
+  for (const s of saved) {
+    if (!s?.code || rooms.has(s.code) || now - s.touchedAt > ROOM_TTL_MS) continue;
+    const r: Room = { ...s, waiters: new Set() };
+    rooms.set(r.code, r);
+    if (r.ownerId) owned.add(r.code);
+    if (r.phase === "swipe" && r.swipeEndsAt) schedule(r, Math.max(0, r.swipeEndsAt - now) + 400, () => endSwipe(r));
+    if (r.phase === "finals") scheduleMatchEnd(r);
+    n++;
+  }
+  return n;
+}
+
 function bump(r: Room) {
+  roomsDirty = true;
   r.version += 1;
   r.touchedAt = Date.now();
   const waiting = [...r.waiters];
@@ -290,6 +319,7 @@ export function leaveRoom(code: string, secret: unknown) {
   if (r.players.length === 0) {
     if (r.timer) clearTimeout(r.timer);
     rooms.delete(r.code);
+    roomsDirty = true;
     bump(r);
     return;
   }

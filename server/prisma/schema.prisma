@@ -770,3 +770,10 @@ model CrewPlace {
 
   @@id([crewId, placeKey])
 }
+
+/// Small bits of server state that must survive a restart, by name (for example "showdown": live Showdown rooms).
+model ServerState {
+  key       String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+}

@@ -6,6 +6,7 @@ import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { PERSON_SOURCES, SOURCES, cohorts, kFactor, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
 import { findByCode, normaliseCode } from "./native.js";
+import { backupDays, backupNow } from "../lib/backup.js";
 
 /**
  * Growth and health plumbing, mounted under /native:
@@ -103,4 +104,18 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     firstDay: days[0]?.day ?? null,
     weekAgo: addDays(sgDay(), -7),
   });
+});
+
+/** S1: which nightly backups exist, and a way to take one now (editors only). */
+growthRouter.get("/admin/backups", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  res.set("Cache-Control", "private, no-store").json({ days: await backupDays().catch(() => []) });
+});
+growthRouter.post("/admin/backups", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  try {
+    res.json(await backupNow());
+  } catch (e) {
+    res.status(503).json({ error: (e as Error).message });
+  }
 });

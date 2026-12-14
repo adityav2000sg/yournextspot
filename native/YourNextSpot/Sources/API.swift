@@ -198,6 +198,8 @@ struct MeUser: Codable, Equatable {
     var sharePhotos: Bool?
     var shareCompany: Bool?
     var shareSpend: Bool?
+    /// On friends' leaderboards (counts only). nil from a server that doesn't have boards yet: treated as on.
+    var leaderboards: Bool?
     /// The server's AI extras (Gemini) are on. Off unless it says so: then the app hides what only they can do.
     var ai: Bool?
     /// Set by the server when versions older than this must update to keep working.
@@ -315,10 +317,10 @@ final class Session: NSObject, ObservableObject {
     }
 
     func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil,
-                sharePhotos: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil) async {
+                sharePhotos: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil) async {
         struct Body: Encodable {
             let displayName: String?; let shareVisits: Bool?; let publicList: Bool?
-            let sharePhotos: Bool?; let shareCompany: Bool?; let shareSpend: Bool?
+            let sharePhotos: Bool?; let shareCompany: Bool?; let shareSpend: Bool?; let leaderboards: Bool?
         }
         struct R: Decodable { let user: MeUser }
         // Show the switch moved straight away; the server's answer settles it.
@@ -326,10 +328,11 @@ final class Session: NSObject, ObservableObject {
             if let sharePhotos { u.sharePhotos = sharePhotos }
             if let shareCompany { u.shareCompany = shareCompany }
             if let shareSpend { u.shareSpend = shareSpend }
+            if let leaderboards { u.leaderboards = leaderboards }
             save(u)
         }
         let body = Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList,
-                        sharePhotos: sharePhotos, shareCompany: shareCompany, shareSpend: shareSpend)
+                        sharePhotos: sharePhotos, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards)
         if let r: R = try? await API.call("PATCH", "/me", body: body) { save(r.user) }
     }
 
@@ -385,12 +388,13 @@ enum LocalData {
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
+        Leaderboards.shared.reset()
         ReviewAsk.reset()
         // Things learned about this person, not this phone: taste and every "Not for me", their Showdown code
         // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
-                    "friends.phoneCardHidden", "league.month", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home"] {
+                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         // Nudges and recaps about the last person's spots. Whatever applies to the next one is set up again.

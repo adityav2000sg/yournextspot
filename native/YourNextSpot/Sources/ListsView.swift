@@ -213,8 +213,29 @@ struct ListDetailView: View {
     @State private var selecting = Launch.has("-selectList")
     @State private var picked: Set<String> = []
     @State private var moving = false
+    /// Open now and Nearest first. "Where now?" on Home opens the Hit list with both on.
+    @State private var openNow: Bool
+    @State private var nearest: Bool
+    @State private var here: CLLocationCoordinate2D?
+    /// Bumped as hours land, so Open now re-reads them.
+    @State private var hoursLoaded = 0
+    @ObservedObject private var reasons = WantReasons.shared
+
+    init(listID: String, whereNow: Bool = false) {
+        self.listID = listID
+        _openNow = State(initialValue: whereNow || Launch.has("-openNow"))
+        _nearest = State(initialValue: whereNow || Launch.has("-openNow"))
+    }
 
     private var isHitList: Bool { listID == Store.hitListKey }
+
+    /// The list as shown: open ones only when Open now is on, nearest first when that's on.
+    private func shown(_ all: [Place]) -> [Place] {
+        _ = hoursLoaded
+        var out = openNow ? all.filter(WantNow.isOpen) : all
+        if nearest, let here { out.sort { WantNow.metres($0, from: here) < WantNow.metres($1, from: here) } }
+        return out
+    }
 
     private func toggle(_ id: String) {
         withAnimation(.easeOut(duration: 0.15)) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
@@ -268,11 +289,26 @@ struct ListDetailView: View {
                         }
                         .padding(.top, 24)
                     } else {
-                        Text(places.count == 1 ? "1 spot" : "\(places.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        let all = places
+                        let places = shown(all)
+                        let count = openNow ? "\(places.count) of \(all.count) open now" : (all.count == 1 ? "1 spot" : "\(all.count) spots")
+                        WantNowBar(openNow: $openNow, nearest: $nearest)
+                        Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            .contentTransition(.numericText())
+                        if places.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Nothing open right now.").font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink)
+                                Text("Or we don't have their hours yet. Turn off Open now to see them all.")
+                                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .transition(.opacity)
+                        }
                         LazyVStack(spacing: 0) {
                             ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
                                 let row = ListSpotRow(place: p, been: store.visited(p),
-                                                      zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil)
+                                                      zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil,
+                                                      reason: isHitList ? reasons.reason(p) : nil)
                                 if selecting {
                                     SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
                                         .transition(.opacity)
@@ -339,6 +375,11 @@ struct ListDetailView: View {
             ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { new in store.undoable("Renamed it \(new)") { store.renameList(listID, to: new) } }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
+        // Nearest needs where you are; Open now needs hours, fetched for the spots that have none yet, nearest first.
+        .task(id: "\(openNow)|\(nearest)") {
+            if (openNow || nearest), here == nil { here = await Here.shared.coordinate() }
+            if openNow { await WantNow.loadHours(places, near: here) { hoursLoaded += 1 } }
+        }
         .sheet(item: $saving) { p in
             SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
@@ -356,6 +397,8 @@ struct ListSpotRow: View {
     var been = false
     /// The clock to read hours on. Nil skips hours (a place in another city).
     var zone: TimeZone? = nil
+    /// Who it came from ("From Priya"), on the Hit list.
+    var reason: String? = nil
     /// Fetched on first show so a row carries hours and a fact, not just a name.
     @State private var info: PlaceInfo?
     @ObservedObject private var closedPlaces = ClosedPlaces.shared
@@ -369,6 +412,9 @@ struct ListSpotRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
                 Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                if let reason {
+                    Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
+                }
                 if gone { ClosedForGoodLabel() } else { facts }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

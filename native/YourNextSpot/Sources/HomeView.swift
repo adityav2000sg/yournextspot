@@ -51,11 +51,21 @@ struct HomeView: View {
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
-                    ZoomLink(value: Route.list(Store.hitListKey)) {
-                        // This city first, then everywhere else.
-                        ListDeck(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
+                    VStack(alignment: .leading, spacing: 10) {
+                        ZoomLink(value: Route.list(Store.hitListKey)) {
+                            // This city first, then everywhere else.
+                            ListDeck(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
+                        }
+                        .buttonStyle(.pressable)
+                        // Where now?: one tap, the Hit list's open spots, nearest first.
+                        if !store.wantToGo.isEmpty {
+                            Button { path.append(.whereNow) } label: {
+                                Label("Where now?", systemImage: "location.fill").labelStyle(TightLabel())
+                            }
+                            .buttonStyle(.glass(height: 36))
+                            .accessibilityHint("Shows your Hit list spots that are open now, nearest first")
+                        }
                     }
-                    .buttonStyle(.pressable)
                     ForEach(store.lists) { l in
                         ZoomLink(value: Route.list(l.id)) { ListDeck(name: l.name, places: l.places, icon: "folder.fill") }.buttonStyle(.pressable)
                     }
@@ -90,6 +100,7 @@ struct HomeView: View {
         if Launch.has("-spotsList") { return [.spots] }
         if Launch.has("-hitlist") { return [.list(Store.hitListKey)] }
         if let id = Launch.value("-listOpen") { return [.list(id)] }
+        if Launch.has("-whereNow") { return [.whereNow] }
         #endif
         return []
     }

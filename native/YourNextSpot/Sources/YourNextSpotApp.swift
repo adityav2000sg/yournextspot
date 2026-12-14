@@ -67,6 +67,8 @@ enum Route: Hashable {
     case typePage
     /// One best-of list, in its own order, with the places you've been ticked (opened from a cred).
     case guide(GuideProgress.Book)
+    /// "Where now?": the Hit list, open ones only, nearest first.
+    case whereNow
 }
 
 struct RootView: View {
@@ -509,6 +511,7 @@ extension View {
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
                 case .typePage: TypePageView()
+                case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)

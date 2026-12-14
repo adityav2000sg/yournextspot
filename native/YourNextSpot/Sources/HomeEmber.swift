@@ -120,7 +120,7 @@ struct LatelyTile: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let elsewhere { Text(elsewhere).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
                 Text(visit.place.name).font(Typo.display(17)).tracking(-0.4).foregroundStyle(.white).lineLimit(2)
-                Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(visit.rating.emberText)
+                Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(visit.rating.emberText).accessibilityLabel(visit.rating.word)
             }
             .padding(12)
         }
@@ -242,6 +242,8 @@ struct EmberTitle: View {
             Text(title).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
             if let count { Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

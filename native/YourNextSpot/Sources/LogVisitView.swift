@@ -637,7 +637,10 @@ struct LogVisitView: View {
 
     private var scoreCard: some View {
         VStack(alignment: .leading, spacing: 20) {
-            RatingSlider(rating: $rating)
+            VStack(alignment: .leading, spacing: 10) {
+                RatingSlider(rating: $rating)
+                FirstUseHint("verdict", "Five verdicts, from Never again to Obsessed. Drag across the card to pick one.")
+            }
             CardBox(padding: 18) {
                 VStack(alignment: .leading, spacing: 10) {
                     RankCompare(place: spot, rank: $rank).id(spot.experience)
@@ -665,12 +668,17 @@ struct LogVisitView: View {
                             face(Avatar(friend: f, size: 52), name: f.name, on: on)
                         }
                         .buttonStyle(.pressable)
+                        .accessibilityLabel(f.name)
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
                     ForEach(with.filter { n in !store.friends.contains { $0.name == n } }, id: \.self) { name in
                         Button { withAnimation(Weight.settle) { with.removeAll { $0 == name } } } label: {
                             face(Avatar(friend: Friend(id: "contact-" + name, name: name), size: 52), name: name, on: true)
                         }
                         .buttonStyle(.pressable)
+                        .accessibilityLabel(name)
+                        .accessibilityAddTraits(.isSelected)
+                        .accessibilityHint("Takes them off")
                     }
                     Button { picking = true } label: {
                         VStack(spacing: 6) {
@@ -682,6 +690,7 @@ struct LogVisitView: View {
                         .frame(width: 62)
                     }
                     .buttonStyle(.pressable)
+                    .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
             }

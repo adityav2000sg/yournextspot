@@ -743,7 +743,7 @@ struct VerdictButtons: View {
                 Button { pick(r) } label: {
                     VStack(spacing: 5) {
                         RatingMark(rating: r, size: 26)
-                        Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Ember.ink).accessibilityLabel(r.word)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 10)

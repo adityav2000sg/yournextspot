@@ -31,7 +31,7 @@ struct ShowdownView: View {
                 Button { sd.close() } label: {
                     Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.secondary)
                         .frame(width: 36, height: 36).glass(Circle(), shadow: false)
-                        .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2)
+                        .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2).tapTarget()
                 }
                 .accessibilityLabel("Leave the game")
                 .padding(.trailing, 16).padding(.top, 6)
@@ -774,9 +774,12 @@ struct SDFinalsScreen: View {
         let finalRound = room.matches.count == 1 || i == 2
         let name = finalRound ? "The final" : "Semi-final \(i + 1)"
         return VStack(spacing: 4) {
-            Text(waiting && i == 0 ? "The top four" : name).font(Typo.display(30))
+            Text(waiting && i == 0 ? "The top four" : name).font(Typo.display(30)).accessibilityAddTraits(.isHeader)
             Text(waiting ? "Get ready…" : "Tap the one you want. Everyone's voting live.")
                 .font(Typo.secondary).foregroundStyle(.secondary)
+            if !waiting {
+                FirstUseHint("showdown", "Pick the one you'd go back to.").fixedSize().padding(.top, 2)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -907,6 +910,11 @@ struct SDFaceOff: View {
             .scaleEffect(won ? 1.02 : 1)
         }
         .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(c.name), \(c.line)")
+        .accessibilityValue("\(votes) \(votes == 1 ? "vote" : "votes")" + (decided ? (won ? ", winner" : ", out") : ""))
+        .accessibilityAddTraits(mine ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(live && match.myVote == nil ? "Votes for this one" : "")
         .disabled(!live || match.myVote != nil)
         .animation(.spring(duration: 0.35, bounce: 0.35), value: votes)
         .animation(.spring(duration: 0.35, bounce: 0.35), value: mine)

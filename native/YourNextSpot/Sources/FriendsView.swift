@@ -184,7 +184,8 @@ struct FriendsView: View {
                     }
                     Spacer(minLength: 8)
                     EmberButton(title: "Accept", height: 36, wide: false) { Task { await store.acceptRequest(f) } }
-                    IconCircle(icon: "xmark", label: "Not now", size: 36) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                        .accessibilityLabel("Accept \(f.name)")
+                    IconCircle(icon: "xmark", label: "Not now, \(f.name)", size: 36) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
                 }
                 .padding(12)
                 .glass(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -412,7 +413,7 @@ struct FriendSpotCard: View {
                 }
                 Text(visit?.place.name ?? "Nothing yet").font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
                 if let visit {
-                    Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white)
+                    Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
                         .padding(.horizontal, 10).frame(height: 24)
                         .background {
                             if visit.rating == .obsessed { EmberFill(shape: Capsule(), glow: false) }
@@ -451,6 +452,7 @@ struct MyFace: View {
             }
             .font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white)
             .frame(width: size, height: size).emberFill(Circle(), glow: false)
+            .accessibilityHidden(true)
         }
     }
 }

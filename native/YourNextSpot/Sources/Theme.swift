@@ -97,7 +97,7 @@ struct SectionHeader: View {
     var action: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(Typo.display(24)).tracking(-0.5).foregroundStyle(Ember.ink)
+            Text(title).font(Typo.display(24)).tracking(-0.5).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             Spacer()
             if let action { Text(action).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
         }
@@ -159,7 +159,7 @@ struct ScoreBadge: View {
     var body: some View {
         HStack(spacing: 6) {
             RatingMark(rating: rating, size: large ? 24 : 18)
-            Text(rating.word).font(large ? .system(size: 20, weight: .semibold) : .system(size: 15, weight: .medium))
+            Text(rating.word).scaledFont(large ? 20 : 15, large ? .semibold : .medium, cap: 1.6)
         }
         .accessibilityElement(children: .combine)
     }

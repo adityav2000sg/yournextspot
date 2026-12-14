@@ -127,13 +127,15 @@ struct ListRow: View {
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(24).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                    .scaledFont(24, cap: 1.35).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
                     .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
             }
             .padding(12)
             .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -540,11 +542,13 @@ struct AddSpotsSheet: View {
                             Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22)
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)
                             .foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
                             .contentTransition(.symbolEffect(.replace))
+                            .accessibilityHidden(true)
                     }
                 }
+                .accessibilityAddTraits(on ? .isSelected : [])
                 .listRowBackground(emberRow)
             }
             .scrollContentBackground(.hidden)

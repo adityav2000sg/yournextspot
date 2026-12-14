@@ -830,7 +830,7 @@ struct PickCard: View {
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
                 Image(systemName: "xmark").scaledFont(13, .bold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 32, height: 32).background(.black.opacity(0.35), in: Circle())
+                    .frame(width: 32, height: 32).background(.black.opacity(0.35), in: Circle()).tapTarget()
             }
             .accessibilityLabel("Back to the questions")
             .padding(12)

@@ -763,7 +763,7 @@ struct BestOfCard: View {
                             LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.45), location: 0.65),
                                                    .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
                             HStack(alignment: .bottom, spacing: 10) {
-                                Text("1").font(Typo.display(96)).tracking(-3).hotText()
+                                Text("1").font(Typo.display(96)).tracking(-3).hotText().accessibilityLabel("Number 1")
                                     .shadow(color: Ember.glow.opacity(0.6), radius: 16)
                                     .padding(.bottom, -14)
                                 VStack(alignment: .leading, spacing: 4) {
@@ -785,7 +785,7 @@ struct BestOfCard: View {
                     ForEach(Array(top.dropFirst().enumerated()), id: \.element.id) { i, p in
                         ZoomLink(value: Route.place(p)) {
                             HStack(spacing: 16) {
-                                Text("\(i + 2)").font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3)).lineLimit(1).fixedSize().frame(minWidth: 30)
+                                Text("\(i + 2)").accessibilityLabel("Number \(i + 2)").font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3)).lineLimit(1).fixedSize().frame(minWidth: 30)
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)

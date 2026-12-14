@@ -265,6 +265,8 @@ struct EmberCritic: View {
                     .font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             HStack(alignment: .bottom, spacing: 10) {
                 ForEach(Rating.allCases) { r in
                     let c = d.critic[r.rawValue - 1]
@@ -279,6 +281,10 @@ struct EmberCritic: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            // One element for the chart: each verdict and how many.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Your verdicts")
+            .accessibilityValue(Rating.allCases.map { "\($0.word), \(d.critic[$0.rawValue - 1])" }.joined(separator: "; "))
             HStack(alignment: .firstTextBaseline) {
                 Text(d.criticLine).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
@@ -338,6 +344,9 @@ struct EmberHunger: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Visits by day")
+            .accessibilityValue(order.map { "\(Calendar.current.standaloneWeekdaySymbols[($0 + 1) % 7]), \(d.days[$0])" }.joined(separator: "; "))
             if total > 0 {
                 Text("\(d.days[peak]) of your \(total) \(total == 1 ? "visit" : "visits") landed on a \(dayName).")
                     .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
@@ -538,7 +547,7 @@ struct EmberBests: View {
     var body: some View {
         let cells = Array(d.bests.prefix(4))
         VStack(alignment: .leading, spacing: 14) {
-            Text("Personal bests").kicker()
+            Text("Personal bests").kicker().accessibilityAddTraits(.isHeader)
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(0..<((cells.count + 1) / 2), id: \.self) { row in
                     if row > 0 { Hairline().gridCellColumns(2) }
@@ -552,6 +561,7 @@ struct EmberBests: View {
                                     Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityElement(children: .combine)
                                 .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0)
                                 .overlay(alignment: .leading) { if col == 1 { Rectangle().fill(Ember.line).frame(width: 1) } }
                             } else {
@@ -571,7 +581,7 @@ struct EmberCrew: View {
     let d: PassportData
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(d.crewTitle).kicker()
+            Text(d.crewTitle).kicker().accessibilityAddTraits(.isHeader)
             HStack(spacing: 18) {
                 Group {
                     if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 52) }
@@ -587,6 +597,7 @@ struct EmberCrew: View {
                     Text(d.crewDetail).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
                 }
             }
+            .accessibilityElement(children: .combine)
             Text(d.crewFoot).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }

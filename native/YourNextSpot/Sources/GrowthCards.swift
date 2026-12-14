@@ -19,7 +19,7 @@ struct FirstThreeCard: View {
                     Spacer()
                     Text("\(count) of 3").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                     Button { withAnimation(.easeOut(duration: 0.3)) { leaving = true } completion: { closed = true } } label: {
-                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary).frame(width: 36, height: 36)
+                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary).frame(width: 36, height: 36).tapTarget()
                     }
                     .accessibilityLabel("Close")
                 }

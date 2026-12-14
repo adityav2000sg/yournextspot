@@ -540,9 +540,11 @@ struct ReceiptSheet: View {
                         Button { withAnimation(.snappy) { pickMine = false } } label: {
                             choice("Split it evenly", "\(Money.format(cur, billTotal)) between \(people): \(Money.format(cur, billTotal / Double(max(1, people)))) each", on: !pickMine)
                         }
+                        .accessibilityAddTraits(!pickMine ? .isSelected : [])
                         Button { withAnimation(.snappy) { pickMine = true } } label: {
                             choice("Pick what I had", "Service, tax and the rest shared out in proportion", on: pickMine)
                         }
+                        .accessibilityAddTraits(pickMine ? .isSelected : [])
                     } header: { Text("How do you want to split it?") }
                     if pickMine {
                         Section("Tap what you had") {
@@ -551,11 +553,13 @@ struct ReceiptSheet: View {
                                     HStack {
                                         Image(systemName: mine.contains(it.id) ? "checkmark.circle.fill" : "circle")
                                             .foregroundStyle(mine.contains(it.id) ? tint : .secondary).scaledFont(20)
+                                            .accessibilityHidden(true)
                                         Text(it.name).foregroundStyle(Theme.ink)
                                         Spacer()
                                         Text(Money.format(cur, it.price)).foregroundStyle(.secondary).monospacedDigit()
                                     }
                                 }
+                                .accessibilityAddTraits(mine.contains(it.id) ? .isSelected : [])
                             }
                         }
                     }
@@ -648,6 +652,7 @@ struct ReceiptSheet: View {
     private func choice(_ title: String, _ sub: String, on: Bool) -> some View {
         HStack(spacing: 12) {
             Image(systemName: on ? "largecircle.fill.circle" : "circle").scaledFont(22, cap: 1.35).foregroundStyle(on ? tint : .secondary)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(.secondary)

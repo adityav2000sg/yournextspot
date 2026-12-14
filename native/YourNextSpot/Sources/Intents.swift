@@ -139,6 +139,8 @@ final class AppRouter: ObservableObject {
     @Published var openBest: BestRef?
     /// A Timeline, Swarm or list file shared to Chili or opened in it.
     @Published var importFile: FileRef?
+    /// A .chili backup opened in Chili.
+    @Published var restoreFile: FileRef?
     /// A chili or comment push about a friend's visit: their take, with the conversation.
     @Published var openFriendVisit: FriendVisit?
     /// "Sam just joined Chili": their card, with Add.

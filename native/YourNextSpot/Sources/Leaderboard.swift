@@ -99,19 +99,27 @@ struct Leaderboard: Decodable {
 final class Leaderboards: ObservableObject {
     static let shared = Leaderboards()
     @Published private(set) var boards: [BoardPeriod: Leaderboard] = [:]
+    /// Periods whose last load didn't come back (offline, server busy). A 404 from an older server stays quiet.
+    @Published private(set) var failed: Set<BoardPeriod> = []
     private var fetchedAt: [BoardPeriod: Date] = [:]
 
-    func reset() { boards = [:]; fetchedAt = [:] }
+    func reset() { boards = [:]; fetchedAt = [:]; failed = [] }
 
     func load(_ period: BoardPeriod, force: Bool = false) async {
         if AppConfig.demo { boards[period] = Self.demo(period); return }
         guard API.token != nil else { return }
         if !force, let t = fetchedAt[period], Date.now.timeIntervalSince(t) < 300 { return }
         let who = Store.shared.owner
-        // Quietly nothing when offline or the server doesn't have boards yet: the section stays hidden.
-        guard let b: Leaderboard = try? await API.call("GET", "/leaderboard",
-                                                       query: ["period": period.rawValue, "tz": TimeZone.current.identifier]),
-              Store.shared.owner == who else { return }
+        // Offline or the server busy: a Retry row once there's no board to show. Anything else stays hidden.
+        let b: Leaderboard
+        do {
+            b = try await API.call("GET", "/leaderboard", query: ["period": period.rawValue, "tz": TimeZone.current.identifier])
+        } catch {
+            if Store.shared.owner == who, (error as? APIError)?.retryable == true { failed.insert(period) }
+            return
+        }
+        guard Store.shared.owner == who else { return }
+        failed.remove(period)
         boards[period] = b
         fetchedAt[period] = .now
     }
@@ -162,6 +170,8 @@ struct FriendsLeaderboard: View {
         VStack(spacing: 0) {
             if let board, board.people.count >= 2 {
                 content(board, loading: boards.boards[p] == nil)
+            } else if board == nil, boards.failed.contains(p) {
+                LoadFailedRow(title: "Couldn't load the leaderboard.") { await boards.load(p, force: true) }
             }
         }
         .task(id: periodRaw) { await boards.load(p) }

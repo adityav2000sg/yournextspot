@@ -363,6 +363,8 @@ final class Store: ObservableObject {
     @Published private(set) var outgoing: [Friend] = []
     @Published private(set) var friendVisits: [FriendVisit] = []
     @Published private(set) var blocked: [Friend] = []
+    /// The last try at your friends list didn't come back: Friends shows Retry instead of "No friends yet".
+    @Published private(set) var friendsLoadFailed = false
     @Published private(set) var indexes: [String: CityIndex] = [:]
     /// Cities whose count couldn't be had this launch.
     @Published private(set) var indexUnavailable: Set<String> = []
@@ -376,6 +378,51 @@ final class Store: ObservableObject {
     /// The banner is something that went wrong: shown with a warning mark, not a tick.
     @Published private(set) var bannerIsError = false
     func fail(_ message: String) { banner = message; bannerIsError = true }
+
+    // MARK: Couldn't save: one error toast, with Retry, for any change that didn't reach the server
+
+    struct RetryOffer: Equatable {
+        let id = UUID(); let text: String
+        static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    }
+    @Published private(set) var retryOffer: RetryOffer?
+    private var retryWork: (@MainActor () async -> Void)?
+
+    /// "Couldn't save. Retry". `again` runs the change once more and says whether it landed; if it didn't, the
+    /// toast comes back. Changes that go through the sync queue never need this: the queue keeps trying by itself.
+    func couldntSave(_ text: String = "Couldn't save.", retry again: @escaping @MainActor () async -> Bool) {
+        retryWork = { [weak self] in
+            if await again() { self?.banner = "Saved." } else { self?.couldntSave(text, retry: again) }
+        }
+        retryOffer = RetryOffer(text: text)
+    }
+
+    /// Runs a change that talks to the server straight away. On failure it shows "Couldn't save. Retry", and Retry runs
+    /// the same change again. Signed out is said plainly instead (Retry wouldn't help). Returns whether it saved.
+    @discardableResult
+    func saving(_ text: String = "Couldn't save.", _ work: @escaping @MainActor () async throws -> Void) async -> Bool {
+        do { try await work(); return true }
+        catch let e as APIError where !e.retryable { fail(e.localizedDescription); return false }   // signed out, or refused with a reason
+        catch {
+            couldntSave(text) {
+                do { try await work(); return true } catch { return false }
+            }
+            return false
+        }
+    }
+
+    func retrySave() {
+        guard let w = retryWork else { return }
+        retryWork = nil
+        retryOffer = nil
+        Task { await w() }
+    }
+
+    func dropRetry(_ offer: RetryOffer) {
+        guard retryOffer == offer else { return }
+        retryOffer = nil
+        retryWork = nil
+    }
 
     // MARK: Undo: five seconds to take back a log, a delete or a list change
 
@@ -754,13 +801,13 @@ final class Store: ObservableObject {
     func acceptInvite(_ code: String, key: String? = nil) async {
         struct Body: Encodable { let code: String; let key: String? }
         struct R: Decodable { let friend: Friend; let status: String? }
-        do {
+        await saving {
             let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key))
-            await pullFriends()
+            await self.pullFriends()
             let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
-            banner = r.status == "requested" ? "Request sent. \(name) gets it in Chili and just says yes."
-                                             : "You and \(name) are now friends."
-        } catch { fail(error.localizedDescription) }
+            self.banner = r.status == "requested" ? "Request sent. \(name) gets it in Chili and just says yes."
+                                                  : "You and \(name) are now friends."
+        }
     }
 
     /// "Not now" on a request, or taking back one you sent: the request goes, nobody is told.
@@ -774,8 +821,12 @@ final class Store: ObservableObject {
         // Off the requests list at once, so a second tap has nothing to accept.
         guard incoming.contains(where: { $0.id == f.id }) else { return }
         incoming.removeAll { $0.id == f.id }
-        _ = try? await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
-        await pullFriends()
+        let ok = await saving {
+            _ = try await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
+            await self.pullFriends()
+        }
+        // Didn't go through: the request stays where it was, so Retry (or another tap) has it to accept.
+        if !ok, !incoming.contains(where: { $0.id == f.id }) { incoming.append(f) }
     }
 
     // Removing, blocking and unblocking go through the same queue as visits: done offline, they still reach the
@@ -804,11 +855,11 @@ final class Store: ObservableObject {
 
     func report(visit: FriendVisit?, user: Friend?, reason: String) async {
         struct Body: Encodable { let visitId: String?; let userId: String?; let reason: String }
-        do {
+        await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
-            if let visit { friendVisits.removeAll { $0.id == visit.id } }
-            banner = "Thanks. We'll look at it within 24 hours."
-        } catch { fail(error.localizedDescription) }
+            if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
+            self.banner = "Thanks. We'll look at it within 24 hours."
+        }
     }
 
     // MARK: City index (how much of a city you've covered)
@@ -1038,6 +1089,7 @@ final class Store: ObservableObject {
         let br: BR? = try? await API.call("GET", "/blocks")
         // Signed out or switched account while these were loading: they belong to someone else now.
         guard owner == who, API.token != nil else { return }
+        friendsLoadFailed = fr == nil
         // Someone you've just blocked or removed stays gone, even if the server hasn't heard yet.
         // Anyone blocked never shows up here either, whatever a feed or friends list sends back.
         let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))

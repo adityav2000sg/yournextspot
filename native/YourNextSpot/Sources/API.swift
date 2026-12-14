@@ -66,6 +66,16 @@ final class Connectivity: ObservableObject {
 
 enum APIError: LocalizedError {
     case offline, unauthorized, server(String), decoding
+    /// What a 5xx says: worth trying again, unlike a refusal with the server's own reason.
+    static let busy = "Chili's servers are having a moment. Try again shortly."
+    /// Trying the same thing again might work: no connection, the server busy, or an answer we couldn't read.
+    var retryable: Bool {
+        switch self {
+        case .offline, .decoding: true
+        case .server(let m): m == Self.busy
+        case .unauthorized: false
+        }
+    }
     var errorDescription: String? {
         switch self {
         case .offline: "You're offline. We'll sync when you're back."
@@ -87,7 +97,7 @@ struct API {
         let (data, status) = try await raw(method, path, body: body, query: query, timeout: timeout)
         guard (200..<300).contains(status) else {
             let msg = (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error
-            throw APIError.server(msg ?? (status >= 500 ? "Chili's servers are having a moment. Try again shortly." : "That didn't work. Try again."))
+            throw APIError.server(status >= 500 ? APIError.busy : (msg ?? "That didn't work. Try again."))
         }
         if T.self == Empty.self { return Empty() as! T }
         do { return try JSONDecoder.api.decode(T.self, from: data) } catch { throw APIError.decoding }
@@ -324,6 +334,7 @@ final class Session: NSObject, ObservableObject {
         }
         struct R: Decodable { let user: MeUser }
         // Show the switch moved straight away; the server's answer settles it.
+        let before = user
         if var u = user {
             if let sharePhotos { u.sharePhotos = sharePhotos }
             if let shareCompany { u.shareCompany = shareCompany }
@@ -333,7 +344,12 @@ final class Session: NSObject, ObservableObject {
         }
         let body = Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList,
                         sharePhotos: sharePhotos, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards)
-        if let r: R = try? await API.call("PATCH", "/me", body: body) { save(r.user) }
+        let ok = await Store.shared.saving {
+            let r: R = try await API.call("PATCH", "/me", body: body)
+            self.save(r.user)
+        }
+        // Didn't land: the switch goes back to where the account has it (Retry on the toast sends it again).
+        if !ok, let before, user?.id == before.id { save(before) }
     }
 
     /// Shrinks the photo to a 400 px square JPEG and saves it to the account.
@@ -349,6 +365,8 @@ final class Session: NSObject, ObservableObject {
                 let r: R = try await API.call("DELETE", "/me/avatar")
                 save(r.user)
             }
+        } catch let e as APIError where e.retryable {
+            Store.shared.couldntSave { await self.setAvatar(image); return self.error == nil && Store.shared.retryOffer == nil }
         } catch { self.error = error.localizedDescription }
     }
 

@@ -83,3 +83,29 @@ struct EmberSection<Content: View>: View {
         }
     }
 }
+
+/// A screen or section whose load didn't come back: says so, with Retry, instead of looking empty.
+/// Reads stay quiet everywhere else; this is for places where empty would be a lie ("No friends yet").
+struct LoadFailedRow: View {
+    var title = "Couldn't load this."
+    var subtitle: String? = "Check your connection, then try again."
+    var retry: () async -> Void
+    @State private var trying = false
+    var body: some View {
+        Button {
+            guard !trying else { return }
+            trying = true
+            Task { await retry(); trying = false }
+        } label: {
+            EmberRowLabel(icon: "arrow.clockwise", title: title, subtitle: subtitle) {
+                if trying { ProgressView().tint(Ember.ink3) }
+                else { Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 2)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("\(title) Retry")
+    }
+}

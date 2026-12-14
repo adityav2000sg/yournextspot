@@ -45,7 +45,10 @@ struct FriendsView: View {
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty { requests.padding(.horizontal, Theme.margin).gapAbove(20) }
-                        if store.friends.isEmpty {
+                        if store.friends.isEmpty && store.friendsLoadFailed {
+                            LoadFailedRow(title: "Couldn't load your friends.") { await store.pullFriends() }
+                                .padding(.horizontal, Theme.margin).gapAbove(28)
+                        } else if store.friends.isEmpty {
                             FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it and say yes, their spots show up here.",
                                          share: "invite")
                                 .padding(.horizontal, Theme.margin).gapAbove(28)

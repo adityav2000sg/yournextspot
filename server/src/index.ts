@@ -31,6 +31,10 @@ import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
 import { growthRouter } from "./routes/growth.js";
+import { visitsSocialRouter } from "./routes/visitsSocial.js";
+import { crewsRouter } from "./routes/crews.js";
+import { discoverRouter } from "./routes/discover.js";
+import { startDigest } from "./lib/digest.js";
 import { showdownRouter } from "./routes/showdown.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
 import { primeAppVersion } from "./lib/appVersion.js";
@@ -115,6 +119,9 @@ api.use("/native", phoneRouter);
 api.use("/native", walletPassRouter);
 api.use("/native", recsRouter);
 api.use("/native", growthRouter);
+api.use("/native", visitsSocialRouter);
+api.use("/native", crewsRouter);
+api.use("/native", discoverRouter);
 api.use("/auth", authRouter);
 api.use("/concierge", conciergeRouter);
 api.use("/", reportsRouter);
@@ -142,6 +149,7 @@ ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();
 startRateStore().catch((e) => console.error("Rate store failed:", e));
 startGrowthSnapshots();
+startDigest();
 // Must-update: know the App Store version before the first /me.
 primeAppVersion().catch(() => {});
 

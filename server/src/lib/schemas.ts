@@ -81,6 +81,12 @@ export const listSchema = z.object({
   items: z
     .array(z.object({ placeKey: z.string().min(1).transform((s) => clip(s, 200)), place: placeSchema }))
     .transform((xs) => xs.slice(0, MAX_LIST_ITEMS)),
+  // G2: a public "Steal my list" page. Omitted = unchanged (older apps).
+  shared: z.boolean().optional(),
+  // R2: friends who can edit it. Omitted = unchanged. Owner only.
+  collaboratorIds: z.array(z.string().max(100)).max(20).optional(),
+  // The `version` this edit started from (GET /lists). On a list with collaborators, a stale one gets 409 + the list.
+  baseVersion: z.number().optional(),
 });
 
 export type VisitInput = z.infer<typeof visitSchema>;

@@ -16,6 +16,8 @@ import { deleteAccount } from "../lib/account.js";
 import { befriend, blockedIds } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
 import { markActive } from "../lib/growth.js";
+import { socialCounts } from "./visitsSocial.js";
+import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { sendOtpEmail, sendReportAlert } from "../lib/email.js";
 import { cityBreakdown, distinctPlaces, favouritePlaces, monthWindow, profileStats, safeTimeZone, thisMonthPlaces, visitPlace } from "../lib/friendStats.js";
 import { archetypeFor, cardFor } from "../lib/archetypeData.js";
@@ -27,7 +29,7 @@ import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
 import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } from "../lib/tasteTwin.js";
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
-import { hasPush, pushFriendEvent } from "../lib/push.js";
+import { hasPush, pushFriendEvent, pushToUser } from "../lib/push.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
@@ -221,6 +223,54 @@ nativeRouter.post("/auth/google", async (req, res) => {
   }
 });
 
+/**
+ * S4: link another sign-in to this account (Apple on iPhone, Google on Android), so the same person never ends up
+ * with two accounts. Refused if that Apple or Google account already belongs to someone else with data; an empty
+ * duplicate (no visits, lists or friends) is folded in by moving its sign-in here and deleting it.
+ */
+nativeRouter.post("/me/link", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const body = z.object({ provider: z.enum(["apple", "google"]), idToken: z.string().min(20) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Missing the sign-in to link." });
+  let sub: string;
+  try {
+    if (body.data.provider === "apple") {
+      const { payload } = await jwtVerify(body.data.idToken, appleJwks, { issuer: "https://appleid.apple.com", audience: env.appleBundleIds });
+      sub = String(payload.sub ?? "");
+    } else {
+      if (env.googleClientIds.length === 0) return res.status(503).json({ error: "Google sign-in isn't switched on yet." });
+      const { payload } = await jwtVerify(body.data.idToken, googleJwks, { issuer: ["https://accounts.google.com", "accounts.google.com"], audience: env.googleClientIds });
+      sub = String(payload.sub ?? "");
+    }
+    if (!sub) throw new Error("no sub");
+  } catch {
+    return res.status(401).json({ error: "That sign-in couldn't be verified. Try again." });
+  }
+  const field = body.data.provider === "apple" ? "appleSub" : "googleSub";
+  const other = await prisma.user.findFirst({ where: { [field]: sub } });
+  if (other && other.id !== userId) {
+    const [visits, lists, friends] = await Promise.all([
+      prisma.visitEntry.count({ where: { userId: other.id } }),
+      prisma.placeList.count({ where: { userId: other.id } }),
+      prisma.friendship.count({ where: { OR: [{ requesterId: other.id }, { addresseeId: other.id }] } }),
+    ]);
+    if (visits + lists + friends > 0) {
+      return res.status(409).json({ error: `That ${body.data.provider === "apple" ? "Apple" : "Google"} account already has its own Chili with spots in it. Sign in with it to see them, or delete that one first.` });
+    }
+    await deleteAccount(other.id);
+  }
+  // Keep the empty duplicate's Apple refresh token, so deleting this account later still revokes Apple's link.
+  const keepToken = other && other.id !== userId && other.appleRefreshToken ? { appleRefreshToken: other.appleRefreshToken } : {};
+  await prisma.user.update({ where: { id: userId }, data: { [field]: sub, ...keepToken } });
+  res.json({ signIns: await signInsOf(userId) });
+});
+
+export async function signInsOf(userId: string): Promise<string[]> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { appleSub: true, googleSub: true, email: true } });
+  if (!u) return [];
+  return [u.appleSub ? "apple" : null, u.googleSub ? "google" : null, isRealEmail(u.email) ? "email" : null].filter((x): x is string => !!x);
+}
+
 // ---------- Email code sign-in (Android, and anyone without Apple or Google) ----------
 // A six-digit code by email. The account is found by email, so someone who signed in on iPhone with Google or
 // with Apple (sharing their real email) lands in the same account. Codes are bcrypt-hashed and last 10 minutes.
@@ -301,7 +351,7 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   markActive(user.id);
   // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
   const invitedCount = await prisma.user.count({ where: { sourceRef: user.id } });
-  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount }, ...(token ? { token } : {}) });
+  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
 });
 
 nativeRouter.patch("/me", requireAuth, async (req, res) => {
@@ -412,7 +462,7 @@ nativeRouter.delete("/me/push", requireAuth, async (req, res) => {
 
 // ---------- Visits ----------
 
-function serializeVisit(v: Prisma.VisitEntryGetPayload<object>) {
+export function serializeVisit(v: Prisma.VisitEntryGetPayload<object>) {
   return {
     id: v.id,
     clientKey: v.clientKey,
@@ -503,41 +553,152 @@ nativeRouter.delete("/visits/:clientKey", requireAuth, async (req, res) => {
 // ---------- Lists ----------
 
 nativeRouter.get("/lists", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const blocked = await blockedIds(userId);
   const lists = await prisma.placeList.findMany({
-    where: { userId: me(req).userId },
+    where: { OR: [{ userId }, { members: { some: { userId } } }] },
     orderBy: { createdAt: "asc" },
-    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] } },
+    include: {
+      items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
+      user: { select: { id: true, displayName: true, avatarAt: true } },
+      members: { include: { user: { select: { id: true, displayName: true, avatarAt: true } } } },
+    },
   });
   res.json({
-    lists: lists.map((l) => ({
-      clientKey: l.clientKey, name: l.name, emoji: l.emoji,
-      items: l.items.map((i) => ({ placeKey: i.placeKey, place: i.place })),
-    })),
+    lists: lists.filter((l) => l.userId === userId || !blocked.has(l.userId)).map((l) => serializeList(l, userId)),
   });
 });
+
+type FullList = Prisma.PlaceListGetPayload<{ include: { items: true; user: { select: { id: true; displayName: true; avatarAt: true } }; members: { include: { user: { select: { id: true; displayName: true; avatarAt: true } } } } } }>;
+export function serializeList(l: FullList, viewer: string) {
+  return {
+    listId: l.id,
+    clientKey: l.clientKey, name: l.name, emoji: l.emoji,
+    items: l.items.map((i) => ({ placeKey: i.placeKey, place: i.place })),
+    role: l.userId === viewer ? "owner" : "editor",
+    owner: person(l.user),
+    collaborators: l.members.map((m) => person(m.user)),
+    shared: l.shared,
+    shareUrl: l.shared && l.shareToken ? `${env.publicWebBase}/l/${l.shareToken}` : null,
+    version: l.updatedAt.getTime(),
+  };
+}
+
+const listInclude = {
+  items: { orderBy: [{ position: "asc" as const }, { createdAt: "asc" as const }] },
+  user: { select: { id: true, displayName: true, avatarAt: true } },
+  members: { include: { user: { select: { id: true, displayName: true, avatarAt: true } } } },
+};
+const listEditPush = slidingWindow(1, 3_600_000, "native.listEditPush");
+
+async function writeItems(tx: Prisma.TransactionClient, listId: string, items: { placeKey: string; place: unknown }[]) {
+  await tx.placeListItem.deleteMany({ where: { listId } });
+  if (items.length) {
+    await tx.placeListItem.createMany({
+      data: items.map((i, position) => ({ listId, placeKey: i.placeKey, place: i.place as object, position })),
+      skipDuplicates: true,
+    });
+  }
+}
 
 nativeRouter.put("/lists/:clientKey", requireAuth, async (req, res) => {
   const body = listSchema.safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check the list details." });
   const userId = me(req).userId;
   const clientKey = req.params.clientKey.slice(0, 80);
+  const before = await prisma.placeList.findUnique({ where: { userId_clientKey: { userId, clientKey } }, include: listInclude });
+  if (before && before.members.length && body.data.baseVersion !== undefined && body.data.baseVersion !== before.updatedAt.getTime()) {
+    return res.status(409).json({ error: "Someone else changed this list. Here's the latest.", list: serializeList(before, userId) });
+  }
+  const sharing = body.data.shared ?? before?.shared ?? false;
+  if (sharing && isObjectionable(body.data.name)) return res.status(400).json(BLOCKED);
+  // Collaborators: your friends only, nobody blocked.
+  let collaborators: string[] | undefined;
+  if (body.data.collaboratorIds) {
+    const blocked = await blockedIds(userId);
+    const links = await prisma.friendship.findMany({
+      where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: { in: body.data.collaboratorIds } }, { addresseeId: userId, requesterId: { in: body.data.collaboratorIds } }] },
+      select: { requesterId: true, addresseeId: true },
+    });
+    collaborators = links.map((x) => (x.requesterId === userId ? x.addresseeId : x.requesterId)).filter((id) => !blocked.has(id));
+  }
   const list = await prisma.$transaction(async (tx) => {
     const l = await tx.placeList.upsert({
       where: { userId_clientKey: { userId, clientKey } },
-      create: { userId, clientKey, name: body.data.name, emoji: body.data.emoji ?? null },
-      update: { name: body.data.name, emoji: body.data.emoji ?? null },
+      create: { userId, clientKey, name: body.data.name, emoji: body.data.emoji ?? null, shared: sharing, shareToken: sharing ? newShareToken() : null },
+      update: {
+        name: body.data.name, emoji: body.data.emoji ?? null,
+        ...(body.data.shared !== undefined ? { shared: body.data.shared, ...(body.data.shared && !before?.shareToken ? { shareToken: newShareToken() } : {}) } : {}),
+      },
     });
-    await tx.placeListItem.deleteMany({ where: { listId: l.id } });
-    if (body.data.items.length) {
-      await tx.placeListItem.createMany({
-        data: body.data.items.map((i, position) => ({ listId: l.id, placeKey: i.placeKey, place: i.place, position })),
-        skipDuplicates: true,
-      });
+    await writeItems(tx, l.id, body.data.items);
+    if (collaborators) {
+      await tx.placeListMember.deleteMany({ where: { listId: l.id, userId: { notIn: collaborators } } });
+      await tx.placeListMember.createMany({ data: collaborators.map((u) => ({ listId: l.id, userId: u })), skipDuplicates: true });
     }
-    return l;
+    await tx.placeList.update({ where: { id: l.id }, data: { updatedAt: new Date() } });
+    return tx.placeList.findUniqueOrThrow({ where: { id: l.id }, include: listInclude });
   });
-  res.json({ clientKey: list.clientKey });
+  const added = (collaborators ?? []).filter((c) => !before?.members.some((m) => m.userId === c));
+  if (added.length) {
+    const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+    for (const id of added) {
+      void pushToUser(id, { title: `${(from?.displayName ?? "A friend").split(" ")[0]} wants your help with "${list.name}"`, body: "Add the places you'd go. It's a list you both edit now." },
+        { thread: "lists", kind: "list", collapseId: `list-${list.id}`, data: { listId: list.id } });
+    }
+  }
+  res.json(serializeList(list, userId));
 });
+
+/** R2: a collaborator (or the owner) edits the places on a shared list. */
+nativeRouter.put("/lists/by-id/:id/items", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const body = listSchema.pick({ items: true, baseVersion: true }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Check the list details." });
+  const l = await prisma.placeList.findUnique({ where: { id: req.params.id }, include: listInclude });
+  if (!l || (l.userId !== userId && !l.members.some((m) => m.userId === userId))) return res.status(404).json({ error: "That list isn't shared with you any more." });
+  if (body.data.baseVersion !== undefined && body.data.baseVersion !== l.updatedAt.getTime()) {
+    return res.status(409).json({ error: "Someone else changed this list. Here's the latest.", list: serializeList(l, userId) });
+  }
+  const before = new Set(l.items.map((i) => i.placeKey));
+  const list = await prisma.$transaction(async (tx) => {
+    await writeItems(tx, l.id, body.data.items);
+    await tx.placeList.update({ where: { id: l.id }, data: { updatedAt: new Date() } });
+    return tx.placeList.findUniqueOrThrow({ where: { id: l.id }, include: listInclude });
+  });
+  const newOnes = body.data.items.filter((i) => !before.has(i.placeKey));
+  if (newOnes.length) {
+    const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+    const name = (newOnes[0].place as { name?: string }).name ?? "a place";
+    const what = newOnes.length === 1 ? name : `${name} and ${newOnes.length - 1} more`;
+    for (const id of [l.userId, ...l.members.map((m) => m.userId)]) {
+      if (id === userId || !listEditPush.take(`${l.id}:${id}`)) continue;
+      void pushToUser(id, { title: `${(from?.displayName ?? "A friend").split(" ")[0]} added ${what}`, body: `to "${l.name}"` },
+        { thread: "lists", kind: "list", collapseId: `list-${l.id}`, data: { listId: l.id } });
+    }
+  }
+  res.json(serializeList(list, userId));
+});
+
+/** A collaborator steps off a list. */
+nativeRouter.post("/lists/by-id/:id/leave", requireAuth, async (req, res) => {
+  await prisma.placeListMember.deleteMany({ where: { listId: req.params.id, userId: me(req).userId } });
+  res.status(204).end();
+});
+
+/** G2: a shared list by its public token, for "Save all to Chili". No sign-in needed (the page is public anyway). */
+nativeRouter.get("/lists/shared/:token", async (req, res) => {
+  const l = await prisma.placeList.findUnique({
+    where: { shareToken: req.params.token.slice(0, 40) },
+    include: { items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] }, user: { select: { id: true, displayName: true, avatarAt: true } } },
+  });
+  if (!l || !l.shared) return res.status(404).json({ error: "That list isn't shared any more." });
+  res.set("Cache-Control", "public, max-age=60").json({
+    name: l.name, owner: person(l.user), items: l.items.map((i) => ({ placeKey: i.placeKey, place: i.place })),
+  });
+});
+
+const newShareToken = () => crypto.randomBytes(9).toString("base64url");
 
 nativeRouter.delete("/lists/:clientKey", requireAuth, async (req, res) => {
   await prisma.placeList.deleteMany({ where: { userId: me(req).userId, clientKey: req.params.clientKey } });
@@ -781,9 +942,11 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
   const media = friend.sharePhotos && v.clientKey && hasR2
     ? await prisma.cloudPhoto.findMany({ where: { userId: other, visitClientKey: v.clientKey, uploaded: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 15 })
     : [];
+  const social = (await socialCounts(userId, [v.id])).get(v.id);
   res.json({
     friend: person(friend),
     visit: {
+      ...social,
       visitId: v.id,
       place: serializeVisit(v).place,
       verdict: v.verdict,
@@ -959,8 +1122,10 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
   const mine = outingIds.length
     ? new Set((await prisma.outingMember.findMany({ where: { userId, outingId: { in: outingIds }, status: { in: ["invited", "joined"] } }, select: { outingId: true } })).map((m) => m.outingId))
     : new Set<string>();
+  const social = await socialCounts(userId, visits.map((v) => v.id));
   res.json({
     items: visits.map((v) => ({
+      ...social.get(v.id),
       visitId: v.id,
       friend: person(v.user),
       place: serializeVisit(v).place,
@@ -979,14 +1144,22 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   const body = z.object({
     visitId: z.string().max(100).optional(),
     userId: z.string().max(100).optional(),
+    commentId: z.string().max(100).optional(),
     reason: z.enum(["inappropriate", "spam", "harassment", "misleading", "other"]),
     details: z.string().trim().max(500).optional(),
-  }).refine((b) => b.visitId || b.userId).safeParse(req.body);
+  }).refine((b) => b.visitId || b.userId || b.commentId).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Choose a reason for this report." });
   const reporterId = me(req).userId;
   if (!reportTries.take(reporterId)) return res.status(429).json(TOO_MANY);
   let reportedUserId = body.data.userId;
-  if (body.data.visitId) {
+  let commentText: string | null = null;
+  if (body.data.commentId) {
+    const c = await prisma.visitComment.findUnique({ where: { id: body.data.commentId }, select: { userId: true, visitId: true, text: true } });
+    if (!c) return res.status(404).json({ error: "That comment is no longer there." });
+    reportedUserId = c.userId;
+    body.data.visitId = c.visitId;
+    commentText = c.text;
+  } else if (body.data.visitId) {
     const v = await prisma.visitEntry.findUnique({ where: { id: body.data.visitId }, select: { userId: true } });
     if (!v) return res.status(404).json({ error: "That post is no longer available." });
     reportedUserId = v.userId;
@@ -996,11 +1169,15 @@ nativeRouter.post("/reports", requireAuth, async (req, res) => {
   }
   if (reportedUserId === reporterId) return res.status(400).json({ error: "You can delete your own posts instead." });
   const report = await prisma.contentReport.create({
-    data: { reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null },
+    data: {
+      reporterId, visitId: body.data.visitId ?? null, reportedUserId: reportedUserId ?? null, reason: body.data.reason, details: body.data.details ?? null,
+      commentId: body.data.commentId ?? null, commentText,
+    },
   });
   res.status(201).json({ received: true });
   // App Review expects reports to be acted on within a day, so someone has to hear about them.
-  sendReportAlert({ id: report.id, reason: report.reason, details: report.details, visitId: report.visitId, reportedUserId: report.reportedUserId })
+  const details = report.commentText ? `Comment: "${report.commentText}"${report.details ? ` / ${report.details}` : ""}` : report.details;
+  sendReportAlert({ id: report.id, reason: report.reason, details, visitId: report.visitId, reportedUserId: report.reportedUserId })
     .catch((e) => console.error("report alert", e));
 });
 

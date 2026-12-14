@@ -1,3 +1,4 @@
+import { closedKeys } from "./visitsSocial.js";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { env } from "../env.js";
@@ -33,6 +34,25 @@ import { slidingWindow } from "../lib/rateLimit.js";
  * Mounted under /native.
  */
 export const recsRouter = Router();
+
+/**
+ * Q6: how a place sits with someone's dietary profile, as a score nudge. Bars step well back for "no-alcohol";
+ * a cuisine or name that says vegetarian, vegan, halal, kosher or gluten-free steps forward for people who want it;
+ * pork-forward places step back for "no-pork" and "halal". Nothing is hidden: the place page says why.
+ */
+export function dietFit(diet: string[], kind: string, cuisine: string, name: string): number {
+  const text = `${cuisine} ${name}`.toLowerCase();
+  let d = 0;
+  if (diet.includes("no-alcohol") && kind === "bar") d -= 3;
+  if ((diet.includes("vegan")) && /\bvegan|plant/.test(text)) d += 1.2;
+  if ((diet.includes("vegetarian") || diet.includes("vegan")) && /vegetarian|\bveg\b|vegan|plant|salad|falafel/.test(text)) d += 0.8;
+  if ((diet.includes("vegetarian") || diet.includes("vegan")) && /steak|bbq|barbecue|grill|burger|yakiniku|churrasc|smokehouse|butcher/.test(text)) d -= 1;
+  if (diet.includes("halal") && /halal|muslim|malay|turkish|lebanese|middle eastern|arab|persian|pakistani/.test(text)) d += 1;
+  if ((diet.includes("halal") || diet.includes("no-pork")) && /pork|bak kut teh|char siu|siu yuk|tonkatsu|lechon|bacon|iberico|charcuterie/.test(text)) d -= 2;
+  if (diet.includes("kosher") && /kosher|jewish/.test(text)) d += 1;
+  if (diet.includes("gluten-free") && /gluten|celiac|coeliac/.test(text)) d += 0.8;
+  return d;
+}
 const me = (req: Request) => (req as Request & { auth?: AuthPayload }).auth!;
 
 const cand = z.object({
@@ -541,6 +561,15 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   // One outlet per brand: the best-scoring one.
   const seenBrand = new Set<string>();
   scored = scored.filter((s) => { const k = brandKey(s.c.name); if (seenBrand.has(k)) return false; seenBrand.add(k); return true; });
+
+  // Q8: places two people say have closed for good never come up. Q6: the person's dietary profile.
+  const closed = await closedKeys(scored.map((s) => s.c.key));
+  if (closed.size) scored = scored.filter((s) => !closed.has(s.c.key));
+  const diet = (await prisma.user.findUnique({ where: { id: userId }, select: { dietary: true } }))?.dietary ?? [];
+  if (diet.length) {
+    for (const s of scored) s.score += dietFit(diet, s.c.kind, s.c.cuisine, s.c.name);
+    scored.sort((a, b2) => b2.score - a.score);
+  }
 
   // Not the same place pick after pick: anything put in front of this person in the last three days (any outlet of it)
   // steps aside while there are at least two others to choose from.

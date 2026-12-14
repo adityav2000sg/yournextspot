@@ -254,6 +254,8 @@ enum RightNow {
 
     /// From OpenStreetMap hours we already have on the phone; unknown when there aren't any.
     static func today(_ p: Place, now: Date = .now) -> OpenToday {
+        // Closed for good is shut every day: every pick that skips shut places skips it too.
+        if ClosedPlaces.shared.isClosed(p) { return .shut }
         guard let raw = PlaceInfoStore.shared.cached(p)?.hours, let oh = OpeningHours(raw) else { return .unknown }
         return oh.today(now: now)
     }

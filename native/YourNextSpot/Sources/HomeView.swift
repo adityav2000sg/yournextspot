@@ -11,6 +11,8 @@ struct HomeView: View {
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
     @State private var showSurprise = Launch.has("-surprise")
+    /// "Where should we go?": pick friends, get spots that suit everyone. `-together` opens it (screenshots).
+    @State private var showTogether = Launch.has("-together")
     @State private var showNow = false
     @State private var showImport = Launch.has("-import")
     @State private var showRate = false
@@ -101,6 +103,12 @@ struct HomeView: View {
                     HomeActions(onLog: { showSearch = true }, onRecommend: { showNow = true }, onSurprise: { showSurprise = true })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
+                    // With friends: pick who's coming and get a few spots that suit all of you.
+                    if !store.friends.isEmpty {
+                        WhereShouldWeGoRow { showTogether = true }
+                            .padding(.horizontal, Theme.margin).gapAbove(20)
+                    }
+
                     // A new account's first restaurant, café and bar.
                     FirstThreeCard(onSearch: { e in searchFilter = e; showSearch = true })
                         .padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -174,6 +182,9 @@ struct HomeView: View {
             .task { await CalendarWatch.shared.scan(store: store) }
             .sheet(isPresented: $showNow) {
                 SurpriseSheet(instant: true) { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("recommend")
+            }
+            .sheet(isPresented: $showTogether) {
+                WhereShouldWeGoSheet { p in path.append(.place(p)) }.environmentObject(store)
             }
             .sheet(isPresented: $showSurprise) {
                 SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("surprise")

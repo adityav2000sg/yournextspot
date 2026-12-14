@@ -358,6 +358,8 @@ struct ListSpotRow: View {
     var zone: TimeZone? = nil
     /// Fetched on first show so a row carries hours and a fact, not just a name.
     @State private var info: PlaceInfo?
+    @ObservedObject private var closedPlaces = ClosedPlaces.shared
+    private var gone: Bool { closedPlaces.isClosed(place) }
 
     var body: some View {
         HStack(spacing: 16) {
@@ -367,11 +369,13 @@ struct ListSpotRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
                 Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-                facts
+                if gone { ClosedForGoodLabel() } else { facts }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             EmberChevron()
         }
+        // Closed for good: still there (you may want the memory), but dimmed.
+        .opacity(gone ? 0.5 : 1)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

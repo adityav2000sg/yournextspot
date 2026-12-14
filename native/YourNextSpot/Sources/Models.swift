@@ -444,6 +444,12 @@ final class Store: ObservableObject {
         return out
     }
 
+    /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
+    func offerUndo(_ text: String, revert: @escaping () -> Void) {
+        undoRevert = revert
+        undoOffer = UndoOffer(text: text)
+    }
+
     func undo() {
         guard let r = undoRevert else { return }
         undoRevert = nil
@@ -1152,6 +1158,7 @@ final class Store: ObservableObject {
         retryTask?.cancel(); retryTask = nil
         visits = []; wantToGo = []; lists = []; friends = []; incoming = []; outgoing = []; friendVisits = []; blocked = []
         Reactions.shared.reset()
+        ClosedPlaces.shared.reset()
         rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)

@@ -139,7 +139,7 @@ struct RootView: View {
             guard let min = session.user?.minVersion else { return false }
             return AppNews.newer(min, than: AppNews.version)
         }, set: { _ in })) { UpdateRequiredView() }
-        .task { await session.refresh(); await store.pullEverything() }
+        .task { await session.refresh(); await store.pullEverything(); await ClosedPlaces.shared.refresh(store) }
         .task(id: session.user?.id) {
             if session.user != nil { ReviewAsk.noteSignedIn(); showWaitingInvite() }
             await Attribution.sendIfNeeded(userID: session.user?.id)
@@ -164,7 +164,10 @@ struct RootView: View {
                     lastMeRefresh = .now
                     Task { await session.refresh() }
                 }
-                Task { await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount) }
+                Task {
+                    await store.flush(); await store.pullFriends(); await WalletCard.shared.refreshIfNeeded(spots: store.spotCount)
+                    await ClosedPlaces.shared.refresh(store)   // at most once a day per place
+                }
             }
             if p == .background && onboarded {
                 Retention.schedule(spots: store.spotCount)

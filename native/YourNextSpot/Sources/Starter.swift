@@ -44,7 +44,8 @@ final class StarterModel: ObservableObject {
             var seen = Set<String>()
             let mine = store.visits.map(\.place).filter { seen.insert($0.id).inserted }
             city = mine.first?.city ?? "Singapore"
-            tiles = mine.prefix(12).map { Tile(place: $0, why: nil) }
+            // Only the demo city's spots: the demo data has a London trip too.
+            tiles = mine.filter { $0.city == city }.prefix(12).map { Tile(place: $0, why: nil) }
             return
         }
         #endif

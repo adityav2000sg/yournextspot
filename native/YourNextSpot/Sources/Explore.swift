@@ -144,7 +144,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     /// Near me: your location, or in demo builds (no GPS) the city they were launched for.
     func start() async {
-        if let c = await Here.shared.coordinate() {
+        // Demo screenshots name their city: start there even when the simulator sits somewhere else.
+        if AppConfig.demo, let raw = Launch.value("-city"), !raw.hasPrefix("-") {
+            center = await fallbackCentre()
+        } else if let c = await Here.shared.coordinate() {
             here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             center = c
         } else {
@@ -1061,7 +1064,7 @@ struct ExploreTopPick: View {
             .buttonStyle(.pressable)
             .accessibilityHint("Opens the spot's page")
             ForEach(spot.vouches.sorted { $0.strength > $1.strength }, id: \.self) { v in vouchLine(v) }
-            if let mine = spot.mine {
+            if let mine = spot.mine, !spot.vouches.contains(where: { $0.kind == .mine }) {
                 Label("You: \(mine.word)", systemImage: mine.symbol).font(Typo.caption.weight(.semibold)).foregroundStyle(mine.emberText)
             }
             HStack(spacing: 10) {

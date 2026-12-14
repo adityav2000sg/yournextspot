@@ -80,8 +80,17 @@ final class ArchetypeStore: ObservableObject {
             return titles.isEmpty ? nil : "Also: " + titles.joined(separator: ", ") + "."
         }
 
-        /// Demo creds, matching the demo lists in GuideProgress.
-        static let demo: [Cred] = [
+        /// Demo creds, matching the demo lists in GuideProgress (Singapore's demo, or the worldwide one).
+        static var demo: [Cred] { DemoSpots.singapore ? singaporeDemo : worldDemo }
+        private static let worldDemo: [Cred] = [
+            Cred(key: "coffee", level: 1, title: "Bean-curious", fact: "2 cafés off the best-of lists, all from Coffee worth the trip 2026.",
+                 quip: "Instant is dead to you now.", count: 2,
+                 lists: [.init(id: "world-coffee-2026", title: "Coffee worth the trip 2026", been: 2)]),
+            Cred(key: "bars", level: 1, title: "Bar-curious", fact: "One bar off the best-of lists: Bar Benfiddich, Tokyo.",
+                 quip: "The rest of the list has been warned.", count: 1,
+                 lists: [.init(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", been: 1)]),
+        ]
+        private static let singaporeDemo: [Cred] = [
             Cred(key: "bars", level: 3, title: "Certified bar snob", fact: "10 bars off the best-of lists, all from Asia's 50 Best Bars 2026.",
                  quip: "Bartenders greet you by your usual.", count: 10,
                  lists: [.init(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", been: 10)]),
@@ -107,7 +116,7 @@ final class ArchetypeStore: ObservableObject {
                 current = Archetype(key: "explorer", title: "The Explorer", line: "Rarely the same place twice, always somewhere new.",
                                     mix: .init(restaurant: 0.6, coffee: 0.25, bar: 0.15),
                                     facts: ["12 spots in 10 areas", "7 of them new this year", "3 cities and counting"],
-                                    peak: "Friday dinners", goTo: "Bar Cicheti",
+                                    peak: "Friday dinners", goTo: DemoSpots.place("cicheti").name,
                                     card: .init(name: "Volt", background: "#070A03", foreground: "#F6F4E2", label: "#C6E678",
                                                 hero: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-hero@3x.jpg",
                                                 heroLight: AppConfig.apiBase.absoluteString + "/brand/cards/explorer-herolight@3x.jpg"),

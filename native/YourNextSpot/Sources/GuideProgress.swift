@@ -187,13 +187,24 @@ final class GuideProgress: ObservableObject {
         ("Atlas Coffeehouse", "Singapore"), ("Homeground Coffee Roasters", "Singapore"), ("Alchemist", "Singapore"), ("Tanamera", "Singapore"),
     ]
 
+    /// Outside Singapore's demo, a coffee guide for its London, New York and Tokyo spots.
+    private static let demoWorldCoffee: [(String, String)] = [
+        ("Koffee Mameya", "Tokyo"), ("Fuglen Tokyo", "Tokyo"), ("Onibus Coffee", "Tokyo"), ("Glitch Coffee", "Tokyo"),
+        ("Prufrock Coffee", "London"), ("Monmouth Coffee", "London"), ("Origin Coffee", "London"),
+        ("Devoción", "New York"), ("Sey Coffee", "New York"), ("Abraço", "New York"),
+    ]
+
     private static let demoBooks: [Book] = [
-        Book(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", kind: "bar", year: 2026, total: 50, been: 10,
+        Book(id: "asia-bars-2026", title: "Asia's 50 Best Bars 2026", kind: "bar", year: 2026, total: 50, been: DemoSpots.singapore ? 10 : 1,
              cities: ["Hong Kong", "Singapore", "Tokyo"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -4, to: .now)),
-        Book(id: "sg-coffee-2026", title: "Singapore's best coffee 2026", kind: "coffee", year: 2026, total: 10, been: 3,
-             cities: ["Singapore"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -6, to: .now)),
-        Book(id: "asia-restaurants-2026", title: "Asia's 50 Best Restaurants 2026", kind: "restaurant", year: 2026, total: 50, been: 3,
-             cities: ["Tokyo", "Bangkok", "Singapore"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -12, to: .now)),
+        DemoSpots.singapore
+            ? Book(id: "sg-coffee-2026", title: "Singapore's best coffee 2026", kind: "coffee", year: 2026, total: 10, been: 3,
+                   cities: ["Singapore"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -6, to: .now))
+            : Book(id: "world-coffee-2026", title: "Coffee worth the trip 2026", kind: "coffee", year: 2026, total: 10, been: 2,
+                   cities: ["Tokyo", "London", "New York"], yours: true, lastTick: Calendar.current.date(byAdding: .day, value: -6, to: .now)),
+        Book(id: "asia-restaurants-2026", title: "Asia's 50 Best Restaurants 2026", kind: "restaurant", year: 2026, total: 50,
+             been: DemoSpots.singapore ? 3 : 0, cities: ["Tokyo", "Bangkok", "Singapore"], yours: true,
+             lastTick: DemoSpots.singapore ? Calendar.current.date(byAdding: .day, value: -12, to: .now) : nil),
         Book(id: "world-restaurants-2026", title: "The World's 50 Best Restaurants 2026", kind: "restaurant", year: 2026, total: 50, been: 0,
              cities: ["Lima", "Copenhagen", "Paris"], yours: false),
         Book(id: "world-bars-2026", title: "The World's 50 Best Bars 2026", kind: "bar", year: 2026, total: 50, been: 0,
@@ -206,10 +217,16 @@ final class GuideProgress: ObservableObject {
         let book = demoBooks.first { $0.id == id } ?? demoBooks[0]
         let names: [(String, String)], been: Set<String>
         switch book.kind {
-        case "bar": names = book.id == "asia-bars-2026" ? demoBars : []; been = ["Jigger & Pony", "Atlas", "Sago House", "Analogue Initiative", "Nutmeg & Clove",
-                                                                                         "Bar Leone", "Coa", "Mostly Harmless", "Argo", "Penicillin"]
-        case "coffee": names = demoCoffee; been = ["Common Man Coffee Roasters", "Atlas Coffeehouse", "Nylon Coffee Roasters"]
-        default: names = book.id == "asia-restaurants-2026" ? demoRestaurants : []; been = ["Odette", "Burnt Ends", "Gaggan"]
+        case "bar":
+            names = book.id == "asia-bars-2026" ? demoBars : []
+            been = DemoSpots.singapore ? ["Jigger & Pony", "Atlas", "Sago House", "Analogue Initiative", "Nutmeg & Clove",
+                                          "Bar Leone", "Coa", "Mostly Harmless", "Argo", "Penicillin"] : ["Bar Benfiddich"]
+        case "coffee":
+            names = DemoSpots.singapore ? demoCoffee : demoWorldCoffee
+            been = DemoSpots.singapore ? ["Common Man Coffee Roasters", "Atlas Coffeehouse", "Nylon Coffee Roasters"] : ["Fuglen Tokyo", "Koffee Mameya"]
+        default:
+            names = book.id == "asia-restaurants-2026" ? demoRestaurants : []
+            been = DemoSpots.singapore ? ["Odette", "Burnt Ends", "Gaggan"] : []
         }
         let rows = names.enumerated().map { i, n in Row(n.0, n.1, book.kind == "coffee" ? nil : i + 1, book.kind, been: been.contains(n.0)) }
         return Detail(book: book, places: rows)

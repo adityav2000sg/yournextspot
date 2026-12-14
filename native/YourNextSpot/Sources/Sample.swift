@@ -1,35 +1,19 @@
 import Foundation
 
-/// Demo data for screenshots and App Review (launch with `-demo`). Never synced.
+/// Demo data for screenshots and App Review (launch with `-demo`). Never synced. Singapore's when the phone is set to
+/// Singapore or `-city singapore` is passed (the screenshot scripts do), else London, New York and Tokyo.
 @MainActor
 enum Sample {
     static func load(into store: Store) {
-        func p(_ id: String, _ name: String, _ e: Experience, _ cuisine: String, _ area: String, _ lat: Double, _ lng: Double, ldn: Bool = false) -> Place {
-            Place(id: id, name: name, experience: e, cuisine: cuisine, area: area, lat: lat, lng: lng,
-                  city: ldn ? "London" : "Singapore", country: ldn ? "GB" : "SG")
-        }
-        let cicheti = p("cicheti", "Bar Cicheti", .restaurant, "Italian", "Keong Saik", 1.2797, 103.8420)
-        let atlasCoffee = p("atlas-coffee", "Atlas Coffeehouse", .coffee, "Specialty coffee", "Bukit Timah", 1.3270, 103.8070)
-        let firangi = p("firangi", "Firangi Superstar", .restaurant, "Indian", "Tanjong Pagar", 1.2785, 103.8440)
-        let burnt = p("burnt-ends", "Burnt Ends", .restaurant, "Modern BBQ", "Dempsey", 1.3050, 103.8100)
-        let commonMan = p("common-man", "Common Man Coffee Roasters", .coffee, "Specialty coffee", "Robertson Quay", 1.2925, 103.8390)
-        let maxwell = p("maxwell", "Maxwell Food Centre", .restaurant, "Hawker", "Chinatown", 1.2803, 103.8448)
-        let jigger = p("jigger", "Jigger & Pony", .bar, "Cocktails", "Tanjong Pagar", 1.2770, 103.8430)
-        let level33 = p("level33", "Level33", .bar, "Craft brewery", "Marina Bay", 1.2800, 103.8540)
-        let tippling = p("tippling", "The Tippling Club", .bar, "Cocktails", "Tanjong Pagar", 1.2790, 103.8415)
-        let chye = p("chye-seng", "Chye Seng Huat Hardware", .coffee, "Roastery", "Jalan Besar", 1.3112, 103.8608)
-        let candlenut = p("candlenut", "Candlenut", .restaurant, "Peranakan", "Dempsey", 1.3045, 103.8115)
-        let tiong = p("tiong-bahru", "Tiong Bahru Bakery", .coffee, "Bakery café", "Tiong Bahru", 1.2846, 103.8300)
-        let dishoom = p("dishoom", "Dishoom Shoreditch", .restaurant, "Indian", "Shoreditch", 51.5245, -0.0768, ldn: true)
-        let kiln = p("kiln", "Kiln", .restaurant, "Thai", "Soho", 51.5118, -0.1357, ldn: true)
-        let bao = p("bao", "Bao Soho", .restaurant, "Taiwanese", "Soho", 51.5133, -0.1353, ldn: true)
-        let monmouth = p("monmouth", "Monmouth Coffee", .coffee, "Specialty coffee", "Borough", 51.5054, -0.0912, ldn: true)
-        let prufrock = p("prufrock", "Prufrock Coffee", .coffee, "Specialty coffee", "Farringdon", 51.5197, -0.1093, ldn: true)
-        let satans = p("satans", "Satan's Whiskers", .bar, "Cocktails", "Bethnal Green", 51.5296, -0.0565, ldn: true)
-        let termini = p("termini", "Bar Termini", .bar, "Negronis and coffee", "Soho", 51.5136, -0.1320, ldn: true)
-        let atlasBar = p("atlas-bar", "Atlas", .bar, "Gin and champagne", "Bugis", 1.2995, 103.8576)
-        let odette = p("odette", "Odette", .restaurant, "Modern French", "Civic District", 1.2903, 103.8515)
-        let brat = p("brat", "Brat", .restaurant, "Basque grill", "Shoreditch", 51.5241, -0.0774, ldn: true)
+        let d = DemoSpots.self
+        let cicheti = d.place("cicheti"), atlasCoffee = d.place("atlas-coffee"), firangi = d.place("firangi")
+        let burnt = d.place("burnt-ends"), commonMan = d.place("common-man"), maxwell = d.place("maxwell")
+        let jigger = d.place("jigger"), level33 = d.place("level33"), tippling = d.place("tippling")
+        let chye = d.place("chye-seng"), candlenut = d.place("candlenut"), tiong = d.place("tiong-bahru")
+        let atlasBar = d.place("atlas-bar"), odette = d.place("odette")
+        let dishoom = d.place("dishoom"), kiln = d.place("kiln"), bao = d.place("bao"), monmouth = d.place("monmouth")
+        let prufrock = d.place("prufrock"), satans = d.place("satans"), termini = d.place("termini"), brat = d.place("brat")
+        let sg = d.singapore
 
         func v(_ place: Place, _ daysAgo: Int, _ moment: String, _ r: Rating, _ vibes: [String], _ note: String, _ with: [String] = [], order: String = "") -> Visit {
             Visit(id: "demo-\(place.id)-\(daysAgo)", place: place,
@@ -37,11 +21,11 @@ enum Sample {
                   vibes: vibes, answers: order.isEmpty ? [:] : ["order": order], note: note, with: with)
         }
         let visits = [
-            v(cicheti, 2, "Dinner", .obsessed, ["Date night", "Worth the wait"], "Crab spaghettini was unreal. Sit at the counter next time.", ["Priya"], order: "Crab spaghettini"),
-            v(atlasBar, 4, "Evening", .obsessed, ["Cocktails", "Buzzy"], "The room alone is worth it. Martini from the trolley.", ["Priya"], order: "Atlas martini"),
+            v(cicheti, 2, "Dinner", .obsessed, ["Date night", "Worth the wait"], sg ? "Crab spaghettini was unreal. Sit at the counter next time." : "Cacio e pepe was unreal. Sit at the bar next time.", ["Priya"], order: d.mainDish),
+            v(atlasBar, 4, "Evening", .obsessed, ["Cocktails", "Buzzy"], sg ? "The room alone is worth it. Martini from the trolley." : "Eight seats. Let him pick the herbs and grind them for you.", ["Priya"], order: sg ? "Atlas martini" : "Gimlet"),
             v(atlasCoffee, 6, "Morning", .goBack, ["Quiet", "Good food"], "Big windows, slow Sunday.", order: "Oat flat white"),
-            v(jigger, 8, "Evening", .goBack, ["Buzzy", "Cocktails"], "Ask for the off-menu sour.", ["Arjun", "Mei"], order: "Negroni"),
-            v(maxwell, 11, "Lunch", .goBack, ["Great value"], "Tian Tian queue was 20 minutes. Worth it.", order: "Chicken rice"),
+            v(jigger, 8, "Evening", .goBack, ["Buzzy", "Cocktails"], sg ? "Ask for the off-menu sour." : "No menu. Tell them what you like.", ["Arjun", "Mei"], order: sg ? "Negroni" : "Penicillin"),
+            v(maxwell, 11, "Lunch", .goBack, ["Great value"], sg ? "Tian Tian queue was 20 minutes. Worth it." : "The queue was 20 minutes. Worth it.", order: sg ? "Chicken rice" : "Pastrami on rye"),
             v(firangi, 13, "Dinner", .solid, ["With friends", "Great service"], "", ["Mum", "Arjun"]),
             v(commonMan, 14, "Afternoon", .solid, ["Good for working", "Buzzy"], "", order: "Oat flat white"),
             v(atlasCoffee, 20, "Morning", .obsessed, ["Quiet"], "", order: "Oat flat white"),
@@ -57,15 +41,15 @@ enum Sample {
                 v.with = ["Priya", "Arjun"]
                 v.withIds = ["f-priya", "f-arjun"]
                 v.outingId = "demo-outing"
-                v.bill = OutingBill(currency: "S$", total: 186, mode: .percent,
+                v.bill = OutingBill(currency: d.money, total: 186, mode: .percent,
                                     parts: [.init(userId: "me", value: 40), .init(userId: "f-priya", value: 30), .init(userId: "f-arjun", value: 30)])
-                v.answers["cost"] = "S$74.40"
-                v.answers["costTable"] = "S$186"
-                v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Crab spaghettini", star: true), OrderItem(name: "Burrata")])
+                v.answers["cost"] = "\(d.money)74.40"
+                v.answers["costTable"] = "\(d.money)186"
+                v.answers["dishes"] = OrderItem.encode([OrderItem(name: d.mainDish, star: true), OrderItem(name: "Burrata")])
             }
             // Standout dishes, for "Your best dishes" on Passport.
             if v.id == "demo-kiln-52" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Glass noodles", star: true), OrderItem(name: "Sour curry")]) }
-            if v.id == "demo-jigger-8" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Negroni", qty: 2)]) }
+            if v.id == "demo-jigger-8" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: sg ? "Negroni" : "Penicillin", qty: 2)]) }
             #if DEBUG
             // -demoPhotos: the photos already on this simulator go on the first demo visit, to try the photo viewer.
             if ProcessInfo.processInfo.arguments.contains("-demoPhotos"), v.id == "demo-cicheti-2" {
@@ -78,8 +62,8 @@ enum Sample {
         }
         let friends = [Friend(id: "f-priya", name: "Priya"), Friend(id: "f-arjun", name: "Arjun"), Friend(id: "f-mei", name: "Mei")]
         let feed = [
-            FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: "The buah keluak fried rice. Go."),
-            FriendVisit(id: "fv2", friend: friends[1], place: level33, visitDate: .now.addingTimeInterval(-90000), createdAt: .now.addingTimeInterval(-90000), rating: .solid, note: "View carries it, beer is fine."),
+            FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: sg ? "The buah keluak fried rice. Go." : "The fried chicken, in a takeaway box. Go."),
+            FriendVisit(id: "fv2", friend: friends[1], place: level33, visitDate: .now.addingTimeInterval(-90000), createdAt: .now.addingTimeInterval(-90000), rating: .solid, note: sg ? "View carries it, beer is fine." : "View carries it, drinks are fine."),
             FriendVisit(id: "fv3", friend: friends[0], place: tiong, visitDate: .now.addingTimeInterval(-260000), createdAt: .now.addingTimeInterval(-260000), rating: .goBack, note: "Kouign-amann still the best in town."),
             FriendVisit(id: "fv4", friend: friends[0], place: cicheti, visitDate: .now.addingTimeInterval(-172800), createdAt: .now.addingTimeInterval(-150000), rating: .obsessed, note: "Counter seats, always.", withYou: true),
         ]
@@ -90,6 +74,82 @@ enum Sample {
             SpotList(id: "l4", name: "Laptop cafés", emoji: "💻", places: [commonMan, prufrock, atlasCoffee]),
         ]
         store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: friends, feed: feed,
-                       indexes: ["Singapore": CityIndex(restaurant: 9_800, coffee: 2_600, bar: 1_800), "London": CityIndex(restaurant: 15_000, coffee: 4_600, bar: 4_200)])
+                       indexes: ["Singapore": CityIndex(restaurant: 9_800, coffee: 2_600, bar: 1_800), "London": CityIndex(restaurant: 15_000, coffee: 4_600, bar: 4_200),
+                                 "New York": CityIndex(restaurant: 24_000, coffee: 4_000, bar: 5_500), "Tokyo": CityIndex(restaurant: 80_000, coffee: 7_000, bar: 14_000)])
     }
+}
+
+/// The spots demo mode shows, wherever it shows them: Sample, Where should we go?, shared visits, onboarding.
+/// The ids are the same in both sets, so the demo's links between them (a shared visit, a friend's post) hold.
+enum DemoSpots {
+    /// Singapore's demo: the phone's region is Singapore, or `-city singapore` asked for it.
+    static let singapore: Bool = {
+        if let c = Launch.value("-city") { return c.lowercased() == "singapore" }
+        return Locale.current.region?.identifier == "SG"
+    }()
+
+    /// The city demo Home opens on.
+    static var homeCity: String {
+        if singapore { return "Singapore" }
+        switch Locale.current.region?.identifier {
+        case "GB": return "London"
+        case "JP": return "Tokyo"
+        default: return "New York"
+        }
+    }
+    /// The currency the demo's shared bill and receipt are in.
+    static var money: String { singapore ? "S$" : "$" }
+    /// What was ordered at the shared dinner.
+    static var mainDish: String { singapore ? "Crab spaghettini" : "Cacio e pepe" }
+
+    static func place(_ id: String) -> Place { all[id] ?? all["kiln"]! }
+
+    private static let all: [String: Place] = {
+        func p(_ id: String, _ name: String, _ e: Experience, _ cuisine: String, _ area: String, _ lat: Double, _ lng: Double,
+               _ city: String, _ country: String) -> (String, Place) {
+            (id, Place(id: id, name: name, experience: e, cuisine: cuisine, area: area, lat: lat, lng: lng, city: city, country: country))
+        }
+        let london = [
+            p("dishoom", "Dishoom Shoreditch", .restaurant, "Indian", "Shoreditch", 51.5245, -0.0768, "London", "GB"),
+            p("kiln", "Kiln", .restaurant, "Thai", "Soho", 51.5118, -0.1357, "London", "GB"),
+            p("bao", "Bao Soho", .restaurant, "Taiwanese", "Soho", 51.5133, -0.1353, "London", "GB"),
+            p("monmouth", "Monmouth Coffee", .coffee, "Specialty coffee", "Borough", 51.5054, -0.0912, "London", "GB"),
+            p("prufrock", "Prufrock Coffee", .coffee, "Specialty coffee", "Farringdon", 51.5197, -0.1093, "London", "GB"),
+            p("satans", "Satan's Whiskers", .bar, "Cocktails", "Bethnal Green", 51.5296, -0.0565, "London", "GB"),
+            p("termini", "Bar Termini", .bar, "Negronis and coffee", "Soho", 51.5136, -0.1320, "London", "GB"),
+            p("brat", "Brat", .restaurant, "Basque grill", "Shoreditch", 51.5241, -0.0774, "London", "GB"),
+        ]
+        let rest = singapore ? [
+            p("cicheti", "Bar Cicheti", .restaurant, "Italian", "Keong Saik", 1.2797, 103.8420, "Singapore", "SG"),
+            p("atlas-coffee", "Atlas Coffeehouse", .coffee, "Specialty coffee", "Bukit Timah", 1.3270, 103.8070, "Singapore", "SG"),
+            p("firangi", "Firangi Superstar", .restaurant, "Indian", "Tanjong Pagar", 1.2785, 103.8440, "Singapore", "SG"),
+            p("burnt-ends", "Burnt Ends", .restaurant, "Modern BBQ", "Dempsey", 1.3050, 103.8100, "Singapore", "SG"),
+            p("common-man", "Common Man Coffee Roasters", .coffee, "Specialty coffee", "Robertson Quay", 1.2925, 103.8390, "Singapore", "SG"),
+            p("maxwell", "Maxwell Food Centre", .restaurant, "Hawker", "Chinatown", 1.2803, 103.8448, "Singapore", "SG"),
+            p("jigger", "Jigger & Pony", .bar, "Cocktails", "Tanjong Pagar", 1.2770, 103.8430, "Singapore", "SG"),
+            p("level33", "Level33", .bar, "Craft brewery", "Marina Bay", 1.2800, 103.8540, "Singapore", "SG"),
+            p("tippling", "The Tippling Club", .bar, "Cocktails", "Tanjong Pagar", 1.2790, 103.8415, "Singapore", "SG"),
+            p("chye-seng", "Chye Seng Huat Hardware", .coffee, "Roastery", "Jalan Besar", 1.3112, 103.8608, "Singapore", "SG"),
+            p("candlenut", "Candlenut", .restaurant, "Peranakan", "Dempsey", 1.3045, 103.8115, "Singapore", "SG"),
+            p("tiong-bahru", "Tiong Bahru Bakery", .coffee, "Bakery café", "Tiong Bahru", 1.2846, 103.8300, "Singapore", "SG"),
+            p("atlas-bar", "Atlas", .bar, "Gin and champagne", "Bugis", 1.2995, 103.8576, "Singapore", "SG"),
+            p("odette", "Odette", .restaurant, "Modern French", "Civic District", 1.2903, 103.8515, "Singapore", "SG"),
+        ] : [
+            p("cicheti", "Via Carota", .restaurant, "Italian", "West Village", 40.7333, -74.0036, "New York", "US"),
+            p("atlas-coffee", "Koffee Mameya", .coffee, "Specialty coffee", "Omotesando", 35.6672, 139.7093, "Tokyo", "JP"),
+            p("firangi", "Semma", .restaurant, "South Indian", "West Village", 40.7340, -74.0003, "New York", "US"),
+            p("burnt-ends", "Peter Luger", .restaurant, "Steakhouse", "Williamsburg", 40.7099, -73.9623, "New York", "US"),
+            p("common-man", "Fuglen Tokyo", .coffee, "Specialty coffee", "Tomigaya", 35.6656, 139.6929, "Tokyo", "JP"),
+            p("maxwell", "Katz's Delicatessen", .restaurant, "Deli", "Lower East Side", 40.7223, -73.9874, "New York", "US"),
+            p("jigger", "Attaboy", .bar, "Cocktails", "Lower East Side", 40.7194, -73.9910, "New York", "US"),
+            p("level33", "New York Bar", .bar, "Cocktails and jazz", "Shinjuku", 35.6856, 139.6907, "Tokyo", "JP"),
+            p("tippling", "Death & Co", .bar, "Cocktails", "East Village", 40.7259, -73.9843, "New York", "US"),
+            p("chye-seng", "Devoción", .coffee, "Roastery", "Williamsburg", 40.7163, -73.9645, "New York", "US"),
+            p("candlenut", "Den", .restaurant, "Modern Japanese", "Jingumae", 35.6731, 139.7125, "Tokyo", "JP"),
+            p("tiong-bahru", "Dominique Ansel Bakery", .coffee, "Bakery café", "SoHo", 40.7251, -74.0030, "New York", "US"),
+            p("atlas-bar", "Bar Benfiddich", .bar, "Cocktails", "Nishi-Shinjuku", 35.6905, 139.6961, "Tokyo", "JP"),
+            p("odette", "Le Bernardin", .restaurant, "French seafood", "Midtown", 40.7615, -73.9818, "New York", "US"),
+        ]
+        return Dictionary(uniqueKeysWithValues: london + rest)
+    }()
 }

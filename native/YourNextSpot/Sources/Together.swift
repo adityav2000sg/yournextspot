@@ -118,32 +118,30 @@ final class Together: ObservableObject {
     // MARK: Demo
 
     private static func demo(_ ids: [String], kind: Experience?) -> [Pick] {
-        func p(_ id: String, _ name: String, _ e: Experience, _ cuisine: String, _ area: String, _ lat: Double, _ lng: Double) -> Place {
-            Place(id: id, name: name, experience: e, cuisine: cuisine, area: area, lat: lat, lng: lng, city: "Singapore", country: "SG")
-        }
+        let p = DemoSpots.place
         let has = { (id: String) in ids.contains(id) }
         let one = ids.first ?? "f-priya"
         let names = ["f-priya": "Priya", "f-arjun": "Arjun", "f-mei": "Mei"]
         let name = names[one] ?? "your friend"
         var all: [Pick] = [
-            Pick(place: p("burnt-ends", "Burnt Ends", .restaurant, "Modern BBQ", "Dempsey", 1.3050, 103.8100),
+            Pick(place: p("burnt-ends"),
                  why: has("f-priya") ? "On your hit list and Priya's" : "On your hit list, and \(name) hasn't been either",
                  wants: has("f-priya") ? ["me", "f-priya"] : ["me"]),
-            Pick(place: p("candlenut", "Candlenut", .restaurant, "Peranakan", "Dempsey", 1.3045, 103.8115),
+            Pick(place: p("candlenut"),
                  why: has("f-mei") ? "Mei loved it, and it's new to you" : "Friends rave about it, and it's new to you",
                  wants: ["me"], loved: has("f-mei") ? [Love(id: "f-mei", verdict: 5)] : []),
-            Pick(place: p("atlas-bar", "Atlas", .bar, "Gin and champagne", "Bugis", 1.2995, 103.8576),
+            Pick(place: p("atlas-bar"),
                  why: has("f-priya") ? "You and Priya both loved it" : "You loved it, and \(name) hasn't been",
                  loved: has("f-priya") ? [Love(id: "me", verdict: 5), Love(id: "f-priya", verdict: 5)] : [Love(id: "me", verdict: 5)], been: true),
-            Pick(place: p("tippling", "The Tippling Club", .bar, "Cocktails", "Tanjong Pagar", 1.2790, 103.8415),
+            Pick(place: p("tippling"),
                  why: has("f-arjun") ? "On your hit list and Arjun's, a short walk away" : "On your hit list, a short walk away",
                  wants: has("f-arjun") ? ["me", "f-arjun"] : ["me"]),
-            Pick(place: p("chye-seng", "Chye Seng Huat Hardware", .coffee, "Roastery", "Jalan Besar", 1.3112, 103.8608),
+            Pick(place: p("chye-seng"),
                  why: "On your hit list, and none of you have been", wants: ["me"]),
-            Pick(place: p("tiong-bahru", "Tiong Bahru Bakery", .coffee, "Bakery café", "Tiong Bahru", 1.2846, 103.8300),
+            Pick(place: p("tiong-bahru"),
                  why: has("f-priya") ? "Priya would go back, and it's new to you" : "A friend would go back, and it's new to you",
                  loved: has("f-priya") ? [Love(id: "f-priya", verdict: 4)] : []),
-            Pick(place: p("odette", "Odette", .restaurant, "Modern French", "Civic District", 1.2903, 103.8515),
+            Pick(place: p("odette"),
                  why: has("f-arjun") ? "On your hit list and Arjun's, for a big night" : "On your hit list, for a big night",
                  wants: has("f-arjun") ? ["me", "f-arjun"] : ["me"]),
         ]

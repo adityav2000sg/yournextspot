@@ -259,6 +259,9 @@ struct RootView: View {
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.
             if Launch.has("-lottieBounds") { KindLottie.logBounds() }
+            // Screenshots: -tabLater <tab> switches tabs once the window is up, the way a push does. On iPad, -tab alone
+            // doesn't show (the sidebar-adaptable TabView keeps Home on screen for a starting selection).
+            if let t = Launch.value("-tabLater") { try? await Task.sleep(for: .seconds(1.5)); router.tab = t }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
             if Launch.once("-pushList") { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "list", info: ["listId": "demo-l5"], title: "") }

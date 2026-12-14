@@ -92,11 +92,8 @@ struct PassportCardHero: View {
     @EnvironmentObject var session: Session
     @State private var added = false
     var since: String
-    private var number: String {
-        let id = session.user?.id ?? "chili"
-        let n = id.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31 &+ $1.value) % 10_000 }
-        return String(format: "No. %04d", n)
-    }
+    /// Your founding number from the server ("No. 0142"); nothing until it's known, never a made-up one.
+    private var number: String { session.memberNumberText ?? "" }
     /// Once the card is in Wallet it doesn't need the room here: Passport opens on your numbers instead, and the
     /// card lives in the You sheet.
     static func hidden(_ card: WalletCard) -> Bool { card.canAdd && card.inWallet }

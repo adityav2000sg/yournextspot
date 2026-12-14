@@ -77,6 +77,7 @@ enum Sample {
             FriendVisit(id: "fv1", friend: friends[2], place: candlenut, visitDate: .now.addingTimeInterval(-7200), createdAt: .now.addingTimeInterval(-7200), rating: .obsessed, note: "The buah keluak fried rice. Go."),
             FriendVisit(id: "fv2", friend: friends[1], place: level33, visitDate: .now.addingTimeInterval(-90000), createdAt: .now.addingTimeInterval(-90000), rating: .solid, note: "View carries it, beer is fine."),
             FriendVisit(id: "fv3", friend: friends[0], place: tiong, visitDate: .now.addingTimeInterval(-260000), createdAt: .now.addingTimeInterval(-260000), rating: .goBack, note: "Kouign-amann still the best in town."),
+            FriendVisit(id: "fv4", friend: friends[0], place: cicheti, visitDate: .now.addingTimeInterval(-172800), createdAt: .now.addingTimeInterval(-150000), rating: .obsessed, note: "Counter seats, always.", withYou: true),
         ]
         let lists = [
             SpotList(id: "l1", name: "Date night", emoji: "🕯️", places: [cicheti, kiln, burnt, candlenut]),

@@ -132,6 +132,8 @@ struct Visit: Identifiable, Hashable, Codable {
     var withIds: [String] = []
     /// The table's bill and how it's split, when it was a shared bill.
     var bill: OutingBill? = nil
+    /// Set when you took the bill off a shared visit, until the server has heard.
+    var clearBill: Bool? = nil
 
     /// "Sat 6 Dec" this year; "6 Dec 2025" for anything older, so last year's visits don't pass for this year's.
     var date: String {
@@ -179,6 +181,8 @@ struct FriendVisit: Identifiable, Codable {
     let createdAt: Date
     let rating: Rating
     let note: String
+    /// A shared visit you were at too.
+    var withYou: Bool? = nil
     var when: String {
         let days = Calendar.current.dateComponents([.day], from: createdAt, to: .now).day ?? 0
         if days < 1 { return createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
@@ -326,6 +330,7 @@ extension Visit {
         outingId = (try? c.decodeIfPresent(String.self, forKey: .outingId)) ?? nil
         withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
+        clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
     }
 }
 
@@ -905,10 +910,12 @@ final class Store: ObservableObject {
         case .tagOuting(let id):
             guard let v = visits.first(where: { $0.id == id }) else { return 200 }
             let tagged = Set(friends.filter { v.withIds.contains($0.id) }.map(\.name))
-            let body = OutingTagBody(friendIds: v.withIds, guests: v.with.filter { !tagged.contains($0) }, bill: v.bill)
+            let body = OutingTagBody(friendIds: v.withIds, guests: v.with.filter { !tagged.contains($0) }, bill: v.bill,
+                                     clearBill: v.bill == nil && v.clearBill == true ? true : nil)
             let (status, data) = try await API.sendReading("PUT", "/outings/by-visit/\(id)", body: body)
             // The visit now belongs to a shared visit: remember which, so the Together section can show it.
             struct R: Decodable { struct O: Decodable { let id: String }; let outing: O? }
+            if (200..<300).contains(status), let i = visits.firstIndex(where: { $0.id == id }), visits[i].clearBill != nil { visits[i].clearBill = nil }
             if (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data),
                let i = visits.firstIndex(where: { $0.id == id }), visits[i].outingId != r.outing?.id, let o = r.outing {
                 visits[i].outingId = o.id
@@ -1306,9 +1313,10 @@ struct FeedItem: Decodable {
     let note: String?
     let visitDate: Date
     let createdAt: Date
+    let withYou: Bool?
     var friendVisit: FriendVisit {
         FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: visitDate, createdAt: createdAt,
-                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "")
+                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou)
     }
 }
 

@@ -21,6 +21,8 @@ struct ImportCandidate: Identifiable, Hashable {
     /// From Beli: the score's verdict, and where it sat in the Beli list (best first).
     var verdict: Rating?
     var order: Int?
+    /// Beli's own score, shown next to the verdict it becomes.
+    var score: Double?
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 }
@@ -347,6 +349,7 @@ enum HistoryImport {
                     let score = scores.min { abs($0.1 - b.midY) < abs($1.1 - b.midY) }.flatMap { abs($0.1 - b.midY) < 0.05 ? $0.0 : nil }
                     var c = ImportCandidate(query: name)
                     c.verdict = score.map(verdict(beliScore:))
+                    c.score = score
                     c.order = out.count
                     out.append(c)
                     if out.count >= maxLines * 2 { return out }
@@ -368,8 +371,10 @@ enum HistoryImport {
             guard !name.isEmpty else { continue }
             let where_ = city.flatMap { r.indices.contains($0) ? r[$0].trimmingCharacters(in: .whitespaces) : nil } ?? ""
             var c = ImportCandidate(query: where_.isEmpty ? name : "\(name) \(where_)")
-            c.verdict = r.indices.contains(s) ? beliScore(r[s]).map(verdict(beliScore:)) : nil
-            c.been = c.verdict != nil ? true : nil
+            c.score = r.indices.contains(s) ? beliScore(r[s]) : nil
+            c.verdict = c.score.map(verdict(beliScore:))
+            // A row with no score is on the Want to try list.
+            c.been = c.verdict != nil
             c.order = out.count
             out.append(c)
         }
@@ -497,7 +502,7 @@ struct ImportHistoryView: View {
 
     struct Row: Identifiable {
         let id = UUID()
-        let candidate: ImportCandidate
+        var candidate: ImportCandidate
         var options: [MKMapItem]
         var pick: Int
         var on: Bool
@@ -532,6 +537,12 @@ struct ImportHistoryView: View {
     @State private var added = (been: 0, want: 0)
     /// Came with a verdict (a Beli score) and went straight onto the map.
     @State private var ranked = 0
+    /// The first few that landed, for the done screen: the place, and what it became.
+    @State private var landed: [(place: Place, note: String)] = []
+    /// This list came from Beli (screenshots or its CSV): the title says so.
+    @State private var beli = false
+    @State private var seeRanking = false
+    @State private var taps = 0
     @State private var rating = false
     /// Apple Maps short links being opened, and the ones already tried (so a dead link isn't retried on every keystroke).
     @State private var openingLinks = false
@@ -551,9 +562,17 @@ struct ImportHistoryView: View {
                 }
             }
             .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle("Bring your history")
+            .navigationTitle(beli && step != .source ? "From Beli" : "Bring your history")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(step == .done ? "Done" : "Cancel") { dismiss() } } }
+            .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(step == .done ? "Done" : "Cancel") { taps += 1; dismiss() } }
+                if step == .review { ToolbarItem(placement: .primaryAction) { reviewMenu } }
+            }
+            .navigationDestination(isPresented: $seeRanking) { MySpotsView(order: .ranked, kind: nil) }
+            .appDestinations()
+            .sensoryFeedback(.selection, trigger: taps)
             .fileImporter(isPresented: $importingFile, allowedContentTypes: [.commaSeparatedText, .json, .plainText, UTType(filenameExtension: "geojson") ?? .json,
                                                                          UTType(filenameExtension: "xlsx") ?? .spreadsheet, .spreadsheet]) { r in
                 guard case .success(let url) = r else { return }
@@ -576,6 +595,7 @@ struct ImportHistoryView: View {
                     for i in items { if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d) { imgs.append(img) } }
                     if fromBeli {
                         let c = await HistoryImport.readBeli(imgs)
+                        beli = !c.isEmpty
                         reading = false
                         pickerItems = []
                         // Scores mean Been; no scores is the Want to try list.
@@ -616,9 +636,9 @@ struct ImportHistoryView: View {
         if lower.hasSuffix(".csv") {
             let rows = HistoryImport.csvRows(String(decoding: data, as: UTF8.self))
             // Name and score columns: a Beli list, scores and order kept.
-            if let beli = HistoryImport.beliRows(rows) {
-                mixed = beli.contains { $0.been == nil }; fileNote = nil
-                start(beli); return
+            if let list = HistoryImport.beliRows(rows) {
+                mixed = list.contains { $0.been == false }; fileNote = nil; beli = true
+                start(list); return
             }
             if SheetImport.looksLikeSheet(rows) {
                 mixed = true; fileNote = nil
@@ -843,47 +863,91 @@ struct ImportHistoryView: View {
     private var review: some View {
         let chosen = rows.filter(\.on)
         let known = Set(store.visits.map(\.place.id) + store.wantToGo.map(\.id))
+        let found = rows.count
         return List {
             Section {
-                ForEach($rows) { $row in
-                    ImportRowView(row: $row, already: row.place.map { known.contains($0.id) } ?? false)
-                }
+                EmptyView()
             } header: {
-                Text(mixed ? "Are these the places? Mark each one Been or To try, and tap a name to swap the match."
-                           : "Are these the places? Tap one to swap the match.").textCase(nil)
+                Text("\(found) \(found == 1 ? "place" : "places") found. Tap a row to fix the match\(mixed ? ", swipe to move it" : "").")
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).textCase(nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ForEach([Kind.been, .want], id: \.self) { k in
+                let n = rows.filter { $0.kind == k }.count
+                if n > 0 {
+                    Section {
+                        ForEach($rows) { $row in
+                            if row.kind == k {
+                                ImportRowView(row: $row, already: row.place.map { known.contains($0.id) } ?? false)
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { moveButton($row) }
+                                    .contextMenu { moveButton($row) }
+                            }
+                        }
+                    } header: {
+                        HStack(spacing: 6) {
+                            Text(k.rawValue).font(Typo.headline).foregroundStyle(Theme.ink)
+                            Text("\(n)").font(Typo.secondary).foregroundStyle(Ember.ink3)
+                        }
+                        .textCase(nil)
+                    }
+                }
             }
             if !missed.isEmpty {
                 Section {
-                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary).listRowBackground(emberRow) }
-                } header: { Text("Couldn't find \(missed.count)").textCase(nil) } footer: {
-                    Text("Add these from Search with the name as it shows on Maps.")
+                    ForEach(missed, id: \.self) { m in Text(m).font(Typo.secondary).foregroundStyle(.secondary) }
+                } header: {
+                    HStack(spacing: 6) {
+                        Text("Not found").font(Typo.headline).foregroundStyle(Theme.ink)
+                        Text("\(missed.count)").font(Typo.secondary).foregroundStyle(Ember.ink3)
+                    }
+                    .textCase(nil)
+                } footer: {
+                    Text("Add these from Search with the name as it shows on Maps.").font(Typo.caption)
                 }
             }
         }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(20)
         .scrollContentBackground(.hidden)
         .background(Theme.ground)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                PrimaryButton(title: chosen.isEmpty ? "Tick the places to add" : "Add \(chosen.count) \(chosen.count == 1 ? "place" : "places")", icon: "checkmark") { commit() }
+        .solidTopEdge()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Hairline()
+                EmberButton(title: chosen.isEmpty ? "Tick the places to add" : "Add \(chosen.count) \(chosen.count == 1 ? "place" : "places")", icon: "checkmark") { commit() }
                     .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
-                HStack {
-                    Button(rows.allSatisfy(\.on) ? "Untick all" : "Tick all") {
-                        let all = !rows.allSatisfy(\.on)
-                        for i in rows.indices { rows[i].on = all }
-                    }
-                    Spacer()
-                    Menu("Mark all") {
-                        Button("All been", systemImage: "fork.knife") { for i in rows.indices { rows[i].kind = .been } }
-                        Button("All to try", systemImage: "bookmark") { for i in rows.indices { rows[i].kind = .want } }
-                    }
-                    Spacer()
-                    Button("Start again") { withAnimation { step = .source } }
-                }
-                .font(Typo.caption).tint(Theme.primaryText)
+                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 6)
-            .background(.bar)
+            .background(Theme.ground)
         }
+        .sensoryFeedback(.selection, trigger: rows.map(\.kind))
+    }
+
+    private func moveButton(_ row: Binding<Row>) -> some View {
+        let to: Kind = row.wrappedValue.kind == .been ? .want : .been
+        return Button { withAnimation { row.wrappedValue.kind = to } } label: {
+            Label(to == .been ? "Move to Been" : "Move to Want to try", systemImage: to == .been ? "fork.knife" : "bookmark")
+        }
+        .tint(Ember.emberLo)
+    }
+
+    /// Everything that isn't the main action lives here, not in a row of loose links under the button.
+    private var reviewMenu: some View {
+        Menu {
+            Button("Tick all", systemImage: "checkmark.circle") { taps += 1; for i in rows.indices { rows[i].on = true } }
+            Button("Untick all", systemImage: "circle") { taps += 1; for i in rows.indices { rows[i].on = false } }
+            if mixed {
+                Divider()
+                Button("All to Been", systemImage: "fork.knife") { taps += 1; for i in rows.indices { rows[i].kind = .been } }
+                Button("All to Want to try", systemImage: "bookmark") { taps += 1; for i in rows.indices { rows[i].kind = .want } }
+            }
+            Divider()
+            Button("Start again", systemImage: "arrow.counterclockwise") { taps += 1; withAnimation { step = .source } }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                .frame(width: 32, height: 32).contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
     }
 
     private func commit() {
@@ -912,6 +976,12 @@ struct ImportHistoryView: View {
            store.visits.isEmpty { store.cityID = busiest }
         added = (newBeen.count, want.count)
         ranked = scored.count
+        landed = rows.filter(\.on).compactMap { r -> (place: Place, note: String)? in
+            guard let p = r.place else { return nil }
+            if scored.contains(p.id), let v = r.candidate.verdict { return (p, v.word) }
+            if r.kind == .want { return want.contains(where: { $0.id == p.id }) ? (p, "Hit list") : nil }
+            return newBeen.contains(where: { $0.id == p.id }) ? (p, "To rate") : nil
+        }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation { step = .done }
     }
@@ -919,28 +989,70 @@ struct ImportHistoryView: View {
     // MARK: 4. Rate now or later
 
     private var done: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Spacer()
-            Image(systemName: "checkmark.seal.fill").scaledFont(52, cap: 1.35).foregroundStyle(Ember.ember)
-            let all = added.been + added.want + ranked
-            Text(all == 0 ? "All already on your map." : "In. \(all) \(all == 1 ? "place" : "places") added.")
-                .font(Typo.display(32)).foregroundStyle(Theme.ink)
-            if ranked > 0 { Label("\(ranked) on your map, ranked with your scores", systemImage: "list.number").font(Typo.body).foregroundStyle(Theme.ink) }
-            if added.want > 0 { Label("\(added.want) on your hit list", systemImage: "bookmark.fill").font(Typo.body).foregroundStyle(Theme.ink) }
-            if added.been > 0 {
-                Text("Give the \(added.been) you've been to a verdict and they land on your map, ranked. One tap each.")
-                    .font(Typo.body).foregroundStyle(.secondary)
+        let all = added.been + added.want + ranked
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(all == 0 ? "All already on your map." : "\(all) \(all == 1 ? "place" : "places") in")
+                        .font(Typo.display(34)).foregroundStyle(Theme.ink)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if ranked > 0 { doneLine("list.number", "\(ranked) on your map, ranked by your scores") }
+                        if added.want > 0 { doneLine("bookmark.fill", "\(added.want) on your hit list") }
+                        if added.been > 0 { doneLine("hand.tap", "\(added.been) to rate, one tap each") }
+                    }
+                }
+                if !landed.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(landed.prefix(5).enumerated()), id: \.offset) { i, l in
+                            if i > 0 { Hairline().padding(.leading, 68) }
+                            HStack(spacing: 12) {
+                                PlaceThumb(place: l.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(l.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text([l.place.area, l.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
+                                        .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                }
+                                Spacer(minLength: 8)
+                                Text(l.note).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
+                            }
+                            .padding(.horizontal, 12).frame(minHeight: 64)
+                        }
+                        if landed.count > 5 {
+                            Hairline().padding(.leading, 68)
+                            Text("and \(landed.count - 5) more").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 68).frame(minHeight: 48)
+                        }
+                    }
+                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                }
             }
-            Spacer()
-            if added.been > 0 {
-                PrimaryButton(title: "Rate them now", icon: "hand.tap") { rating = true }
-                Button("Rate later from Home") { dismiss() }
-                    .font(Typo.headline).tint(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44)
-            } else {
-                PrimaryButton(title: "Done", icon: "checkmark") { dismiss() }
-            }
+            .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         }
-        .padding(Theme.margin)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 10) {
+                Hairline()
+                if added.been > 0 {
+                    EmberButton(title: "Rate the \(added.been) you've been to", icon: "hand.tap") { rating = true }
+                        .padding(.horizontal, 16).padding(.top, 4)
+                    if ranked > 0 {
+                        Button("See your ranking") { taps += 1; seeRanking = true }.buttonStyle(CreamButtonStyle())
+                            .padding(.horizontal, 16)
+                    }
+                } else {
+                    EmberButton(title: ranked > 0 ? "See your ranking" : "Done", icon: ranked > 0 ? "list.number" : "checkmark") {
+                        if ranked > 0 { seeRanking = true } else { dismiss() }
+                    }
+                    .padding(.horizontal, 16).padding(.top, 4)
+                }
+            }
+            .padding(.bottom, 12)
+            .background(Theme.ground)
+        }
+    }
+
+    private func doneLine(_ icon: String, _ text: String) -> some View {
+        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(Ember.ember) }
+            .font(Typo.body).foregroundStyle(Theme.ink)
     }
 }
 
@@ -972,10 +1084,11 @@ private struct ImportRowView: View {
         HStack(spacing: 12) {
             Button { row.on.toggle() } label: {
                 Image(systemName: row.on ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(22).foregroundStyle(row.on ? Ember.ember : Color.secondary)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                    .scaledFont(22).foregroundStyle(row.on ? Ember.ember : Ember.ink3)
+                    .frame(width: 32, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: row.on)
             .accessibilityLabel(row.on ? "Included" : "Left out")
             .accessibilityHint("Tap to include or leave out this place")
             if let p = row.place {
@@ -990,42 +1103,58 @@ private struct ImportRowView: View {
                     Divider()
                     Button("Not this place", role: .destructive) { row.on = false }
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                        Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                        if let t = row.candidate.tier {
-                            Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: " · "))
-                                .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember).lineLimit(1)
+                    HStack(spacing: 12) {
+                        PlaceThumb(place: p, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                            if already {
+                                Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink3)
+                            } else if HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
+                                Text("Check this one: you had “\(row.candidate.query)”").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.saffronText).lineLimit(1)
+                            } else if let t = row.candidate.tier {
+                                Text([t.label, row.candidate.price].compactMap { $0 }.joined(separator: " · "))
+                                    .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
+                            }
                         }
-                        if already {
-                            Text("Already on your map").font(Typo.caption).foregroundStyle(Theme.primaryText)
-                        } else if HistoryImport.similarity(row.candidate.query, p.name) < 0.5 {
-                            Text("You wrote “\(row.candidate.query)”").font(Typo.caption).foregroundStyle(.orange).lineLimit(1)
-                        }
+                        Spacer(minLength: 6)
+                        trailing
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
             }
-            // Both choices in view, the chosen one filled: no guessing what a tap will do.
-            HStack(spacing: 0) {
-                ForEach([ImportHistoryView.Kind.been, .want], id: \.self) { k in
-                    Button { withAnimation(.snappy) { row.kind = k } } label: {
-                        Text(k == .been ? "Been" : "To try")
-                            .scaledFont(12, .semibold)
-                            .foregroundStyle(row.kind == k ? Ember.selectedText : Theme.ink.opacity(0.7))
-                            .padding(.horizontal, 9).padding(.vertical, 5)
-                            .background(row.kind == k ? Ember.selectedFill : .clear, in: Capsule())
+        }
+        .padding(.vertical, 6)
+        .frame(minHeight: 60)
+        .opacity(row.on ? 1 : 0.5)
+        .listRowBackground(Ember.wash)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 44 }
+    }
+
+    /// What the place becomes: a Beli score's verdict, with the score beside it.
+    @ViewBuilder private var trailing: some View {
+        if row.kind == .been, let v = row.candidate.verdict {
+            HStack(spacing: 6) {
+                // The chip is a choice: a score that landed on the wrong side of a line can be moved.
+                Menu {
+                    ForEach(Rating.allCases.reversed()) { r in
+                        Button { row.candidate.verdict = r } label: { Label(r.word, systemImage: r == v ? "checkmark" : r.symbol) }
                     }
-                    .buttonStyle(.plain)
+                } label: {
+                    Text(v.short).font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.ember)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Ember.ember.opacity(0.12), in: Capsule())
+                        .lineLimit(1).fixedSize()
+                }
+                .sensoryFeedback(.selection, trigger: row.candidate.verdict)
+                .accessibilityLabel("Verdict: \(v.word)")
+                if let s = row.candidate.score {
+                    Text(String(format: "%.1f", s)).font(.system(.caption, weight: .medium).monospacedDigit()).foregroundStyle(Ember.ink2)
+                        .lineLimit(1).fixedSize()
                 }
             }
-            .padding(2)
-            .background(Theme.ink.opacity(0.07), in: Capsule())
-            .sensoryFeedback(.selection, trigger: row.kind)
         }
-        .opacity(row.on ? 1 : 0.55)
-        .listRowBackground(emberRow)
     }
 }
 

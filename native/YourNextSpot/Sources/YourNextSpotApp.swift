@@ -188,6 +188,7 @@ struct RootView: View {
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
         .task(id: session.user?.id) { await offerPastVisits() }
         .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
@@ -238,6 +239,8 @@ struct RootView: View {
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
     private func handle(_ url: URL) {
+        // A file shared to Chili or opened in it (Timeline JSON, Swarm check-ins, a CSV list): the import, ready to match.
+        if url.isFileURL { router.importFile = FileRef(url: url); return }
         if PhoneCheck.handle(url) { return }
         let parts = url.pathComponents.filter { $0 != "/" }
         let game: String? = url.host() == "showdown" ? parts.first : (parts.first == "showdown" ? parts.dropFirst().first : nil)

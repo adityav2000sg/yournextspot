@@ -130,7 +130,11 @@ final class AppRouter: ObservableObject {
     @Published var openCalendar = false
     /// A friend logged somewhere with you: open their invite.
     @Published var openOuting: OutingRef?
+    /// A Timeline, Swarm or list file shared to Chili or opened in it.
+    @Published var importFile: FileRef?
 }
+
+struct FileRef: Identifiable { let id = UUID(); let url: URL }
 
 // MARK: Visual Intelligence: point the camera at a dish or a shopfront and see matching spots
 

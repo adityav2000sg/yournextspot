@@ -76,8 +76,9 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
     }
 
     /// The moment that matches a time of day: 5–9, 9–12, 12–3, 3–6, 6–10, then late night until 5am.
-    func moment(at date: Date) -> String {
-        let h = Calendar.current.component(.hour, from: date)
+    func moment(at date: Date) -> String { moment(hour: Calendar.current.component(.hour, from: date)) }
+
+    func moment(hour h: Int) -> String {
         let slot = h >= 5 && h < 9 ? 0 : h >= 9 && h < 12 ? 1 : h >= 12 && h < 15 ? 2 : h >= 15 && h < 18 ? 3 : h >= 18 && h < 22 ? 4 : 5
         return moments[slot]
     }

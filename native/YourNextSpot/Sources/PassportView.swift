@@ -150,7 +150,7 @@ struct PassportView: View {
     @MainActor private func renderShare() {
         guard let a = ArchetypeStore.shared.current else { shareImage = nil; return }
         let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
-        let view = MetalCard(a: a, name: first, number: "\(store.spotCount) spots").frame(width: 340).padding(30).background(Ember.char)
+        let view = MetalCard(a: a, name: first, number: [session.memberNumberText, "\(store.spotCount) spots"].compactMap { $0 }.joined(separator: " · ")).frame(width: 340).padding(30).background(Ember.char)
             .environment(\.colorScheme, .dark)
         let r = ImageRenderer(content: view)
         r.scale = 3

@@ -563,7 +563,7 @@ struct TogetherSection: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     .overlay(alignment: .bottomTrailing) {
                                         if item.kind == .video {
-                                            Image(systemName: "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                            Image(systemName: "play.fill").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.white)
                                                 .frame(width: 26, height: 26).background(.black.opacity(0.45), in: Circle()).padding(8)
                                         }
                                     }

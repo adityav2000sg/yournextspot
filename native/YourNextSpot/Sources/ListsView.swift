@@ -205,6 +205,9 @@ struct ListDetailView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    @State private var confirmLeave = false
+    /// Edit with friends. `-listEditors` opens it.
+    @State private var editors = Launch.has("-listEditors")
     @State private var renaming = false
     @State private var adding = false
     @State private var saving: Place?
@@ -282,6 +285,13 @@ struct ListDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if isHitList || list != nil {
+                    // A list you edit together: who with ("With Priya"), or whose it is.
+                    if let list, let line = list.withLine(except: Session.shared.user?.id ?? (AppConfig.demo ? "demo" : nil)) {
+                        Label(list.isEditor ? "\(line). \(list.owner.map { ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) + "'s list" } ?? "Their list")." : "\(line).",
+                              systemImage: "person.2.fill")
+                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
+                            .padding(.top, 4)
+                    }
                     if places.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Poster(line: "Nothing here yet.", size: 30)
@@ -364,6 +374,10 @@ struct ListDetailView: View {
             if !isHitList && !selecting {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        if list?.isEditor == true {
+                            // Someone else's list: you can add and take off spots, or step off it.
+                            Button("Leave this list", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
+                        } else {
                         // A public page for the list: anyone with the link sees it, Chili users can save it all.
                         Button("Share this list", systemImage: "square.and.arrow.up") {
                             menuTaps += 1
@@ -375,13 +389,22 @@ struct ListDetailView: View {
                                 Task { if await store.setShared(listID, on: false) { store.banner = "The link doesn't open it any more." } }
                             }
                         }
+                        // Friends who can add and take off spots with you.
+                        Button("Edit with friends", systemImage: "person.2") { menuTaps += 1; editors = true }
                         Button("Rename", systemImage: "pencil") { renaming = true }
                         Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .sensoryFeedback(.impact(weight: .light), trigger: menuTaps)
                     .accessibilityLabel("List options")
-                    .confirmationDialog("Delete this list? The spots stay in your history.", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    .confirmationDialog(list?.collaborators?.isEmpty == false ? "Delete this list? The people you edit it with lose it too."
+                                                                               : "Delete this list? The spots stay in your history.",
+                                        isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete list", role: .destructive) { if let list { store.undoable("Deleted \(list.name)") { store.deleteList(list) }; dismiss() } }
+                    }
+                    .confirmationDialog("Leave \(list?.name ?? "this list")? It goes from your lists. \(list?.owner.map { ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) + " keeps it." } ?? "")",
+                                        isPresented: $confirmLeave, titleVisibility: .visible) {
+                        Button("Leave list", role: .destructive) { if let list { store.leaveList(list); store.banner = "You've left \(list.name)."; dismiss() } }
                     }
                 }
             }
@@ -390,6 +413,7 @@ struct ListDetailView: View {
             ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { new in store.undoable("Renamed it \(new)") { store.renameList(listID, to: new) } }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
+        .sheet(isPresented: $editors) { ListEditorsSheet(listID: listID) }
         // Nearest needs where you are; Open now needs hours, fetched for the spots that have none yet, nearest first.
         .task(id: "\(openNow)|\(nearest)") {
             if (openNow || nearest), here == nil { here = await Here.shared.coordinate() }

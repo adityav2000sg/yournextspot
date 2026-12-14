@@ -1088,7 +1088,7 @@ struct ExploreTopPick: View {
                     }
                 } label: {
                     Label("Not for me", systemImage: "hand.thumbsdown")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .scaledFont(15, .semibold, cap: 1.8).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 18).frame(minHeight: 44)
                         .glass(Capsule(), dark: true, shadow: false)
                 }

@@ -118,13 +118,15 @@ struct LatelyTile: View {
             Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, poster: true)).frame(width: 132, height: 168).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
-                if let elsewhere { Text(elsewhere).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
+                if let elsewhere { Text(elsewhere).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
                 Text(visit.place.name).font(Typo.display(17)).tracking(-0.4).foregroundStyle(.white).lineLimit(2)
-                Text(visit.rating.short).font(.system(size: 13, weight: .semibold)).foregroundStyle(visit.rating.emberText)
+                Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(visit.rating.emberText)
             }
             .padding(12)
         }
         .frame(width: 132, height: 168)
+        // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .sameInBothModes()
         .accessibilityElement(children: .combine)
@@ -159,7 +161,7 @@ struct VisitStrip: View {
                     Text("Every visit, day by day").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                     Spacer()
                     Text("\(store.visits.count)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                    Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                 }
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(Array(counts.enumerated()), id: \.offset) { _, n in
@@ -177,12 +179,12 @@ struct VisitStrip: View {
                     // Your weekly run, once it's two weeks long. Still open (nothing yet this week) reads as a nudge.
                     if run.weeks >= 2 {
                         Text(run.thisWeek ? "\(run.weeks) weeks in a row" : "\(run.weeks) weeks in a row. Keep it going")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.primary)
+                            .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Theme.primary)
                         Spacer()
                     }
                     Text("Today")
                 }
-                .font(.system(size: 13)).foregroundStyle(Ember.ink3)
+                .scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
             }
         }
         .buttonStyle(.row)
@@ -198,6 +200,8 @@ struct ListDeck: View {
     let places: [Place]
     var count: Int? = nil
     var icon = "bookmark.fill"
+    /// "With Priya", on a list you edit with friends.
+    var byline: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
@@ -208,7 +212,7 @@ struct ListDeck: View {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
                     } else {
                         RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.fill)
-                            .overlay(Image(systemName: icon).font(.system(size: 28, weight: .semibold)).foregroundStyle(.white.opacity(0.85)))
+                            .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
                     }
                 }
                 .frame(width: 136, height: 150)
@@ -220,7 +224,8 @@ struct ListDeck: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 let n = count ?? places.count
-                Text("\(n) \(n == 1 ? "spot" : "spots")").font(.system(size: 13)).foregroundStyle(Ember.ink2)
+                Text("\(n) \(n == 1 ? "spot" : "spots")").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1) }
             }
         }
         .frame(width: 136, alignment: .leading)

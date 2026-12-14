@@ -1045,7 +1045,7 @@ struct ImportHistoryView: View {
             Divider()
             Button("Start again", systemImage: "arrow.counterclockwise") { taps += 1; withAnimation { step = .source } }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+            Image(systemName: "ellipsis").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.ink)
                 .frame(width: 32, height: 32).contentShape(Rectangle())
         }
         .accessibilityLabel("More")

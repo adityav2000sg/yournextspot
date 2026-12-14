@@ -524,7 +524,7 @@ struct SyncLine: View {
                 Label("Saved on this phone and synced", systemImage: "checkmark.icloud")
             }
         }
-        .font(.system(size: 13, weight: .medium))
+        .scaledFont(13, .medium, cap: 1.8)
         .foregroundStyle(Ember.ink3)
         .animation(.easeOut(duration: 0.2), value: n)
         .accessibilityElement(children: .combine)

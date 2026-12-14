@@ -110,7 +110,7 @@ struct TalkedAboutShelf: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let credit = TalkedAbout.credit(f.item.top), let s = f.item.top?.url, let url = URL(string: s) {
                     Button { article = url } label: {
-                        Text(credit).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
+                        Text(credit).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(Ember.kicker).lineLimit(1)
                     }
                     .buttonStyle(.textLink)
                     .accessibilityHint("Opens the article")
@@ -120,7 +120,7 @@ struct TalkedAboutShelf: View {
                         Text(f.item.top?.title ?? f.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
                             .lineLimit(3).multilineTextAlignment(.leading)
                         if f.item.top != nil {
-                            Text(f.place.name).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(f.place.name).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -161,7 +161,7 @@ struct WordOnTheStreet: View {
                         Text("What people are saying").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer()
                         Text("Read").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link)
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Ember.ink3)
+                        Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                     }
                     .padding(.vertical, 16)
                 }

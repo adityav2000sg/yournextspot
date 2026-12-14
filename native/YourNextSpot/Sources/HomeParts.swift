@@ -75,12 +75,12 @@ struct HomeHero: View {
                 HStack(spacing: 10) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold))
+                            Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35)
                             Text("Search spots, areas, dishes").font(.system(.body)).lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .foregroundStyle(Ember.ink2)
-                        .padding(.horizontal, 16).frame(height: 44)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
                         .glass(Capsule(), dark: false)
                         .contentShape(Capsule())
                     }
@@ -137,7 +137,7 @@ struct ProfileCircle: View {
                     Group {
                         if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
                     }
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, .semibold, cap: 1.2)
                     .foregroundStyle(Ember.ink)
                 }
             }
@@ -449,7 +449,7 @@ struct TonightCard: View {
                     Text("Find somewhere open")
                 }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
-                .padding(.horizontal, 16).frame(height: 44).emberFill(Capsule())
+                .padding(.horizontal, 16).frame(minHeight: 44).emberFill(Capsule())
             }
             .buttonStyle(.pressable).disabled(shuffling)
             if outOfIdeas {
@@ -482,10 +482,10 @@ struct TonightCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Label(swapped?.place == place ? "Something new" : (RightNow.hour >= 17 || RightNow.hour < 3 ? "Tonight's pick" : "Today's pick"), systemImage: "flame.fill")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ember.kicker)
+                            .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.kicker)
                             .labelStyle(TightLabel())
                         Text(place.name).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.75)
-                        Text(line).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(2)
+                        Text(line).scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
                     Spacer(minLength: 4)
                     IconCircleLabel(icon: "arrow.right", size: 48, ember: true)
@@ -504,7 +504,7 @@ struct TonightCard: View {
                 if let w = weather.now, let legal = w.legal {
                     // Apple requires its Weather mark and a link to the data sources wherever WeatherKit data shows.
                     Link(destination: legal) {
-                        AsyncImage(url: w.markDark) { $0.resizable().scaledToFit() } placeholder: { Text(" Weather").font(.system(size: 10)) }
+                        AsyncImage(url: w.markDark) { $0.resizable().scaledToFit() } placeholder: { Text(" Weather").scaledFont(10, cap: 1.5) }
                             .frame(height: 9)
                     }
                     .foregroundStyle(Ember.ink3).padding(.trailing, 22).padding(.bottom, 6)
@@ -634,7 +634,7 @@ struct TonightCard: View {
 /// A label with its icon close to its text.
 struct TightLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) { configuration.icon.font(.system(size: 11)); configuration.title }
+        HStack(spacing: 5) { configuration.icon.scaledFont(11, cap: 1.35); configuration.title }
     }
 }
 
@@ -686,6 +686,7 @@ struct PosterCard: View {
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 18)
         }
         .frame(width: 168, height: 220)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // a fixed photo tile: the name still fits at the largest sizes
         .overlay(alignment: .topLeading) {
             HStack(spacing: 5) {
                 RatingMark(rating: visit.rating, size: 15)
@@ -731,7 +732,7 @@ struct BestOfCard: View {
                     if store.spotCount > top.count {
                         // Every spot, not just the top three: the full list, sortable and searchable.
                         NavigationLink(value: Route.ranking(current)) {
-                            HStack(spacing: 3) { Text("Full ranking"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                            HStack(spacing: 3) { Text("Full ranking"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
                         }
                         .buttonStyle(.textLink)
                     }
@@ -767,7 +768,7 @@ struct BestOfCard: View {
                                     .padding(.bottom, -14)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(first.name).font(Typo.display(34)).tracking(-1.1).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
-                                    Text(caption(first)).font(.system(size: 13.5)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                                    Text(caption(first)).scaledFont(13.5, cap: 1.5).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
                                 }
                                 .padding(.bottom, 6)
                             }
@@ -784,11 +785,11 @@ struct BestOfCard: View {
                     ForEach(Array(top.dropFirst().enumerated()), id: \.element.id) { i, p in
                         ZoomLink(value: Route.place(p)) {
                             HStack(spacing: 16) {
-                                Text("\(i + 2)").font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3)).frame(width: 30)
+                                Text("\(i + 2)").font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3)).lineLimit(1).fixedSize().frame(minWidth: 30)
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
-                                    Text(caption(p)).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                                    Text(caption(p)).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -802,7 +803,7 @@ struct BestOfCard: View {
                 ZoomLink(value: Route.spots) {
                     HStack(spacing: 6) {
                         Text("All \(store.spotCount) of your spots")
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                        Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
                     }
                 }
                 .buttonStyle(.glass)

@@ -68,7 +68,10 @@ struct HomeView: View {
                         }
                     }
                     ForEach(store.lists) { l in
-                        ZoomLink(value: Route.list(l.id)) { ListDeck(name: l.name, places: l.places, icon: "folder.fill") }.buttonStyle(.pressable)
+                        ZoomLink(value: Route.list(l.id)) {
+                            ListDeck(name: l.name, places: l.places, icon: l.isEditor ? "person.2.fill" : "folder.fill",
+                                     byline: l.withLine(except: Session.shared.user?.id ?? (AppConfig.demo ? "demo" : nil)))
+                        }.buttonStyle(.pressable)
                     }
                 }
                 .padding(.horizontal, Theme.margin)
@@ -683,7 +686,7 @@ struct FullMapView: View {
                 Text("Everywhere").font(.system(.subheadline, weight: .semibold))
             }
             .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 12).frame(height: 32)
+            .padding(.horizontal, 12).frame(minHeight: 32)
             .glass(Capsule(), shadow: false)
             .padding(.vertical, 6).contentShape(Rectangle())
         }

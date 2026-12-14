@@ -359,14 +359,14 @@ struct MySpotsView: View {
     /// Search, as a glass capsule like Home's.
     private var searchField: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ember.ink2)
+            Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 .accessibilityHidden(true)
             TextField("", text: $query, prompt: Text(mode == .spots ? "Search your spots" : "Search your visits").foregroundStyle(Ember.ink2))
                 .font(.system(.body)).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .focused($searching).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
                 Button { withAnimation(.easeOut(duration: 0.2)) { query = "" } } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Ember.ink3)
+                    Image(systemName: "xmark.circle.fill").scaledFont(17, cap: 1.35).foregroundStyle(Ember.ink3)
                         .frame(width: 30, height: 30).contentShape(Circle())
                 }
                 .buttonStyle(.circle)

@@ -447,7 +447,7 @@ struct SDLobbyScreen: View {
                                 }
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
-                                    .font(.system(size: 14, weight: .bold)).foregroundStyle(Ember.ink)
+                                    .scaledFont(14, .bold, cap: 1.8).foregroundStyle(Ember.ink)
                                     .frame(width: 32, height: 32)
                                     .background { if on { Circle().fill(Ember.fill) } else { Circle().fill(Ember.ink.opacity(0.08)) } }
                                     .contentTransition(.symbolEffect(.replace))
@@ -681,7 +681,7 @@ struct SDSwipeCard: View {
 
     /// Which way you're leaning: an ember pill for yes, a glass one for nah. Level, never stamped on.
     @ViewBuilder private func stamp(_ word: String, _ color: Color) -> some View {
-        let label = Text(word == "YES" ? "I'd go" : "Nah").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+        let label = Text(word == "YES" ? "I'd go" : "Nah").scaledFont(17, .bold, cap: 1.8).foregroundStyle(.white)
             .padding(.horizontal, 18).frame(height: 42)
         Group {
             if word == "YES" { label.emberFill(Capsule()) } else { label.glass(Capsule(), dark: true, shadow: false) }
@@ -1095,7 +1095,7 @@ struct SDInviteSheet: View {
                                 Text(f.name).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink).lineLimit(1)
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
-                                    .font(.system(size: 14, weight: .bold)).foregroundStyle(Ember.ink)
+                                    .scaledFont(14, .bold, cap: 1.8).foregroundStyle(Ember.ink)
                                     .frame(width: 32, height: 32)
                                     .background { if on { Circle().fill(Ember.fill) } else { Circle().fill(Ember.ink.opacity(0.08)) } }
                                     .contentTransition(.symbolEffect(.replace))
@@ -1107,7 +1107,7 @@ struct SDInviteSheet: View {
                         .sensoryFeedback(.selection, trigger: on)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    if let note { Text(note).font(.system(size: 14)).foregroundStyle(Ember.link).padding(.top, 14) }
+                    if let note { Text(note).scaledFont(14, cap: 1.8).foregroundStyle(Ember.link).padding(.top, 14) }
                 }
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }

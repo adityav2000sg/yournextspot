@@ -775,7 +775,7 @@ struct PlaceThumb: View {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill())
                     .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
                     .overlay(alignment: .bottomLeading) {
-                        Text("Apple Maps").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                        Text("Apple Maps").scaledFont(9, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.75))
                             .padding(.leading, 10).padding(.bottom, 7)
                     }
                     .transition(.opacity)
@@ -791,7 +791,7 @@ struct PlaceThumb: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if googleMark, fromGoogle, image != nil {
-                Text("Google").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                Text("Google").scaledFont(9, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.7))
                     .padding(.trailing, 8).padding(.bottom, 5)
             }
         }

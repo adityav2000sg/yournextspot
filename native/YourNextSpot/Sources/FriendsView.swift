@@ -180,7 +180,7 @@ struct FriendsView: View {
                     Avatar(friend: f, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                        Text("Wants to be friends").font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text("Wants to be friends").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     EmberButton(title: "Accept", height: 36, wide: false) { Task { await store.acceptRequest(f) } }
@@ -193,7 +193,7 @@ struct FriendsView: View {
             ForEach(store.outgoing) { f in
                 HStack(spacing: 10) {
                     Avatar(friend: f, size: 28)
-                    Text("Waiting for \(first(f.name))").font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text("Waiting for \(first(f.name))").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                     Spacer(minLength: 8)
                     TextLink(title: "Cancel", chevron: false) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
                         .frame(minHeight: 36)
@@ -319,7 +319,7 @@ struct FriendsView: View {
         let order = byFriend.values.sorted { ($0.map(\.createdAt).max() ?? .distantPast) > ($1.map(\.createdAt).max() ?? .distantPast) }
         return VStack(alignment: .leading, spacing: 0) {
             if order.isEmpty {
-                Text("Quiet in here. Nobody's logged anything in the last month.").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+                Text("Quiet in here. Nobody's logged anything in the last month.").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
             } else {
                 ForEach(Array(order.enumerated()), id: \.offset) { i, vs in
                     if i > 0 { Hairline() }
@@ -345,7 +345,7 @@ struct FriendsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         (Text(first(f.name)).fontWeight(.bold) + Text(" logged \(spots) \(spots == 1 ? "spot" : "spots") \(span)"))
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink)
-                        Text(listed).font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     PlaceThumb(place: vs[0].place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
@@ -408,11 +408,11 @@ struct FriendSpotCard: View {
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 6) {
                 if visit?.withYou == true {
-                    Text("With you").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                    Text("With you").scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))
                 }
                 Text(visit?.place.name ?? "Nothing yet").font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
                 if let visit {
-                    Text(visit.rating.short).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                    Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white)
                         .padding(.horizontal, 10).frame(height: 24)
                         .background {
                             if visit.rating == .obsessed { EmberFill(shape: Capsule(), glow: false) }
@@ -423,10 +423,11 @@ struct FriendSpotCard: View {
             .padding(12)
         }
         .frame(width: 152, height: 200)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // a fixed photo tile: the name still fits at the largest sizes
         .overlay(alignment: .topLeading) {
             HStack(spacing: 6) {
                 Avatar(friend: friend, size: 28).overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
-                Text(first).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text(first).scaledFont(13.5, .semibold, cap: 1.3).foregroundStyle(.white).lineLimit(1)
             }
             .padding(10)
         }
@@ -493,7 +494,7 @@ struct FriendCodeCard: View {
                 GlassButton(title: "Enter a code", icon: "number", action: onEnterCode)
             }
             Text("Anyone with your code can send you a request. You say yes.")
-                .font(.system(size: 13.5)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
+                .scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .aura(0.28, size: 380)

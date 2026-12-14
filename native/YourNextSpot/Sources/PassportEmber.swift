@@ -118,7 +118,7 @@ struct PassportCardHero: View {
             }
             if let pass = card.pass, card.canAdd {
                 if added || card.inWallet {
-                    Label("In your Wallet", systemImage: "checkmark.circle.fill").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Ember.ink2)
+                    Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
                 } else {
                     // Apple's own button, as Apple requires, in the black style.
                     AddPassToWalletButton([pass]) { ok in
@@ -128,7 +128,7 @@ struct PassportCardHero: View {
                     .frame(width: 220, height: 44)
                 }
             }
-            Text(since).font(.system(size: 13)).foregroundStyle(Ember.ink3)
+            Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
         }
         .frame(maxWidth: .infinity)
         .animation(.easeOut(duration: 0.3), value: types.current)
@@ -197,8 +197,8 @@ struct EmberHeroNumbers: View {
     }
     private func fact(_ n: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(n)").font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).contentTransition(.numericText())
-            Text(label).font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+            Text("\(n)").font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+            Text(label).scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -218,12 +218,12 @@ struct HotTakesBand: View {
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
                     Text(WrappedData.title(year)).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
                     Text(ready ? "Your year, ranked and roasted." : "Served 1 December. Every spot you log until then counts.")
-                        .font(.system(size: 14.5)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+                        .scaledFont(14.5, cap: 1.8).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if ready {
                     // On an ember band the button is the cream one, like Surprise me's icon: hot glyph, white glow.
-                    Image(systemName: "play.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(Ember.ember)
+                    Image(systemName: "play.fill").scaledFont(20, .bold, cap: 1.35).foregroundStyle(Ember.ember)
                         .offset(x: 2)
                         .frame(width: 58, height: 58)
                         .background(Circle().fill(.white))
@@ -273,17 +273,17 @@ struct EmberCritic: View {
                         VerdictBar(rating: r, glow: r == top)
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 110 + 14 : 14)
                             .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
-                        Text(r.short).font(.system(size: 12.5, weight: r == top ? .semibold : .regular))
+                        Text(r.short).scaledFont(12.5, r == top ? .semibold : .regular, cap: 1.3)
                             .foregroundStyle(r == top ? Ember.link : Ember.ink3).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
             HStack(alignment: .firstTextBaseline) {
-                Text(d.criticLine).font(.system(size: 14.5)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(d.criticLine).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 ZoomLink(value: Route.verdicts(filter)) {
-                    HStack(spacing: 3) { Text("Verdicts"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                    HStack(spacing: 3) { Text("Verdicts"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
                 }
                 .buttonStyle(.textLink)
             }
@@ -332,7 +332,7 @@ struct EmberHunger: View {
                             .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
                             .frame(height: 46)
                             .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
-                        Text(label(i)).font(.system(size: 12.5, weight: i == peak ? .semibold : .regular))
+                        Text(label(i)).scaledFont(12.5, i == peak ? .semibold : .regular, cap: 1.3)
                             .foregroundStyle(i == peak ? Ember.link : Ember.ink3)
                     }
                     .frame(maxWidth: .infinity)
@@ -340,7 +340,7 @@ struct EmberHunger: View {
             }
             if total > 0 {
                 Text("\(d.days[peak]) of your \(total) \(total == 1 ? "visit" : "visits") landed on a \(dayName).")
-                    .font(.system(size: 14.5)).foregroundStyle(Ember.ink2)
+                    .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
             }
         }
         .onAppear { lit = true }
@@ -372,11 +372,11 @@ struct EmberCrave: View {
                 let x = g.dishes[0]
                 Button { open = g.kind } label: {
                     HStack(alignment: .center, spacing: 14) {
-                        Text(label(g.kind)).font(.system(size: 13)).foregroundStyle(Ember.ink3).frame(width: 46, alignment: .leading)
+                        Text(label(g.kind)).scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink3).frame(width: 46, alignment: .leading)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(x.name).font(Typo.display(27)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
                             if !x.topPlace.isEmpty {
-                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(.system(size: 13.5)).foregroundStyle(Ember.ink2).lineLimit(1)
+                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                             }
                         }
                         Spacer(minLength: 8)
@@ -422,9 +422,9 @@ struct EmberCities: View {
                                 Spacer()
                                 if r.row.index > 0 {
                                     (Text(share, format: .percent.precision(.fractionLength(share < 0.01 ? 2 : 1))).fontWeight(.semibold) + Text(" explored"))
-                                        .font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+                                        .scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
                                 } else {
-                                    Text("\(r.row.spots) \(r.row.spots == 1 ? "spot" : "spots")").font(.system(size: 13.5)).foregroundStyle(Ember.ink2)
+                                    Text("\(r.row.spots) \(r.row.spots == 1 ? "spot" : "spots")").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
                                 }
                             }
                             GeometryReader { g in
@@ -445,7 +445,7 @@ struct EmberCities: View {
                 }
             }
             ZoomLink(value: Route.coverage) {
-                HStack(spacing: 3) { Text("By country, and by kind"); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
+                HStack(spacing: 3) { Text("By country, and by kind"); Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35) }
             }
             .buttonStyle(.textLink)
         }
@@ -465,7 +465,7 @@ struct WorldGlobe: View {
                 Annotation(c.name, coordinate: c.center, anchor: .center) {
                     ZStack {
                         Circle().fill(Ember.ember).frame(width: 10, height: 10).shadow(color: Ember.glow, radius: 10)
-                        Text("\(c.name)  \(n)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Text("\(c.name)  \(n)").scaledFont(12, .semibold, cap: 1.4).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 10).frame(height: 26)
                             .glass(Capsule(), dark: true, shadow: false)
                             .fixedSize()
@@ -500,7 +500,7 @@ struct EmberAreas: View {
                             Text(a.stamp.area)
                             if a.n > 1 { Text("\(a.n)").opacity(0.75) }
                         }
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .scaledFont(14.5, .semibold, cap: 1.8)
                         .foregroundStyle(Ember.ink)
                         .padding(.horizontal, 14).frame(minHeight: 34)
                         .background {
@@ -547,9 +547,9 @@ struct EmberBests: View {
                             let i = row * 2 + col
                             if i < cells.count {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(cells[i].0).font(.system(size: 13)).foregroundStyle(Ember.ink2)
+                                    Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                                     Text(cells[i].1).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                                    Text(cells[i].2).font(.system(size: 13)).foregroundStyle(Ember.ink3).lineLimit(2)
+                                    Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0)
@@ -584,10 +584,10 @@ struct EmberCrew: View {
                 .shadow(color: Ember.glow.opacity(0.5), radius: 18)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.crewName).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(d.crewDetail).font(.system(size: 14.5)).foregroundStyle(Ember.ink2)
+                    Text(d.crewDetail).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
                 }
             }
-            Text(d.crewFoot).font(.system(size: 14.5)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            Text(d.crewFoot).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

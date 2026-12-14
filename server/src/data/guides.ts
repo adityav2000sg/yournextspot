@@ -1165,6 +1165,94 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Steampunk|Pszczyna`,
   },
   {
+    id: "michelin-ca-2026", kind: "restaurant", label: "the MICHELIN Guide California 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/michelin-guide-ceremony/guide-michelin-california",
+    line: starLine("California 2026"),
+    rows: `3|SingleThread|Healdsburg
+3|Providence|Los Angeles
+3|Addison|San Diego
+3|Atelier Crenn|San Francisco
+3|Benu|San Francisco
+3|Californios|San Francisco
+3|Quince|San Francisco
+3|Enclos|Sonoma
+3|Somni|West Hollywood
+3|The French Laundry/French Laundry|Yountville
+2|Aubergine|Carmel-by-the-Sea
+2|Vespertine|Culver City
+2|Harbor House Inn/Harbor House|Elk
+2|Hayato|Los Angeles
+2|Kato|Los Angeles
+2|Commis|Oakland
+2|Acquerello|San Francisco
+2|Birdsong|San Francisco
+2|Kiln|San Francisco
+2|Lazy Bear|San Francisco
+2|Saison|San Francisco
+2|Sons & Daughters|San Francisco
+2|Mélisse|Santa Monica
+1|Selby's|Atherton
+1|Miura|Beverly Hills
+1|Nozawa Bar|Beverly Hills
+1|Auro|Calistoga
+1|Jeune et Jolie|Carlsbad
+1|Lilo|Carlsbad
+1|Chez Noir|Carmel-by-the-Sea
+1|Pasta Bar|Encino
+1|Shin Sushi|Encino
+1|Cyrus|Geyserville
+1|Troubadour|Healdsburg
+1|R.O. Rebel Omakase/Rebel Omakase|Laguna Beach
+1|Lucien|La Jolla
+1|Heritage|Long Beach
+1|Bell's|Los Alamos
+1|Corridor 109|Los Angeles
+1|Holbox|Los Angeles
+1|Kali|Los Angeles
+1|KOJIMA|Los Angeles
+1|Lielle|Los Angeles
+1|Meteora|Los Angeles
+1|Mori Nozomi|Los Angeles
+1|N Naka|Los Angeles
+1|Orsa & Winston|Los Angeles
+1|Osteria Mozza|Los Angeles
+1|Restaurant Ki|Los Angeles
+1|Sushi Kaneyoshi|Los Angeles
+1|Caruso's|Montecito
+1|Sun Moon Studio|Oakland
+1|Protégé|Palo Alto
+1|Six Test Kitchen|Paso Robles
+1|The Restaurant at JUSTIN|Paso Robles
+1|Auberge du Soleil|Rutherford
+1|Localis|Sacramento
+1|The Kitchen|Sacramento
+1|Press|St. Helena
+1|Madcap|San Anselmo
+1|Soichi|San Diego
+1|7 Adams|San Francisco
+1|Angler SF/Angler|San Francisco
+1|Hilda and Jesse|San Francisco
+1|Kin Khao|San Francisco
+1|Mister Jiu's|San Francisco
+1|Naides|San Francisco
+1|Nari|San Francisco
+1|Niku Steakhouse|San Francisco
+1|Nisei|San Francisco
+1|San Ho Won|San Francisco
+1|Sorrel|San Francisco
+1|Ssal|San Francisco
+1|State Bird Provisions|San Francisco
+1|The Progress|San Francisco
+1|Wolfsbane|San Francisco
+1|Wakuriya|San Mateo
+1|Silvers Omakase|Santa Barbara
+1|Citrin|Santa Monica
+1|Seline|Santa Monica
+1|Plumed Horse|Saratoga
+1|Sushi Inaba|Torrance
+1|The Village Pub|Woodside`,
+  },
+  {
     // Good food at a fair price. Poland has few stars, so its Bibs carry the everyday picks. Not stars: not "michelin-*".
     id: "bib-pl-2026", kind: "restaurant", label: "the MICHELIN Guide Poland 2026 Bib Gourmands", year: 2026, weight: 2,
     url: "https://www.michelin.com/en/publications/products-and-services/the-michelin-guide-poland-2026",

@@ -79,6 +79,10 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             }
             return
         }
+        // Chilis, comments, crews, lists, the Sunday digest and "just joined": each opens its own screen.
+        let title = response.notification.request.content.title
+        let sendable = info.reduce(into: [String: String]()) { d, kv in if let k = kv.key as? String, let v = kv.value as? String { d[k] = v } }
+        if await MainActor.run(body: { PushRoutes.open(kind: kind, info: sendable, title: title) }) { return }
         // A friend asked you into their Showdown: straight into the game.
         if kind == "showdown", let code = info["code"] as? String, !code.isEmpty {
             await MainActor.run { Showdown.shared.open(code: code) }

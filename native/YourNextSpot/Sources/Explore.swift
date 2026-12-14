@@ -478,12 +478,15 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     private func sorted(_ all: [ExploreSpot]) -> [ExploreSpot] {
         let o = distanceOrigin
         func d(_ s: ExploreSpot) -> Double { CLLocation(latitude: s.place.lat, longitude: s.place.lng).distance(from: o) }
+        // What you eat: the same nudge the server gives (a bar when you don't drink steps well back).
+        let diet = Dietary.shared
         func score(_ s: ExploreSpot) -> Double {
-            s.strength + 0.4 * Double(max(0, s.vouches.count - 1)) + (s.rank.map { 3 - 0.4 * Double($0) } ?? 0) - d(s) / 1500
+            s.strength + 0.4 * Double(max(0, s.vouches.count - 1)) + (s.rank.map { 3 - 0.4 * Double($0) } ?? 0) - d(s) / 1500 + diet.fit(s.place)
         }
         let vouched = all.filter(\.vouched).sorted { score($0) > score($1) }
         // Chains go, and so does anywhere you said never again.
         let rest = all.filter { !$0.vouched && !Surprise.isChain($0.place.name) && $0.mine != .never }.sorted { a, b in
+            if diet.clashes(a.place) != diet.clashes(b.place) { return !diet.clashes(a.place) }
             if (a.rank ?? 99) != (b.rank ?? 99) { return (a.rank ?? 99) < (b.rank ?? 99) }
             if a.website != b.website { return a.website }
             return d(a) < d(b)

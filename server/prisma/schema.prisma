@@ -110,6 +110,8 @@ model User {
   comments               VisitComment[]
   closedFlags            ClosedFlag[]
   hotTakesShares         HotTakesShare[]
+  crews                  CrewMember[]
+  listsShared            PlaceListMember[]
   reviews                Review[]
   saves                  SavedSpot[]
   lockers                Locker[]
@@ -344,6 +346,8 @@ model PlaceList {
   // old link comes back to life only if the owner shares again.
   shared     Boolean        @default(false)
   shareToken String?        @unique
+  // R2: friends who can add and remove places (owner's choice). They see it in their own Lists.
+  members    PlaceListMember[]
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
   items     PlaceListItem[]
@@ -717,4 +721,52 @@ model HotTakesShare {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, year])
+}
+
+/// R2: a friend who can edit someone's list (a trip plan built together).
+model PlaceListMember {
+  list      PlaceList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime  @default(now())
+
+  @@id([listId, userId])
+  @@index([userId])
+}
+
+/// R1: a crew, a named group of friends who eat out together ("Thursday dinner lot"): a shared want-to-go list, a group
+/// map and whose turn it is to pick.
+model Crew {
+  id         String       @id @default(cuid())
+  name       String
+  // Turn order for "whose turn to pick": index into members by position.
+  turn       Int          @default(0)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  members    CrewMember[]
+  places     CrewPlace[]
+}
+
+model CrewMember {
+  crew      Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@id([crewId, userId])
+  @@index([userId])
+}
+
+model CrewPlace {
+  crew      Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId    String
+  placeKey  String
+  place     Json
+  addedById String?
+  createdAt DateTime @default(now())
+
+  @@id([crewId, placeKey])
 }

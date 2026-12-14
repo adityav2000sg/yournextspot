@@ -4,7 +4,7 @@ import MapKit
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @State private var namingList = false
-    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : [])
+    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : Self.debugPath)
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
     @State private var showAll = false
@@ -23,13 +23,16 @@ struct HomeView: View {
     /// The map has scrolled up under the status bar.
     @State private var scrolled = false
 
-    /// Pull far enough and let the chili spin: fresh weather, what's being talked about, friends' latest.
+    /// Pull far enough and let the chili spin: your own visits and lists from the server, fresh weather, what's being
+    /// talked about, friends' latest and what's waiting on you.
     private func refresh() async {
         guard !refreshing else { return }
         refreshing = true
         refreshes += 1
         let started = Date.now
-        await store.pullFriends()
+        await store.refresh()
+        await OutingStore.shared.load()
+        await CalendarWatch.shared.scan(store: store)
         await WeatherPicks.shared.refresh(city: store.city, force: true)
         await TalkedAbout.shared.load(city: store.city, store: store, force: true)
         let left = 0.9 - Date.now.timeIntervalSince(started)
@@ -79,6 +82,17 @@ struct HomeView: View {
 
     /// Room between Ember sections.
     static let section: CGFloat = 48
+
+    /// Screenshots: `-visits` opens Your visits, `-spotsList` Your spots, `-hitlist` the Hit list, `-listOpen <id>` a list.
+    private static var debugPath: [Route] {
+        #if DEBUG
+        if Launch.has("-visits") { return [.visits] }
+        if Launch.has("-spotsList") { return [.spots] }
+        if Launch.has("-hitlist") { return [.list(Store.hitListKey)] }
+        if let id = Launch.value("-listOpen") { return [.list(id)] }
+        #endif
+        return []
+    }
 
     var body: some View {
         NavigationStack(path: $path) {

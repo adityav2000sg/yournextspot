@@ -207,8 +207,14 @@ struct ListDetailView: View {
     @State private var confirmDelete = false
     @State private var renaming = false
     @State private var adding = false
+    @State private var saving: Place?
+    @State private var sharing: ShareCardContent?
 
     private var isHitList: Bool { listID == Store.hitListKey }
+
+    private func remove(_ p: Place, from name: String) {
+        withAnimation(.snappy) { store.undoable("Took \(p.name) off \(name)") { store.set(p, inList: listID, on: false) } }
+    }
 
     var body: some View {
         let list = store.lists.first { $0.id == listID }
@@ -235,8 +241,15 @@ struct ListDetailView: View {
                                                 zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil)
                                 }
                                 .buttonStyle(.row)
+                                .swipeRow("list-\(p.id)", [
+                                    .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
+                                    .addToList { saving = p },
+                                    .delete("Remove") { remove(p, from: name) },
+                                ])
                                 .contextMenu {
-                                    Button("Remove from \(name)", systemImage: "minus.circle") { withAnimation(.snappy) { store.undoable("Took \(p.name) off \(name)") { store.set(p, inList: listID, on: false) } } }
+                                    Button("Add to another list", systemImage: "folder.badge.plus") { saving = p }
+                                    Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) }
+                                    Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
                                 }
                                 if i < places.count - 1 { EmberHairline(inset: ListSpotRow.thumb + 16) }
                             }
@@ -269,6 +282,12 @@ struct ListDetailView: View {
             ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { new in store.undoable("Renamed it \(new)") { store.renameList(listID, to: new) } }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
+        .sheet(item: $saving) { p in
+            SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
+        }
+        .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
+        // Pulled down: anything waiting goes up, and the server's copy of your lists comes back.
+        .refreshable { await store.refresh() }
     }
 }
 

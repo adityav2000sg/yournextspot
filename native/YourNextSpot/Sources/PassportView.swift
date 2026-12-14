@@ -83,6 +83,8 @@ struct PassportView: View {
                 .animation(.snappy, value: filter)
             }
             .ignoresSafeArea(edges: .top)
+            // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.
+            .refreshable { await store.refresh(); await types.load() }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
                 withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
             }

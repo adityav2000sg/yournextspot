@@ -19,6 +19,9 @@ struct MySpotsView: View {
     @State private var taps = 0
     /// The ranking cut to one occasion ("Date night"): only spots you tagged with it, still in your order.
     @State private var occasion: String?
+    /// Swiped: the spot going onto a list, or the card being shared.
+    @State private var saving: Place?
+    @State private var sharing: ShareCardContent?
 
     /// Spots broken down by one thing at a time, each section with its count.
     enum GroupBy: String, CaseIterable, Identifiable {
@@ -270,6 +273,11 @@ struct MySpotsView: View {
         .sheet(isPresented: $filtering) {
             SpotFilterSheet(filter: $filter, visits: store.visits.filter { kind == nil || $0.place.experience == kind })
         }
+        .sheet(item: $saving) { p in
+            SaveToListSheet(place: p).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
+        }
+        .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
+        .refreshable { await store.refresh() }
     }
 
     /// Search, as a glass capsule like Home's.
@@ -451,6 +459,11 @@ struct MySpotsView: View {
             ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                 ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
                     .buttonStyle(.row)
+                    // A spot is every visit to it, so there's no delete here: that lives on each visit.
+                    .swipeRow("spot-\(r.id)", [
+                        .share { sharing = ShareCardContent.make(place: r.place, visit: store.visits(at: r.place).first, store: store) },
+                        .addToList { saving = r.place },
+                    ])
                 if i < rows.count - 1 { EmberHairline(inset: (numbered ? gutter + 14 : 0) + 56 + 16) }
             }
         }
@@ -473,6 +486,11 @@ struct MySpotsView: View {
                 }
                 ForEach(Array(day.visits.enumerated()), id: \.element.id) { i, v in
                     ZoomLink(value: Route.place(v.place)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
+                        .swipeRow("visit-\(v.id)", [
+                            .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
+                            .addToList { saving = v.place },
+                            .delete { withAnimation(.snappy) { store.undoable("Deleted your visit to \(v.place.name)") { store.deleteVisit(v) } } },
+                        ])
                     if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16) }
                 }
             }

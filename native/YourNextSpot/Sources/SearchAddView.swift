@@ -14,8 +14,8 @@ struct SearchAddView: View {
     @State private var path: [Route] = []
     @AppStorage("recentSearches") private var recentRaw = ""
     @State private var photoItem: PhotosPickerItem?
+    /// Surprise me: the full-screen reveal.
     @State private var surprise = false
-    @State private var surprising = false
     @State private var note: String?
     @State private var nearTitle = "Near you"
     @State private var expanded: Set<String> = []
@@ -39,7 +39,7 @@ struct SearchAddView: View {
                     }
                     if apple.query.isEmpty {
                         emptyState
-                        if surprising || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
+                        if apple.loading && apple.nearbyItems.isEmpty { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
                             ResultGroup(title: nearTitle) {
@@ -82,10 +82,8 @@ struct SearchAddView: View {
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
-            .onChange(of: apple.nearbyItems) { _, _ in
-                guard surprise else { return }
-                surprise = false
-                runSurprise()
+            .fullScreenCover(isPresented: $surprise) {
+                SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { focused = true })
             }
             .onAppear {
                 if filter == nil { filter = startFilter }
@@ -94,17 +92,6 @@ struct SearchAddView: View {
             }
         }
         .sessionErrors()
-    }
-
-    private func runSurprise() {
-        guard let here = apple.here, !surprising else { return }
-        surprising = true
-        Task {
-            let pick = await Surprise.pick(near: here, store: store, filter: filter)
-            surprising = false
-            if let pick { note = pick.reason + "."; path.append(.place(pick.place)) }
-            else { note = "Nothing new worth the walk around here. Try another area." }
-        }
     }
 
     private func badge(_ p: Place) -> String? {
@@ -394,15 +381,19 @@ struct SearchAddView: View {
     /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
         VStack(spacing: 10) {
-            Button { note = nil; nearTitle = "Near you"; if apple.here != nil { runSurprise() } else { surprise = true; apple.findNearby() } } label: {
+            Button {
+                note = nil; focused = false
+                // The reveal fades in over this screen: no slide.
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { surprise = true }
+            } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: surprising ? "hourglass" : "dice.fill").scaledFont(20, .semibold, cap: 1.35)
+                    Image(systemName: "dice.fill").scaledFont(20, .semibold, cap: 1.35)
                         .foregroundStyle(Ember.ember)
                         .frame(width: 46, height: 46).background(.white, in: Circle())
-                        .symbolEffect(.bounce, value: surprising)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(surprising ? "Finding you somewhere…" : "Surprise me").font(Typo.display(22)).foregroundStyle(.white)
-                        Text("A spot near you that's worth the trip").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                        Text("Surprise me").font(Typo.display(22)).foregroundStyle(.white)
+                        Text("Somewhere new near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)

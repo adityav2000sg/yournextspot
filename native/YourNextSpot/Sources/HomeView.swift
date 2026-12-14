@@ -10,7 +10,7 @@ struct HomeView: View {
     @State private var showAll = false
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
-    @State private var showSurprise = Launch.has("-surprise")
+    @State private var showSurprise = Launch.has("-surprise") || SurpriseReveal.launchFlag
     /// "Where should we go?": pick friends, get spots that suit everyone. `-together` opens it (screenshots).
     @State private var showTogether = Launch.has("-together")
     /// Explore: spots around you or any area (Recommend opens it). `-explore` opens it on launch (screenshots).
@@ -107,7 +107,7 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(20)
 
-                    HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { showSurprise = true })
+                    HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
                     // With friends: pick who's coming and get a few spots that suit all of you.
@@ -194,8 +194,9 @@ struct HomeView: View {
             .sheet(isPresented: $showTogether) {
                 WhereShouldWeGoSheet { p in path.append(.place(p)) }.environmentObject(store)
             }
-            .sheet(isPresented: $showSurprise) {
-                SurpriseSheet { p in path.append(.place(p)) }.presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28).zoomFrom("surprise")
+            // Surprise me: one tap, no questions, a reveal, then the spot.
+            .fullScreenCover(isPresented: $showSurprise) {
+                SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { showSearch = true })
             }
             .sheet(isPresented: $showImport) { ImportHistoryView() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }

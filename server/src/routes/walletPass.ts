@@ -152,9 +152,11 @@ export function zip(files: [string, Buffer][]) {
 /** Your eating type, for the app (Passport and Profile). ?tz=<IANA zone> sets which weekday "Usually out" uses. */
 walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   const userId = me(req).userId;
-  const { a, spots, cities } = await archetypeFor(userId, await timeZoneFor(userId, req.query.tz));
+  const { a, spots, cities, creds } = await archetypeFor(userId, await timeZoneFor(userId, req.query.tz));
   res.json({
     key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities,
+    // Titles the best-of lists earned them, strongest first: part of the type's description, not a section.
+    creds,
     card: cardFor(a.key),
   });
 });
@@ -178,7 +180,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     best.push({ name, verdict: v.verdict ?? 0 });
     if (best.length === 3) break;
   }
-  const { a, spots, cities } = await archetypeFor(user.id, await timeZoneFor(user.id, req.query.tz));
+  const { a, spots, cities, creds } = await archetypeFor(user.id, await timeZoneFor(user.id, req.query.tz));
   const code = user.friendCode ?? user.inviteCode ?? "";
   const link = code ? `${env.publicWebBase}/invite/${code}` : env.publicWebBase;
   const name = user.displayName?.trim() || "Chili";
@@ -187,7 +189,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const cityCount = Math.max(cities, spots ? 1 : 0);
   const colour = colourFor(a.key);
   const back = [
-    { key: "about", label: a.title, value: a.line },
+    { key: "about", label: a.title, value: a.line + (creds[0] ? ` Also: ${creds[0].title.toLowerCase()}. ${creds[0].fact}` : "") },
     { key: "finish", label: "Your card", value: `${colour.name}. Every eating type has its own finish; yours changes if your type does.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),

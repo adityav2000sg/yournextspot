@@ -710,13 +710,13 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   // "You've both been": only on this friend's page, every place the two of you have logged.
   const both = sharedPlaces(mine, visits);
   // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
-  const { a } = await archetypeFor(other, validTimeZone(friend.timeZone) ?? "UTC");
+  const { a, creds } = await archetypeFor(other, validTimeZone(friend.timeZone) ?? "UTC");
   res.json({
     friend: person(friend),
     sharing: true,
     stats: profileStats(visits, new Date(), safeTimeZone(req.query.tz)),
     cities: cityBreakdown(visits),
-    type: { key: a.key, name: a.title, card: cardFor(a.key) },
+    type: { key: a.key, name: a.title, card: cardFor(a.key), creds: creds.slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
     favourites: favouritePlaces(visits, 12).map(visitPlace),
     // How close your verdicts are on the places you've both been, and why (both loved, where you split).
     taste: tasteSummary(compareTaste(mine, visits)),

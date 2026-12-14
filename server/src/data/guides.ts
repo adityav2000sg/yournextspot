@@ -698,6 +698,171 @@ export const GUIDE_LISTS: GuideList[] = [
 100|Trick Dog|San Francisco`,
   },
   {
+    id: "world-restaurants-51-2026", group: "world-restaurants-2026", kind: "restaurant", label: "The World's 50 Best Restaurants 2026 (51-100)", year: 2026, weight: 2.5,
+    url: "https://www.finedininglovers.com/explore/articles/50-best-restaurants-2026-51-100-list",
+    line: ranked("the World's 50 Best Restaurants 2026 (51-100)"),
+    rows: `51|Uliassi|Senigallia
+52|La Cime|Osaka
+53|Ling Long|Shanghai
+54|Nelita|São Paulo
+55|Alcalde|Guadalajara
+56|Sazenka|Tokyo
+57|Koan|Copenhagen
+58|Frantzén|Stockholm
+59|Narisawa|Tokyo
+60|Hiša Franko|Kobarid
+61|Florilège|Tokyo
+62|Fu He Hui|Shanghai
+63|The Jane|Antwerp
+64|Seroja|Singapore
+65|Fyn|Cape Town
+66|Willem Hiele|Oudenburg
+67|Arpège|Paris
+68|Evvai|São Paulo
+69|Cocina Hermanos Torres|Barcelona
+70|Kol|London
+71|Salsify at the Roundhouse/Salsify|Cape Town
+72|Eatanic Garden|Seoul
+73|Chef Tam's Seasons|Macau
+74|Le Du|Bangkok
+75|Belcanto|Lisbon
+76|Nobelhart & Schmutzig|Berlin
+77|Caprice|Hong Kong
+78|Mosu|Seoul
+79|Huniik|Mérida
+80|Txispa|Atxondo
+81|Septime|Paris
+82|Coda|Berlin
+83|The Ledbury|London
+84|Le Doyenné|Saint-Vrain
+85|Tim Raue|Berlin
+86|Eliane|Brussels
+87|Arca|Tulum
+88|FZN|Dubai
+89|Burnt Ends|Singapore
+90|Baan Tepa|Bangkok
+91|Den|Tokyo
+92|Lamdre|Beijing
+93|SingleThread|Healdsburg
+94|Neolokal|Istanbul
+95|Mil|Cusco
+96|Rosetta|Mexico City
+97|Khufu's|Giza
+98|Labyrinth|Singapore
+99|Fauna|Valle de Guadalupe
+100|Aponiente|El Puerto de Santa María`,
+  },
+  {
+    id: "mena-restaurants-2026", kind: "restaurant", label: "Middle East & North Africa's 50 Best Restaurants 2026", year: 2026, weight: 3,
+    url: "https://www.the50.com/stories/News/menas-50-best-restaurants-2026-1-50-list.html",
+    line: ranked("MENA's 50 Best Restaurants 2026"),
+    rows: `1|Khufu's|Giza
+2|Kinoya|Dubai
+3|Trèsind Studio|Dubai
+4|Orfali Bros|Dubai
+5|Beihouse|Beirut
+6|Kuuru|Jeddah
+7|Sufret Maryam|Dubai
+8|Jun's|Dubai
+9|Manāo|Dubai
+10|Moonrise|Dubai
+11|Table 3|Casablanca
+12|Marble|Riyadh
+13|Em Sherif|Beirut
+14|11 Woodfire|Dubai
+15|Kokoro|Dubai
+16|Marmellata Bakery/Marmellata|Abu Dhabi
+17|3 Fils Dubai/3 Fils|Dubai
+18|Cantina|Kuwait City
+19|La Grande Table Marocaine|Marrakech
+20|Reif Kushiyaki Cairo/Reif Kushiyaki|Cairo
+21|Le Petit Cornichon|Marrakech
+22|FZN|Dubai
+23|TakaHisa|Dubai
+24|Sesamo|Marrakech
+25|Kazoku|Cairo
+26|Shams El Balad|Amman
+27|LPM Dubai/LPM|Dubai
+28|Alee|Amman
+29|Three Bros|Dubai
+30|Dara Dining by Sara Aqel/Dara Dining|Amman
+31|+61|Marrakech
+32|Zooba (Zamalek)/Zooba|Cairo
+33|Gaia|Dubai
+34|Zuma|Dubai
+35|Mimi Kakushi|Dubai
+36|Row on 45|Dubai
+37|Sachi Cairo/Sachi|Cairo
+38|Niri|Abu Dhabi
+39|Buco|Beirut
+40|Chez Wam|Dubai
+41|Boca|Dubai
+42|3 Fils Abu Dhabi/3 Fils|Abu Dhabi
+43|Girl and the Goose|Dubai
+44|Idam|Doha
+45|Myazu|Riyadh
+46|Le Golfe|La Marsa
+47|LPM Abu Dhabi/LPM|Abu Dhabi
+48|Lyra|Manama
+49|Farmers|Marrakech
+50|Matbakhi|Kuwait City`,
+  },
+  {
+    id: "latam-restaurants-2026", kind: "restaurant", label: "Latin America's 50 Best Restaurants 2026", year: 2026, weight: 3,
+    url: "https://www.theworlds50best.com/latinamerica/en/",
+    line: ranked("Latin America's 50 Best Restaurants 2026"),
+    rows: `1|Kjolle|Lima
+2|El Chato|Bogotá
+3|Tuju|São Paulo
+4|Mérito|Lima
+5|Nuema|Quito
+6|La Mar|Lima
+7|Celele|Cartagena
+8|Nelita|São Paulo
+9|Boragó|Santiago
+10|Quintonil|Mexico City
+11|Don Julio|Buenos Aires
+12|Casa Las Cujas|Santiago
+13|Arca|Tulum
+14|Mayta|Lima
+15|Alcalde|Guadalajara
+16|Evvai|São Paulo
+17|Niño Gordo|Buenos Aires
+18|Villa Torél|Ensenada
+19|El Preferido de Palermo|Buenos Aires
+20|Gran Dabbang|Buenos Aires
+21|Metzi|São Paulo
+22|Rafael|Lima
+23|Fauna|Valle de Guadalupe
+24|Afluente|Bogotá
+25|Lasai|Rio de Janeiro
+26|Maito|Panama City
+27|Sublime|Guatemala City
+28|Humo Negro|Bogotá
+29|Cantina del Tigre|Panama City
+30|Umi|Panama City
+31|Shizen|Lima
+32|Cosme|Lima
+33|Julia|Buenos Aires
+34|Trescha|Buenos Aires
+35|Máximo|Mexico City
+36|La Tapa del Coco|Panama City
+37|Rosetta|Mexico City
+38|Aramburu|Buenos Aires
+39|Manuel|Barranquilla
+40|Tributo|Quito
+41|Cara de Vaca|Monterrey
+42|Diacá|Guatemala City
+43|Fujisawa|Santiago
+44|Huniik|Mérida
+45|Clara|Quito
+46|Manu|Curitiba
+47|Cordero|Caracas
+48|Leo|Bogotá
+49|Kotori|São Paulo
+50|Yumcha|Santiago`,
+  },
+  {
     id: "chili-picks-restaurant", group: "chili-picks", kind: "restaurant", label: "Chili's picks", year: 2026, weight: 2, url: "",
     line: () => "A Chili pick",
     rows: `|1-Atico/1-Altitude Atico|Singapore

@@ -747,7 +747,7 @@ final class Store: ObservableObject {
     }
 
     func setHitList(_ p: Place, on: Bool) {
-        if on { if !wantToGo.contains(p) { wantToGo.insert(p, at: 0) } } else { wantToGo.removeAll { $0 == p } }
+        if on { if !wantToGo.contains(p) { wantToGo.insert(p, at: 0) } } else { wantToGo.removeAll { $0 == p }; WantReasons.shared.set(p.id, friend: nil) }
         enqueue(.putList(Self.hitListKey))
     }
 

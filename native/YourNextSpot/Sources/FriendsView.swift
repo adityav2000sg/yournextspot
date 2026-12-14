@@ -350,11 +350,12 @@ struct FriendsView: View {
                     ForEach(vs) { v in
                         ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
                             .buttonStyle(.row)
+                            .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                             .contextMenu {
                                 if !store.visited(v.place) {
                                     let on = store.wantToGo.contains(v.place)
                                     Button(on ? "Take off your Hit list" : "I want to go", systemImage: on ? "minus.circle" : "plus.circle") {
-                                        store.setHitList(v.place, on: !on)
+                                        store.wantFrom(v)
                                     }
                                 }
                                 Button("Report post", systemImage: "flag") { reporting = v }

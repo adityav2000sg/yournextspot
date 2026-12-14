@@ -226,9 +226,8 @@ struct FriendVisitView: View {
             if !store.visited(visit.place) {
                 let on = store.wantToGo.contains(visit.place)
                 CreamButton(title: on ? "On your Hit list" : "I want to go", icon: on ? "checkmark" : "plus") {
-                    store.undoable(on ? "Took \(visit.place.name) off your Hit list" : "Added \(visit.place.name) to your Hit list") {
-                        store.setHitList(visit.place, on: !on)
-                    }
+                    // Saved as from them: the Hit list row says "From Priya".
+                    store.wantFrom(visit)
                 }
                 .sensoryFeedback(.selection, trigger: on)
                 .accessibilityHint(on ? "Takes it off your Hit list" : "Saves \(visit.place.name) to your Hit list")

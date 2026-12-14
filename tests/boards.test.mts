@@ -129,3 +129,17 @@ test("a guest link runs out after 60 days", () => {
   assert.equal(guestLinkExpired({ createdAt: new Date(now - GUEST_LINK_MS + 60_000) }, now), false);
   assert.equal(guestLinkExpired({ createdAt: new Date(now - GUEST_LINK_MS - 60_000) }, now), true);
 });
+
+test("North America's lists tick places in New York, DC and Mexico City however Apple names the city", () => {
+  const visits = [
+    v("Sip & Guzzle", "bar", "New York City", "2026-12-01"),
+    v("Albi", "restaurant", "Washington", "2026-12-02"),
+    v("Tlecan", "bar", "Cuauhtémoc", "2026-12-03"),
+    v("Smyth", "restaurant", "Chicago", "2026-12-04"),
+  ];
+  const books = guideBooks(visits);
+  assert.equal(books.find((b) => b.id === "na-bars-2026")!.been, 2);
+  assert.equal(books.find((b) => b.id === "na-restaurants-2026")!.been, 2);
+  assert.equal(books.find((b) => b.id === "na-restaurants-2026")!.total, 50);
+  assert.equal(books.find((b) => b.id === "na-bars-51-2026")!.total, 50);
+});

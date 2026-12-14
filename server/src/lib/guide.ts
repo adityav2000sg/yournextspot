@@ -19,6 +19,12 @@ const CITY_ALIASES: Record<string, string> = {
   admiralty: "hong kong", shibuya: "tokyo", minato: "tokyo", chuo: "tokyo", chiyoda: "tokyo", shinjuku: "tokyo", meguro: "tokyo",
   setagaya: "tokyo", taito: "tokyo", shinagawa: "tokyo", westminster: "london", "city of london": "london", "bengaluru urban": "bengaluru",
   "krung thep maha nakhon": "bangkok", "kuala lumpur federal territory": "kuala lumpur", "monte carlo": "monaco",
+  // North America, as Apple names cities and boroughs.
+  queens: "new york", "the bronx": "new york", bronx: "new york", "long island city": "new york",
+  washington: "washington dc", "washington d c": "washington dc", "district of columbia": "washington dc",
+  cuauhtemoc: "mexico city", "miguel hidalgo": "mexico city", "ciudad de mexico cdmx": "mexico city",
+  quebec: "quebec city", "ville de quebec": "quebec city", "montreal quebec": "montreal",
+  "san francisco county": "san francisco", "new orleans parish": "new orleans",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

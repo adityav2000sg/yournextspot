@@ -533,6 +533,171 @@ export const GUIDE_LISTS: GuideList[] = [
   // Chili's own Singapore picks: the founder's list of places he vouches for (names only; closed spots and chains out).
   // Boss's OK, 2026-12-12.
   {
+    id: "na-restaurants-2026", kind: "restaurant", label: "North America's 50 Best Restaurants 2026", year: 2026, weight: 3,
+    url: "https://www.the50.com/stories/News/north-americas-50-best-restaurants-2026-1-50-list.html",
+    line: ranked("North America's 50 Best Restaurants 2026"),
+    rows: `1|Smyth|Chicago
+2|Eight|Calgary
+3|Restaurant Pearl Morissette/Pearl Morissette|Lincoln
+4|Dakar NOLA|New Orleans
+5|Mon Lapin|Montreal
+6|Albi|Washington DC
+7|Atomix|New York
+8|Quetzal|Toronto
+9|Tanière3/Tanière|Quebec City
+10|César|New York
+11|Kalaya|Philadelphia
+12|Le Veau d'Or|New York
+13|Le Bernardin|New York
+14|Kabawa|New York
+15|Le Violon|Montreal
+16|SingleThread|Healdsburg
+17|Published on Main|Vancouver
+18|Jungsik|New York
+19|Penny|New York
+20|Emeril's|New Orleans
+21|Chubby Fish|Charleston
+22|Saison|San Francisco
+23|Aska|New York
+24|Moon Rabbit|Washington DC
+25|Edulis|Toronto
+26|Holbox|Los Angeles
+27|Beba|Montreal
+28|Mhel|Toronto
+29|Avize|Atlanta
+30|Acamaya|New Orleans
+31|Addison by William Bradley/Addison|San Diego
+32|Providence|Los Angeles
+33|Benu|San Francisco
+34|Sabayon|Montreal
+35|AnnaLena|Vancouver
+36|Corima|New York
+37|Dōgon by Kwame Onwuachi/Dōgon|Washington DC
+38|Torrisi|New York
+39|Tatiana by Kwame Onwuachi/Tatiana|New York
+40|Friday Saturday Sunday|Philadelphia
+41|Semma|New York
+42|Pascual|Washington DC
+43|Gramercy Tavern|New York
+44|Atelier Crenn|San Francisco
+45|Sons & Daughters|San Francisco
+46|Somni|Los Angeles
+47|Wild Blue|Whistler
+48|The Pine|Collingwood
+49|Kato|Los Angeles
+50|Diane's Place|Minneapolis`,
+  },
+  {
+    id: "na-bars-2026", kind: "bar", label: "North America's 50 Best Bars 2026", year: 2026, weight: 3,
+    url: "https://www.the50.com/stories/News/north-americas-50-best-bars-2026-the-list.html",
+    line: ranked("North America's 50 Best Bars 2026"),
+    rows: `1|Sip & Guzzle|New York
+2|Bar Mauro|Mexico City
+3|Bar Snack|New York
+4|Schmuck|New York
+5|Tlecān|Mexico City
+6|Jewel of the South|New Orleans
+7|The Keefer Bar|Vancouver
+8|Bar Pompette|Toronto
+9|Superbueno|New York
+10|El Gallo Altanero|Guadalajara
+11|Kumiko|Chicago
+12|Handshake Speakeasy/Handshake|Mexico City
+13|Form + Matter|Mexico City
+14|True Laurel|San Francisco
+15|Clemente Bar|New York
+16|Best Intentions|Chicago
+17|June on Cambie|Vancouver
+18|Mecenas|Guadalajara
+19|Library Bar|Toronto
+20|Licorería Limantour|Mexico City
+21|Cure|New Orleans
+22|Mother|Toronto
+23|Martiny's|New York
+24|Bekeb|San Miguel de Allende
+25|Kaito del Valle|Mexico City
+26|La Factoría|San Juan
+27|Gus' Sip & Dip|Chicago
+28|Mírate|Los Angeles
+29|Civil Works|Toronto
+30|Bisous|Chicago
+31|Angel's Share|New York
+32|Prophecy|Vancouver
+33|Overstory|New York
+34|Press Club|Washington DC
+35|Double Chicken Please|New York
+36|Bar Madonna|New York
+37|Attaboy|New York
+38|Botanist Bar/Botanist|Vancouver
+39|Service Bar|Washington DC
+40|Maison Premiere|New York
+41|Pacific Cocktail Haven|San Francisco
+42|Café La Trova|Miami
+43|Selva|Oaxaca
+44|Daisy Margarita Bar|Los Angeles
+45|Employees Only|New York
+46|Viceversa|Miami
+47|Bandista|Houston
+48|Baltra Bar|Mexico City
+49|Library by the Sea|Grand Cayman
+50|Bon Vivants|Nassau`,
+  },
+  {
+    id: "na-bars-51-2026", group: "na-bars-2026", kind: "bar", label: "North America's 50 Best Bars 2026 (51-100)", year: 2026, weight: 2,
+    url: "https://www.the50.com/stories/News/north-americas-50-best-bars-2026-51-100-list.html",
+    line: ranked("North America's 50 Best Bars 2026 (51-100)"),
+    rows: `51|Aruba Day Drink|Tijuana
+52|Katana Kitten|New York
+53|Humboldt Bar|Victoria
+54|Civil Liberties|Toronto
+55|Silver Lyan|Washington DC
+56|Cloakroom|Montreal
+57|Allegory|Washington DC
+58|Dante|New York
+59|Bagheera|Vancouver
+60|Café de Nadie|Mexico City
+61|Arca|Tulum
+62|Atwater Cocktail Club|Montreal
+63|Scotch Lodge|Portland
+64|Meo|Vancouver
+65|Meadowlark|Chicago
+66|Seed Library|New York
+67|Yacht Club|Denver
+68|Vandell|Los Angeles
+69|Cry Baby Gallery|Toronto
+70|Bar Kaiju|Miami
+71|The Portrait Bar|New York
+72|Laowai|Vancouver
+73|Identidad|San Juan
+74|Suite 115|Toronto
+75|Bar Bello|Montreal
+76|Nine Bar|Chicago
+77|Shinji's|New York
+78|Proof|Calgary
+79|Missy's|Calgary
+80|Queen Mary|Chicago
+81|Bar Leather Apron|Honolulu
+82|No Vacancy|Toronto
+83|Father Forgive Me|Detroit
+84|Julep|Houston
+85|Ticonderoga Club|Atlanta
+86|The Wig Shop|Boston
+87|Citrus & Cane|Victoria
+88|Hecate Bar|Boston
+89|Roquette|Seattle
+90|Slice Of Life|Toronto
+91|Mount Pleasant Vintage & Provisions|Vancouver
+92|Thunderbolt|Los Angeles
+93|Realm of 52 Remedies|San Diego
+94|Bar Mordecai|Toronto
+95|Zapote Bar|Playa del Carmen
+96|Nickel City|Austin
+97|The Coldroom|Montreal
+98|Shelter|Calgary
+99|Door No.4|Grand Cayman
+100|Trick Dog|San Francisco`,
+  },
+  {
     id: "chili-picks-restaurant", group: "chili-picks", kind: "restaurant", label: "Chili's picks", year: 2026, weight: 2, url: "",
     line: () => "A Chili pick",
     rows: `|1-Atico/1-Altitude Atico|Singapore

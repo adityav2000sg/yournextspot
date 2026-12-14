@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<canvas id="c" width="1200" height="1560"></canvas>
+<script src="scenes.js"></script>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+window.draw = (t, mode) => {
+  const th = SCENES.THEME[mode];
+  ctx.clearRect(0,0,1200,1560);
+  ctx.fillStyle = mode==='dark' ? '#0B0605' : '#FFF8F0'; ctx.fillRect(0,0,1200,1560);
+  const fns = [SCENES.restaurant, SCENES.cafe, SCENES.bar];
+  fns.forEach((fn, i) => {
+    ctx.save(); ctx.translate(0, i*530);
+    ctx.beginPath(); ctx.roundRect(0,0,1200,500,44); ctx.clip();
+    fn(ctx, th, t, 1200, 500);
+    ctx.restore();
+  });
+};
+</script></body></html>

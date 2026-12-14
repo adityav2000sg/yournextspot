@@ -19,6 +19,7 @@ struct StoryData {
     struct Spot: Hashable { let name: String; let kind: Experience; let verdict: Rating }
     var first: String
     var code: String
+    var number: String? = nil   // "No. 0142", the founding number
     var spots: Int
     var cities: Int
     var countries: Int
@@ -53,7 +54,7 @@ struct StoryData {
         }
         .prefix(5).map { Spot(name: $0.value.0.name, kind: $0.value.0.experience, verdict: $0.value.1) }
         let avatar = session.user.flatMap { AvatarStore.shared.image(for: $0.id, version: $0.avatarVersion) }
-        return StoryData(first: first, code: session.user?.inviteCode ?? "",
+        return StoryData(first: first, code: session.user?.inviteCode ?? "", number: session.memberNumberText,
                          spots: store.spotCount,
                          cities: Set(store.visits.map(\.place.cityKey)).count,
                          countries: Set(store.visits.map(\.place.country).filter { !$0.isEmpty }).count,
@@ -178,7 +179,12 @@ struct StoryCard: View {
                 }
                 LinearGradient(stops: [.init(color: .white.opacity(0), location: 0.35), .init(color: .white.opacity(0.10), location: 0.48),
                                        .init(color: .white.opacity(0), location: 0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Text("chili").font(S.bric(10)).tracking(-0.2).foregroundStyle(f.ink.opacity(0.9)).padding(.leading, 15).padding(.top, 13)
+                HStack {
+                    Text("chili").font(S.bric(10)).tracking(-0.2).foregroundStyle(f.ink.opacity(0.9))
+                    Spacer()
+                    if let n = d.number { Text(n).font(S.sans(7.5, .semibold).monospacedDigit()).foregroundStyle(f.sub) }
+                }
+                .padding(.horizontal, 15).padding(.top, 13)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(d.first).font(S.sans(11.3, .semibold)).foregroundStyle(f.ink)
                     if let n = a?.card?.name, !n.isEmpty { Text(n).font(S.sans(8)).foregroundStyle(f.sub) }

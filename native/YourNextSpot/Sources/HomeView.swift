@@ -10,7 +10,7 @@ struct HomeView: View {
     @State private var showAll = false
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
-    @State private var showSurprise = Launch.has("-surprise") || SurpriseReveal.launchFlag
+    @State private var showSurprise = Launch.has("-surprise")
     /// "Where should we go?": pick friends, get spots that suit everyone. `-together` opens it (screenshots).
     @State private var showTogether = Launch.has("-together")
     /// Explore: spots around you or any area (Recommend opens it). `-explore` opens it on launch (screenshots).
@@ -197,6 +197,12 @@ struct HomeView: View {
             // Surprise me: one tap, no questions, a reveal, then the spot.
             .fullScreenCover(isPresented: $showSurprise) {
                 SurpriseReveal(onOpen: { p in path.append(.place(p)) }, onSearch: { showSearch = true })
+            }
+            // Screenshots: -surpriseReveal opens it the way a tap does, over a settled Home (so the pull-in shows).
+            .task {
+                guard SurpriseReveal.launchFlag else { return }
+                try? await Task.sleep(for: .seconds(Launch.has("-surpriseResult") ? 0.5 : 3))
+                withoutSlide { showSurprise = true }
             }
             .sheet(isPresented: $showImport) { ImportHistoryView() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }

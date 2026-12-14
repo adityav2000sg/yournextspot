@@ -34,6 +34,7 @@ const CITY_ALIASES: Record<string, string> = {
   // Europe, as Apple names cities in English and in the local language.
   warszawa: "warsaw", lisboa: "lisbon", "brighton and hove": "brighton", "saint helier": "st helier", leith: "edinburgh",
   "dublin city": "dublin", "city of edinburgh": "edinburgh", "glasgow city": "glasgow", "porto municipality": "porto",
+  "saint helena": "st helena", "st helena": "st helena", "carmel": "carmel-by-the-sea", "carmel by the sea": "carmel-by-the-sea",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

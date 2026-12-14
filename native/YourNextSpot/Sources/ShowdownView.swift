@@ -369,7 +369,7 @@ struct SDLobbyScreen: View {
                             Text(p.offered == 0 ? "Picking…" : "\(p.offered) in").font(Typo.caption).foregroundStyle(.secondary)
                         }
                         .frame(width: 68)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .transition(.opacity)
                     }
                     VStack(spacing: 6) {
                         Circle().strokeBorder(Ember.ink.opacity(0.25), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
@@ -884,7 +884,7 @@ struct SDFaceOff: View {
                             ForEach(0..<min(votes, 8), id: \.self) { _ in
                                 Circle().fill(.white).frame(width: 18, height: 18)
                                     .overlay(Circle().strokeBorder(c.colour, lineWidth: 3))
-                                    .transition(.scale.combined(with: .opacity))
+                                    .transition(.opacity)
                             }
                         }
                         Text("\(votes)").font(Typo.display(34)).contentTransition(.numericText(value: Double(votes)))
@@ -900,7 +900,7 @@ struct SDFaceOff: View {
                 if mine {
                     Label("Your vote", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 6).emberFill(Capsule()).padding(14)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(.opacity)
                 }
             }
             .opacity(decided && !won ? 0.4 : 1)

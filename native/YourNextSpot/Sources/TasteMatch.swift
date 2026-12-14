@@ -55,13 +55,11 @@ enum TasteMatch {
     #endif
 }
 
-/// A press that shrinks a little and ticks, for tiles and the number.
+/// A press that gives a little and taps, for tiles and the number.
 struct TastePressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.25, bounce: 0.45), value: configuration.isPressed)
-            .sensoryFeedback(.selection, trigger: configuration.isPressed) { _, new in new }
+            .weightedPress(configuration.isPressed, feel: PressFeel.secondary)
     }
 }
 

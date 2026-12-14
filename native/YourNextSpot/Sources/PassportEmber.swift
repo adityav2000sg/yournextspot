@@ -267,7 +267,7 @@ struct EmberCritic: View {
                         Text("\(c)").font(Typo.display(20)).foregroundStyle(r == top ? Ember.link : Ember.ink2).monospacedDigit()
                         VerdictBar(rating: r, glow: r == top)
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 110 + 14 : 14)
-                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
+                            .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
                         Text(r.short).font(.system(size: 12.5, weight: r == top ? .semibold : .regular))
                             .foregroundStyle(r == top ? Ember.link : Ember.ink3).lineLimit(1).minimumScaleFactor(0.7)
                     }
@@ -326,7 +326,7 @@ struct EmberHunger: View {
                         orb(share: share, peak: i == peak, empty: d.days[i] == 0)
                             .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
                             .frame(height: 46)
-                            .animation(.spring(duration: 0.7, bounce: 0.35).delay(Double(n) * 0.05), value: lit)
+                            .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
                         Text(label(i)).font(.system(size: 12.5, weight: i == peak ? .semibold : .regular))
                             .foregroundStyle(i == peak ? Ember.link : Ember.ink3)
                     }

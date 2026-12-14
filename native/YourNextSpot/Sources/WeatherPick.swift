@@ -126,7 +126,7 @@ struct WeatherPickCard: View {
                 }
                 .padding(16)
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                .transition(.opacity)
             }
         }
         .task(id: store.city.id) { await weather.refresh(city: store.city) }

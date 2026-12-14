@@ -58,7 +58,6 @@ struct PinVerdictBar: View {
         .shadow(color: Ember.shadow.opacity(0.18), radius: 16, y: 6)
         .padding(.horizontal, 12).padding(.bottom, 8)
         .sensoryFeedback(.impact(weight: .medium), trigger: place.id)
-        .sensoryFeedback(.success, trigger: logged)
     }
 
     private func log(_ r: Rating) {
@@ -66,6 +65,7 @@ struct PinVerdictBar: View {
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
         store.undoable("Logged \(place.name): \(r.word)") { _ = store.log(v, rankPosition: nil) }
         withAnimation(.easeOut(duration: 0.2)) { logged = r }
+        Haptics.verdictSaved()
         Task { try? await Task.sleep(for: .seconds(0.9)); close() }
     }
 }

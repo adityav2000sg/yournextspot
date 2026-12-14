@@ -70,7 +70,7 @@ struct SetupCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .transition(.opacity)
         }
     }
 
@@ -149,7 +149,7 @@ struct PhoneFindCard: View {
                 .accessibilityLabel("Close")
             }
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .transition(.opacity)
         }
     }
 }

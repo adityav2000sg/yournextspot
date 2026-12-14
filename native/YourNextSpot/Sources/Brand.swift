@@ -217,7 +217,7 @@ struct RatingSlider: View {
                 HStack(spacing: 12) {
                     RatingMark(rating: rating, size: 40, inverted: true)
                         .id("mark-\(rating.rawValue)")
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(.opacity)
                 Text(rating.word)
                     .font(Typo.display(48))
                     .lineLimit(1).minimumScaleFactor(0.7)
@@ -376,7 +376,7 @@ struct RankCompare: View {
                     Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
                 if !rivals.isEmpty {
-                    Button("Redo the ranking") { withAnimation(.snappy) { self.rank = nil; lo = 0; hi = nil } }
+                    Button("Redo the ranking") { withAnimation(Weight.settle) { self.rank = nil; lo = 0; hi = nil } }
                         .font(Typo.secondary).foregroundStyle(Theme.primaryText)
                 }
             } else if rivals.isEmpty {
@@ -394,9 +394,9 @@ struct RankCompare: View {
                 Text("A few taps and it's ranked against everything you've rated.").font(Typo.caption).foregroundStyle(.secondary)
             }
         }
-        .animation(.snappy, value: lo)
-        .animation(.snappy, value: hi)
-        .animation(.snappy, value: rank)
+        .animation(Weight.settle, value: lo)
+        .animation(Weight.settle, value: hi)
+        .animation(Weight.settle, value: rank)
     }
 
     private func answer(better: Bool, pool: [Place], rivals: [Place]) {
@@ -404,7 +404,10 @@ struct RankCompare: View {
         let h = hi ?? total
         let mid = (lo + h) / 2
         if better { hi = mid } else { lo = mid + 1; hi = h }
-        if lo >= (hi ?? total) { rank = fullIndex(lo, pool: pool, rivals: rivals) }
+        if lo >= (hi ?? total) {
+            rank = fullIndex(lo, pool: pool, rivals: rivals)
+            Haptics.ranked()
+        }
     }
 }
 
@@ -418,6 +421,6 @@ struct CompareButton: View {
                 .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ink.opacity(0.08)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }

@@ -154,16 +154,14 @@ final class Together: ObservableObject {
 
 struct WhereShouldWeGoRow: View {
     var action: () -> Void
-    @State private var taps = 0
     var body: some View {
-        Button { taps += 1; action() } label: {
+        Button(action: action) {
             EmberRowLabel(icon: "person.2.fill", title: "Where should we go?",
                           subtitle: "Pick who's coming and get spots you'll all like")
                 .padding(.horizontal, 14)
                 .emberSurface(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityHint("Pick friends, then get a few places that suit all of you")
     }
 }

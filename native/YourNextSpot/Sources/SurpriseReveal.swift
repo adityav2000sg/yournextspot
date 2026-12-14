@@ -255,21 +255,11 @@ enum TotalSurprise {
 /// Without Core Haptics, a run of impacts that quicken and harden, then a heavy one.
 @MainActor
 final class RevealHaptics {
-    private var engine: CHHapticEngine?
     private var player: CHHapticAdvancedPatternPlayer?
     private var ticks: Task<Void, Never>?
-    private let rich = CHHapticEngine.capabilitiesForHardware().supportsHaptics
 
-    private func ready() -> CHHapticEngine? {
-        guard rich else { return nil }
-        if let engine { try? engine.start(); return engine }
-        guard let e = try? CHHapticEngine() else { return nil }
-        e.playsHapticsOnly = true
-        e.resetHandler = { [weak e] in try? e?.start() }
-        try? e.start()
-        engine = e
-        return e
-    }
+    /// The app's one haptic engine (Weight.swift).
+    private func ready() -> CHHapticEngine? { Haptics.engine() }
 
     func rumble(over seconds: Double) {
         stop()
@@ -391,24 +381,6 @@ struct EmberTunnel: View {
             for p in paths { g.stroke(p.0, with: .color(Ember.glow.opacity(p.3 * 0.7)), lineWidth: p.2 * 3.5) }
         }
         for p in paths { ctx.stroke(p.0, with: .color(p.1.opacity(p.3)), lineWidth: p.2) }
-    }
-}
-
-// MARK: - Weight
-
-/// Presses that feel heavy: a firm impact going down, a rigid click coming up, and a slow, damped settle.
-struct HeavyPressStyle: ButtonStyle {
-    /// Off for anything holding a photo: photos never zoom.
-    var shrink = true
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(shrink && configuration.isPressed ? 0.97 : 1)
-            .opacity(!enabled ? 0.45 : (configuration.isPressed && !shrink ? 0.85 : 1))
-            .animation(configuration.isPressed ? .spring(response: 0.2, dampingFraction: 0.9) : .spring(response: 0.5, dampingFraction: 0.85),
-                       value: configuration.isPressed)
-            .sensoryFeedback(.impact(weight: .heavy, intensity: 0.8), trigger: configuration.isPressed) { _, new in new && enabled }
-            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.4), trigger: configuration.isPressed) { old, new in old && !new && enabled }
     }
 }
 

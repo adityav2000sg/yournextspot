@@ -459,7 +459,7 @@ struct CriticBlock: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(r == top ? r.color : r.color.opacity(0.3))
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 96 + 8 : 8)
-                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
+                            .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
                         Text(r.short).font(.system(.footnote, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
@@ -543,7 +543,7 @@ struct HungerBlock: View {
                     VStack(spacing: 6) {
                         Capsule().fill(i == peak ? accent : .white.opacity(0.18))
                             .frame(width: 22, height: grown ? CGFloat(d.days[i]) / CGFloat(maxD) * 80 + 8 : 8)
-                            .animation(.spring(duration: 0.7, bounce: 0.3).delay(Double(n) * 0.05), value: grown)
+                            .animation(Weight.settle.delay(Double(n) * 0.05), value: grown)
                         Text(label(i)).font(.footnote).opacity(0.7)
                     }
                     .frame(maxWidth: .infinity)

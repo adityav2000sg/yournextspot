@@ -17,6 +17,8 @@ struct MySpotsView: View {
     @FocusState private var searching: Bool
     /// Bumped by every chip tap, for its haptic.
     @State private var taps = 0
+    /// The ranking cut to one occasion ("Date night"): only spots you tagged with it, still in your order.
+    @State private var occasion: String?
 
     /// Spots broken down by one thing at a time, each section with its count.
     enum GroupBy: String, CaseIterable, Identifiable {
@@ -157,6 +159,36 @@ struct MySpotsView: View {
 
     private var kinds: [Experience] { Experience.allCases.filter { e in store.visits.contains { $0.place.experience == e } } }
 
+    struct Occasion: Identifiable { var id: String { word }; let word: String; let spots: Set<String> }
+
+    /// Occasions you've tagged on spots of the kind showing, each with those spots (by brand). The standard words
+    /// first, in the log screen's order, then your own; an occasion with no spots here isn't offered.
+    private var occasionsHere: [Occasion] {
+        var spots: [String: Set<String>] = [:]
+        for v in store.visits where kind == nil || v.place.experience == kind {
+            for w in v.vibes where VibeWords.isOccasion(w) { spots[w, default: []].insert(Outlet.key(v.place)) }
+        }
+        let own = spots.keys.filter { !VibeWords.occasionWords.contains($0) }.sorted()
+        return (VibeWords.occasionWords + own).compactMap { w in spots[w].map { Occasion(word: w, spots: $0) } }
+    }
+
+    /// The occasion cutting the ranking, if it still has spots of this kind. Only the ranking is cut.
+    private var picked: Occasion? {
+        guard mode == .spots, order == .ranked, let occasion else { return nil }
+        return occasionsHere.first { $0.word == occasion }
+    }
+
+    /// "Best for date night", "Best with friends", "Best solo".
+    static func bestFor(_ word: String) -> String {
+        let first = String(word.split(separator: " ").first ?? "")
+        let shouted = first.count > 1 && first == first.uppercased()
+        let w = shouted ? word : word.prefix(1).lowercased() + word.dropFirst()
+        if w.hasPrefix("with ") { return "Best " + w }
+        if w == "solo" { return "Best solo" }
+        if w == "celebration" { return "Best for a celebration" }
+        return "Best for " + w
+    }
+
     // MARK: The screen
 
     var body: some View {
@@ -167,10 +199,20 @@ struct MySpotsView: View {
                 if kinds.count > 1 { pills }
                 verdictBar
                 if !filter.isEmpty { activeChips }
+                if mode == .spots, order == .ranked, !occasionsHere.isEmpty { occasionRow }
 
                 if mode == .spots {
-                    let list = rows(visits)
+                    let cut = picked
+                    let list = rows(visits).filter { cut?.spots.contains($0.id) ?? true }
                     header(summary(list.count, one: "spot", many: "spots"))
+                    if let cut {
+                        Text(Self.bestFor(cut.word))
+                            .font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                            .transition(.opacity)
+                            .id(cut.word)
+                    }
                     if list.isEmpty { empty }
                     else if group == .none { spotList(list) }
                     else {
@@ -193,11 +235,12 @@ struct MySpotsView: View {
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
             .animation(.easeOut(duration: 0.2), value: mode)
+            .animation(.easeOut(duration: 0.2), value: picked?.word)
         }
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
         .sensoryFeedback(.selection, trigger: taps)
-        .navigationTitle(mode == .spots ? "Your spots" : "Your visits")
+        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? "Your spots") : "Your visits")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -335,6 +378,29 @@ struct MySpotsView: View {
         }
         .scrollClipDisabled()
         .padding(.horizontal, -Theme.margin)
+    }
+
+    /// What you went for: tap one to see only the spots you tagged with it, in your ranking's order; tap it again for all.
+    private var occasionRow: some View {
+        let on = picked?.word
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(occasionsHere) { o in
+                    Button {
+                        taps += 1
+                        withAnimation(.easeOut(duration: 0.2)) { occasion = on == o.word ? nil : o.word }
+                    } label: { Chip(text: o.word, selected: on == o.word) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("\(o.word), \(o.spots.count == 1 ? "1 spot" : "\(o.spots.count) spots")")
+                    .accessibilityHint(on == o.word ? "Shows your whole ranking again" : "Shows only spots you tagged with it")
+                    .accessibilityAddTraits(on == o.word ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Theme.margin)
+        }
+        .scrollClipDisabled()
+        .padding(.horizontal, -Theme.margin)
+        .transition(.opacity)
     }
 
     /// What's on, as chips you can knock off one by one.

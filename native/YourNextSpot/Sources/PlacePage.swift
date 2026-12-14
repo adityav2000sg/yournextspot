@@ -45,6 +45,8 @@ struct PlacePage: View {
     @State private var loadingInfo = true
     @State private var booking = false
     @State private var bookLink: BookingLink?
+    /// Three or more people called it Obsessed: the venue has a Loved on Chili page to send them (G4).
+    @State private var loved: LovedOnChili?
 
     /// The place, with a cuisine filled in from OpenStreetMap when Apple Maps only gave a category.
     private var enriched: Place {
@@ -277,6 +279,10 @@ struct PlacePage: View {
                 }
                 .buttonStyle(.row)
                 .accessibilityLabel("\(f.friend.name): \(f.rating.word)")
+            }
+            if let loved {
+                Hairline()
+                LovedOnChiliRow(place: place, loved: loved).transition(.opacity)
             }
             // What people are saying is read by AI on our server: only while that's switched on.
             if Session.shared.user?.ai == true {
@@ -607,6 +613,8 @@ struct PlacePage: View {
             bookLink = await TableBooking.find(place, site: site)
         }
         withAnimation(.snappy) { info = found; loadingInfo = false }
+        let l = await LovedOnChili.check(place)
+        withAnimation(.easeOut(duration: 0.25)) { loved = l }
     }
 
     private func lookUp() async {

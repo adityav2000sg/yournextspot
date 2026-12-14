@@ -341,9 +341,30 @@ final class PlaceImages {
     }
 
     /// Street view if Apple has it there, otherwise a map. Never more than three requests at once.
-    enum Source: String { case google, website, wikimedia, street, map }
+    enum Source: String { case own, google, website, wikimedia, street, map }
     /// Real photos of the venue (as opposed to a street view or a map).
-    static func isReal(_ s: Source?) -> Bool { s == .google || s == .website || s == .wikimedia }
+    static func isReal(_ s: Source?) -> Bool { s == .own || s == .google || s == .website || s == .wikimedia }
+
+    /// Your own photo of the place, from your latest visit with one. Always first: it's yours and it's free.
+    private func ownPhotoFile(_ p: Place) -> String? {
+        Store.shared.visits.first { $0.place.id == p.id && !$0.photoFiles.isEmpty }?.photoFiles.first
+    }
+
+    /// The venue's website preview image, capped at 3 s. "Nothing usable" is remembered on the phone for 30 days,
+    /// so a site without a good photo isn't fetched again and again.
+    private nonisolated static func websiteImageCapped(_ url: URL, placeID: String) async -> UIImage? {
+        let k = "img-web-none-" + placeID
+        if let d = UserDefaults.standard.object(forKey: k) as? Date, d > Date.now.addingTimeInterval(-30 * 86_400) { return nil }
+        let img: UIImage? = await withTaskGroup(of: UIImage?.self) { g in
+            g.addTask { await websiteImage(url) }
+            g.addTask { try? await Task.sleep(for: .seconds(3)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+        if img == nil { UserDefaults.standard.set(Date.now, forKey: k) } else { UserDefaults.standard.removeObject(forKey: k) }
+        return img
+    }
 
     /// Where the cached picture for a place came from, for the little credit line.
     func source(_ p: Place, size: CGSize) -> Source? {
@@ -358,6 +379,16 @@ final class PlaceImages {
     /// `real`: a spot where only a real photo will do (a poster, a Showdown card). Even at small sizes it asks for the
     /// Google cover first, never settles for street view or a map, and upgrades an older street-view cache once a run.
     func image(for p: Place, item: MKMapItem? = nil, size: CGSize, real: Bool = false) async -> UIImage? {
+        // 0. Your own photo of it beats anything we could find.
+        if let file = ownPhotoFile(p) {
+            if let c = cached(p, size: size), source(p, size: size) == .own, UserDefaults.standard.string(forKey: "img-own-" + p.id) == file { return c }
+            if let raw = Photos.load(file) {
+                let img = Self.fill(raw, size)
+                UserDefaults.standard.set(file, forKey: "img-own-" + p.id)
+                store(img, p, size, .own, credit: nil)
+                return img
+            }
+        }
         if let c = cached(p, size: size) {
             guard real, !Self.isReal(source(p, size: size)), !upgradeTried.contains(p.id) else { return c }
             upgradeTried.insert(p.id)
@@ -406,8 +437,9 @@ final class PlaceImages {
         var picked = false
         if hero { picked = UserDefaults.standard.bool(forKey: "img-gfirst-" + p.id) }
         if hero, !picked { picked = await Self.editorPicked(p) }
-        if img == nil, !picked, size.width >= 400, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site),
-           !hero || w.size.width * w.scale >= 900 { img = Self.fill(w, size); src = .website }
+        if img == nil, !picked, size.width >= 400, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImageCapped(site, placeID: p.id) {
+            img = Self.fill(w, size); src = .website
+        }
         // Big hero spots then get a real Google photo (paid per photo, capped per day on our server). One download
         // per place per phone, shared by every size, so the place page, Right now, poster and celebration cost 1, not 4.
         if img == nil, hero, let g = await googleCover(p) {
@@ -415,9 +447,6 @@ final class PlaceImages {
             UserDefaults.standard.set(g.credit, forKey: "img-attr-" + key(p, size))
         }
         // A small website image is still better than nothing when Google had none.
-        if img == nil, hero || real, let site, !social.contains(where: { site.host()?.contains($0) == true }), let w = await Self.websiteImage(site) {
-            img = Self.fill(w, size); src = .website
-        }
         if img == nil, let w = await Self.commonsImage(p, width: Int(size.width)) { img = Self.fill(w, size); src = .wikimedia }
         // A spot that must be a real photo shows designed art instead of a street view or a map.
         if img == nil, real, !hero { return nil }
@@ -557,7 +586,8 @@ final class PlaceImages {
             guard let (bytes, r) = try? await URLSession.shared.data(for: ireq), (r as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: bytes) else { continue }
             let w = image.size.width * image.scale, h = image.size.height * image.scale
-            guard w >= 400, h >= 250, (0.55...2.4).contains(w / h), looksLikePhoto(image) else { continue }
+            // A real photo: at least 600 px wide, landscape or close to square, not a logo.
+            guard w >= 600, h >= 300, (0.8...2.4).contains(w / h), looksLikePhoto(image) else { continue }
             return image
         }
         return nil
@@ -736,10 +766,20 @@ struct PlaceThumb: View {
     @State private var settled = false
     /// Whether the picture we have is a real photo, worked out once when it arrives rather than on every render.
     @State private var real = true
+    /// The picture is Apple's Look Around street view: on a hero it's shown, darkened, with Apple's credit.
+    @State private var street = false
 
     var body: some View {
         ZStack {
-            if hero, image == nil || !real {
+            if hero, let image, street {
+                Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill())
+                    .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .bottomLeading) {
+                        Text("Apple Maps").font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                            .padding(.leading, 10).padding(.bottom, 7)
+                    }
+                    .transition(.opacity)
+            } else if hero, image == nil || !real {
                 // A hero waits on its own art, so nothing moves when the picture lands: a photo fades in over it.
                 HeroArt(experience: place.experience)
             } else if let image {
@@ -768,6 +808,7 @@ struct PlaceThumb: View {
             @MainActor func isReal() -> Bool {
                 let s = PlaceImages.shared.source(place, size: size)
                 fromGoogle = s == .google
+                street = s == .street
                 // A picture from an older build that never noted where it came from: a hero assumes the worst (it
                 // may be a street view) and asks for the Google photo.
                 return s.map(PlaceImages.isReal) ?? !hero

@@ -36,6 +36,8 @@ import { crewsRouter } from "./routes/crews.js";
 import { discoverRouter } from "./routes/discover.js";
 import { publicApiRouter, publicPagesRouter } from "./routes/publicPages.js";
 import { startDigest } from "./lib/digest.js";
+import { startBackups } from "./lib/backup.js";
+import { startShowdownStore } from "./lib/showdownStore.js";
 import { showdownRouter } from "./routes/showdown.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
 import { primeAppVersion } from "./lib/appVersion.js";
@@ -153,6 +155,8 @@ startBuzzRefresh();
 startRateStore().catch((e) => console.error("Rate store failed:", e));
 startGrowthSnapshots();
 startDigest();
+startBackups();
+startShowdownStore().catch((e) => console.error("Showdown store failed:", e));
 // Must-update: know the App Store version before the first /me.
 primeAppVersion().catch(() => {});
 

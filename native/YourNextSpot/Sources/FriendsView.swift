@@ -228,7 +228,7 @@ struct FriendsView: View {
 
     private func friendRow(_ f: Friend, _ s: FriendSummary, last: FriendVisit?) -> some View {
         let line: String = !s.sharing ? "Keeps their visits private"
-            : last.map { "\($0.place.name) · \(ago($0.visitDate))" } ?? "Nothing logged yet"
+            : last.map { "\($0.place.name)\($0.withYou == true ? " · with you" : "") · \(ago($0.visitDate))" } ?? "Nothing logged yet"
         return HStack(spacing: 14) {
             Avatar(friend: f, size: 38)
             VStack(alignment: .leading, spacing: 2) {
@@ -439,6 +439,9 @@ struct FriendSpotCard: View {
             LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 6) {
+                if visit?.withYou == true {
+                    Text("With you").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
+                }
                 Text(visit?.place.name ?? "Nothing yet").font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
                 if let visit {
                     Text(visit.rating.short).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
@@ -596,7 +599,7 @@ struct FriendVisitCard: View {
                 HStack(spacing: 10) {
                     Avatar(friend: visit.friend, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text(visit.withYou == true ? "\(visit.friend.name) went with you to" : "\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(.secondary)
                         Text(visit.place.name).font(Typo.headline)
                     }
                     Spacer()

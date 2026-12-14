@@ -56,6 +56,8 @@ struct OutingTagBody: Encodable {
     let friendIds: [String]
     let guests: [String]
     let bill: OutingBill?
+    /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
+    let clearBill: Bool?
 }
 
 /// One shared visit, as the server shows it to you.
@@ -81,7 +83,30 @@ struct Outing: Decodable, Identifiable {
         let mine: Bool?
     }
     struct Share: Decodable { let userId: String?; let name: String?; let amount: Double }
-    struct Edited: Decodable { let by: Friend; let at: Date }
+    struct Edited: Decodable {
+        let by: Friend
+        let at: Date
+        /// What changed: "place", "date", "time", "bill", "who". Empty on older ones.
+        let what: [String]?
+        /// "the date", "the date and the bill"; "the shared details" when the server didn't say.
+        var words: String {
+            let w = (what ?? []).compactMap { k -> String? in
+                switch k {
+                case "place": "the place"
+                case "date": "the date"
+                case "time": "the time of day"
+                case "bill": "the bill"
+                case "who": "who came"
+                default: nil
+                }
+            }
+            switch w.count {
+            case 0: return "the shared details"
+            case 1: return w[0]
+            default: return w.dropLast().joined(separator: ", ") + " and " + w[w.count - 1]
+            }
+        }
+    }
 
     let id: String
     let place: PlaceDTO
@@ -188,7 +213,7 @@ final class OutingStore: ObservableObject {
          "bill":{"currency":"S$","total":186,"mode":"percent","parts":[{"userId":"me","value":40},{"userId":"f-priya","value":30},{"userId":"f-arjun","value":30}]},
          "shares":[{"userId":"me","amount":74.4},{"userId":"f-priya","amount":55.8},{"userId":"f-arjun","amount":55.8}],
          "yourShare":74.4,
-         "edited":{"by":{"id":"f-priya","name":"Priya"},"at":"\(day)"}}
+         "edited":{"by":{"id":"f-priya","name":"Priya"},"at":"\(day)","what":["date"]}}
         """
         if let i = try? dec.decode(Outing.self, from: Data(invite.utf8)) { invites = [i]; byId[i.id] = i }
         if let o = try? dec.decode(Outing.self, from: Data(shared.utf8)) { byId[o.id] = o }
@@ -367,7 +392,7 @@ struct TogetherSection: View {
                     if let bill = o.bill { split(o, bill) }
                     if let e = o.edited, e.by.id != Session.shared.user?.id {
                         let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
-                        Text("\(who) changed the shared details \(e.at.formatted(.relative(presentation: .named))).")
+                        Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
                             .font(Typo.caption).foregroundStyle(.secondary)
                     }
                 }

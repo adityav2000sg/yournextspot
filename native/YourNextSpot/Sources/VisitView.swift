@@ -299,6 +299,8 @@ struct VisitDetailView: View {
     var onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var opening: Int?
+    /// Past the photo: the buttons get a solid bar under them, so chips don't scroll through them half-cut.
+    @State private var scrolled = false
 
     private var media: [MediaItem] { MediaItem.of(visit) }
     private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
@@ -339,16 +341,35 @@ struct VisitDetailView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 260 : 420) - 80 } action: { _, s in
+            withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
+        }
+        .solidTopEdge()
         .background(Theme.ground)
         .overlay(alignment: .top) {
             HStack {
-                IconCircle(icon: "xmark", label: "Close", size: 40, overImagery: true) { dismiss() }
+                IconCircle(icon: "xmark", label: "Close", size: 40, overImagery: !scrolled) { dismiss() }
                 Spacer()
                 Button { onEdit() } label: { Label("Edit", systemImage: "pencil") }
                     .buttonStyle(GlassButtonStyle(height: 40, wide: false, dark: false))
                     .accessibilityHint("Change this visit")
             }
-            .padding(.horizontal, 16).padding(.top, 14)
+            .overlay {
+                if scrolled {
+                    Text(visit.place.name).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1)
+                        .padding(.horizontal, 120)
+                        .accessibilityAddTraits(.isHeader)
+                        .transition(.opacity)
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+            .background {
+                if scrolled {
+                    VStack(spacing: 0) { Theme.ground; Hairline() }
+                        .ignoresSafeArea(edges: .top)
+                        .transition(.opacity)
+                }
+            }
         }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media, start: o.index)

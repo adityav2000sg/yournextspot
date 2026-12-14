@@ -397,6 +397,9 @@ struct CompactVisitRow: View {
                     RatingMark(rating: visit.rating, size: 14)
                     Text(visit.rating.word).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.ink)
                     Text("· \(visit.place.city.ifEmpty(visit.place.area))").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if visit.withYou == true {
+                        Text("· with you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember).lineLimit(1).layoutPriority(1)
+                    }
                 }
             }
             Spacer(minLength: 0)

@@ -507,7 +507,9 @@ struct LogVisitView: View {
         let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
-                          videoFiles: keptVideos + videos, outingId: joining?.id ?? editing?.outingId, withIds: withIds, bill: bill)
+                          videoFiles: keptVideos + videos, outingId: joining?.id ?? editing?.outingId, withIds: withIds, bill: bill,
+                          // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
+                          clearBill: bill == nil && editing?.outingId != nil && (editing?.bill != nil || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         let tag = (!withIds.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
         clipsSaved = true

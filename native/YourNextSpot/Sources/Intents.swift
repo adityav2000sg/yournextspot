@@ -51,13 +51,43 @@ struct OpenSpotIntent: OpenIntent {
     }
 }
 
+enum VerdictEnum: String, AppEnum {
+    case never, meh, solid, goBack, obsessed
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Verdict"
+    static var caseDisplayRepresentations: [VerdictEnum: DisplayRepresentation] = [
+        .never: "Never again", .meh: "Meh", .solid: "Solid", .goBack: "Would go back", .obsessed: "Obsessed",
+    ]
+    var rating: Rating {
+        switch self { case .never: .never; case .meh: .meh; case .solid: .solid; case .goBack: .goBack; case .obsessed: .obsessed }
+    }
+}
+
+/// "Log a spot": with a place and a verdict it logs straight away (Siri, Shortcuts); with just a place it opens
+/// the log for it; with nothing it opens search, ready to log.
 struct LogSpotIntent: AppIntent {
     static var title: LocalizedStringResource = "Log a spot"
-    static var description = IntentDescription("Open Chili ready to log where you just ate or drank.")
+    static var description = IntentDescription("Log where you just ate or drank, with your verdict.")
     static var openAppWhenRun = true
-    @MainActor func perform() async throws -> some IntentResult {
-        AppRouter.shared.openSearch = true
-        return .result()
+    @Parameter(title: "Spot") var spot: SpotEntity?
+    @Parameter(title: "Verdict") var verdict: VerdictEnum?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Log \(\.$spot) as \(\.$verdict)")
+    }
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let spot, let place = spot.place ?? Store.shared.place(spot.id) else {
+            AppRouter.shared.openSearch = true
+            return .result(dialog: "Search for the spot and log it.")
+        }
+        guard let verdict else {
+            Trips.shared.logPlace = place
+            return .result(dialog: "How was \(place.name)?")
+        }
+        let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: .now, moment: place.experience.moment(at: .now),
+                      rating: verdict.rating, rank: nil, vibes: [], answers: [:], note: "", with: [])
+        Store.shared.undoable("Logged \(place.name)") { _ = Store.shared.log(v, rankPosition: nil) }
+        return .result(dialog: "Logged \(place.name): \(verdict.rating.word).")
     }
 }
 

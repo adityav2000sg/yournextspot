@@ -7,6 +7,10 @@ import AppIntents
 struct ChiliWidgets: WidgetBundle {
     var body: some Widget {
         ShowdownLiveActivity()
+        TonightWidget()
+        TopThreeWidget()
+        NearestWidget()
+        LogSpotControl()
     }
 }
 

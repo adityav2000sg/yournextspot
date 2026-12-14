@@ -25,6 +25,12 @@ const CITY_ALIASES: Record<string, string> = {
   cuauhtemoc: "mexico city", "miguel hidalgo": "mexico city", "ciudad de mexico cdmx": "mexico city",
   quebec: "quebec city", "ville de quebec": "quebec city", "montreal quebec": "montreal",
   "san francisco county": "san francisco", "new orleans parish": "new orleans",
+  // Middle East and Latin America.
+  "dubai marina": "dubai", "downtown dubai": "dubai", "jumeirah": "dubai", "difc": "dubai", "palm jumeirah": "dubai",
+  "al zamalek": "cairo", zamalek: "cairo", "giza governorate": "giza", "al haram": "giza",
+  "ciudad de panama": "panama city", panama: "panama city", "guatemala": "guatemala city",
+  "ciudad de guatemala": "guatemala city", "bogota d c": "bogota", "santiago de chile": "santiago", "caba": "buenos aires",
+  "ciudad autonoma de buenos aires": "buenos aires", "miraflores": "lima", "barranco": "lima",
 };
 export function cityKey(city: string): string {
   const n = normName(city);

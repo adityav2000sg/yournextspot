@@ -3,6 +3,7 @@ import { archetype, validTimeZone, type ArchVisit, type Archetype, type Kind } f
 import { CARD_COLOURS, colourFor, hex } from "./cardColours.js";
 import { env } from "../env.js";
 import { brandKey } from "./placeMatch.js";
+import { credsFrom, type Cred } from "./creds.js";
 
 const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
 
@@ -10,7 +11,7 @@ const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
  * Everything the eating type needs: this person's visits, with our tags for the places where we have them.
  * `timeZone` decides the weekday in "Usually out"; UTC when not known.
  */
-export async function archetypeFor(userId: string, timeZone = "UTC"): Promise<{ a: Archetype; spots: number; cities: number }> {
+export async function archetypeFor(userId: string, timeZone = "UTC"): Promise<{ a: Archetype; spots: number; cities: number; creds: Cred[] }> {
   const visits = await prisma.visitEntry.findMany({
     where: { userId },
     select: { customCategory: true, moment: true, verdict: true, city: true, customArea: true, customName: true, applePlaceId: true, visitDate: true, answers: true, spot: { select: { name: true } } },
@@ -28,7 +29,9 @@ export async function archetypeFor(userId: string, timeZone = "UTC"): Promise<{ 
       ...(t ? { aesthetic: t.aesthetic, priceTier: t.priceTier, setting: t.setting, hiddenGem: t.vibes.includes("hidden-gem") } : {}),
     };
   });
-  return { a: archetype(rows, { timeZone }), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size };
+  // What the best-of lists say about them, for the type's description (lib/creds.ts).
+  const creds = credsFrom(visits.map((v) => ({ customName: v.customName ?? v.spot?.name ?? null, customCategory: v.customCategory, city: v.city, visitDate: v.visitDate })));
+  return { a: archetype(rows, { timeZone }), spots: new Set(rows.map((r) => r.place)).size, cities: new Set(rows.map((r) => r.city).filter(Boolean)).size, creds };
 }
 
 /** The card for a type, as the app reads it: its finish's colours (hex) and the art for Passport's card. */

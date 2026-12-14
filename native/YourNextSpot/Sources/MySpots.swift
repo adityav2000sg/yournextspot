@@ -257,6 +257,7 @@ struct MySpotsView: View {
             if selecting {
                 SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: "Add to list",
                           onMove: { moving = true }, onDelete: deletePicked)
+                    .readableColumn()
             }
         }
         .sensoryFeedback(.selection, trigger: ticked)

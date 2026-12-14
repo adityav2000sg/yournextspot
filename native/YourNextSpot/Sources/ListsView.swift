@@ -344,6 +344,7 @@ struct ListDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
                 SelectBar(count: picked.count, noun: ("spot", "spots"), onMove: { moving = true }, onDelete: { removePicked(from: name) })
+                    .readableColumn()
             }
         }
         .sensoryFeedback(.selection, trigger: picked)

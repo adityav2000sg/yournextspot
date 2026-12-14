@@ -637,13 +637,14 @@ struct ExploreView: View {
                     .padding(.top, 12)
                     .transition(.opacity)
                 }
-                resultsPanel(list: list, top: top, height: panel, full: h)
-                if typing { suggestions.transition(.opacity) }
+                // iPad: the map fills the window; the panel, search and suggestions keep to one centred column.
+                resultsPanel(list: list, top: top, height: panel, full: h).readableColumn()
+                if typing { suggestions.readableColumn().transition(.opacity) }
             }
             .animation(.easeOut(duration: 0.2), value: moved)
             .animation(.easeOut(duration: 0.2), value: typing)
         }
-        .safeAreaInset(edge: .top, spacing: 0) { bar }
+        .safeAreaInset(edge: .top, spacing: 0) { bar.readableColumn() }
         .background(Theme.ground)
         .opacity(shown ? 1 : 0)
         .sensoryFeedback(.selection, trigger: taps)

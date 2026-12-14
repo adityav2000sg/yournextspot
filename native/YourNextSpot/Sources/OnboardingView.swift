@@ -82,6 +82,8 @@ struct OnboardingView: View {
                             }
                     )
             }
+            // iPad: one centred column on the full-screen cover, not a stretched phone (the welcome map fills the screen).
+            .readableColumn(step == .welcome ? .infinity : Pad.column)
         }
         .animation(.easeInOut(duration: 0.35), value: step)
         .sensoryFeedback(.selection, trigger: step)
@@ -316,6 +318,7 @@ private struct HookStep: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin + 4)
             .padding(.bottom, 8)
+            .readableColumn()   // iPad: the map fills the screen, the words and buttons keep to a column
         }
         // The hook is a poster: night in both modes, like the share cards (and the status bar with it).
         .sameInBothModes()

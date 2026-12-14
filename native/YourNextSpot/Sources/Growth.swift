@@ -333,7 +333,7 @@ struct AppNewsCards: View {
             Spacer(minLength: 0)
             Button(action: close) {
                 Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
-                    .frame(width: 30, height: 30).glass(Circle(), shadow: false)
+                    .frame(width: 30, height: 30).glass(Circle(), shadow: false).tapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss")

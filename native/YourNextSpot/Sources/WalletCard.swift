@@ -208,7 +208,7 @@ struct WalletPromo: View {
                         Text("Your Chili card").font(Typo.headline)
                         Spacer()
                         Button { withAnimation(.easeOut(duration: 0.3)) { closed = true } } label: {
-                            Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary).frame(width: 36, height: 36)
+                            Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary).frame(width: 36, height: 36).tapTarget()
                         }
                         .accessibilityLabel("Close")
                     }

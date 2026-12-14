@@ -272,6 +272,19 @@ struct RatingSlider: View {
             .sensoryFeedback(trigger: rating) { _, r in Self.thump(r) }
         }
         .frame(height: 250)
+        // VoiceOver can't drag the card: it's one adjustable control instead (swipe up or down for the next verdict).
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Verdict")
+        .accessibilityValue("\(rating.word). \(rating.line)")
+        .accessibilityHint("Five verdicts, from Never again to Obsessed. Swipe up or down to change it.")
+        .accessibilityAdjustableAction { dir in
+            let next: Rating? = switch dir {
+            case .increment: Rating(rawValue: rating.rawValue + 1)
+            case .decrement: Rating(rawValue: rating.rawValue - 1)
+            @unknown default: nil
+            }
+            if let next { withAnimation(.easeInOut(duration: 0.35)) { rating = next }; pulse += 1 }
+        }
     }
 }
 
@@ -375,6 +388,8 @@ struct RankCompare: View {
                     Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
                     Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(rivals.isEmpty ? "Number 1, your first \(place.experience.single.lowercased())" : "Number \(rank + 1) of your \(rivals.count + 1) \(kind)")
                 if !rivals.isEmpty {
                     Button("Redo the ranking") { withAnimation(Weight.settle) { self.rank = nil; lo = 0; hi = nil } }
                         .font(Typo.secondary).foregroundStyle(Theme.primaryText)
@@ -389,9 +404,12 @@ struct RankCompare: View {
                 Text("Better or worse than \(rival.name)?").font(Typo.display(22)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     CompareButton(title: "Better") { answer(better: true, pool: pool, rivals: rivals) }
+                        .accessibilityLabel("Better than \(rival.name)")
                     CompareButton(title: "Worse") { answer(better: false, pool: pool, rivals: rivals) }
+                        .accessibilityLabel("Worse than \(rival.name)")
                 }
-                Text("A few taps and it's ranked against everything you've rated.").font(Typo.caption).foregroundStyle(.secondary)
+                // The first time only: what the taps are for.
+                FirstUseHint("rank", "Better or worse, a few times. That's how Chili works out where it sits against your others.")
             }
         }
         .animation(Weight.settle, value: lo)

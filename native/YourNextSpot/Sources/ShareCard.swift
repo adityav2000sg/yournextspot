@@ -236,7 +236,7 @@ struct ToggleChip: View {
     var body: some View {
         Button { withAnimation(.snappy) { on.toggle() } } label: {
             HStack(spacing: 6) {
-                Image(systemName: on ? "checkmark" : "plus").scaledFont(12, .bold, cap: 1.35)
+                Image(systemName: on ? "checkmark" : "plus").scaledFont(12, .bold, cap: 1.35).accessibilityHidden(true)
                 Text(title).scaledFont(14, .semibold, cap: 1.8)
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -245,6 +245,7 @@ struct ToggleChip: View {
             .overlay(Capsule().strokeBorder(Theme.ink.opacity(on ? 0 : 0.15)))
         }
         .sensoryFeedback(.selection, trigger: on)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

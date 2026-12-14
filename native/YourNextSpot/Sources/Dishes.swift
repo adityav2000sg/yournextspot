@@ -144,13 +144,13 @@ struct DishListEditor: View {
                 else { let id = item.wrappedValue.id; withAnimation(.easeOut(duration: 0.2)) { items.removeAll { $0.id == id } } }
             } label: {
                 Image(systemName: item.wrappedValue.qty > 1 ? "minus" : "xmark").scaledFont(12, .bold, cap: 1.35)
-                    .frame(width: 30, height: 30).contentShape(Rectangle())
+                    .frame(width: 30, height: 30).contentShape(Rectangle()).tapTarget()
             }
             .accessibilityLabel(item.wrappedValue.qty > 1 ? "One less" : "Remove \(item.wrappedValue.name)")
             Text("×\(item.wrappedValue.qty)").font(.system(.subheadline, weight: .semibold).monospacedDigit())
                 .frame(minWidth: 28).contentTransition(.numericText())
             Button { item.wrappedValue.qty = min(20, item.wrappedValue.qty + 1) } label: {
-                Image(systemName: "plus").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 30).contentShape(Rectangle())
+                Image(systemName: "plus").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 30).contentShape(Rectangle()).tapTarget()
             }
             .accessibilityLabel("One more")
         }

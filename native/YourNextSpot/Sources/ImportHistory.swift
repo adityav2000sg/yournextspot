@@ -1046,7 +1046,7 @@ struct ImportHistoryView: View {
             Button("Start again", systemImage: "arrow.counterclockwise") { taps += 1; withAnimation { step = .source } }
         } label: {
             Image(systemName: "ellipsis").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.ink)
-                .frame(width: 32, height: 32).contentShape(Rectangle())
+                .frame(width: 32, height: 32).contentShape(Rectangle()).tapTarget()
         }
         .accessibilityLabel("More")
     }
@@ -1272,7 +1272,7 @@ private struct ImportRowView: View {
                         Button { row.candidate.verdict = r } label: { Label(r.word, systemImage: r == v ? "checkmark" : r.symbol) }
                     }
                 } label: {
-                    Text(v.short).font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.ember)
+                    Text(v.short).font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.ember).accessibilityLabel(v.word)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Ember.ember.opacity(0.12), in: Capsule())
                         .lineLimit(1).fixedSize()
@@ -1336,7 +1336,7 @@ struct QuickRateView: View {
                             Button { rate(p, r) } label: {
                                 VStack(spacing: 4) {
                                     RatingMark(rating: r, size: 30)
-                                    Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+                                    Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8).accessibilityLabel(r.word)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 74)
                                 .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))

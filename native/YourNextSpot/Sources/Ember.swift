@@ -420,6 +420,7 @@ struct IconCircleLabel: View {
                 if ember { EmberFill(shape: Circle()) } else { GlassFill(shape: Circle(), dark: !overImagery, shadow: overImagery) }
             }
             .contentShape(Circle())
+            .tapTarget()
     }
 }
 
@@ -442,6 +443,8 @@ struct Chip: View {
                 }
             }
             .contentShape(Capsule())
+            .tapTarget()
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .animation(.snappy(duration: 0.2), value: selected)
             .sensoryFeedback(.selection, trigger: selected) { _, new in new }
     }
@@ -468,6 +471,7 @@ struct Segment<T: Hashable>: View {
                             }
                         }
                         .contentShape(Capsule())
+                        .tapTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == value ? .isSelected : [])
@@ -492,6 +496,7 @@ struct Poster: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -525,7 +530,7 @@ struct CloseButton: View {
         } else {
             Button(action: action) {
                 Image(systemName: "xmark").scaledFont(14, .bold, cap: 1.35).foregroundStyle(Ember.ink)
-                    .frame(width: 32, height: 32).glass(Circle(), shadow: false)
+                    .frame(width: 32, height: 32).glass(Circle(), shadow: false).tapTarget()
             }
             .buttonStyle(.circle)
             .accessibilityLabel(label)
@@ -544,5 +549,55 @@ extension View {
     /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
     @ViewBuilder func solidTopEdge() -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top) } else { self }
+    }
+}
+
+// MARK: - Fingers and first-time hints
+
+extension View {
+    /// At least a 44 pt square to tap, for small icons and pills, without moving anything: the extra room is
+    /// invisible and lent back to the layout.
+    func tapTarget(_ side: CGFloat = 44) -> some View { modifier(TapTarget(side: side)) }
+}
+
+private struct TapTarget: ViewModifier {
+    let side: CGFloat
+    @State private var size = CGSize(width: 44, height: 44)
+    func body(content: Content) -> some View {
+        let h = max(0, (side - size.width) / 2), v = max(0, (side - size.height) / 2)
+        content
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .padding(.horizontal, h).padding(.vertical, v)
+            .contentShape(Rectangle())
+            .padding(.horizontal, -h).padding(.vertical, -v)
+    }
+}
+
+/// A one-line hint beside a control, shown the first time the control appears and never again (remembered in
+/// UserDefaults as `hint.<key>`). Small and inline, not a popover. `-resetHints` brings them all back (DEBUG).
+struct FirstUseHint: View {
+    let key: String
+    let text: String
+    @State private var showing: Bool
+    init(_ key: String, _ text: String) {
+        self.key = key; self.text = text
+        #if DEBUG
+        if Launch.has("-resetHints") { UserDefaults.standard.removeObject(forKey: "hint." + key) }
+        #endif
+        _showing = State(initialValue: !UserDefaults.standard.bool(forKey: "hint." + key))
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if showing {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "hand.point.up.left.fill").foregroundStyle(Ember.ember).accessibilityHidden(true)
+                    Text(text).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(.footnote, weight: .medium))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .transition(.opacity)
+            }
+        }
+        .onAppear { UserDefaults.standard.set(true, forKey: "hint." + key) }
     }
 }

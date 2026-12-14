@@ -721,6 +721,8 @@ struct Avatar: View {
             }
         }
         .task(id: friend.avatarVersion) { await avatars.load(friend.id, version: friend.avatarVersion) }
+        // A face always sits beside the name (or a line naming them), so VoiceOver skips the initials.
+        .accessibilityHidden(true)
     }
 }
 
@@ -915,6 +917,10 @@ struct VisitPoster<Actions: View>: View {
                     .overlay { PlayMark(size: 48) }
                     .contentShape(Rectangle())
                     .onTapGesture { onPhoto(0) }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Play the video")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onPhoto(0) }
             } else {
                 PlaceThumb(place: visit.place, size: CGSize(width: 900, height: 600), corner: 0, hero: true)
             }
@@ -956,7 +962,7 @@ struct VisitPoster<Actions: View>: View {
         .overlay(alignment: .topTrailing) {
             Menu { actions } label: {
                 Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle())
+                    .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle()).tapTarget()
             }
             .padding(10)
             .accessibilityLabel("Visit options")

@@ -318,7 +318,7 @@ struct WaitingRow: View {
                 Button { notAVisit() } label: {
                     Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .frame(width: 36, height: 36).background(Ember.wash, in: Circle())
-                        .contentShape(Circle())
+                        .contentShape(Circle()).tapTarget()
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel("Not a visit")

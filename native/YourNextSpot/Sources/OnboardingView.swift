@@ -717,7 +717,8 @@ private struct BringStep: View {
                                 }
                                 Spacer(minLength: 0)
                                 Image(systemName: on ? "checkmark" : "plus")
-                                    .scaledFont(15, .bold, cap: 1.8).foregroundStyle(Ember.ink)
+                                    .scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink)
+                                    .accessibilityHidden(true)
                                     .frame(width: 34, height: 34)
                                     .background { if on { Circle().fill(Ember.fill) } else { Circle().fill(Ember.ink.opacity(0.08)) } }
                                     .contentTransition(.symbolEffect(.replace))
@@ -726,6 +727,7 @@ private struct BringStep: View {
                             .overlay(alignment: .bottom) { Hairline() }
                         }
                         .buttonStyle(.pressable)
+                        .accessibilityAddTraits(on ? .isSelected : [])
                         .modifier(StaggerIn(index: i, step: 0.03))
                     }
                 }
@@ -1125,7 +1127,7 @@ private struct TopThreeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                Image("Logo").resizable().scaledToFill().frame(width: 26, height: 26)
+                Image("Logo").resizable().scaledToFill().frame(width: 26, height: 26).accessibilityHidden(true)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 Text("chili").font(display(18))
                 Spacer()
@@ -1449,7 +1451,7 @@ struct NudgeAsk: View {
                     }
                     .buttonStyle(.pressable)
                     Button { buzz(); withAnimation { dismissed = true } } label: {
-                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 34)
+                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).frame(width: 30, height: 34).tapTarget()
                     }
                     .accessibilityLabel("No thanks")
                 }

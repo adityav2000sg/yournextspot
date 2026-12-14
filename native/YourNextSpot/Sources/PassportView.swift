@@ -472,7 +472,7 @@ struct CriticBlock: View {
                             .fill(r == top ? r.color : r.color.opacity(0.3))
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 96 + 8 : 8)
                             .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
-                        Text(r.short).font(.system(.footnote, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(r.short).font(.system(.footnote, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(r.word)
                     }
                     .frame(maxWidth: .infinity)
                 }

@@ -365,7 +365,7 @@ struct MySpotsView: View {
             if !query.isEmpty {
                 Button { withAnimation(.easeOut(duration: 0.2)) { query = "" } } label: {
                     Image(systemName: "xmark.circle.fill").scaledFont(17, cap: 1.35).foregroundStyle(Ember.ink3)
-                        .frame(width: 30, height: 30).contentShape(Circle())
+                        .frame(width: 30, height: 30).contentShape(Circle()).tapTarget()
                 }
                 .buttonStyle(.circle)
                 .transition(.opacity)

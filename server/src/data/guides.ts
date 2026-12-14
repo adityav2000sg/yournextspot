@@ -1861,6 +1861,291 @@ export const GUIDE_LISTS: GuideList[] = [
 1|Vous|Megève`,
   },
   {
+    // Every two- and three-star table, and one-stars in the big cities, the Amalfi Coast, Capri, Taormina and Cortina.
+    id: "michelin-it-2026", kind: "restaurant", label: "the MICHELIN Guide Italy 2026 (top tables and big cities)", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/it/it/notizia/michelin-guide-ceremony/tutte-le-stelle-della-guida-michelin-italia-2026",
+    line: starLine("Italy 2026"),
+    rows: `3|Piazza Duomo|Alba
+3|Atelier Moessmer Norbert Niederkofler/Atelier Moessmer|Brunico
+3|Da Vittorio|Brusaporto
+3|Reale|Castel di Sangro
+3|Enoteca Pinchiorri|Florence
+3|Enrico Bartolini al Mudec/Enrico Bartolini|Milan
+3|Osteria Francescana|Modena
+3|Quattro Passi|Nerano
+3|Villa Crespi|Orta San Giulio
+3|La Pergola|Rome
+3|Le Calandre|Rubano
+3|Dal Pescatore|Runate
+3|Uliassi|Senigallia
+3|La Rei Natura by Michelangelo Mammoliti/La Rei Natura|Serralunga d'Alba
+3|Casa Perbellini 12 Apostoli/Casa Perbellini|Verona
+2|L'Olivo|Anacapri
+2|Villa Elena|Bergamo
+2|Taverna Estia|Brusciano
+2|Piazzetta Milù|Castellammare di Stabia
+2|Antica Corona Reale|Cervere
+2|Locanda Sant'Uffizio Enrico Bartolini/Locanda Sant'Uffizio|Cioccaro
+2|Arnolfo|Colle di Val d'Elsa
+2|D'O|Cornaredo
+2|Santa Elisabetta|Florence
+2|Villa Feltrinelli|Gargnano
+2|Agli Amici|Godia
+2|San Domenico|Imola
+2|daní maison|Ischia
+2|I Tenerumi|Isola Vulcano
+2|La Madia|Licata
+2|Magnolia|Longiano
+2|La Peca|Lonigo
+2|Antica Osteria Cera|Lughetto
+2|Madonnina del Pescatore|Marzocca
+2|Andrea Aprea|Milan
+2|Verso Capitaneo|Milan
+2|Seta by Antonio Guida/Seta|Milan
+2|Campo del Drago|Montalcino
+2|Caino|Montemerano
+2|George Restaurant|Naples
+2|Famiglia Rana|Oppeano
+2|Duomo|Ragusa
+2|Il Pagliaccio|Rome
+2|Acquolina|Rome
+2|Enoteca La Torre|Rome
+2|Terra The Magic Place/Terra|Sarentino
+2|St. George by Heinz Beck|Taormina
+2|Krèsios|Telese
+2|Castel fine dining|Tirolo
+2|Harry's Piccolo|Trieste
+2|Glam Enrico Bartolini/Glam|Venice
+2|Il Piccolo Principe|Viareggio
+2|Torre del Saracino|Vico Equense
+1|Cracco in Galleria/Cracco|Milan
+1|Berton|Milan
+1|Sadler|Milan
+1|Contraste|Milan
+1|Iyo|Milan
+1|Il Luogo Aimo e Nadia/Il Luogo di Aimo e Nadia|Milan
+1|Sine by Di Pinto|Milan
+1|Moebius Sperimentale/Moebius|Milan
+1|Iyo Kaiseki|Milan
+1|Anima|Milan
+1|Procaccini|Milan
+1|Abba|Milan
+1|Horto|Milan
+1|Joia|Milan
+1|Pulejo|Rome
+1|Orma Roma/Orma|Rome
+1|INEO|Rome
+1|Pipero Roma/Pipero|Rome
+1|Il Convivio Troiani|Rome
+1|Per Me Giulio Terrinoni|Rome
+1|Achilli al Parlamento|Rome
+1|Imàgo|Rome
+1|Moma|Rome
+1|La Terrazza|Rome
+1|Marco Martini Restaurant|Rome
+1|Aroma|Rome
+1|All'Oro|Rome
+1|Glass Hostaria|Rome
+1|Zia|Rome
+1|Idylio by Apreda|Rome
+1|Atto di Vito Mollica|Florence
+1|Luca's by Paulo Airaudo|Florence
+1|Gucci Osteria da Massimo Bottura/Gucci Osteria|Florence
+1|Il Palagio|Florence
+1|Borgo San Jacopo|Florence
+1|Saporium Firenze/Saporium|Florence
+1|ARIA|Naples
+1|Veritas|Naples
+1|Il Ristorante Alain Ducasse Napoli|Naples
+1|Quadri|Venice
+1|Local|Venice
+1|Oro Restaurant|Venice
+1|Agli Amici Dopolavoro|Venice
+1|Wistèria|Venice
+1|Palais Royal Restaurant|Venice
+1|Andrea Larossa|Turin
+1|Cannavacciuolo Bistrot|Turin
+1|Condividere|Turin
+1|Del Cambio|Turin
+1|Vintage 1997|Turin
+1|Carignano|Turin
+1|Piano35|Turin
+1|Unforgettable|Turin
+1|I Portici|Bologna
+1|Il Marin|Genoa
+1|San Giorgio|Genoa
+1|Iris Ristorante|Verona
+1|Il Desco|Verona
+1|Mec Restaurant|Palermo
+1|Kitchen|Como
+1|Le Monzù|Capri
+1|Sensi|Amalfi
+1|La Caravella dal 1959/La Caravella|Amalfi
+1|Glicine|Amalfi
+1|Alici|Amalfi
+1|Zass|Positano
+1|Li Galli|Positano
+1|Il Buco|Sorrento
+1|Terrazza Bosquet|Sorrento
+1|Lorelei|Sorrento
+1|La Capinera|Taormina
+1|Otto Geleng|Taormina
+1|Principe Cerami|Taormina
+1|Vineria Modì|Taormina
+1|Tivoli|Cortina d'Ampezzo
+1|SanBrite|Cortina d'Ampezzo
+1|Impronte|Bergamo`,
+  },
+  {
+    // Every two- and three-star table, and one-stars in Berlin, Munich, Hamburg, Frankfurt, Cologne, Düsseldorf, Stuttgart and more.
+    id: "michelin-de-2026", kind: "restaurant", label: "the MICHELIN Guide Germany 2026 (top tables and big cities)", year: 2026, weight: 3,
+    url: "https://www.michelin.com/en/publications/products-and-services/michelin-guide-germany-2026",
+    line: starLine("Germany 2026"),
+    rows: `3|Restaurant Bareiss/Bareiss|Baiersbronn
+3|Schwarzwaldstube|Baiersbronn
+3|Rutz|Berlin
+3|L.A. Jordan|Deidesheim
+3|Waldhotel Sonnora/Sonnora|Dreis
+3|ES:SENZ|Grassau
+3|Restaurant Haerlin/Haerlin|Hamburg
+3|The Table Kevin Fehling/The Table|Hamburg
+3|JAN|Munich
+3|Tohru in der Schreiberei/Tohru|Munich
+3|Victor's Fine Dining by christian bau|Perl
+3|schanz. restaurant./schanz|Piesport
+2|AUGUST|Augsburg
+2|PUR|Berchtesgaden
+2|Vendôme|Bergisch Gladbach
+2|CODA Dessert Dining/CODA|Berlin
+2|FACIL|Berlin
+2|Horváth|Berlin
+2|Tim Raue|Berlin
+2|Ösch Noir|Donaueschingen
+2|Lafleur|Frankfurt
+2|RAUSCH|Frankfurt
+2|the dune|Frankfurt
+2|Meierei Dirk Luther|Glücksburg
+2|100 200 Kitchen|Hamburg
+2|Lakeside|Hamburg
+2|Jante|Hanover
+2|Votum|Hanover
+2|sein|Karlsruhe
+2|Gotthardt's by Yannick Noack|Koblenz
+2|Ox & Klee|Cologne
+2|Ophelia|Konstanz
+2|IKIGAI|Krün
+2|OPUS V|Mannheim
+2|Alois - Dallmayr Fine Dining/Alois|Munich
+2|Atelier|Munich
+2|KOMU|Munich
+2|THE CLOUD by Käfer|Munich
+2|Tantris|Munich
+2|Coeur D'Artichaut|Münster
+2|Steinheuers Restaurant/Steinheuers|Bad Neuenahr-Ahrweiler
+2|Obendorfers Eisvogel|Neunburg vorm Wald
+2|Essigbrätlein|Nuremberg
+2|etz|Nuremberg
+2|Le Pavillon|Bad Peterstal-Griesbach
+2|Gourmetrestaurant Dichter|Rottach-Egern
+2|ammolite - The Lighthouse Restaurant/ammolite|Rust
+2|Esplanade|Saarbrücken
+2|GästeHaus Klaus Erfort|Saarbrücken
+2|LOUIS restaurant|Saarlouis
+2|ATAMA by Martin Stopp/ATAMA|Sankt Ingbert
+2|Mühle|Schluchsee
+2|Speisemeisterei|Stuttgart
+2|Hirschen|Sulzburg
+2|Söl'ring Hof|Sylt
+2|Oswald's Gourmetstube|Teisnach
+2|Intense|Wachenheim an der Weinstraße
+2|Pietsch|Wernigerode
+2|AURA by Alexander Herrmann & Tobias Bätz|Wirsberg
+2|Le Cerf|Zweiflingen
+1|Le Jardin de France im Stahlbad/Le Jardin de France|Baden-Baden
+1|Maltes hidden kitchen|Baden-Baden
+1|Bandol sur mer|Berlin
+1|Bonvivant|Berlin
+1|Bricole|Berlin
+1|Cookies Cream|Berlin
+1|GOLVET|Berlin
+1|hallmann & klee|Berlin
+1|Hugos|Berlin
+1|Irma la Douce|Berlin
+1|Lorenz Adlon Esszimmer|Berlin
+1|Loumi|Berlin
+1|Matthias|Berlin
+1|Nobelhart & Schmutzig|Berlin
+1|pars Restaurant|Berlin
+1|tulus lotrek|Berlin
+1|elements|Dresden
+1|Genuss-Atelier|Dresden
+1|Heiderand|Dresden
+1|1876 Daniel Dal-Ben|Düsseldorf
+1|Agata's|Düsseldorf
+1|Im Schiffchen|Düsseldorf
+1|Jae|Düsseldorf
+1|LA VIE by thomas bühner|Düsseldorf
+1|Nagaya|Düsseldorf
+1|Setzkasten|Düsseldorf
+1|Yoshi by Nagaya|Düsseldorf
+1|Zwanzig23 by Lukas Jakobi|Düsseldorf
+1|bidlabu|Frankfurt
+1|Erno's Bistro|Frankfurt
+1|Lohninger|Frankfurt
+1|MAIN TOWER Restaurant & Lounge|Frankfurt
+1|Masa Japanese Cuisine|Frankfurt
+1|Restaurant Villa Merton/Villa Merton|Frankfurt
+1|Seven Swans|Frankfurt
+1|Sommerfeld|Frankfurt
+1|Arc Restaurant|Hamburg
+1|Atlantic Restaurant|Hamburg
+1|GLORIE|Hamburg
+1|HAEBEL|Hamburg
+1|Heimatjuwel|Hamburg
+1|Jellyfish|Hamburg
+1|Koer|Hamburg
+1|Landhaus Scherrer|Hamburg
+1|Petit Amour|Hamburg
+1|Piment|Hamburg
+1|THE LISBETH|Hamburg
+1|Zeik|Hamburg
+1|Handwerk|Hanover
+1|Marie|Hanover
+1|La Cuisine Rademacher|Cologne
+1|La Société|Cologne
+1|Le Moissonnier Bistro/Le Moissonnier|Cologne
+1|maximilian lorenz|Cologne
+1|NeoBiota|Cologne
+1|Pottkind|Cologne
+1|Sahila - The Restaurant/Sahila|Cologne
+1|taku|Cologne
+1|Zur Tant|Cologne
+1|Frieda|Leipzig
+1|Kuultivo|Leipzig
+1|Stadtpfeiffer|Leipzig
+1|1804 Hirschau|Munich
+1|Brothers|Munich
+1|Gabelspiel|Munich
+1|Les Deux|Munich
+1|Mountain Hub Gourmet|Munich
+1|Sparkling Bistro|Munich
+1|Tantris DNA|Munich
+1|Werneckhof Sigi Schelling/Werneckhof|Munich
+1|Entenstuben|Nuremberg
+1|Tisane|Nuremberg
+1|Veles|Nuremberg
+1|Waidwerk|Nuremberg
+1|Wonka|Nuremberg
+1|ZweiSinn Meiers|Nuremberg
+1|5 Fünf/Fünf|Stuttgart
+1|Délice|Stuttgart
+1|Der Zauberlehrling|Stuttgart
+1|Hupperts|Stuttgart
+1|Laesâ|Stuttgart
+1|Wielandshöhe|Stuttgart
+1|ZUR WEINSTEIGE|Stuttgart`,
+  },
+  {
     // Good food at a fair price. Poland has few stars, so its Bibs carry the everyday picks. Not stars: not "michelin-*".
     id: "bib-pl-2026", kind: "restaurant", label: "the MICHELIN Guide Poland 2026 Bib Gourmands", year: 2026, weight: 2,
     url: "https://www.michelin.com/en/publications/products-and-services/the-michelin-guide-poland-2026",

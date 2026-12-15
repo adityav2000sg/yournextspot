@@ -238,10 +238,14 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
     const alert = past
       ? { title: `${first} linked past visits with you`, body: "Rate them and they're in your Passport too." }
       : outingAlert(from?.displayName, visit.customName ?? "");
+    const placeRow = { place: (await prisma.outing.findUnique({ where: { id: outingId }, select: { place: true } }))?.place ?? null, visitDate: visit.visitDate };
     for (const id of add) {
       if (past && !pastPushes.take(`${userId}>${id}`)) continue;
       if (!tagTries.take(userId)) break;
-      pushToUser(id, alert, { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId: outingId! } })
+      // They'd already logged it themselves: one tap links theirs, nothing to rate again.
+      const already = !past && (await yourMatch(id, placeRow).catch(() => null));
+      const send = already ? { title: `${first} was at ${visit.customName ?? "your spot"} with you`, body: "You logged it too. One tap links your visits." } : alert;
+      pushToUser(id, send, { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId: outingId! } })
         .catch(() => undefined);
     }
   }

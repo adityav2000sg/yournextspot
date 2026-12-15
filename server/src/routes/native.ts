@@ -943,11 +943,16 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
     ? await prisma.cloudPhoto.findMany({ where: { userId: other, visitClientKey: v.clientKey, uploaded: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 15 })
     : [];
   const social = (await socialCounts(userId, [v.id])).get(v.id);
+  // A shared visit you were at too: the app shows the two of you together (everyone's take, photos, the bill).
+  const together = v.outingId
+    ? await prisma.outingMember.findFirst({ where: { outingId: v.outingId, userId, status: { in: ["invited", "joined"] } }, select: { outingId: true } })
+    : null;
   res.json({
     friend: person(friend),
     visit: {
       ...social,
       visitId: v.id,
+      ...(together ? { outingId: together.outingId, withYou: true } : {}),
       place: serializeVisit(v).place,
       verdict: v.verdict,
       visitDate: v.visitDate,

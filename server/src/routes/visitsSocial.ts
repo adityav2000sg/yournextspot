@@ -65,6 +65,11 @@ export async function socialCounts(viewer: string, visitIds: string[]) {
   return out;
 }
 
+const BANNED = { error: "Your account can't comment or give chilis right now. Write to Chili support if you think this is a mistake." };
+async function isBanned(userId: string) {
+  return !!(await prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true } }))?.bannedAt;
+}
+
 /** Comments reported by at least two different people. */
 async function hiddenComments(visitIds: string[]) {
   const reported = await prisma.contentReport.groupBy({
@@ -80,6 +85,7 @@ async function hiddenComments(visitIds: string[]) {
 visitsSocialRouter.post("/visits/:visitId/chili", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!chiliTries.take(userId)) return res.status(429).json(TOO_MANY);
+  if (await isBanned(userId)) return res.status(403).json(BANNED);
   const v = await visibleVisit(userId, req.params.visitId);
   if (!v) return res.status(404).json({ error: "That visit isn't there any more." });
   const made = await prisma.visitChili.createMany({ data: [{ visitId: v.id, userId }], skipDuplicates: true });
@@ -124,12 +130,12 @@ visitsSocialRouter.get("/visits/:visitId/comments", requireAuth, async (req, res
     hiddenComments([v.id]),
     prisma.visitComment.findMany({
       where: { visitId: v.id }, orderBy: { createdAt: "asc" }, take: 200,
-      include: { user: { select: { id: true, displayName: true, avatarAt: true } } },
+      include: { user: { select: { id: true, displayName: true, avatarAt: true, bannedAt: true } } },
     }),
   ]);
   const hide = new Set(hidden.map((h) => h.id));
   res.json({
-    comments: rows.filter((c) => !blocked.has(c.userId) && !hide.has(c.id)).map((c) => ({
+    comments: rows.filter((c) => !blocked.has(c.userId) && !hide.has(c.id) && !c.user.bannedAt).map((c) => ({
       id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt,
       mine: c.userId === userId, canDelete: c.userId === userId || v.userId === userId,
     })),
@@ -142,6 +148,7 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
   if (!body.success) return res.status(400).json({ error: "Comments are 1 to 280 characters." });
   if (isObjectionable(body.data.text)) return res.status(400).json(BLOCKED);
   if (!commentTries.take(userId)) return res.status(429).json(TOO_MANY);
+  if (await isBanned(userId)) return res.status(403).json(BANNED);
   const v = await visibleVisit(userId, req.params.visitId);
   if (!v) return res.status(404).json({ error: "That visit isn't there any more." });
   const c = await prisma.visitComment.create({

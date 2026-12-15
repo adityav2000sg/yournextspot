@@ -18,7 +18,7 @@ export function normName(s: string) {
   return s.toLowerCase().replace(/ł/g, "l").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ß/g, "ss").replace(/đ/g, "d").replace(/ı/g, "i").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-function metres(a: MatchPlace, b: MatchPlace) {
+export function metres(a: Pick<MatchPlace, "lat" | "lng">, b: Pick<MatchPlace, "lat" | "lng">) {
   if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return Infinity;
   const r = Math.PI / 180;
   const dLat = (b.lat - a.lat) * r;

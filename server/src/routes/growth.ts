@@ -7,6 +7,7 @@ import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { PERSON_SOURCES, SOURCES, cohorts, kFactor, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
 import { findByCode, normaliseCode } from "./native.js";
 import { backupDays, backupNow } from "../lib/backup.js";
+import { drillAndRecord, lastDrill } from "../lib/restoreDrill.js";
 
 /**
  * Growth and health plumbing, mounted under /native:
@@ -109,7 +110,13 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
 /** S1: which nightly backups exist, and a way to take one now (editors only). */
 growthRouter.get("/admin/backups", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
-  res.set("Cache-Control", "private, no-store").json({ days: await backupDays().catch(() => []) });
+  const [days, drill] = await Promise.all([backupDays().catch(() => []), lastDrill()]);
+  res.set("Cache-Control", "private, no-store").json({ days, drill });
+});
+/** N23: restore the newest backup into a throwaway schema now, and report whether every row came back. */
+growthRouter.post("/admin/backups/drill", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  res.json(await drillAndRecord());
 });
 growthRouter.post("/admin/backups", requireAuth, async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });

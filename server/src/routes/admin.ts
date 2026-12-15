@@ -96,3 +96,75 @@ adminRouter.get("/admin/stats", requireAuth, async (req, res) => {
     findable: { byPhone: findable[0]?.phone ?? 0, byEmail: findable[0]?.email ?? 0, neither: findable[0]?.neither ?? 0 },
   });
 });
+
+// ---------- N22 Reports: hide, dismiss, ban (editors only) ----------
+
+/** Open reports, newest first, grouped so one comment reported by three people is one row. */
+adminRouter.get("/admin/reports", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  const open = await prisma.contentReport.findMany({
+    where: { status: "open", OR: [{ commentId: { not: null } }, { visitId: { not: null } }, { reportedUserId: { not: null } }] },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+    include: { reportedUser: { select: { id: true, displayName: true, bannedAt: true } } },
+  });
+  const rows = new Map<string, { id: string; kind: string; reason: string; details: string | null; commentText: string | null; visitId: string | null; reportedUser: { id: string; name: string; banned: boolean } | null; reporters: number; createdAt: Date }>();
+  for (const r of open) {
+    const kind = r.commentId ? "comment" : r.visitId ? "visit" : "user";
+    const key = r.commentId ? `c:${r.commentId}` : r.visitId ? `v:${r.visitId}` : `u:${r.reportedUserId}`;
+    const cur = rows.get(key);
+    if (cur) { cur.reporters++; continue; }
+    rows.set(key, {
+      id: r.id, kind, reason: r.reason, details: r.details, commentText: r.commentText, visitId: r.visitId,
+      reportedUser: r.reportedUser ? { id: r.reportedUser.id, name: r.reportedUser.displayName ?? "Someone", banned: !!r.reportedUser.bannedAt } : null,
+      reporters: 1, createdAt: r.createdAt,
+    });
+  }
+  res.set("Cache-Control", "private, no-store").json({ reports: [...rows.values()] });
+});
+
+/** Every open report about the same thing as this one. */
+async function sameTarget(id: string) {
+  const r = await prisma.contentReport.findUnique({ where: { id } });
+  if (!r) return null;
+  const where = r.commentId ? { commentId: r.commentId } : r.visitId ? { visitId: r.visitId, commentId: null } : { reportedUserId: r.reportedUserId, visitId: null, commentId: null };
+  return { r, where: { ...where, status: "open" } };
+}
+
+/** Hide: a comment is deleted (its words stay on the report); a reported visit is deleted. */
+adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const t = await sameTarget(req.params.id);
+  if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  if (t.r.commentId) await prisma.visitComment.deleteMany({ where: { id: t.r.commentId } });
+  else if (t.r.visitId) await prisma.visitEntry.deleteMany({ where: { id: t.r.visitId } });
+  const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "actioned" } });
+  // Deleting the visit sets visitId to null on its reports, so mark this one directly too.
+  await prisma.contentReport.update({ where: { id: t.r.id }, data: { status: "actioned" } }).catch(() => null);
+  res.json({ ok: true, reports: done.count });
+});
+
+adminRouter.post("/admin/reports/:id/dismiss", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const t = await sameTarget(req.params.id);
+  if (!t) return res.status(404).json({ error: "That report isn't there any more." });
+  const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "dismissed" } });
+  res.json({ ok: true, reports: done.count });
+});
+
+/** Ban: no comments or chilis, and their comments are hidden. Unban with DELETE. Their open reports are closed. */
+adminRouter.post("/admin/users/:id/ban", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const u = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, email: true } });
+  if (!u) return res.status(404).json({ error: "That person isn't on Chili any more." });
+  if (env.adminEmails.includes(u.email.toLowerCase())) return res.status(400).json({ error: "Editors can't be banned." });
+  await prisma.user.update({ where: { id: u.id }, data: { bannedAt: new Date() } });
+  await prisma.contentReport.updateMany({ where: { reportedUserId: u.id, status: "open" }, data: { status: "actioned" } });
+  res.json({ ok: true, banned: true });
+});
+
+adminRouter.delete("/admin/users/:id/ban", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  await prisma.user.updateMany({ where: { id: req.params.id }, data: { bannedAt: null } });
+  res.json({ ok: true, banned: false });
+});

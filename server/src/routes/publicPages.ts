@@ -147,12 +147,75 @@ publicPagesRouter.get("/best/:city", async (req, res) => {
 <p>${desc}</p>
 <a class="btn ember" href="${storeLink("city")}">Get Chili on the App Store</a>
 ${lovedHtml}${sections}
-<p style="margin-top:28px"><a href="/best" style="color:#FF9A6E">More cities</a></p>`, listCss + ogMeta({ title, desc, url: `${base(req)}/best/${slug}`, index: true }) + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`));
+<p style="margin-top:28px">${Object.entries(KIND_TOPICS).filter(([, t]) => byKind(t.kind).length > 0).map(([k, t]) => `<a href="/best/${slug}/${k}" style="color:#FF9A6E;margin-right:16px">Best ${t.noun}</a>`).join("")}<a href="/best" style="color:#FF9A6E">More cities</a></p>`, listCss + ogMeta({ title, desc, url: `${base(req)}/best/${slug}`, index: true }) + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`));
+});
+
+// ---------- N12 topic pages: "best cocktail bars in London", "best ramen in Singapore" ----------
+
+/** Kind pages, from the big lists plus Chili people's favourites. */
+const KIND_TOPICS: Record<string, { kind: string; title: (city: string) => string; noun: string }> = {
+  restaurants: { kind: "restaurant", title: (c) => `The best restaurants in ${c}`, noun: "restaurants" },
+  cafes: { kind: "coffee", title: (c) => `The best cafés and coffee in ${c}`, noun: "cafés" },
+  bars: { kind: "bar", title: (c) => `The best bars and cocktail bars in ${c}`, noun: "bars" },
+};
+/** A topic page needs this many places, or it stays out of the sitemap and says noindex (thin pages hurt ranking). */
+export const TOPIC_MIN = 5;
+const cuisineSlug = (c: string) => c.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Places at least LOVED_MIN people loved in this city, for one kind or one cuisine. */
+async function lovedOnTopic(city: string, by: { kind?: string; cuisine?: string }, limit = 30) {
+  const rows = await chiliFavourites(city, 200).catch(() => []);
+  return rows.filter((r) => (by.kind ? (r.kind ?? "restaurant") === by.kind : true) && (by.cuisine ? cuisineSlug(r.cuisine ?? "") === by.cuisine : true)).slice(0, limit);
+}
+
+/** Cuisine pages worth having, per city: cuisines with at least TOPIC_MIN loved places. Refreshed hourly. */
+let cuisineCache: { at: number; pages: { city: string; slug: string; label: string }[] } | null = null;
+async function cuisinePages() {
+  if (cuisineCache && Date.now() - cuisineCache.at < 3_600_000) return cuisineCache.pages;
+  const rows = await prisma.$queryRaw<{ city: string; cuisine: string; n: number }[]>`
+    SELECT lower(city) AS city, lower("customCuisine") AS cuisine, COUNT(*)::int AS n FROM (
+      SELECT city, MAX("customCuisine") AS "customCuisine" FROM "VisitEntry"
+      WHERE verdict >= 4 AND city IS NOT NULL AND "customCuisine" IS NOT NULL AND "customName" IS NOT NULL
+      GROUP BY city, COALESCE("applePlaceId", lower("customName"))
+      HAVING COUNT(DISTINCT "userId") >= ${LOVED_MIN}
+    ) p GROUP BY 1, 2 HAVING COUNT(*) >= ${TOPIC_MIN}`.catch(() => []);
+  const pages = rows.map((r) => ({ city: r.city, slug: cuisineSlug(r.cuisine), label: r.cuisine })).filter((p) => p.slug && !KIND_TOPICS[p.slug]);
+  cuisineCache = { at: Date.now(), pages };
+  return pages;
+}
+
+publicPagesRouter.get("/best/:city/:topic", async (req, res) => {
+  const slug = req.params.city.toLowerCase().replace(/[^\p{L}\p{N}-]/gu, "").slice(0, 60);
+  const topic = req.params.topic.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  const cityName = citySlugToName(slug);
+  const City = esc(titleCase(cityName));
+  const kindTopic = KIND_TOPICS[topic];
+  const guide = kindTopic ? guideFor(cityName, kindTopic.kind).slice(0, 30) : [];
+  const loved = await lovedOnTopic(cityName, kindTopic ? { kind: kindTopic.kind } : { cuisine: topic });
+  const total = guide.length + loved.length;
+  if (total === 0) return res.status(404).type("html").send(brandPage("Chili", `<h1>Nothing here <span class="hot">yet</span></h1><p>Chili works anywhere. Log your favourites and this page fills up.</p><a class="btn ember" href="/best/${esc(slug)}">The best of ${City}</a>`, `<meta name="robots" content="noindex">`));
+  const label = kindTopic ? kindTopic.noun : esc(topic.replace(/-/g, " "));
+  const title = kindTopic ? kindTopic.title(titleCase(cityName)) : `The best ${label} in ${titleCase(cityName)}`;
+  const desc = `The best ${label} in ${titleCase(cityName)}, picked by people who actually go${guide.length ? ", next to MICHELIN and 50 Best lists" : ""}.`;
+  const lovedHtml = loved.length ? `<h2>Loved by Chili people</h2><ol class="list">${loved.map((p, i) => row(i + 1, { ...p, city: titleCase(cityName) }, ` · ${p.people} people would go back`)).join("")}</ol>` : "";
+  const guideHtml = guide.length ? `<h2>On the big lists</h2><ol class="list">${guide.map((g, i) => row(i + 1, { name: g.name, city: titleCase(cityName) }, ` · ${esc(g.line)}`)).join("")}</ol>` : "";
+  const others = Object.entries(KIND_TOPICS).filter(([k]) => k !== topic).map(([k, t]) => `<a href="/best/${esc(slug)}/${k}" style="color:#FF9A6E;margin-right:16px">${t.noun[0].toUpperCase()}${t.noun.slice(1)}</a>`).join("");
+  const ld = { "@context": "https://schema.org", "@type": "ItemList", name: title, itemListElement: [...loved.map((p) => p.name), ...guide.map((g) => g.name)].slice(0, 50).map((n, i) => ({ "@type": "ListItem", position: i + 1, name: n })) };
+  res.set("Cache-Control", "public, max-age=3600").type("html").send(brandPage(esc(title), `
+<p class="kick">Chili city guide</p>
+<h1>The best ${label} in <span class="hot">${City}</span></h1>
+<p>${esc(desc)}</p>
+<a class="btn ember" href="${storeLink(`topic-${topic}`.slice(0, 40))}">Get Chili on the App Store</a>
+${lovedHtml}${guideHtml}
+<p style="margin-top:28px"><a href="/best/${esc(slug)}" style="color:#FF9A6E;margin-right:16px">All of ${City}</a>${others}</p>`,
+    listCss + ogMeta({ title: esc(title), desc: esc(desc), url: `${base(req)}/best/${slug}/${topic}`, index: total >= TOPIC_MIN }) + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`));
 });
 
 publicPagesRouter.get("/sitemap.xml", async (req, res) => {
   const b = base(req);
-  const urls = [`${b}/press`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`)];
+  const kindUrls = worthyCities().flatMap((c) => Object.entries(KIND_TOPICS).filter(([, t]) => guideFor(c, t.kind).length >= TOPIC_MIN).map(([k]) => `${b}/best/${slugOf(c)}/${k}`));
+  const cuisineUrls = (await cuisinePages()).map((p) => `${b}/best/${slugOf(p.city)}/${p.slug}`);
+  const urls = [`${b}/press`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls];
   res.type("application/xml").set("Cache-Control", "public, max-age=86400").send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(u)}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`);
 });

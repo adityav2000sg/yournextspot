@@ -52,3 +52,14 @@ export async function sendReportAlert(r: { id: string; reason: string; details: 
   await resend.emails.send({ from: env.otpFromEmail, to, subject: `Chili report: ${r.reason}`, text });
   return { delivered: true as const };
 }
+
+/** A note to Chili's editors (ADMIN_EMAILS): the daily numbers, a failed restore drill. Console only without Resend. */
+export async function sendAdminEmail(subject: string, text: string, html?: string) {
+  const to = env.adminEmails;
+  if (!resend || to.length === 0) {
+    console.warn(`[admin email] ${subject}: ${text.replace(/\n+/g, " ").slice(0, 400)}`);
+    return { delivered: false as const };
+  }
+  await resend.emails.send({ from: env.otpFromEmail, to, subject, text, ...(html ? { html } : {}) });
+  return { delivered: true as const };
+}

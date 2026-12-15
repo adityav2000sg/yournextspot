@@ -11,12 +11,18 @@ typealias TypeCard = ArchetypeStore.Archetype.Card
 struct TypeArt: View {
     let key: String
     let card: TypeCard?
+    /// Whether the art behind the words is dark (nil while it loads), so the words over it can follow the art, not
+    /// the phone's mode.
+    var onTone: ((Bool?) -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @State private var image: UIImage?
 
-    private static var cache: [String: UIImage] = [:]
+    private static var cache: [String: (image: UIImage, dark: Bool)] = [:]
     private var url: URL? {
-        let s = scheme == .dark ? card?.hero : (card?.heroLight ?? card?.hero)
+        // Light mode never borrows the dark art: a card saved before light art existed has no heroLight, so it's
+        // worked out from the dark one's address (the server names them side by side).
+        let light = card?.heroLight ?? card?.hero?.replacingOccurrences(of: "-hero@", with: "-herolight@")
+        let s = scheme == .dark ? card?.hero : light
         return s.flatMap(URL.init(string:))
     }
 
@@ -38,13 +44,38 @@ struct TypeArt: View {
     }
 
     private func load() async {
-        guard let url else { image = nil; return }
-        if let hit = Self.cache[url.absoluteString] { image = hit; return }
+        guard let url else { image = nil; onTone?(nil); return }
+        if let hit = Self.cache[url.absoluteString] { image = hit.image; onTone?(hit.dark); return }
         image = nil
+        onTone?(nil)
         guard let (data, resp) = try? await URLSession.shared.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
               let img = UIImage(data: data) else { return }
-        Self.cache[url.absoluteString] = img
+        let dark = Self.isDark(img)
+        Self.cache[url.absoluteString] = (img, dark)
         image = img
+        onTone?(dark)
+    }
+
+    /// The average brightness of where the words sit (the left of the art, from a quarter of the way down), shrunk to
+    /// 8 by 8 pixels: under 45% is dark.
+    static func isDark(_ img: UIImage) -> Bool {
+        guard let cg = img.cgImage else { return false }
+        let crop = CGRect(x: 0, y: CGFloat(cg.height) * 0.22, width: CGFloat(cg.width) * 0.65, height: CGFloat(cg.height) * 0.45).integral
+        guard let part = cg.cropping(to: crop) else { return false }
+        let side = 8
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn: Bool = px.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(part, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return false }
+        var sum = 0.0
+        for i in stride(from: 0, to: px.count, by: 4) {
+            sum += 0.299 * Double(px[i]) + 0.587 * Double(px[i + 1]) + 0.114 * Double(px[i + 2])
+        }
+        return sum / Double(side * side) / 255 < 0.45
     }
 }
 
@@ -85,6 +116,9 @@ struct TypeHero<Accessory: View>: View {
     var oneLine = false
     var textTop: CGFloat = 190
     @ViewBuilder var accessory: Accessory
+    @Environment(\.colorScheme) private var scheme
+    /// The art's own tone once it's loaded: the words go light on dark art and dark on light art, whatever the mode.
+    @State private var artDark: Bool?
 
     private var shownTitle: String {
         guard !oneLine, title.hasPrefix("The "), title.count > 10 else { return title }
@@ -93,7 +127,7 @@ struct TypeHero<Accessory: View>: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            TypeArt(key: key, card: card)
+            TypeArt(key: key, card: card, onTone: { artDark = $0 })
                 .frame(height: height)
                 // Fade the art itself away: the page shows through, no band drawn over it.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
@@ -118,6 +152,7 @@ struct TypeHero<Accessory: View>: View {
             .foregroundStyle(Ember.ink)
             .padding(.leading, 24).padding(.trailing, 24)
             .padding(.top, textTop)
+            .environment(\.colorScheme, artDark.map { $0 ? ColorScheme.dark : ColorScheme.light } ?? scheme)
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)

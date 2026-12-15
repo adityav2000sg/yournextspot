@@ -237,6 +237,8 @@ struct FriendVisit: Identifiable, Codable {
     let note: String
     /// A shared visit you were at too.
     var withYou: Bool? = nil
+    /// That shared visit, to show everyone's take together.
+    var outingId: String? = nil
     /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
     var social: VisitSocial? = nil
     var when: String {
@@ -1904,12 +1906,13 @@ struct FeedItem: Decodable {
     let visitDate: Date
     let createdAt: Date
     let withYou: Bool?
+    let outingId: String?
     let chilis: Int?
     let chilied: Bool?
     let comments: Int?
     var friendVisit: FriendVisit {
         FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: visitDate, createdAt: createdAt,
-                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou,
+                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou, outingId: outingId,
                     social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0))
     }
 }

@@ -38,6 +38,7 @@ import { publicApiRouter, publicPagesRouter } from "./routes/publicPages.js";
 import { pressRouter } from "./routes/pressPage.js";
 import { startDigest } from "./lib/digest.js";
 import { startBackups } from "./lib/backup.js";
+import { hasPush } from "./lib/push.js";
 import { startShowdownStore } from "./lib/showdownStore.js";
 import { showdownRouter } from "./routes/showdown.js";
 import { catchAsyncErrors, finalErrorHandler } from "./lib/asyncErrors.js";
@@ -98,7 +99,7 @@ app.get("/media/:fileName", async (req, res) => {
 // ---- API ----
 const api = express.Router();
 api.get("/health", (_req, res) =>
-  res.json({ ok: true, claude: hasClaude, email: hasEmail })
+  res.json({ ok: true, claude: hasClaude, email: hasEmail, push: hasPush })
 );
 // Google Text Search is billed per call: signed-in people only, and a daily cap for everyone together.
 api.get("/places", requireAuth, async (req, res) => {

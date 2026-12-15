@@ -22,6 +22,7 @@ const CITY_ALIASES: Record<string, string> = {
   // North America, as Apple names cities and boroughs.
   queens: "new york", "the bronx": "new york", bronx: "new york", "long island city": "new york",
   washington: "washington dc", "washington d c": "washington dc", "district of columbia": "washington dc",
+  "pocantico hills": "tarrytown", "sleepy hollow": "tarrytown",
   cuauhtemoc: "mexico city", "miguel hidalgo": "mexico city", "ciudad de mexico cdmx": "mexico city",
   quebec: "quebec city", "ville de quebec": "quebec city", "montreal quebec": "montreal",
   "san francisco county": "san francisco", "new orleans parish": "new orleans",

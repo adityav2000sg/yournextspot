@@ -2146,6 +2146,147 @@ export const GUIDE_LISTS: GuideList[] = [
 1|ZUR WEINSTEIGE|Stuttgart`,
   },
   {
+    // MICHELIN's Northeast Cities guide (14 Dec 2026): New York, Chicago, Washington DC, Boston and Philadelphia, one list per city.
+    id: "michelin-nyc-2026", kind: "restaurant", label: "the MICHELIN Guide New York 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/michelin-guide-ceremony/michelin-starred-restaurant-in-northeast-cities-2026",
+    line: starLine("New York 2026"),
+    rows: `3|Eleven Madison Park|New York
+3|Jungsik New York/Jungsik|New York
+3|Le Bernardin|New York
+3|Per Se|New York
+3|Sushi Sho|New York
+3|Blue Hill at Stone Barns/Blue Hill|Tarrytown
+2|Aquavit|New York
+2|Aska|New York
+2|Atera|New York
+2|Atomix|New York
+2|César/Cesar|New York
+2|Chef's Table at Brooklyn Fare/Brooklyn Fare|New York
+2|Frevo|New York
+2|Gabriel Kreuther|New York
+2|Jean-Georges|New York
+2|Joo Ok|New York
+2|Masa|New York
+2|Odo|New York
+2|Saga|New York
+2|Sushi Noz|New York
+2|The Modern|New York
+1|arthur|New York
+1|Bar Miller|New York
+1|bōm|New York
+1|Bridges|New York
+1|Café Boulud at Maison Barnes/Café Boulud|New York
+1|Casa Mono|New York
+1|Corima|New York
+1|Cote|New York
+1|Crown Shy|New York
+1|Cynthia|New York
+1|Daniel|New York
+1|Dirt Candy|New York
+1|Essential by Christophe|New York
+1|Estela|New York
+1|Family Meal at Blue Hill|New York
+1|Francie|New York
+1|Gramercy Tavern|New York
+1|Huso|New York
+1|I Cavallini|New York
+1|Jeju Noodle Bar|New York
+1|Jōji|New York
+1|Jua|New York
+1|Kochi|New York
+1|Kosaka|New York
+1|L'Abeille|New York
+1|La Bastide by Andrea Calstier/La Bastide|North Salem
+1|Le Pavillon|New York
+1|Manhatta|New York
+1|Mari|New York
+1|Meju|New York
+1|Muku|New York
+1|Noda|New York
+1|Nōksu|New York
+1|Noz 17|New York
+1|Oiji Mi|New York
+1|Or'esh|New York
+1|Oxomoco|New York
+1|Restaurant Yuu/Yuu|New York
+1|Rezdôra|New York
+1|Semma|New York
+1|Shota Omakase|New York
+1|Sixty Three Clinton/63 Clinton|New York
+1|Sushi Nakazawa New York/Sushi Nakazawa|New York
+1|Tempura Matsui|New York
+1|The Four Horsemen|New York
+1|Torien|New York
+1|Torrisi|New York
+1|Tsukimi|New York
+1|Yamada|New York
+1|YingTao|New York
+1|Yoshino|New York
+1|Yūgin|New York`,
+  },
+  {
+    id: "michelin-chicago-2026", kind: "restaurant", label: "the MICHELIN Guide Chicago 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/michelin-guide-ceremony/michelin-starred-restaurant-in-northeast-cities-2026",
+    line: starLine("Chicago 2026"),
+    rows: `3|Smyth|Chicago
+2|Alinea|Chicago
+2|Ever|Chicago
+2|Kasama|Chicago
+2|Oriole|Chicago
+1|All Well|Chicago
+1|Boka|Chicago
+1|Cariño|Chicago
+1|Elske|Chicago
+1|Esmé|Chicago
+1|Feld|Chicago
+1|Galit|Chicago
+1|Indienne|Chicago
+1|Mako|Chicago
+1|Moody Tongue|Chicago
+1|Next|Chicago
+1|Sepia|Chicago
+1|Topolobampo|Chicago`,
+  },
+  {
+    id: "michelin-dc-2026", kind: "restaurant", label: "the MICHELIN Guide Washington DC 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/michelin-guide-ceremony/michelin-starred-restaurant-in-northeast-cities-2026",
+    line: starLine("Washington DC 2026"),
+    rows: `2|The Inn at Little Washington/Inn at Little Washington|Washington
+2|Jônt|Washington DC
+2|minibar by José Andrés/minibar|Washington DC
+1|Albi|Washington DC
+1|Bresca|Washington DC
+1|Causa|Washington DC
+1|Elcielo Washington DC/Elcielo|Washington DC
+1|Fiola|Washington DC
+1|Imperfecto: The Chef's Table/Imperfecto|Washington DC
+1|Little Pearl|Washington DC
+1|Masseria|Washington DC
+1|MITA|Washington DC
+1|Omakase at Barracks Row|Washington DC
+1|Oyster Oyster|Washington DC
+1|Pineapple and Pearls|Washington DC
+1|Rania|Washington DC
+1|Rooster & Owl|Washington DC
+1|Rye Bunny|Washington DC
+1|Sushi Nakazawa Washington DC/Sushi Nakazawa|Washington DC
+1|The Dabney|Washington DC`,
+  },
+  {
+    id: "michelin-boston-2026", kind: "restaurant", label: "the MICHELIN Guide Boston 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/michelin-guide-ceremony/michelin-starred-restaurant-in-northeast-cities-2026",
+    line: starLine("Boston 2026"),
+    rows: `1|311 Omakase|Boston`,
+  },
+  {
+    id: "michelin-philly-2026", kind: "restaurant", label: "the MICHELIN Guide Philadelphia 2026", year: 2026, weight: 3,
+    url: "https://guide.michelin.com/us/en/article/michelin-guide-ceremony/michelin-starred-restaurant-in-northeast-cities-2026",
+    line: starLine("Philadelphia 2026"),
+    rows: `1|Friday Saturday Sunday|Philadelphia
+1|Her Place Supper Club|Philadelphia
+1|Provenance|Philadelphia`,
+  },
+  {
     // Good food at a fair price. Poland has few stars, so its Bibs carry the everyday picks. Not stars: not "michelin-*".
     id: "bib-pl-2026", kind: "restaurant", label: "the MICHELIN Guide Poland 2026 Bib Gourmands", year: 2026, weight: 2,
     url: "https://www.michelin.com/en/publications/products-and-services/the-michelin-guide-poland-2026",

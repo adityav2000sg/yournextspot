@@ -364,7 +364,8 @@ struct WaitingRow: View {
         case .rate:
             VerdictButtons(picked: picked) { r in rate(r) }
         case .invite(let o):
-            primary("Add your rating") { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } }
+            // Logged it yourself already: linking is one tap in the sheet, not a second rating.
+            primary(o.yourMatch != nil ? "Link my visit" : "Add your rating") { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } }
         case .friend(let f):
             HStack(spacing: 10) {
                 primary("Say yes") { Task { await store.acceptRequest(f) } }

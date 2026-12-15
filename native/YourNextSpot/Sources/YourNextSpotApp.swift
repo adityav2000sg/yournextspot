@@ -162,8 +162,13 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends() }
+                if API.token != nil { await store.pullFriends(); await openNewOutingInvite() }
             }
+        }
+        // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).
+        .task(id: "\(session.user?.id ?? "")|\(phase == .active)") {
+            try? await Task.sleep(for: .seconds(2.5))
+            await openNewOutingInvite()
         }
         .onChange(of: phase) { _, p in
             if p == .active {
@@ -399,6 +404,18 @@ struct RootView: View {
         guard !Task.isCancelled, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
               trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.open.isEmpty else { return }
         past.offer()
+    }
+
+    /// A friend tagged you on a visit in the last week and you haven't seen it: open it, once. Never over onboarding
+    /// or another sheet; if one's up, it waits for the next check (half a minute while Chili is open).
+    private func openNewOutingInvite() async {
+        guard !AppConfig.demo, phase == .active, session.user != nil, API.token != nil else { return }
+        await OutingStore.shared.load()
+        guard !Task.isCancelled, let o = OutingInviteNudge.next(OutingStore.shared.invites),
+              !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
+              trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented else { return }
+        OutingInviteNudge.opened(o.id)
+        router.openOuting = OutingRef(id: o.id)
     }
 
     private var demoMe: MeUser { MeUser(id: "demo", shareVisits: true) }

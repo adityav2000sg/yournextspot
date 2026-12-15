@@ -528,26 +528,39 @@ struct FriendProfileView: View {
 }
 
 /// One friend visit as a single line: thumbnail, place, verdict badge, when. Tap for the place.
+/// The verdict never gives way: "With you" replaces the city on a shared visit, and the time is short ("4m"), so the
+/// row still fits beside the chili and comment buttons in the feed.
 struct CompactVisitRow: View {
     let visit: FriendVisit
     var showName = false
+    private var shortWhen: String {
+        let s = Date.now.timeIntervalSince(visit.createdAt)
+        if s < 60 { return "Now" }
+        if s < 3600 { return "\(Int(s / 60))m" }
+        if s < 86400 { return "\(Int(s / 3600))h" }
+        return visit.when
+    }
     var body: some View {
         HStack(spacing: 12) {
             PlaceThumb(place: visit.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(showName ? "\(visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name) · \(visit.place.name)" : visit.place.name)
                     .font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
                 HStack(spacing: 5) {
                     RatingMark(rating: visit.rating, size: 14)
                     Text(visit.rating.word).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.ink)
-                    Text("· \(visit.place.city.ifEmpty(visit.place.area))").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     if visit.withYou == true {
-                        Text("· with you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember).lineLimit(1).layoutPriority(1)
+                        Text("· With you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
+                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    } else {
+                        Text("· \(visit.place.city.ifEmpty(visit.place.area))").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
             }
-            Spacer(minLength: 0)
-            Text(visit.when).font(Typo.caption).foregroundStyle(.secondary)
+            .layoutPriority(1)
+            Spacer(minLength: 6)
+            Text(shortWhen).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(Rectangle())

@@ -361,7 +361,8 @@ struct FriendsView: View {
                 VStack(spacing: 0) {
                     ForEach(vs) { v in
                         HStack(spacing: 0) {
-                            ZoomLink(value: Route.place(v.place)) { CompactVisitRow(visit: v) }
+                            // A visit you were at too opens the two of you together; any other opens the place.
+                            ZoomLink(value: v.withYou == true ? Route.friendVisit(v) : Route.place(v.place)) { CompactVisitRow(visit: v) }
                                 .buttonStyle(.row)
                                 .contextMenu {
                                     if !store.visited(v.place) {

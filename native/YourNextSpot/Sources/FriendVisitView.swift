@@ -22,6 +22,8 @@ struct FriendVisitDetail: Decodable {
         let spend: String?
         let media: [Media]?
         let photosShared: Bool?
+        /// A shared visit you were at too (newer servers).
+        var outingId: String? = nil
         var chilis: Int? = nil
         var chilied: Bool? = nil
         var comments: Int? = nil
@@ -66,17 +68,29 @@ struct FriendVisitView: View {
     @State private var scrolled = false
     /// Bumped by the comment count up top: scrolls down to the conversation.
     @State private var jump = 0
+    @ObservedObject private var outings = OutingStore.shared
+
+    // A shared visit you were at too: the page is about the two (or more) of you, not only their take.
+    private var outingId: String? { visit.outingId ?? detail?.outingId }
+    private var outing: Outing? { outingId.flatMap { outings.byId[$0] } }
+    private var together: Bool { outingId != nil }
+    private var myId: String? { Session.shared.user?.id }
 
     private var name: String { visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name }
     private var media: [MediaItem] {
-        (detail?.media ?? []).compactMap { m in
+        // Together: everyone's photos from the table (theirs and yours), when the server has them for you.
+        if together, let all = outing?.media, !all.isEmpty {
+            return all.compactMap { m in MediaFetch.resolve(m.url).map { MediaItem(id: m.id, kind: m.kind == "video" ? .video : .photo, url: $0) } }
+        }
+        return (detail?.media ?? []).compactMap { m in
             MediaFetch.resolve(m.url).map { MediaItem(id: m.id, kind: m.kind == "video" ? .video : .photo, url: $0) }
         }
     }
     private var rating: Rating { detail?.verdict.flatMap(Rating.init(rawValue:)) ?? visit.rating }
     private var date: Date { detail?.visitDate ?? visit.visitDate }
     private var vibes: [String] { detail?.vibes ?? [] }
-    private var occasions: [String] { vibes.filter(VibeWords.isOccasion) }
+    /// "With friends" says nothing on a page that's already about who came.
+    private var occasions: [String] { vibes.filter { VibeWords.isOccasion($0) && !(together && $0.lowercased() == "with friends") } }
     private var otherVibes: [String] { vibes.filter { !VibeWords.isOccasion($0) } }
     private var dishes: [OrderItem] {
         if let d = detail?.dishes, !d.isEmpty { return d.map { OrderItem(name: $0.name, qty: max(1, $0.qty ?? 1)) } }
@@ -90,15 +104,24 @@ struct FriendVisitView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if !media.isEmpty {
                     MediaCarousel(items: media, height: 420) { opening = $0 }
+                } else {
+                    // No photos of their own: the place's picture, fading into the page, so it never opens on a blank.
+                    Color.clear.frame(height: 300)
+                        .overlay(PlaceThumb(place: visit.place, size: CGSize(width: 800, height: 600), corner: 0, hero: true, googleMark: true))
+                        .clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
+                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 26) {
-                    heading
+                    if together { togetherHeading } else { heading }
+                    if together, let o = outing { takes(o) } else if together { verdictPill }
                     // Their take on its way: a steady stand-in, not a spinner, so nothing jumps when it lands.
                     if detail == nil && !failed {
                         PlaceholderLines(lines: 3).frame(height: 56, alignment: .top).transition(.opacity)
                     }
-                    if !occasions.isEmpty { chips("What it was", occasions) }
-                    if !otherVibes.isEmpty { chips("The vibe", otherVibes) }
+                    // What it was and the vibe, as one quiet row of words rather than two headed sections.
+                    if !(occasions + otherVibes).isEmpty { vibeRow(occasions + otherVibes) }
                     if !dishes.isEmpty {
                         VisitDishes(items: dishes, title: "What \(name) had")
                     } else if let o = detail?.ordered?.trimmingCharacters(in: .whitespacesAndNewlines), !o.isEmpty {
@@ -110,10 +133,15 @@ struct FriendVisitView: View {
                         }
                     }
                     if !note.isEmpty {
-                        Text("\u{201C}\(note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 6) {
+                            // Together, whose words they are isn't obvious any more.
+                            if together { Text("\(name) said").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2) }
+                            Text("\u{201C}\(note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    facts
+                    if !together { facts }
+                    if together, let o = outing, let bill = o.bill { OutingBillCard(outing: o, bill: bill) }
                     if failed {
                         LoadFailedRow(title: "Couldn't load the rest of \(name)'s visit.") { await load() }
                             .transition(.opacity)
@@ -123,7 +151,7 @@ struct FriendVisitView: View {
                     links
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, media.isEmpty ? 64 : 22)
+                .padding(.top, media.isEmpty ? -40 : 22)
                 .padding(.bottom, 130)   // clear of the tab bar
             }
             .readableColumn()
@@ -133,8 +161,8 @@ struct FriendVisitView: View {
             withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("comments", anchor: .top) }
         }
         }
-        .ignoresSafeArea(edges: media.isEmpty ? [] : .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 10 : 240) } action: { _, s in
+        .ignoresSafeArea(edges: .top)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 200 : 240) } action: { _, s in
             withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
         }
         .background(Theme.ground)
@@ -147,6 +175,7 @@ struct FriendVisitView: View {
         }
         .sensoryFeedback(.selection, trigger: opening)
         .task { await load() }
+        .task(id: outingId) { if let id = outingId { _ = await outings.get(id) } }
     }
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }
@@ -164,19 +193,21 @@ struct FriendVisitView: View {
         }
     }
 
+    /// Whose take, the place large, then their verdict as the page's headline: a card in the verdict's own colour.
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Avatar(friend: visit.friend, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(name)'s take").font(Typo.display(26)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                Avatar(friend: visit.friend, size: 36)
+                    .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2.5))
+                Text("\(name)'s take").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                Spacer(minLength: 8)
+                socialButtons
             }
             ZoomLink(value: Route.place(visit.place)) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(visit.place.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(visit.place.name).font(Typo.display(32)).tracking(-0.9).foregroundStyle(Ember.ink)
+                            .lineLimit(3).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
                         Text(visit.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)
@@ -186,23 +217,171 @@ struct FriendVisitView: View {
             }
             .buttonStyle(.row)
             .accessibilityHint("Opens \(visit.place.name)")
-            HStack(spacing: 4) {
-                HStack(spacing: 6) {
-                    RatingMark(rating: rating, size: 18)
-                    Text(rating.word).font(.system(.subheadline, weight: .semibold))
-                }
-                .padding(.horizontal, 11).padding(.vertical, 6)
-                .background(rating.color.opacity(0.14), in: Capsule())
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(name)'s verdict: \(rating.word)")
-                Spacer(minLength: 8)
-                // Quiet: a chili to give, and how many comments (tap to jump to them).
-                ChiliToggle(visitId: visit.id, fallback: detail?.social ?? visit.social, whose: "\(name)'s")
-                Button { toComments() } label: { CommentCount(visitId: visit.id, fallback: detail?.social ?? visit.social) }
-                    .buttonStyle(.circle(.light))
-                    .accessibilityHint("Goes to the comments")
+            verdictCard
+        }
+    }
+
+    private var verdictCard: some View {
+        HStack(spacing: 14) {
+            RatingMark(rating: rating, size: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(rating.word).font(Typo.display(26)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(rating.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(name)'s verdict: \(rating.word), \(dateLine)")
+    }
+
+    private func vibeRow(_ words: [String]) -> some View {
+        FlowLayout(spacing: 8) {
+            ForEach(words, id: \.self) { w in
+                Text(w).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
+                    .padding(.horizontal, 13).padding(.vertical, 8)
+                    .emberSurface(Capsule())
             }
         }
+    }
+
+    private var placeRow: some View {
+        ZoomLink(value: Route.place(visit.place)) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(visit.place.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                    Text(visit.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                Spacer(minLength: 8)
+                EmberChevron()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .accessibilityHint("Opens \(visit.place.name)")
+    }
+
+    private var verdictPill: some View {
+        HStack(spacing: 6) {
+            RatingMark(rating: rating, size: 18)
+            Text(rating.word).font(.system(.subheadline, weight: .semibold))
+        }
+        .padding(.horizontal, 11).padding(.vertical, 6)
+        .background(rating.color.opacity(0.14), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(name)'s verdict: \(rating.word)")
+    }
+
+    /// Quiet: a chili to give, and how many comments (tap to jump to them).
+    private var socialButtons: some View {
+        HStack(spacing: 4) {
+            ChiliToggle(visitId: visit.id, fallback: detail?.social ?? visit.social, whose: "\(name)'s")
+            Button { toComments() } label: { CommentCount(visitId: visit.id, fallback: detail?.social ?? visit.social) }
+                .buttonStyle(.circle(.light))
+                .accessibilityHint("Goes to the comments")
+        }
+    }
+
+    // MARK: Together
+
+    /// Everyone else at the table, by first name: Chili friends, then names typed in. Just them until it loads.
+    private var others: [String] {
+        guard let o = outing else { return [name] }
+        let names = o.people.filter { $0.id != myId }.map(\.first) + (o.guests ?? [])
+        return names.isEmpty ? [name] : names
+    }
+
+    private var togetherTitle: String {
+        let n = others
+        if n.count > 3 { return "You and \(n.count) friends" }
+        return "You and " + Outing.list(n)
+    }
+
+    /// Your face over theirs, overlapping: whose night it was, at a glance.
+    private var faces: some View {
+        let me: Friend? = Session.shared.user.map { Friend(id: $0.id, name: $0.displayName ?? "You", avatarVersion: $0.avatarVersion) }
+        let them = (outing?.people.filter { $0.id != myId }.map(\.friend) ?? [visit.friend]).prefix(3)
+        let all = (me.map { [$0] } ?? []) + Array(them)
+        return HStack(spacing: -14) {
+            ForEach(Array(all.enumerated()), id: \.offset) { i, f in
+                Avatar(friend: f, size: 44)
+                    .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
+                    .zIndex(Double(all.count - i))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var togetherHeading: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                faces
+                Spacer(minLength: 8)
+                socialButtons
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(togetherTitle).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
+                    .lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            placeRow
+        }
+    }
+
+    /// Everyone's verdict side by side, you first, then one line on whether you agree.
+    private func takes(_ o: Outing) -> some View {
+        let people = o.people.sorted { a, b in (a.id == myId ? 0 : 1) < (b.id == myId ? 0 : 1) }
+        return VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(people) { m in takeCard(m, isMe: m.id == myId) }
+            }
+            if let line = agreement(people) {
+                Text(line).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            }
+            if o.invited {
+                // You were tagged and haven't rated it: the page's one job is to get your take in.
+                CreamButton(title: "Add your take", icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHint("Rate it and it goes in your Passport too")
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private func takeCard(_ m: Outing.Member, isMe: Bool) -> some View {
+        let r = m.joined ? m.rating : nil
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Avatar(friend: m.friend, size: 26)
+                Text(isMe ? "You" : m.first).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if let r {
+                RatingMark(rating: r, size: 30)
+                Text(r.word).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                    .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(isMe ? "You haven't rated it" : "Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+        .background((r?.color ?? Ember.ink).opacity(r == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(isMe ? "You" : m.first): \(r?.word ?? "not rated yet")")
+    }
+
+    /// "You both said Would go back." / "Split decision." Nothing until at least two have rated.
+    private func agreement(_ people: [Outing.Member]) -> String? {
+        let rated = people.compactMap { $0.joined ? $0.rating : nil }
+        guard rated.count >= 2, let first = rated.first else { return nil }
+        if rated.allSatisfy({ $0 == first }) { return "\(rated.count == 2 ? "You both" : "You all") said \(first.word)." }
+        return "Split decision."
     }
 
     private var dateLine: String {

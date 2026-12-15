@@ -124,9 +124,30 @@ struct LogVisitView: View {
     }
 
     private var currentBill: OutingBill? {
-        guard costIsTable, let t = tableTotal, t.value > 0 else { return nil }
-        let parts = splitPeople.map { p -> OutingBill.Part in
-            let v = splitMode == .even ? nil : Double((splitValues[p.id] ?? "").replacingOccurrences(of: ",", with: "."))
+        guard costIsTable else { return nil }
+        let typed = splitPeople.map { p in
+            splitMode == .even ? nil : Double((splitValues[p.id] ?? "").replacingOccurrences(of: ",", with: "."))
+        }
+        var total = tableTotal
+        var values = typed
+        switch splitMode {
+        case .even: break
+        case .amount:
+            // By amount, the shares ARE the bill: the total follows whatever you type, and a blank share is nothing.
+            values = typed.map { $0 ?? 0 }
+            let sum = values.compactMap { $0 }.reduce(0, +)
+            if sum > 0 {
+                total = (tableTotal?.symbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? ""), (sum * 100).rounded() / 100)
+            }
+        case .percent:
+            // One share left blank takes whatever's left of 100%.
+            if typed.filter({ $0 == nil }).count == 1 {
+                let rest = 100 - typed.compactMap { $0 }.reduce(0, +)
+                if rest >= 0 { values = typed.map { $0 ?? rest } }
+            }
+        }
+        guard let t = total, t.value > 0 else { return nil }
+        let parts = zip(splitPeople, values).map { p, v -> OutingBill.Part in
             switch p.id.prefix(2) {
             case "u:": return .init(userId: String(p.id.dropFirst(2)), value: v)
             case "n:": return .init(name: String(p.id.dropFirst(2)), value: v)
@@ -134,6 +155,18 @@ struct LogVisitView: View {
             }
         }
         return OutingBill(currency: t.symbol, total: t.value, mode: splitMode, parts: parts)
+    }
+
+    /// By amount, the table's total is the shares added up: written back into "What did it cost?" (or the receipt's
+    /// total) as you type, so nobody has to redo the sum to the cent.
+    private func totalFollowsShares() {
+        guard costIsTable, splitMode == .amount, let b = currentBill else { return }
+        let text = Money.format(b.currency, b.total)
+        if receiptTable != nil {
+            if receiptTable != text { receiptTable = text }
+        } else if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count, answers[i] != text {
+            answers[i] = text
+        }
     }
 
     /// What stops saving: a split that doesn't add up.
@@ -276,6 +309,7 @@ struct LogVisitView: View {
                                 BillSplitEditor(people: splitPeople, currency: tableTotal?.symbol ?? Currency.symbol(Currency.code(forCountry: spot.country) ?? ""),
                                                 total: tableTotal?.value, mode: $splitMode, values: $splitValues, problem: splitProblem)
                                     .padding(.top, 4)
+                                    .onChange(of: splitValues) { _, _ in totalFollowsShares() }
                             }
                         }
                     }

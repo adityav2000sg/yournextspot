@@ -247,6 +247,8 @@ enum FriendWatch {
         var outgoing: Set<String>? = []
         var matches: Set<String> = []
         var feed: Set<String> = []
+        /// Shared-visit tags already told about (newer builds).
+        var invites: Set<String>? = []
         var primed = false
     }
 
@@ -263,6 +265,7 @@ enum FriendWatch {
         s.outgoing = Set(store.outgoing.map(\.id))
         s.matches = Set(social.bothWant.map(\.id))
         s.feed = Set(store.friendVisits.map(\.id))
+        s.invites = (s.invites ?? []).union(OutingStore.shared.invites.map(\.id))
         s.primed = true
         seen = s
     }
@@ -298,6 +301,23 @@ enum FriendWatch {
         c.threadIdentifier = "friends"
         c.userInfo = ["kind": "friends"]
         let hitList = Set(store.wantToGo.map(\.id))
+        // Tagged on a friend's visit in the last week, and the server couldn't push it: said here, like a request.
+        await OutingStore.shared.load()
+        let weekAgo = Date.now.addingTimeInterval(-7 * 86400)
+        if !Push.live, let o = OutingStore.shared.invites.first(where: {
+            !(s.invites ?? []).contains($0.id) && !OutingInviteNudge.wasOpened($0.id) && $0.visitDate > weekAgo
+        }) {
+            let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
+            if Notify.mayPost(.friends, at: when ?? .now, request: true) {
+                c.title = "\(o.inviterName) logged \(o.place.name) with you"
+                c.body = "Add your take and it's in your Passport too."
+                c.threadIdentifier = "outings"
+                c.userInfo = ["kind": "outing", "outingId": o.id]
+                let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
+                try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "outing-\(o.id)", content: c, trigger: trigger))
+                return
+            }
+        }
         // Someone's waiting on you, said yes to you, or added you through your invite link (a friend at once, with
         // nothing for you to accept): these skip the one-a-day limit. When the server pushes them itself
         // (Push.live), they've been said already, so we go on to the rest instead of saying them twice.

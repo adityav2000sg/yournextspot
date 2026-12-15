@@ -439,6 +439,27 @@ struct OutingInviteRows: View {
 
 struct OutingRef: Identifiable, Equatable { let id: String }
 
+/// Shared-visit tags that have already opened by themselves, so each one does it only once.
+enum OutingInviteNudge {
+    private static let key = "outing.invites.opened"
+    private static var seen: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+
+    /// The newest tag from the last week that hasn't opened yet. Older ones (past visits linked after the update)
+    /// wait quietly in Waiting on you.
+    static func next(_ invites: [Outing]) -> Outing? {
+        let done = Set(seen)
+        let weekAgo = Date.now.addingTimeInterval(-7 * 86400)
+        return invites.filter { !done.contains($0.id) && $0.visitDate > weekAgo }.max { $0.visitDate < $1.visitDate }
+    }
+
+    static func opened(_ id: String) {
+        UserDefaults.standard.set(Array((seen + [id]).suffix(200)), forKey: key)
+    }
+
+    /// Already said, in the app or by a notification.
+    static func wasOpened(_ id: String) -> Bool { seen.contains(id) }
+}
+
 // MARK: - Together, on a shared visit
 
 /// On your visit to a shared one: who came and how they rated it, everyone's photos, and the split.
@@ -583,6 +604,15 @@ struct TogetherSection: View {
         }
     }
 
+    private func split(_ o: Outing, _ bill: OutingBill) -> some View { OutingBillCard(outing: o, bill: bill) }
+}
+
+/// The bill on a shared visit: the total, how it was split, and everyone's part (yours in bold).
+struct OutingBillCard: View {
+    let outing: Outing
+    let bill: OutingBill
+    var body: some View { split(outing, bill) }
+
     private func split(_ o: Outing, _ bill: OutingBill) -> some View {
         let me = Session.shared.user?.id
         let rows: [(String, Double)] = (o.shares ?? []).map { s in
@@ -612,6 +642,7 @@ struct TogetherSection: View {
             .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
+
 }
 
 // MARK: - Splitting the bill
@@ -682,7 +713,8 @@ struct BillSplitEditor: View {
             if mode != .even {
                 HStack(spacing: 6) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    Text(problem ?? "Adds up").fixedSize(horizontal: false, vertical: true)
+                    Text(problem ?? (mode == .amount ? "Comes to \(Money.format(currency, total ?? 0)). The total follows your shares." : "Adds up to 100%"))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(problem == nil ? Color(red: 0.24, green: 0.55, blue: 0.3) : Ember.ember)

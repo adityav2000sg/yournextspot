@@ -92,6 +92,8 @@ model User {
   homeCity               String?
   // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.
   timeZone               String?
+  // N22: set by an editor from the Reports screen. A banned person can't comment or give chilis, and their comments are hidden.
+  bannedAt               DateTime?
   avatarAt               DateTime?
   avatar                 Avatar?
   defaultLockersCreated  Boolean         @default(false)

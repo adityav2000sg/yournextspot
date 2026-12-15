@@ -6,8 +6,9 @@ import {
 } from "../server/src/lib/friendStats.ts";
 
 let n = 0;
+// Spots count one brand per city (like the app), so each Apple place gets its own name unless a test sets one.
 const v = (o: Partial<StatVisit>): StatVisit => ({
-  id: `v${n++}`, applePlaceId: null, googlePlaceId: null, customName: "Somewhere", customCategory: "restaurant", customCuisine: null,
+  id: `v${n++}`, applePlaceId: null, googlePlaceId: null, customName: o.applePlaceId ? `Place ${o.applePlaceId}` : "Somewhere", customCategory: "restaurant", customCuisine: null,
   customArea: null, city: "Singapore", country: "SG", lat: null, lng: null, verdict: 4, visitDate: new Date("2026-11-10T12:00:00Z"), ...o,
 });
 

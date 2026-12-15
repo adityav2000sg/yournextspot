@@ -133,12 +133,13 @@ export function showdownInviteAlert(fromName: string | null | undefined): Alert 
  * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
  * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushToUser(toUserId: string, alert: Alert, opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string> }): Promise<boolean> {
+export async function pushToUser(toUserId: string, alert: Alert, opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean }): Promise<boolean> {
   if (!hasPush) return false;
   try {
     const [to, tokens] = await Promise.all([
       prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
-      prisma.pushToken.findMany({ where: { userId: toUserId, friends: true }, select: { token: true, sandbox: true } }),
+      // anyPhone: Chili's own once-a-year moments (Hot Takes, New Year), which aren't friend news.
+      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }) }, select: { token: true, sandbox: true } }),
     ]);
     if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);

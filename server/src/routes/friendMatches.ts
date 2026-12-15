@@ -2,7 +2,8 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { PlaceIndex, type MatchPlace } from "../lib/placeMatch.js";
+import { PlaceIndex, metres, type MatchPlace } from "../lib/placeMatch.js";
+import { guideFor } from "../lib/guide.js";
 import { pickTogether, type TogetherPerson } from "../lib/together.js";
 
 /**
@@ -161,13 +162,11 @@ const cityQuery = z.object({
 });
 
 /** Friends' favourites in one city: every place a friend rated "Would go back" or "Obsessed". */
-friendMatchesRouter.get("/friends/city", requireAuth, async (req, res) => {
-  const q = cityQuery.safeParse(req.query);
-  if (!q.success) return res.status(400).json({ error: "Which city?" });
-  const userId = me(req).userId;
+async function cityFavourites(userId: string, city: string, country?: string) {
+  const q = { data: { city, country } };
   const friends = await sharingFriends(userId);
   const ids = [...friends.keys()];
-  if (ids.length === 0) return res.json({ city: q.data.city, places: [], friends: 0 });
+  if (ids.length === 0) return { city, places: [], friends: 0 };
   const visits = await prisma.visitEntry.findMany({
     where: {
       userId: { in: ids },
@@ -201,11 +200,77 @@ friendMatchesRouter.get("/friends/city", requireAuth, async (req, res) => {
     };
   });
   places.sort((a, b) => b.friends.length - a.friends.length || b.best - a.best || b.at.getTime() - a.at.getTime());
-  res.json({
+  return {
     city: q.data.city,
     friends: new Set(places.flatMap((p) => p.friends.map((f) => f.id))).size,
     places: places.slice(0, 60).map(({ at, ...p }) => ({ ...p, lastVisit: at })),
-  });
+  };
+}
+
+friendMatchesRouter.get("/friends/city", requireAuth, async (req, res) => {
+  const q = cityQuery.safeParse(req.query);
+  if (!q.success) return res.status(400).json({ error: "Which city?" });
+  res.json(await cityFavourites(me(req).userId, q.data.city, q.data.country));
+});
+
+/**
+ * N18 Trip mode: one plan for a city. Friends who've been (their favourites, as /friends/city) and the big lists
+ * (lib/guide.ts). The app adds your own hit list for the city and keeps the whole plan on the phone for offline use.
+ */
+friendMatchesRouter.get("/trip", requireAuth, async (req, res) => {
+  const q = cityQuery.safeParse(req.query);
+  if (!q.success) return res.status(400).json({ error: "Which city?" });
+  const fav = await cityFavourites(me(req).userId, q.data.city, q.data.country);
+  const guides = guideFor(q.data.city).slice(0, 45).map((g) => ({ name: g.name, kind: g.kind, line: g.line, source: g.source, url: g.url }));
+  res.set("Cache-Control", "private, no-store").json({ city: q.data.city, friendCount: fav.friends, friends: fav.places, guides });
+});
+
+const nearbyQuery = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  km: z.coerce.number().min(0.2).max(5).optional(),
+});
+
+/**
+ * N21 "Been there?": spots friends logged near you that you haven't logged yourself, closest first, so one tap on a
+ * verdict fills in your Passport. Any verdict counts (a friend's "Not again" is still a place you might have been).
+ */
+friendMatchesRouter.get("/friends/nearby", requireAuth, async (req, res) => {
+  const q = nearbyQuery.safeParse(req.query);
+  if (!q.success) return res.status(400).json({ error: "Where are you?" });
+  const userId = me(req).userId;
+  const { lat, lng } = q.data;
+  const km = q.data.km ?? 1.5;
+  const friends = await sharingFriends(userId);
+  const ids = [...friends.keys()];
+  if (ids.length === 0) return res.json({ places: [] });
+  const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const box = { lat: { gte: lat - dLat, lte: lat + dLat }, lng: { gte: lng - dLng, lte: lng + dLng } };
+  const [theirs, mine] = await Promise.all([
+    prisma.visitEntry.findMany({ where: { userId: { in: ids }, verdict: { not: null }, ...box }, select: visitSelect, orderBy: { visitDate: "desc" }, take: 1500 }),
+    prisma.visitEntry.findMany({ where: { userId, ...box }, select: visitSelect, take: 1500 }),
+  ]);
+  const minePlaces = new PlaceIndex<true>();
+  for (const v of mine) { const p = visitPlace(v); if (p) minePlaces.add(p, true); }
+  const index = new PlaceIndex<{ who: string; verdict: number; at: Date }>();
+  for (const v of theirs) {
+    const p = visitPlace(v);
+    if (p && minePlaces.find(p) === undefined) index.add(p, { who: v.userId, verdict: v.verdict ?? 3, at: v.visitDate });
+  }
+  const here = { lat, lng };
+  const places = index.groups.map((g) => {
+    const byFriend = new Map<string, { who: string; verdict: number; at: Date }>();
+    for (const e of g.items) if (!byFriend.has(e.who)) byFriend.set(e.who, e);
+    const fs = [...byFriend.values()].sort((a, b) => b.verdict - a.verdict);
+    return {
+      place: g.place,
+      friends: fs.map((f) => ({ ...friends.get(f.who)!, verdict: f.verdict })),
+      best: fs[0]?.verdict ?? 3,
+      distanceM: Math.round(metres(here, g.place)),
+    };
+  }).filter((p) => p.distanceM <= km * 1000);
+  places.sort((a, b) => a.distanceM - b.distanceM);
+  res.set("Cache-Control", "private, no-store").json({ places: places.slice(0, 20) });
 });
 
 const togetherBody = z.object({

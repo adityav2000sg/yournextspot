@@ -1,0 +1,24 @@
+name: Server tests
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", "tests/**", ".github/workflows/server-tests.yml"]
+  pull_request:
+    paths: ["server/**", "tests/**", ".github/workflows/server-tests.yml"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+        working-directory: server
+      - name: Type check
+        run: npx tsc -p tsconfig.json --noEmit
+        working-directory: server
+      - name: Tests
+        run: npx tsx --test tests/*.test.mts

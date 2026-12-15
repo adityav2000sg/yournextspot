@@ -361,55 +361,94 @@ struct TypePageView: View {
     }
 
     private func yourCard(_ a: ArchetypeStore.Archetype) -> some View {
-        let finish = a.card?.name ?? "Your"
+        let f = CardFinish.of(a.key, card: a.card)
+        let finish = a.card?.name ?? CardFinish.types[a.key]?.finish ?? "Your"
         let poster = URL(string: "\(AppConfig.apiBase.absoluteString)/brand/cards/\(a.key)-poster@2x.png")
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 18) {
             Text("Your Chili card").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            HStack(alignment: .top, spacing: 16) {
-                AsyncImage(url: poster) { phase in
-                    if let img = phase.image { img.resizable().scaledToFill() }
-                    else { CardFinish.of(a.key, card: a.card).base }
-                }
-                .frame(width: 84, height: 128)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("\(finish), \(a.title.replacingOccurrences(of: "The ", with: "the "))'s finish. Keep it in Apple Wallet if you like; it updates itself.")
-                        .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    if let pass = card.pass, card.canAdd {
-                        if added || card.inWallet {
-                            Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
-                        } else {
-                            AddPassToWalletButton([pass]) { ok in
-                                if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
-                            }
-                            .addPassToWalletButtonStyle(.black)
-                            .frame(width: 180, height: 40)
+            // The card itself, big, lit by its own colour: the thing you'd show someone.
+            AsyncImage(url: poster) { phase in
+                if let img = phase.image { img.resizable().scaledToFill() } else { f.background(endRadius: 260) }
+            }
+            .frame(width: 220, height: 336)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: f.glow.opacity(0.45), radius: 34, y: 18)
+            .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .accessibilityHidden(true)
+            VStack(spacing: 6) {
+                Text("\(finish) finish").font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                Text("Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            if let pass = card.pass, card.canAdd {
+                Group {
+                    if added || card.inWallet {
+                        Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
+                    } else {
+                        AddPassToWalletButton([pass]) { ok in
+                            if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
                         }
+                        .addPassToWalletButtonStyle(.black)
+                        .frame(width: 220, height: 44)
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
         }
     }
 
+    /// Every type as its own little card: its finish, its name, and what earns it. Yours is marked and comes into
+    /// view first.
     private func allTypes(_ a: ArchetypeStore.Archetype) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("15 types, one is you").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 0) {
-                ForEach(CardFinish.typeKeys, id: \.self) { k in
-                    let mine = k == a.key
-                    Circle().fill(CardFinish.dot(k))
-                        .overlay(Circle().strokeBorder(Ember.line, lineWidth: 1))
-                        .frame(width: 14, height: 14)
-                        .padding(4)
-                        .overlay { if mine { Circle().strokeBorder(Ember.ink, lineWidth: 1.5) } }
-                        .frame(maxWidth: .infinity)
+            Text("Your type moves as you eat and drink. The strongest fit wins.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(CardFinish.typeKeys, id: \.self) { k in typeCard(k, mine: k == a.key).id(k) }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 8)
+                }
+                .padding(.horizontal, -24)
+                .onAppear { proxy.scrollTo(a.key, anchor: .center) }
+            }
+        }
+    }
+
+    private func typeCard(_ key: String, mine: Bool) -> some View {
+        let f = CardFinish.of(key)
+        let info = CardFinish.types[key]
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(info?.finish ?? "").font(.system(.caption, weight: .semibold)).foregroundStyle(f.sub).lineLimit(1)
+                Spacer(minLength: 4)
+                if mine {
+                    Text("You").font(.system(.caption, weight: .bold)).foregroundStyle(f.base)
+                        .padding(.horizontal, 9).padding(.vertical, 3)
+                        .background(f.ink, in: Capsule())
                 }
             }
-            .accessibilityElement()
-            .accessibilityLabel("One of 15 eating types")
-            Text("Your type moves as you eat and drink.").font(.system(.body)).foregroundStyle(Ember.ink2)
+            Spacer(minLength: 0)
+            Text(info?.title ?? key.capitalized).font(Typo.display(21)).tracking(-0.5).foregroundStyle(f.ink)
+                .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            Text(info?.earns ?? "").font(.system(.footnote)).foregroundStyle(f.ink.opacity(0.78))
+                .lineLimit(4).fixedSize(horizontal: false, vertical: true)
         }
+        .padding(14)
+        .frame(width: 172, height: 232, alignment: .topLeading)
+        .background(f.background(endRadius: 200))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(mine ? Ember.ink : Color.white.opacity(0.1), lineWidth: mine ? 2 : 1))
+        .shadow(color: .black.opacity(mine ? 0.16 : 0.06), radius: mine ? 14 : 6, y: mine ? 8 : 3)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(info?.title ?? key)\(mine ? ", you" : ""). \(info?.finish ?? "") finish. \(info?.earns ?? "")")
     }
 }

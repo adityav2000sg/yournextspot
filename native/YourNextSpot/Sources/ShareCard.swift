@@ -93,6 +93,16 @@ enum CardPaint: String, CaseIterable, Identifiable {
         }
     }
     var lightPaper: Bool { false }
+    /// What the colour's called, under the row of dots.
+    var name: String {
+        switch self {
+        case .rating: "Verdict colour"
+        case .chilli: "Chilli red"
+        case .burgundy: "Burgundy"
+        case .ember: "Ember"
+        case .saffron: "Saffron"
+        }
+    }
 }
 
 /// The poster itself: 360 × 640 points, rendered at 3x (1080 × 1920) for Stories.
@@ -334,7 +344,7 @@ struct ShareComposer: View {
                                     .overlay(Circle().strokeBorder(custom == nil && paint == p ? Theme.ink : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.pressable)
-                            .accessibilityLabel(p == .rating ? "Match the rating" : p.rawValue.capitalized)
+                            .accessibilityLabel(p.name)
                         }
                         if !photoColours.isEmpty {
                             Rectangle().fill(Theme.ink.opacity(0.15)).frame(width: 1, height: 22)
@@ -354,6 +364,11 @@ struct ShareComposer: View {
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .glass(Capsule(), shadow: false)
                     .sensoryFeedback(.selection, trigger: paint)
+                    // Which colour that is: the dots alone don't say.
+                    Text(custom != nil ? "From your photo" : (paint == .rating ? "\(paint.name)\(content.rating.map { ": \($0.word)" } ?? "")" : paint.name))
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
+                        .contentTransition(.opacity)
+                        .animation(.snappy, value: paint)
 
                     HStack(spacing: 8) {
                         if content.photo != nil || streetPhoto != nil { ToggleChip(title: "Photo", on: $usePhoto) }

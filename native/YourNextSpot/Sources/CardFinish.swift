@@ -36,6 +36,27 @@ struct CardFinish: Equatable {
     /// The fifteen types, in the order the server lists them.
     static let typeKeys = ["newcomer", "night", "brunch", "ritual", "cafe", "cocktail", "aesthete", "connoisseur", "street", "gem",
                            "explorer", "globetrotter", "loyalist", "critic", "enthusiast"]
+    /// Each type's name, its card's finish, and what earns it, in plain words. The rules are the server's
+    /// (server/src/lib/archetype.ts): the strongest fit wins, and every type but the Newcomer needs 4+ visits.
+    struct TypeInfo { let title: String; let finish: String; let earns: String }
+    static let types: [String: TypeInfo] = [
+        "newcomer": .init(title: "The Newcomer", finish: "Spark", earns: "Your first few spots. Everyone starts here."),
+        "night": .init(title: "The Night Owl", finish: "Neon Noir", earns: "4 in 10 of your visits are late nights or evening drinks."),
+        "brunch": .init(title: "The Brunch Romantic", finish: "Mimosa", earns: "4 in 10 visits are breakfast or brunch, mostly food."),
+        "ritual": .init(title: "The Morning Ritualist", finish: "Crema", earns: "4 in 10 visits are mornings, mostly for coffee."),
+        "cafe": .init(title: "The Café Hopper", finish: "Honey", earns: "Half your visits are cafés, at three or more of them."),
+        "cocktail": .init(title: "The Cocktail Scout", finish: "Negroni", earns: "4 in 10 of your visits are bars."),
+        "aesthete": .init(title: "The Aesthete", finish: "Opal", earns: "The rooms you log are the beautiful ones."),
+        "connoisseur": .init(title: "The Connoisseur", finish: "Black Gold", earns: "Your spots sit at the top of the price range."),
+        "street": .init(title: "The Street Food Purist", finish: "Chili", earns: "3 in 10 visits are hawker stalls and street food."),
+        "gem": .init(title: "The Gem Hunter", finish: "Emerald", earns: "3 in 10 of your spots are hidden gems."),
+        "explorer": .init(title: "The Explorer", finish: "Volt", earns: "8+ spots, hardly ever the same one twice, across 8 areas."),
+        "globetrotter": .init(title: "The Globetrotter", finish: "Sunset", earns: "Spots logged in 4 or more cities."),
+        "loyalist": .init(title: "The Loyalist", finish: "Wine and Rose Gold", earns: "You go back to your favourites, again and again."),
+        "critic": .init(title: "The Tough Critic", finish: "Titanium", earns: "8+ ratings, and your average is a hard one to please."),
+        "enthusiast": .init(title: "The Enthusiast", finish: "Flare", earns: "8+ ratings, and half of them are Obsessed."),
+    ]
+
     /// A type's card colour as hex, from our copy of the palette.
     static func paletteHex(_ key: String) -> String? { palette[key].map { String(format: "#%06X", $0.0) } }
     /// One colour that says the type: the card itself when it's bright, its label colour when the card is near-black.

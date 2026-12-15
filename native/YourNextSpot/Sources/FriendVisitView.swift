@@ -104,6 +104,14 @@ struct FriendVisitView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if !media.isEmpty {
                     MediaCarousel(items: media, height: 420) { opening = $0 }
+                } else {
+                    // No photos of their own: the place's picture, fading into the page, so it never opens on a blank.
+                    Color.clear.frame(height: 300)
+                        .overlay(PlaceThumb(place: visit.place, size: CGSize(width: 800, height: 600), corner: 0, hero: true, googleMark: true))
+                        .clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
+                                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 26) {
                     if together { togetherHeading } else { heading }
@@ -112,8 +120,8 @@ struct FriendVisitView: View {
                     if detail == nil && !failed {
                         PlaceholderLines(lines: 3).frame(height: 56, alignment: .top).transition(.opacity)
                     }
-                    if !occasions.isEmpty { chips("What it was", occasions) }
-                    if !otherVibes.isEmpty { chips("The vibe", otherVibes) }
+                    // What it was and the vibe, as one quiet row of words rather than two headed sections.
+                    if !(occasions + otherVibes).isEmpty { vibeRow(occasions + otherVibes) }
                     if !dishes.isEmpty {
                         VisitDishes(items: dishes, title: "What \(name) had")
                     } else if let o = detail?.ordered?.trimmingCharacters(in: .whitespacesAndNewlines), !o.isEmpty {
@@ -143,7 +151,7 @@ struct FriendVisitView: View {
                     links
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.top, media.isEmpty ? 64 : 22)
+                .padding(.top, media.isEmpty ? -40 : 22)
                 .padding(.bottom, 130)   // clear of the tab bar
             }
             .readableColumn()
@@ -153,8 +161,8 @@ struct FriendVisitView: View {
             withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("comments", anchor: .top) }
         }
         }
-        .ignoresSafeArea(edges: media.isEmpty ? [] : .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 10 : 240) } action: { _, s in
+        .ignoresSafeArea(edges: .top)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 200 : 240) } action: { _, s in
             withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
         }
         .background(Theme.ground)
@@ -185,20 +193,57 @@ struct FriendVisitView: View {
         }
     }
 
+    /// Whose take, the place large, then their verdict as the page's headline: a card in the verdict's own colour.
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Avatar(friend: visit.friend, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(name)'s take").font(Typo.display(26)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                }
-            }
-            placeRow
-            HStack(spacing: 4) {
-                verdictPill
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                Avatar(friend: visit.friend, size: 36)
+                    .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2.5))
+                Text("\(name)'s take").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                 Spacer(minLength: 8)
                 socialButtons
+            }
+            ZoomLink(value: Route.place(visit.place)) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(visit.place.name).font(Typo.display(32)).tracking(-0.9).foregroundStyle(Ember.ink)
+                            .lineLimit(3).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+                        Text(visit.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
+                    Spacer(minLength: 8)
+                    EmberChevron()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.row)
+            .accessibilityHint("Opens \(visit.place.name)")
+            verdictCard
+        }
+    }
+
+    private var verdictCard: some View {
+        HStack(spacing: 14) {
+            RatingMark(rating: rating, size: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(rating.word).font(Typo.display(26)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(dateLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(rating.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(name)'s verdict: \(rating.word), \(dateLine)")
+    }
+
+    private func vibeRow(_ words: [String]) -> some View {
+        FlowLayout(spacing: 8) {
+            ForEach(words, id: \.self) { w in
+                Text(w).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
+                    .padding(.horizontal, 13).padding(.vertical, 8)
+                    .emberSurface(Capsule())
             }
         }
     }

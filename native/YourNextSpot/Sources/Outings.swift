@@ -713,7 +713,8 @@ struct BillSplitEditor: View {
             if mode != .even {
                 HStack(spacing: 6) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    Text(problem ?? "Adds up").fixedSize(horizontal: false, vertical: true)
+                    Text(problem ?? (mode == .amount ? "Comes to \(Money.format(currency, total ?? 0)). The total follows your shares." : "Adds up to 100%"))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(problem == nil ? Color(red: 0.24, green: 0.55, blue: 0.3) : Ember.ember)

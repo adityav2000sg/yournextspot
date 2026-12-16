@@ -317,21 +317,14 @@ struct PassportData {
             let n = o.value.filter { $0.rating == .obsessed }.count
             bests.append(("Most obsessed with", o.value[0].place.name, n > 1 ? "Obsessed \(n) times running" : "Straight to Obsessed"))
         }
-        // Weeks run Monday to Sunday, the same as Home's run and the Sunday nudge.
-        let wcal = CheckIn.weeks
-        let weeks = Set(vs.compactMap { wcal.dateInterval(of: .weekOfYear, for: $0.visitDate)?.start })
-        var streak = 0, best = 0
-        if let first = vs.map(\.visitDate).min(), var d = wcal.dateInterval(of: .weekOfYear, for: first)?.start {
-            while d <= .now {
-                if weeks.contains(d) { streak += 1; best = max(best, streak) } else { streak = 0 }
-                d = wcal.date(byAdding: .weekOfYear, value: 1, to: d)!
-            }
-        }
-        let run = CheckIn.streak(vs)
-        if run.weeks >= 2 {
-            bests.append(("Weeks in a row", "\(run.weeks) weeks", best > run.weeks ? "Your best is \(best)" : "Your longest run yet"))
-        } else if best > 1 {
-            bests.append(("Longest streak", "\(best) weeks", "Out every single week"))
+        // The month you went to the most places for the first time.
+        var firstVisit: [String: Date] = [:]
+        for v in vs { let k = Outlet.key(v.place); firstVisit[k] = min(firstVisit[k] ?? v.visitDate, v.visitDate) }
+        let newByMonth = Dictionary(grouping: firstVisit.values, by: { cal.dateComponents([.year, .month], from: $0) })
+        if let m = newByMonth.max(by: { a, b in
+            a.value.count != b.value.count ? a.value.count < b.value.count : (a.value.max() ?? .distantPast) < (b.value.max() ?? .distantPast)
+        }), m.value.count > 1, let d = cal.date(from: m.key) {
+            bests.append(("Most new spots", d.formatted(.dateTime.month(.wide).year()), "\(m.value.count) places you'd never been"))
         }
 
         // Crew

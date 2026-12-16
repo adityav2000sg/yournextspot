@@ -154,7 +154,7 @@ struct VisitStrip: View {
         // checking every visit for each of the 35 days.
         let byDay = Self.perDay(store.visits, since: start)
         let counts: [Int] = (0..<Self.days).reversed().map { back in byDay[cal.date(byAdding: .day, value: -back, to: today)!] ?? 0 }
-        let run = CheckIn.streak(store.visits)
+        let new = store.newThisMonth
         NavigationLink(value: Route.visits) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -176,9 +176,9 @@ struct VisitStrip: View {
                 HStack {
                     Text(start.formatted(.dateTime.day().month(.abbreviated)))
                     Spacer()
-                    // Your weekly run, once it's two weeks long. Still open (nothing yet this week) reads as a nudge.
-                    if run.weeks >= 2 {
-                        Text(run.thisWeek ? "\(run.weeks) weeks in a row" : "\(run.weeks) weeks in a row. Keep it going")
+                    // Places you'd never logged before this month. Nothing new yet says nothing.
+                    if new > 0 {
+                        Text("\(new) new \(new == 1 ? "spot" : "spots") this month")
                             .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Theme.primary)
                         Spacer()
                     }
@@ -189,7 +189,7 @@ struct VisitStrip: View {
         }
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Every visit, day by day. \(store.visits.count) visits." + (run.weeks >= 2 ? " \(run.weeks) weeks in a row." : ""))
+        .accessibilityLabel("Every visit, day by day. \(store.visits.count) visits." + (new > 0 ? " \(new) new \(new == 1 ? "spot" : "spots") this month." : ""))
         .accessibilityAddTraits(.isButton)
     }
 }

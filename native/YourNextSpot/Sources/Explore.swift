@@ -10,7 +10,7 @@ import CoreLocation
 /// Who vouches for a spot: you, a friend, a guide, the press, Chili's own picks, the crowd, people with your taste.
 /// Your hit list shows as a line too, but on its own it isn't a vote.
 struct ExploreVouch: Hashable {
-    enum Kind: Int { case mine, friend, guide, hitList, press, people, chili, crowd }
+    enum Kind: Int { case mine, friend, guide, hitList, press, people, chili, crowd, taste }
     let kind: Kind
     var line: String
     var friends: [Friend] = []
@@ -27,6 +27,7 @@ struct ExploreVouch: Hashable {
         case .press: 2
         case .crowd: 1.8
         case .people: 1.5
+        case .taste: 1.2
         }
     }
     var icon: String {
@@ -39,6 +40,7 @@ struct ExploreVouch: Hashable {
         case .people: "person.3.fill"
         case .chili: "flame.fill"
         case .crowd: "chart.line.uptrend.xyaxis"
+        case .taste: "fork.knife"
         }
     }
 }
@@ -55,7 +57,19 @@ struct ExploreSpot: Identifiable {
     var mine: Rating? = nil
     var id: String { place.id }
     /// A vote behind it. Your hit list alone doesn't count: you saved it, nobody's been yet.
-    var vouched: Bool { vouches.contains { $0.kind != .hitList } }
+    var vouched: Bool { vouches.contains { $0.kind != .hitList && $0.kind != .taste } }
+    /// How well it suits you and the friends you've picked (0 with nobody picked).
+    var group: Double = 0
+    /// 1 to 4, when Google or our own tags know it.
+    var price: Int? {
+        switch ranked?.google?.priceLevel {
+        case "PRICE_LEVEL_INEXPENSIVE": 1
+        case "PRICE_LEVEL_MODERATE": 2
+        case "PRICE_LEVEL_EXPENSIVE": 3
+        case "PRICE_LEVEL_VERY_EXPENSIVE": 4
+        default: ranked?.tags.flatMap { (1...4).contains($0.priceTier) ? $0.priceTier : nil }
+        }
+    }
     var strength: Double { vouches.map(\.strength).max() ?? 0 }
     var friends: [Friend] { vouches.flatMap(\.friends) }
 }
@@ -86,6 +100,15 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     @Published var openNow = false
     @Published var hitListOnly = false
     @Published var friendsOnly = false
+    /// The dearest you'll go, 1 to 4. Nil is any price.
+    @Published var maxPrice: Int?
+    /// "Japanese": Apple is asked for it, and everyone's spots are narrowed to it.
+    @Published private(set) var cuisine: String?
+    /// Friends picked to come along: their spots and what they like go into the picks.
+    @Published private(set) var withFriends: [Friend] = []
+    private var groupCuisines: [String: Double] = [:]
+    private var groupLoved: [Place] = []
+    private var lastTogether: [Together.Pick] = []
 
     @Published private(set) var spots: [ExploreSpot] = []
     @Published private(set) var loading = false
@@ -256,7 +279,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     func searchMap(_ r: MKCoordinateRegion) {
         center = r.center
         let metres = min(r.span.latitudeDelta, r.span.longitudeDelta) * 111_000 / 2
-        radius = min(8000, max(400, metres))
+        radius = min(40_000, max(400, metres))
         areaName = "This area"
         reload()
     }
@@ -265,10 +288,85 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         guard k != kind || text != nil else { return }
         kind = k
         text = nil
+        if k != .restaurant { cuisine = nil }
         reload()
     }
+    func setCuisine(_ c: String?) {
+        guard c != cuisine else { return }
+        cuisine = c
+        if c != nil { text = nil; kind = .restaurant }
+        reload()
+    }
+    func setRadius(_ r: Double) {
+        guard r != radius else { return }
+        radius = r
+        framing += 1
+        reload()
+    }
+
+    // MARK: With friends
+
+    /// Tap a friend in or out. Their logged spots say what they like; the picks are worked out again for all of you.
+    func toggle(_ f: Friend) {
+        if let i = withFriends.firstIndex(where: { $0.id == f.id }) { withFriends.remove(at: i) }
+        else if withFriends.count < 8 { withFriends.append(f) } else { return }
+        lastTogether = []
+        lastRanked = []
+        skipped = []
+        blend()
+        assemble()
+        generation += 1
+        let gen = generation
+        ranking = true
+        task?.cancel()
+        loading = false
+        task = Task {
+            for f in withFriends { await FriendProfiles.shared.load(f) }
+            guard gen == generation else { return }
+            blend()
+            if lastItems.isEmpty { await run(gen); return }
+            assemble()
+            await rank(gen)
+        }
+    }
+
+    /// What you and the friends you've picked go back for: a weight per cuisine, and the spots they loved.
+    private func blend() {
+        groupCuisines = [:]; groupLoved = []
+        guard !withFriends.isEmpty else { return }
+        func tally(_ vs: [(Place, Rating)]) -> [String: Double] {
+            var w: [String: Double] = [:]
+            for (p, r) in vs {
+                guard let c = p.realCuisine?.lowercased() else { continue }
+                w[c, default: 0] += r == .obsessed ? 1.5 : r == .goBack ? 1 : r.rawValue <= Rating.meh.rawValue ? -1 : 0.25
+            }
+            // Each person counts the same, however much they log.
+            let top = max(1, w.values.max() ?? 1)
+            return w.mapValues { max(-1, $0 / top) }
+        }
+        var people = [tally(store.visits.map { ($0.place, $0.rating) })]
+        for f in withFriends {
+            let s = FriendProfiles.shared.summary(f, store: store)
+            people.append(tally(s.visits.map { ($0.place, $0.rating) }))
+            groupLoved += s.favourites + s.visits.filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
+        }
+        for w in people { for (c, v) in w { groupCuisines[c, default: 0] += v / Double(people.count) } }
+        var seen = Set<String>()
+        groupLoved = groupLoved.filter { seen.insert($0.id).inserted }
+    }
+
+    /// "you and Priya", "you, Priya and Arjun", "all four of you"
+    var groupName: String {
+        let n = withFriends.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        switch n.count {
+        case 0: return "you"
+        case 1: return "you and \(n[0])"
+        case 2: return "you, \(n[0]) and \(n[1])"
+        default: return "all \(n.count + 1) of you"
+        }
+    }
     func clearText() { text = nil; reload() }
-    func widen() { radius = min(12_000, radius * 2); framing += 1; reload() }
+    func widen() { radius = min(40_000, radius * 2); framing += 1; reload() }
 
     // MARK: Loading
 
@@ -282,6 +380,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         spots = []
         nearest = nil
         lastRanked = []
+        lastTogether = []
         task = Task { await run(gen) }
     }
 
@@ -332,12 +431,13 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     /// Apple Maps: points of interest of the kind in the area, and a few searches that find the places people seek out.
     private func apple(kind k: Experience, text t: String?, center c: CLLocationCoordinate2D, radius r: Double) async -> [MKMapItem] {
         let region = MKCoordinateRegion(center: c, latitudinalMeters: r * 2, longitudinalMeters: r * 2)
-        let cats = categories(k), qs = t.map { [$0] } ?? queries(k)
+        let cats = categories(k), style = t == nil ? cuisine : nil
+        let qs = t.map { [$0] } ?? style.map { ["\($0) restaurant", "best \($0) restaurant"] } ?? queries(k)
         var items: [MKMapItem] = []
         await withTaskGroup(of: [MKMapItem].self) { g in
-            if t == nil {
+            if t == nil, style == nil {
                 g.addTask {
-                    let req = MKLocalPointsOfInterestRequest(center: c, radius: r)
+                    let req = MKLocalPointsOfInterestRequest(center: c, radius: min(r, 8000))
                     req.pointOfInterestFilter = MKPointOfInterestFilter(including: cats)
                     return (try? await MKLocalSearch(request: req).start().mapItems) ?? []
                 }
@@ -368,7 +468,9 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
     private func suits(_ p: Place) -> Bool {
         if let t = text { return p.name.localizedCaseInsensitiveContains(t) || p.cuisine.localizedCaseInsensitiveContains(t) }
-        return p.experience == kind
+        guard p.experience == kind else { return false }
+        guard let c = cuisine else { return true }
+        return p.cuisine.localizedCaseInsensitiveContains(c) || p.name.localizedCaseInsensitiveContains(c)
     }
 
     /// Everything found, merged by place: Apple's results, your visits and hit list, friends, guides, the ranking.
@@ -410,6 +512,8 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         for i in lastItems {
             var p = Place(item: i)
             if text == nil { p.experience = k }
+            // Found by asking for the cuisine: say so when Apple doesn't.
+            if text == nil, let c = cuisine, p.realCuisine == nil { p.cuisine = c }
             add(p, item: i, website: i.url != nil)
         }
         // Yours: the latest verdict on each place, a vote when you'd go back.
@@ -434,8 +538,34 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         }
         // Guides: the city's best lists, matched to this area.
         if text == nil {
-            for f in GuidePicks.shared.places(in: guideCity, kind: k) where within(f.place) {
+            for f in GuidePicks.shared.places(in: guideCity, kind: k) where within(f.place) && suits(f.place) {
                 add(f.place, website: f.website, vouch: ExploreVouch(kind: .guide, line: f.line, source: f.source, url: f.url))
+            }
+        }
+        // The friends you've picked: their favourites here, what the server would pick for you all, and the cuisines you share.
+        if !withFriends.isEmpty {
+            for f in withFriends {
+                for v in FriendProfiles.shared.summary(f, store: store).visits where v.rating.rawValue >= Rating.goBack.rawValue && within(v.place) && suits(v.place) {
+                    add(v.place, vouch: ExploreVouch(kind: .friend, line: Self.friendLine([f]), friends: [f]))
+                }
+            }
+            for (n, t) in lastTogether.enumerated() where within(t.place) && suits(t.place) {
+                let ids = Set(t.loved.map(\.id))
+                let fans = withFriends.filter { ids.contains($0.id) }
+                add(t.place, vouch: fans.isEmpty ? nil : ExploreVouch(kind: .friend, line: Self.friendLine(fans), friends: fans))
+                let id = key(for: t.place) ?? t.place.id
+                byID[id]?.group += max(0.5, 3 - 0.4 * Double(n))
+                if !t.why.isEmpty { byID[id]?.vouches.append(ExploreVouch(kind: .taste, line: t.why)) }
+            }
+            let picked = Set(withFriends.map(\.id))
+            for id in order {
+                guard var s = byID[id] else { continue }
+                let w = s.place.realCuisine.flatMap { groupCuisines[$0.lowercased()] } ?? 0
+                s.group += 2 * w + (s.friends.contains { picked.contains($0.id) } ? 1.5 : 0)
+                if w >= 0.4, let c = s.place.realCuisine, !s.vouches.contains(where: { $0.kind == .taste }) {
+                    s.vouches.append(ExploreVouch(kind: .taste, line: "\(c) suits \(groupName)"))
+                }
+                byID[id] = s
             }
         }
         if AppConfig.demo { demoVouches(&byID, order: order) }
@@ -481,12 +611,14 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         // What you eat: the same nudge the server gives (a bar when you don't drink steps well back).
         let diet = Dietary.shared
         func score(_ s: ExploreSpot) -> Double {
-            s.strength + 0.4 * Double(max(0, s.vouches.count - 1)) + (s.rank.map { 3 - 0.4 * Double($0) } ?? 0) - d(s) / 1500 + diet.fit(s.place)
+            s.strength + 0.4 * Double(max(0, s.vouches.count - 1)) + (s.rank.map { 3 - 0.4 * Double($0) } ?? 0) + s.group
+                - d(s) / max(1500, radius / 2) + diet.fit(s.place)
         }
         let vouched = all.filter(\.vouched).sorted { score($0) > score($1) }
         // Chains go, and so does anywhere you said never again.
         let rest = all.filter { !$0.vouched && !Surprise.isChain($0.place.name) && $0.mine != .never }.sorted { a, b in
             if diet.clashes(a.place) != diet.clashes(b.place) { return !diet.clashes(a.place) }
+            if a.group != b.group { return a.group > b.group }
             if (a.rank ?? 99) != (b.rank ?? 99) { return (a.rank ?? 99) < (b.rank ?? 99) }
             if a.website != b.website { return a.website }
             return d(a) < d(b)
@@ -504,13 +636,19 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     private func rank(_ gen: Int) async {
         defer { if gen == generation { ranking = false } }
         guard !AppConfig.demo, API.token != nil, !spots.isEmpty else { return }
+        // With friends picked, the server's own answer for all of you comes in beside the ranking.
+        if !withFriends.isEmpty, lastTogether.isEmpty,
+           let p = await Together.picks(friends: withFriends.map(\.id), kind: text == nil ? kind : nil, at: center), gen == generation {
+            lastTogether = p
+            assemble()
+        }
         let vouched = spots.filter(\.vouched).prefix(25)
         let rest = spots.filter { !$0.vouched }.prefix(40 - vouched.count)
         let cands = (Array(vouched) + Array(rest)).filter { !$0.place.id.hasPrefix("g:") }.map { ($0.place, $0.website) }
         let want = text == nil ? (kind == .coffee ? "coffee" : kind == .bar ? "bar" : "restaurant") : ""
         let picks = await SmartPicks.rank(cands, store: store, want: want, openNow: openNow, alsoSkip: Array(skipped),
                                           here: CLLocation(latitude: center.latitude, longitude: center.longitude),
-                                          radius: min(40_000, max(100, radius)), includeFound: true, strict: true)
+                                          radius: min(40_000, max(100, radius)), includeFound: true, strict: true, alsoLoved: groupLoved)
         guard gen == generation, let picks else { return }
         lastRanked = picks
         assemble()
@@ -520,14 +658,21 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     /// The pick: the ranking's favourite that has a vote behind it, else the strongest vote. Never one without a vote.
     func top(in shown: [ExploreSpot]) -> ExploreSpot? {
-        let open = shown.filter { $0.vouched && !skipped.contains($0.id) && !ClosedPlaces.shared.isClosed($0.place) }
+        let open = candidates(shown)
+        // With friends in, what suits all of you leads, not the ranking made for one.
+        if !withFriends.isEmpty { return open.max { $0.group + $0.strength < $1.group + $1.strength } }
         return open.filter { $0.rank != nil }.min { $0.rank! < $1.rank! } ?? open.first
+    }
+
+    /// What can lead: somewhere with a vote, or with friends picked, somewhere that fits everyone's taste.
+    private func candidates(_ shown: [ExploreSpot]) -> [ExploreSpot] {
+        shown.filter { ($0.vouched || (!withFriends.isEmpty && $0.group > 0.5)) && !skipped.contains($0.id) && !ClosedPlaces.shared.isClosed($0.place) }
     }
 
     /// Another: the next one with a vote. Out of those, ask the ranking again for more, then start over.
     func another(after s: ExploreSpot, in shown: [ExploreSpot]) {
         skipped.insert(s.id)
-        let left = shown.filter { $0.vouched && !skipped.contains($0.id) && !ClosedPlaces.shared.isClosed($0.place) }
+        let left = candidates(shown)
         if left.count < 2, !AppConfig.demo, API.token != nil {
             let gen = generation
             Task { await rank(gen) }
@@ -580,7 +725,8 @@ struct ExploreView: View {
     @StateObject private var m = ExploreModel()
     @State private var camera: MapCameraPosition = .automatic
     @State private var detent: Detent = .mid
-    @State private var drag: CGFloat = 0
+    @State private var filtering = false
+    @State private var turns = 0
     /// The map was panned by hand: offer "Search this area".
     @State private var moved = false
     @State private var programmatic = false
@@ -605,6 +751,8 @@ struct ExploreView: View {
     private var shownSpots: [ExploreSpot] {
         m.spots.filter { s in
             if m.hitListOnly, !store.wantToGo.contains(s.place) { return false }
+            // A price nobody knows stays out only once you've asked for one.
+            if let top = m.maxPrice, (s.price ?? 5) > top { return false }
             if m.friendsOnly, !s.vouches.contains(where: { $0.kind == .friend }) { return false }
             if m.openNow {
                 if s.ranked?.google?.openNow == false { return false }
@@ -619,10 +767,10 @@ struct ExploreView: View {
         let top = m.ranking ? nil : m.top(in: list)
         GeometryReader { geo in
             let h = geo.size.height
-            let panel = panelHeight(h)
             ZStack(alignment: .bottom) {
                 map(list)
-                    .safeAreaPadding(.bottom, min(panel, h * 0.62))
+                    // Fixed, so dragging the sheet never moves or redraws the map under it.
+                    .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle)
                     .ignoresSafeArea(edges: .bottom)
                 if moved, let r = mapRegion {
                     Button {
@@ -638,7 +786,7 @@ struct ExploreView: View {
                     .transition(.opacity)
                 }
                 // iPad: the map fills the window; the panel, search and suggestions keep to one centred column.
-                resultsPanel(list: list, top: top, height: panel, full: h).readableColumn()
+                resultsPanel(list: list, top: top, full: h).readableColumn()
                 if typing { suggestions.readableColumn().transition(.opacity) }
             }
             .animation(.easeOut(duration: 0.2), value: moved)
@@ -658,6 +806,9 @@ struct ExploreView: View {
                         .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton(label: "Back to Explore", action: done) } }
                 }
             }
+        }
+        .sheet(isPresented: $filtering) {
+            ExploreFilters(m: m).presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
     }
@@ -731,6 +882,7 @@ struct ExploreView: View {
             .padding(.horizontal, -Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    filterChips
                     toggle("Open now", on: $m.openNow)
                     toggle("Hit list", on: $m.hitListOnly)
                     toggle("Friends loved", on: $m.friendsOnly)
@@ -743,6 +895,29 @@ struct ExploreView: View {
         .padding(.top, 8).padding(.bottom, 12)
         .background(Theme.ground.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { Hairline() }
+    }
+
+    /// How far, what cuisine and what price, each saying what's set. All three open the same sheet.
+    @ViewBuilder private var filterChips: some View {
+        let price = m.maxPrice.map { $0 == 1 ? "Budget" : "Up to " + ExploreFilters.prices[$0 - 1] }
+        ForEach([("Within \(ExploreFilters.label(m.radius))", "point.topleft.down.to.point.bottomright.curvepath", false),
+                 (m.cuisine ?? "Cuisine", "fork.knife", m.cuisine != nil),
+                 (price ?? "Price", "creditcard", price != nil)], id: \.1) { title, icon, on in
+            Button { taps += 1; filtering = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: icon).font(.system(.caption, weight: .bold))
+                    Text(title).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(.caption2, weight: .bold))
+                }
+                .font(.system(.subheadline, weight: .semibold))
+                .padding(.horizontal, 14).frame(minHeight: 34)
+                .foregroundStyle(on ? Ember.selectedText : Ember.ink)
+                .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the filters")
+        }
     }
 
     private var areaChip: some View {
@@ -889,38 +1064,16 @@ struct ExploreView: View {
 
     // MARK: The sheet
 
-    private func height(_ d: Detent, _ h: CGFloat) -> CGFloat {
-        switch d {
-        case .low: min(170, h * 0.3)
-        case .mid: h * 0.6
-        case .high: h - 8
-        }
-    }
-    private func panelHeight(_ h: CGFloat) -> CGFloat {
-        min(h - 8, max(height(.low, h), height(detent, h) - drag))
-    }
-
-    private func dragGesture(_ h: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { v in drag = v.translation.height }
-            .onEnded { v in
-                let target = height(detent, h) - v.predictedEndTranslation.height
-                let next = [Detent.low, .mid, .high].min { abs(height($0, h) - target) < abs(height($1, h) - target) } ?? .mid
-                withAnimation(.easeOut(duration: 0.25)) { detent = next; drag = 0 }
-                taps += 1
-            }
-    }
-
     private var title: String {
-        let what = m.text.map { "\u{201C}\($0)\u{201D}" } ?? m.kind.name
+        let what = m.text.map { "\u{201C}\($0)\u{201D}" } ?? m.cuisine ?? m.kind.name
         if let a = m.areaName { return a == "This area" ? "\(what) in this area" : "\(what) in \(a)" }
-        return "\(what) near you"
+        return m.withFriends.isEmpty ? "\(what) near you" : "\(what) for \(m.groupName)"
     }
 
-    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, height: CGFloat, full: CGFloat) -> some View {
+    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, full: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
         let rest = list.filter { !$0.vouched }
-        return VStack(spacing: 0) {
+        return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
             VStack(alignment: .leading, spacing: 6) {
                 Capsule().fill(Ember.ghost).frame(width: 38, height: 5).frame(maxWidth: .infinity).padding(.top, 8)
                 HStack(alignment: .firstTextBaseline) {
@@ -931,23 +1084,18 @@ struct ExploreView: View {
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 10)
-            .contentShape(Rectangle())
-            .gesture(dragGesture(full))
-            .onTapGesture {
-                taps += 1
-                withAnimation(.easeOut(duration: 0.25)) { detent = detent == .low ? .mid : detent == .mid ? .high : .mid }
-            }
             .accessibilityAddTraits(.isHeader)
-            Hairline()
+        } content: {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        if !store.friends.isEmpty { withFriends.padding(.top, 14) }
                         if let n = m.note {
                             Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 14)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let top {
-                            ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, article: $article,
+                            ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, article: $article, turns: $turns,
                                            onOpen: { open(top.place) },
                                            onAnother: { taps += 1; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
@@ -990,13 +1138,24 @@ struct ExploreView: View {
                 }
             }
         }
-        .frame(height: height, alignment: .top)
-        .frame(maxWidth: .infinity)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
-                .fill(Theme.ground)
-                .shadow(color: Ember.shadow.opacity(0.18), radius: 14, y: -2)
-                .ignoresSafeArea(edges: .bottom)
+    }
+
+    /// Tap who's coming: their spots and tastes go into the picks.
+    private var withFriends: some View {
+        let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
+        return VStack(alignment: .leading, spacing: 8) {
+            if !sharing.isEmpty {
+                Text(m.withFriends.isEmpty ? "Who's coming?" : "Picking for \(m.groupName)").font(Typo.headline).foregroundStyle(Ember.ink)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(sharing) { f in
+                            FriendPickFace(friend: f, on: m.withFriends.contains { $0.id == f.id }, size: 46) { taps += 1; m.toggle(f) }
+                        }
+                    }
+                    .padding(.horizontal, Theme.margin)
+                }
+                .padding(.horizontal, -Theme.margin)
+            }
         }
     }
 
@@ -1005,11 +1164,11 @@ struct ExploreView: View {
             Text("Nothing here yet. Try a wider area or another kind.")
                 .font(Typo.display(20)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                if m.openNow || m.hitListOnly || m.friendsOnly {
+                if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil {
                     GlassButton(title: "Clear filters", icon: "line.3.horizontal.decrease") {
-                        taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false
+                        taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = nil; m.setCuisine(nil)
                     }
-                } else if m.radius < 12_000 {
+                } else if m.radius < 40_000 {
                     GlassButton(title: "Wider area", icon: "arrow.up.left.and.arrow.down.right") { taps += 1; m.widen() }
                 }
             }
@@ -1044,6 +1203,8 @@ struct ExploreTopPick: View {
     let origin: CLLocation
     var working = false
     @Binding var article: WebPage?
+    /// Each tap on refresh is one full turn of its arrow.
+    @Binding var turns: Int
     var onOpen: () -> Void
     var onAnother: () -> Void
     var onNotForMe: (TastePrefs.NotForMe) -> Void
@@ -1054,7 +1215,21 @@ struct ExploreTopPick: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Top pick").kicker()
+            HStack(spacing: 10) {
+                Text("Top pick").kicker()
+                Spacer(minLength: 8)
+                Button { turns += 1; onAnother() } label: {
+                    Image(systemName: "arrow.clockwise").scaledFont(16, .bold, cap: 1.3).foregroundStyle(.white)
+                        .rotationEffect(.degrees(Double(turns) * 360))
+                        .animation(.spring(response: 0.55, dampingFraction: 0.7), value: turns)
+                        .frame(width: 40, height: 40)
+                        .emberFill(Circle())
+                        .opacity(working ? 0.5 : 1)
+                }
+                .buttonStyle(.circle)
+                .disabled(working)
+                .accessibilityLabel(working ? "Picking" : "Another pick")
+            }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 10) {
                     PlaceThumb(place: place, item: spot.item, size: CGSize(width: 900, height: 560), corner: 18, hero: true, googleMark: true)
@@ -1080,23 +1255,16 @@ struct ExploreTopPick: View {
                 GlassButton(title: saved ? "Saved" : "Save", icon: saved ? "bookmark.fill" : "bookmark", height: 46) {
                     store.undoable(saved ? "Took \(place.name) off your Hit list" : "Added \(place.name) to your Hit list") { store.setHitList(place, on: !saved) }
                 }
-            }
-            HStack(spacing: 10) {
                 Menu {
                     ForEach(TastePrefs.NotForMe.allCases) { why in
                         Button(why.title) { onNotForMe(why) }
                     }
                 } label: {
-                    Label("Not for me", systemImage: "hand.thumbsdown")
-                        .scaledFont(15, .semibold, cap: 1.8).foregroundStyle(Ember.ink)
-                        .padding(.horizontal, 18).frame(minHeight: 44)
-                        .glass(Capsule(), dark: true, shadow: false)
+                    IconCircleLabel(icon: "hand.thumbsdown", size: 46)
                 }
+                .accessibilityLabel("Not for me")
                 .simultaneousGesture(TapGesture().onEnded { taps += 1 })
                 .disabled(working)
-                Spacer(minLength: 0)
-                GlassButton(title: working ? "Picking…" : "Another", icon: "dice", action: onAnother)
-                    .disabled(working)
             }
         }
         .padding(16)

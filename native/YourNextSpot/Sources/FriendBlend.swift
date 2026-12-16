@@ -93,11 +93,12 @@ enum Together {
 struct FriendPickFace: View {
     let friend: Friend
     let on: Bool
+    var size: CGFloat = 58
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Avatar(friend: friend, size: 58)
+                Avatar(friend: friend, size: size)
                     .overlay(Circle().strokeBorder(on ? Ember.ember : Color.clear, lineWidth: 3).padding(-5))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "checkmark.circle.fill").scaledFont(20, .semibold, cap: 1.3)
@@ -112,7 +113,7 @@ struct FriendPickFace: View {
                     .foregroundStyle(on ? Ember.ink : Ember.ink2)
                     .lineLimit(1)
             }
-            .frame(minWidth: 70)
+            .frame(minWidth: size + 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

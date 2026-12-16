@@ -109,16 +109,19 @@ enum SmartPicks {
     /// `want`: restaurant, coffee, bar, breakfast, brunch, lunch or dinner (empty for anything); `openNow` when the
     /// pick is for right now, so Google's closed-right-now places drop out.
     static func rank(_ candidates: [(Place, Bool)], store: Store, want: String = "", occasion: String = "", openNow: Bool = false, alsoSkip: [String] = [],
-                     here: CLLocation? = nil, radius: Double? = nil, includeFound: Bool = false, strict: Bool = false, surprise: Bool = false) async -> [Ranked]? {
+                     here: CLLocation? = nil, radius: Double? = nil, includeFound: Bool = false, strict: Bool = false, surprise: Bool = false,
+                     alsoLoved: [Place] = []) async -> [Ranked]? {
         guard API.token != nil, !AppConfig.demo, !candidates.isEmpty else { return nil }
         // Your strongest opinions: the best-rated places you've been (one visit each), and the ones you didn't like.
         var seen = Set<String>()
         let byRating = store.visits.sorted { $0.rating.rawValue > $1.rating.rawValue || ($0.rating == $1.rating && $0.visitDate > $1.visitDate) }
         let loved = byRating.filter { $0.rating.rawValue >= Rating.goBack.rawValue && seen.insert($0.place.id).inserted }.prefix(8).map { Cand($0.place) }
         let disliked = byRating.reversed().filter { $0.rating.rawValue <= Rating.meh.rawValue && seen.insert($0.place.id).inserted }.prefix(6).map { Cand($0.place) }
+        // Friends coming along: what they loved counts beside what you love, turn about.
+        let mineLoved = Array(loved), theirs = alsoLoved.filter { seen.insert($0.id).inserted }.prefix(8).map { Cand($0) }
         let t = TastePrefs.shared, c = t.counts
         let body = Body(city: candidates.first?.0.city ?? "", candidates: candidates.map { Cand($0.0, website: $0.1) },
-                        loved: Array(loved), disliked: Array(disliked),
+                        loved: theirs.isEmpty ? mineLoved : Array(mineLoved.prefix(6)) + theirs.prefix(6), disliked: Array(disliked),
                         prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue, looks: t.looks ? "aesthetic" : "any"),
                         notForMe: .init(tooCasual: c.tooCasual, mall: c.mall, pricey: c.pricey, cuisines: c.cuisines),
                         rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow,

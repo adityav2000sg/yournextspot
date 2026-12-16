@@ -172,3 +172,31 @@ test("mid-round seats stay put even when quiet (timers carry the round)", async 
   assert.equal(r.players.length, 2);
   reset();
 });
+
+test("Showdown city: the host's city by default, away players flagged, only the host picks another city", async () => {
+  const { createRoom, joinRoom, setHere, setCity, startRoom, offerCards, publicRoom, getRoom, _reset: reset } = await import("../server/src/lib/showdown.ts");
+  reset();
+  const { room, me: host } = createRoom("Aditya", "Anything");
+  setHere(room, host.id, { name: "Dubai", country: "AE", lat: 25.2, lng: 55.27 });
+  const friend = joinRoom(room.code, "Sam").me;
+  setHere(room, friend.id, { name: "Singapore", country: "SG", lat: 1.29, lng: 103.85 });
+  let pub = publicRoom(getRoom(room.code));
+  assert.equal(pub.city?.name, "Dubai");
+  assert.equal(pub.allHere, false);
+  assert.deepEqual(pub.players.map((p) => p.away), [false, true]);
+  assert.throws(() => setCity(room.code, friend.secret, { name: "Singapore" }), (e: any) => e.status === 403);
+  setCity(room.code, host.secret, { name: "Singapore", country: "SG", lat: 1.3, lng: 103.82 });
+  pub = publicRoom(getRoom(room.code));
+  assert.equal(pub.city?.name, "Singapore");
+  assert.deepEqual(pub.players.map((p) => p.away), [true, false]);
+  // A Dubai spot never reaches a Singapore deck.
+  offerCards(room.code, host.secret, [
+    { id: "a", name: "Burnt Ends", lat: 1.28, lng: 103.84 }, { id: "b", name: "Jigger & Pony", lat: 1.27, lng: 103.84 },
+    { id: "c", name: "Zuma Dubai", lat: 25.21, lng: 55.28 },
+  ]);
+  startRoom(room.code, host.secret);
+  assert.deepEqual(getRoom(room.code).deck.map((c) => c.id).sort(), ["a", "b"]);
+  // The host moving doesn't undo a city they picked on purpose.
+  setHere(getRoom(room.code), host.id, { name: "Abu Dhabi", country: "AE", lat: 24.45, lng: 54.38 });
+  assert.equal(publicRoom(getRoom(room.code)).city?.name, "Singapore");
+});

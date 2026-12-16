@@ -40,8 +40,18 @@ export interface Card {
   rating?: number;
 }
 
+/** A city: where a player is right now, or the city a Showdown is for. */
+export interface Place {
+  name: string;
+  country?: string;
+  lat?: number;
+  lng?: number;
+}
+
 export interface Player {
   id: string;
+  /** Where this player's phone is right now (city level), if it said. */
+  here?: Place;
   /** The account behind this seat, when they're signed in (never sent to phones). */
   userId?: string;
   name: string;
@@ -63,6 +73,9 @@ export interface Match {
 
 export interface Room {
   code: string;
+  /** The city this Showdown is for: the host's city, unless the host picked another one (cityByHost). */
+  city?: Place;
+  cityByHost?: boolean;
   /** Set when this is someone's own code: the account it belongs to. */
   ownerId?: string;
   version: number;
@@ -187,6 +200,64 @@ export function sanitizeCard(c: Partial<Card>): Card | null {
     from: [],
     rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : undefined,
   };
+}
+
+export function sanitizePlace(raw: unknown): Place | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const o = raw as Record<string, unknown>;
+  const name = clean(o.name ?? o.city, 60);
+  if (!name) return undefined;
+  const lat = Number(o.lat), lng = Number(o.lng);
+  const ok = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+  return { name, country: clean(o.country, 2).toUpperCase() || undefined, ...(ok ? { lat, lng } : {}) };
+}
+
+const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+function km(a: { lat?: number; lng?: number }, b: { lat?: number; lng?: number }): number {
+  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return Infinity;
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+/** Same city: the same name (and country, when both say), or within 60 km (Apple names suburbs and districts differently). */
+export function sameCity(a: Place, b: Place): boolean {
+  if (km(a, b) <= 60) return true;
+  if (a.country && b.country && a.country !== b.country) return false;
+  return fold(a.name) === fold(b.name);
+}
+
+/**
+ * A player's phone says where it is. The host's city becomes the room's city, unless the host picked one on purpose.
+ */
+export function setHere(r: Room, playerId: string, raw: unknown) {
+  const here = sanitizePlace(raw);
+  const p = r.players.find((x) => x.id === playerId);
+  if (!here || !p) return;
+  p.here = here;
+  if (p.id === r.hostId && !r.cityByHost) r.city = here;
+  bump(r);
+}
+
+/** Only the host picks the city ("we're spread out, but this one's for Singapore"), in the lobby. */
+export function setCity(code: string, secret: unknown, raw: unknown) {
+  const r = getRoom(code);
+  const p = player(r, secret);
+  if (p.id !== r.hostId) throw new ShowdownError(403, "Only the host can pick the city.");
+  if (r.phase !== "lobby") throw new ShowdownError(409, "Pick the city before you start.");
+  const city = sanitizePlace(raw);
+  if (!city) throw new ShowdownError(400, "Which city?");
+  r.city = city;
+  r.cityByHost = true;
+  // Spots the host's phone found nearby belong to where the host is; they're found again for the new city.
+  if (!p.here || !sameCity(p.here, city)) r.nearby = [];
+  bump(r);
+}
+
+/** Cards in the room's city (or without a place to check): a Showdown for Singapore never deals a Dubai spot. */
+export function inRoomCity(r: Room, c: Card): boolean {
+  if (!r.city) return true;
+  if (r.city.lat != null && r.city.lng != null) return km(r.city, c) <= 60;
+  return !c.city || sameCity(r.city, { name: c.city, country: c.country });
 }
 
 export function getRoom(code: string): Room {
@@ -354,7 +425,7 @@ function shuffle<T>(a: T[]): T[] {
 export function buildDeck(r: Room): Card[] {
   const byId = new Map<string, Card>();
   for (const p of r.players) {
-    for (const c of r.offered[p.id] ?? []) {
+    for (const c of (r.offered[p.id] ?? []).filter((x) => inRoomCity(r, x))) {
       const have = byId.get(c.id);
       if (have) {
         have.from = [...new Set([...have.from, ...c.from])];
@@ -364,7 +435,7 @@ export function buildDeck(r: Room): Card[] {
   }
   // Spots more people want go in first if we have to trim.
   let picks = shuffle([...byId.values()]).sort((a, b) => b.from.length - a.from.length).slice(0, MAX_DECK - 2);
-  for (const c of shuffle(r.nearby)) {
+  for (const c of shuffle(r.nearby.filter((x) => inRoomCity(r, x)))) {
     if (picks.length >= MAX_DECK) break;
     if (!picks.some((x) => x.id === c.id)) picks.push({ ...c, from: [] });
   }
@@ -377,7 +448,7 @@ export function startRoom(code: string, secret: unknown) {
   if (p.id !== r.hostId) throw new ShowdownError(403, "Only the host can start.");
   if (r.phase !== "lobby") throw new ShowdownError(409, "Already started.");
   const deck = buildDeck(r);
-  if (deck.length < 2) throw new ShowdownError(409, "Need at least two spots to play. Add some from your hit list or pick a vibe.");
+  if (deck.length < 2) throw new ShowdownError(409, r.city ? `Need at least two spots in ${r.city.name} to play. Add some from your hit list or pick a vibe.` : "Need at least two spots to play. Add some from your hit list or pick a vibe.");
   r.deck = deck;
   r.likes = {};
   r.tally = {};
@@ -515,7 +586,15 @@ export function publicRoom(r: Room, meId?: string) {
     hostId: r.hostId,
     vibe: r.vibe,
     serverNow: Date.now(),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, swiped: p.swiped, offered: offeredCount[p.id] ?? 0 })),
+    // city: what this Showdown is for. Each player's own city, and away = they're somewhere else (the app asks
+    // "Not everyone's in Singapore. Play for Singapore anyway?"; only the host can change the city).
+    city: r.city ? { name: r.city.name, country: r.city.country ?? null } : null,
+    cityByHost: !!r.cityByHost,
+    players: r.players.map((p) => ({
+      id: p.id, name: p.name, swiped: p.swiped, offered: offeredCount[p.id] ?? 0,
+      city: p.here?.name ?? null, away: !!(r.city && p.here && !sameCity(p.here, r.city)),
+    })),
+    allHere: r.players.every((p) => !r.city || !p.here || sameCity(p.here, r.city)),
     nearbyCount: r.nearby.length,
     deck: r.phase === "lobby" ? [] : r.deck,
     swipeEndsAt: r.swipeEndsAt ?? null,

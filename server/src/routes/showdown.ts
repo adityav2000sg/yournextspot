@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import {
-  MAX_PLAYERS, ShowdownError, createRoom, getRoom, joinRoom, leaveRoom, offerCards, openMine, personalCode, playAgain, publicRoom,
+  MAX_PLAYERS, ShowdownError, createRoom, getRoom, joinRoom, setCity, setHere, leaveRoom, offerCards, openMine, personalCode, playAgain, publicRoom,
   secretToId, startRoom, submitSwipes, touch, vote, waitForChange,
 } from "../lib/showdown.js";
 import { slidingWindow } from "../lib/rateLimit.js";
@@ -56,6 +56,7 @@ showdownRouter.post("/", (req, res) =>
   send(res, () => {
     limitCreate(req.ip || "unknown");
     const { room, me } = createRoom(req.body?.name, req.body?.vibe);
+    setHere(room, me.id, req.body?.here);
     return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
   })
 );
@@ -66,6 +67,7 @@ showdownRouter.post("/mine", requireAuth, (req, res) =>
     const userId = (req as Request & { auth: AuthPayload }).auth.userId;
     limitCreate(`user:${userId}`);
     const { room, me } = openMine(userId, req.body?.name, req.body?.vibe, secretOf(req));
+    setHere(room, me.id, req.body?.here);
     return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret }, myCode: personalCode(userId) };
   })
 );
@@ -80,6 +82,7 @@ showdownRouter.post("/:code/join", async (req, res) => {
     try {
       if (shut) getRoom("");   // throws the usual "no game on that code" 404
       const { room, me } = joinRoom(req.params.code, req.body?.name, userId);
+      setHere(room, me.id, req.body?.here);
       return { room: publicRoom(room, me.id), me: { id: me.id, secret: me.secret } };
     } catch (e) {
       countMiss(req, e);
@@ -121,6 +124,10 @@ const act = (fn: (code: string, secret: unknown, body: Record<string, unknown>) 
 showdownRouter.post("/:code/cards", act((code, s, b) =>
   offerCards(code, s, b.cards as never[], b.nearby as never[] | undefined, b.vibe as string | undefined)));
 showdownRouter.post("/:code/start", act((code, s) => startRoom(code, s)));
+// Where this phone is now (city level): { here: { name, country, lat, lng } }.
+showdownRouter.post("/:code/here", act((code, s, b) => { const r = getRoom(code); const id = secretToId(r, s); if (id) setHere(r, id, b.here); }));
+// Host only: the city this Showdown is for, even if people are elsewhere: { city: { name, country, lat, lng } }.
+showdownRouter.post("/:code/city", act((code, s, b) => setCity(code, s, b.city)));
 showdownRouter.post("/:code/swipes", act((code, s, b) => submitSwipes(code, s, b.likes)));
 showdownRouter.post("/:code/vote", act((code, s, b) => vote(code, s, Number(b.match), b.pick)));
 showdownRouter.post("/:code/again", act((code, s) => playAgain(code, s)));

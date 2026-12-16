@@ -38,11 +38,17 @@ final class BeenThere: ObservableObject {
            CLLocation(latitude: a.latitude, longitude: a.longitude).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) < 400 { return }
         struct R: Decodable { let places: [Spot] }
         let who = store.owner
-        // Three decimals is about 100 metres: near enough for "around here".
-        let q = ["lat": String(format: "%.3f", c.latitude), "lng": String(format: "%.3f", c.longitude)]
+        // Two decimals is about a kilometre: the neighbourhood, never exactly where you are. Distances are worked out here.
+        let q = ["lat": String(format: "%.2f", c.latitude), "lng": String(format: "%.2f", c.longitude), "km": "2.5"]
         guard let r: R = try? await API.call("GET", "/friends/nearby", query: q), store.owner == who, API.token != nil else { return }
         askedAt = c; asked = .now
-        withAnimation(.easeOut(duration: 0.25)) { spots = r.places }
+        let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        let near = r.places.map { s in
+            Spot(place: s.place, friends: s.friends, best: s.best,
+                 distanceM: Int(here.distance(from: CLLocation(latitude: s.place.lat ?? 0, longitude: s.place.lng ?? 0))))
+        }
+        .filter { $0.distanceM <= 1600 }.sorted { $0.distanceM < $1.distanceM }
+        withAnimation(.easeOut(duration: 0.25)) { spots = near }
     }
 
     /// What's left to ask about: not logged since, not skipped, not shut for good.

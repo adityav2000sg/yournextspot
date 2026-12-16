@@ -83,7 +83,7 @@ enum Together {
     /// What the server would pick for you and these friends, best first. Nil when it can't answer.
     static func picks(friends ids: [String], kind: Experience?, at c: CLLocationCoordinate2D) async -> [Pick]? {
         guard !ids.isEmpty, API.token != nil, !AppConfig.demo else { return nil }
-        let body = Body(friendIds: Array(ids.prefix(8)), kind: kind?.rawValue, lat: c.latitude, lng: c.longitude, city: nil)
+        let body = Body(friendIds: Array(ids.prefix(8)), kind: kind?.rawValue, lat: (c.latitude * 100).rounded() / 100, lng: (c.longitude * 100).rounded() / 100, city: nil)
         return (try? await API.call("POST", "/friends/together", body: body, timeout: 20) as Out)?.picks
     }
 }

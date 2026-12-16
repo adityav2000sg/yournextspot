@@ -331,6 +331,7 @@ enum FriendWatch {
             if let r = newRequest {
                 c.title = String(localized: "\(first(r.name)) wants to be friends on Chili")
                 c.body = String(localized: "Say yes and you'll see each other's spots.")
+                c.userInfo = ["kind": "friends", "event": "request"]   // the tap opens the request, whatever the language
             } else if let f = saidYes {
                 c.title = String(localized: "\(first(f.name)) said yes. See their spots.")
                 c.body = String(localized: "Your maps just got bigger.")

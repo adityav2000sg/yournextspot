@@ -167,6 +167,7 @@ struct JoinedSheet: View {
         await store.saving(String(localized: "Couldn't send the request.")) {
             let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())
             withAnimation(.easeOut(duration: 0.2)) { state = r.status == "friends" ? "friends" : "requested" }
+            if r.status != "friends" { Push.askForFriends() }
             await Store.shared.pullFriends()
         }
     }

@@ -64,6 +64,21 @@ enum TotalSurprise {
                 add(f.place, Vote(kind: .guide, source: f.source, line: f.line, url: f.url))
             }
         }
+        // What people on Chili are logging here lately, what the city's press is on about, and friends' favourites in this
+        // city from before the feed began: fewer, quieter votes, but they keep the surprises coming.
+        for s in HotRightNow.shared.spots(in: store.city) {
+            add(s.place.place, Vote(kind: .other, line: "\(s.count) people on Chili logged it lately"))
+        }
+        for f in TalkedAbout.shared.places(in: store.city) {
+            add(f.place, Vote(kind: .other, source: f.item.top?.source, line: f.item.top.map { "\($0.source) wrote about it" } ?? "People are talking about it", url: f.item.top?.url))
+        }
+        for c in cityFavourites where c.city == store.city.id {
+            for p in c.places where p.place.place.lat != 0 {
+                for f in p.friends.map(\.friend) where !store.friendVisits.contains(where: { $0.friend.id == f.id && $0.place.id == p.place.place.id }) {
+                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: "\(f.name) loved it"))
+                }
+            }
+        }
         if AppConfig.demo {
             for (id, e) in votes { if let g = demoGuides[id] { votes[id] = (e.0, e.1 + [Vote(kind: .guide, source: g, line: "On \(g)")]) } }
         }
@@ -75,6 +90,15 @@ enum TotalSurprise {
             return Candidate(place: p, votes: v, metres: metres)
         }
     }
+
+    /// Friends' favourites per city, from the server: asked once, kept while the app runs.
+    private static var cityFavourites: [(city: String, places: [Social.CityPlace])] = []
+    private static func loadFavourites(_ city: City) async {
+        guard !AppConfig.demo, API.token != nil, !city.id.isEmpty, !cityFavourites.contains(where: { $0.city == city.id }) else { return }
+        if let t: Social.Trip = try? await API.call("GET", "/friends/city", query: ["city": city.name]) { cityFavourites.append((city.id, t.places)) }
+    }
+    /// Sign-out: these were the last person's friends.
+    static func reset() { cityFavourites = [] }
 
     /// Races `work` against a deadline; nil when the deadline wins.
     private static func capped<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T?) async -> T? {
@@ -119,26 +143,38 @@ enum TotalSurprise {
         func left() -> Double { 6 - Date.now.timeIntervalSince(began) }
         // Best-of lists resolve in the background; give them a moment, then use whatever's ready.
         let hour = RightNow.hour
-        let loader = Task { await GuidePicks.shared.load(city: store.city, kinds: RightNow.order(hour)) }
+        let city = store.city
+        let loader = Task {
+            async let guides: Void = GuidePicks.shared.load(city: city, kinds: Experience.allCases)
+            async let hot: Void = HotRightNow.shared.load(city)
+            async let talked: Void = TalkedAbout.shared.load(city: city, store: store)
+            async let loved: Void = loadFavourites(city)
+            _ = await (guides, hot, talked, loved)
+        }
         _ = await capped(1.0) { await loader.value; return true }
         let here = await here(store)
         // Places you were shown in the last few days sit out, unless that leaves nothing.
         let recent = Set(RecentPick.load().filter { ($0.at ?? .distantPast) > Date.now.addingTimeInterval(-4 * 86_400) }.map(\.place.id))
         var all = candidates(store: store, here: here, skipping: skipping.union(recent))
+        if all.isEmpty, !skipping.isEmpty {
+            // You've seen everything that was ready: wait for the lists still loading before giving up on them.
+            _ = await capped(min(2.5, left())) { await loader.value; return true }
+            all = candidates(store: store, here: here, skipping: skipping.union(recent))
+        }
         if all.isEmpty { all = candidates(store: store, here: here, skipping: skipping) }
         names(all.map(\.place.name).shuffled())
 
         // The kinds of place that suit the hour first (coffee by day, bars from 5 pm); anything if none do.
         let suits = RightNow.order(hour)
         let timely = all.filter { suits.contains($0.place.experience) }
-        let pool0 = timely.isEmpty ? all : timely
-        // Near you first: a walk, then a quick ride, then anywhere in the city.
-        var radius = 40_000.0, pool = pool0
-        for r in [3_000.0, 8_000] {
-            let near = pool0.filter { $0.metres <= r }
-            if !near.isEmpty { radius = r; pool = near; break }
-        }
-        if pool.isEmpty { radius = 3_000 }
+        let pool0 = (timely.isEmpty ? all : timely).sorted { $0.metres < $1.metres }
+        // Near you first, but with a real choice: wide enough to hold a handful, not the first ring with one place in it.
+        // One place nearby used to be the whole pool, so a second tap had nothing left.
+        var radius = 40_000.0
+        for r in [3_000.0, 8_000, 20_000] where pool0.filter({ $0.metres <= r }).count >= 6 { radius = r; break }
+        // Few votes anywhere: ask the server about what's around you rather than the far side of the island.
+        if pool0.count < 6 { radius = max(8_000, min(40_000, (pool0.last?.metres ?? 0) * 1.1)) }
+        let pool = Array(pool0.filter { $0.metres <= radius }.prefix(28))
 
         // The same ranking Recommend me uses, in surprise mode: every pick has a vote behind it, never one you've
         // logged, and any of the best five can win. Apple's nearby spots go along so Google's crowd and people on
@@ -167,8 +203,12 @@ enum TotalSurprise {
             guard let c = byID[r.key], !store.visited(c.place), r.vouch != nil || !c.votes.isEmpty else { continue }
             chosen = (c, r); break
         }
-        // No answer in time (or no server, as in demo): the best of the phone's own vouched places.
+        // No answer in time (or no server, as in demo): the best of the phone's own vouched places. Nothing for this
+        // hour in reach? Any hour, anywhere in the city, then ones you were shown this week: all before saying there's none.
         if chosen == nil {
+            let seen = candidates(store: store, here: here, skipping: skipping)
+            let pool = [pool, pool0, all, seen].first { !$0.isEmpty } ?? []
+            let radius = max(radius, pool.map(\.metres).max() ?? 0)
             let taste = Surprise.Taste(store)
             let local = pool.map { c -> (Candidate, Double) in
                 var s = 0.0
@@ -207,7 +247,7 @@ enum TotalSurprise {
         let line = reason(votes)
         let lead = votes.min { $0.kind.rawValue < $1.kind.rawValue }
         let vouch = lead.map {
-            SmartPicks.Vouch(kind: r?.vouch?.kind ?? ($0.kind == .friend ? "friend" : $0.kind == .mine ? "favourite" : "guide"),
+            SmartPicks.Vouch(kind: r?.vouch?.kind ?? ($0.kind == .friend ? "friend" : $0.kind == .mine ? "favourite" : $0.kind == .other ? "chili" : "guide"),
                              line: line, source: $0.source, url: $0.url)
         }
         let pick = Surprise.Pick(place: c.place, reason: line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags,
@@ -619,7 +659,8 @@ struct SurpriseReveal: View {
     private var nothing: some View {
         VStack(alignment: .leading, spacing: 14) {
             Spacer()
-            Text("Nothing new with a vote behind it near you yet")
+            // Seen some already: they can come round again. Never a dead end.
+            Text(skipped.isEmpty ? "Nothing new with a vote behind it near you yet" : "You've seen every spot with a vote around here")
                 .font(Typo.display(30)).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {
@@ -633,6 +674,13 @@ struct SurpriseReveal: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
+            if !skipped.isEmpty {
+                Button { skipped = []; started = .now; start(length: 1.0) } label: {
+                    Label("Go round again", systemImage: "arrow.clockwise").font(Typo.headline).foregroundStyle(Self.cream)
+                        .frame(maxWidth: .infinity, minHeight: 50).background(Color.white.opacity(0.1), in: Capsule())
+                }
+                .buttonStyle(HeavyPressStyle())
+            }
             Button {
                 if let n = nearest {
                     // That one, as the pick.

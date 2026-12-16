@@ -452,6 +452,7 @@ enum LocalData {
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
+        TotalSurprise.reset()
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         ReviewAsk.reset()

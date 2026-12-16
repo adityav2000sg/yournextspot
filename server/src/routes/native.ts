@@ -765,6 +765,22 @@ nativeRouter.get("/friends", requireAuth, async (req, res) => {
     else if (r.addresseeId === userId) incoming.push(entry);
     else outgoing.push(entry);
   }
+  // Requests carry who they are to you: friends you have in common, and how many spots they've logged (only if they
+  // share their visits), so saying yes isn't a guess.
+  if (incoming.length) {
+    const mine = new Set(friends.map((f) => f.id));
+    const ids = incoming.map((i) => i.id);
+    const [links, theirPlaces, sharers] = await Promise.all([
+      prisma.friendship.findMany({ where: { status: "accepted", OR: [{ requesterId: { in: ids } }, { addresseeId: { in: ids } }] }, select: { requesterId: true, addresseeId: true } }),
+      prisma.visitEntry.groupBy({ by: ["userId", "applePlaceId", "customName", "city", "customArea"], where: { userId: { in: ids }, verdict: { not: null } } }),
+      prisma.user.findMany({ where: { id: { in: ids }, shareVisits: true }, select: { id: true } }),
+    ]);
+    const sharing = new Set(sharers.map((u) => u.id));
+    for (const i of incoming as (typeof incoming[number] & { mutualFriends?: number; spots?: number })[]) {
+      i.mutualFriends = links.filter((l) => (l.requesterId === i.id && mine.has(l.addresseeId)) || (l.addresseeId === i.id && mine.has(l.requesterId))).length;
+      if (sharing.has(i.id)) i.spots = distinctPlaces(theirPlaces.filter((p) => p.userId === i.id));
+    }
+  }
   res.json({ friends, incoming, outgoing });
 });
 

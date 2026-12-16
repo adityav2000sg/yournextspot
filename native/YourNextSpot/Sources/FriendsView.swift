@@ -8,20 +8,17 @@ struct FriendsView: View {
     @ObservedObject private var router = AppRouter.shared
     /// A NavigationPath, not [Route]: a story card pushes a FriendTake (the spot, with that friend's take up top).
     @State private var path = NavigationPath()
-    @State private var showSearch = false
     @State private var showProfile = false
-    @State private var enteringCode = false
-    @State private var findingFriends = false
-    @State private var code = ""
+    @State private var adding = false
     @State private var reporting: FriendVisit?
     @State private var blocking: Friend?
     @State private var removing: Friend?
     @State private var reportingFriend: Friend?
     /// Friends whose line in the summary is open.
     @State private var open: Set<String> = []
+    @State private var allNews = false
 
     @State private var codingShowdown = false
-    @State private var showTogether = false
     @State private var showdownCode = ""
     @EnvironmentObject var sd: Showdown
 
@@ -30,12 +27,10 @@ struct FriendsView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 TidyStack(spacing: 0) {
-                    // Header: the title, a glass search circle and an ember plus.
                     HStack(alignment: .center, spacing: 10) {
-                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
+                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        IconCircle(icon: "magnifyingglass", label: "Search and add", size: 44) { showSearch = true }
-                        IconCircle(icon: "plus", label: "Add people", size: 44, ember: true) { findingFriends = true }
+                        if session.signedIn { EmberButton(title: "Add friends", icon: "person.badge.plus", height: 40, wide: false) { adding = true } }
                     }
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 8)
@@ -45,7 +40,10 @@ struct FriendsView: View {
                                      button: "Sign in") { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
-                        if !store.incoming.isEmpty || !store.outgoing.isEmpty { requests.padding(.horizontal, Theme.margin).gapAbove(20) }
+                        if !store.incoming.isEmpty || !store.outgoing.isEmpty {
+                            RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
+                                .padding(.horizontal, Theme.margin).gapAbove(24)
+                        }
                         if store.friends.isEmpty && store.friendsLoadFailed {
                             LoadFailedRow(title: "Couldn't load your friends.") { await store.pullFriends() }
                                 .padding(.horizontal, Theme.margin).gapAbove(28)
@@ -54,39 +52,25 @@ struct FriendsView: View {
                                          share: "invite")
                                 .padding(.horizontal, Theme.margin).gapAbove(28)
                         } else {
-                            // Remove, block and report open from a friend's card or row (hold it),
-                            // so their dialogs come from there, not the middle of the screen.
-                            friendCards
-                            .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
-                                                isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible) {
-                                Button("Block", role: .destructive) { if let b = blocking { Task { await store.block(b) } } }
-                            }
-                            .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
-                                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-                                Button("Remove", role: .destructive) { if let f = removing { Task { await store.removeFriend(f) } } }
-                            }
-                            .confirmationDialog(reportingFriend.map { "What's wrong with \(first($0.name))'s account?" } ?? "",
-                                                isPresented: Binding(get: { reportingFriend != nil }, set: { if !$0 { reportingFriend = nil } }), titleVisibility: .visible) {
-                                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
-                                    Button(label) { if let f = reportingFriend { Task { await store.report(visit: nil, user: f, reason: reason) } } }
+                            // People first, then how the month's going, crews, and only then what everyone's been eating.
+                            yourFriends
+                                .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reportingFriend)
+                                .padding(.horizontal, Theme.margin).gapAbove(28)
+                            FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
+                            CrewsSection { id in path.append(Route.crew(id)) }
+                                .padding(.horizontal, Theme.margin).gapAbove(44)
+                            VStack(alignment: .leading, spacing: 16) {
+                                EmberTitle(title: "Latest from friends").padding(.horizontal, Theme.margin)
+                                friendCards
+                                summary.padding(.horizontal, Theme.margin)
+                                // Only while there's something left to link (nothing skipped or linked comes back).
+                                if !past.open.isEmpty {
+                                    PastVisitsRow().padding(.horizontal, Theme.margin).transition(.opacity)
                                 }
                             }
-                            .gapAbove(20)
-                            WhereShouldWeGoRow { showTogether = true }
-                                .padding(.horizontal, Theme.margin).gapAbove(28)
-                            // Only while there's something left to link (nothing skipped or linked comes back).
-                            if !past.open.isEmpty {
-                                PastVisitsRow().padding(.horizontal, Theme.margin).gapAbove(12).transition(.opacity)
-                            }
-                            CrewsSection { id in path.append(Route.crew(id)) }
-                                .padding(.horizontal, Theme.margin).gapAbove(40)
-                            yourFriends.padding(.horizontal, Theme.margin).gapAbove(40)
-                            FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
-                            summary.padding(.horizontal, Theme.margin).gapAbove(28)
+                            .gapAbove(44)
                             BothWantSection().gapAbove(48)
                         }
-                        FriendCodeCard(onContacts: { findingFriends = true }, onEnterCode: { enteringCode = true })
-                            .padding(.horizontal, Theme.margin).gapAbove(52)
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         // The invite ladder, one card: 1 friend a Founding stamp, 3 Ember and Saffron, 10 the Scoville finish.
                         InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
@@ -107,6 +91,12 @@ struct FriendsView: View {
                 }
             }
             .task { if Launch.once("-board") { try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("board", anchor: .top) } }
+            // -requests (with -tab friends, demo): people asking to be friends; -requestsPage opens the full page.
+            .task {
+                guard AppConfig.demo, Launch.once("-requests") || Launch.has("-requestsPage") else { return }
+                store.seedRequests()
+                if Launch.once("-requestsPage") { try? await Task.sleep(for: .milliseconds(600)); path.append(RequestsPage()) }
+            }
             // -friend f-priya (with -tab friends): opens that friend's profile, for screenshots.
             .task {
                 if let id = Launch.value("-friend"), Launch.once("-friend"), let f = store.friends.first(where: { $0.id == id }) {
@@ -141,22 +131,24 @@ struct FriendsView: View {
                 path.append(Route.crew(ref.id))
             }
             .appDestinations()
+            .navigationDestination(for: AllFriendsPage.self) { _ in
+                AllFriendsView { f in path.append(Route.friend(f)) }
+            }
+            .navigationDestination(for: RequestsPage.self) { _ in
+                RequestsView { f in path.append(Route.friend(f)) }
+            }
+            .onReceive(router.$openRequests) { on in
+                guard on else { return }
+                router.openRequests = false
+                path = NavigationPath([RequestsPage()])
+            }
             .navigationDestination(for: FriendTake.self) { t in
                 FriendVisitView(visit: t.visit).modifier(TakeZoom(id: t.visit.id))
             }
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
             .toolbar(.visible, for: .tabBar)
-            .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
-            .sheet(isPresented: $showTogether) {
-                WhereShouldWeGoSheet { p in path.append(Route.place(p)) }.environmentObject(store)
-            }
-            .sheet(isPresented: $findingFriends, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
-            .alert("Add a friend by code", isPresented: $enteringCode) {
-                TextField("MAYA4821", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button("Send request") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
-                Button("Cancel", role: .cancel) { code = "" }
-            } message: { Text("Their code is their name and a number, like MAYA4821, on their profile in Chili. They get a request and say yes. They don't need yours.") }
+            .sheet(isPresented: $adding, onDismiss: { Task { await store.pullFriends() } }) { AddFriendsSheet() }
             .alert("Join a Showdown", isPresented: $codingShowdown) {
                 TextField("Game code", text: $showdownCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 Button("Join") { let c = showdownCode; showdownCode = ""; if !c.isEmpty { sd.open(code: c) } }
@@ -171,39 +163,6 @@ struct FriendsView: View {
     }
 
     private func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
-
-    /// Requests as dark glass rows: avatar, name, an ember Accept and a glass close.
-    private var requests: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(store.incoming) { f in
-                HStack(spacing: 12) {
-                    Avatar(friend: f, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                        Text("Wants to be friends").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                    EmberButton(title: "Accept", height: 36, wide: false) { Task { await store.acceptRequest(f) } }
-                        .accessibilityLabel("Accept \(f.name)")
-                    IconCircle(icon: "xmark", label: "Not now, \(f.name)", size: 36) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
-                }
-                .padding(12)
-                .glass(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .transition(.opacity)
-            }
-            ForEach(store.outgoing) { f in
-                HStack(spacing: 10) {
-                    Avatar(friend: f, size: 28)
-                    Text("Waiting for \(first(f.name))").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
-                    Spacer(minLength: 8)
-                    TextLink(title: "Cancel", chevron: false) { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
-                        .frame(minHeight: 36)
-                        .accessibilityLabel("Cancel your request to \(first(f.name))")
-                }
-                .padding(.horizontal, 4)
-            }
-        }
-    }
 
     // MARK: Friends' latest spots: a big photo card each. Tap one to open that visit (the spot, with their take up top);
     // hold it to see their Passport, remove, report or block.
@@ -243,67 +202,32 @@ struct FriendsView: View {
         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
     }
 
-    // MARK: Your friends: one row each, no box. Avatar, name, spots, their latest and when; opens their Passport.
+    // MARK: Your friends: the three who logged last, then See all.
 
     private var yourFriends: some View {
-        let latest = Dictionary(grouping: store.friendVisits, by: \.friend.id).compactMapValues { $0.max { $0.visitDate < $1.visitDate } }
-        let rows: [(friend: Friend, summary: FriendSummary, last: FriendVisit?)] = store.friends.map { f in
-            let s = profiles.summary(f, store: store)
-            let last = [s.visits.first, latest[f.id]].compactMap { $0 }.max { $0.visitDate < $1.visitDate }
-            return (f, s, s.sharing ? last : nil)
-        }
-        .sorted { a, b in
-            let x = a.last?.visitDate ?? .distantPast, y = b.last?.visitDate ?? .distantPast
-            return x != y ? x > y : a.friend.name.localizedCaseInsensitiveCompare(b.friend.name) == .orderedAscending
-        }
+        let rows = FriendListRow.rows(store: store, profiles: profiles)
         return VStack(alignment: .leading, spacing: 8) {
             EmberTitle(title: "Your friends", count: rows.count > 1 ? "\(rows.count)" : nil)
             EmberRowGroup {
-                ForEach(rows, id: \.friend.id) { r in
-                    ZoomLink(value: Route.friend(r.friend)) { friendRow(r.friend, r.summary, last: r.last) }
+                ForEach(rows.prefix(3)) { r in
+                    ZoomLink(value: Route.friend(r.friend)) { FriendListRow(row: r) }
                         .buttonStyle(.row)
                         .accessibilityHint("Opens \(first(r.friend.name))'s Passport")
                         .contextMenu { friendActions(r.friend) }
                 }
+                if rows.count > 3 {
+                    NavigationLink(value: AllFriendsPage()) {
+                        HStack {
+                            Text("See all \(rows.count) friends").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.kicker)
+                            Spacer(minLength: 8)
+                            EmberChevron()
+                        }
+                        .frame(minHeight: 52)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row)
+                }
             }
-        }
-    }
-
-    private func friendRow(_ f: Friend, _ s: FriendSummary, last: FriendVisit?) -> some View {
-        let line: String = !s.sharing ? "Keeps their visits private"
-            : last.map { "\($0.place.name)\($0.withYou == true ? " · with you" : "") · \(ago($0.visitDate))" } ?? "Nothing logged yet"
-        return HStack(spacing: 14) {
-            Avatar(friend: f, size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if s.sharing {
-                Text("\(s.spots) \(s.spots == 1 ? "spot" : "spots")").font(.system(.subheadline)).monospacedDigit()
-                    .foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
-            }
-            EmberChevron()
-        }
-        .padding(.vertical, 12)
-        .frame(minHeight: 64)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    /// "today", "yesterday", "3 days ago", "2 weeks ago", then the date.
-    private func ago(_ d: Date) -> String {
-        let cal = Calendar.current
-        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
-        switch days {
-        case ..<1: return "today"
-        case 1: return "yesterday"
-        case 2..<7: return "\(days) days ago"
-        case 7..<14: return "a week ago"
-        case 14..<31: return "\(days / 7) weeks ago"
-        default:
-            return cal.isDate(d, equalTo: .now, toGranularity: .year) ? d.formatted(.dateTime.day().month(.abbreviated))
-                                                                      : d.formatted(.dateTime.day().month(.abbreviated).year())
         }
     }
 
@@ -322,9 +246,14 @@ struct FriendsView: View {
             if order.isEmpty {
                 Text("Quiet in here. Nobody's logged anything in the last month.").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
             } else {
-                ForEach(Array(order.enumerated()), id: \.offset) { i, vs in
+                // A few lines, so the page stays short; the rest open in place.
+                ForEach(Array((allNews ? order : Array(order.prefix(3))).enumerated()), id: \.offset) { i, vs in
                     if i > 0 { Hairline() }
                     summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, span: span)
+                }
+                if order.count > 3, !allNews {
+                    TextLink(title: "\(order.count - 3) more") { withAnimation(.snappy) { allNews = true } }
+                        .frame(minHeight: 44)
                 }
             }
         }
@@ -417,8 +346,9 @@ struct FriendSpotCard: View {
                     Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
                         .padding(.horizontal, 10).frame(height: 24)
                         .background {
+                            // Solid, not glass: glass turns pale over a bright photo and the white word vanishes.
                             if visit.rating == .obsessed { EmberFill(shape: Capsule(), glow: false) }
-                            else { GlassFill(shape: Capsule(), dark: false, shadow: false) }
+                            else { Capsule().fill(.black.opacity(0.62)) }
                         }
                 }
             }

@@ -1,0 +1,348 @@
+import SwiftUI
+
+// MARK: - Your friends, in full: the page behind "See all" on Friends
+
+struct AllFriendsPage: Hashable {}
+
+struct AllFriendsView: View {
+    var onOpen: (Friend) -> Void
+    @EnvironmentObject var store: Store
+    @ObservedObject private var profiles = FriendProfiles.shared
+    @State private var query = ""
+    @State private var blocking: Friend?
+    @State private var removing: Friend?
+    @State private var reporting: Friend?
+    @State private var adding = false
+
+    var body: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let rows = FriendListRow.rows(store: store, profiles: profiles)
+            .filter { q.isEmpty || $0.friend.name.localizedCaseInsensitiveContains(q) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if rows.isEmpty {
+                    Text(q.isEmpty ? "No friends yet." : "Nobody called that.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 24)
+                } else {
+                    EmberRowGroup {
+                        ForEach(rows) { r in
+                            ZoomLink(value: Route.friend(r.friend)) { FriendListRow(row: r) }
+                                .buttonStyle(.row)
+                                .contextMenu {
+                                    Button("See their Passport", systemImage: "person.crop.circle") { onOpen(r.friend) }
+                                    Button("Remove friend", systemImage: "person.badge.minus") { removing = r.friend }
+                                    Button("Report", systemImage: "flag") { reporting = r.friend }
+                                    Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = r.friend }
+                                }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.margin).padding(.bottom, 40)
+            .readableColumn()
+            .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reporting)
+        }
+        .background(Theme.ground)
+        .navigationTitle("Your friends")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Add friends", systemImage: "person.badge.plus") { adding = true }.labelStyle(.iconOnly).tint(Theme.primaryText)
+            }
+        }
+        .sheet(isPresented: $adding) { AddFriendsSheet() }
+        .searchable(text: $query, prompt: "Find a friend")
+        .refreshable { await store.pullFriends(); await profiles.loadAll(store.friends) }
+        .task { await profiles.loadAll(store.friends) }
+    }
+}
+
+/// One friend: avatar, name, their latest and when, and how many spots.
+struct FriendListRow: View {
+    struct Row: Identifiable {
+        let friend: Friend, summary: FriendSummary, last: FriendVisit?
+        var id: String { friend.id }
+    }
+    let row: Row
+
+    /// Whoever logged last comes first, then by name.
+    @MainActor static func rows(store: Store, profiles: FriendProfiles) -> [Row] {
+        let latest = Dictionary(grouping: store.friendVisits, by: \.friend.id).compactMapValues { $0.max { $0.visitDate < $1.visitDate } }
+        return store.friends.map { f in
+            let s = profiles.summary(f, store: store)
+            let last = [s.visits.first, latest[f.id]].compactMap { $0 }.max { $0.visitDate < $1.visitDate }
+            return Row(friend: f, summary: s, last: s.sharing ? last : nil)
+        }
+        .sorted { a, b in
+            let x = a.last?.visitDate ?? .distantPast, y = b.last?.visitDate ?? .distantPast
+            return x != y ? x > y : a.friend.name.localizedCaseInsensitiveCompare(b.friend.name) == .orderedAscending
+        }
+    }
+
+    var body: some View {
+        let s = row.summary
+        let line: String = !s.sharing ? "Keeps their visits private"
+            : row.last.map { "\($0.place.name)\($0.withYou == true ? " · with you" : "") · \(Self.ago($0.visitDate))" } ?? "Nothing logged yet"
+        HStack(spacing: 14) {
+            Avatar(friend: row.friend, size: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if s.sharing {
+                Text("\(s.spots) \(s.spots == 1 ? "spot" : "spots")").font(.system(.subheadline)).monospacedDigit()
+                    .foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
+            }
+            EmberChevron()
+        }
+        .padding(.vertical, 12)
+        .frame(minHeight: 64)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "today", "yesterday", "3 days ago", "2 weeks ago", then the date.
+    static func ago(_ d: Date) -> String {
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
+        switch days {
+        case ..<1: return "today"
+        case 1: return "yesterday"
+        case 2..<7: return "\(days) days ago"
+        case 7..<14: return "a week ago"
+        case 14..<31: return "\(days / 7) weeks ago"
+        default:
+            return cal.isDate(d, equalTo: .now, toGranularity: .year) ? d.formatted(.dateTime.day().month(.abbreviated))
+                                                                      : d.formatted(.dateTime.day().month(.abbreviated).year())
+        }
+    }
+}
+
+// MARK: - Remove, block and report, asked from the list they were held on
+
+private struct FriendActionDialogs: ViewModifier {
+    @EnvironmentObject var store: Store
+    @Binding var blocking: Friend?
+    @Binding var removing: Friend?
+    @Binding var reporting: Friend?
+    private func shown(_ b: Binding<Friend?>) -> Binding<Bool> { Binding(get: { b.wrappedValue != nil }, set: { if !$0 { b.wrappedValue = nil } }) }
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(blocking.map { "Block \($0.name)? You'll stop being friends and won't see each other's visits." } ?? "",
+                                isPresented: shown($blocking), titleVisibility: .visible) {
+                Button("Block", role: .destructive) { if let b = blocking { Task { await store.block(b) } } }
+            }
+            .confirmationDialog(removing.map { "Remove \($0.name) as a friend? You'll stop seeing each other's spots." } ?? "",
+                                isPresented: shown($removing), titleVisibility: .visible) {
+                Button("Remove", role: .destructive) { if let f = removing { Task { await store.removeFriend(f) } } }
+            }
+            .confirmationDialog(reporting.map { "What's wrong with \(TasteMatch.first($0.name))'s account?" } ?? "",
+                                isPresented: shown($reporting), titleVisibility: .visible) {
+                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                    Button(label) { if let f = reporting { Task { await store.report(visit: nil, user: f, reason: reason) } } }
+                }
+            }
+    }
+}
+
+extension View {
+    func friendActionDialogs(blocking: Binding<Friend?>, removing: Binding<Friend?>, reporting: Binding<Friend?>) -> some View {
+        modifier(FriendActionDialogs(blocking: blocking, removing: removing, reporting: reporting))
+    }
+}
+
+// MARK: - Adding friends: your link, your code, your contacts and their code, in one place
+
+struct AddFriendsSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var contacts = false
+    @State private var entering = false
+    @State private var code = ""
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 28) {
+                    FriendCodeCard(onContacts: { contacts = true }, onEnterCode: { entering = true })
+                    PhoneFindCard()
+                }
+                .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
+            }
+            .background(Theme.ground)
+            .navigationTitle("Add friends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+        }
+        .presentationBackground(Theme.ground)
+        .sheet(isPresented: $contacts, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
+        .alert("Add a friend by code", isPresented: $entering) {
+            TextField("MAYA4821", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            Button("Send request") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
+            Button("Cancel", role: .cancel) { code = "" }
+        } message: { Text("Their code is their name and a number, like MAYA4821, on their profile in Chili. They get a request and say yes. They don't need yours.") }
+        .sessionErrors()
+    }
+}
+
+// MARK: - Requests: who's asking, and who you've asked
+
+struct RequestsPage: Hashable {}
+
+/// "Requested": tap to take the request back.
+struct RequestedButton: View {
+    let friend: Friend
+    var onCancelled: () -> Void = {}
+    @EnvironmentObject var store: Store
+    @State private var asking = false
+    var body: some View {
+        Button { asking = true } label: { Label("Requested", systemImage: "clock") }
+            .buttonStyle(.glass(height: 38))
+            .accessibilityHint("Cancels your request")
+            .confirmationDialog("Cancel your request to \(TasteMatch.first(friend.name))?", isPresented: $asking, titleVisibility: .visible) {
+                Button("Cancel request", role: .destructive) {
+                    withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) }
+                    onCancelled()
+                }
+                Button("Keep it", role: .cancel) {}
+            }
+    }
+}
+
+/// One person asking: face, name, what you share, then Accept or Not now.
+struct RequestRow: View {
+    let friend: Friend
+    var onAccepted: (Friend) -> Void
+    @EnvironmentObject var store: Store
+    @State private var working = false
+    private var first: String { TasteMatch.first(friend.name) }
+
+    /// "3 friends in common · 42 spots"
+    static func line(_ f: Friend) -> String {
+        let shared = f.mutualFriends.flatMap { $0 > 0 ? "\($0) \($0 == 1 ? "friend" : "friends") in common" : nil }
+        let spots = f.spots.flatMap { $0 > 0 ? "\($0) \($0 == 1 ? "spot" : "spots")" : nil }
+        return [shared, spots].compactMap { $0 }.joined(separator: " · ").ifEmpty("Wants to be friends")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Avatar(friend: friend, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(Self.line(friend)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 10) {
+                EmberButton(title: working ? "Adding…" : "Accept", height: 40) { accept() }
+                    .disabled(working)
+                    .accessibilityLabel("Accept \(friend.name)")
+                Button("Not now") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) } }
+                    .buttonStyle(GlassButtonStyle(height: 40, wide: true))
+                    .accessibilityLabel("Not now, \(friend.name)")
+                    .accessibilityHint("Hides the request. They aren't told.")
+            }
+        }
+        .padding(.vertical, 14)
+        .transition(.opacity)
+    }
+
+    /// Yes: a word to say so, then their spots.
+    private func accept() {
+        working = true
+        Task {
+            let ok = await store.acceptRequest(friend)
+            working = false
+            guard ok else { return }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            store.banner = "You and \(first) are friends now."
+            onAccepted(store.friends.first { $0.id == friend.id } ?? friend)
+        }
+    }
+}
+
+/// On Friends, only when there's someone waiting: the first two, and See all for the rest.
+struct RequestsCard: View {
+    var onAccepted: (Friend) -> Void
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let n = store.incoming.count
+        VStack(alignment: .leading, spacing: 4) {
+            if n > 0 {
+                EmberTitle(title: n == 1 ? "1 person wants to be friends" : "\(n) people want to be friends").padding(.bottom, 2)
+                ForEach(Array(store.incoming.prefix(2).enumerated()), id: \.element.id) { i, f in
+                    if i > 0 { Hairline() }
+                    RequestRow(friend: f, onAccepted: onAccepted)
+                }
+                if n > 2 || !store.outgoing.isEmpty { Hairline() }
+            }
+            if n > 2 || !store.outgoing.isEmpty {
+                NavigationLink(value: RequestsPage()) {
+                    HStack {
+                        Text(n > 0 ? "See all requests" : "\(store.outgoing.count) \(store.outgoing.count == 1 ? "request" : "requests") sent")
+                            .font(.system(.body, weight: .semibold)).foregroundStyle(n > 0 ? Ember.kicker : Ember.ink)
+                        Spacer(minLength: 8)
+                        EmberChevron()
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+struct RequestsView: View {
+    var onAccepted: (Friend) -> Void
+    @EnvironmentObject var store: Store
+    @State private var adding = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 4) {
+                    EmberTitle(title: "Want to be friends", count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
+                    if store.incoming.isEmpty {
+                        Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 6)
+                    }
+                    ForEach(Array(store.incoming.enumerated()), id: \.element.id) { i, f in
+                        if i > 0 { Hairline() }
+                        RequestRow(friend: f, onAccepted: onAccepted)
+                    }
+                }
+                if !store.outgoing.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        EmberTitle(title: "Sent", count: "\(store.outgoing.count)")
+                        ForEach(Array(store.outgoing.enumerated()), id: \.element.id) { i, f in
+                            if i > 0 { Hairline() }
+                            HStack(spacing: 12) {
+                                Avatar(friend: f, size: 44)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text("Waiting for a yes").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                                }
+                                Spacer(minLength: 8)
+                                Button("Cancel") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                                    .buttonStyle(.glass(height: 38))
+                                    .accessibilityLabel("Cancel your request to \(f.name)")
+                            }
+                            .padding(.vertical, 12)
+                        }
+                    }
+                }
+                EmberButton(title: "Add friends", icon: "person.badge.plus") { adding = true }
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationTitle("Requests")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await store.pullFriends() }
+        .task { await store.pullFriends() }
+        .sheet(isPresented: $adding) { AddFriendsSheet() }
+    }
+}

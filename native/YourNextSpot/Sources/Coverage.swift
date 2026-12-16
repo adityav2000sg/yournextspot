@@ -3,15 +3,71 @@ import CoreLocation
 
 // MARK: - Where you are: Home is about the city you're standing in
 
+/// The city the phone is in, city-level only: what Home's label and Showdown use.
+struct HereCity: Codable, Equatable {
+    let name: String
+    /// ISO code ("SG").
+    let country: String
+    let lat: Double, lng: Double
+    /// The US state in full ("Texas"), when there is one.
+    var state: String? = nil
+    private enum CodingKeys: String, CodingKey { case name, country, lat, lng }
+
+    /// "Singapore", "Dubai"; a US city with its state, "Galveston, Texas".
+    var label: String { state.map { $0 == name ? name : "\(name), \($0)" } ?? name }
+    var centre: CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
+
+    init(name: String, country: String, lat: Double, lng: Double, state: String? = nil) {
+        self.name = name; self.country = country; self.state = state
+        // Two decimals is about a kilometre: the city, not the street.
+        self.lat = (lat * 100).rounded() / 100; self.lng = (lng * 100).rounded() / 100
+    }
+    init?(_ m: CLPlacemark, at c: CLLocationCoordinate2D) {
+        let cc = m.isoCountryCode ?? ""
+        guard let name = Place.cityState(country: cc, lat: c.latitude, lng: c.longitude) ?? m.locality ?? m.subAdministrativeArea ?? m.administrativeArea, !name.isEmpty else { return nil }
+        self.init(name: name, country: cc, lat: c.latitude, lng: c.longitude,
+                  state: cc == "US" ? m.administrativeArea.map { Self.states[$0] ?? $0 } : nil)
+    }
+
+    private static let states: [String: String] = [
+        "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado", "CT": "Connecticut",
+        "DE": "Delaware", "DC": "DC", "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana",
+        "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts",
+        "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada",
+        "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina", "ND": "North Dakota",
+        "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania", "PR": "Puerto Rico", "RI": "Rhode Island", "SC": "South Carolina",
+        "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
+        "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
+    ]
+}
+
 /// Which of your cities you're in right now. Home's lists follow it; the map still shows everywhere.
 @MainActor
 final class Whereabouts: ObservableObject {
     static let shared = Whereabouts()
     /// Nil until we have a fix. False when none of your spots is within 50 km.
     @Published private(set) var nearby: Bool?
-    /// The town you're in, when it isn't one of yours ("Vienna"), so Home can say so.
-    @Published private(set) var hereName: String?
     @Published private(set) var here: CLLocationCoordinate2D?
+    /// The city you're standing in, yours or not.
+    @Published private(set) var city: HereCity?
+    /// The town you're in, when it isn't one of yours ("Vienna"), so Home can say so.
+    var hereName: String? { nearby == false ? city?.name : nil }
+    private var namedAt: CLLocation?
+
+    /// The city the phone is in now. Looked up again only once you've moved a couple of kilometres.
+    @discardableResult
+    func current() async -> HereCity? {
+        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return city }
+        here = c
+        let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        if city != nil, let namedAt, namedAt.distance(from: me) < 2000 { return city }
+        if let m = try? await CLGeocoder().reverseGeocodeLocation(me).first, let found = HereCity(m, at: c) {
+            city = found; namedAt = me
+        } else if let namedAt, namedAt.distance(from: me) > 50_000 {
+            city = nil   // moved a long way and can't name it yet: say nothing rather than the last city
+        }
+        return city
+    }
 
     /// Switch Home to the city of yours you're in: the one whose spot is nearest you, within 50 km.
     /// Nothing that close: Home shows the nearest city you have spots in, and says so.
@@ -24,13 +80,35 @@ final class Whereabouts: ObservableObject {
             let d = me.distance(from: CLLocation(latitude: p.lat, longitude: p.lng))
             if d < (best?.d ?? .infinity) { best = (p.cityKey, d) }
         }
-        guard let best, store.cities.contains(where: { $0.id == best.id }) else { nearby = nil; return }
-        nearby = best.d < 50_000
-        if best.id != store.cityID { store.cityID = best.id }
-        if nearby == false, hereName == nil {
-            hereName = (try? await CLGeocoder().reverseGeocodeLocation(me).first?.locality) ?? nil
-        } else if nearby == true {
-            hereName = nil
+        if let best, store.cities.contains(where: { $0.id == best.id }) {
+            nearby = best.d < 50_000
+            if best.id != store.cityID { store.cityID = best.id }
+        } else { nearby = nil }
+        await current()
+    }
+}
+
+/// Home's first line: where you are, big and plain. Your location when we have it; otherwise the city Home is showing.
+struct CityLabel: View {
+    @EnvironmentObject var store: Store
+    @ObservedObject private var where_ = Whereabouts.shared
+    var body: some View {
+        let live = where_.city?.label ?? (AppConfig.demo ? store.city.name : nil)
+        let name = live ?? (store.city.id.isEmpty ? nil : store.city.name)
+        if let name {
+            HStack(spacing: 10) {
+                Image(systemName: live == nil ? "map.fill" : "location.fill").scaledFont(13, .bold, cap: 1.3).foregroundStyle(.white)
+                    .frame(width: 28, height: 28).emberFill(Circle(), glow: false)
+                Text(name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .contentTransition(.opacity)
+            }
+            .padding(.leading, 8).padding(.trailing, 18).frame(minHeight: 44)
+            .glass(Capsule(), dark: false)
+            .animation(.easeOut(duration: 0.25), value: name)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(live == nil ? "Showing \(name)" : "You're in \(name)")
+            .accessibilityAddTraits(.isHeader)
         }
     }
 }

@@ -226,12 +226,12 @@ struct FriendsLeaderboard: View {
                 withAnimation(.easeOut(duration: 0.25)) { metricRaw = m.rawValue }
             } label: {
                 Text(m.label).font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(metric == m ? Theme.onPrimary : Ember.ink)
+                    .foregroundStyle(metric == m ? Ember.selectedText : Ember.ink)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, minHeight: 40)
                     .background {
-                        if metric == m { Capsule().fill(Ember.ink) } else { Capsule().fill(Ember.ink.opacity(0.06)) }
+                        if metric == m { Capsule().fill(Ember.selectedFill) } else { Capsule().fill(Ember.ink.opacity(0.06)) }
                     }
                     .contentShape(Capsule())
             }

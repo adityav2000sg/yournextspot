@@ -84,7 +84,7 @@ enum Sample {
     }
 }
 
-/// The spots demo mode shows, wherever it shows them: Sample, Where should we go?, shared visits, onboarding.
+/// The spots demo mode shows, wherever it shows them: Sample, shared visits, onboarding.
 /// The ids are the same in both sets, so the demo's links between them (a shared visit, a friend's post) hold.
 enum DemoSpots {
     /// Singapore's demo: the phone's region is Singapore, or `-city singapore` asked for it.

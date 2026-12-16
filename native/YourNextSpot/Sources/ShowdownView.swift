@@ -253,6 +253,9 @@ struct SDFace: View {
 struct SDLobbyScreen: View {
     @EnvironmentObject var sd: Showdown
     @State private var inviting = false
+    @State private var pickingCity = false
+    @State private var askingStart = false
+    @Environment(\.scenePhase) private var scene
     @ObservedObject private var nearby = Nearby.shared
     @StateObject private var faceTime = GroupStateObserver()
 
@@ -261,6 +264,7 @@ struct SDLobbyScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     header(room)
+                    cityCard(room)
                     codeCard(room)
                     if room.players.count == 1 {
                         SDCodeEntry()
@@ -277,6 +281,9 @@ struct SDLobbyScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) { bottom(room) }
             .onAppear { nearby.browse() }
+            .task { await sd.updateHere() }
+            .onChange(of: scene) { _, p in if p == .active { Task { await sd.updateHere() } } }
+            .sheet(isPresented: $pickingCity) { SDCityPicker(current: room.city?.name).presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
             .sheet(isPresented: $inviting) { SDInviteSheet().presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
             .animation(.easeInOut(duration: 0.25), value: room.players.count == 1)
             .animation(.easeInOut(duration: 0.25), value: nearby.games)
@@ -294,6 +301,66 @@ struct SDLobbyScreen: View {
                 Text("Give friends your code, or type theirs. Everyone swipes, the top four face off, and Chili names a winner. About two minutes.")
                     .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    // MARK: The city
+
+    /// Someone in the game is somewhere else, and nobody has said "play anyway" yet.
+    private func unsettled(_ room: SDRoom) -> Bool {
+        room.allHere == false && room.city.map { !sd.awayAccepted.contains(awayKey(room, $0)) } ?? false
+    }
+    private func awayKey(_ room: SDRoom, _ c: SDCity) -> String {
+        ([c.name] + room.players.filter { $0.away == true }.map(\.id).sorted()).joined(separator: "|")
+    }
+    private func playAnyway(_ room: SDRoom) {
+        guard let c = room.city else { return }
+        _ = withAnimation(.easeOut(duration: 0.2)) { sd.awayAccepted.insert(awayKey(room, c)) }
+    }
+    /// "Mei is in Dubai", "You're in Dubai", "Mei and Arjun are somewhere else".
+    private func awayLine(_ room: SDRoom) -> String {
+        let away = room.players.filter { $0.away == true }
+        guard away.count == 1, let p = away.first else {
+            let names = away.prefix(2).map { $0.id == sd.meID ? "you" : $0.name }.joined(separator: ", ")
+            return away.count > 2 ? "\(names) and \(away.count - 2) more are somewhere else." : "Elsewhere right now: \(names)."
+        }
+        let place = p.city.map { "in \($0)" } ?? "somewhere else"
+        return p.id == sd.meID ? "You're \(place)." : "\(p.name) is \(place)."
+    }
+
+    @ViewBuilder private func cityCard(_ room: SDRoom) -> some View {
+        if let city = room.city {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "mappin.and.ellipse").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(.white)
+                        .frame(width: 40, height: 40).emberFill(Circle(), glow: false)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("This Showdown is for").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text(city.name).font(Typo.display(24)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 8)
+                    if sd.isHost {
+                        Button("Change city") { pickingCity = true }.buttonStyle(.textLink).fixedSize()
+                    }
+                }
+                if unsettled(room) {
+                    Hairline()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Not everyone's in \(city.name)").font(Typo.headline).foregroundStyle(Ember.ink)
+                        Text("\(awayLine(room)) Every spot will be in \(city.name). Play for \(city.name) anyway?")
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    EmberButton(title: "Continue", height: 44) { playAnyway(room) }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        } else if sd.isHost {
+            // No location: the host can still say where.
+            GlassButton(title: "Pick the city", icon: "mappin.and.ellipse") { pickingCity = true }
         }
     }
 
@@ -326,22 +393,23 @@ struct SDLobbyScreen: View {
                         .frame(width: 92, height: 92)
                         .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Friends in the room see this game on their Chili. Anyone else can scan, type the code or tap your link, from any city.")
+                        Text("Friends in the room see this game on their Chili. Anyone else can scan, type the code or tap your link.")
                             .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                // Invite friends gets the full width, so it never breaks onto two lines beside the others.
+                if Session.shared.user != nil, !Store.shared.friends.isEmpty {
+                    Button { inviting = true } label: { Label("Invite friends", systemImage: "person.2.fill").lineLimit(1).minimumScaleFactor(0.8) }
+                        .buttonStyle(EmberButtonStyle(height: 48, wide: true))
+                }
                 HStack(spacing: 10) {
-                    if Session.shared.user != nil, !Store.shared.friends.isEmpty {
-                        Button { inviting = true } label: { Label("Invite friends", systemImage: "person.2.fill") }
-                            .buttonStyle(EmberButtonStyle(height: 48, wide: true))
-                    }
                     ShareLink(item: url, message: Text("Where are we going? Join my Chili Showdown, code \(room.code)")) {
-                        Label("Send link", systemImage: "paperplane.fill")
+                        Label("Send link", systemImage: "paperplane.fill").lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .buttonStyle(GlassButtonStyle(height: 48, wide: true))
                     if faceTime.isEligibleForGroupSession {
                         Button { Task { await sd.shareOnFaceTime() } } label: {
-                            Label("SharePlay", systemImage: "shareplay")
+                            Label("SharePlay", systemImage: "shareplay").lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .buttonStyle(GlassButtonStyle(height: 48, wide: true))
                     }
@@ -366,7 +434,7 @@ struct SDLobbyScreen: View {
                         VStack(spacing: 6) {
                             SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.c(0xFF8E5E) : nil)
                             Text(p.id == sd.meID ? "You" : p.name).font(Typo.caption.weight(.medium)).lineLimit(1)
-                            Text(p.offered == 0 ? "Picking…" : "\(p.offered) in").font(Typo.caption).foregroundStyle(.secondary)
+                            Text(p.away == true ? (p.city ?? "Away") : p.offered == 0 ? "Picking…" : "\(p.offered) in").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .frame(width: 68)
                         .transition(.opacity)
@@ -405,7 +473,7 @@ struct SDLobbyScreen: View {
                             .buttonStyle(.pressable)
                     }
                 }
-                Text("We'll add up to ten places near you that fit, on top of everyone's hit lists.")
+                Text(room.city.map { "We'll add up to ten places in \($0.name) that fit, on top of everyone's hit lists." } ?? "We'll add up to ten places near you that fit, on top of everyone's hit lists.")
                     .font(Typo.secondary).foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 8) {
@@ -468,8 +536,12 @@ struct SDLobbyScreen: View {
     @ViewBuilder private func bottom(_ room: SDRoom) -> some View {
         VStack(spacing: 8) {
             if sd.isHost {
-                PrimaryButton(title: room.players.count == 1 ? "Start anyway" : "Start the showdown", icon: "flame.fill") { Task { await sd.start() } }
+                PrimaryButton(title: room.players.count == 1 ? "Start anyway" : "Start the showdown", icon: "flame.fill") { if unsettled(room) { askingStart = true } else { Task { await sd.start() } } }
                     .disabled(sd.busy)
+                    .confirmationDialog("Not everyone's in \(room.city?.name ?? "the same city"). Play for \(room.city?.name ?? "it") anyway?", isPresented: $askingStart, titleVisibility: .visible) {
+                        Button("Play anyway") { playAnyway(room); Task { await sd.start() } }
+                        Button("Change city") { pickingCity = true }
+                    }
                 if room.players.count == 1 {
                     Text("Works solo too, but it's better with company.").font(Typo.caption).foregroundStyle(.secondary)
                 }
@@ -684,7 +756,7 @@ struct SDSwipeCard: View {
         let label = Text(word == "YES" ? "I'd go" : "Nah").scaledFont(17, .bold, cap: 1.8).foregroundStyle(.white)
             .padding(.horizontal, 18).frame(height: 42)
         Group {
-            if word == "YES" { label.emberFill(Capsule()) } else { label.glass(Capsule(), dark: true, shadow: false) }
+            if word == "YES" { label.emberFill(Capsule()) } else { label.background(.black.opacity(0.62), in: Capsule()) }
         }
         .padding(20)
     }

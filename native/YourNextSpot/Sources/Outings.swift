@@ -671,10 +671,10 @@ struct BillSplitEditor: View {
                         withAnimation(.snappy) { mode = m; if changed, m != .even { fill(m) } }
                     } label: {
                         Text(m.label).font(.system(.subheadline, weight: .semibold))
-                            .foregroundStyle(mode == m ? Theme.onPrimary : Ember.ink)
+                            .foregroundStyle(mode == m ? Ember.selectedText : Ember.ink)
                             .frame(maxWidth: .infinity, minHeight: 40)
                             .background {
-                                if mode == m { Capsule().fill(Ember.ink) } else { Capsule().fill(Ember.ink.opacity(0.06)) }
+                                if mode == m { Capsule().fill(Ember.selectedFill) } else { Capsule().fill(Ember.ink.opacity(0.06)) }
                             }
                     }
                     .buttonStyle(.plain)

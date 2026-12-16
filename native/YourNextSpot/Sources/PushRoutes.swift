@@ -17,6 +17,11 @@ enum PushRoutes {
             router.tab = "friends"
             router.openJoined = JoinedRef(id: id, name: joinedName(title))
             return true
+        case "friends" where info["event"] == "request" || title.localizedCaseInsensitiveContains("wants to be friends"):
+            router.tab = "friends"
+            router.openRequests = true
+            Task { await Store.shared.pullFriends() }
+            return true
         case "digest":
             router.tab = "friends"
             return true
@@ -132,8 +137,10 @@ struct JoinedSheet: View {
             Group {
                 switch state {
                 case "requested":
-                    Label("Request sent. They say yes.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .frame(minHeight: 50)
+                    VStack(alignment: .leading, spacing: 8) {
+                        RequestedButton(friend: person) { withAnimation(.easeOut(duration: 0.2)) { state = nil } }
+                        Text("They get your request and say yes.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    }
                 case "friends":
                     Label("You're friends now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         .frame(minHeight: 50)
@@ -160,7 +167,7 @@ struct JoinedSheet: View {
         await store.saving("Couldn't send the request.") {
             let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())
             withAnimation(.easeOut(duration: 0.2)) { state = r.status == "friends" ? "friends" : "requested" }
-            if r.status == "friends" { await Store.shared.pullFriends() }
+            await Store.shared.pullFriends()
         }
     }
 }

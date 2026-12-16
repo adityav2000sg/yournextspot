@@ -10,9 +10,8 @@ struct HomeView: View {
     @State private var showAll = false
     @State private var searchFilter: Experience? = nil
     @ObservedObject private var router = AppRouter.shared
+    @ObservedObject private var where_ = Whereabouts.shared
     @State private var showSurprise = Launch.has("-surprise")
-    /// "Where should we go?": pick friends, get spots that suit everyone. `-together` opens it (screenshots).
-    @State private var showTogether = Launch.has("-together")
     /// Explore: spots around you or any area (Recommend opens it). `-explore` opens it on launch (screenshots).
     @State private var showNow = ExploreView.launchOpen
     @State private var showImport = Launch.has("-import")
@@ -118,7 +117,7 @@ struct HomeView: View {
                 // A section with nothing to show leaves no gap (TidyStack).
                 TidyStack {
                     if empty {
-                        TopBar(title: store.city.id.isEmpty ? "Your spots" : store.city.name, subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                        TopBar(title: where_.city?.label ?? (store.city.id.isEmpty ? "Your spots" : store.city.name), subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                             .padding(.horizontal, Theme.margin)
                             .padding(.top, top + 8)
                         // A newer Chili on the App Store, or what's new in this one.
@@ -138,12 +137,6 @@ struct HomeView: View {
 
                     HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
-
-                    // With friends: pick who's coming and get a few spots that suit all of you.
-                    if !store.friends.isEmpty {
-                        WhereShouldWeGoRow { showTogether = true }
-                            .padding(.horizontal, Theme.margin).gapAbove(20)
-                    }
 
                     // A new account's first restaurant, café and bar.
                     FirstThreeCard(onSearch: { e in searchFilter = e; showSearch = true })
@@ -223,9 +216,6 @@ struct HomeView: View {
             // Explore fades in and out over Home, no slide.
             .fullScreenCover(isPresented: $showNow) {
                 ExploreView { withoutSlide { showNow = false } }.presentationBackground(.clear)
-            }
-            .sheet(isPresented: $showTogether) {
-                WhereShouldWeGoSheet { p in path.append(.place(p)) }.environmentObject(store)
             }
             // Surprise me: one tap, no questions, a reveal, then the spot.
             .fullScreenCover(isPresented: $showSurprise) {

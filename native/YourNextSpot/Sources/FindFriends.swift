@@ -86,6 +86,10 @@ final class FindFriendsModel: ObservableObject {
         #endif
     }
 
+    func cancelled(_ m: ContactMatch) {
+        if let i = onChili.firstIndex(where: { $0.match.id == m.id }) { onChili[i].match.status = "none" }
+    }
+
     func add(_ m: ContactMatch) async {
         struct R: Decodable { let status: String }
         guard let i = onChili.firstIndex(where: { $0.match.id == m.id }) else { return }
@@ -95,7 +99,7 @@ final class FindFriendsModel: ObservableObject {
             let r: R = try await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
             // Look it up again: the list may have changed while the request was out.
             if let j = self.onChili.firstIndex(where: { $0.match.id == m.id }) { self.onChili[j].match.status = r.status }
-            if r.status == "friends" { await Store.shared.pullFriends() }
+            await Store.shared.pullFriends()
         }
         // It didn't go through: don't claim it did (Retry on the toast sends it again).
         if !sent, let j = onChili.firstIndex(where: { $0.match.id == m.id }) { onChili[j].match.status = before }
@@ -247,7 +251,7 @@ struct FindFriendsView: View {
         case "friends":
             Label("Friends", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.secondary)
         case "requested":
-            Text("Requested").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.secondary)
+            RequestedButton(friend: m.friend) { model.cancelled(m) }
         default:
             Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)

@@ -138,6 +138,9 @@ struct HomeView: View {
                     HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
+                    // Spots near you that friends have logged and you haven't: one tap on a verdict.
+                    BeenThereCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
+
                     // A new account's first restaurant, café and bar.
                     FirstThreeCard(onSearch: { e in searchFilter = e; showSearch = true })
                         .padding(.horizontal, Theme.margin).gapAbove(Self.section)

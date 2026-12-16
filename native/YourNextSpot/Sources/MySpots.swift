@@ -93,16 +93,11 @@ struct MySpotsView: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         var counts: [String: Int] = [:]
         for v in store.visits { counts[Outlet.key(v.place), default: 0] += 1 }
-        return store.visits.filter { v in
-            guard kind == nil || v.place.experience == kind else { return false }
-            guard filter.admits(v, visitsHere: counts[Outlet.key(v.place)] ?? 1) else { return false }
-            if q.isEmpty { return true }
-            return [v.place.name, v.place.area, v.place.city, v.place.cuisine, v.note].contains { $0.localizedCaseInsensitiveContains(q) }
-                || v.vibes.contains { $0.localizedCaseInsensitiveContains(q) }
-                || v.with.contains { $0.localizedCaseInsensitiveContains(q) }
-                || v.orderItems.contains { $0.name.localizedCaseInsensitiveContains(q) }
-                || store.friends.contains { v.withIds.contains($0.id) && $0.name.localizedCaseInsensitiveContains(q) }
+        let pool = store.visits.filter { v in
+            (kind == nil || v.place.experience == kind) && filter.admits(v, visitsHere: counts[Outlet.key(v.place)] ?? 1)
         }
+        // "that ramen in Tokyo", "the bar with Sam", "cocktails last month"
+        return HistorySearch.matching(q, pool, names: Dictionary(store.friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }))
     }
 
     /// One row per spot: its best verdict, every visit counted, and the outlet you went to last.
@@ -361,7 +356,7 @@ struct MySpotsView: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                 .accessibilityHidden(true)
-            TextField("", text: $query, prompt: Text(mode == .spots ? "Search your spots" : "Search your visits").foregroundStyle(Ember.ink2))
+            TextField("", text: $query, prompt: Text(mode == .spots ? "Try \u{201C}the bar with Sam\u{201D}" : "Try \u{201C}dinner last month\u{201D}").foregroundStyle(Ember.ink2))
                 .font(.system(.body)).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .focused($searching).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {

@@ -73,7 +73,7 @@ struct HomeHero: View {
 
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
-                    CityLabel()
+                    NavigationLink(value: Route.trips) { CityLabel(opens: true) }.buttonStyle(.pressable).accessibilityHint("Plan a trip")
                     Spacer(minLength: 0)
                     ProfileCircle(showProfile: $showProfile)
                 }

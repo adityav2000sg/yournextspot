@@ -453,6 +453,8 @@ enum LocalData {
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
         TotalSurprise.reset()
+        BeenThere.shared.reset()
+        TripPlans.shared.reset()
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         ReviewAsk.reset()

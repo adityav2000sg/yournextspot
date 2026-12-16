@@ -1,7 +1,7 @@
 import SwiftUI
 import MapKit
 
-// MARK: - Picking the city a Showdown is for (the host only): where you are, your cities, or any city in the world
+// MARK: - Picking a city (for a Showdown, the host only; for a trip): where you are, your cities, or any in the world
 
 @MainActor
 private final class CitySearch: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
@@ -29,9 +29,10 @@ private final class CitySearch: NSObject, ObservableObject, MKLocalSearchComplet
     }
 }
 
-struct SDCityPicker: View {
+struct CityPicker: View {
+    var title = "Which city?"
     let current: String?
-    @EnvironmentObject var sd: Showdown
+    var onPick: (HereCity) async -> Void
     @Environment(\.dismiss) private var dismiss
     @StateObject private var search = CitySearch()
     @ObservedObject private var where_ = Whereabouts.shared
@@ -66,7 +67,7 @@ struct SDCityPicker: View {
             }
             .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Any city")
             .background(Theme.ground)
-            .navigationTitle("Which city?")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
@@ -75,7 +76,7 @@ struct SDCityPicker: View {
     private func choose(_ c: HereCity?) async {
         guard let c else { missed = true; return }
         busy = true
-        await sd.setCity(c)
+        await onPick(c)
         busy = false
         dismiss()
     }

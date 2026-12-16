@@ -41,14 +41,13 @@ enum Retention {
     }
 }
 
-// MARK: - Once a day: the evening check-in, your weekly run, and Monday's week
+// MARK: - Once a day: the evening check-in, and Monday's week
 //
 // All local, all rescheduled every time you leave the app (logging always ends with leaving it), so each one
 // carries today's numbers and a log today takes today's check-in back. Never two on the same day:
 // - Evening check-in: at the time you usually log (8:30pm until we know), only on days you haven't logged.
 //   Two evenings at most are queued, so if you ignore two in a row Chili goes quiet until the three-day
 //   comeback note. A Smart nudges "How was it?" (it names the place) takes that day's check-in back.
-// - Sunday 6pm: the check-in becomes "Keep your 6-week run going" when this week is still empty.
 // - Monday 9am: "Last week, rated." when last week had a visit. No check-in that evening.
 
 enum CheckIn {
@@ -79,23 +78,6 @@ enum CheckIn {
         return (m / 60, m % 60)
     }
 
-    /// Weeks in a row with a visit, Monday to Sunday. This week counts once it has one; until then the run is
-    /// still alive from last week.
-    static func streak(_ visits: [Visit], now: Date = .now) -> (weeks: Int, thisWeek: Bool) {
-        let cal = weeks
-        let starts = Set(visits.compactMap { cal.dateInterval(of: .weekOfYear, for: $0.visitDate)?.start })
-        guard var week = cal.dateInterval(of: .weekOfYear, for: now)?.start else { return (0, false) }
-        let thisWeek = starts.contains(week)
-        if !thisWeek { week = cal.date(byAdding: .weekOfYear, value: -1, to: week) ?? week }
-        var n = 0
-        while starts.contains(week) {
-            n += 1
-            guard let prev = cal.date(byAdding: .weekOfYear, value: -1, to: week) else { break }
-            week = prev
-        }
-        return (n, thisWeek)
-    }
-
     static func id(for day: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: day)
         return prefix + "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
@@ -116,7 +98,6 @@ enum CheckIn {
             guard await Notify.allowed else { return }
             let cal = Calendar.current, now = Date.now
             let today = cal.startOfDay(for: now)
-            let run = streak(visits, now: now)
 
             // Monday 9am: last week, rated. Skipped when the 1st's month recap lands the same day.
             var mondayTaken: Date?
@@ -131,7 +112,10 @@ enum CheckIn {
                     c.title = "Last week, rated."
                     var body = "\(spotsN) \(spotsN == 1 ? "spot" : "spots")"
                     if let best, best.rating.rawValue >= Rating.solid.rawValue { body += ". Best was \(best.place.name), \(best.rating.word)" }
-                    if run.thisWeek && run.weeks >= 2 { body += ". \(run.weeks) weeks in a row" }
+                    // How many were somewhere new.
+                    let before = Set(visits.filter { $0.visitDate < week.start }.map { Outlet.key($0.place) })
+                    let fresh = Set(these.map { Outlet.key($0.place) }).subtracting(before).count
+                    if fresh > 0 { body += ". \(fresh) new to you" }
                     c.body = body + "."
                     c.sound = .default
                     c.threadIdentifier = "recap"
@@ -150,21 +134,14 @@ enum CheckIn {
             var queued = 0
             for offset in 0..<3 where queued < 2 {
                 guard let day = cal.date(byAdding: .day, value: offset, to: today),
-                      var when = cal.date(bySettingHour: h, minute: m, second: 0, of: day) else { continue }
+                      let when = cal.date(bySettingHour: h, minute: m, second: 0, of: day) else { continue }
                 if offset == 0 && loggedToday { continue }
                 if day == mondayTaken { continue }
                 if cal.component(.day, from: day) == 1 && Notify.enabled(.recap) { continue }
                 let c = UNMutableNotificationContent()
-                // Sunday, with this week still empty and a run to lose: say so, a little earlier.
-                if cal.component(.weekday, from: day) == 1, !run.thisWeek, run.weeks >= 2 {
-                    when = cal.date(bySettingHour: 18, minute: 0, second: 0, of: day) ?? when
-                    c.title = "Keep your \(run.weeks)-week run going"
-                    c.body = "Nothing logged this week yet. One spot today keeps it alive."
-                } else {
-                    let line = lines[(cal.ordinality(of: .day, in: .era, for: day) ?? 0) % lines.count]
-                    c.title = line.0
-                    c.body = closeTo(spots).map { "\($0) more and you're at \($0 + spots) spots. " + line.1 } ?? line.1
-                }
+                let line = lines[(cal.ordinality(of: .day, in: .era, for: day) ?? 0) % lines.count]
+                c.title = line.0
+                c.body = closeTo(spots).map { "\($0) more and you're at \($0 + spots) spots. " + line.1 } ?? line.1
                 guard when > now.addingTimeInterval(10 * 60) else { continue }
                 c.sound = .default
                 c.threadIdentifier = "nudges"

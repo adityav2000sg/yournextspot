@@ -697,6 +697,15 @@ final class Store: ObservableObject {
 
     /// Visits this month, wherever they were.
     var monthCount: Int { visits.filter { Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: .month) }.count }
+    /// Places first logged this calendar month, a brand with several outlets once. Old visits brought in with their
+    /// own dates count for the month they happened, not this one.
+    var newThisMonth: Int {
+        guard let start = Calendar.current.dateInterval(of: .month, for: .now)?.start else { return 0 }
+        // Newest first, so this month is the front of the list.
+        let now = Set(visits.prefix { $0.visitDate >= start }.map { Outlet.key($0.place) })
+        guard !now.isEmpty else { return 0 }
+        return now.subtracting(visits.drop { $0.visitDate >= start }.map { Outlet.key($0.place) }).count
+    }
     /// The cities Home isn't framed on, busiest first: what the strip under the map offers.
     var otherCities: [City] { cities.filter { $0.id != city.id } }
     /// One pin per place, everywhere you've been or want to go: what the maps draw.

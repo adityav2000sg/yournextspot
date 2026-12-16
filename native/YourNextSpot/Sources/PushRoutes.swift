@@ -28,6 +28,16 @@ enum PushRoutes {
                 Task { await Crews.shared.load() }
             }
             return true
+        case "hottakes":
+            // Your year is ready (or on its last day): Hot Takes itself.
+            router.tab = "passport"
+            router.openRecap = true
+            return true
+        case "newyear":
+            // Where to on New Year's: the crew it names, or Home.
+            if let id = info["crewId"], !id.isEmpty { return open(kind: "crew", info: info, title: title) }
+            router.tab = "home"
+            return true
         case "list":
             // A list you edit with friends ("Priya added Kiln"): the push names its server id, which this phone keeps
             // on each list. Not here yet (you've just been added): catch up first, then open it. Else Home.

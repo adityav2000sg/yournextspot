@@ -31,7 +31,7 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .favourites: "Places you loved, when you're back in their city after a while."
         case .howWasIt: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on)."
         case .friends: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want."
-        case .checkIn: "Once a day around when you usually log, only on days you haven't. On Sundays, a heads-up if your weekly run is about to end."
+        case .checkIn: "Once a day around when you usually log, only on days you haven't."
         case .recap: "Mondays: last week in one line. On the 1st: last month in numbers."
         case .comeback: "If you haven't logged anything for a few days."
         case .fridayPlan: "Fridays at 5pm: a spot from your hit list for tonight."

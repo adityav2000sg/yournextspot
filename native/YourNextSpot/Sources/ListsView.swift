@@ -12,16 +12,16 @@ struct SaveToListSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    ListRow(icon: "bookmark.fill", name: "Hit list", count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
+                    ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
                         withAnimation(.snappy) {
                             let on = !store.wantToGo.contains(place)
-                            store.undoable(on ? "Added \(place.name) to your Hit list" : "Took \(place.name) off your Hit list") { store.setHitList(place, on: on) }
+                            store.undoable(on ? String(localized: "Added \(place.name) to your Hit list") : String(localized: "Took \(place.name) off your Hit list")) { store.setHitList(place, on: on) }
                         }
                     }
                     ForEach(store.lists) { l in
                         ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
                             withAnimation(.snappy) {
-                                store.undoable(l.placeIDs.contains(place.id) ? "Took \(place.name) off \(l.name)" : "Added \(place.name) to \(l.name)") { store.toggle(place, in: l) }
+                                store.undoable(l.placeIDs.contains(place.id) ? String(localized: "Took \(place.name) off \(l.name)") : String(localized: "Added \(place.name) to \(l.name)")) { store.toggle(place, in: l) }
                             }
                         }
                     }
@@ -48,8 +48,8 @@ struct SaveToListSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
-                ListNameSheet(title: "New list", action: "Create") { name in
-                    withAnimation(.snappy) { _ = store.undoable("Made \(name) with \(place.name) in it") { store.newList(name, with: place) } }
+                ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
+                    withAnimation(.snappy) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
                 }
             }
         }
@@ -65,7 +65,7 @@ struct ListNameSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @FocusState private var focused: Bool
-    private let ideas = ["Date night", "Laptop cafés", "Cheap and cheerful", "Out-of-towners", "Late night"]
+    private let ideas = [String(localized: "Date night"), String(localized: "Laptop cafés"), String(localized: "Cheap and cheerful"), String(localized: "Out-of-towners"), String(localized: "Late night")]
 
     var body: some View {
         NavigationStack {
@@ -123,7 +123,7 @@ struct ListRow: View {
                     .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(Typo.headline)
-                    Text(count == 1 ? "1 spot" : "\(count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("\(count) spots").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -177,7 +177,7 @@ struct ListCard: View {
                 Text(name).font(Typo.headline).lineLimit(1)
             }
             let n = count ?? places.count
-            Text(n == 1 ? "1 spot" : "\(n) spots").font(Typo.secondary).foregroundStyle(.secondary)
+            Text("\(n) spots").font(Typo.secondary).foregroundStyle(.secondary)
         }
         .frame(width: 150, alignment: .leading)
         .foregroundStyle(Theme.ink)
@@ -251,14 +251,12 @@ struct ListDetailView: View {
         withAnimation(.easeOut(duration: 0.2)) { selecting = false; picked = [] }
     }
 
-    private func spots(_ n: Int) -> String { n == 1 ? "1 spot" : "\(n) spots" }
-
     /// Ticked spots onto another list and off this one, as one change Undo takes back.
     private func move(to id: String, named target: String) {
         let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
         guard !chosen.isEmpty else { return }
         withAnimation(.snappy) {
-            store.undoable("Moved \(spots(chosen.count)) to \(target)") {
+            store.undoable(String(localized: "Moved \(chosen.count) spots to \(target)")) {
                 for p in chosen { store.set(p, inList: id, on: true); store.set(p, inList: listID, on: false) }
             }
         }
@@ -269,19 +267,19 @@ struct ListDetailView: View {
         let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
         guard !chosen.isEmpty else { return }
         withAnimation(.snappy) {
-            store.undoable("Took \(spots(chosen.count)) off \(name)") { for p in chosen { store.set(p, inList: listID, on: false) } }
+            store.undoable(String(localized: "Took \(chosen.count) spots off \(name)")) { for p in chosen { store.set(p, inList: listID, on: false) } }
         }
         endSelecting()
     }
 
     private func remove(_ p: Place, from name: String) {
-        withAnimation(.snappy) { store.undoable("Took \(p.name) off \(name)") { store.set(p, inList: listID, on: false) } }
+        withAnimation(.snappy) { store.undoable(String(localized: "Took \(p.name) off \(name)")) { store.set(p, inList: listID, on: false) } }
     }
 
     var body: some View {
         let list = store.lists.first { $0.id == listID }
         let places = store.places(inList: listID)
-        let name = isHitList ? "Hit list" : (list?.name ?? "List")
+        let name = isHitList ? String(localized: "Hit list") : (list?.name ?? String(localized: "List"))
         // Only places in the city Home is showing get hours: that's the clock we know.
         let zone: TimeZone? = RightNow.zone
         ScrollView {
@@ -289,14 +287,15 @@ struct ListDetailView: View {
                 if isHitList || list != nil {
                     // A list you edit together: who with ("With Priya"), or whose it is.
                     if let list, let line = list.withLine(except: Session.shared.user?.id ?? (AppConfig.demo ? "demo" : nil)) {
-                        Label(list.isEditor ? "\(line). \(list.owner.map { ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) + "'s list" } ?? "Their list")." : "\(line).",
+                        let whose = !list.isEditor ? "" : " " + (list.owner.map { String(localized: "\(WantReasons.first($0.name))'s list.") } ?? String(localized: "Their list."))
+                        Label("\(line)." + whose,
                               systemImage: "person.2.fill")
                             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
                             .padding(.top, 4)
                     }
                     if places.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            Poster(line: "Nothing here yet.", size: 30)
+                            Poster(line: String(localized: "Nothing here yet."), size: 30)
                             Text(isHitList ? "Spots you want to try land here." : "Fill it with spots you've been to or want to try.")
                                 .font(.system(.body)).foregroundStyle(Ember.ink2)
                         }
@@ -304,7 +303,7 @@ struct ListDetailView: View {
                     } else {
                         let all = places
                         let places = shown(all)
-                        let count = openNow ? "\(places.count) of \(all.count) open now" : (all.count == 1 ? "1 spot" : "\(all.count) spots")
+                        let count = openNow ? String(localized: "\(places.count) of \(all.count) open now") : String(localized: "\(all.count) spots")
                         WantNowBar(openNow: $openNow, nearest: $nearest)
                         Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .contentTransition(.numericText())
@@ -331,7 +330,7 @@ struct ListDetailView: View {
                                 .swipeRow("list-\(p.id)", [
                                     .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
                                     .addToList { saving = p },
-                                    .delete("Remove") { remove(p, from: name) },
+                                    .delete(String(localized: "Remove")) { remove(p, from: name) },
                                 ])
                                 .contextMenu {
                                     Button("Add to another list", systemImage: "folder.badge.plus") { saving = p }
@@ -343,7 +342,7 @@ struct ListDetailView: View {
                             }
                         }
                     }
-                    if !selecting { EmberButton(title: "Add spots", icon: "plus") { adding = true }.padding(.top, 6) }
+                    if !selecting { EmberButton(title: String(localized: "Add spots"), icon: "plus") { adding = true }.padding(.top, 6) }
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
@@ -362,7 +361,7 @@ struct ListDetailView: View {
         .sensoryFeedback(.selection, trigger: picked)
         .sensoryFeedback(.impact(weight: .light), trigger: selecting)
         .sheet(isPresented: $moving) {
-            ListPickerSheet(title: "Move \(spots(picked.count)) to…", excluding: listID) { id, target in move(to: id, named: target) }
+            ListPickerSheet(title: String(localized: "Move \(picked.count) spots to…"), excluding: listID) { id, target in move(to: id, named: target) }
         }
         .toolbar {
             if !places.isEmpty {
@@ -388,7 +387,7 @@ struct ListDetailView: View {
                         if list?.isShared == true {
                             Button("Stop sharing", systemImage: "eye.slash") {
                                 menuTaps += 1
-                                Task { if await store.setShared(listID, on: false) { store.banner = "The link doesn't open it any more." } }
+                                Task { if await store.setShared(listID, on: false) { store.banner = String(localized: "The link doesn't open it any more.") } }
                             }
                         }
                         // Friends who can add and take off spots with you.
@@ -402,17 +401,18 @@ struct ListDetailView: View {
                     .confirmationDialog(list?.collaborators?.isEmpty == false ? "Delete this list? The people you edit it with lose it too."
                                                                                : "Delete this list? The spots stay in your history.",
                                         isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button("Delete list", role: .destructive) { if let list { store.undoable("Deleted \(list.name)") { store.deleteList(list) }; dismiss() } }
+                        Button("Delete list", role: .destructive) { if let list { store.undoable(String(localized: "Deleted \(list.name)")) { store.deleteList(list) }; dismiss() } }
                     }
-                    .confirmationDialog("Leave \(list?.name ?? "this list")? It goes from your lists. \(list?.owner.map { ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) + " keeps it." } ?? "")",
+                    .confirmationDialog((list.map { String(localized: "Leave \($0.name)? It goes from your lists.") } ?? String(localized: "Leave this list? It goes from your lists."))
+                                            + (list?.owner.map { " " + String(localized: "\(WantReasons.first($0.name)) keeps it.") } ?? ""),
                                         isPresented: $confirmLeave, titleVisibility: .visible) {
-                        Button("Leave list", role: .destructive) { if let list { store.leaveList(list); store.banner = "You've left \(list.name)."; dismiss() } }
+                        Button("Leave list", role: .destructive) { if let list { store.leaveList(list); store.banner = String(localized: "You've left \(list.name)."); dismiss() } }
                     }
                 }
             }
         }
         .sheet(isPresented: $renaming) {
-            ListNameSheet(title: "Rename list", action: "Save", initial: list?.name ?? "") { new in store.undoable("Renamed it \(new)") { store.renameList(listID, to: new) } }
+            ListNameSheet(title: String(localized: "Rename list"), action: String(localized: "Save"), initial: list?.name ?? "") { new in store.undoable(String(localized: "Renamed it \(new)")) { store.renameList(listID, to: new) } }
         }
         .sheet(isPresented: $adding) { AddSpotsSheet(listID: listID, name: name) }
         .sheet(isPresented: $editors) { ListEditorsSheet(listID: listID) }
@@ -473,7 +473,7 @@ struct ListSpotRow: View {
 
     private var what: String {
         let area = (place.areaName ?? place.area).ifEmpty(place.city)
-        return [place.realCuisine ?? place.experience.single, area].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// "Open · closes 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
@@ -493,7 +493,7 @@ struct ListSpotRow: View {
 
     @ViewBuilder private var facts: some View {
         let h = hours
-        let fact = h == nil ? (info ?? PlaceInfoStore.shared.cached(place))?.facts.first?.text : nil
+        let fact = h == nil ? (info ?? PlaceInfoStore.shared.cached(place))?.facts.first.map { loc($0.text) } : nil
         let rest = [h?.detail, place.price.isEmpty ? nil : place.price, distance, fact].compactMap { $0 }
         if been || h != nil || !rest.isEmpty {
             HStack(spacing: 6) {
@@ -534,7 +534,7 @@ struct AddSpotsSheet: View {
         NavigationStack {
             List(shown) { p in
                 let on = inList.contains(p.id)
-                Button { withAnimation(.snappy) { store.undoable(on ? "Took \(p.name) off" : "Added \(p.name)") { store.set(p, inList: listID, on: !on) } } } label: {
+                Button { withAnimation(.snappy) { store.undoable(on ? String(localized: "Took \(p.name) off") : String(localized: "Added \(p.name)")) { store.set(p, inList: listID, on: !on) } } } label: {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 2) {

@@ -33,7 +33,7 @@ struct WatchHome: View {
         return VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").font(WatchEmber.display(40, relativeTo: .largeTitle)).foregroundStyle(WatchEmber.hot)
                 .contentTransition(.numericText())
-            Text(n == 1 ? "spot this month" : "spots this month").font(.footnote).foregroundStyle(WatchEmber.ink2)
+            Text("Spots this month").font(.footnote).foregroundStyle(WatchEmber.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .listRowBackground(Color.clear)
@@ -115,9 +115,9 @@ private struct NearbyRow: View {
     }
 
     private var status: (text: String, color: Color)? {
-        if spot.open == true { return ("Open now", WatchEmber.open) }
+        if spot.open == true { return (String(localized: "Open now"), WatchEmber.open) }
         if let at = spot.opensAt { return (at, WatchEmber.ink3) }
-        if spot.open == false { return ("Shut for today", WatchEmber.ink3) }
+        if spot.open == false { return (String(localized: "Shut for today"), WatchEmber.ink3) }
         return nil
     }
 }
@@ -168,9 +168,9 @@ struct RateView: View {
 
     private func done(_ o: WatchLink.Outcome, _ v: Verdict) -> some View {
         let line: String = switch o {
-        case .phone, .server: "On your map. Add photos and dishes on your iPhone."
-        case .queued: "Saved. It goes on your map when your iPhone's back in reach."
-        case .gone: "Already sorted on your iPhone."
+        case .phone, .server: String(localized: "On your map. Add photos and dishes on your iPhone.")
+        case .queued: String(localized: "Saved. It goes on your map when your iPhone's back in reach.")
+        case .gone: String(localized: "Already sorted on your iPhone.")
         }
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {

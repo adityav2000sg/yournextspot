@@ -29,7 +29,7 @@ struct PinVerdictBar: View {
                     Text(place.name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
                 }
                 Spacer()
-                IconCircle(icon: "xmark", label: "Close", size: 34, action: close)
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 34, action: close)
             }
             HStack(spacing: 8) {
                 ForEach(Self.order) { r in
@@ -63,7 +63,7 @@ struct PinVerdictBar: View {
     private func log(_ r: Rating) {
         let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: .now, moment: place.experience.moment(at: .now),
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
-        store.undoable("Logged \(place.name): \(r.word)") { _ = store.log(v, rankPosition: nil) }
+        store.undoable(String(localized: "Logged \(place.name): \(r.word)")) { _ = store.log(v, rankPosition: nil) }
         withAnimation(.easeOut(duration: 0.2)) { logged = r }
         Haptics.verdictSaved()
         Task { try? await Task.sleep(for: .seconds(0.9)); close() }

@@ -17,7 +17,7 @@ struct SearchAddView: View {
     /// Surprise me: the full-screen reveal.
     @State private var surprise = false
     @State private var note: String?
-    @State private var nearTitle = "Near you"
+    @State private var nearTitle = String(localized: "Near you")
     @State private var expanded: Set<String> = []
     /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
     @State private var allVisits = false
@@ -58,7 +58,7 @@ struct SearchAddView: View {
                             }
                         }
                         if !store.cityWants.isEmpty && near.isEmpty {
-                            ResultGroup(title: "On your hit list") {
+                            ResultGroup(title: String(localized: "On your hit list")) {
                                 ForEach(Array(store.cityWants.prefix(4).enumerated()), id: \.element.id) { i, p in
                                     ZoomLink(value: Route.place(p)) { PlaceResultRow(place: p, here: apple.here, badge: nil) }
                                         .buttonStyle(.pressable).staggerIn(i)
@@ -110,7 +110,7 @@ struct SearchAddView: View {
     }
 
     private func badge(_ p: Place) -> String? {
-        store.visited(p) ? "Been" : (store.wantToGo.contains(p) ? "Hit list" : nil)
+        store.visited(p) ? String(localized: "Been") : (store.wantToGo.contains(p) ? String(localized: "Hit list") : nil)
     }
 
     private var field: some View {
@@ -138,12 +138,12 @@ struct SearchAddView: View {
     /// Everything fits on one line, nothing cut off at the edge. "Near me" is the pin at the end.
     private var filters: some View {
         HStack(spacing: 8) {
-            Button { filter = nil } label: { TagChip(text: "All", selected: filter == nil) }
+            Button { filter = nil } label: { TagChip(text: String(localized: "All"), selected: filter == nil) }
             ForEach(Experience.allCases) { e in
                 Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
             }
             Spacer(minLength: 0)
-            Button { note = nil; nearTitle = "Near you"; apple.query = ""; apple.findNearby() } label: {
+            Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 40, height: 38).glass(Capsule(), shadow: false)
                     .frame(height: 44).contentShape(Rectangle())
@@ -204,8 +204,8 @@ struct SearchAddView: View {
             return (byCity[a]?.count ?? 0) > (byCity[b]?.count ?? 0)
         }
         var out: [(String, [OutletGroup])] = []
-        if !near.isEmpty { out.append(("Near you", groups(near))) }
-        for c in cityOrder { out.append((c.isEmpty ? "Elsewhere" : "In \(c)", groups(byCity[c]!))) }
+        if !near.isEmpty { out.append((String(localized: "Near you"), groups(near))) }
+        for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : "In \(c)", groups(byCity[c]!))) }
         return out
     }
 
@@ -258,7 +258,7 @@ struct SearchAddView: View {
     @ViewBuilder private var results: some View {
         let known = indexMatches
         if !known.isEmpty {
-            ResultGroup(title: "Your spots") {
+            ResultGroup(title: String(localized: "Your spots")) {
                 ForEach(Array(known.enumerated()), id: \.element.id) { i, p in
                     ZoomLink(value: Route.place(p)) {
                         PlaceResultRow(place: p, here: apple.here, badge: badge(p))
@@ -271,7 +271,7 @@ struct SearchAddView: View {
         // Your own history: a dish, a note, who came, the city or a vibe. A spot already above isn't repeated here.
         let history = HistorySearch.find(apple.query, in: store, kind: filter, skipping: Set(known.map(\.id)))
         if !history.isEmpty {
-            ResultGroup(title: "Your visits") {
+            ResultGroup(title: String(localized: "Your visits")) {
                 ForEach(Array(history.prefix(allVisits ? history.count : 5).enumerated()), id: \.element.id) { i, h in
                     ZoomLink(value: Route.place(h.visit.place)) { HistoryHitRow(hit: h) }
                         .buttonStyle(.pressable)
@@ -349,7 +349,7 @@ struct SearchAddView: View {
             let show = groups.isEmpty ? hidden : strong
             let mine = store.places.filter { $0.experience != filter && $0.name.lowercased().contains(q) }
             if !show.isEmpty || !mine.isEmpty {
-                ResultGroup(title: "Not \(filter.name.lowercased()), but did you mean") {
+                ResultGroup(title: filter.notThese) {
                     ForEach(mine) { p in
                         ZoomLink(value: Route.place(p)) {
                             PlaceResultRow(place: p, here: apple.here, badge: badge(p))
@@ -372,7 +372,7 @@ struct SearchAddView: View {
                 && !store.places.contains { $0.name.caseInsensitiveCompare(c.title) == .orderedSame }
         }
         if !others.isEmpty && !apple.loading && apple.items.count < 3 {
-            ResultGroup(title: "Did you mean") {
+            ResultGroup(title: String(localized: "Did you mean")) {
                 ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
                     Button {
                         Task {
@@ -438,11 +438,11 @@ struct SearchAddView: View {
             }
             .staggerIn(0)
             HStack(spacing: 10) {
-                Button(action: pasteLink) { WayTile(icon: "link", title: "Paste a link", sub: "Maps, Google") }.staggerIn(1)
-                PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: "From a photo", sub: "We'll find it") }.staggerIn(2)
+                Button(action: pasteLink) { WayTile(icon: "link", title: String(localized: "Paste a link"), sub: String(localized: "Maps, Google")) }.staggerIn(1)
+                PhotosPicker(selection: $photoItem, matching: .images) { WayTile(icon: "photo.on.rectangle", title: String(localized: "From a photo"), sub: String(localized: "We'll find it")) }.staggerIn(2)
                 #if !APPCLIP
                 if CameraLog.supported {
-                    Button { note = nil; focused = false; scanning = true } label: { WayTile(icon: "camera.viewfinder", title: "Camera", sub: "Read the sign") }
+                    Button { note = nil; focused = false; scanning = true } label: { WayTile(icon: "camera.viewfinder", title: String(localized: "Camera"), sub: String(localized: "Read the sign")) }
                         .staggerIn(3)
                         .accessibilityHint("Point the camera at a shopfront or menu to find the spot and log it")
                 }
@@ -457,18 +457,18 @@ struct SearchAddView: View {
     private func pasteLink() {
         note = nil
         guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
-            note = "Copy a link first, then tap Paste a link."; return
+            note = String(localized: "Copy a link first, then tap Paste a link."); return
         }
         let found = LinkParser.parse(text)
         if let coord = found.coord {
             Task {
                 if let name = found.name, let hit = await apple.search(name, near: coord).first { path.append(.place(Place(item: hit))) }
-                else { nearTitle = "Around that link"; await apple.nearby(coord) }
+                else { nearTitle = String(localized: "Around that link"); await apple.nearby(coord) }
             }
         } else if let name = found.name {
             apple.query = name
         } else {
-            note = "Couldn't read a place from that link. Type the name instead."
+            note = String(localized: "Couldn't read a place from that link. Type the name instead.")
         }
     }
 
@@ -486,14 +486,14 @@ struct SearchAddView: View {
             }.value
         }()
         guard let gps, var lat = gps[kCGImagePropertyGPSLatitude as String] as? Double, var lng = gps[kCGImagePropertyGPSLongitude as String] as? Double else {
-            note = "That photo has no location saved. Try another, or search by name."
+            note = String(localized: "That photo has no location saved. Try another, or search by name.")
             return
         }
         if (gps[kCGImagePropertyGPSLatitudeRef as String] as? String) == "S" { lat = -lat }
         if (gps[kCGImagePropertyGPSLongitudeRef as String] as? String) == "W" { lng = -lng }
-        nearTitle = "Where that photo was taken"
+        nearTitle = String(localized: "Where that photo was taken")
         await apple.nearby(CLLocationCoordinate2D(latitude: lat, longitude: lng))
-        if apple.nearbyItems.isEmpty { note = "Nothing to eat or drink right where that was taken." }
+        if apple.nearbyItems.isEmpty { note = String(localized: "Nothing to eat or drink right where that was taken.") }
     }
 }
 
@@ -682,8 +682,8 @@ struct PlaceResultRow: View {
         let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
         // Straight-line distance from where you are, to the nearest 10 m (no road-style rounding that makes
         // a whole street read "30 m").
-        if m < 1000 { return "\(max(10, Int((m / 10).rounded()) * 10)) m" }
-        return String(format: "%.1f km", m / 1000)
+        if m < 1000 { return String(localized: "\(max(10, Int((m / 10).rounded()) * 10)) m") }
+        return String(localized: "\((m / 1000).formatted(.number.precision(.fractionLength(1)).grouping(.never))) km")
     }
 
     var body: some View {
@@ -699,7 +699,7 @@ struct PlaceResultRow: View {
                     }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(line.ifEmpty(place.experience.single)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
@@ -733,7 +733,7 @@ struct OutletGroupRow: View {
                     .frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                        Text(["\(group.items.count) spots", group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)
@@ -753,7 +753,7 @@ struct SearchingPulse: View {
     let city: String?
     @State private var breathe = false
     private var lines: [String] {
-        ["Checking every street…", city.map { "Asking around \($0)…" } ?? "Asking around…", "Peeking into kitchens…", "Reading the menus…"]
+        [String(localized: "Checking every street…"), city.map { String(localized: "Asking around \($0)…") } ?? String(localized: "Asking around…"), String(localized: "Peeking into kitchens…"), String(localized: "Reading the menus…")]
     }
     var body: some View {
         VStack(spacing: 18) {

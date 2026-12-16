@@ -184,12 +184,16 @@ enum Coverage {
         }
         return Dictionary(grouping: rows, by: code).map { k, v in
             CountryRow(code: k, flag: City.flag(k),
-                       name: Locale.current.localizedString(forRegionCode: k) ?? (k.isEmpty ? "Elsewhere" : k),
+                       name: Locale.current.localizedString(forRegionCode: k) ?? (k.isEmpty ? String(localized: "Elsewhere") : k),
                        cities: v.sorted { $0.spots > $1.spots })
         }
         .sorted { $0.spots != $1.spots ? $0.spots > $1.spots : $0.name < $1.name }
     }
 }
+
+/// The words of a counted label ("12 spots" gives "spots"), for a number drawn big with its word underneath: the
+/// translation picks the right plural from the whole phrase.
+func countLabel(_ phrase: String) -> String { String(phrase.drop { !$0.isLetter }) }
 
 /// The full breakdown: every country, its cities, and how much of each you've done, overall and by kind.
 struct CoverageView: View {
@@ -199,9 +203,10 @@ struct CoverageView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 0) {
-                    stat("\(store.spotCount)", store.spotCount == 1 ? "spot overall" : "spots overall")
-                    stat("\(countries.flatMap(\.cities).count)", countries.flatMap(\.cities).count == 1 ? "city" : "cities")
-                    stat("\(countries.filter { !$0.code.isEmpty }.count)", countries.count == 1 ? "country" : "countries")
+                    stat("\(store.spotCount)", countLabel(String(localized: "\(store.spotCount) spots overall")))
+                    let cityCount = countries.flatMap(\.cities).count, countryCount = countries.filter { !$0.code.isEmpty }.count
+                    stat("\(cityCount)", countLabel(String(localized: "\(cityCount) cities")))
+                    stat("\(countryCount)", countLabel(String(localized: "\(countryCount) countries")))
                 }
                 .padding(.vertical, 14)
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -211,7 +216,7 @@ struct CoverageView: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.title)
                             Spacer()
-                            Text("\(c.spots) \(c.spots == 1 ? "spot" : "spots")").font(Typo.secondary).foregroundStyle(.secondary)
+                            Text("\(c.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
                         }
                         ForEach(c.cities) { r in cityCard(r) }
                     }
@@ -236,7 +241,7 @@ struct CoverageView: View {
     private func cityCard(_ r: Coverage.CityRow) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(r.city.name).font(Typo.headline)
+                Text(loc(r.city.name)).font(Typo.headline)
                 Spacer()
                 if let i = r.index, let p = Coverage.percent(r.spots, of: i.total) {
                     Text(p).font(Typo.display(22)).foregroundStyle(Theme.primaryText)
@@ -263,7 +268,7 @@ struct CoverageView: View {
                     }
                 }
             } else {
-                Text("\(r.spots) \(r.spots == 1 ? "spot" : "spots")" + (store.indexUnavailable.contains(r.city.id) ? "." : ". Counting the rest of \(r.city.name)…"))
+                Text(store.indexUnavailable.contains(r.city.id) ? "\(r.spots) spots." : "\(r.spots) spots. Counting the rest of \(loc(r.city.name))…")
                     .font(Typo.caption).foregroundStyle(.secondary)
             }
         }

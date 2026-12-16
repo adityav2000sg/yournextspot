@@ -36,7 +36,7 @@ final class WidgetBridge {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    private func line(_ p: Place) -> String { [p.realCuisine ?? p.experience.single, p.areaName ?? p.cityName].filter { !$0.isEmpty }.joined(separator: " · ") }
+    private func line(_ p: Place) -> String { [loc(p.realCuisine ?? p.experience.single), p.areaName ?? p.cityName].filter { !$0.isEmpty }.joined(separator: " · ") }
 
     private func write() async {
         guard ChiliGroup.folder != nil else { return }

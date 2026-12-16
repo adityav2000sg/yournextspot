@@ -71,8 +71,8 @@ final class MessagesModel: ObservableObject {
 
             let layout = MSMessageTemplateLayout()
             layout.image = Self.bubble(code: r.room.code, host: name)
-            layout.caption = "Where are we going?"
-            layout.subcaption = "Chili Showdown · tap to join"
+            layout.caption = String(localized: "Where are we going?")
+            layout.subcaption = String(localized: "Chili Showdown · tap to join")
             layout.trailingCaption = r.room.code
             let msg = MSMessage(session: MSSession())
             msg.layout = layout
@@ -85,7 +85,7 @@ final class MessagesModel: ObservableObject {
             c.queryItems = [URLQueryItem(name: "id", value: r.me.id), URLQueryItem(name: "s", value: r.me.secret)]
             if let url = c.url { openURL(url) }
         } catch {
-            self.error = "Couldn't start a game. Check your connection and try again."
+            self.error = String(localized: "Couldn't start a game. Check your connection and try again.")
         }
     }
 
@@ -104,10 +104,10 @@ final class MessagesModel: ObservableObject {
             ctx.cgContext.fillEllipse(in: CGRect(x: -90, y: 220, width: 260, height: 260))
             let title = NSAttributedString(string: "VS", attributes: [.font: UIFont.systemFont(ofSize: 150, weight: .heavy), .foregroundColor: cream])
             title.draw(at: CGPoint(x: 44, y: 60))
-            let sub = NSAttributedString(string: host.isEmpty ? "Showdown" : "\(host)'s Showdown",
+            let sub = NSAttributedString(string: host.isEmpty ? "Showdown" : String(localized: "\(host)'s Showdown"),
                                          attributes: [.font: UIFont.systemFont(ofSize: 40, weight: .semibold), .foregroundColor: cream])
             sub.draw(at: CGPoint(x: 48, y: 250))
-            let c = NSAttributedString(string: "Code \(code)", attributes: [.font: UIFont.monospacedSystemFont(ofSize: 34, weight: .semibold), .foregroundColor: cream.withAlphaComponent(0.85)])
+            let c = NSAttributedString(string: String(localized: "Code \(code)"), attributes: [.font: UIFont.monospacedSystemFont(ofSize: 34, weight: .semibold), .foregroundColor: cream.withAlphaComponent(0.85)])
             c.draw(at: CGPoint(x: 48, y: 306))
         }
     }

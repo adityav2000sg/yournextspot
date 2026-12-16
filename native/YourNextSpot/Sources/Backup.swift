@@ -182,15 +182,15 @@ struct BackupRows: View {
     var body: some View {
         Section {
             Button { export(photos: false) } label: {
-                row("doc.badge.arrow.up", "Back up to a file", "Visits, lists, hit list and settings", busy == false)
+                row("doc.badge.arrow.up", String(localized: "Back up to a file"), String(localized: "Visits, lists, hit list and settings"), busy == false)
             }
             if photoCount > 0 {
                 Button { export(photos: true) } label: {
-                    row("photo.on.rectangle", "Back up with photos", "Adds your \(photoCount) \(photoCount == 1 ? "photo" : "photos"). A bigger file.", busy == true)
+                    row("photo.on.rectangle", String(localized: "Back up with photos"), String(localized: "Adds your \(photoCount) photos. A bigger file."), busy == true)
                 }
             }
             Button { taps += 1; picking = true } label: {
-                row("arrow.down.doc", "Restore from a backup", "Pick a .chili file", false)
+                row("arrow.down.doc", String(localized: "Restore from a backup"), String(localized: "Pick a .chili file"), false)
             }
         } header: {
             Text("One-file backup")
@@ -232,7 +232,7 @@ struct BackupRows: View {
         Task {
             file = await BackupFile.write(store: store, photos: photos)
             busy = nil
-            if file == nil { store.fail("Couldn't write the backup. Try again.") }
+            if file == nil { store.fail(String(localized: "Couldn't write the backup. Try again.")) }
         }
     }
 }
@@ -284,20 +284,20 @@ struct BackupRestoreView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(n == 0 ? "You're all caught up." : "\(n) \(n == 1 ? "visit" : "visits") to bring back.")
+                    Text(n == 0 ? "You're all caught up." : "\(n) visits to bring back.")
                         .font(Typo.display(30)).foregroundStyle(Theme.ink)
                     Text("Backed up \(b.exportedAt.formatted(.dateTime.day().month(.wide).year())). Anything already on this phone stays as it is.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 VStack(spacing: 0) {
-                    line("fork.knife", "\(b.visits.count) \(b.visits.count == 1 ? "visit" : "visits")", n == b.visits.count ? "All new here" : "\(n) new here")
+                    line("fork.knife", String(localized: "\(b.visits.count) visits"), n == b.visits.count ? String(localized: "All new here") : String(localized: "\(n) new here"))
                     Hairline().padding(.leading, 52)
-                    line("bookmark.fill", "\(b.wantToGo.count) on your hit list", nil)
+                    line("bookmark.fill", String(localized: "\(b.wantToGo.count) on your hit list"), nil)
                     Hairline().padding(.leading, 52)
-                    line("list.bullet", "\(b.lists.count) \(b.lists.count == 1 ? "list" : "lists")", nil)
+                    line("list.bullet", String(localized: "\(b.lists.count) lists"), nil)
                     if photos > 0 {
                         Hairline().padding(.leading, 52)
-                        line("photo.on.rectangle", "\(photos) \(photos == 1 ? "photo" : "photos")", nil)
+                        line("photo.on.rectangle", String(localized: "\(photos) photos"), nil)
                     }
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -307,7 +307,7 @@ struct BackupRestoreView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 Hairline()
-                EmberButton(title: n == 0 ? "Bring in lists and settings" : "Bring back \(n) \(n == 1 ? "visit" : "visits")", icon: "arrow.down.doc") {
+                EmberButton(title: n == 0 ? String(localized: "Bring in lists and settings") : String(localized: "Bring back \(n) visits"), icon: "arrow.down.doc") {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     result = BackupFile.restore(b, into: store)
                 }
@@ -331,10 +331,10 @@ struct BackupRestoreView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(r.visits + r.lists + r.wants == 0 ? "Nothing missing." : "Back where it belongs.")
                 .font(Typo.display(30)).foregroundStyle(Theme.ink)
-            if r.visits > 0 { Label("\(r.visits) \(r.visits == 1 ? "visit" : "visits") back on your map", systemImage: "fork.knife") }
+            if r.visits > 0 { Label("\(r.visits) visits back on your map", systemImage: "fork.knife") }
             if r.wants > 0 { Label("\(r.wants) on your hit list", systemImage: "bookmark.fill") }
-            if r.lists > 0 { Label("\(r.lists) \(r.lists == 1 ? "list" : "lists") added", systemImage: "list.bullet") }
-            if r.photos > 0 { Label("\(r.photos) \(r.photos == 1 ? "photo" : "photos")", systemImage: "photo.on.rectangle") }
+            if r.lists > 0 { Label("\(r.lists) lists added", systemImage: "list.bullet") }
+            if r.photos > 0 { Label("\(r.photos) photos", systemImage: "photo.on.rectangle") }
             Spacer()
         }
         .font(Typo.body).foregroundStyle(Theme.ink)

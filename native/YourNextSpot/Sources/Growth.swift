@@ -170,7 +170,7 @@ struct InviteAskCard: View {
     var done: (Bool) -> Void
     @State private var name: String?
 
-    private var who: String { name ?? "Someone" }
+    private var who: String { name ?? String(localized: "Someone") }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -234,10 +234,10 @@ final class AppNews: ObservableObject {
     /// The best two or three changes in each version, written for people who'll skim them.
     private static let notes: [String: [String]] = [
         "1.3": [
-            "All your spots in one list: restaurants, cafés and bars, filtered and grouped any way you like.",
-            "Friend requests land on Home: add a code or tap a link, they say yes.",
-            "Smart nudges ask how it was after you've been, so nothing goes unrated.",
-            "Your verdicts and your spending, month by month, in Passport.",
+            String(localized: "All your spots in one list: restaurants, cafés and bars, filtered and grouped any way you like."),
+            String(localized: "Friend requests land on Home: add a code or tap a link, they say yes."),
+            String(localized: "Smart nudges ask how it was after you've been, so nothing goes unrated."),
+            String(localized: "Your verdicts and your spending, month by month, in Passport."),
         ],
     ]
 
@@ -296,7 +296,7 @@ struct AppNewsCards: View {
     var body: some View {
         VStack(spacing: 10) {
             if let v = news.available {
-                card(icon: "arrow.down.app.fill", title: "Chili \(v) is out", close: { news.dismissUpdate() }) {
+                card(icon: "arrow.down.app.fill", title: String(localized: "Chili \(v) is out"), close: { news.dismissUpdate() }) {
                     Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(.secondary)
                     Button { openURL(AppNews.storeURL) } label: {
                         Text("Update").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
@@ -306,7 +306,7 @@ struct AppNewsCards: View {
                 }
             }
             if !news.whatsNew.isEmpty {
-                card(icon: "sparkles", title: "New in Chili \(AppNews.version)", close: { news.dismissWhatsNew() }) {
+                card(icon: "sparkles", title: String(localized: "New in Chili \(AppNews.version)"), close: { news.dismissWhatsNew() }) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(news.whatsNew, id: \.self) { line in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {

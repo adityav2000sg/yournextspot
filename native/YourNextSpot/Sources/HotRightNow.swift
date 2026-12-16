@@ -59,7 +59,7 @@ struct HotRightNowShelf: View {
         Group {
             if !spots.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    EmberTitle(title: "Hot right now", count: "last two weeks").padding(.bottom, 8)
+                    EmberTitle(title: String(localized: "Hot right now"), count: String(localized: "last two weeks")).padding(.bottom, 8)
                     ForEach(Array(spots.enumerated()), id: \.element.id) { i, s in
                         if i > 0 { Hairline() }
                         row(s)
@@ -74,11 +74,11 @@ struct HotRightNowShelf: View {
     }
 
     private func line(_ s: HotRightNow.Spot) -> String {
-        let who = "\(s.count) people logged it"
+        let who = String(localized: "\(s.count) people logged it")
         let f = (s.friends ?? []).map { $0.split(separator: " ").first.map(String.init) ?? $0 }
         guard !f.isEmpty else { return who }
-        let names = f.count == 1 ? f[0] : f.count == 2 ? "\(f[0]) and \(f[1])" : "\(f[0]), \(f[1]) and \(f.count - 2) more"
-        return "\(who) · \(names) went"
+        let names = f.count == 1 ? f[0] : f.count == 2 ? String(localized: "\(f[0]) and \(f[1])") : String(localized: "\(f[0]), \(f[1]) and \(f.count - 2) more")
+        return String(localized: "\(who) · \(names) went")
     }
 
     private func row(_ s: HotRightNow.Spot) -> some View {
@@ -90,7 +90,7 @@ struct HotRightNowShelf: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    Text([p.realCuisine ?? p.experience.single, (p.areaName ?? p.area)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([loc(p.realCuisine ?? p.experience.single), (p.areaName ?? p.area)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     HStack(spacing: 5) {
                         Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(width: 12, height: 12)

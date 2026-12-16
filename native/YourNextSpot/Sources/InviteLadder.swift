@@ -32,7 +32,7 @@ enum InviteLadder {
 
     /// The words that go with the link, everywhere an invite is sent from the ladder.
     static func message(_ link: String) -> String {
-        "Come eat with me on Chili. It's where I keep my best restaurants, cafés and bars. \(link)"
+        String(localized: "Come eat with me on Chili. It's where I keep my best restaurants, cafés and bars. \(link)")
     }
     /// Your invite link (it makes whoever opens it your friend), else the App Store.
     @MainActor static var link: String {
@@ -74,13 +74,13 @@ struct LadderRows: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row(InviteLadder.founding, icon: "seal", title: "Founding stamp", text: "On your Chili card, for your first friend.") { EmptyView() }
+            row(InviteLadder.founding, icon: "seal", title: String(localized: "Founding stamp"), text: String(localized: "On your Chili card, for your first friend.")) { EmptyView() }
             Hairline().padding(.leading, 58)
-            row(InviteLadder.colours, icon: "paintpalette", title: "Ember and Saffron", text: "Two share card colours, yours for good.") {
+            row(InviteLadder.colours, icon: "paintpalette", title: String(localized: "Ember and Saffron"), text: String(localized: "Two share card colours, yours for good.")) {
                 if actions { Button("Try") { tryColours() }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
             }
             Hairline().padding(.leading, 58)
-            row(InviteLadder.scoville, icon: "flame", title: "Scoville finish", text: "A deep chili card, for bringing ten.") {
+            row(InviteLadder.scoville, icon: "flame", title: String(localized: "Scoville finish"), text: String(localized: "A deep chili card, for bringing ten.")) {
                 if actions {
                     Toggle("Scoville on your card", isOn: Binding(get: { finish == "scoville" }, set: { finish = $0 ? "scoville" : "" }))
                         .labelsHidden().tint(Ember.ember)
@@ -101,7 +101,7 @@ struct LadderRows: View {
             .frame(width: 40, height: 40)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(goal) \(goal == 1 ? "friend" : "friends")").font(.caption.weight(.semibold)).foregroundStyle(got ? Ember.kicker : Ember.ink3)
+                Text("\(goal) friends").font(.caption.weight(.semibold)).foregroundStyle(got ? Ember.kicker : Ember.ink3)
                 Text(title).font(.headline).foregroundStyle(got ? Ember.ink : Ember.ink2)
                 Text(text).font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
@@ -136,7 +136,7 @@ struct InviteLadderCard: View {
             Text("Bring friends, get perks").font(Typo.display(22)).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(n == 0 ? "Nobody's joined through you yet. Be the first to bring someone."
-                        : n == 1 ? "1 person joined Chili through you." : "\(n) people joined Chili through you.")
+                        : "\(n) people joined Chili through you.")
                 .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             LadderRows(count: n, coloursGot: InviteReward.unlocked, tryColours: { trying = InviteReward.tryOn(store) })
                 .padding(.top, 6)

@@ -12,22 +12,22 @@ enum ListTier: String, Codable, CaseIterable, Identifiable {
     /// The full name, as people write it in their sheets.
     var label: String {
         switch self {
-        case .everyday: "Everyday Delight"
-        case .treat: "Thoughtful Treat"
-        case .occasion: "Memorable Occasion"
-        case .celebration: "Landmark Celebration"
-        case .crown: "Crown Jewel"
+        case .everyday: String(localized: "Everyday Delight")
+        case .treat: String(localized: "Thoughtful Treat")
+        case .occasion: String(localized: "Memorable Occasion")
+        case .celebration: String(localized: "Landmark Celebration")
+        case .crown: String(localized: "Crown Jewel")
         }
     }
 
     /// For the "What's it for?" chips.
     var short: String {
         switch self {
-        case .everyday: "Everyday"
-        case .treat: "Treat"
-        case .occasion: "Occasion"
-        case .celebration: "Celebrate"
-        case .crown: "Crown Jewel"
+        case .everyday: String(localized: "Everyday")
+        case .treat: String(localized: "Treat")
+        case .occasion: String(localized: "Occasion")
+        case .celebration: String(localized: "Celebrate")
+        case .crown: String(localized: "Crown Jewel")
         }
     }
 

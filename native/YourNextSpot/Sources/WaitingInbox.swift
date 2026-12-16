@@ -122,16 +122,20 @@ enum WaitingInbox {
     static func when(_ d: Date) -> String {
         let cal = Calendar.current
         let evening = cal.component(.hour, from: d) >= 17
-        if cal.isDateInToday(d) { return evening ? "tonight" : "today" }
-        if cal.isDateInYesterday(d) { return evening ? "last night" : "yesterday" }
-        if Date.now.timeIntervalSince(d) < 6 * 86400 { return "on " + d.formatted(.dateTime.weekday(.wide)) }
-        return "on " + d.formatted(.dateTime.day().month(.abbreviated))
+        if cal.isDateInToday(d) { return evening ? String(localized: "tonight") : String(localized: "today") }
+        if cal.isDateInYesterday(d) { return evening ? String(localized: "last night") : String(localized: "yesterday") }
+        return String(localized: "on \(dayName(d))")
+    }
+
+    /// "Sunday" within the last week, "3 Dec" before that.
+    private static func dayName(_ d: Date) -> String {
+        Date.now.timeIntervalSince(d) < 6 * 86400 ? d.formatted(.dateTime.weekday(.wide)) : d.formatted(.dateTime.day().month(.abbreviated))
     }
 
     /// The same, to start a line: "Last night", "Sunday", "3 Dec".
     static func whenStart(_ d: Date) -> String {
-        var s = when(d)
-        if s.hasPrefix("on ") { s.removeFirst(3) }
+        let cal = Calendar.current
+        let s = cal.isDateInToday(d) || cal.isDateInYesterday(d) ? when(d) : dayName(d)
         return s.prefix(1).uppercased() + s.dropFirst()
     }
 
@@ -268,8 +272,8 @@ struct WaitingRow: View {
         case .rate(let p, _, _, _): p.name
         case .invite(let o): o.place.name
         case .friend(let f): f.name
-        case .imports(let n): "\(n) imported \(n == 1 ? "spot" : "spots") to rate"
-        case .trip(let t): "In \(t.city)?"
+        case .imports(let n): String(localized: "\(n) imported spots to rate")
+        case .trip(let t): String(localized: "In \(t.city)?")
         case .match(let m): m.place.name
         }
     }
@@ -277,12 +281,13 @@ struct WaitingRow: View {
     private var subtitle: String {
         switch item.kind {
         case .rate(_, let d, let bookings, _):
-            "\(WaitingInbox.whenStart(d)), \(bookings.isEmpty ? "you were there" : "from your calendar")"
-        case .invite(let o): "\(o.inviterName) logged it with you \(WaitingInbox.when(o.visitDate))"
-        case .friend: "Wants to be friends. Say yes and you see each other's spots."
-        case .imports: "One tap each and they're on your map"
-        case .trip(let t): "\(t.places.count) \(t.places.count == 1 ? "spot" : "spots") your friends love here"
-        case .match(let m): "You and \(m.friends.first?.first ?? "a friend") both want to try it"
+            bookings.isEmpty ? String(localized: "\(WaitingInbox.whenStart(d)), you were there")
+                : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
+        case .invite(let o): String(localized: "\(o.inviterName) logged it with you \(WaitingInbox.when(o.visitDate))")
+        case .friend: String(localized: "Wants to be friends. Say yes and you see each other's spots.")
+        case .imports: String(localized: "One tap each and they're on your map")
+        case .trip(let t): String(localized: "\(t.places.count) spots your friends love here")
+        case .match(let m): m.friends.first.map { String(localized: "You and \($0.first) both want to try it") } ?? String(localized: "You and a friend both want to try it")
         }
     }
 
@@ -332,7 +337,7 @@ struct WaitingRow: View {
     @ViewBuilder private var capsule: some View {
         switch item.kind {
         case .match(let m):
-            ShareLink(item: Social.planMessage(m)) { pill("Plan it") }
+            ShareLink(item: Social.planMessage(m)) { pill(String(localized: "Plan it")) }
                 .simultaneousGesture(TapGesture().onEnded { taps += 1 })
         default:
             Button { capsuleTap() } label: { pill(capsuleTitle) }
@@ -342,11 +347,11 @@ struct WaitingRow: View {
 
     private var capsuleTitle: String {
         switch item.kind {
-        case .rate, .imports: "Rate"
-        case .invite: "Add yours"
-        case .friend: "Say yes"
-        case .trip: "See it"
-        case .match: "Plan it"
+        case .rate, .imports: String(localized: "Rate")
+        case .invite: String(localized: "Add yours")
+        case .friend: String(localized: "Say yes")
+        case .trip: String(localized: "See it")
+        case .match: String(localized: "Plan it")
         }
     }
 
@@ -365,18 +370,18 @@ struct WaitingRow: View {
             VerdictButtons(picked: picked) { r in rate(r) }
         case .invite(let o):
             // Logged it yourself already: linking is one tap in the sheet, not a second rating.
-            primary(o.yourMatch != nil ? "Link my visit" : "Add your rating") { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } }
+            primary(o.yourMatch != nil ? String(localized: "Link my visit") : String(localized: "Add your rating")) { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } }
         case .friend(let f):
             HStack(spacing: 10) {
-                primary("Say yes") { Task { await store.acceptRequest(f) } }
-                secondary("Not now") { withAnimation(.easeOut(duration: 0.3)) { store.dropRequest(f) } }
+                primary(String(localized: "Say yes")) { Task { await store.acceptRequest(f) } }
+                secondary(String(localized: "Not now")) { withAnimation(.easeOut(duration: 0.3)) { store.dropRequest(f) } }
             }
         case .imports:
-            primary("Rate them") { present(onRate) }
+            primary(String(localized: "Rate them")) { present(onRate) }
         case .trip:
-            primary("See your friends' picks") { present { Social.shared.showTrip = true } }
+            primary(String(localized: "See your friends' picks")) { present { Social.shared.showTrip = true } }
         case .match(let m):
-            ShareLink(item: Social.planMessage(m)) { primaryLabel("Plan it with \(m.friends.first?.first ?? "them")") }
+            ShareLink(item: Social.planMessage(m)) { primaryLabel(m.friends.first.map { String(localized: "Plan it with \($0.first)") } ?? String(localized: "Plan it with them")) }
                 .simultaneousGesture(TapGesture().onEnded { taps += 1 })
         }
     }
@@ -430,7 +435,7 @@ struct WaitingRow: View {
                 for b in bookings { CalendarWatch.shared.finished(b, store: store) }
                 DwellLog.shared.remove(place.id)
             }
-            store.banner = "\(place.name): \(r.word). Add photos and dishes any time."
+            store.banner = String(localized: "\(place.name): \(r.word). Add photos and dishes any time.")
         }
     }
 
@@ -463,7 +468,7 @@ struct OnYourPlate: View {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        EmberTitle(title: "Waiting on you")
+                        EmberTitle(title: String(localized: "Waiting on you"))
                         Spacer(minLength: 8)
                         Text("\(items.count)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                             .monospacedDigit()

@@ -17,41 +17,41 @@ struct PlaceInfo: Codable, Equatable {
     /// Everything else OpenStreetMap knows (outdoor seating, Wi-Fi, payment, diets…). Older caches don't have it.
     var tags: [String: String]? = nil
 
-    struct Fact: Hashable { let icon: String; let text: String }
+    struct Fact: Hashable { let icon: String; let text: String }   // how to pay stays in English (it's matched by name): show it through loc()
 
     /// "Good to know", in our words. Only facts someone has actually mapped; nothing guessed.
     var facts: [Fact] {
         guard let t = tags else { return [] }
         func yes(_ k: String) -> Bool { ["yes", "only", "limited", "designated"].contains(t[k] ?? "") }
         var out: [Fact] = []
-        if yes("outdoor_seating") { out.append(.init(icon: "sun.max", text: "Outdoor seating")) }
+        if yes("outdoor_seating") { out.append(.init(icon: "sun.max", text: String(localized: "Outdoor seating"))) }
         if let w = t["internet_access"], ["wlan", "yes", "wifi"].contains(w) {
-            out.append(.init(icon: "wifi", text: t["internet_access:fee"] == "yes" ? "Paid Wi-Fi" : "Free Wi-Fi"))
+            out.append(.init(icon: "wifi", text: t["internet_access:fee"] == "yes" ? String(localized: "Paid Wi-Fi") : String(localized: "Free Wi-Fi")))
         }
-        if t["drive_through"] == "yes" { out.append(.init(icon: "car", text: "Drive-thru")) }
-        if t["takeaway"] == "only" { out.append(.init(icon: "bag", text: "Takeaway only")) }
-        else if yes("takeaway") { out.append(.init(icon: "bag", text: "Takeaway")) }
-        if yes("delivery") { out.append(.init(icon: "scooter", text: "Delivery")) }
+        if t["drive_through"] == "yes" { out.append(.init(icon: "car", text: String(localized: "Drive-thru"))) }
+        if t["takeaway"] == "only" { out.append(.init(icon: "bag", text: String(localized: "Takeaway only"))) }
+        else if yes("takeaway") { out.append(.init(icon: "bag", text: String(localized: "Takeaway"))) }
+        if yes("delivery") { out.append(.init(icon: "scooter", text: String(localized: "Delivery"))) }
         switch t["reservation"] {
-        case "required": out.append(.init(icon: "calendar.badge.exclamationmark", text: "Booking required"))
-        case "yes", "recommended": out.append(.init(icon: "calendar", text: "Takes bookings"))
-        case "no": out.append(.init(icon: "figure.walk", text: "Walk-ins only"))
+        case "required": out.append(.init(icon: "calendar.badge.exclamationmark", text: String(localized: "Booking required")))
+        case "yes", "recommended": out.append(.init(icon: "calendar", text: String(localized: "Takes bookings")))
+        case "no": out.append(.init(icon: "figure.walk", text: String(localized: "Walk-ins only")))
         default: break
         }
-        if t["diet:vegan"] == "only" { out.append(.init(icon: "leaf", text: "All vegan")) }
-        else if t["diet:vegetarian"] == "only" { out.append(.init(icon: "leaf", text: "All vegetarian")) }
+        if t["diet:vegan"] == "only" { out.append(.init(icon: "leaf", text: String(localized: "All vegan"))) }
+        else if t["diet:vegetarian"] == "only" { out.append(.init(icon: "leaf", text: String(localized: "All vegetarian"))) }
         else {
-            if yes("diet:vegetarian") { out.append(.init(icon: "leaf", text: "Vegetarian options")) }
-            if yes("diet:vegan") { out.append(.init(icon: "leaf.fill", text: "Vegan options")) }
+            if yes("diet:vegetarian") { out.append(.init(icon: "leaf", text: String(localized: "Vegetarian options"))) }
+            if yes("diet:vegan") { out.append(.init(icon: "leaf.fill", text: String(localized: "Vegan options"))) }
         }
-        if yes("diet:halal") { out.append(.init(icon: "checkmark.seal", text: "Halal")) }
-        if yes("diet:kosher") { out.append(.init(icon: "checkmark.seal", text: "Kosher")) }
-        if yes("diet:gluten_free") { out.append(.init(icon: "checkmark.seal", text: "Gluten-free options")) }
-        if t["wheelchair"] == "yes" { out.append(.init(icon: "figure.roll", text: "Step-free access")) }
-        if t["air_conditioning"] == "yes" { out.append(.init(icon: "snowflake", text: "Air-conditioned")) }
-        if t["smoking"] == "no" { out.append(.init(icon: "nosign", text: "Smoke-free")) }
-        else if t["smoking"] == "outside" { out.append(.init(icon: "smoke", text: "Smoking outside")) }
-        if t["dog"] == "yes" { out.append(.init(icon: "pawprint", text: "Dogs welcome")) }
+        if yes("diet:halal") { out.append(.init(icon: "checkmark.seal", text: String(localized: "Halal"))) }
+        if yes("diet:kosher") { out.append(.init(icon: "checkmark.seal", text: String(localized: "Kosher"))) }
+        if yes("diet:gluten_free") { out.append(.init(icon: "checkmark.seal", text: String(localized: "Gluten-free options"))) }
+        if t["wheelchair"] == "yes" { out.append(.init(icon: "figure.roll", text: String(localized: "Step-free access"))) }
+        if t["air_conditioning"] == "yes" { out.append(.init(icon: "snowflake", text: String(localized: "Air-conditioned"))) }
+        if t["smoking"] == "no" { out.append(.init(icon: "nosign", text: String(localized: "Smoke-free"))) }
+        else if t["smoking"] == "outside" { out.append(.init(icon: "smoke", text: String(localized: "Smoking outside"))) }
+        if t["dog"] == "yes" { out.append(.init(icon: "pawprint", text: String(localized: "Dogs welcome"))) }
         if t["payment:cash"] == "no" { out.append(.init(icon: "creditcard", text: "Card only")) }
         else if t["payment:cards"] == "no" && t["payment:credit_cards"] == "no" { out.append(.init(icon: "banknote", text: "Cash only")) }
         if t["payment:apple_pay"] == "yes" { out.append(.init(icon: "applelogo", text: "Apple Pay")) }
@@ -252,21 +252,21 @@ struct OpeningHours {
 
     /// "Open · closes 11:00 PM" or "Closed · opens Tue 9:00 AM", in the place's own time zone.
     func status(now: Date = .now, in tz: TimeZone?) -> (open: Bool, text: String)? {
-        if everyDay24 { return (true, "Open 24 hours") }
+        if everyDay24 { return (true, String(localized: "Open 24 hours")) }
         var cal = Calendar.current
         if let tz { cal.timeZone = tz }
         let comps = cal.dateComponents([.hour, .minute, .weekday], from: now)
         let m = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
         let d = ((comps.weekday ?? 2) + 5) % 7
-        if let r = week[d].first(where: { $0.contains(m) && m < $0.upperBound }) { return (true, "Open · closes \(Self.clock(r.upperBound))") }
+        if let r = week[d].first(where: { $0.contains(m) && m < $0.upperBound }) { return (true, String(localized: "Open · closes \(Self.clock(r.upperBound))")) }
         let y = (d + 6) % 7
-        if let r = week[y].first(where: { $0.upperBound > 1440 && m < $0.upperBound - 1440 }) { return (true, "Open · closes \(Self.clock(r.upperBound))") }
-        if let r = week[d].first(where: { $0.lowerBound > m }) { return (false, "Closed · opens \(Self.clock(r.lowerBound))") }
+        if let r = week[y].first(where: { $0.upperBound > 1440 && m < $0.upperBound - 1440 }) { return (true, String(localized: "Open · closes \(Self.clock(r.upperBound))")) }
+        if let r = week[d].first(where: { $0.lowerBound > m }) { return (false, String(localized: "Closed · opens \(Self.clock(r.lowerBound))")) }
         for step in 1...7 {
             let nd = (d + step) % 7
             if let r = week[nd].first {
-                let day = step == 1 ? "tomorrow" : Self.dayName(nd)
-                return (false, "Closed · opens \(day) \(Self.clock(r.lowerBound))")
+                let at = Self.clock(r.lowerBound)
+                return (false, step == 1 ? String(localized: "Closed · opens tomorrow \(at)") : String(localized: "Closed · opens \(Self.dayName(nd)) \(at)"))
             }
         }
         return nil
@@ -275,8 +275,8 @@ struct OpeningHours {
     /// Mon … Sun rows for the full week.
     var rows: [(day: String, hours: String)] {
         (0..<7).map { d in
-            let text = week[d].isEmpty ? "Closed" : week[d].map { r in
-                r.lowerBound == 0 && r.upperBound >= 1440 ? "Open 24 hours" : "\(Self.clock(r.lowerBound)) – \(Self.clock(r.upperBound))"
+            let text = week[d].isEmpty ? String(localized: "Closed") : week[d].map { r in
+                r.lowerBound == 0 && r.upperBound >= 1440 ? String(localized: "Open 24 hours") : "\(Self.clock(r.lowerBound)) – \(Self.clock(r.upperBound))"
             }.joined(separator: ", ")
             return (Self.dayName(d), text)
         }

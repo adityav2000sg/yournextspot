@@ -260,12 +260,12 @@ struct PastVisitsSheet: View {
             Hairline()
             Group {
                 if past.loaded && rows.isEmpty {
-                    EmberButton(title: "Done", icon: "checkmark") { dismiss() }
+                    EmberButton(title: String(localized: "Done"), icon: "checkmark") { dismiss() }
                 } else {
-                    EmberButton(title: "Link all", icon: "link") {
+                    EmberButton(title: String(localized: "Link all"), icon: "link") {
                         let n = past.linkAll()
                         linked += n
-                        if n > 0 { store.banner = n == 1 ? "Linked. They'll see it too." : "Linked \(n) visits. They'll see them too." }
+                        if n > 0 { store.banner = n == 1 ? String(localized: "Linked. They'll see it too.") : String(localized: "Linked \(n) visits. They'll see them too.") }
                         dismiss()
                     }
                     .disabled(!past.loaded)
@@ -295,8 +295,8 @@ private struct PastVisitRow: View {
     /// Why we think so, in a few words.
     private var why: String? {
         let w = Set(suggestion.friends.compactMap(\.why))
-        if w == ["same-day"] { return suggestion.friends.count == 1 ? "Logged it the same day" : "They logged it the same day" }
-        if w == ["named"] { return "You named them on it" }
+        if w == ["same-day"] { return suggestion.friends.count == 1 ? String(localized: "Logged it the same day") : String(localized: "They logged it the same day") }
+        if w == ["named"] { return String(localized: "You named them on it") }
         return nil
     }
 
@@ -307,7 +307,7 @@ private struct PastVisitRow: View {
             HStack(alignment: .top, spacing: 12) {
                 thumb
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(suggestion.place.isEmpty ? place?.name ?? "A past visit" : suggestion.place)
+                    Text(suggestion.place.isEmpty ? place?.name ?? String(localized: "A past visit") : suggestion.place)
                         .font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
                     Text([date, why].compactMap { $0 }.joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -368,8 +368,8 @@ struct PastVisitsRow: View {
     var body: some View {
         let n = past.open.count
         Button { past.presented = true } label: {
-            EmberRowLabel(icon: "link", title: "Link past visits with friends",
-                          subtitle: n == 1 ? "One time you were out together" : "\(n) times you were out together")
+            EmberRowLabel(icon: "link", title: String(localized: "Link past visits with friends"),
+                          subtitle: n == 1 ? String(localized: "One time you were out together") : String(localized: "\(n) times you were out together"))
                 .padding(.horizontal, 14)
                 .emberSurface(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
@@ -387,7 +387,7 @@ struct PastVisitLine: View {
         if let s = past.suggestion(for: visitID) {
             Button {
                 past.link(s)
-                Store.shared.banner = "Linked with \(s.firsts). They'll see it too."
+                Store.shared.banner = String(localized: "Linked with \(s.firsts). They'll see it too.")
             } label: {
                 HStack(spacing: 10) {
                     HStack(spacing: -8) {
@@ -418,7 +418,7 @@ struct PastVisitLine: View {
     private func line(_ s: PastVisitSuggestion) -> String {
         let names = s.firsts
         let named = s.friends.allSatisfy { $0.why == "named" }
-        if named { return "You came here with \(names). Link?" }
-        return "\(names) \(s.friends.count == 1 ? "was" : "were") here that day too. Link?"
+        if named { return String(localized: "You came here with \(names). Link?") }
+        return s.friends.count == 1 ? String(localized: "\(names) was here that day too. Link?") : String(localized: "\(names) were here that day too. Link?")
     }
 }

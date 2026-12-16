@@ -151,7 +151,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         guard notify else { return }
         let c = UNMutableNotificationContent()
         c.title = "\(place.name): \(r.word)"
-        c.body = "It's on your map. Tap to add photos, dishes and who came."
+        c.body = String(localized: "It's on your map. Tap to add photos, dishes and who came.")
         c.threadIdentifier = "nudges"
         if let json = try? JSONEncoder().encode(place) { c.userInfo = ["kind": "logged", "place": json.base64EncodedString()] }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "logged-\(v.id)", content: c, trigger: nil))

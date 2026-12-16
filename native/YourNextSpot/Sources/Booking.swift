@@ -137,14 +137,14 @@ struct BookSheet: View {
             Text("Book \(place.name)").font(Typo.display(24)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
             Text(link == nil ? "They don't list an online booking page we can find." : "Chili never charges for this.")
                 .font(Typo.secondary).foregroundStyle(.secondary).padding(.bottom, 4)
-            if let link { row("calendar.badge.plus", "Book on \(link.platform)", link.url.host() ?? "") { dismiss(); openWeb(link.url) } }
+            if let link { row("calendar.badge.plus", link.platform == "their website" ? String(localized: "Book on their website") : String(localized: "Book on \(link.platform)"), link.url.host() ?? "") { dismiss(); openWeb(link.url) } }
             if let phone, let url = URL(string: "tel:\(phone.filter { "+0123456789".contains($0) })") {
-                row("phone.fill", "Call to book", phone) { dismiss(); UIApplication.shared.open(url) }
+                row("phone.fill", String(localized: "Call to book"), phone) { dismiss(); UIApplication.shared.open(url) }
             }
             if let site, site != link?.url {
-                row("safari.fill", "Their website", (site.host() ?? site.absoluteString).replacingOccurrences(of: "www.", with: "")) { dismiss(); openWeb(site) }
+                row("safari.fill", String(localized: "Their website"), (site.host() ?? site.absoluteString).replacingOccurrences(of: "www.", with: "")) { dismiss(); openWeb(site) }
             }
-            if let google { row("magnifyingglass", "Find a table on Google", "See open times") { dismiss(); UIApplication.shared.open(google) } }
+            if let google { row("magnifyingglass", String(localized: "Find a table on Google"), String(localized: "See open times")) { dismiss(); UIApplication.shared.open(google) } }
             Spacer(minLength: 0)
         }
         .padding(Theme.margin).padding(.top, 8)

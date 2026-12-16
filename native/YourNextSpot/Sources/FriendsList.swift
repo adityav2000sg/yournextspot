@@ -80,8 +80,8 @@ struct FriendListRow: View {
 
     var body: some View {
         let s = row.summary
-        let line: String = !s.sharing ? "Keeps their visits private"
-            : row.last.map { "\($0.place.name)\($0.withYou == true ? " · with you" : "") · \(Self.ago($0.visitDate))" } ?? "Nothing logged yet"
+        let line: String = !s.sharing ? String(localized: "Keeps their visits private")
+            : row.last.map { [$0.place.name, $0.withYou == true ? String(localized: "with you") : nil, Self.ago($0.visitDate)].compactMap { $0 }.joined(separator: " · ") } ?? String(localized: "Nothing logged yet")
         HStack(spacing: 14) {
             Avatar(friend: row.friend, size: 38)
             VStack(alignment: .leading, spacing: 2) {
@@ -90,7 +90,7 @@ struct FriendListRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if s.sharing {
-                Text("\(s.spots) \(s.spots == 1 ? "spot" : "spots")").font(.system(.subheadline)).monospacedDigit()
+                Text("\(s.spots) spots").font(.system(.subheadline)).monospacedDigit()
                     .foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
             }
             EmberChevron()
@@ -106,11 +106,11 @@ struct FriendListRow: View {
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
         switch days {
-        case ..<1: return "today"
-        case 1: return "yesterday"
-        case 2..<7: return "\(days) days ago"
-        case 7..<14: return "a week ago"
-        case 14..<31: return "\(days / 7) weeks ago"
+        case ..<1: return String(localized: "today")
+        case 1: return String(localized: "yesterday")
+        case 2..<7: return String(localized: "\(days) days ago")
+        case 7..<14: return String(localized: "a week ago")
+        case 14..<31: return String(localized: "\(days / 7) weeks ago")
         default:
             return cal.isDate(d, equalTo: .now, toGranularity: .year) ? d.formatted(.dateTime.day().month(.abbreviated))
                                                                       : d.formatted(.dateTime.day().month(.abbreviated).year())
@@ -138,7 +138,7 @@ private struct FriendActionDialogs: ViewModifier {
             }
             .confirmationDialog(reporting.map { "What's wrong with \(TasteMatch.first($0.name))'s account?" } ?? "",
                                 isPresented: shown($reporting), titleVisibility: .visible) {
-                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                     Button(label) { if let f = reporting { Task { await store.report(visit: nil, user: f, reason: reason) } } }
                 }
             }
@@ -218,9 +218,9 @@ struct RequestRow: View {
 
     /// "3 friends in common · 42 spots"
     static func line(_ f: Friend) -> String {
-        let shared = f.mutualFriends.flatMap { $0 > 0 ? "\($0) \($0 == 1 ? "friend" : "friends") in common" : nil }
-        let spots = f.spots.flatMap { $0 > 0 ? "\($0) \($0 == 1 ? "spot" : "spots")" : nil }
-        return [shared, spots].compactMap { $0 }.joined(separator: " · ").ifEmpty("Wants to be friends")
+        let shared = f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil }
+        let spots = f.spots.flatMap { $0 > 0 ? String(localized: "\($0) spots") : nil }
+        return [shared, spots].compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "Wants to be friends"))
     }
 
     var body: some View {
@@ -235,7 +235,7 @@ struct RequestRow: View {
             }
             .accessibilityElement(children: .combine)
             HStack(spacing: 10) {
-                EmberButton(title: working ? "Adding…" : "Accept", height: 40) { accept() }
+                EmberButton(title: working ? String(localized: "Adding…") : String(localized: "Accept"), height: 40) { accept() }
                     .disabled(working)
                     .accessibilityLabel("Accept \(friend.name)")
                 Button("Not now") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) } }
@@ -256,7 +256,7 @@ struct RequestRow: View {
             working = false
             guard ok else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            store.banner = "You and \(first) are friends now."
+            store.banner = String(localized: "You and \(first) are friends now.")
             onAccepted(store.friends.first { $0.id == friend.id } ?? friend)
         }
     }
@@ -270,7 +270,7 @@ struct RequestsCard: View {
         let n = store.incoming.count
         VStack(alignment: .leading, spacing: 4) {
             if n > 0 {
-                EmberTitle(title: n == 1 ? "1 person wants to be friends" : "\(n) people want to be friends").padding(.bottom, 2)
+                EmberTitle(title: String(localized: "\(n) people want to be friends")).padding(.bottom, 2)
                 ForEach(Array(store.incoming.prefix(2).enumerated()), id: \.element.id) { i, f in
                     if i > 0 { Hairline() }
                     RequestRow(friend: f, onAccepted: onAccepted)
@@ -280,7 +280,7 @@ struct RequestsCard: View {
             if n > 2 || !store.outgoing.isEmpty {
                 NavigationLink(value: RequestsPage()) {
                     HStack {
-                        Text(n > 0 ? "See all requests" : "\(store.outgoing.count) \(store.outgoing.count == 1 ? "request" : "requests") sent")
+                        Text(n > 0 ? "See all requests" : "\(store.outgoing.count) requests sent")
                             .font(.system(.body, weight: .semibold)).foregroundStyle(n > 0 ? Ember.kicker : Ember.ink)
                         Spacer(minLength: 8)
                         EmberChevron()
@@ -304,7 +304,7 @@ struct RequestsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 4) {
-                    EmberTitle(title: "Want to be friends", count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
+                    EmberTitle(title: String(localized: "Want to be friends"), count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
                     if store.incoming.isEmpty {
                         Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 6)
                     }
@@ -315,7 +315,7 @@ struct RequestsView: View {
                 }
                 if !store.outgoing.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        EmberTitle(title: "Sent", count: "\(store.outgoing.count)")
+                        EmberTitle(title: String(localized: "Sent"), count: "\(store.outgoing.count)")
                         ForEach(Array(store.outgoing.enumerated()), id: \.element.id) { i, f in
                             if i > 0 { Hairline() }
                             HStack(spacing: 12) {
@@ -333,7 +333,7 @@ struct RequestsView: View {
                         }
                     }
                 }
-                EmberButton(title: "Add friends", icon: "person.badge.plus") { adding = true }
+                EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus") { adding = true }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
             .readableColumn()

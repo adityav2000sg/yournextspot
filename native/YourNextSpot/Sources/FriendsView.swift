@@ -30,14 +30,14 @@ struct FriendsView: View {
                     HStack(alignment: .center, spacing: 10) {
                         Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        if session.signedIn { EmberButton(title: "Add friends", icon: "person.badge.plus", height: 40, wide: false) { adding = true } }
+                        if session.signedIn { EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true } }
                     }
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 8)
 
                     if !session.signedIn {
-                        FriendsEmpty(title: "Eating's better with friends", text: "Sign in to swap spots with friends. Your visits stay private until you add someone.",
-                                     button: "Sign in") { showProfile = true }
+                        FriendsEmpty(title: String(localized: "Eating's better with friends"), text: String(localized: "Sign in to swap spots with friends. Your visits stay private until you add someone."),
+                                     button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty {
@@ -45,10 +45,10 @@ struct FriendsView: View {
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
                         }
                         if store.friends.isEmpty && store.friendsLoadFailed {
-                            LoadFailedRow(title: "Couldn't load your friends.") { await store.pullFriends() }
+                            LoadFailedRow(title: String(localized: "Couldn't load your friends.")) { await store.pullFriends() }
                                 .padding(.horizontal, Theme.margin).gapAbove(28)
                         } else if store.friends.isEmpty {
-                            FriendsEmpty(title: "No friends yet. Fixable.", text: "Send your invite link. When they open it and say yes, their spots show up here.",
+                            FriendsEmpty(title: String(localized: "No friends yet. Fixable."), text: String(localized: "Send your invite link. When they open it and say yes, their spots show up here."),
                                          share: "invite")
                                 .padding(.horizontal, Theme.margin).gapAbove(28)
                         } else {
@@ -60,7 +60,7 @@ struct FriendsView: View {
                             CrewsSection { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(44)
                             VStack(alignment: .leading, spacing: 16) {
-                                EmberTitle(title: "Latest from friends").padding(.horizontal, Theme.margin)
+                                EmberTitle(title: String(localized: "Latest from friends")).padding(.horizontal, Theme.margin)
                                 friendCards
                                 summary.padding(.horizontal, Theme.margin)
                                 // Only while there's something left to link (nothing skipped or linked comes back).
@@ -155,7 +155,7 @@ struct FriendsView: View {
                 Button("Cancel", role: .cancel) { showdownCode = "" }
             } message: { Text("Type the code from whoever started it.") }
             .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
-                ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                     Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
                 }
             }
@@ -207,7 +207,7 @@ struct FriendsView: View {
     private var yourFriends: some View {
         let rows = FriendListRow.rows(store: store, profiles: profiles)
         return VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: "Your friends", count: rows.count > 1 ? "\(rows.count)" : nil)
+            EmberTitle(title: String(localized: "Your friends"), count: rows.count > 1 ? "\(rows.count)" : nil)
             EmberRowGroup {
                 ForEach(rows.prefix(3)) { r in
                     ZoomLink(value: Route.friend(r.friend)) { FriendListRow(row: r) }
@@ -239,7 +239,6 @@ struct FriendsView: View {
         let monthAgo = cal.date(byAdding: .day, value: -30, to: .now) ?? .now
         let week = store.friendVisits.filter { $0.createdAt >= weekAgo }
         let recent = week.isEmpty ? store.friendVisits.filter { $0.createdAt >= monthAgo } : week
-        let span = week.isEmpty ? "this month" : "this week"
         let byFriend = Dictionary(grouping: recent, by: \.friend.id)
         let order = byFriend.values.sorted { ($0.map(\.createdAt).max() ?? .distantPast) > ($1.map(\.createdAt).max() ?? .distantPast) }
         return VStack(alignment: .leading, spacing: 0) {
@@ -249,22 +248,22 @@ struct FriendsView: View {
                 // A few lines, so the page stays short; the rest open in place.
                 ForEach(Array((allNews ? order : Array(order.prefix(3))).enumerated()), id: \.offset) { i, vs in
                     if i > 0 { Hairline() }
-                    summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, span: span)
+                    summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, thisWeek: !week.isEmpty)
                 }
                 if order.count > 3, !allNews {
-                    TextLink(title: "\(order.count - 3) more") { withAnimation(.snappy) { allNews = true } }
+                    TextLink(title: String(localized: "\(order.count - 3) more")) { withAnimation(.snappy) { allNews = true } }
                         .frame(minHeight: 44)
                 }
             }
         }
     }
 
-    private func summaryLine(_ vs: [FriendVisit], span: String) -> some View {
+    private func summaryLine(_ vs: [FriendVisit], thisWeek: Bool) -> some View {
         let f = vs[0].friend
         let spots = Set(vs.map { Outlet.key($0.place) }).count
         var seen = Set<String>()
         let names = vs.compactMap { seen.insert($0.place.name).inserted ? $0.place.name : nil }
-        let listed = names.prefix(2).joined(separator: ", ") + (names.count > 2 ? " and \(names.count - 2) more" : "")
+        let listed = names.count > 2 ? String(localized: "\(names[0]), \(names[1]) and \(names.count - 2) more") : names.joined(separator: ", ")
         let isOpen = open.contains(f.id)
         return VStack(spacing: 0) {
             Button {
@@ -273,7 +272,8 @@ struct FriendsView: View {
                 HStack(alignment: .center, spacing: 12) {
                     Avatar(friend: f, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        (Text(first(f.name)).fontWeight(.bold) + Text(" logged \(spots) \(spots == 1 ? "spot" : "spots") \(span)"))
+                        (thisWeek ? Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this week")
+                                  : Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this month"))
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink)
                         Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
@@ -304,14 +304,14 @@ struct FriendsView: View {
                                     Button("Report post", systemImage: "flag") { reporting = v }
                                 }
                             // A chili to give, and the comments (which open their take, where the conversation is).
-                            ChiliToggle(visitId: v.id, fallback: v.social, whose: "\(first(v.friend.name))'s")
+                            ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(first(v.friend.name))'s"))
                             ZoomLink(value: Route.friendVisit(v)) { CommentCount(visitId: v.id, fallback: v.social) }
                                 .buttonStyle(.circle(.light))
                                 .accessibilityHint("Opens \(first(v.friend.name))'s take and its comments")
                         }
                         .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
-                    TextLink(title: "See all of \(first(f.name))'s spots") { path.append(Route.friend(f)) }
+                    TextLink(title: String(localized: "See all of \(first(f.name))'s spots")) { path.append(Route.friend(f)) }
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .transition(.opacity)
@@ -341,7 +341,7 @@ struct FriendSpotCard: View {
                 if visit?.withYou == true {
                     Text("With you").scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))
                 }
-                Text(visit?.place.name ?? "Nothing yet").font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                Text(visit?.place.name ?? String(localized: "Nothing yet")).font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
                 if let visit {
                     Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
                         .padding(.horizontal, 10).frame(height: 24)
@@ -396,7 +396,7 @@ struct FriendCodeCard: View {
     @State private var copied = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Poster(kicker: "Add people", line: "Bring your people.")
+            Poster(kicker: String(localized: "Add people"), line: String(localized: "Bring your people."))
             if let code = session.user?.inviteCode {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -423,8 +423,8 @@ struct FriendCodeCard: View {
                 }
             }
             HStack(spacing: 10) {
-                GlassButton(title: "From contacts", icon: "person.crop.circle.badge.plus", action: onContacts)
-                GlassButton(title: "Enter a code", icon: "number", action: onEnterCode)
+                GlassButton(title: String(localized: "From contacts"), icon: "person.crop.circle.badge.plus", action: onContacts)
+                GlassButton(title: String(localized: "Enter a code"), icon: "number", action: onEnterCode)
             }
             Text("Anyone with your code can send you a request. You say yes.")
                 .scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)

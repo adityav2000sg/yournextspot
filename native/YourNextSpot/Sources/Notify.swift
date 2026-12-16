@@ -12,30 +12,30 @@ enum NotifyKind: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .arrival: "Landing somewhere new"
-        case .walkPast: "Walking past your hit list"
-        case .favourites: "Old favourites when you're away"
-        case .howWasIt: "How was it?"
-        case .checkIn: "Evening check-in"
-        case .friends: "Friends"
-        case .recap: "Your week and month, rated"
-        case .comeback: "Gone-quiet reminders"
-        case .fridayPlan: "Friday plan"
-        case .lastCall: "Hot Takes last call"
+        case .arrival: String(localized: "Landing somewhere new")
+        case .walkPast: String(localized: "Walking past your hit list")
+        case .favourites: String(localized: "Old favourites when you're away")
+        case .howWasIt: String(localized: "How was it?")
+        case .checkIn: String(localized: "Evening check-in")
+        case .friends: String(localized: "Friends")
+        case .recap: String(localized: "Your week and month, rated")
+        case .comeback: String(localized: "Gone-quiet reminders")
+        case .fridayPlan: String(localized: "Friday plan")
+        case .lastCall: String(localized: "Hot Takes last call")
         }
     }
     var detail: String {
         switch self {
-        case .arrival: "Your spots and your friends' picks when you land in another city."
-        case .walkPast: "A heads-up when you're steps from a spot you saved."
-        case .favourites: "Places you loved, when you're back in their city after a while."
-        case .howWasIt: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on)."
-        case .friends: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want."
-        case .checkIn: "Once a day around when you usually log, only on days you haven't."
-        case .recap: "Mondays: last week in one line. On the 1st: last month in numbers."
-        case .comeback: "If you haven't logged anything for a few days."
-        case .fridayPlan: "Fridays at 5pm: a spot from your hit list for tonight."
-        case .lastCall: "30 December: your Hot Takes go away on the 31st."
+        case .arrival: String(localized: "Your spots and your friends' picks when you land in another city.")
+        case .walkPast: String(localized: "A heads-up when you're steps from a spot you saved.")
+        case .favourites: String(localized: "Places you loved, when you're back in their city after a while.")
+        case .howWasIt: String(localized: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on).")
+        case .friends: String(localized: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want.")
+        case .checkIn: String(localized: "Once a day around when you usually log, only on days you haven't.")
+        case .recap: String(localized: "Mondays: last week in one line. On the 1st: last month in numbers.")
+        case .comeback: String(localized: "If you haven't logged anything for a few days.")
+        case .fridayPlan: String(localized: "Fridays at 5pm: a spot from your hit list for tonight.")
+        case .lastCall: String(localized: "30 December: your Hot Takes go away on the 31st.")
         }
     }
 }
@@ -88,11 +88,11 @@ enum Notify {
 enum Milestone {
     static func line(_ spots: Int) -> String? {
         switch spots {
-        case 10: "Double digits. You're getting good at this."
-        case 25: "25 spots. Friends should be asking you by now."
-        case 50: "50 spots. You're officially the friend people ask."
-        case 100: "100 spots. Certified local legend."
-        case 250: "250 spots. Should we be paying you?"
+        case 10: String(localized: "Double digits. You're getting good at this.")
+        case 25: String(localized: "25 spots. Friends should be asking you by now.")
+        case 50: String(localized: "50 spots. You're officially the friend people ask.")
+        case 100: String(localized: "100 spots. Certified local legend.")
+        case 250: String(localized: "250 spots. Should we be paying you?")
         default: nil
         }
     }
@@ -136,19 +136,19 @@ enum MonthRecap {
         let obsessed = this.filter { $0.rating == .obsessed }.count
         let never = this.filter { $0.rating == .never }.count
 
-        var parts = ["\(spots) \(spots == 1 ? "spot" : "spots")"]
-        if newAreas > 0 { parts.append("\(newAreas) new \(newAreas == 1 ? "area" : "areas")") }
-        else if newPlaces > 0 { parts.append("\(newPlaces) new") }
-        if never > 0 { parts.append(never == 1 ? "one Never again" : "\(never) Never agains") }
-        else if obsessed > 0 { parts.append(obsessed == 1 ? "one Obsessed" : "\(obsessed) Obsesseds") }
+        var parts = [String(localized: "\(spots) spots")]
+        if newAreas > 0 { parts.append(String(localized: "\(newAreas) new areas")) }
+        else if newPlaces > 0 { parts.append(String(localized: "\(newPlaces) new")) }
+        if never > 0 { parts.append(never == 1 ? String(localized: "one Never again") : String(localized: "\(never) Never agains")) }
+        else if obsessed > 0 { parts.append(obsessed == 1 ? String(localized: "one Obsessed") : String(localized: "\(obsessed) Obsesseds")) }
         let name = month.start.formatted(.dateTime.month(.wide))
 
         let c = UNMutableNotificationContent()
-        c.title = "\(name), rated."
-        c.body = parts.joined(separator: ", ") + ". See your month."
+        c.title = String(localized: "\(name), rated.")
+        c.body = String(localized: "\(parts.joined(separator: ", ")). See your month.")
         if hotTakes {
-            c.title = "\(WrappedData.title(year)) are in."
-            c.body = "\(yearSpots) \(yearSpots == 1 ? "spot" : "spots"), one year. Pull up a chair."
+            c.title = String(localized: "\(WrappedData.title(year)) are in.")
+            c.body = String(localized: "\(yearSpots) spots, one year. Pull up a chair.")
         }
         c.sound = .default
         c.threadIdentifier = "recap"
@@ -179,8 +179,8 @@ enum WeekNotes {
            cal.component(.day, from: friday) != 1 {
             let c = UNMutableNotificationContent()
             let more = store.wantToGo.count - 1
-            c.title = "Friday plan: \(pick.name)?"
-            c.body = more > 0 ? "It's been on your hit list a while. \(more) more if it's not the night for it." : "It's been on your hit list a while. Tonight could be the night."
+            c.title = String(localized: "Friday plan: \(pick.name)?")
+            c.body = more > 0 ? String(localized: "It's been on your hit list a while. \(more) more if it's not the night for it.") : String(localized: "It's been on your hit list a while. Tonight could be the night.")
             c.sound = .default
             c.threadIdentifier = "plans"
             if let data = try? JSONEncoder().encode(pick) { c.userInfo = ["kind": "friday", "place": data.base64EncodedString()] }
@@ -194,8 +194,8 @@ enum WeekNotes {
         if Notify.enabled(.lastCall), ready,
            let when = cal.date(from: DateComponents(year: year, month: 12, day: 30, hour: 18)), when > .now {
             let c = UNMutableNotificationContent()
-            c.title = "Last call for \(WrappedData.title(year))"
-            c.body = "They go away tomorrow night. Watch them once more, or send them to someone."
+            c.title = String(localized: "Last call for \(WrappedData.title(year))")
+            c.body = String(localized: "They go away tomorrow night. Watch them once more, or send them to someone.")
             c.sound = .default
             c.threadIdentifier = "recap"
             c.userInfo = ["kind": "recap"]
@@ -279,11 +279,11 @@ enum FriendWatch {
         guard let f = new.first else { return }
         let name = first(f.name)
         if new.count > 1 {
-            store.banner = "\(name) and \(new.count - 1) more are now your friends. Go see where they've been."
+            store.banner = String(localized: "\(name) and \(new.count - 1) more are now your friends. Go see where they've been.")
         } else if (s.outgoing ?? []).contains(f.id) {
-            store.banner = "\(name) said yes. Your maps just got bigger."
+            store.banner = String(localized: "\(name) said yes. Your maps just got bigger.")
         } else {
-            store.banner = "\(name) added you on Chili. Go see where they've been."
+            store.banner = String(localized: "\(name) added you on Chili. Go see where they've been.")
         }
     }
 
@@ -309,8 +309,8 @@ enum FriendWatch {
         }) {
             let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
             if Notify.mayPost(.friends, at: when ?? .now, request: true) {
-                c.title = "\(o.inviterName) logged \(o.place.name) with you"
-                c.body = "Add your take and it's in your Passport too."
+                c.title = String(localized: "\(o.inviterName) logged \(o.place.name) with you")
+                c.body = String(localized: "Add your take and it's in your Passport too.")
                 c.threadIdentifier = "outings"
                 c.userInfo = ["kind": "outing", "outingId": o.id]
                 let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
@@ -329,14 +329,14 @@ enum FriendWatch {
             let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
             guard Notify.mayPost(.friends, at: when ?? .now, request: true) else { return }
             if let r = newRequest {
-                c.title = "\(first(r.name)) wants to be friends on Chili"
-                c.body = "Say yes and you'll see each other's spots."
+                c.title = String(localized: "\(first(r.name)) wants to be friends on Chili")
+                c.body = String(localized: "Say yes and you'll see each other's spots.")
             } else if let f = saidYes {
-                c.title = "\(first(f.name)) said yes. See their spots."
-                c.body = "Your maps just got bigger."
+                c.title = String(localized: "\(first(f.name)) said yes. See their spots.")
+                c.body = String(localized: "Your maps just got bigger.")
             } else if let f = addedYou {
-                c.title = "\(first(f.name)) added you on Chili"
-                c.body = "Your maps are officially an item. Go and see where they've been."
+                c.title = String(localized: "\(first(f.name)) added you on Chili")
+                c.body = String(localized: "Your maps are officially an item. Go and see where they've been.")
             }
             let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friends-\(UUID().uuidString.prefix(6))", content: c, trigger: trigger))
@@ -344,20 +344,21 @@ enum FriendWatch {
         }
         guard Notify.mayPost(.friends) else { return }
         if let v = store.friendVisits.first(where: { !s.feed.contains($0.id) && hitList.contains($0.place.id) }) {
-            c.title = "\(first(v.friend.name)) went to \(v.place.name)"
-            c.body = "And called it \(v.rating.word). It's on your hit list. Your move."
+            c.title = String(localized: "\(first(v.friend.name)) went to \(v.place.name)")
+            c.body = String(localized: "And called it \(v.rating.word). It's on your hit list. Your move.")
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
         } else if let m = social.bothWant.first(where: { !s.matches.contains($0.id) }) {
-            c.title = "You and \(m.friends.first?.first ?? "a friend") both want to try \(m.place.name)"
-            c.body = "That's not a coincidence, that's a reservation."
+            c.title = m.friends.first.map { String(localized: "You and \($0.first) both want to try \(m.place.name)") }
+                ?? String(localized: "You and a friend both want to try \(m.place.name)")
+            c.body = String(localized: "That's not a coincidence, that's a reservation.")
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(m.place.place))?.base64EncodedString() ?? ""]
         } else if let v = store.friendVisits.first(where: { v in
             !s.feed.contains(v.id) && v.rating.rawValue >= Rating.goBack.rawValue && store.visits(at: v.place).isEmpty
                 && Social.home(store).map { CLLocation(latitude: $0.lat, longitude: $0.lng).distance(from: CLLocation(latitude: v.place.lat, longitude: v.place.lng)) < 50_000 } ?? true
         }) {
             // A friend loved somewhere near you that you haven't been to.
-            c.title = v.rating == .obsessed ? "\(first(v.friend.name)) is obsessed with \(v.place.name)" : "\(first(v.friend.name)) would go back to \(v.place.name)"
-            c.body = "You haven't been. That's fixable."
+            c.title = v.rating == .obsessed ? String(localized: "\(first(v.friend.name)) is obsessed with \(v.place.name)") : String(localized: "\(first(v.friend.name)) would go back to \(v.place.name)")
+            c.body = String(localized: "You haven't been. That's fixable.")
             c.userInfo = ["kind": "walk", "place": (try? JSONEncoder().encode(v.place))?.base64EncodedString() ?? ""]
         } else {
             return
@@ -402,9 +403,9 @@ enum MorningAfter {
               let when = cal.date(bySettingHour: 9, minute: 30, second: 0, of: nextDay), when > .now else { return }
         let c = UNMutableNotificationContent()
         let hour = cal.component(.hour, from: booked)
-        let when_ = hour >= 17 ? "last night" : hour >= 11 ? "yesterday" : "yesterday morning"
-        c.title = "How was \(place.name) \(when_)?"
-        c.body = "Give it a verdict before the details go fuzzy."
+        c.title = hour >= 17 ? String(localized: "How was \(place.name) last night?")
+            : hour >= 11 ? String(localized: "How was \(place.name) yesterday?") : String(localized: "How was \(place.name) yesterday morning?")
+        c.body = String(localized: "Give it a verdict before the details go fuzzy.")
         c.sound = .default
         c.threadIdentifier = "nudges"
         c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": booked.timeIntervalSince1970, "booking": booking]

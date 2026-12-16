@@ -205,12 +205,12 @@ struct MoneyView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             if all != nil {
-                                Button { withAnimation(.snappy(duration: 0.5)) { picked = nil } } label: { TagChip(text: "All (\(Currency.symbol(d.home)))", selected: showAll) }
+                                Button { withAnimation(.snappy(duration: 0.5)) { picked = nil } } label: { TagChip(text: String(localized: "All (\(Currency.symbol(d.home)))"), selected: showAll) }
                                     .buttonStyle(.plain)
                             }
                             ForEach(d.pots) { c in
                                 Button { withAnimation(.snappy(duration: 0.5)) { picked = c.code } } label: {
-                                    TagChip(text: c.code.isEmpty ? "No currency" : c.code, selected: !showAll && c.code == cur?.code)
+                                    TagChip(text: c.code.isEmpty ? String(localized: "No currency") : c.code, selected: !showAll && c.code == cur?.code)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -222,7 +222,7 @@ struct MoneyView: View {
                     page(MoneyData.Pot(code: d.home, spends: all.spends), approx: all.approx)
                     whereItWent(d)
                     if let t = fx.table, let credit = t.credit {
-                        let line = credit + (t.updatedAt.map { ", updated \($0.formatted(.dateTime.day().month(.abbreviated)))" } ?? "")
+                        let line = t.updatedAt.map { String(localized: "\(credit), updated \($0.formatted(.dateTime.day().month(.abbreviated)))") } ?? credit
                         if let s = t.creditUrl, let u = URL(string: s) {
                             Link(line, destination: u).font(Typo.caption).foregroundStyle(.secondary)
                         } else {
@@ -265,7 +265,7 @@ struct MoneyView: View {
         }()
         if rows.count > 1 {
             Block(fill: Theme.card) {
-                Kicker(text: "Where it went")
+                Kicker(text: String(localized: "Where it went"))
                 VStack(spacing: 0) {
                     let shown = allCountries ? rows : Array(rows.prefix(5))
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
@@ -274,7 +274,7 @@ struct MoneyView: View {
                             let flag = City.flag(r.country)
                             Text(flag.isEmpty ? "·" : flag).font(.title3)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(Locale.current.localizedString(forRegionCode: r.country) ?? (r.country.isEmpty ? "Somewhere" : r.country))
+                                Text(Locale.current.localizedString(forRegionCode: r.country) ?? (r.country.isEmpty ? String(localized: "Somewhere") : r.country))
                                     .font(Typo.headline).lineLimit(1)
                                 Text(r.local).font(Typo.caption).opacity(0.6).lineLimit(1).minimumScaleFactor(0.8)
                             }
@@ -306,17 +306,17 @@ struct MoneyView: View {
         let scopeName = month.map { cal.monthSymbols[$0 - 1] } ?? String(year)
 
         Block(fill: Ember.ember, ink: .white) {
-            Kicker(text: "Spent in \(scopeName)")
+            Kicker(text: String(localized: "Spent in \(scopeName)"))
             Text(pre + Money.format(c.symbol, total)).font(Typo.display(48)).lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: total))
-            Text("\(thisYear.count) costed \(thisYear.count == 1 ? "visit" : "visits"), \(pre)\(Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
+            Text("\(thisYear.count) costed visits, \(pre + Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
                 .scaledFont(15).opacity(0.85).contentTransition(.numericText(value: total))
         }
         .animation(.snappy(duration: 0.5), value: total)
 
         // Average a visit, by kind.
         Block(fill: Theme.card) {
-            Kicker(text: "Average a visit")
+            Kicker(text: String(localized: "Average a visit"))
             HStack(spacing: 8) {
                 ForEach(Experience.allCases) { e in
                     let s = (month == nil ? c.spends : thisYear).filter { $0.visit.place.experience == e }
@@ -340,7 +340,7 @@ struct MoneyView: View {
             let top = months.max() ?? 1
             let now = cal.component(.month, from: .now)
             Block(fill: Theme.card) {
-                Kicker(text: "By month")
+                Kicker(text: String(localized: "By month"))
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(0..<12, id: \.self) { i in
                         let picked = month == i + 1
@@ -382,10 +382,10 @@ struct MoneyView: View {
             (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count), best: s.map(\.visit.rating.rawValue).max() ?? 0)
         }
         let priciest = places.sorted { $0.avg > $1.avg }.prefix(3)
-        list("Priciest", Array(priciest), c.symbol, foot: nil)
+        list(String(localized: "Priciest"), Array(priciest), c.symbol, foot: nil)
         let value = places.filter { $0.best == Rating.obsessed.rawValue }.sorted { $0.avg < $1.avg }.prefix(3)
         if !value.isEmpty {
-            list("Best value", Array(value), c.symbol, foot: "Obsessed, and the least it cost you.")
+            list(String(localized: "Best value"), Array(value), c.symbol, foot: String(localized: "Obsessed, and the least it cost you."))
         }
     }
 
@@ -498,11 +498,11 @@ struct TasteTwinCard: View {
                         .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .top, spacing: 16) {
                         if let s = t.bothLoved.first {
-                            twinSpot("You both love", s.name, "Obsessed, both")
+                            twinSpot(String(localized: "You both love"), s.name, String(localized: "Obsessed, both"))
                         }
                         if let s = t.splits.max(by: { abs($0.mine - $0.theirs) < abs($1.mine - $1.theirs) }), s.mine != s.theirs,
                            let mine = Rating(rawValue: s.mine), let theirs = Rating(rawValue: s.theirs) {
-                            twinSpot("Where you part ways", s.name, "You: \(mine.short). \(first): \(theirs.short).")
+                            twinSpot(String(localized: "Where you part ways"), s.name, String(localized: "You: \(mine.short). \(first): \(theirs.short)."))
                         }
                     }
                 }

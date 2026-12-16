@@ -57,7 +57,7 @@ struct CameraLogView: View {
                 Text("Point at the sign or the menu").font(Typo.display(22)).foregroundStyle(Ember.ink)
                 Text(lines.isEmpty ? "Tap the name when it's highlighted, or let us guess." : "Reading: \(lines.prefix(2).joined(separator: " · "))")
                     .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(2)
-                EmberButton(title: "Find this place", icon: "viewfinder") { Task { await look(lines) } }
+                EmberButton(title: String(localized: "Find this place"), icon: "viewfinder") { Task { await look(lines) } }
                     .disabled(lines.isEmpty)
             }
             .transition(.opacity)
@@ -78,7 +78,7 @@ struct CameraLogView: View {
                     }
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                EmberButton(title: "Log it", icon: "plus") {
+                EmberButton(title: String(localized: "Log it"), icon: "plus") {
                     taps += 1
                     let p = Place(item: items[min(choice, items.count - 1)])
                     dismiss()
@@ -92,7 +92,7 @@ struct CameraLogView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("No spot by that name nearby.").font(Typo.display(22)).foregroundStyle(Ember.ink)
                 Text("Get a little closer to the name, or search by typing it.").font(.subheadline).foregroundStyle(Ember.ink2)
-                GlassButton(title: "Try again", height: 48, wide: true) { reset() }
+                GlassButton(title: String(localized: "Try again"), height: 48, wide: true) { reset() }
             }
             .transition(.opacity)
         }
@@ -103,7 +103,7 @@ struct CameraLogView: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text([p.experience.single, (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([loc(p.experience.single), (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

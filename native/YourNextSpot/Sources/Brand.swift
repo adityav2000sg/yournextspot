@@ -117,20 +117,24 @@ enum Rating: Int, CaseIterable, Identifiable, Codable {
     var id: Int { rawValue }
     var word: String {
         switch self {
-        case .never: "Never again"
-        case .meh: "Meh"
-        case .solid: "Solid"
-        case .goBack: "Would go back"
-        case .obsessed: "Obsessed"
+        case .never: String(localized: "Never again")
+        case .meh: String(localized: "Meh")
+        case .solid: String(localized: "Solid")
+        case .goBack: String(localized: "Would go back")
+        case .obsessed: String(localized: "Obsessed")
         }
+    }
+    /// The verdict in an exported file: the same word in every language, so a file reads back anywhere.
+    var exported: String {
+        switch self { case .never: "Never again"; case .meh: "Meh"; case .solid: "Solid"; case .goBack: "Would go back"; case .obsessed: "Obsessed" }
     }
     var short: String {
         switch self {
-        case .never: "Never"
-        case .meh: "Meh"
-        case .solid: "Solid"
-        case .goBack: "Go back"
-        case .obsessed: "Obsessed"
+        case .never: String(localized: "Never")
+        case .meh: String(localized: "Meh")
+        case .solid: String(localized: "Solid")
+        case .goBack: String(localized: "Go back")
+        case .obsessed: String(localized: "Obsessed")
         }
     }
     /// The verdict's badge: one symbol each, always in a filled roundel of the verdict's colour (see RatingMark).
@@ -145,11 +149,11 @@ enum Rating: Int, CaseIterable, Identifiable, Codable {
     }
     var line: String {
         switch self {
-        case .never: "Life's too short."
-        case .meh: "Fine. Forgettable."
-        case .solid: "Did the job, happily."
-        case .goBack: "Already planning round two."
-        case .obsessed: "Tell everyone. Or no one."
+        case .never: String(localized: "Life's too short.")
+        case .meh: String(localized: "Fine. Forgettable.")
+        case .solid: String(localized: "Did the job, happily.")
+        case .goBack: String(localized: "Already planning round two.")
+        case .obsessed: String(localized: "Tell everyone. Or no one.")
         }
     }
     /// Map the old 1 to 10 sample scores onto the five steps.
@@ -373,6 +377,27 @@ struct RankCompare: View {
         let alike = rivals.filter { (KindHints.cafeKind($0.name) == .coffee) == (mine == .coffee) }
         return alike.isEmpty ? rivals : alike
     }
+    private var yourFirst: String {
+        switch place.experience {
+        case .restaurant: String(localized: "your first restaurant")
+        case .coffee: String(localized: "your first café")
+        case .bar: String(localized: "your first bar")
+        }
+    }
+    private func ofYour(_ n: Int) -> String {
+        switch place.experience {
+        case .restaurant: String(localized: "of your \(n) restaurants")
+        case .coffee: String(localized: "of your \(n) cafés")
+        case .bar: String(localized: "of your \(n) bars")
+        }
+    }
+    private var straightIn: String {
+        switch place.experience {
+        case .restaurant: String(localized: "Your first restaurant. Straight in at #1.")
+        case .coffee: String(localized: "Your first café. Straight in at #1.")
+        case .bar: String(localized: "Your first bar. Straight in at #1.")
+        }
+    }
     /// A place in the pool back to a position in the whole ranking.
     private func fullIndex(_ i: Int, pool: [Place], rivals: [Place]) -> Int {
         if i < pool.count { return rivals.firstIndex { $0.id == pool[i].id } ?? i }
@@ -381,21 +406,20 @@ struct RankCompare: View {
 
     var body: some View {
         let rivals = self.rivals
-        let kind = place.experience.name.lowercased()
         VStack(alignment: .leading, spacing: 12) {
             if let rank {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
-                    Text(rivals.isEmpty ? "your first \(place.experience.single.lowercased())" : "of your \(rivals.count + 1) \(kind)").font(Typo.body).foregroundStyle(.secondary)
+                    Text(rivals.isEmpty ? yourFirst : ofYour(rivals.count + 1)).font(Typo.body).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(rivals.isEmpty ? "Number 1, your first \(place.experience.single.lowercased())" : "Number \(rank + 1) of your \(rivals.count + 1) \(kind)")
+                .accessibilityLabel(rivals.isEmpty ? "Number 1, \(yourFirst)" : "Number \(rank + 1) \(ofYour(rivals.count + 1))")
                 if !rivals.isEmpty {
                     Button("Redo the ranking") { withAnimation(Weight.settle) { self.rank = nil; lo = 0; hi = nil } }
                         .font(Typo.secondary).foregroundStyle(Theme.primaryText)
                 }
             } else if rivals.isEmpty {
-                Text("Your first \(place.experience.single.lowercased()). Straight in at #1.").font(Typo.display(22))
+                Text(straightIn).font(Typo.display(22))
                     .onAppear { rank = 0 }
             } else {
                 let pool = self.pool(rivals)
@@ -403,13 +427,13 @@ struct RankCompare: View {
                 let rival = pool[min((lo + h) / 2, pool.count - 1)]
                 Text("Better or worse than \(rival.name)?").font(Typo.display(22)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
-                    CompareButton(title: "Better") { answer(better: true, pool: pool, rivals: rivals) }
+                    CompareButton(title: String(localized: "Better")) { answer(better: true, pool: pool, rivals: rivals) }
                         .accessibilityLabel("Better than \(rival.name)")
-                    CompareButton(title: "Worse") { answer(better: false, pool: pool, rivals: rivals) }
+                    CompareButton(title: String(localized: "Worse")) { answer(better: false, pool: pool, rivals: rivals) }
                         .accessibilityLabel("Worse than \(rival.name)")
                 }
                 // The first time only: what the taps are for.
-                FirstUseHint("rank", "Better or worse, a few times. That's how Chili works out where it sits against your others.")
+                FirstUseHint("rank", String(localized: "Better or worse, a few times. That's how Chili works out where it sits against your others."))
             }
         }
         .animation(Weight.settle, value: lo)

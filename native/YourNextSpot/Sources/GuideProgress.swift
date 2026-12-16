@@ -31,7 +31,7 @@ final class GuideProgress: ObservableObject {
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: K.self)
             id = try c.decode(String.self, forKey: .id)
-            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? "Best-of list"
+            title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? String(localized: "Best-of list")
             kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? "restaurant"
             year = try? c.decodeIfPresent(Int.self, forKey: .year)
             url = try? c.decodeIfPresent(String.self, forKey: .url)
@@ -49,8 +49,8 @@ final class GuideProgress: ObservableObject {
         var reach: String {
             guard !cities.isEmpty else { return experience.name }
             let more = cityCount - cities.count
-            if more > 0 { return cities.joined(separator: ", ") + " and \(more) more" }
-            return cities.count > 1 ? cities.dropLast().joined(separator: ", ") + " and " + cities.last! : cities[0]
+            if more > 0 { return String(localized: "\(cities.joined(separator: ", ")) and \(more) more") }
+            return cities.count > 1 ? String(localized: "\(cities.dropLast().joined(separator: ", ")) and \(cities.last!)") : cities[0]
         }
     }
 
@@ -147,7 +147,7 @@ final class GuideProgress: ObservableObject {
     func book(for ref: Cred.ListRef) -> Book {
         if let b = books.first(where: { $0.id == ref.id }) { return b }
         if AppConfig.demo, let b = Self.demoBooks.first(where: { $0.id == ref.id }) { return b }
-        return Book(id: ref.id, title: ref.title.isEmpty ? "Best-of list" : ref.title, kind: "restaurant", year: nil, total: 0,
+        return Book(id: ref.id, title: ref.title.isEmpty ? String(localized: "Best-of list") : ref.title, kind: "restaurant", year: nil, total: 0,
                     been: ref.been, cities: [], yours: true)
     }
 
@@ -279,7 +279,7 @@ struct GuideBookView: View {
                     if b.total > 0 {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(b.been)").font(Typo.display(56)).tracking(-2).hotText()
-                            Text("of \(b.total) \(b.total == 1 ? "place" : "places") been").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink2)
+                            Text("of \(b.total) places been").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink2)
                         }
                         .accessibilityElement(children: .combine)
                         GuideBar(share: b.share)
@@ -325,7 +325,8 @@ struct GuideBookView: View {
         .alert("Couldn't find it on Maps", isPresented: Binding(get: { missing != nil }, set: { if !$0 { missing = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("\(missing ?? "That place") didn't turn up on Apple Maps. Try searching for it yourself.")
+            Text(missing.map { String(localized: "\($0) didn't turn up on Apple Maps. Try searching for it yourself.") }
+                 ?? String(localized: "That place didn't turn up on Apple Maps. Try searching for it yourself."))
         }
         .task {
             do { detail = try await GuideProgress.shared.detail(book.id) } catch { failed = true }
@@ -372,7 +373,7 @@ struct GuideBookView: View {
     }
 
     private func subtitle(_ r: GuideProgress.Row) -> String {
-        if r.been, let d = r.firstAt { return "\(r.city) · first went \(d.formatted(.dateTime.month(.abbreviated).year()))" }
+        if r.been, let d = r.firstAt { return String(localized: "\(r.city) · first went \(d.formatted(.dateTime.month(.abbreviated).year()))") }
         return r.city
     }
 }

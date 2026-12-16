@@ -67,15 +67,15 @@ enum TotalSurprise {
         // What people on Chili are logging here lately, what the city's press is on about, and friends' favourites in this
         // city from before the feed began: fewer, quieter votes, but they keep the surprises coming.
         for s in HotRightNow.shared.spots(in: store.city) {
-            add(s.place.place, Vote(kind: .other, line: "\(s.count) people on Chili logged it lately"))
+            add(s.place.place, Vote(kind: .other, line: String(localized: "\(s.count) people on Chili logged it lately")))
         }
         for f in TalkedAbout.shared.places(in: store.city) {
-            add(f.place, Vote(kind: .other, source: f.item.top?.source, line: f.item.top.map { "\($0.source) wrote about it" } ?? "People are talking about it", url: f.item.top?.url))
+            add(f.place, Vote(kind: .other, source: f.item.top?.source, line: f.item.top.map { String(localized: "\($0.source) wrote about it") } ?? String(localized: "People are talking about it"), url: f.item.top?.url))
         }
         for c in cityFavourites where c.city == store.city.id {
             for p in c.places where p.place.place.lat != 0 {
                 for f in p.friends.map(\.friend) where !store.friendVisits.contains(where: { $0.friend.id == f.id && $0.place.id == p.place.place.id }) {
-                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: "\(f.name) loved it"))
+                    add(p.place.place, Vote(kind: .friend, who: f.name, rating: Rating(rawValue: p.best) ?? .goBack, line: String(localized: "\(f.name) loved it")))
                 }
             }
         }
@@ -263,16 +263,16 @@ enum TotalSurprise {
         var lead: String?
         if let f = friends.first, let who = f.who {
             if friends.count > 1, let other = friends[1].who {
-                lead = friends.prefix(2).allSatisfy({ $0.rating == .obsessed }) ? "\(who) and \(other) are Obsessed" : "\(who) and \(other) would go back"
+                lead = friends.prefix(2).allSatisfy({ $0.rating == .obsessed }) ? String(localized: "\(who) and \(other) are Obsessed") : String(localized: "\(who) and \(other) would go back")
             } else {
-                lead = f.rating == .obsessed ? "\(who)'s Obsessed" : "\(who) would go back"
+                lead = f.rating == .obsessed ? String(localized: "\(who)'s Obsessed") : String(localized: "\(who) would go back")
             }
         }
         // Where it's listed: a best-of list, then your own hit list.
-        var on: [String] = []
         let guide = votes.first { $0.kind == .guide }
-        if let s = guide?.source, !s.isEmpty { on.append((s.localizedCaseInsensitiveContains("guide") ? "in " : "on ") + s) }
-        if votes.contains(where: { $0.kind == .mine }) { on.append("on your hit list") }
+        let list = (guide?.source).flatMap { $0.isEmpty ? nil : $0 }
+        let inGuide = list?.localizedCaseInsensitiveContains("guide") == true
+        let mine = votes.contains { $0.kind == .mine }
         // A vote in its own words: a guide with no list name, Google's crowd, people on Chili, the press.
         let own = ((guide?.source ?? "").isEmpty ? guide?.line : nil) ?? votes.first { $0.kind == .other }?.line
         func lower(_ s: String) -> String {
@@ -280,13 +280,16 @@ enum TotalSurprise {
             return c.lowercased() + s.dropFirst()
         }
         if let lead {
-            if let first = on.first { return "\(lead), and it's \(first)" }
-            if let own { return "\(lead), and \(lower(own))" }
+            if let list { return inGuide ? String(localized: "\(lead), and it's in \(list)") : String(localized: "\(lead), and it's on \(list)") }
+            if mine { return String(localized: "\(lead), and it's on your hit list") }
+            if let own { return String(localized: "\(lead), and \(lower(own))") }
             return lead
         }
-        guard !on.isEmpty else { return own ?? "Someone you trust vouches for it" }
-        let line = on.prefix(2).joined(separator: ", and ")
-        return line.prefix(1).uppercased() + line.dropFirst()
+        if let list {
+            if mine { return inGuide ? String(localized: "In \(list), and on your hit list") : String(localized: "On \(list), and on your hit list") }
+            return inGuide ? String(localized: "In \(list)") : String(localized: "On \(list)")
+        }
+        return mine ? String(localized: "On your hit list") : own ?? String(localized: "Someone you trust vouches for it")
     }
 }
 
@@ -664,8 +667,8 @@ struct SurpriseReveal: View {
                 .font(Typo.display(30)).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {
-                let how = n.metres > 1500 ? "by car" : "on foot"
-                Text("Nearest with a vote: \(n.pick.place.name), \(n.minutes) min \(how).")
+                Text(n.metres > 1500 ? "Nearest with a vote: \(n.pick.place.name), \(n.minutes) min by car."
+                     : "Nearest with a vote: \(n.pick.place.name), \(n.minutes) min on foot.")
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -739,7 +742,7 @@ private struct ResultCard: View {
                                 .font(Typo.display(40)).foregroundStyle(Self.cream)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text([place.realCuisine ?? place.experience.single.capitalized, place.area.isEmpty ? nil : place.area]
+                            Text([loc(place.realCuisine ?? place.experience.single.capitalized), place.area.isEmpty ? nil : place.area]
                                 .compactMap { $0 }.joined(separator: " · "))
                                 .font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
                         }

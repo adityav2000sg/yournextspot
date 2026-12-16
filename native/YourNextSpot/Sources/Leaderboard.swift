@@ -5,30 +5,32 @@ import SwiftUI
 
 enum BoardPeriod: String, CaseIterable, Hashable {
     case month, year, all
-    var title: String { self == .month ? "This month" : self == .year ? "This year" : "All time" }
-    var short: String { self == .month ? "Month" : self == .year ? "Year" : "All time" }
+    var title: String { self == .month ? String(localized: "This month") : self == .year ? String(localized: "This year") : String(localized: "All time") }
+    var short: String { self == .month ? String(localized: "Month") : self == .year ? String(localized: "Year") : String(localized: "All time") }
 }
 
 enum BoardMetric: String, CaseIterable, Hashable {
     case newSpots, cities, guidePlaces
-    var label: String { self == .newSpots ? "New spots" : self == .cities ? "Cities" : "List spots" }
+    var label: String { self == .newSpots ? String(localized: "New spots") : self == .cities ? String(localized: "Cities") : String(localized: "List spots") }
     func count(_ n: Int) -> String {
         switch self {
-        case .newSpots: "\(n) \(n == 1 ? "spot" : "spots")"
-        case .cities: "\(n) \(n == 1 ? "city" : "cities")"
-        case .guidePlaces: "\(n) list \(n == 1 ? "spot" : "spots")"
+        case .newSpots: String(localized: "\(n) spots")
+        case .cities: String(localized: "\(n) cities")
+        case .guidePlaces: String(localized: "\(n) list spots")
         }
     }
     /// What the number means, under the board.
     func explain(_ p: BoardPeriod) -> String {
-        let span = p == .month ? "this month" : "this year"
         switch (self, p) {
-        case (.newSpots, .all): return "Every spot each of you has been to."
-        case (.newSpots, _): return "Spots each of you went to for the first time \(span)."
-        case (.cities, .all): return "Every city each of you has logged a visit in."
-        case (.cities, _): return "Cities each of you logged a visit in \(span)."
-        case (.guidePlaces, .all): return "Spots off the best-of lists each of you has ticked off."
-        case (.guidePlaces, _): return "Spots off the best-of lists each of you ticked off \(span)."
+        case (.newSpots, .all): return String(localized: "Every spot each of you has been to.")
+        case (.newSpots, .month): return String(localized: "Spots each of you went to for the first time this month.")
+        case (.newSpots, .year): return String(localized: "Spots each of you went to for the first time this year.")
+        case (.cities, .all): return String(localized: "Every city each of you has logged a visit in.")
+        case (.cities, .month): return String(localized: "Cities each of you logged a visit in this month.")
+        case (.cities, .year): return String(localized: "Cities each of you logged a visit in this year.")
+        case (.guidePlaces, .all): return String(localized: "Spots off the best-of lists each of you has ticked off.")
+        case (.guidePlaces, .month): return String(localized: "Spots off the best-of lists each of you ticked off this month.")
+        case (.guidePlaces, .year): return String(localized: "Spots off the best-of lists each of you ticked off this year.")
         }
     }
 }
@@ -171,7 +173,7 @@ struct FriendsLeaderboard: View {
             if let board, board.people.count >= 2 {
                 content(board, loading: boards.boards[p] == nil)
             } else if board == nil, boards.failed.contains(p) {
-                LoadFailedRow(title: "Couldn't load the leaderboard.") { await boards.load(p, force: true) }
+                LoadFailedRow(title: String(localized: "Couldn't load the leaderboard.")) { await boards.load(p, force: true) }
             }
         }
         .task(id: periodRaw) { await boards.load(p) }
@@ -256,7 +258,7 @@ struct FriendsLeaderboard: View {
                 if r.me { MyFace(size: 36) } else { Avatar(friend: r.friend, size: 36) }
             }
             .accessibilityHidden(true)
-            Text(r.me ? "You" : r.friend.name).font(.system(.body, weight: r.me ? .semibold : .regular))
+            Text(r.me ? String(localized: "You") : r.friend.name).font(.system(.body, weight: r.me ? .semibold : .regular))
                 .foregroundStyle(Ember.ink).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(metric.count(r.count(metric))).font(.system(.subheadline, weight: .semibold)).monospacedDigit()
@@ -273,7 +275,7 @@ struct FriendsLeaderboard: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(place.map { "Number \($0)" } ?? "Not on the board yet"), \(r.me ? "You" : r.friend.name), \(metric.count(r.count(metric)))")
+        .accessibilityLabel("\(place.map { String(localized: "Number \($0)") } ?? String(localized: "Not on the board yet")), \(r.me ? String(localized: "You") : r.friend.name), \(metric.count(r.count(metric)))")
         if r.me {
             Button { AppRouter.shared.tab = "passport" } label: { label }
                 .buttonStyle(.row)

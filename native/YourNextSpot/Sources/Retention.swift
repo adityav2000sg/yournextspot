@@ -24,11 +24,11 @@ enum Retention {
 
             let content = UNMutableNotificationContent()
             if spots < 3 {
-                content.title = "Your map's looking a bit empty"
-                content.body = "Last dinner, café or round of drinks out? Log it in ten seconds."
+                content.title = String(localized: "Your map's looking a bit empty")
+                content.body = String(localized: "Last dinner, café or round of drinks out? Log it in ten seconds.")
             } else {
-                content.title = "Been anywhere good lately?"
-                content.body = "\(spots) spots on your map so far. Add the next one before it slips your mind."
+                content.title = String(localized: "Been anywhere good lately?")
+                content.body = String(localized: "\(spots) spots on your map so far. Add the next one before it slips your mind.")
             }
             content.sound = .default
 
@@ -109,14 +109,14 @@ enum CheckIn {
                     let c = UNMutableNotificationContent()
                     let spotsN = Set(these.map(\.place.id)).count
                     let best = these.max { a, b in a.rating.rawValue != b.rating.rawValue ? a.rating.rawValue < b.rating.rawValue : a.visitDate < b.visitDate }
-                    c.title = "Last week, rated."
-                    var body = "\(spotsN) \(spotsN == 1 ? "spot" : "spots")"
-                    if let best, best.rating.rawValue >= Rating.solid.rawValue { body += ". Best was \(best.place.name), \(best.rating.word)" }
+                    c.title = String(localized: "Last week, rated.")
+                    var bits = [String(localized: "\(spotsN) spots")]
+                    if let best, best.rating.rawValue >= Rating.solid.rawValue { bits.append(String(localized: "Best was \(best.place.name), \(best.rating.word)")) }
                     // How many were somewhere new.
                     let before = Set(visits.filter { $0.visitDate < week.start }.map { Outlet.key($0.place) })
                     let fresh = Set(these.map { Outlet.key($0.place) }).subtracting(before).count
-                    if fresh > 0 { body += ". \(fresh) new to you" }
-                    c.body = body + "."
+                    if fresh > 0 { bits.append(String(localized: "\(fresh) new to you")) }
+                    c.body = bits.joined(separator: ". ") + "."
                     c.sound = .default
                     c.threadIdentifier = "recap"
                     c.userInfo = ["kind": "week"]
@@ -141,7 +141,7 @@ enum CheckIn {
                 let c = UNMutableNotificationContent()
                 let line = lines[(cal.ordinality(of: .day, in: .era, for: day) ?? 0) % lines.count]
                 c.title = line.0
-                c.body = closeTo(spots).map { "\($0) more and you're at \($0 + spots) spots. " + line.1 } ?? line.1
+                c.body = closeTo(spots).map { String(localized: "\($0) more and you're at \(String($0 + spots)) spots.") + " " + line.1 } ?? line.1
                 guard when > now.addingTimeInterval(10 * 60) else { continue }
                 c.sound = .default
                 c.threadIdentifier = "nudges"
@@ -155,10 +155,10 @@ enum CheckIn {
 
     /// Restaurants, cafés and bars, never only meals.
     private static let lines: [(String, String)] = [
-        ("Anywhere good today?", "Lunch, a coffee or a round of drinks. Log it while it's fresh."),
-        ("What was today's spot?", "Ten seconds, and it's on your map for good."),
-        ("Out today?", "Give it a verdict before the details go fuzzy."),
-        ("Worth remembering?", "The good ones, the Meh ones, the Never agains. Log today's."),
+        (String(localized: "Anywhere good today?"), String(localized: "Lunch, a coffee or a round of drinks. Log it while it's fresh.")),
+        (String(localized: "What was today's spot?"), String(localized: "Ten seconds, and it's on your map for good.")),
+        (String(localized: "Out today?"), String(localized: "Give it a verdict before the details go fuzzy.")),
+        (String(localized: "Worth remembering?"), String(localized: "The good ones, the Meh ones, the Never agains. Log today's.")),
     ]
 
     /// How many spots to the next milestone, when it's one or two away.

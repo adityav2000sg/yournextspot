@@ -123,7 +123,7 @@ struct FriendVisitView: View {
                     // What it was and the vibe, as one quiet row of words rather than two headed sections.
                     if !(occasions + otherVibes).isEmpty { vibeRow(occasions + otherVibes) }
                     if !dishes.isEmpty {
-                        VisitDishes(items: dishes, title: "What \(name) had")
+                        VisitDishes(items: dishes, title: String(localized: "What \(name) had"))
                     } else if let o = detail?.ordered?.trimmingCharacters(in: .whitespacesAndNewlines), !o.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("What \(name) had").font(.system(.headline)).foregroundStyle(Ember.ink)
@@ -143,7 +143,7 @@ struct FriendVisitView: View {
                     if !together { facts }
                     if together, let o = outing, let bill = o.bill { OutingBillCard(outing: o, bill: bill) }
                     if failed {
-                        LoadFailedRow(title: "Couldn't load the rest of \(name)'s visit.") { await load() }
+                        LoadFailedRow(title: String(localized: "Couldn't load the rest of \(name)'s visit.")) { await load() }
                             .transition(.opacity)
                     }
                     // Chilis and the conversation: one card, the box at the bottom of it.
@@ -241,7 +241,7 @@ struct FriendVisitView: View {
     private func vibeRow(_ words: [String]) -> some View {
         FlowLayout(spacing: 8) {
             ForEach(words, id: \.self) { w in
-                Text(w).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
+                Text(loc(w)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                     .padding(.horizontal, 13).padding(.vertical, 8)
                     .emberSurface(Capsule())
             }
@@ -296,13 +296,13 @@ struct FriendVisitView: View {
 
     private var togetherTitle: String {
         let n = others
-        if n.count > 3 { return "You and \(n.count) friends" }
-        return "You and " + Outing.list(n)
+        if n.count > 3 { return String(localized: "You and \(n.count) friends") }
+        return String(localized: "You and \(Outing.list(n))")
     }
 
     /// Your face over theirs, overlapping: whose night it was, at a glance.
     private var faces: some View {
-        let me: Friend? = Session.shared.user.map { Friend(id: $0.id, name: $0.displayName ?? "You", avatarVersion: $0.avatarVersion) }
+        let me: Friend? = Session.shared.user.map { Friend(id: $0.id, name: $0.displayName ?? String(localized: "You"), avatarVersion: $0.avatarVersion) }
         let them = (outing?.people.filter { $0.id != myId }.map(\.friend) ?? [visit.friend]).prefix(3)
         let all = (me.map { [$0] } ?? []) + Array(them)
         return HStack(spacing: -14) {
@@ -344,7 +344,7 @@ struct FriendVisitView: View {
             }
             if o.invited {
                 // You were tagged and haven't rated it: the page's one job is to get your take in.
-                CreamButton(title: "Add your take", icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
+                CreamButton(title: String(localized: "Add your take"), icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
                     .frame(maxWidth: .infinity)
                     .accessibilityHint("Rate it and it goes in your Passport too")
             }
@@ -357,7 +357,7 @@ struct FriendVisitView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Avatar(friend: m.friend, size: 26)
-                Text(isMe ? "You" : m.first).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(isMe ? String(localized: "You") : m.first).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
             }
             Spacer(minLength: 0)
             if let r {
@@ -373,21 +373,21 @@ struct FriendVisitView: View {
         .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
         .background((r?.color ?? Ember.ink).opacity(r == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(isMe ? "You" : m.first): \(r?.word ?? "not rated yet")")
+        .accessibilityLabel("\(isMe ? String(localized: "You") : m.first): \(r?.word ?? String(localized: "not rated yet"))")
     }
 
     /// "You both said Would go back." / "Split decision." Nothing until at least two have rated.
     private func agreement(_ people: [Outing.Member]) -> String? {
         let rated = people.compactMap { $0.joined ? $0.rating : nil }
         guard rated.count >= 2, let first = rated.first else { return nil }
-        if rated.allSatisfy({ $0 == first }) { return "\(rated.count == 2 ? "You both" : "You all") said \(first.word)." }
-        return "Split decision."
+        if rated.allSatisfy({ $0 == first }) { return rated.count == 2 ? String(localized: "You both said \(first.word).") : String(localized: "You all said \(first.word).") }
+        return String(localized: "Split decision.")
     }
 
     private var dateLine: String {
         let sameYear = Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
         let d = sameYear ? date.formatted(.dateTime.weekday(.wide).day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year())
-        if let m = detail?.moment, !m.isEmpty { return "\(d) · \(m)" }
+        if let m = detail?.moment, !m.isEmpty { return "\(d) · \(loc(m))" }
         return d
     }
 
@@ -396,7 +396,7 @@ struct FriendVisitView: View {
             Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
             FlowLayout(spacing: 8) {
                 ForEach(words, id: \.self) { w in
-                    Text(w).font(.system(.subheadline, weight: .medium))
+                    Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
                         .emberSurface(Capsule())
                 }
@@ -407,8 +407,8 @@ struct FriendVisitView: View {
     /// Went with and Paid, only when they share them.
     @ViewBuilder private var facts: some View {
         let rows: [(String, String, String)] = [
-            (detail?.withNames ?? []).isEmpty ? nil : ("person.2.fill", "Went with", (detail?.withNames ?? []).joined(separator: ", ")),
-            (detail?.spend ?? "").isEmpty ? nil : ("creditcard.fill", "Paid", detail?.spend ?? ""),
+            (detail?.withNames ?? []).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), (detail?.withNames ?? []).joined(separator: ", ")),
+            (detail?.spend ?? "").isEmpty ? nil : ("creditcard.fill", String(localized: "Paid"), detail?.spend ?? ""),
         ].compactMap { $0 }
         if !rows.isEmpty {
             VStack(spacing: 0) {
@@ -432,7 +432,7 @@ struct FriendVisitView: View {
             // Their take sold you: one tap puts the place on your Hit list.
             if !store.visited(visit.place) {
                 let on = store.wantToGo.contains(visit.place)
-                CreamButton(title: on ? "On your Hit list" : "I want to go", icon: on ? "checkmark" : "plus") {
+                CreamButton(title: on ? String(localized: "On your Hit list") : String(localized: "I want to go"), icon: on ? "checkmark" : "plus") {
                     // Saved as from them: the Hit list row says "From Priya".
                     store.wantFrom(visit)
                 }

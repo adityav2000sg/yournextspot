@@ -77,7 +77,7 @@ final class ArchetypeStore: ObservableObject {
         }
         static func also(_ creds: [Cred]?, max: Int) -> String? {
             let titles = clean(creds).prefix(max).map(\.title)
-            return titles.isEmpty ? nil : "Also: " + titles.joined(separator: ", ") + "."
+            return titles.isEmpty ? nil : String(localized: "Also: \(titles.joined(separator: ", ")).")
         }
 
         /// Demo creds, matching the demo lists in GuideProgress (Singapore's demo, or the worldwide one).
@@ -189,7 +189,7 @@ struct ArchetypeFace: View {
 
     private func mixBar(_ m: Archetype.Mix, ink: Color) -> some View {
         let total = max(0.0001, m.restaurant + m.coffee + m.bar)
-        let parts: [(String, Double, Color)] = [("Restaurants", m.restaurant, ink), ("Cafés", m.coffee, ink.opacity(0.6)), ("Bars", m.bar, ink.opacity(0.3))]
+        let parts: [(String, Double, Color)] = [(String(localized: "Restaurants"), m.restaurant, ink), (String(localized: "Cafés"), m.coffee, ink.opacity(0.6)), (String(localized: "Bars"), m.bar, ink.opacity(0.3))]
         return VStack(alignment: .leading, spacing: 6) {
             GeometryReader { g in
                 HStack(spacing: 2) {

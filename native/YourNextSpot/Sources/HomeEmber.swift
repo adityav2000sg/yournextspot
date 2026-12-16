@@ -91,17 +91,17 @@ struct HomeActions: View {
     var onSurprise: () -> Void
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "plus", label: "Log it", primary: true, action: onLog)
+            RoundAction(icon: "plus", label: String(localized: "Log it"), primary: true, action: onLog)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Find a spot and log it")
-            RoundAction(icon: "safari", label: "Recommend", action: onRecommend)
+            RoundAction(icon: "safari", label: String(localized: "Recommend"), action: onRecommend)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Explore spots near you or in any area, with a top pick")
-            RoundAction(icon: "dice", label: "Surprise", action: onSurprise)
+            RoundAction(icon: "dice", label: String(localized: "Surprise"), action: onSurprise)
                 .zoomTile("surprise", corner: 0)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Choose how far you'll go and what you're after, then we pick")
-            RoundAction(icon: "flag", label: "Showdown") { sd.open() }
+            RoundAction(icon: "flag", label: String(localized: "Showdown")) { sd.open() }
                 .zoomTile("showdown", corner: 0)
                 .frame(maxWidth: .infinity)
                 .accessibilityHint("Everyone swipes and one spot wins")
@@ -178,7 +178,7 @@ struct VisitStrip: View {
                     Spacer()
                     // Places you'd never logged before this month. Nothing new yet says nothing.
                     if new > 0 {
-                        Text("\(new) new \(new == 1 ? "spot" : "spots") this month")
+                        Text("\(new) new spots this month")
                             .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Theme.primary)
                         Spacer()
                     }
@@ -189,7 +189,7 @@ struct VisitStrip: View {
         }
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Every visit, day by day. \(store.visits.count) visits." + (new > 0 ? " \(new) new \(new == 1 ? "spot" : "spots") this month." : ""))
+        .accessibilityLabel(String(localized: "Every visit, day by day. \(store.visits.count) visits.") + (new > 0 ? " " + String(localized: "\(new) new spots this month.") : ""))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -224,7 +224,7 @@ struct ListDeck: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 let n = count ?? places.count
-                Text("\(n) \(n == 1 ? "spot" : "spots")").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                Text("\(n) spots").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                 if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1) }
             }
         }
@@ -277,17 +277,17 @@ struct MakeItYoursPills: View {
         let alerts = notifications == .notDetermined || notifications == .denied
         let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet
         VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: "Make it yours")
+            EmberTitle(title: String(localized: "Make it yours"))
             EmberRowGroup {
                 if importing {
                     Button { onImport() } label: {
-                        EmberRowLabel(icon: "square.and.arrow.down", title: "Bring in your lists", subtitle: "From Google Maps, Apple Maps or Notes")
+                        EmberRowLabel(icon: "square.and.arrow.down", title: String(localized: "Bring in your lists"), subtitle: String(localized: "From Google Maps, Apple Maps or Notes"))
                     }
                     .buttonStyle(.row)
                 }
                 if bookings {
                     Button { AppRouter.shared.openCalendar = true } label: {
-                        EmberRowLabel(icon: "calendar", title: "Find bookings in your calendar", subtitle: "Chili asks how it was after you go")
+                        EmberRowLabel(icon: "calendar", title: String(localized: "Find bookings in your calendar"), subtitle: String(localized: "Chili asks how it was after you go"))
                     }
                     .buttonStyle(.row)
                 }
@@ -302,18 +302,18 @@ struct MakeItYoursPills: View {
                             }
                         }
                     } label: {
-                        EmberRowLabel(icon: "bell.badge", title: "Evening check-in", subtitle: "One nudge on days you haven't logged, and your Monday recap")
+                        EmberRowLabel(icon: "bell.badge", title: String(localized: "Evening check-in"), subtitle: String(localized: "One nudge on days you haven't logged, and your Monday recap"))
                     }
                     .buttonStyle(.row)
                 }
                 if walking {
                     Button { walk.setEnabled(true) } label: {
-                        EmberRowLabel(icon: "figure.walk", title: "Walk-past nudges", subtitle: "A heads-up when you pass a spot on your hit list")
+                        EmberRowLabel(icon: "figure.walk", title: String(localized: "Walk-past nudges"), subtitle: String(localized: "A heads-up when you pass a spot on your hit list"))
                     }
                     .buttonStyle(.row)
                 }
                 if wallet, let pass = card.pass {
-                    EmberRowLabel(icon: "wallet.pass", title: "Chili card in Wallet", subtitle: "Your eating type and spots, always on you") {
+                    EmberRowLabel(icon: "wallet.pass", title: String(localized: "Chili card in Wallet"), subtitle: String(localized: "Your eating type and spots, always on you")) {
                         AddPassToWalletButton([pass]) { ok in
                             if ok { withAnimation(.easeOut(duration: 0.3)) { walletAdded = true }; card.added() }
                         }
@@ -323,7 +323,7 @@ struct MakeItYoursPills: View {
                 }
                 if !InviteReward.debugLocked, colours || store.friends.count >= InviteReward.goal {
                     Button { tryingColours = InviteReward.tryOn(store) } label: {
-                        EmberRowLabel(icon: "paintpalette", title: "Ember and Saffron", subtitle: "Unlocked card colours, yours for good") {
+                        EmberRowLabel(icon: "paintpalette", title: String(localized: "Ember and Saffron"), subtitle: String(localized: "Unlocked card colours, yours for good")) {
                             HStack(spacing: -6) {
                                 ForEach([CardPaint.ember, .saffron]) { p in
                                     Circle().fill(p.fill(for: nil)).frame(width: 26, height: 26)
@@ -336,7 +336,7 @@ struct MakeItYoursPills: View {
                     .buttonStyle(.row)
                 }
                 InviteShareLink {
-                    EmberRowLabel(icon: "person.2", title: "Invite friends", subtitle: "See each other's spots and settle where to go")
+                    EmberRowLabel(icon: "person.2", title: String(localized: "Invite friends"), subtitle: String(localized: "See each other's spots and settle where to go"))
                 }
                 .buttonStyle(.row)
             }

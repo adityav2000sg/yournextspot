@@ -54,7 +54,7 @@ struct ShareCardContent: Identifiable {
         let kind = visit?.place.experience ?? store.places.first { $0.id == place.id }?.experience ?? place.experience
         let ranked = store.ranked(kind)
         let pos = ranked.firstIndex { Outlet.same($0, place) }
-        let rank = pos.map { "#\($0 + 1) of my \(ranked.count) \(kind.name.lowercased())" }
+        let rank = pos.map { kind.rankLine($0 + 1, of: ranked.count) }
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
                                 rankLine: ranked.count > 1 ? rank : nil,
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
@@ -65,12 +65,12 @@ struct ShareCardContent: Identifiable {
 
     var kicker: String {
         switch rating {
-        case .obsessed: "Officially obsessed with"
-        case .goBack: "Would go back to"
-        case .solid: "Solid spot alert"
-        case .meh: "Honest review: meh"
-        case .never: "Never again"
-        case nil: "Next on my list"
+        case .obsessed: String(localized: "Officially obsessed with")
+        case .goBack: String(localized: "Would go back to")
+        case .solid: String(localized: "Solid spot alert")
+        case .meh: String(localized: "Honest review: meh")
+        case .never: String(localized: "Never again")
+        case nil: String(localized: "Next on my list")
         }
     }
 }
@@ -96,11 +96,11 @@ enum CardPaint: String, CaseIterable, Identifiable {
     /// What the colour's called, under the row of dots.
     var name: String {
         switch self {
-        case .rating: "Verdict colour"
-        case .chilli: "Chilli red"
-        case .burgundy: "Burgundy"
-        case .ember: "Ember"
-        case .saffron: "Saffron"
+        case .rating: String(localized: "Verdict colour")
+        case .chilli: String(localized: "Chilli red")
+        case .burgundy: String(localized: "Burgundy")
+        case .ember: String(localized: "Ember")
+        case .saffron: String(localized: "Saffron")
         }
     }
 }
@@ -233,8 +233,8 @@ struct ShareCardView: View {
 
     private var cardFacts: [(String, String)] {
         var out: [(String, String)] = []
-        if showOrder, let o = OrderText.summary(content.order) { out.append(("Get the", o.prefix(1).uppercased() + o.dropFirst())) }
-        if let r = content.rankLine { out.append(("Ranked", r.replacingOccurrences(of: " of my ", with: " of "))) }
+        if showOrder, let o = OrderText.summary(content.order) { out.append((String(localized: "Get the"), o.prefix(1).uppercased() + o.dropFirst())) }
+        if let r = content.rankLine { out.append((String(localized: "Ranked"), r)) }
         return out
     }
 }
@@ -325,8 +325,8 @@ struct ShareComposer: View {
 
     private var message: String {
         let link = ShareLinks.download(session).absoluteString
-        let verdict = content.rating.map { " \($0.word)." } ?? ""
-        return "\(content.place.name).\(verdict) I keep score of every spot on Chili: \(link)"
+        if let r = content.rating { return String(localized: "\(content.place.name). \(r.word). I keep score of every spot on Chili: \(link)") }
+        return String(localized: "\(content.place.name). I keep score of every spot on Chili: \(link)")
     }
 
     var body: some View {
@@ -365,14 +365,14 @@ struct ShareComposer: View {
                     .glass(Capsule(), shadow: false)
                     .sensoryFeedback(.selection, trigger: paint)
                     // Which colour that is: the dots alone don't say.
-                    Text(custom != nil ? "From your photo" : (paint == .rating ? "\(paint.name)\(content.rating.map { ": \($0.word)" } ?? "")" : paint.name))
+                    Text(custom != nil ? String(localized: "From your photo") : (paint == .rating ? "\(paint.name)\(content.rating.map { ": \($0.word)" } ?? "")" : paint.name))
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                         .contentTransition(.opacity)
                         .animation(.snappy, value: paint)
 
                     HStack(spacing: 8) {
-                        if content.photo != nil || streetPhoto != nil { ToggleChip(title: "Photo", on: $usePhoto) }
-                        if content.order != nil { ToggleChip(title: "What I had", on: $showOrder) }
+                        if content.photo != nil || streetPhoto != nil { ToggleChip(title: String(localized: "Photo"), on: $usePhoto) }
+                        if content.order != nil { ToggleChip(title: String(localized: "What I had"), on: $showOrder) }
                     }
                     .buttonStyle(.pressable)
                     ShareCardView(content: effective, paint: paint, showOrder: showOrder, link: ShareLinks.download(session), custom: custom)
@@ -409,11 +409,11 @@ struct ShareComposer: View {
                         }
                         .buttonStyle(.pressable)
                         HStack(spacing: 10) {
-                            QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? "Saved" : "Save image") {
+                            QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? String(localized: "Saved") : String(localized: "Save image")) {
                                 UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
                                 withAnimation(.snappy) { saved = true }
                             }
-                            QuickAction(icon: copied ? "checkmark" : "link", title: copied ? "Copied" : "Copy link") {
+                            QuickAction(icon: copied ? "checkmark" : "link", title: copied ? String(localized: "Copied") : String(localized: "Copy link")) {
                                 UIPasteboard.general.string = message
                                 withAnimation(.snappy) { copied = true }
                             }

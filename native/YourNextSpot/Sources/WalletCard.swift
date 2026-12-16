@@ -163,7 +163,7 @@ struct ChiliCardPreview: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Name").font(.system(size: 10, weight: .semibold)).foregroundStyle(blush)
-                    Text(name.isEmpty ? "You" : name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(name.isEmpty ? String(localized: "You") : name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                 }
                 Spacer()
                 if !code.isEmpty {
@@ -180,7 +180,7 @@ struct ChiliCardPreview: View {
         .cardSheen(corner: 16)
         .shadow(color: burgundy.opacity(0.35), radius: 14, y: 8)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Chili card: \(spots) spots rated in \(cities) cities")
+        .accessibilityLabel([String(localized: "Chili card: \(spots) spots rated"), String(localized: "\(cities) cities")].joined(separator: ", "))
         // Drawn at a fixed size: the text never grows with Dynamic Type.
         .dynamicTypeSize(.large)
     }

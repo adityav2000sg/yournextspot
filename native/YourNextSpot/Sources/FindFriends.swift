@@ -114,7 +114,7 @@ struct FindFriendsView: View {
     @State private var texting: PhoneContact?
 
     private var inviteText: String {
-        "Add me on Chili, where I keep my best restaurants, cafés and bars. \(session.user?.inviteUrl ?? "")"
+        String(localized: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(session.user?.inviteUrl ?? "")")
     }
 
     var body: some View {
@@ -126,7 +126,7 @@ struct FindFriendsView: View {
                         Text("Find friends already on Chili").font(Typo.display(28)).foregroundStyle(Theme.ink)
                         Text("Chili checks your contacts against people on Chili. Your phone scrambles each number and email before anything is sent, and names never leave your phone.")
                             .font(Typo.body).foregroundStyle(.secondary)
-                        PrimaryButton(title: "Find my friends", icon: "person.2.fill") { Task { await model.start(allowed: true) } }
+                        PrimaryButton(title: String(localized: "Find my friends"), icon: "person.2.fill") { Task { await model.start(allowed: true) } }
                         InviteShareLink { Text("Send your invite link instead").font(Typo.headline).foregroundStyle(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44) }
                     }
                     .padding(Theme.margin)
@@ -151,7 +151,7 @@ struct FindFriendsView: View {
                         Text("Chili can't see your contacts.").font(Typo.display(28)).foregroundStyle(Theme.ink)
                         Text("Turn on Contacts for Chili in Settings to find friends who are already here. Or send your invite link instead.")
                             .font(Typo.body).foregroundStyle(.secondary)
-                        PrimaryButton(title: "Open Settings", icon: "gear") {
+                        PrimaryButton(title: String(localized: "Open Settings"), icon: "gear") {
                             if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
                         }
                         InviteShareLink { Text("Send your invite link").font(Typo.headline).foregroundStyle(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44) }

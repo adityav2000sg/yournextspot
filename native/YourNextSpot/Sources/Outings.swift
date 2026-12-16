@@ -12,7 +12,7 @@ struct OutingBill: Codable, Hashable {
     enum Mode: String, Codable, CaseIterable, Hashable {
         case even, percent, amount
         var label: String {
-            switch self { case .even: "Evenly"; case .percent: "By %"; case .amount: "By amount" }
+            switch self { case .even: String(localized: "Evenly"); case .percent: String(localized: "By %"); case .amount: String(localized: "By amount") }
         }
     }
     /// One person's part: someone on Chili (userId) or a name. `value` is a % or an amount, by the mode.
@@ -29,13 +29,13 @@ struct OutingBill: Codable, Hashable {
     /// Why it doesn't add up, in the app's voice, or nil when it's fine. Mirrors the server's check.
     var problem: String? {
         if mode == .even { return nil }
-        if parts.contains(where: { $0.value == nil }) { return "Every share needs a number." }
+        if parts.contains(where: { $0.value == nil }) { return String(localized: "Every share needs a number.") }
         let sum = parts.reduce(0) { $0 + ($1.value ?? 0) }
         if mode == .percent {
-            return abs(sum - 100) <= 0.5 ? nil : "The shares come to \(Self.number(sum))%, not 100%."
+            return abs(sum - 100) <= 0.5 ? nil : String(localized: "The shares come to \(Self.number(sum))%, not 100%.")
         }
         return abs(sum - total) <= 0.01 * Double(parts.count) ? nil
-            : "The shares come to \(Money.format(currency, sum)), not \(Money.format(currency, total))."
+            : String(localized: "The shares come to \(Money.format(currency, sum)), not \(Money.format(currency, total)).")
     }
 
     /// What each person pays, to the cent. The last person takes the leftover cent, as on the server.
@@ -92,18 +92,17 @@ struct Outing: Decodable, Identifiable {
         var words: String {
             let w = (what ?? []).compactMap { k -> String? in
                 switch k {
-                case "place": "the place"
-                case "date": "the date"
-                case "time": "the time of day"
-                case "bill": "the bill"
-                case "who": "who came"
+                case "place": String(localized: "the place")
+                case "date": String(localized: "the date")
+                case "time": String(localized: "the time of day")
+                case "bill": String(localized: "the bill")
+                case "who": String(localized: "who came")
                 default: nil
                 }
             }
             switch w.count {
-            case 0: return "the shared details"
-            case 1: return w[0]
-            default: return w.dropLast().joined(separator: ", ") + " and " + w[w.count - 1]
+            case 0: return String(localized: "the shared details")
+            default: return Outing.list(w)
             }
         }
     }
@@ -126,7 +125,7 @@ struct Outing: Decodable, Identifiable {
     var invited: Bool { you.status == "invited" }
     /// Everyone who came, by first name: Chili friends, then the names typed in.
     var names: [String] { people.map(\.first) + (guests ?? []) }
-    var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? "A friend" }
+    var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? String(localized: "A friend") }
 }
 
 extension Outing {
@@ -135,17 +134,18 @@ extension Outing {
         switch names.count {
         case 0: return ""
         case 1: return names[0]
-        default: return names.dropLast().joined(separator: ", ") + " and " + names.last!
+        default: return String(localized: "\(names.dropLast().joined(separator: ", ")) and \(names.last!)")
         }
     }
 
     /// Asked before deleting your visit to a shared one: yours goes, theirs stay.
     @MainActor static func deleteQuestion(_ v: Visit) -> String {
-        guard v.outingId != nil else { return "Delete this visit and its photos?" }
+        guard v.outingId != nil else { return String(localized: "Delete this visit and its photos?") }
         let joined = OutingStore.shared.byId[v.outingId ?? ""]?.people.filter(\.joined).map(\.first) ?? []
         let others = joined.isEmpty ? v.with : joined
-        if others.isEmpty { return "Delete your visit? Everyone else keeps theirs." }
-        return "Delete your visit? \(list(others)) \(others.count == 1 ? "keeps theirs" : "keep theirs")."
+        if others.isEmpty { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
+        return others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
+            : String(localized: "Delete your visit? \(list(others)) keep theirs.")
     }
 }
 
@@ -209,10 +209,10 @@ final class OutingStore: ObservableObject {
         struct B: Encodable { let name: String }
         struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String }; let outing: O? }
         guard let (status, data) = try? await API.sendReading("POST", "/outings/by-visit/\(visitID)/guest-link", body: B(name: name)) else {
-            return (nil, nil, "Couldn't make the link. Check your connection and try again.")
+            return (nil, nil, String(localized: "Couldn't make the link. Check your connection and try again."))
         }
         guard (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data) else {
-            return (nil, nil, Self.message(data, or: "Couldn't make the link. Try again in a moment."))
+            return (nil, nil, Self.message(data, or: String(localized: "Couldn't make the link. Try again in a moment.")))
         }
         if let o = r.outing {
             forget(o.id)
@@ -229,10 +229,10 @@ final class OutingStore: ObservableObject {
         if AppConfig.demo { loadDemo(); return ("demo-invite", nil) }
         struct R: Decodable { struct O: Decodable { let id: String }; let outing: O }
         guard let (status, data) = try? await API.sendReading("POST", "/outings/claim/\(token)") else {
-            return (nil, "Couldn't open the invite. Check your connection and try again.")
+            return (nil, String(localized: "Couldn't open the invite. Check your connection and try again."))
         }
         guard (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data) else {
-            return (nil, Self.message(data, or: "Couldn't open that invite."))
+            return (nil, Self.message(data, or: String(localized: "Couldn't open that invite.")))
         }
         byId[r.outing.id] = nil
         await load()
@@ -358,16 +358,16 @@ struct OutingInviteSheet: View {
                             .font(Typo.secondary).foregroundStyle(Ember.ink2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        PrimaryButton(title: "Link my visit") {
+                        PrimaryButton(title: String(localized: "Link my visit")) {
                             taps += 1
                             Haptics.verdictSaved()
                             store.link(mine.id, toOuting: o.id)
                             outings.joined(o.id)
-                            store.banner = "Linked with \(o.inviterName)'s visit."
+                            store.banner = String(localized: "Linked with \(o.inviterName)'s visit.")
                             dismiss()
                         }
                     } else {
-                        PrimaryButton(title: "Add your rating") { taps += 1; rating = true }
+                        PrimaryButton(title: String(localized: "Add your rating")) { taps += 1; rating = true }
                     }
                     Button("Wasn't me") {
                         taps += 1
@@ -386,7 +386,7 @@ struct OutingInviteSheet: View {
 
     private func when(_ o: Outing) -> String {
         let d = o.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        return [d, o.moment].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+        return [d, o.moment.map(loc)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
     }
 
     private func whoCame(_ o: Outing) -> some View {
@@ -546,7 +546,7 @@ struct TogetherSection: View {
                 }
                 .buttonStyle(.row)
                 .disabled(!m.joined || m.visitId == nil)
-                .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? "rated"). See their take" : "\(m.first) hasn't rated it yet")
+                .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take" : "\(m.first) hasn't rated it yet")
                 if i < o.people.count - 1 { Divider().padding(.leading, 66) }
             }
             ForEach(o.guests ?? [], id: \.self) { g in
@@ -576,7 +576,7 @@ struct TogetherSection: View {
                 HStack(spacing: 10) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         let m = all.first { $0.id == item.id }
-                        let who = m?.mine == true ? "You" : (o.people.first { $0.id == m?.userId }?.first ?? "")
+                        let who = m?.mine == true ? String(localized: "You") : (o.people.first { $0.id == m?.userId }?.first ?? "")
                         Button { opening = i } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Color.clear.frame(width: 120, height: 150)
@@ -597,7 +597,7 @@ struct TogetherSection: View {
                                 Button("Report", systemImage: "flag") { reporting = m }
                             }
                         }
-                        .accessibilityLabel(who.isEmpty ? "Photo" : "\(who)'s \(item.kind == .video ? "video" : "photo")")
+                        .accessibilityLabel(who.isEmpty ? "Photo" : item.kind == .video ? "\(who)'s video" : "\(who)'s photo")
                     }
                 }
             }
@@ -613,26 +613,34 @@ struct OutingBillCard: View {
     let bill: OutingBill
     var body: some View { split(outing, bill) }
 
+    /// Anyone not named is saved as "Someone else" or "Someone else 2", in English: translated as it's drawn.
+    private static func shown(_ name: String) -> String {
+        if name == "You" || name == "Someone else" { return loc(name) }
+        if name.hasPrefix("Someone else "), let n = Int(name.dropFirst(13)) { return String(localized: "Someone else \(n)") }
+        return name
+    }
+
     private func split(_ o: Outing, _ bill: OutingBill) -> some View {
         let me = Session.shared.user?.id
         let rows: [(String, Double)] = (o.shares ?? []).map { s in
-            let who = s.userId == me || (AppConfig.demo && s.userId == "me") ? "You"
-                : (s.userId.flatMap { id in o.people.first { $0.id == id }?.first } ?? s.name ?? "Someone")
+            let who = s.userId == me || (AppConfig.demo && s.userId == "me") ? String(localized: "You")
+                : (s.userId.flatMap { id in o.people.first { $0.id == id }?.first } ?? s.name.map(Self.shown) ?? String(localized: "Someone"))
             return (who, s.amount)
         }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("The bill").font(.system(.headline)).foregroundStyle(Ember.ink)
                 Spacer()
-                Text("\(Money.format(bill.currency, bill.total)) · \(bill.mode == .even ? "split evenly" : bill.mode == .percent ? "split by %" : "split by amount")")
+                Text(Money.format(bill.currency, bill.total) + " · " + (bill.mode == .even ? String(localized: "split evenly")
+                     : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     HStack {
-                        Text(r.0).font(.system(.body, weight: r.0 == "You" ? .semibold : .regular)).foregroundStyle(Ember.ink)
+                        Text(r.0).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular)).foregroundStyle(Ember.ink)
                         Spacer()
-                        Text(Money.format(bill.currency, r.1)).font(.system(.body, weight: r.0 == "You" ? .semibold : .regular).monospacedDigit())
+                        Text(Money.format(bill.currency, r.1)).font(.system(.body, weight: r.0 == String(localized: "You") ? .semibold : .regular).monospacedDigit())
                             .foregroundStyle(Ember.ink)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
@@ -713,7 +721,7 @@ struct BillSplitEditor: View {
             if mode != .even {
                 HStack(spacing: 6) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    Text(problem ?? (mode == .amount ? "Comes to \(Money.format(currency, total ?? 0)). The total follows your shares." : "Adds up to 100%"))
+                    Text(problem ?? (mode == .amount ? String(localized: "Comes to \(Money.format(currency, total ?? 0)). The total follows your shares.") : String(localized: "Adds up to 100%")))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.system(.subheadline, weight: .medium))
@@ -756,7 +764,7 @@ struct GuestLinkButton: View {
                 let r = await OutingStore.shared.guestLink(visitID: visitID, name: name)
                 busy = false
                 if let e = r.error { Store.shared.fail(e); return }
-                RichShare.present(image: nil, url: r.url, text: r.text ?? "", title: "Add your rating on Chili")
+                RichShare.present(image: nil, url: r.url, text: r.text ?? "", title: String(localized: "Add your rating on Chili"))
             }
         } label: {
             HStack(spacing: 6) {

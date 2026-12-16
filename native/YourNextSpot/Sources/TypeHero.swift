@@ -108,7 +108,7 @@ struct TypeHero<Accessory: View>: View {
     let title: String
     var line: String? = nil
     let card: TypeCard?
-    var eyebrow = "Your eating type"
+    var eyebrow = String(localized: "Your eating type")
     /// One quiet line under the type's line: "Also: Certified bar snob, Star collector." Plain text, no chips.
     var also: String? = nil
     var height: CGFloat = 520
@@ -161,7 +161,7 @@ struct TypeHero<Accessory: View>: View {
 }
 
 extension TypeHero where Accessory == EmptyView {
-    init(key: String, title: String, line: String? = nil, card: TypeCard?, eyebrow: String = "Your eating type",
+    init(key: String, title: String, line: String? = nil, card: TypeCard?, eyebrow: String = String(localized: "Your eating type"),
          also: String? = nil, height: CGFloat = 520, oneLine: Bool = false, textTop: CGFloat = 190) {
         self.init(key: key, title: title, line: line, card: card, eyebrow: eyebrow, also: also, height: height, oneLine: oneLine,
                   textTop: textTop) { EmptyView() }
@@ -284,10 +284,10 @@ struct TypePageView: View {
             }
         }
         if let peak = a.peak, !peak.isEmpty, !out.contains(where: { $0.text.localizedCaseInsensitiveContains(peak) }) {
-            out.append(Fact(big: "Most", text: "\(peak), more than any other time"))
+            out.append(Fact(big: String(localized: "Most"), text: String(localized: "\(peak), more than any other time")))
         }
         if let go = a.goTo, !go.isEmpty, !out.contains(where: { $0.text.contains(go) }) {
-            out.append(Fact(big: "Go-to", text: go))
+            out.append(Fact(big: String(localized: "Go-to"), text: go))
         }
         return out
     }
@@ -298,7 +298,8 @@ struct TypePageView: View {
         if !rows.isEmpty || !creds.isEmpty {
             let accent = TypeColours.accent(a.key, a.card, scheme)
             VStack(alignment: .leading, spacing: 14) {
-                Text("Why you're \(article(a.title)) \(a.title.replacingOccurrences(of: "The ", with: ""))")
+                let name = a.title.replacingOccurrences(of: "The ", with: "")
+                Text(takesAn(name) ? "Why you're an \(name)" : "Why you're a \(name)")
                     .font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
@@ -355,14 +356,11 @@ struct TypePageView: View {
         }
     }
 
-    private func article(_ title: String) -> String {
-        let word = title.replacingOccurrences(of: "The ", with: "").lowercased()
-        return "aeiou".contains(word.first ?? "x") ? "an" : "a"
-    }
+    private func takesAn(_ name: String) -> Bool { "aeiou".contains(name.lowercased().first ?? "x") }
 
     private func yourCard(_ a: ArchetypeStore.Archetype) -> some View {
         let f = CardFinish.of(a.key, card: a.card)
-        let finish = a.card?.name ?? CardFinish.types[a.key]?.finish ?? "Your"
+        let finish = a.card?.name ?? CardFinish.types[a.key]?.finish
         let poster = URL(string: "\(AppConfig.apiBase.absoluteString)/brand/cards/\(a.key)-poster@2x.png")
         return VStack(alignment: .leading, spacing: 18) {
             Text("Your Chili card").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
@@ -379,7 +377,7 @@ struct TypePageView: View {
             .padding(.vertical, 10)
             .accessibilityHidden(true)
             VStack(spacing: 6) {
-                Text("\(finish) finish").font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                Text(finish.map { String(localized: "\($0) finish") } ?? String(localized: "Your finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
                 Text("Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -449,6 +447,7 @@ struct TypePageView: View {
         .shadow(color: .black.opacity(mine ? 0.16 : 0.06), radius: mine ? 14 : 6, y: mine ? 8 : 3)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(info?.title ?? key)\(mine ? ", you" : ""). \(info?.finish ?? "") finish. \(info?.earns ?? "")")
+        .accessibilityLabel(mine ? "\(info?.title ?? key), you. \(info?.finish ?? "") finish. \(info?.earns ?? "")"
+                                 : "\(info?.title ?? key). \(info?.finish ?? "") finish. \(info?.earns ?? "")")
     }
 }

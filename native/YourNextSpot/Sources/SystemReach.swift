@@ -61,12 +61,12 @@ enum SpotlightIndex {
                 // The verdict and the day: "Obsessed · Sat 14 Mar · Been 3 times".
                 bits.append(last.rating.word)
                 bits.append(last.date)
-                if visits.count > 1 { bits.append("Been \(visits.count) times") }
+                if visits.count > 1 { bits.append(String(localized: "Been \(visits.count) times")) }
                 attrs.contentModificationDate = last.visitDate
             } else {
-                bits.append("On your hit list")
+                bits.append(String(localized: "On your hit list"))
             }
-            if let c = p.realCuisine { bits.append(c) }
+            if let c = p.realCuisine { bits.append(loc(c)) }
             bits.append(p.area.isEmpty ? p.city : p.area)
             attrs.contentDescription = bits.filter { !$0.isEmpty }.joined(separator: " · ")
             attrs.keywords = [p.experience.name, p.realCuisine, p.area, p.city, "Chili"].compactMap { $0 }.filter { !$0.isEmpty }
@@ -79,7 +79,7 @@ enum SpotlightIndex {
             let attrs = CSSearchableItemAttributeSet(contentType: .content)
             attrs.title = l.name
             let names = l.places.prefix(3).map(\.name).joined(separator: ", ")
-            attrs.contentDescription = "\(l.places.count) \(l.places.count == 1 ? "spot" : "spots") · \(names)"
+            attrs.contentDescription = String(localized: "\(l.places.count) spots") + " · " + names
             attrs.keywords = ["list", "Chili"] + l.places.prefix(20).map(\.name)
             out.append(CSSearchableItem(uniqueIdentifier: listPrefix + l.id, domainIdentifier: listDomain, attributeSet: attrs))
         }

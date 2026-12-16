@@ -23,8 +23,8 @@ enum TripNudge {
     /// "How was it?" a while after you get there (or a while after you set off, if you never say you've arrived).
     static func schedule(name: String, placeID: String, placeJSON: Data, after seconds: TimeInterval, attachment: URL? = nil) {
         let c = UNMutableNotificationContent()
-        c.title = "How was \(name)?"
-        c.body = "Give it a verdict while it's fresh. Takes 20 seconds."
+        c.title = String(localized: "How was \(name)?")
+        c.body = String(localized: "Give it a verdict while it's fresh. Takes 20 seconds.")
         c.sound = .default
         c.categoryIdentifier = category
         c.threadIdentifier = "nudges"

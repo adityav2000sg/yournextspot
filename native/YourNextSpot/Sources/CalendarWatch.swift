@@ -70,8 +70,15 @@ final class CalendarWatch: ObservableObject {
             if let store = lastStore { start(store: store) }
         }
     }
-    static let ranges: [(months: Int, label: String)] = [(3, "3 months"), (6, "6 months"), (12, "1 year"), (24, "2 years"), (36, "3 years"), (60, "5 years")]
-    var rangeLabel: String { Self.ranges.first { $0.months == monthsBack }?.label ?? "1 year" }
+    static let ranges: [(months: Int, label: String)] = [(3, String(localized: "3 months")), (6, String(localized: "6 months")), (12, String(localized: "1 year")), (24, String(localized: "2 years")), (36, String(localized: "3 years")), (60, String(localized: "5 years"))]
+    var rangeLabel: String { Self.ranges.first { $0.months == monthsBack }?.label ?? String(localized: "1 year") }
+    /// What it reads, as a whole sentence for the range picked.
+    var rangeLine: String {
+        let months = Self.ranges.contains { $0.months == monthsBack } ? monthsBack : 12
+        return months < 12
+            ? String(localized: "Chili reads the last \(months) months of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts.")
+            : String(localized: "Chili reads the last \(months / 12) years of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts.")
+    }
 
     /// Minutes left at about 45 searches a minute.
     var minutesLeft: Int { searchesLeft == 0 ? 0 : max(1, Int((Double(searchesLeft) / 45).rounded(.up))) }
@@ -525,10 +532,11 @@ final class CalendarWatch: ObservableObject {
         guard let first = b.first, Notify.enabled(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         let c = UNMutableNotificationContent()
-        c.title = b.count == 1 ? "You went to \(first.place.name)" : "\(b.count) spots from your calendar"
-        let names = b.prefix(2).map(\.place.name).joined(separator: " and ")
-        c.body = b.count == 1 ? "On \(first.date.formatted(.dateTime.weekday(.wide).day().month())). How was it? Add it to your map."
-                              : "\(names)\(b.count > 2 ? " and more" : "") are waiting to go on your map."
+        c.title = b.count == 1 ? String(localized: "You went to \(first.place.name)") : String(localized: "\(b.count) spots from your calendar")
+        let second = b[min(1, b.count - 1)].place.name
+        c.body = b.count == 1 ? String(localized: "On \(first.date.formatted(.dateTime.weekday(.wide).day().month())). How was it? Add it to your map.")
+                              : b.count > 2 ? String(localized: "\(first.place.name) and \(second) and more are waiting to go on your map.")
+                              : String(localized: "\(first.place.name) and \(second) are waiting to go on your map.")
         c.threadIdentifier = "calendar"
         // One booking: tapping opens its log screen on the booking's date. Several: the calendar list.
         c.userInfo = ["kind": "calendar"]
@@ -559,7 +567,7 @@ struct FromCalendarCard: View {
         if !watch.unlogged.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 Button { showAll = true } label: {
-                    SectionHeader(title: "From your calendar", action: watch.unlogged.count > 1 ? "\(watch.unlogged.count) to log ›" : "See all ›")
+                    SectionHeader(title: String(localized: "From your calendar"), action: watch.unlogged.count > 1 ? String(localized: "\(watch.unlogged.count) to log ›") : String(localized: "See all ›"))
                 }
                 .buttonStyle(.plain)
                 VStack(spacing: 0) {
@@ -597,8 +605,8 @@ struct CalendarBookingRow: View {
                 Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer()
-            EmberButton(title: "Log it", height: 36, action: log).fixedSize()
-            IconCircle(icon: "xmark", label: "Not a visit", size: 32, action: hide)
+            EmberButton(title: String(localized: "Log it"), height: 36, action: log).fixedSize()
+            IconCircle(icon: "xmark", label: String(localized: "Not a visit"), size: 32, action: hide)
         }
         .padding(12)
     }
@@ -685,13 +693,13 @@ struct CalendarFindsView: View {
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 6) {
                             ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xFF8E5E))
-                            Text("Checked \(watch.checked) of \(watch.total) events" + (watch.minutesLeft > 0 ? " · about \(watch.minutesLeft) min left" : ""))
+                            Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? " · " + String(localized: "about \(watch.minutesLeft) min left") : ""))
                                 .font(Typo.caption).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 4)
                     }
                 } footer: {
-                    Text("Chili reads the last \(CalendarWatch.ranges.first { $0.months == watch.monthsBack }?.label ?? "year") of every calendar on this iPhone: Apple Calendar, plus any Google, Outlook or iCloud account added in Settings > Apps > Calendar > Calendar Accounts. It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. It skips cancelled events, invites you declined, birthdays and video calls. Apple Maps allows about 45 searches a minute, so a big calendar takes a few minutes; it keeps going while Chili is open.")
+                    Text(watch.rangeLine + " " + String(localized: "It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. It skips cancelled events, invites you declined, birthdays and video calls. Apple Maps allows about 45 searches a minute, so a big calendar takes a few minutes; it keeps going while Chili is open."))
                 }
             }
             .scrollContentBackground(.hidden)

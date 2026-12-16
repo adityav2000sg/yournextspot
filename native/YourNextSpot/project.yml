@@ -1,5 +1,6 @@
 name: YourNextSpot
 options:
+  developmentLanguage: en
   bundleIdPrefix: com.yournextspot
   deploymentTarget:
     iOS: "18.0"
@@ -17,11 +18,14 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     from: 12.0.0
+settings:
+  base:
+    SWIFT_EMIT_LOC_STRINGS: YES
 targets:
   YourNextSpot:
     type: application
     platform: iOS
-    sources: [Sources, Resources, Shared]
+    sources: [Sources, Resources, Shared, L10n/App]
     dependencies:
       - package: Vortex
       - package: Lottie
@@ -31,8 +35,8 @@ targets:
       - target: ChiliShare
       - target: ChiliMessages
       - target: ChiliClip
-      # The Apple Watch app (ChiliWatch) is held back to 1.3.4: App Store Connect wants Watch screenshots first.
-      # To ship it, add "- target: ChiliWatch" back here; it goes inside the iPhone app (Watch/), as Xcode's template does.
+      # The Apple Watch app goes inside the iPhone app (Watch/), as Xcode's template does.
+      - target: ChiliWatch
     entitlements:
       path: YourNextSpot.entitlements
       properties:
@@ -117,7 +121,7 @@ targets:
   ChiliWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared, Resources/Fonts/BricolageDisplay-SemiBold.ttf]
+    sources: [Widgets, Shared, Resources/Fonts/BricolageDisplay-SemiBold.ttf, L10n/Extensions]
     entitlements:
       path: Widgets/ChiliWidgets.entitlements
       properties:
@@ -144,7 +148,7 @@ targets:
   ChiliShare:
     type: app-extension
     platform: iOS
-    sources: [Share, Shared/ShareInbox.swift, Resources/Fonts/BricolageDisplay-SemiBold.ttf]
+    sources: [Share, Shared/ShareInbox.swift, Resources/Fonts/BricolageDisplay-SemiBold.ttf, L10n/Extensions]
     entitlements:
       path: Share/ChiliShare.entitlements
       properties:
@@ -175,7 +179,7 @@ targets:
   ChiliMessages:
     type: app-extension.messages
     platform: iOS
-    sources: [Messages]
+    sources: [Messages, L10n/Extensions]
     info:
       path: Messages/Info.plist
       properties:
@@ -200,7 +204,7 @@ targets:
     type: application.on-demand-install-capable
     platform: iOS
     # WatchBridge.swift is wrapped in #if !APPCLIP: an App Clip doesn't talk to a watch.
-    sources: [Sources, Resources, Shared, Clip]
+    sources: [Sources, Resources, Shared, Clip, L10n/App]
     dependencies:
       - package: Vortex
       - package: Lottie
@@ -245,6 +249,7 @@ targets:
     platform: watchOS
     sources:
       - Watch
+      - L10n/Extensions
       - path: Shared/WatchPayload.swift
       - path: Resources/Fonts/BricolageDisplay-SemiBold.ttf
     dependencies:
@@ -279,6 +284,7 @@ targets:
     platform: watchOS
     sources:
       - WatchWidgets
+      - L10n/Extensions
       - path: Shared/WatchPayload.swift
     entitlements:
       path: WatchWidgets/ChiliWatchWidgets.entitlements

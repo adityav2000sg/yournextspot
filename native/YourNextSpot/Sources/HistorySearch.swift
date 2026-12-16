@@ -51,21 +51,21 @@ enum HistorySearch {
             if let r = reason(v, w, names), !lines.contains(r) { lines.append(r) }
             if lines.count == 2 { break }
         }
-        return lines.isEmpty ? v.place.subtitle.ifEmpty(v.place.experience.single) : lines.joined(separator: " · ")
+        return lines.isEmpty ? v.place.subtitle.ifEmpty(loc(v.place.experience.single)) : lines.joined(separator: " · ")
     }
 
     private static func reason(_ v: Visit, _ q: String, _ names: [String: String]) -> String? {
         func has(_ s: String) -> Bool { s.localizedCaseInsensitiveContains(q) }
-        if let d = v.orderItems.first(where: { has($0.name) }) { return "Had \(d.name)" }
-        if let o = v.order, has(o) { return "Had \(o)" }
+        if let d = v.orderItems.first(where: { has($0.name) }) { return String(localized: "Had \(d.name)") }
+        if let o = v.order, has(o) { return String(localized: "Had \(o)") }
         let friends = v.withIds.compactMap { names[$0] } + v.with
-        if let f = friends.first(where: has) { return "With \(f)" }
-        if let w = v.vibes.first(where: has) { return w }
+        if let f = friends.first(where: has) { return String(localized: "With \(f)") }
+        if let w = v.vibes.first(where: has) { return loc(w) }
         if has(v.note) { return "\u{201C}\(snippet(v.note, around: q))\u{201D}" }
         for (k, a) in v.answers where k != "dishes" && k != "order" && has(a) { return snippet(a, around: q) }
         let city = v.place.cityKey
-        if has(city) || has(v.place.city) || has(v.place.country) { return "In \(city)" }
-        if has(v.place.area) { return "In \(v.place.area)" }
+        if has(city) || has(v.place.city) || has(v.place.country) { return String(localized: "In \(loc(city))") }
+        if has(v.place.area) { return String(localized: "In \(v.place.area)") }
         return nil
     }
 
@@ -89,7 +89,7 @@ struct HistoryHitRow: View {
                 VisitPhoto(visit: v, corner: 12).frame(width: 56, height: 56).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text([v.date, v.place.cityKey].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([v.date, loc(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                     Text(hit.why).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
@@ -117,20 +117,28 @@ struct PlainQuery {
     var isOneWord: Bool { count == 1 }
 
     private static let filler: Set<String> = ["that", "the", "a", "an", "this", "place", "places", "spot", "spots", "with", "in", "at", "from", "my", "i", "we",
-        "had", "have", "went", "go", "to", "for", "of", "and", "where", "which", "what", "when", "was", "were", "is", "did", "ate", "eat", "drank", "drink", "got", "me",
-        "one", "some", "near", "around", "on", "last", "us", "our", "been", "visit", "visits", "it", "by", "really", "good", "nice", "time", "ago"]
+        "had", "have", "went", "go", "to", "for", "of", "and", "where", "which", "what", "when", "was", "were", "is", "did", "ate", "eat", "drank", "got", "me",
+        "one", "some", "near", "around", "on", "last", "us", "our", "been", "visit", "visits", "it", "by", "really", "good", "nice", "time", "ago",
+        // Spanish, Portuguese, Polish
+        "el", "la", "los", "las", "un", "una", "ese", "esa", "aquel", "aquella", "con", "en", "de", "del", "al", "y", "donde", "que", "fui", "fuimos", "mi", "sitio", "pasado", "pasada",
+        "o", "os", "as", "um", "uma", "aquele", "aquela", "esse", "essa", "com", "em", "no", "na", "nos", "nas", "do", "da", "dos", "das", "e", "onde", "meu", "minha", "lugar", "passado", "passada",
+        "ten", "ta", "to", "tamten", "tamta", "z", "ze", "w", "we", "na", "i", "gdzie", "moj", "moja", "miejsce", "zeszly", "zeszlym", "zeszla", "ubiegly", "ubieglym"]
     /// Words that name a kind of spot.
     private static let kinds: [String: Experience] = ["bar": .bar, "pub": .bar, "taproom": .bar, "cafe": .coffee, "coffee": .coffee, "bakery": .coffee,
-                                                      "restaurant": .restaurant, "diner": .restaurant, "eatery": .restaurant]
+                                                      "restaurant": .restaurant, "diner": .restaurant, "eatery": .restaurant,
+                                                      "cafeteria": .coffee, "kawiarnia": .coffee, "kawiarni": .coffee, "restaurante": .restaurant, "restauracja": .restaurant,
+                                                      "restauracji": .restaurant, "barze": .bar, "baru": .bar]
     /// Looser: used only when nothing says the word itself.
     private static let kindHints: [String: Experience] = ["cocktail": .bar, "wine": .bar, "beer": .bar, "pint": .bar, "negroni": .bar, "drinks": .bar, "latte": .coffee,
-        "espresso": .coffee, "matcha": .coffee, "flat": .coffee, "croissant": .coffee, "lunch": .restaurant, "dinner": .restaurant]
+        "espresso": .coffee, "matcha": .coffee, "flat": .coffee, "croissant": .coffee, "lunch": .restaurant, "dinner": .restaurant,
+        "cena": .restaurant, "almuerzo": .restaurant, "comida": .restaurant, "jantar": .restaurant, "almoco": .restaurant, "kolacja": .restaurant, "obiad": .restaurant,
+        "copa": .bar, "copas": .bar, "vino": .bar, "vinho": .bar, "cerveza": .bar, "cerveja": .bar, "wino": .bar, "piwo": .bar, "drink": .bar, "kawa": .coffee]
     private static let cuisineHints: [String: String] = ["ramen": "japanese", "sushi": "japanese", "udon": "japanese", "izakaya": "japanese", "omakase": "japanese", "yakitori": "japanese",
         "pizza": "italian", "pasta": "italian", "taco": "mexican", "burrito": "mexican", "pho": "vietnamese", "banh": "vietnamese", "curry": "indian", "dosa": "indian", "biryani": "indian",
         "dim": "chinese", "dumpling": "chinese", "noodle": "chinese", "bulgogi": "korean", "bbq": "korean", "paella": "spanish", "tapas": "spanish", "burger": "american", "steak": "steak",
         "shawarma": "middle eastern", "kebab": "turkish", "laksa": "malaysian", "satay": "indonesian"]
 
-    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: .current) }
+    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: .current).replacingOccurrences(of: "ł", with: "l") }
     private static func split(_ s: String) -> [String] {
         fold(s).replacingOccurrences(of: "'s", with: "").replacingOccurrences(of: "\u{2019}s", with: "")
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
@@ -155,6 +163,16 @@ struct PlainQuery {
             cal.date(byAdding: unit, value: -back, to: now).flatMap { cal.dateInterval(of: unit == .weekOfYear ? .weekOfYear : unit, for: $0) }
         }
         let units: [String: Calendar.Component] = ["week": .weekOfYear, "month": .month, "year": .year]
+        // "el mes pasado", "mês passado", "w zeszłym miesiącu": put as "last month", so one set of rules reads them all.
+        let unitWords = ["semana": "week", "mes": "month", "ano": "year", "tydzien": "week", "tygodniu": "week", "miesiac": "month", "miesiacu": "month", "rok": "year", "roku": "year"]
+        let gone: Set<String> = ["pasado", "pasada", "passado", "passada", "zeszly", "zeszlym", "ubiegly", "ubieglym"], now_: Set<String> = ["este", "esta", "neste", "nesta", "ten", "tym"]
+        for k in t.indices {
+            guard let u = unitWords[t[k]] else { continue }
+            if k + 1 < t.count, gone.contains(t[k + 1]) { t[k] = "last"; t[k + 1] = u }
+            else if k > 0, gone.contains(t[k - 1]) { t[k - 1] = "last"; t[k] = u }
+            else if k > 0, now_.contains(t[k - 1]) { t[k - 1] = "this"; t[k] = u }
+        }
+        t = t.map { ["ayer": "yesterday", "ontem": "yesterday", "wczoraj": "yesterday", "hoy": "today", "hoje": "today", "dzisiaj": "today"][$0] ?? $0 }
         var i = 0
         while i < t.count {
             let next = i + 1 < t.count ? t[i + 1] : ""
@@ -192,7 +210,7 @@ struct PlainQuery {
     static func haystack(_ v: Visit, _ names: [String: String]) -> String {
         let p = v.place
         let country = p.country.isEmpty ? "" : (Locale.current.localizedString(forRegionCode: p.country.uppercased()) ?? "")
-        let parts = [p.name, p.cuisine, p.area, p.city, p.cityKey, country, v.note, v.moment, v.order ?? ""] + v.orderItems.map(\.name) + v.vibes + v.with
+        let parts = [p.name, p.cuisine, p.area, p.city, p.cityKey, country, v.note, v.moment, v.order ?? ""] + v.orderItems.map(\.name) + v.vibes + v.vibes.map(loc) + [loc(p.cuisine), loc(p.experience.single)] + v.with
             + v.withIds.compactMap { names[$0] } + v.answers.filter { $0.key != Visit.dayAnswer && $0.key != "cost" }.values
         return " " + split(parts.joined(separator: " ")).joined(separator: " ")
     }

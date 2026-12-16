@@ -12,11 +12,11 @@ enum TasteMatch {
 
     static func verdict(_ a: Int) -> Verdict {
         switch a {
-        case 90...: Verdict(name: "Taste twins", line: "You'd share a tasting menu without a fight.")
-        case 75..<90: Verdict(name: "Same wavelength", line: "You can order for each other and nobody sulks.")
-        case 60..<75: Verdict(name: "Mostly aligned", line: "Agree on dinner, debate dessert.")
-        case 40..<60: Verdict(name: "Agree to disagree", line: "Split the starters. Argue about the mains.")
-        default: Verdict(name: "Opposites attract", line: "One of you is wrong. Dinner will settle it.")
+        case 90...: Verdict(name: String(localized: "Taste twins"), line: String(localized: "You'd share a tasting menu without a fight."))
+        case 75..<90: Verdict(name: String(localized: "Same wavelength"), line: String(localized: "You can order for each other and nobody sulks."))
+        case 60..<75: Verdict(name: String(localized: "Mostly aligned"), line: String(localized: "Agree on dinner, debate dessert."))
+        case 40..<60: Verdict(name: String(localized: "Agree to disagree"), line: String(localized: "Split the starters. Argue about the mains."))
+        default: Verdict(name: String(localized: "Opposites attract"), line: String(localized: "One of you is wrong. Dinner will settle it."))
         }
     }
 
@@ -153,7 +153,7 @@ struct TasteMatchHero: View {
             faces
             VStack(alignment: .leading, spacing: 2) {
                 Text("Taste match").font(.system(.headline)).foregroundStyle(cream)
-                Text("\(short) more \(short == 1 ? "place" : "places") in common unlocks it").font(.system(.subheadline)).foregroundStyle(.white.opacity(0.82))
+                Text("\(short) more places in common unlocks it").font(.system(.subheadline)).foregroundStyle(.white.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -268,7 +268,7 @@ struct TasteSharePreview: View {
             card
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
-            EmberButton(title: "Share your match", icon: "square.and.arrow.up") { onShare() }
+            EmberButton(title: String(localized: "Share your match"), icon: "square.and.arrow.up") { onShare() }
                 .padding(.horizontal, Theme.margin)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

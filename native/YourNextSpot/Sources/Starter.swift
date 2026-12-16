@@ -58,7 +58,7 @@ final class StarterModel: ObservableObject {
 
         // 1. The server's starter grid.
         var query = ["city": name]
-        if let c = centre { query["lat"] = String(format: "%.4f", c.latitude); query["lng"] = String(format: "%.4f", c.longitude) }
+        if let c = centre { query["lat"] = String(format: "%.2f", c.latitude); query["lng"] = String(format: "%.2f", c.longitude) }
         if API.token != nil, let out: Out = try? await API.call("GET", "/starter", query: query, timeout: 12), !out.places.isEmpty {
             await resolve(out.places.map { ($0.name, $0.kind, $0.why) }, in: region)
         }
@@ -185,9 +185,9 @@ struct StarterFlow: View {
                         .foregroundStyle(Ember.ink3).glass(Capsule(), shadow: false)
                         .accessibilityAddTraits(.isButton).accessibilityHint("Tap a spot you've been to first")
                 } else {
-                    EmberButton(title: picked.count == 1 ? "I've been to 1" : "I've been to \(picked.count)") { at = 0; rating = true }
+                    EmberButton(title: String(localized: "I've been to \(picked.count)")) { at = 0; rating = true }
                 }
-                TextLink(title: "Skip for now") { done([], [:]) }.frame(maxWidth: .infinity, minHeight: 44)
+                TextLink(title: String(localized: "Skip for now")) { done([], [:]) }.frame(maxWidth: .infinity, minHeight: 44)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
@@ -210,7 +210,7 @@ struct StarterFlow: View {
                 Spacer(minLength: 4)
                 Text(p.name).font(.headline).foregroundStyle(on ? .white : Ember.ink).lineLimit(2)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Text((p.areaName ?? p.area).ifEmpty(p.experience.single)).font(.caption).lineLimit(1)
+                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.caption).lineLimit(1)
                     .foregroundStyle(on ? .white.opacity(0.85) : Ember.ink2)
             }
             .padding(14)
@@ -222,7 +222,7 @@ struct StarterFlow: View {
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(HeavyPressStyle())
-        .accessibilityLabel("\(p.name), \(p.experience.single)")
+        .accessibilityLabel("\(p.name), \(loc(p.experience.single))")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -245,7 +245,7 @@ struct StarterFlow: View {
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: verdicts[p.id])
             Spacer(minLength: 24)
-            TextLink(title: at == picked.count - 1 ? "Skip and finish" : "Skip this one") { advance() }
+            TextLink(title: at == picked.count - 1 ? String(localized: "Skip and finish") : String(localized: "Skip this one")) { advance() }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.bottom, 8)
         }

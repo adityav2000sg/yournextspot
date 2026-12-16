@@ -98,10 +98,10 @@ struct TripsView: View {
                     Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
-                EmberButton(title: "Pick a city", icon: "airplane") { picking = true }
+                EmberButton(title: String(localized: "Pick a city"), icon: "airplane") { picking = true }
                 if !trips.plans.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        EmberTitle(title: "Your trips")
+                        EmberTitle(title: String(localized: "Your trips"))
                         ForEach(trips.plans) { p in
                             NavigationLink(value: Route.trip(p.id)) {
                                 VStack(spacing: 0) {
@@ -131,12 +131,12 @@ struct TripsView: View {
         .navigationTitle("Trips")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { TripPlanView(id: $0) }
-        .sheet(isPresented: $picking) { CityPicker(title: "Where to?", current: nil) { c in opened = trips.add(c) } }
+        .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in opened = trips.add(c) } }
     }
     static func line(_ p: TripPlan) -> String {
         let n = p.friends.count
-        if n > 0 { return "\(n) \(n == 1 ? "spot" : "spots") friends love" }
-        return p.guides.isEmpty ? "Your hit list there" : "\(p.guides.count) from the big lists"
+        if n > 0 { return String(localized: "\(n) spots friends love") }
+        return p.guides.isEmpty ? String(localized: "Your hit list there") : String(localized: "\(p.guides.count) from the big lists")
     }
 }
 
@@ -158,7 +158,7 @@ struct TripPlanView: View {
                 VStack(alignment: .leading, spacing: 36) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(p.city.label).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
-                        Text(p.friendCount > 0 ? "\(p.friendCount) \(p.friendCount == 1 ? "friend has" : "friends have") favourites here." : "None of your friends have a favourite here yet.")
+                        Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
                             .font(Typo.body).foregroundStyle(Ember.ink2)
                         if trips.failed.contains(id) {
                             Text(p.fetched == nil ? "No connection. We'll fill this in when you're back online." : "No connection. Showing what's saved on your phone.")
@@ -168,10 +168,10 @@ struct TripPlanView: View {
                     if trips.loading.contains(id), p.fetched == nil { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24) }
                     if !p.friends.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            EmberTitle(title: "Friends love", count: "\(p.friends.count)")
+                            EmberTitle(title: String(localized: "Friends love"), count: "\(p.friends.count)")
                             ForEach(p.friends.prefix(allFriends ? p.friends.count : 6)) { c in friendRow(c) }
-                            if p.friends.count > 6, !allFriends { more("See all \(p.friends.count)") { allFriends = true } }
-                            GlassButton(title: "Save them as a list", icon: "bookmark") {
+                            if p.friends.count > 6, !allFriends { more(String(localized: "See all \(p.friends.count)")) { allFriends = true } }
+                            GlassButton(title: String(localized: "Save them as a list"), icon: "bookmark") {
                                 Social.shared.saveTrip(.init(city: p.city.name, friends: p.friendCount, places: p.friends), into: store)
                             }
                             .padding(.top, 12)
@@ -179,15 +179,15 @@ struct TripPlanView: View {
                     }
                     if !hits.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            EmberTitle(title: "On your hit list", count: "\(hits.count)")
+                            EmberTitle(title: String(localized: "On your hit list"), count: "\(hits.count)")
                             ForEach(hits) { h in row(h, h.subtitle) }
                         }
                     }
                     if !p.guides.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            EmberTitle(title: "From the big lists", count: "\(p.guides.count)")
+                            EmberTitle(title: String(localized: "From the big lists"), count: "\(p.guides.count)")
                             ForEach(p.guides.prefix(allGuides ? p.guides.count : 8), id: \.self) { g in guideRow(g, p.city) }
-                            if p.guides.count > 8, !allGuides { more("See all \(p.guides.count)") { allGuides = true } }
+                            if p.guides.count > 8, !allGuides { more(String(localized: "See all \(p.guides.count)")) { allGuides = true } }
                         }
                     }
                     if p.friends.isEmpty, hits.isEmpty, p.guides.isEmpty, p.fetched != nil {
@@ -284,7 +284,7 @@ struct TripPlanView: View {
             if let e = g.kind.flatMap(Experience.init(rawValue:)) { p.experience = e }
             found = p
         } else if let u = g.url.flatMap(URL.init(string:)), u.scheme?.hasPrefix("http") == true { article = WebPage(url: u) }
-        else { store.banner = "Couldn't find \(g.name) on the map. Try again with a connection." }
+        else { store.banner = String(localized: "Couldn't find \(g.name) on the map. Try again with a connection.") }
     }
     private func more(_ t: String, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.easeOut(duration: 0.2)) { tap() } } label: {

@@ -42,7 +42,7 @@ struct SDCard: Codable, Identifiable, Hashable {
     var verdict: Rating? { rating.flatMap(Rating.init(rawValue:)) }
     /// The colour a win is celebrated in: the best verdict anyone gave it, else chilli.
     var colour: Color { verdict?.color ?? Theme.primary }
-    var line: String { [cuisine, area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city ?? experience.single) }
+    var line: String { [cuisine.map(loc), area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city ?? loc(experience.single)) }
 }
 
 struct SDPlayer: Codable, Identifiable, Hashable {
@@ -246,9 +246,9 @@ final class Showdown: ObservableObject {
 
     func join(_ raw: String) async {
         let code = raw.uppercased().filter { $0.isLetter || $0.isNumber }
-        guard code.count >= 4 else { error = "Codes are six characters."; return }
+        guard code.count >= 4 else { error = String(localized: "Codes are six characters."); return }
         if room?.code == code || busy { return }
-        if code == myCode, !demo { error = "That's your own code. Give it to friends and they'll land in your game."; return }
+        if code == myCode, !demo { error = String(localized: "That's your own code. Give it to friends and they'll land in your game."); return }
         busy = true; defer { busy = false }
         error = nil
         if demo { startDemo(); return }
@@ -462,7 +462,7 @@ final class Showdown: ObservableObject {
                 if let meID { back.matches[i].voters.removeAll { $0 == meID } }
                 self.room = back
             }
-            self.error = "Your vote didn't go through. Try again."
+            self.error = String(localized: "Your vote didn't go through. Try again.")
         }
     }
 
@@ -533,9 +533,9 @@ final class Showdown: ObservableObject {
     private func updateActivity(_ r: SDRoom) {
         guard !demo, ActivityAuthorizationInfo().areActivitiesEnabled, r.phase != .lobby else { return }
         let toDate = { (ms: Double?) in ms.map { Date(timeIntervalSince1970: ($0 - self.clockOffset) / 1000) } }
-        var state = ShowdownAttributes.ContentState(stage: "Swipe round", endsAt: toDate(r.swipeEndsAt), winner: nil, players: r.players.count)
+        var state = ShowdownAttributes.ContentState(stage: String(localized: "Swipe round"), endsAt: toDate(r.swipeEndsAt), winner: nil, players: r.players.count)
         if r.phase == .finals, let i = r.currentMatchIndex {
-            state.stage = (r.matches.count == 1 || i == 2) ? "The final" : "Semi-final \(i + 1)"
+            state.stage = (r.matches.count == 1 || i == 2) ? String(localized: "The final") : String(localized: "Semi-final \(i + 1)")
             state.endsAt = toDate(r.matches[i].endsAt)
         }
         if r.phase == .done { state.winner = r.card(r.winner)?.name; state.endsAt = nil }
@@ -587,7 +587,7 @@ final class Showdown: ObservableObject {
                     let gap = (changed ? 0.3 : 1.0) - Date.now.timeIntervalSince(started)
                     if gap > 0 { try? await Task.sleep(for: .seconds(gap)) }
                 } catch APIError.server(let m) where m.contains("finished") || m.contains("wrong") {
-                    self.error = "That game has ended."
+                    self.error = String(localized: "That game has ended.")
                     return
                 } catch {
                     failures += 1
@@ -813,7 +813,7 @@ struct ShowdownActivity: GroupActivity {
     var metadata: GroupActivityMetadata {
         var m = GroupActivityMetadata()
         m.title = "Chili Showdown"
-        m.subtitle = "\(host) wants to pick where to go"
+        m.subtitle = String(localized: "\(host) wants to pick where to go")
         m.type = .generic
         m.previewImage = UIImage(named: "Logo")?.cgImage
         return m
@@ -862,7 +862,7 @@ final class Nearby: NSObject, ObservableObject {
 extension Nearby: MCNearbyServiceBrowserDelegate, MCNearbyServiceAdvertiserDelegate {
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         guard let code = info?["code"] else { return }
-        let host = info?["host"] ?? "Someone"
+        let host = info?["host"] ?? String(localized: "Someone")
         Task { @MainActor in
             self.found[peerID] = Game(code: code, host: host)
             self.games = Array(Set(self.found.values)).sorted { $0.host < $1.host }

@@ -85,8 +85,8 @@ struct LovedOnChiliRow: View {
         Button {
             guard let url = loved.link else { return }
             RichShare.present(image: nil, url: url,
-                              text: "\(loved.obsessed) people on Chili call \(place.name) Obsessed. Your page, sticker and story are here:",
-                              title: "\(place.name) is loved on Chili")
+                              text: String(localized: "\(loved.obsessed) people on Chili call \(place.name) Obsessed. Your page, sticker and story are here:"),
+                              title: String(localized: "\(place.name) is loved on Chili"))
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "heart.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(.white)

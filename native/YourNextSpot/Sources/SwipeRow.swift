@@ -15,14 +15,14 @@ struct SwipeAction: Identifiable {
     let run: () -> Void
 
     /// Delete (or take off a list): the hot red, always last, nearest the thumb.
-    static func delete(_ title: String = "Delete", run: @escaping () -> Void) -> SwipeAction {
+    static func delete(_ title: String = String(localized: "Delete"), run: @escaping () -> Void) -> SwipeAction {
         SwipeAction(title: title, icon: "trash", tint: Ember.ember, run: run)
     }
     static func addToList(_ run: @escaping () -> Void) -> SwipeAction {
-        SwipeAction(title: "Add to list", icon: "folder.badge.plus", tint: Ember.bandB, run: run)
+        SwipeAction(title: String(localized: "Add to list"), icon: "folder.badge.plus", tint: Ember.bandB, run: run)
     }
     static func share(_ run: @escaping () -> Void) -> SwipeAction {
-        SwipeAction(title: "Share", icon: "square.and.arrow.up", tint: Ember.wine, run: run)
+        SwipeAction(title: String(localized: "Share"), icon: "square.and.arrow.up", tint: Ember.wine, run: run)
     }
 }
 

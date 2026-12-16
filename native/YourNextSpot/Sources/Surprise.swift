@@ -74,7 +74,7 @@ enum Surprise {
         func nearest(_ c: [(Place, SmartPicks.Vouch, String)]) -> (Place, SmartPicks.Vouch, String)? {
             c.filter { ok($0.0) }.min { dist($0.0) < dist($1.0) }
         }
-        let hitList = store.wantToGo.map { ($0, SmartPicks.Vouch(kind: "favourite", line: "On your hit list"), "You saved it") }
+        let hitList = store.wantToGo.map { ($0, SmartPicks.Vouch(kind: "favourite", line: String(localized: "On your hit list")), String(localized: "You saved it")) }
         var others: [(Place, SmartPicks.Vouch, String)] = []
         let kinds = filter.map { [$0] } ?? Array(RightNow.order(hour).prefix(2))
         for k in kinds {
@@ -83,10 +83,10 @@ enum Surprise {
             }
         }
         for v in store.friendVisits where v.rating.rawValue >= Rating.goBack.rawValue && !store.visited(v.place) {
-            others.append((v.place, SmartPicks.Vouch(kind: "friend", line: "\(v.friend.name): \(v.rating.word)"), "\(v.friend.name) would go back"))
+            others.append((v.place, SmartPicks.Vouch(kind: "friend", line: "\(v.friend.name): \(v.rating.word)"), String(localized: "\(v.friend.name) would go back")))
         }
         for f in TalkedAbout.shared.places(in: store.city) where !store.visited(f.place) {
-            let why = f.item.why ?? "People in \(store.city.name) are talking about it"
+            let why = f.item.why ?? String(localized: "People in \(store.city.name) are talking about it")
             others.append((f.place, SmartPicks.Vouch(kind: "press", line: why), why))
         }
         guard let best = nearest(hitList) ?? nearest(others) else { return nil }
@@ -137,7 +137,7 @@ enum Surprise {
             }
             guard let v = pool.randomElement() else { return nil }
             let weeks = max(1, Int(Date.now.timeIntervalSince(v.visitDate) / 604_800))
-            return Pick(place: v.place, reason: weeks > 3 ? "You loved it, and it's been \(weeks) weeks" : "One of your favourites, close by")
+            return Pick(place: v.place, reason: weeks > 3 ? String(localized: "You loved it, and it's been \(weeks) weeks") : String(localized: "One of your favourites, close by"))
         }
         // Your own list leads: you already vetted these. Anywhere within the range you chose (Anywhere means the whole
         // city), never one you've turned down or been shown lately, and not one that's shut for the rest of today.
@@ -156,8 +156,8 @@ enum Surprise {
                 .sorted { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
             let p = pool.prefix(max(6, pool.count / 2)).randomElement()!
             let close = here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 1500
-            let reason = tiers.tier(p.id).map { "From your list · \($0.label)" } ?? (close ? "It's on your hit list, and it's close" : "It's on your hit list")
-            return Pick(place: p, reason: reason, vouch: tiers.tier(p.id).map { SmartPicks.Vouch(kind: "favourite", line: "You did: on your own list as a \($0.label)") }
+            let reason = tiers.tier(p.id).map { String(localized: "From your list · \($0.label)") } ?? (close ? String(localized: "It's on your hit list, and it's close") : String(localized: "It's on your hit list"))
+            return Pick(place: p, reason: reason, vouch: tiers.tier(p.id).map { SmartPicks.Vouch(kind: "favourite", line: String(localized: "You did: on your own list as a \($0.label)")) }
                         ?? SmartPicks.Vouch(kind: "favourite", line: reason))
         }
         // Asked for a tier and none of your own fit: say so rather than guess at someone else's idea of a treat.
@@ -203,7 +203,7 @@ enum Surprise {
             let lower = name.lowercased()
             let chain = chains.contains { lower.contains($0) }
             let d = item.placemark.location?.distance(from: here) ?? 2000
-            var score = 0.0, reason = "Highly specific, close by, and new to you"
+            var score = 0.0, reason = String(localized: "Highly specific, close by, and new to you")
             if item.url != nil { score += 2 }            // a real venue usually has its own site
             if item.phoneNumber != nil { score += 0.5 }
             if chain { score -= 6 }
@@ -215,13 +215,19 @@ enum Surprise {
             }
             // Like the places you love: same cuisine as one you'd go back to, or the same kind of spot.
             if let cz = place.realCuisine?.lowercased(), taste.lovedCuisines.contains(cz) {
-                score += 2.5; reason = "Like the \(cz) spots you keep going back to"
+                score += 2.5; reason = String(localized: "Like the \(loc(place.realCuisine ?? cz).lowercased()) spots you keep going back to")
             }
             if taste.lovedAreas.contains(place.area.lowercased()), !place.area.isEmpty { score += 0.75 }
             score += d < 150 ? -1 : (d < radius * 0.8 ? 1 : 0)   // not the place downstairs, not at the very edge
-            if let w = taste.experience[place.experience], w > 0 { score += w; reason = "You rate \(place.experience.name.lowercased()) highly" }
-            if let w = taste.cuisine[place.cuisine.lowercased()], w > 0 { score += w * 1.5; reason = "You keep rating \(place.cuisine.lowercased()) well" }
-            if friendIDs.contains(place.id) { score += 3; reason = "A friend would go back" }
+            if let w = taste.experience[place.experience], w > 0 { score += w
+                reason = switch place.experience {
+                case .restaurant: String(localized: "You rate restaurants highly")
+                case .coffee: String(localized: "You rate cafés highly")
+                case .bar: String(localized: "You rate bars highly")
+                }
+            }
+            if let w = taste.cuisine[place.cuisine.lowercased()], w > 0 { score += w * 1.5; reason = String(localized: "You keep rating \(loc(place.cuisine).lowercased()) well") }
+            if friendIDs.contains(place.id) { score += 3; reason = String(localized: "A friend would go back") }
             score += Dietary.shared.fit(place)   // what you eat, weighed as the server does
             scored.append((item, place, score, reason))
         }
@@ -234,7 +240,7 @@ enum Surprise {
             let p = f.place
             guard !seen.contains(p.id), !store.visited(p), suits(p), !rejected.contains(p.id) else { continue }
             guard CLLocation(latitude: p.lat, longitude: p.lng).distance(from: here) < max(radius, 1500) * 1.2 else { continue }
-            talked.append((f.mapItem, p, 1, f.item.why ?? "People in \(store.city.name) are talking about it"))
+            talked.append((f.mapItem, p, 1, f.item.why ?? String(localized: "People in \(store.city.name) are talking about it")))
         }
         // Places a guide vouches for (the 50 Best lists, MICHELIN, the best coffee lists, Chili's picks), within reach:
         // up to 20, ahead of whatever Apple lists nearby.
@@ -367,23 +373,23 @@ struct SurpriseSheet: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Text(instant ? "Choose how far and what you're after, then press Pick for me." : "Three quick taps and we'll pick for you.")
                         .font(Typo.secondary).foregroundStyle(.secondary)
-                    group("How far will you go?") { distance }
-                    group("What are you after?") {
+                    group(String(localized: "How far will you go?")) { distance }
+                    group(String(localized: "What are you after?")) {
                         HStack(spacing: 8) {
-                            chip("Anything", on: kind == nil) { kind = nil }
+                            chip(String(localized: "Anything"), on: kind == nil) { kind = nil }
                             ForEach(Experience.allCases, id: \.self) { e in chip(e.name, on: kind == e) { kind = e } }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
-                    group("New or familiar?") {
-                        option("Somewhere new", "A spot you haven't tried", "sparkles", on: !familiar) { familiar = false }
-                        option("An old favourite", "One you said you'd go back to", "heart.fill", on: familiar) { familiar = true }
+                    group(String(localized: "New or familiar?")) {
+                        option(String(localized: "Somewhere new"), String(localized: "A spot you haven't tried"), "sparkles", on: !familiar) { familiar = false }
+                        option(String(localized: "An old favourite"), String(localized: "One you said you'd go back to"), "heart.fill", on: familiar) { familiar = true }
                     }
                     // Only once you've brought in a list with tiers: then "a treat" means your idea of one.
                     if !familiar, !ListTiers.shared.isEmpty {
-                        group("What's it for?") {
+                        group(String(localized: "What's it for?")) {
                             HStack(spacing: 6) {
-                                chip("Any", on: forTier == nil) { forTier = nil }
+                                chip(String(localized: "Any"), on: forTier == nil) { forTier = nil }
                                 ForEach([ListTier.everyday, .treat, .occasion, .celebration]) { t in
                                     chip(t.short, on: forTier == t) { forTier = t }
                                 }
@@ -392,7 +398,7 @@ struct SurpriseSheet: View {
                         }
                     }
                     if !familiar {
-                        group("Your taste") {
+                        group(String(localized: "Your taste")) {
                             HStack(spacing: 8) {
                                 ForEach(TastePrefs.Budget.allCases, id: \.self) { b in chip(b.title, on: taste.budget == b) { taste.budget = b } }
                             }
@@ -460,8 +466,8 @@ struct SurpriseSheet: View {
                 if let n = nearest {
                     // Go: that one. Widen: look again out to there, for anything as close.
                     HStack(spacing: 10) {
-                        EmberButton(title: "Go", icon: "arrow.turn.up.right") { goTo(n) }
-                        CreamButton(title: "Widen", icon: "arrow.up.left.and.arrow.down.right") { widenOut(to: n) }
+                        EmberButton(title: String(localized: "Go"), icon: "arrow.turn.up.right") { goTo(n) }
+                        CreamButton(title: String(localized: "Widen"), icon: "arrow.up.left.and.arrow.down.right") { widenOut(to: n) }
                     }
                     .sensoryFeedback(.impact(weight: .light), trigger: stop)
                 } else if let w = widen {
@@ -471,7 +477,7 @@ struct SurpriseSheet: View {
                     .sensoryFeedback(.impact(weight: .light), trigger: stop)
                 }
             }
-            PrimaryButton(title: working ? "Picking…" : "Pick for me", icon: "dice.fill") { go() }
+            PrimaryButton(title: working ? String(localized: "Picking…") : String(localized: "Pick for me"), icon: "dice.fill") { go() }
                 .disabled(working)
         }
         .transition(.opacity)
@@ -498,7 +504,7 @@ struct SurpriseSheet: View {
             }
             Slider(value: Binding(get: { Double(stop) }, set: { stop = Int($0.rounded()) }), in: 0...Double(Self.stops.count - 1), step: 1)
                 .tint(Ember.ember)
-                .accessibilityValue(anywhere ? "Anywhere in \(store.city.name)" : Self.label(metres))
+                .accessibilityValue(anywhere ? String(localized: "Anywhere in \(store.city.name)") : Self.label(metres))
             if !anywhere {
                 let walk = Int((metres / 80).rounded()), car = Int((metres / 350).rounded()) + 3
                 Text(walk <= 60 ? "About \(walk) min on foot · \(car) min by car" : "About \(car) min by car")
@@ -564,7 +570,7 @@ struct SurpriseSheet: View {
             defer { working = false }
             // Demo builds have no real location (on a phone this is live GPS), so they start from the city centre.
             guard let c = await Here.shared.coordinate() ?? (AppConfig.demo ? store.city.center : nil) else {
-                note = "Turn on location in Settings so we know where you're starting from."; return
+                note = String(localized: "Turn on location in Settings so we know where you're starting from."); return
             }
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let radius = Self.stops[min(max(stop, 0), Self.stops.count - 1)]
@@ -601,22 +607,28 @@ struct SurpriseSheet: View {
                 recent = RecentPick.remember(found)
             } else if case .slow = outcome {
                 pick = nil
-                note = "That took too long. Check your connection and try again."
+                note = String(localized: "That took too long. Check your connection and try again.")
             } else {
                 pick = nil
-                let range = stop >= Self.stops.count - 1 ? "in \(store.city.name)" : "within \(Self.label(radius))"
+                let city: String? = stop >= Self.stops.count - 1 ? store.city.name : nil, reach = Self.label(radius)
                 // Not when you asked for your own tier or favourites: those are yours to widen.
                 if forTier == nil, !familiar, stop < Self.stops.count - 1,
                    let n = await Surprise.nearestVouched(from: here, store: store, filter: filter, beyond: radius, skipping: skipped) {
                     nearest = n
-                    let how = n.metres > 1500 ? "by car" : "on foot"
-                    note = "Nothing vouched within \(Self.label(radius)). Nearest: \(n.pick.place.name), \(n.minutes) min \(how)"
+                    note = n.metres > 1500 ? String(localized: "Nothing vouched within \(reach). Nearest: \(n.pick.place.name), \(n.minutes) min by car")
+                        : String(localized: "Nothing vouched within \(reach). Nearest: \(n.pick.place.name), \(n.minutes) min on foot")
                     return
                 }
-                note = forTier != nil ? "None of your \(forTier!.label) spots \(range). Widen it, or pick Any."
-                    : familiar ? "None of your favourites \(range)."
-                    : keepCard ? "That's everything worth it \(range)."
-                    : "Nothing worth it \(range) right now."
+                note = if let tier = forTier?.label {
+                    city.map { String(localized: "None of your \(tier) spots in \($0). Widen it, or pick Any.") }
+                        ?? String(localized: "None of your \(tier) spots within \(reach). Widen it, or pick Any.")
+                } else if familiar {
+                    city.map { String(localized: "None of your favourites in \($0).") } ?? String(localized: "None of your favourites within \(reach).")
+                } else if keepCard {
+                    city.map { String(localized: "That's everything worth it in \($0).") } ?? String(localized: "That's everything worth it within \(reach).")
+                } else {
+                    city.map { String(localized: "Nothing worth it in \($0) right now.") } ?? String(localized: "Nothing worth it within \(reach) right now.")
+                }
             }
         }
     }
@@ -624,8 +636,8 @@ struct SurpriseSheet: View {
     /// One step further out than now: a quick ride (8 km), then anywhere in the city.
     private var widen: (title: String, stop: Int)? {
         let last = Self.stops.count - 1, ride = Self.stops.firstIndex(of: 8000) ?? last - 3
-        if stop < ride { return ("Try a quick ride", ride) }
-        if stop < last { return ("Anywhere in \(store.city.name)", last) }
+        if stop < ride { return (String(localized: "Try a quick ride"), ride) }
+        if stop < last { return (String(localized: "Anywhere in \(store.city.name)"), last) }
         return nil
     }
 
@@ -746,7 +758,7 @@ struct PickCard: View {
                 if let u = v.url.flatMap(URL.init(string:)) {
                     Button { article = WebPage(url: u) } label: {
                         HStack(spacing: 3) {
-                            Text(v.source ?? u.host() ?? "Source")
+                            Text(v.source ?? u.host() ?? String(localized: "Source"))
                             Image(systemName: "arrow.up.right").scaledFont(10, .bold, cap: 1.35)
                         }
                         .font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
@@ -796,7 +808,7 @@ struct PickCard: View {
                     }
                     .transition(.opacity)
                 }
-                PrimaryButton(title: "Open full page", icon: "arrow.right", action: onOpen)
+                PrimaryButton(title: String(localized: "Open full page"), icon: "arrow.right", action: onOpen)
                 HStack {
                     Button(working ? "Picking…" : "Pick another") { askWhy = false; onAnother() }
                     Spacer()
@@ -854,10 +866,10 @@ struct PickCard: View {
     private var facts: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(place.experience.single.capitalized).font(Typo.caption.weight(.semibold)).foregroundStyle(place.experience.textColor)
+                Text(loc(place.experience.single).capitalized).font(Typo.caption.weight(.semibold)).foregroundStyle(place.experience.textColor)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(place.experience.color.opacity(0.14), in: Capsule())
-                let bits = [place.realCuisine, price].compactMap { $0 }
+                let bits = [place.realCuisine.map(loc), price].compactMap { $0 }
                 if !bits.isEmpty { Text(bits.joined(separator: " · ")).font(Typo.secondary).foregroundStyle(Theme.ink) }
                 if let r = pick.rating {
                     let label = Label("\(String(format: "%.1f", r))\(pick.ratingCount.map { " (\($0.formatted()))" } ?? "")", systemImage: "star.fill")
@@ -885,13 +897,13 @@ struct PickCard: View {
 
     private var actions: some View {
         HStack(spacing: 18) {
-            round("Directions", "arrow.triangle.turn.up.right.diamond.fill") {
+            round(String(localized: "Directions"), "arrow.triangle.turn.up.right.diamond.fill") {
                 let m = item ?? { let i = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate)); i.name = place.name; return i }()
                 m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
             }
-            if let phone { round("Call", "phone.fill") { UIApplication.shared.open(phone) } }
-            if let book { round("Book", "calendar.badge.plus") { article = WebPage(url: book.url) } }
-            if let site { round("Website", "safari.fill") { article = WebPage(url: site) } }
+            if let phone { round(String(localized: "Call"), "phone.fill") { UIApplication.shared.open(phone) } }
+            if let book { round(String(localized: "Book"), "calendar.badge.plus") { article = WebPage(url: book.url) } }
+            if let site { round(String(localized: "Website"), "safari.fill") { article = WebPage(url: site) } }
             Spacer(minLength: 0)
         }
     }
@@ -910,7 +922,7 @@ struct PickCard: View {
     private var save: some View {
         let saved = store.isSaved(place)
         return HStack(spacing: 10) {
-            Button { if !saved { store.undoable("Added \(place.name) to your Hit list") { store.setHitList(place, on: true) } } } label: {
+            Button { if !saved { store.undoable(String(localized: "Added \(place.name) to your Hit list")) { store.setHitList(place, on: true) } } } label: {
                 Label(saved ? "On your hit list" : "Save for later", systemImage: saved ? "bookmark.fill" : "bookmark")
                     .font(Typo.secondary.weight(.semibold)).foregroundStyle(saved ? Theme.primaryText : Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -937,8 +949,8 @@ struct PickCard: View {
             async let car = Surprise.minutes(from: here, to: place, by: .automobile)
             let (w, d) = await (walk, car)
             var bits = [dist]
-            if let w, w <= 45 { bits.append("\(max(1, Int(w.rounded()))) min walk") }
-            if let d { bits.append("\(max(1, Int(d.rounded()))) min drive") }
+            if let w, w <= 45 { bits.append(String(localized: "\(max(1, Int(w.rounded()))) min walk")) }
+            if let d { bits.append(String(localized: "\(max(1, Int(d.rounded()))) min drive")) }
             away = bits.joined(separator: " · ")
         }
         if place.experience != .coffee { book = await TableBooking.find(place, site: site) }

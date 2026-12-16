@@ -77,8 +77,8 @@ struct WhoWasThereSheet: View {
                         }
                     }
                 }
-                section("Chili friends", friends)
-                section("People you've been out with", past)
+                section(String(localized: "Chili friends"), friends)
+                section(String(localized: "People you've been out with"), past)
                 if canReadContacts {
                     let list = fromContacts
                     if !list.isEmpty {

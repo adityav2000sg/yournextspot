@@ -27,8 +27,8 @@ struct PassportView: View {
 
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
-        guard let first = store.visits.map(\.visitDate).min() else { return "Your first spot is waiting" }
-        return "Collecting since " + first.formatted(.dateTime.month(.wide).year())
+        guard let first = store.visits.map(\.visitDate).min() else { return String(localized: "Your first spot is waiting") }
+        return String(localized: "Collecting since \(first.formatted(.dateTime.month(.wide).year()))")
     }
 
     var body: some View {
@@ -129,7 +129,7 @@ struct PassportView: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(filter?.name ?? "Everything")
+                    Text(filter?.name ?? String(localized: "Everything"))
                     Image(systemName: "chevron.down").scaledFont(11, .bold, cap: 1.35)
                 }
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
@@ -158,7 +158,7 @@ struct PassportView: View {
     @MainActor private func renderShare() {
         guard let a = ArchetypeStore.shared.current else { shareImage = nil; return }
         let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
-        let view = MetalCard(a: a, name: first, number: [session.memberNumberText, "\(store.spotCount) spots"].compactMap { $0 }.joined(separator: " · ")).frame(width: 340).padding(30).background(Ember.char)
+        let view = MetalCard(a: a, name: first, number: [session.memberNumberText, String(localized: "\(store.spotCount) spots")].compactMap { $0 }.joined(separator: " · ")).frame(width: 340).padding(30).background(Ember.char)
             .environment(\.colorScheme, .dark)
         let r = ImageRenderer(content: view)
         r.scale = 3
@@ -228,19 +228,22 @@ struct PassportData {
     static func make(_ e: Experience?, store: Store) -> PassportData {
         let vs = store.visits.filter { e == nil || $0.place.experience == e }
         let cal = Calendar.current
-        let noun = e == .coffee ? "cups" : e == .bar ? "rounds" : "visits"
         func plural(_ n: Int, _ word: String) -> String { "\(n) \(n == 1 ? String(word.dropLast()) : word)" }
 
         // Critic
         var critic = [0, 0, 0, 0, 0]
         for v in vs { critic[v.rating.rawValue - 1] += 1 }
         let obsessed = critic[4]
-        let kind = e?.name.lowercased() ?? "spots"
         let criticLine: String = {
-            if vs.isEmpty { return "Log a few and we'll work out what kind of critic you are." }
-            if obsessed == 0 { return "Nothing has made you Obsessed yet. Tough crowd." }
-            if Double(obsessed) / Double(vs.count) > 0.4 { return "Easily pleased? Or just great taste." }
-            return obsessed == 1 ? "Only one of your \(kind) made you Obsessed. Standards!" : "Only \(obsessed) of your \(kind) made you Obsessed. Standards!"
+            if vs.isEmpty { return String(localized: "Log a few and we'll work out what kind of critic you are.") }
+            if obsessed == 0 { return String(localized: "Nothing has made you Obsessed yet. Tough crowd.") }
+            if Double(obsessed) / Double(vs.count) > 0.4 { return String(localized: "Easily pleased? Or just great taste.") }
+            return switch e {
+            case .restaurant: String(localized: "Only \(obsessed) of your restaurants made you Obsessed. Standards!")
+            case .coffee: String(localized: "Only \(obsessed) of your cafés made you Obsessed. Standards!")
+            case .bar: String(localized: "Only \(obsessed) of your bars made you Obsessed. Standards!")
+            case nil: String(localized: "Only \(obsessed) of your spots made you Obsessed. Standards!")
+            }
         }()
 
         // Cravings: cuisines for restaurants, your order for coffee and bars
@@ -290,8 +293,8 @@ struct PassportData {
         for v in vs { days[(cal.component(.weekday, from: v.visitDate) + 5) % 7] += 1 }
         let peakDay = days.indices.max { days[$0] < days[$1] } ?? 5
         let dayName = cal.standaloneWeekdaySymbols[(peakDay + 1) % 7]
-        let peakMoment = top(vs.filter { (cal.component(.weekday, from: $0.visitDate) + 5) % 7 == peakDay }.map(\.moment)).first?.0.lowercased()
-        let hungerTitle = e == .coffee ? "Peak caffeine" : e == .bar ? "Peak thirst" : "Peak hunger"
+        let peakMoment = top(vs.filter { (cal.component(.weekday, from: $0.visitDate) + 5) % 7 == peakDay }.map(\.moment)).first.map { loc($0.0).lowercased() }
+        let hungerTitle = e == .coffee ? String(localized: "Peak caffeine") : e == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger")
 
         // Cities
         let verb = e == .coffee ? "sipped" : e == .bar ? "drunk your way through" : e == .restaurant ? "eaten" : "explored"
@@ -306,16 +309,17 @@ struct PassportData {
         var bests: [(String, String, String)] = []
         let byMonth = Dictionary(grouping: vs, by: { cal.dateComponents([.year, .month], from: $0.visitDate) })
         if let m = byMonth.max(by: { $0.value.count < $1.value.count }), m.value.count > 1, let d = cal.date(from: m.key) {
-            bests.append(("Busiest month", d.formatted(.dateTime.month(.wide)), "\(plural(m.value.count, noun)). Legend."))
+            bests.append((String(localized: "Busiest month"), d.formatted(.dateTime.month(.wide)), e == .coffee ? String(localized: "\(m.value.count) cups. Legend.")
+                          : e == .bar ? String(localized: "\(m.value.count) rounds. Legend.") : String(localized: "\(m.value.count) visits. Legend.")))
         }
         let byPlace = Dictionary(grouping: vs, by: \.place.id)
         if let r = byPlace.max(by: { $0.value.count < $1.value.count }), r.value.count > 1 {
-            bests.append(("Your regular", r.value[0].place.name, plural(r.value.count, "visits")))
+            bests.append((String(localized: "Your regular"), r.value[0].place.name, String(localized: "\(r.value.count) visits")))
         }
         if let o = byPlace.filter({ $0.value.contains { $0.rating == .obsessed } }).max(by: { a, b in
             a.value.filter { $0.rating == .obsessed }.count < b.value.filter { $0.rating == .obsessed }.count }) {
             let n = o.value.filter { $0.rating == .obsessed }.count
-            bests.append(("Most obsessed with", o.value[0].place.name, n > 1 ? "Obsessed \(n) times running" : "Straight to Obsessed"))
+            bests.append((String(localized: "Most obsessed with"), o.value[0].place.name, n > 1 ? String(localized: "Obsessed \(n) times running") : String(localized: "Straight to Obsessed")))
         }
         // The month you went to the most places for the first time.
         var firstVisit: [String: Date] = [:]
@@ -324,7 +328,7 @@ struct PassportData {
         if let m = newByMonth.max(by: { a, b in
             a.value.count != b.value.count ? a.value.count < b.value.count : (a.value.max() ?? .distantPast) < (b.value.max() ?? .distantPast)
         }), m.value.count > 1, let d = cal.date(from: m.key) {
-            bests.append(("Most new spots", d.formatted(.dateTime.month(.wide).year()), "\(m.value.count) places you'd never been"))
+            bests.append((String(localized: "Most new spots"), d.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.value.count) places you'd never been")))
         }
 
         // Crew
@@ -341,18 +345,41 @@ struct PassportData {
             $0.n != $1.n ? $0.n > $1.n : $0.last != $1.last ? $0.last > $1.last : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }.map { ($0.name, $0.n) }
         let solo = vs.filter { $0.with.isEmpty }.count
-        let crewTitle = e == .coffee ? "Café companion" : e == .bar ? "Drinking buddy" : e == .restaurant ? "Dinner date" : "Partner in crime"
-        let together = e == .coffee ? "café visits" : e == .bar ? "rounds" : e == .restaurant ? "meals" : "outings"
-        let one = e == .coffee ? "café visit" : e == .bar ? "round" : e == .restaurant ? "meal" : "outing"
+        let crewTitle = e == .coffee ? String(localized: "Café companion") : e == .bar ? String(localized: "Drinking buddy") : e == .restaurant ? String(localized: "Dinner date") : String(localized: "Partner in crime")
+        // Each a whole phrase, so it can be translated and counted properly.
+        func together(_ n: Int) -> String {
+            switch e {
+            case .restaurant: String(localized: "\(n) meals together")
+            case .coffee: String(localized: "\(n) café visits together")
+            case .bar: String(localized: "\(n) rounds together")
+            case nil: String(localized: "\(n) outings together")
+            }
+        }
+        func alone(_ n: Int) -> String {
+            switch e {
+            case .restaurant: String(localized: "\(n) solo meals")
+            case .coffee: String(localized: "\(n) solo café visits")
+            case .bar: String(localized: "\(n) solo rounds")
+            case nil: String(localized: "\(n) solo outings")
+            }
+        }
+        func each(_ n: Int) -> String {
+            switch e {
+            case .restaurant: String(localized: "\(n) meals each")
+            case .coffee: String(localized: "\(n) café visits each")
+            case .bar: String(localized: "\(n) rounds each")
+            case nil: String(localized: "\(n) outings each")
+            }
+        }
         func friend(_ n: String) -> Friend { store.friends.first { $0.name == n } ?? Friend(id: n, name: n) }
         let tied = withs.filter { $0.1 == withs.first?.1 }
-        var crewName = withs.first?.0 ?? "Just you"
+        var crewName = withs.first?.0 ?? String(localized: "Just you")
         var crewFriend = withs.first.map { friend($0.0) }
-        var crewDetail = withs.first.map { "\($0.1) \(together) together" } ?? "\(solo) solo \(together)"
+        var crewDetail = withs.first.map { together($0.1) } ?? alone(solo)
         var crewFoot: String = {
-            if withs.count > 1 { return "\(withs[1].0) is close behind on \(withs[1].1)." }
-            if withs.isEmpty { return vs.isEmpty ? "Add who came along when you log a spot." : "Your me time. Respect." }
-            return solo == 1 ? "You flew solo once." : "You flew solo \(solo) times."
+            if withs.count > 1 { return String(localized: "\(withs[1].0) is close behind on \(withs[1].1).") }
+            if withs.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "Your me time. Respect.") }
+            return String(localized: "You flew solo \(solo) times.")
         }()
         var crewTied: [Friend] = []
         if tied.count > 1, let n = tied.first?.1 {
@@ -362,17 +389,17 @@ struct PassportData {
             let oneOuting = vs.contains { v in names.isSubset(of: Set(v.with.map { $0.lowercased() })) }
             if n == 1, oneOuting {
                 // Everyone came to the same one: nobody's ahead, and saying so beats picking one at random.
-                crewName = "Too close to call"
-                crewDetail = "\(tied.count) people, one outing"
-                crewFoot = "One big night out doesn't crown anyone. Whoever's at the next one takes the lead."
+                crewName = String(localized: "Too close to call")
+                crewDetail = String(localized: "\(tied.count) people, one outing")
+                crewFoot = String(localized: "One big night out doesn't crown anyone. Whoever's at the next one takes the lead.")
             } else if n == 1 {
-                crewName = "Up for grabs"
-                crewDetail = "\(tied.count) people, 1 \(one) each"
-                crewFoot = "Lots of people vying for the title. Your next outing decides it."
+                crewName = String(localized: "Up for grabs")
+                crewDetail = [String(localized: "\(tied.count) people"), each(1)].joined(separator: ", ")
+                crewFoot = String(localized: "Lots of people vying for the title. Your next outing decides it.")
             } else {
-                crewName = tied.count == 2 ? "\(tied[0].0) and \(tied[1].0)" : "A \(tied.count)-way tie"
-                crewDetail = "\(n) \(together) each"
-                crewFoot = "One more round settles it."
+                crewName = tied.count == 2 ? String(localized: "\(tied[0].0) and \(tied[1].0)") : String(localized: "A \(tied.count)-way tie")
+                crewDetail = each(n)
+                crewFoot = String(localized: "One more round settles it.")
             }
         }
 
@@ -381,7 +408,7 @@ struct PassportData {
             spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count,
             areas: store.stamps.filter { e == nil || $0.experience == e }.count,
             critic: critic, criticLine: criticLine, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
-            hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? "Not sure yet" : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
+            hungerTitle: hungerTitle, hungerMoment: vs.isEmpty ? String(localized: "Not sure yet") : [dayName, peakMoment].compactMap { $0 }.joined(separator: " "),
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, bests: bests,
             crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
             orders: Experience.allCases.compactMap { x in
@@ -720,29 +747,33 @@ struct EmptyPassport: View {
     let filter: Experience?
     let accent: Color
     var onSearch: () -> Void
-    private var noun: String { filter == .coffee ? "café" : filter == .bar ? "bar" : filter == .restaurant ? "restaurant" : "spot" }
+    private var firstUnlock: String { line(String(localized: "Unlocks with your first spot"), String(localized: "Unlocks with your first restaurant"), String(localized: "Unlocks with your first café"), String(localized: "Unlocks with your first bar")) }
+    /// The line for what's being shown: everything, or one kind.
+    private func line(_ any: String, _ restaurant: String, _ coffee: String, _ bar: String) -> String {
+        switch filter { case .restaurant: restaurant; case .coffee: coffee; case .bar: bar; case nil: any }
+    }
     var body: some View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
-                Poster(kicker: filter == nil ? "Your Passport" : "Your \(filter!.name.lowercased())",
-                       line: filter == nil ? "Blank pages. For now." : filter == .coffee ? "Not a single cup. Yet." : filter == .bar ? "Not a single round. Yet." : "Not a single meal. Yet.", size: 40)
-                Text("Every \(noun) you log unlocks a page. Here's what's waiting.")
+                Poster(kicker: line(String(localized: "Your Passport"), String(localized: "Your restaurants"), String(localized: "Your cafés"), String(localized: "Your bars")),
+                       line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."), size: 40)
+                Text(line(String(localized: "Every spot you log unlocks a page. Here's what's waiting."), String(localized: "Every restaurant you log unlocks a page. Here's what's waiting."), String(localized: "Every café you log unlocks a page. Here's what's waiting."), String(localized: "Every bar you log unlocks a page. Here's what's waiting.")))
                     .font(.system(.body)).foregroundStyle(Ember.ink2)
-                EmberButton(title: "Log your first \(noun)", action: onSearch).padding(.top, 6)
+                EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 6)
             }
             .padding(.bottom, 10)
 
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: "Critic type", unlock: "Unlocks with your first \(noun)") {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: String(localized: "Critic type"), unlock: firstUnlock) {
                 Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
             
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: filter == .coffee ? "Peak caffeine" : filter == .bar ? "Peak thirst" : "Peak hunger", unlock: "Unlocks after 3") {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"), unlock: String(localized: "Unlocks after 3")) {
                 Text("Friday dinner").font(Typo.display(30))
                 FakeBars(count: 7, color: accent, height: 60)
             }
             
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: "How much of each city you've \(filter == .coffee ? "sipped" : filter == .bar ? "drunk" : "eaten")", unlock: "Unlocks with your first \(noun)") {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: filter == .coffee ? String(localized: "How much of each city you've sipped") : filter == .bar ? String(localized: "How much of each city you've drunk") : String(localized: "How much of each city you've eaten"), unlock: firstUnlock) {
                 Text("Your city  0.4%").font(Typo.display(24))
                 Capsule().fill(Theme.ink.opacity(0.08)).frame(height: 8)
                     .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 60, height: 8) }
@@ -921,7 +952,7 @@ struct AllAreasSheet: View {
                             Text([st.city, st.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(st.spots == 1 ? "1 spot" : "\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text("\(st.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
                     }
                 }
             }

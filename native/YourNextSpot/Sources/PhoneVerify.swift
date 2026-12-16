@@ -127,7 +127,7 @@ struct PhoneVerifyView: View {
                             .font(Typo.headline).padding(.horizontal, 14).frame(height: 52)
                             .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    PrimaryButton(title: busy ? "Sending…" : "Text me a code", icon: "message") { Task { await send() } }
+                    PrimaryButton(title: busy ? String(localized: "Sending…") : String(localized: "Text me a code"), icon: "message") { Task { await send() } }
                         .disabled(busy || full == nil).opacity(busy || full == nil ? 0.5 : 1)
                 } else {
                     TextField("123456", text: $code)
@@ -135,7 +135,7 @@ struct PhoneVerifyView: View {
                         .font(Typo.display(30)).multilineTextAlignment(.center).frame(height: 64)
                         .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .onChange(of: code) { _, c in if c.filter(\.isNumber).count == 6 { Task { await confirm() } } }
-                    PrimaryButton(title: busy ? "Checking…" : "Confirm", icon: "checkmark") { Task { await confirm() } }
+                    PrimaryButton(title: busy ? String(localized: "Checking…") : String(localized: "Confirm"), icon: "checkmark") { Task { await confirm() } }
                         .disabled(busy || code.filter(\.isNumber).count != 6).opacity(busy || code.filter(\.isNumber).count != 6 ? 0.5 : 1)
                     Button("Use a different number") { verificationID = nil; code = "" }
                         .font(Typo.caption).tint(Theme.primaryText)
@@ -153,7 +153,7 @@ struct PhoneVerifyView: View {
     }
 
     private func send() async {
-        guard let full, PhoneCheck.available else { error = "Phone checks aren't switched on yet."; return }
+        guard let full, PhoneCheck.available else { error = String(localized: "Phone checks aren't switched on yet."); return }
         busy = true; error = nil
         defer { busy = false }
         // Ask our server first: it holds the daily SMS allowance.
@@ -165,7 +165,7 @@ struct PhoneVerifyView: View {
         } catch {
             let e = error as NSError
             os_log(.error, "Phone verify failed: %{public}@ %d %{public}@", e.domain, e.code, String(describing: e.userInfo))
-            self.error = "Couldn't text that number. Check it and try again."
+            self.error = String(localized: "Couldn't text that number. Check it and try again.")
         }
     }
 
@@ -189,7 +189,7 @@ struct PhoneVerifyView: View {
             dismiss()
         } catch {
             try? Auth.auth().signOut()
-            self.error = "That code didn't work. Check it, or send a new one."
+            self.error = String(localized: "That code didn't work. Check it, or send a new one.")
         }
     }
 }

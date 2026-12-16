@@ -66,7 +66,7 @@ final class Social: ObservableObject {
 
     /// "Plan it" message for a match.
     static func planMessage(_ m: Want) -> String {
-        "We both want to try \(m.place.name). When are you free?"
+        String(localized: "We both want to try \(m.place.name). When are you free?")
     }
 
     // MARK: Travel mode
@@ -121,7 +121,7 @@ final class Social: ObservableObject {
         let places = t.places.map(\.place.place)
         guard let first = places.first else { return }
         let name = "\(t.city), from friends"
-        store.undoable("Saved \(places.count) spots to \(name)") {
+        store.undoable(String(localized: "Saved \(places.count) spots to \(name)")) {
         if let existing = store.lists.first(where: { $0.name == name }) {
             for p in places where !existing.places.contains(p) { store.toggle(p, in: existing) }
         } else {
@@ -218,10 +218,10 @@ struct BothWantBand: View {
     private var who: String {
         let names = match.friends.map(\.first)
         switch names.count {
-        case 0: return "You"
-        case 1: return "You and \(names[0])"
-        case 2: return "You, \(names[0]) and \(names[1])"
-        default: return "You, \(names[0]) and \(names.count - 1) others"
+        case 0: return String(localized: "You")
+        case 1: return String(localized: "You and \(names[0])")
+        case 2: return String(localized: "You, \(names[0]) and \(names[1])")
+        default: return String(localized: "You, \(names[0]) and \(names.count - 1) others")
         }
     }
     var body: some View {
@@ -260,10 +260,10 @@ struct BothWantCard: View {
     private var who: String {
         let names = match.friends.map(\.first)
         switch names.count {
-        case 0: return "You"
-        case 1: return "You and \(names[0])"
-        case 2: return "You, \(names[0]) and \(names[1])"
-        default: return "You, \(names[0]) and \(names.count - 1) others"
+        case 0: return String(localized: "You")
+        case 1: return String(localized: "You and \(names[0])")
+        case 2: return String(localized: "You, \(names[0]) and \(names[1])")
+        default: return String(localized: "You, \(names[0]) and \(names.count - 1) others")
         }
     }
     var body: some View {
@@ -302,7 +302,7 @@ struct BothBeenSection: View {
     var body: some View {
         if !social.bothBeen.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: "You've both been", action: social.bothBeen.filter(\.bothLoved).count > 1 ? "\(social.bothBeen.filter(\.bothLoved).count) shared loves" : nil)
+                SectionHeader(title: String(localized: "You've both been"), action: social.bothBeen.filter(\.bothLoved).count > 1 ? String(localized: "\(social.bothBeen.filter(\.bothLoved).count) shared loves") : nil)
                 VStack(spacing: 0) {
                     ForEach(Array(social.bothBeen.prefix(6).enumerated()), id: \.element.id) { i, m in
                         if i > 0 { Divider().padding(.leading, 66) }
@@ -331,7 +331,7 @@ struct BothBeenSection: View {
     private func verdicts(_ m: Social.Been) -> String {
         let mine = Rating(rawValue: m.mine)?.word ?? ""
         let theirs = m.friends.prefix(2).map { "\($0.first): \($0.rating?.word ?? "")" }.joined(separator: " · ")
-        return "You: \(mine) · \(theirs)"
+        return String(localized: "You: \(mine) · \(theirs)")
     }
 }
 
@@ -359,7 +359,7 @@ struct MatchBanner: View {
                     if let f = match.friends.first { Avatar(friend: f.friend, size: 24).overlay(Circle().strokeBorder(Theme.card, lineWidth: 2)).offset(x: 6, y: 6) }
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("You and \(match.friends.first?.first ?? "a friend") both want to try").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
+                    Text(match.friends.first.map { String(localized: "You and \($0.first) both want to try") } ?? String(localized: "You and a friend both want to try")).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     Text(match.place.name).font(Typo.display(19)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -384,7 +384,7 @@ struct TripBanner: View {
                     .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: 14, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
-                    Text("\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") your friends love here").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("\(trip.places.count) spots your friends love here").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.tertiary)
@@ -409,7 +409,8 @@ struct TripListView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Your friends' \(trip.city)").font(Typo.display(32))
-                        Text("\(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") \(trip.friends == 1 ? "a friend" : "\(trip.friends) friends") would go back to. Already sorted, best first.")
+                        Text(trip.friends == 1 ? "\(trip.places.count) spots a friend would go back to. Already sorted, best first."
+                             : "\(trip.places.count) spots \(String(localized: "\(trip.friends) friends")) would go back to. Already sorted, best first.")
                             .font(Typo.secondary).foregroundStyle(.secondary)
                     }
                     Button { Social.shared.saveTrip(trip, into: store); dismiss() } label: {
@@ -463,8 +464,8 @@ struct TripListView: View {
         switch names.count {
         case 0: return word
         case 1: return "\(names[0]): \(word)"
-        case 2: return "\(names[0]) and \(names[1])"
-        default: return "\(names[0]) and \(names.count - 1) more"
+        case 2: return String(localized: "\(names[0]) and \(names[1])")
+        default: return String(localized: "\(names[0]) and \(names.count - 1) more")
         }
     }
 }

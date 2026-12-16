@@ -44,9 +44,9 @@ struct HomeView: View {
     private var listsShelf: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                EmberTitle(title: "Your lists")
+                EmberTitle(title: String(localized: "Your lists"))
                 Spacer()
-                EmberButton(title: "New list", icon: "plus", height: 36, wide: false) { namingList = true }
+                EmberButton(title: String(localized: "New list"), icon: "plus", height: 36, wide: false) { namingList = true }
             }
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -54,7 +54,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ZoomLink(value: Route.list(Store.hitListKey)) {
                             // This city first, then everywhere else.
-                            ListDeck(name: "Hit list", places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
+                            ListDeck(name: String(localized: "Hit list"), places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
                         }
                         .buttonStyle(.pressable)
                         // Where now?: one tap, the Hit list's open spots, nearest first.
@@ -79,7 +79,7 @@ struct HomeView: View {
         }
         .gapAbove(Self.section)
         .sheet(isPresented: $namingList) {
-            ListNameSheet(title: "New list", action: "Create") { name in
+            ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                 let id = store.newList(name)
                 // Land in the new, empty list, where Add spots fills it.
                 Task { try? await Task.sleep(for: .milliseconds(450)); path.append(.list(id)) }
@@ -117,7 +117,7 @@ struct HomeView: View {
                 // A section with nothing to show leaves no gap (TidyStack).
                 TidyStack {
                     if empty {
-                        TopBar(title: where_.city?.label ?? (store.city.id.isEmpty ? "Your spots" : store.city.name), subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
+                        TopBar(title: where_.city?.label ?? (store.city.id.isEmpty ? String(localized: "Your spots") : store.city.name), subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)), cityMenu: true, showSearch: $showSearch, showProfile: $showProfile)
                             .padding(.horizontal, Theme.margin)
                             .padding(.top, top + 8)
                         // A newer Chili on the App Store, or what's new in this one.
@@ -153,8 +153,8 @@ struct HomeView: View {
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: 16) {
                             NavigationLink(value: Route.visits) {
-                                EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? "Lately" : "Lately in \(store.city.name)",
-                                           count: "\(store.visits.count) \(store.visits.count == 1 ? "visit" : "visits")")
+                                EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(store.city.name)"),
+                                           count: String(localized: "\(store.visits.count) visits"))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(.plain)
@@ -216,6 +216,16 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }
+            // Here, not on the card: a card with nothing to show isn't there to load anything.
+            .task(id: store.friends.count) { await BeenThere.shared.load(store) }
+            #if DEBUG
+            // -trip: the demo trip to Singapore.
+            .task {
+                guard AppConfig.demo, Launch.once("-trip") else { return }
+                try? await Task.sleep(for: .seconds(1))
+                path.append(.trip(TripPlans.shared.add(HereCity(name: "Singapore", country: "SG", lat: 1.29, lng: 103.85))))
+            }
+            #endif
             // Explore fades in and out over Home, no slide.
             .fullScreenCover(isPresented: $showNow) {
                 ExploreView { withoutSlide { showNow = false } }.presentationBackground(.clear)
@@ -302,13 +312,73 @@ struct MonthLine: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(.secondary)
             HStack(spacing: 0) {
-                MonthStat(value: month.count, label: month.count == 1 ? "visit" : "visits")
-                MonthStat(value: firsts.count, label: firsts.count == 1 ? "first-timer" : "first-timers")
-                MonthStat(value: stamps, label: stamps == 1 ? "new area" : "new areas")
+                MonthStat(value: month.count, label: countWord(month.count, String(localized: "\(month.count) visits")))
+                MonthStat(value: firsts.count, label: countWord(firsts.count, String(localized: "\(firsts.count) first-timers")))
+                MonthStat(value: stamps, label: countWord(stamps, String(localized: "\(stamps) new areas")))
             }
         }
         .padding(16)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+    }
+}
+
+/// The words that go with a number drawn on its own ("spots" beside a big 12): the whole phrase is translated, so each
+/// language picks its plural, then the number comes out of it.
+func countWord(_ n: Int, _ phrase: String) -> String {
+    var s = phrase
+    for number in [n.formatted(), String(n)] { if let r = s.range(of: number) { s.removeSubrange(r); break } }
+    return s.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+/// Sentences about a kind of spot, each whole so it can be translated.
+extension Experience {
+    /// "12 restaurants".
+    func counted(_ n: Int) -> String {
+        switch self {
+        case .restaurant: String(localized: "\(n) restaurants")
+        case .coffee: String(localized: "\(n) cafés")
+        case .bar: String(localized: "\(n) bars")
+        }
+    }
+    /// "of your 12 restaurants", after a rank.
+    func ofYours(_ n: Int) -> String {
+        switch self {
+        case .restaurant: String(localized: "of your \(n) restaurants")
+        case .coffee: String(localized: "of your \(n) cafés")
+        case .bar: String(localized: "of your \(n) bars")
+        }
+    }
+    /// "of your restaurants", when how many isn't known.
+    var amongYours: String {
+        switch self {
+        case .restaurant: String(localized: "of your restaurants")
+        case .coffee: String(localized: "of your cafés")
+        case .bar: String(localized: "of your bars")
+        }
+    }
+    /// "your first restaurant".
+    var yourFirst: String {
+        switch self {
+        case .restaurant: String(localized: "your first restaurant")
+        case .coffee: String(localized: "your first café")
+        case .bar: String(localized: "your first bar")
+        }
+    }
+    /// "#3 of 12 restaurants", on the share poster.
+    func rankLine(_ rank: Int, of n: Int) -> String {
+        switch self {
+        case .restaurant: String(localized: "#\(String(rank)) of \(n) restaurants")
+        case .coffee: String(localized: "#\(String(rank)) of \(n) cafés")
+        case .bar: String(localized: "#\(String(rank)) of \(n) bars")
+        }
+    }
+    /// Over search results of the other kinds.
+    var notThese: String {
+        switch self {
+        case .restaurant: String(localized: "Not restaurants, but did you mean")
+        case .coffee: String(localized: "Not cafés, but did you mean")
+        case .bar: String(localized: "Not bars, but did you mean")
+        }
     }
 }
 
@@ -363,13 +433,13 @@ struct HomeEmpty: View {
             }
             .staggerIn(1)
             HStack(spacing: 10) {
-                QuickStart(experience: .restaurant, title: "Last meal", sub: "Restaurants") { onSearch(.restaurant) }
-                QuickStart(experience: .coffee, title: "Last café", sub: "Cafés") { onSearch(.coffee) }
-                QuickStart(experience: .bar, title: "Last drink", sub: "Bars") { onSearch(.bar) }
+                QuickStart(experience: .restaurant, title: String(localized: "Last meal"), sub: String(localized: "Restaurants")) { onSearch(.restaurant) }
+                QuickStart(experience: .coffee, title: String(localized: "Last café"), sub: String(localized: "Cafés")) { onSearch(.coffee) }
+                QuickStart(experience: .bar, title: String(localized: "Last drink"), sub: String(localized: "Bars")) { onSearch(.bar) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .staggerIn(2)
-            PrimaryButton(title: "Search any spot", icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
+            PrimaryButton(title: String(localized: "Search any spot"), icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
             Button(action: onImport) {
                 Label("Or bring your list from Notes, Google or Apple Maps", systemImage: "square.and.arrow.down.on.square")
                     .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 40)
@@ -506,11 +576,11 @@ struct VisitCard: View {
                 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(visit.place.name).font(Typo.headline).lineLimit(1)
-                Text([visit.date, visit.moment, visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text([visit.date, loc(visit.moment), visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                 ScoreBadge(rating: visit.rating)
                 if let v = visit.vibes.first {
-                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor).lineLimit(1)
-                        .accessibilityLabel("Vibe: \(v)")
+                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor).lineLimit(1)
+                        .accessibilityLabel("Vibe: \(loc(v))")
                 }
             }
             Spacer(minLength: 0)
@@ -602,7 +672,7 @@ struct FullMapView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
-                Text(store.cities.count > 1 ? "Your spots" : store.city.name)
+                Text(store.cities.count > 1 ? String(localized: "Your spots") : store.city.name)
                     .font(Typo.display(20)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(1)
                     .padding(.horizontal, 60)
                 HStack {
@@ -619,7 +689,7 @@ struct FullMapView: View {
             .padding(.horizontal, 14)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: "All", selected: filter == nil) }
+                    Button { taps += 1; withAnimation(Weight.settle) { filter = nil; selected = nil } } label: { Chip(text: String(localized: "All"), selected: filter == nil) }
                         .accessibilityAddTraits(filter == nil ? .isSelected : [])
                     ForEach(kinds.count > 1 ? kinds : []) { e in
                         Button { taps += 1; withAnimation(Weight.settle) { filter = filter == e ? nil : e; selected = nil } } label: { Chip(text: e.name, selected: filter == e) }

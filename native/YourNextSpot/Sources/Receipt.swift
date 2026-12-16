@@ -183,7 +183,7 @@ enum ReceiptReader {
                 let negative = before.contains("-") || before.contains("(") || ["discount", "promo"].contains { lower.contains($0) }
                 // Keep the rate ("GST 9%"), so only trim spaces and separators.
                 let printed = ns.substring(to: m.range.location).trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "-:(")))
-                let name = printed.isEmpty ? "Charge" : (printed == printed.uppercased() ? printed.capitalized : printed)
+                let name = printed.isEmpty ? String(localized: "Charge") : (printed == printed.uppercased() ? printed.capitalized : printed)
                 charges.append(ReceiptItem(name: name, price: negative ? -amount : amount, unsure: raw.confidence < sureEnough))
                 continue
             }
@@ -341,7 +341,7 @@ struct ReceiptButton: View {
                     .frame(width: 40, height: 40).background(tint.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
-                    Text(result ?? "Scan it, or pick a photo you took earlier.")
+                    Text(result ?? String(localized: "Scan it, or pick a photo you took earlier."))
                         .font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -390,7 +390,7 @@ struct ReceiptButton: View {
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, people: people, shared: shared, tint: tint) { res in
                 read = nil
-                result = "Added \(res.items.count) \(res.items.count == 1 ? "item" : "items"), \(Money.format(res.currency, res.yourCost)) for you."
+                result = String(localized: "Added \(res.items.count) items, \(Money.format(res.currency, res.yourCost)) for you.")
                 onDone(res)
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
@@ -520,9 +520,9 @@ struct ReceiptSheet: View {
                         }
                     }
                     Section {
-                        row("Food and drinks", itemsTotal)
-                        if !charges.isEmpty { row("Service, tax and the rest", chargesTotal) }
-                        if leftover > 0.01, !items.isEmpty { row(charges.isEmpty ? "Tax and service (not listed)" : "Not listed", leftover) }
+                        row(String(localized: "Food and drinks"), itemsTotal)
+                        if !charges.isEmpty { row(String(localized: "Service, tax and the rest"), chargesTotal) }
+                        if leftover > 0.01, !items.isEmpty { row(charges.isEmpty ? String(localized: "Tax and service (not listed)") : String(localized: "Not listed"), leftover) }
                         HStack {
                             Text("Total").font(Typo.headline)
                             Spacer()
@@ -538,11 +538,11 @@ struct ReceiptSheet: View {
                 } else {
                     Section {
                         Button { withAnimation(.snappy) { pickMine = false } } label: {
-                            choice("Split it evenly", "\(Money.format(cur, billTotal)) between \(people): \(Money.format(cur, billTotal / Double(max(1, people)))) each", on: !pickMine)
+                            choice(String(localized: "Split it evenly"), String(localized: "\(Money.format(cur, billTotal)) between \(people): \(Money.format(cur, billTotal / Double(max(1, people)))) each"), on: !pickMine)
                         }
                         .accessibilityAddTraits(!pickMine ? .isSelected : [])
                         Button { withAnimation(.snappy) { pickMine = true } } label: {
-                            choice("Pick what I had", "Service, tax and the rest shared out in proportion", on: pickMine)
+                            choice(String(localized: "Pick what I had"), String(localized: "Service, tax and the rest shared out in proportion"), on: pickMine)
                         }
                         .accessibilityAddTraits(pickMine ? .isSelected : [])
                     } header: { Text("How do you want to split it?") }
@@ -563,7 +563,7 @@ struct ReceiptSheet: View {
                             }
                         }
                     }
-                    Section { row("Your share", myShare, bold: true) }
+                    Section { row(String(localized: "Your share"), myShare, bold: true) }
                 }
                 }
                 .listRowBackground(emberRow)
@@ -579,7 +579,7 @@ struct ReceiptSheet: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: shared && step == 0 ? "Next: your share" : "Save") {
+                PrimaryButton(title: shared && step == 0 ? String(localized: "Next: your share") : String(localized: "Save")) {
                     if shared && step == 0 { withAnimation { step = 1 } } else { save() }
                 }
                 .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
@@ -626,7 +626,7 @@ struct ReceiptSheet: View {
         default:
             if unsureCount > 0 {
                 Section {
-                    Label("\(unsureCount) \(unsureCount == 1 ? "line was" : "lines were") hard to read. Give \(unsureCount == 1 ? "it" : "them") a quick look.",
+                    Label("\(unsureCount) lines were hard to read. Give them a quick look.",
                           systemImage: "eye.fill").font(Typo.secondary).foregroundStyle(Theme.amberText)
                 }
             } else if items.isEmpty {
@@ -704,12 +704,12 @@ struct AddReceiptItem: View {
                     HStack(spacing: 8) {
                         ForEach(Self.presets, id: \.self) { p in
                             Button {
-                                name = p
+                                name = loc(p)
                                 discount = p == "Discount"
                             } label: {
-                                Text(p).font(Typo.secondary).foregroundStyle(name == p ? Ember.selectedText : Theme.ink)
+                                Text(loc(p)).font(Typo.secondary).foregroundStyle(name == loc(p) ? Ember.selectedText : Theme.ink)
                                     .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .background(name == p ? Ember.selectedFill : Ember.solidGlass, in: Capsule())
+                                    .background(name == loc(p) ? Ember.selectedFill : Ember.solidGlass, in: Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -719,14 +719,14 @@ struct AddReceiptItem: View {
             TextField(charge ? "Service charge 10%" : "What was it?", text: $name).focused($focus)
                 .font(Typo.body).padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack {
-                Text(currency.isEmpty ? "Price" : currency).foregroundStyle(.secondary)
+                Text(currency.isEmpty ? String(localized: "Price") : currency).foregroundStyle(.secondary)
                 TextField("0.00", text: $price).keyboardType(.decimalPad)
             }
             .font(Typo.body).padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
             if charge {
                 Toggle("Takes money off (a discount)", isOn: $discount).tint(tint).font(Typo.secondary)
             }
-            PrimaryButton(title: "Save") {
+            PrimaryButton(title: String(localized: "Save")) {
                 let v = abs(amount ?? 0)
                 onSave(ReceiptItem(name: name.trimmingCharacters(in: .whitespaces), price: charge && discount ? -v : v))
                 dismiss()

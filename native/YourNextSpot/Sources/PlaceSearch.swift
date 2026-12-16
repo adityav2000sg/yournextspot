@@ -173,7 +173,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// Signed out, offline or over the day's cap, this is just empty.
     private static func google(_ text: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
         guard API.token != nil else { return [] }
-        let q = ["q": text, "lat": String(format: "%.4f", c.latitude), "lng": String(format: "%.4f", c.longitude)]
+        let q = ["q": text, "lat": String(format: "%.2f", c.latitude), "lng": String(format: "%.2f", c.longitude)]
         guard let found: GoogleFound = try? await API.call("GET", "/places/find", query: q, timeout: 8) else { return [] }
         return found.places.map { s in
             let a = CNMutablePostalAddress()

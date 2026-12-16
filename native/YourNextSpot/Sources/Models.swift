@@ -9,7 +9,7 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
     var id: String { rawValue }
 
     var name: String {
-        switch self { case .restaurant: "Restaurants"; case .coffee: "Cafés"; case .bar: "Bars" }
+        switch self { case .restaurant: String(localized: "Restaurants"); case .coffee: String(localized: "Cafés"); case .bar: String(localized: "Bars") }
     }
     var single: String {
         switch self { case .restaurant: "Restaurant"; case .coffee: "Café"; case .bar: "Bar" }
@@ -47,22 +47,22 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
 
     /// The two questions every visit asks. Same shape everywhere, so they hold up in any country and any kind of spot.
     var questions: [Question] {
-        let cost = Question(key: "cost", label: "What did it cost?", placeholder: "Roughly, in whatever you paid in", legacy: ["The damage"])
+        let cost = Question(key: "cost", label: String(localized: "What did it cost?"), placeholder: String(localized: "Roughly, in whatever you paid in"), legacy: ["The damage"])
         switch self {
-        case .restaurant: return [Question(key: "order", label: "What did you order?", placeholder: "The dish you'd fight someone for", legacy: ["The dish"]), cost]
-        case .coffee: return [Question(key: "order", label: "What did you order?", placeholder: "Flat white, iced latte, karak, a croissant…", legacy: ["Your order"]), cost]
-        case .bar: return [Question(key: "order", label: "What were you drinking?", placeholder: "Negroni, a pint, something alcohol-free…", legacy: ["Your poison"]), cost]
+        case .restaurant: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "The dish you'd fight someone for"), legacy: ["The dish"]), cost]
+        case .coffee: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "Flat white, iced latte, karak, a croissant…"), legacy: ["Your order"]), cost]
+        case .bar: return [Question(key: "order", label: String(localized: "What were you drinking?"), placeholder: String(localized: "Negroni, a pint, something alcohol-free…"), legacy: ["Your poison"]), cost]
         }
     }
 
     /// A readable label for an answer key, including ones saved by older builds.
     static func answerLabel(_ key: String) -> String {
         switch key {
-        case "order": "Ordered"
-        case "cost": "Cost"
-        case "costTable": "Whole table"
-        case "The dish", "Your order", "Your poison": "Ordered"
-        case "The damage": "Cost"
+        case "order": String(localized: "Ordered")
+        case "cost": String(localized: "Cost")
+        case "costTable": String(localized: "Whole table")
+        case "The dish", "Your order", "Your poison": String(localized: "Ordered")
+        case "The damage": String(localized: "Cost")
         default: key.hasSuffix("?") ? String(key.dropLast()) : key
         }
     }
@@ -110,7 +110,7 @@ struct Place: Identifiable, Hashable, Codable {
         let c = cuisine.trimmingCharacters(in: .whitespaces)
         return c.isEmpty || Experience.allCases.contains { $0.single == c } ? nil : c
     }
-    var subtitle: String { [realCuisine, area.isEmpty ? nil : area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city) }
+    var subtitle: String { [realCuisine.map(loc), area.isEmpty ? nil : area].compactMap { $0 }.joined(separator: " · ").ifEmpty(city) }
 }
 
 struct Visit: Identifiable, Hashable, Codable {
@@ -289,9 +289,9 @@ struct SpotList: Identifiable, Codable, Hashable {
         let names = people(except: me).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
         switch names.count {
         case 0: return nil
-        case 1: return "With \(names[0])"
-        case 2: return "With \(names[0]) and \(names[1])"
-        default: return "With \(names[0]) and \(names.count - 1) others"
+        case 1: return String(localized: "With \(names[0])")
+        case 2: return String(localized: "With \(names[0]) and \(names[1])")
+        default: return String(localized: "With \(names[0]) and \(names.count - 1) others")
         }
     }
 }
@@ -326,7 +326,7 @@ struct City: Identifiable, Hashable {
     static func == (a: City, b: City) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
 
-    static let anywhere = City(id: "", name: "Anywhere", flag: "", lat: 25, lng: 10, span: 90)
+    static let anywhere = City(id: "", name: String(localized: "Anywhere"), flag: "", lat: 25, lng: 10, span: 90)
 
     static func flag(_ code: String) -> String {
         guard code.count == 2 else { return "" }
@@ -504,9 +504,9 @@ final class Store: ObservableObject {
 
     /// "Couldn't save. Retry". `again` runs the change once more and says whether it landed; if it didn't, the
     /// toast comes back. Changes that go through the sync queue never need this: the queue keeps trying by itself.
-    func couldntSave(_ text: String = "Couldn't save.", retry again: @escaping @MainActor () async -> Bool) {
+    func couldntSave(_ text: String = String(localized: "Couldn't save."), retry again: @escaping @MainActor () async -> Bool) {
         retryWork = { [weak self] in
-            if await again() { self?.banner = "Saved." } else { self?.couldntSave(text, retry: again) }
+            if await again() { self?.banner = String(localized: "Saved.") } else { self?.couldntSave(text, retry: again) }
         }
         retryOffer = RetryOffer(text: text)
     }
@@ -514,7 +514,7 @@ final class Store: ObservableObject {
     /// Runs a change that talks to the server straight away. On failure it shows "Couldn't save. Retry", and Retry runs
     /// the same change again. Signed out is said plainly instead (Retry wouldn't help). Returns whether it saved.
     @discardableResult
-    func saving(_ text: String = "Couldn't save.", _ work: @escaping @MainActor () async throws -> Void) async -> Bool {
+    func saving(_ text: String = String(localized: "Couldn't save."), _ work: @escaping @MainActor () async throws -> Void) async -> Bool {
         do { try await work(); return true }
         catch let e as APIError where !e.retryable { fail(e.localizedDescription); return false }   // signed out, or refused with a reason
         catch {
@@ -1001,7 +1001,7 @@ final class Store: ObservableObject {
             return true
         }
         guard !lists[i].isEditor else { return false }
-        return await saving(on ? "Couldn't share the list." : "Couldn't stop sharing it.") { [weak self] in
+        return await saving(on ? String(localized: "Couldn't share the list.") : String(localized: "Couldn't stop sharing it.")) { [weak self] in
             try await self?.putOwnNow(id) { $0.shared = on }
         }
     }
@@ -1024,7 +1024,7 @@ final class Store: ObservableObject {
     static func listError(_ status: Int, _ data: Data) -> APIError {
         struct F: Decodable { let error: String? }
         if status >= 500 || status == 429 { return .server(APIError.busy) }
-        return .server((try? JSONDecoder().decode(F.self, from: data))?.error ?? "That didn't work. Try again.")
+        return .server((try? JSONDecoder().decode(F.self, from: data))?.error ?? String(localized: "That didn't work. Try again."))
     }
 
     func renameList(_ id: String, to name: String) {
@@ -1061,8 +1061,8 @@ final class Store: ObservableObject {
             let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key))
             await self.pullFriends()
             let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
-            self.banner = r.status == "requested" ? "Request sent. \(name) gets it in Chili and just says yes."
-                                                  : "You and \(name) are now friends."
+            self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
+                                                  : String(localized: "You and \(name) are now friends.")
         }
     }
 
@@ -1113,7 +1113,7 @@ final class Store: ObservableObject {
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
         Task { await Social.shared.refresh() }
-        banner = "Blocked \(f.name). They can't see your visits and you won't see theirs."
+        banner = String(localized: "Blocked \(f.name). They can't see your visits and you won't see theirs.")
     }
 
     func unblock(_ f: Friend) async {
@@ -1126,7 +1126,7 @@ final class Store: ObservableObject {
         await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
             if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
-            self.banner = "Thanks. We'll look at it within 24 hours."
+            self.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
         }
     }
 
@@ -1374,7 +1374,7 @@ final class Store: ObservableObject {
             lists[i].role = "owner"
             return true
         }
-        return await saving("Couldn't update who edits it.") { [weak self] in
+        return await saving(String(localized: "Couldn't update who edits it.")) { [weak self] in
             try await self?.putOwnNow(id) { $0.collaboratorIds = ids }
         }
     }

@@ -163,6 +163,6 @@ struct VideoThumb: View {
             length = await VideoPrep.duration(u)
         }
         .accessibilityElement()
-        .accessibilityLabel("Video" + (length.map { ", \($0)" } ?? ""))
+        .accessibilityLabel(length.map { String(localized: "Video, \($0)") } ?? String(localized: "Video"))
     }
 }

@@ -32,7 +32,7 @@ struct FirstThreeCard: View {
                             Image(systemName: ok ? "checkmark" : e.icon).scaledFont(14, .bold, cap: 1.35)
                                 .foregroundStyle(ok ? Theme.onPrimary : e.textColor)
                                 .frame(width: 34, height: 34).background(ok ? Theme.primary : e.color.opacity(0.14), in: Circle())
-                            Text(ok ? "\(e.single) logged" : prompt(e)).font(Typo.body).foregroundStyle(ok ? .secondary : Theme.ink)
+                            Text(ok ? logged(e) : prompt(e)).font(Typo.body).foregroundStyle(ok ? .secondary : Theme.ink)
                             Spacer()
                             if !ok { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
                         }
@@ -48,8 +48,11 @@ struct FirstThreeCard: View {
         }
     }
 
+    private func logged(_ e: Experience) -> String {
+        switch e { case .restaurant: String(localized: "Restaurant logged"); case .coffee: String(localized: "Café logged"); case .bar: String(localized: "Bar logged") }
+    }
     private func prompt(_ e: Experience) -> String {
-        switch e { case .restaurant: "The last good meal you had"; case .coffee: "Your go-to café"; case .bar: "The last bar worth a second round" }
+        switch e { case .restaurant: String(localized: "The last good meal you had"); case .coffee: String(localized: "Your go-to café"); case .bar: String(localized: "The last bar worth a second round") }
     }
 }
 
@@ -83,7 +86,7 @@ enum InviteReward {
         if let v = store.visits.max(by: { $0.visitDate < $1.visitDate }) {
             return ShareCardContent.make(place: v.place, visit: v, store: store)
         }
-        let demo = Place(id: "reward-demo", name: "Your favourite spot", experience: .restaurant, cuisine: "", area: "Your city",
+        let demo = Place(id: "reward-demo", name: String(localized: "Your favourite spot"), experience: .restaurant, cuisine: "", area: String(localized: "Your city"),
                          lat: 0, lng: 0)
         return ShareCardContent(place: demo, rating: .obsessed)
     }
@@ -92,7 +95,7 @@ enum InviteReward {
     static func names(_ friends: [Friend]) -> String {
         let n = friends.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
         guard n.count > 1 else { return n.first ?? "" }
-        return n.dropLast().joined(separator: ", ") + " and " + n.last!
+        return String(localized: "\(n.dropLast().joined(separator: ", ")) and \(n.last!)")
     }
 }
 

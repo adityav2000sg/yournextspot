@@ -283,7 +283,7 @@ struct SDLobbyScreen: View {
             .onAppear { nearby.browse() }
             .task { await sd.updateHere() }
             .onChange(of: scene) { _, p in if p == .active { Task { await sd.updateHere() } } }
-            .sheet(isPresented: $pickingCity) { SDCityPicker(current: room.city?.name).presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
+            .sheet(isPresented: $pickingCity) { CityPicker(current: room.city?.name) { c in await sd.setCity(c) }.presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
             .sheet(isPresented: $inviting) { SDInviteSheet().presentationDetents([.medium, .large]).presentationBackground(Theme.ground) }
             .animation(.easeInOut(duration: 0.25), value: room.players.count == 1)
             .animation(.easeInOut(duration: 0.25), value: nearby.games)

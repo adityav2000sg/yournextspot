@@ -71,6 +71,9 @@ enum Route: Hashable {
     case whereNow
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
+    /// Trip mode: your trips, and one of them.
+    case trips
+    case trip(String)
 }
 
 struct RootView: View {
@@ -579,6 +582,8 @@ extension View {
                 case .verdicts(let e): VerdictsView(kind: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
+                case .trips: TripsView()
+                case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)

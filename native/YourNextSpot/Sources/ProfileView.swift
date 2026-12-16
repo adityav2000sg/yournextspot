@@ -109,6 +109,7 @@ struct ProfileView: View {
                         page("info.circle.fill", "About Chili", nil) { AboutPage() }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
+                            page("flag.fill", "Reports", "Reported comments and people, and the backup check") { ModerationAdminView() }
                         }
                         if session.user?.admin == true || GrowthAdminView.demoData {
                             page("chart.line.uptrend.xyaxis", "Growth", "Users, retention, sources and crashes") { GrowthAdminView() }

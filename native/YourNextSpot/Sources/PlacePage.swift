@@ -369,7 +369,23 @@ struct PlacePage: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// A place with a booking page gets a full-width button to it, opened inside Chili; the rest get the round Book.
     private var actions: some View {
+        VStack(spacing: 18) {
+            roundActions
+            if let l = bookLink {
+                VStack(spacing: 6) {
+                    EmberButton(title: "Book a table", icon: "calendar") { sheet = .web(l.url) }
+                        .accessibilityHint("Opens \(l.platform)")
+                    Text("On \(l.platform). Chili never charges for this.").font(Typo.caption).foregroundStyle(Ember.ink2)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: bookLink)
+    }
+
+    private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
             RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: "Directions") { chooseMaps = true }
                 .frame(maxWidth: .infinity)
@@ -377,8 +393,8 @@ struct PlacePage: View {
                     Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
                     Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
                 }
-            if place.experience != .coffee {
-                RoundAction(icon: "calendar", label: "Book") { if let l = bookLink, l.platform != "their website" { sheet = .web(l.url) } else { booking = true } }
+            if place.experience != .coffee, bookLink == nil {
+                RoundAction(icon: "calendar", label: "Book") { booking = true }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,

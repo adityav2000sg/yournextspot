@@ -90,6 +90,8 @@ final class Whereabouts: ObservableObject {
 
 /// Home's first line: where you are, big and plain. Your location when we have it; otherwise the city Home is showing.
 struct CityLabel: View {
+    /// It leads somewhere (trips): show a chevron.
+    var opens = false
     @EnvironmentObject var store: Store
     @ObservedObject private var where_ = Whereabouts.shared
     var body: some View {
@@ -102,6 +104,7 @@ struct CityLabel: View {
                 Text(name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .contentTransition(.opacity)
+                if opens { Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.3).foregroundStyle(Ember.ink2) }
             }
             .padding(.leading, 8).padding(.trailing, 18).frame(minHeight: 44)
             .glass(Capsule(), dark: false)

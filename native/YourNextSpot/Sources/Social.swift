@@ -10,7 +10,7 @@ import UserNotifications
 final class Social: ObservableObject {
     static let shared = Social()
 
-    struct Person: Decodable, Hashable {
+    struct Person: Codable, Hashable {
         let id: String
         let name: String
         let avatarVersion: Int64?
@@ -32,7 +32,7 @@ final class Social: ObservableObject {
         var id: String { place.applePlaceId ?? place.key }
         var bothLoved: Bool { mine >= 4 && friends.contains { ($0.verdict ?? 0) >= 4 } }
     }
-    struct CityPlace: Decodable, Identifiable {
+    struct CityPlace: Codable, Identifiable {
         let place: PlaceDTO
         let friends: [Person]
         let best: Int

@@ -9,7 +9,7 @@ struct WatchHome: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ScrollViewReader { scroller in List {
                 month
                 if !link.heard {
                     Text("Open Chili on your iPhone and your spots turn up here.")
@@ -19,6 +19,16 @@ struct WatchHome: View {
                     rate
                     nearby
                 }
+            }
+            #if DEBUG
+            // Screenshots: -rate opens the meal, -nearby scrolls to the hit list.
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                try? await Task.sleep(for: .seconds(1))
+                if args.contains("-rate") { rating = link.pending }
+                if args.contains("-nearby") { scroller.scrollTo(link.context.nearby.last!.id, anchor: .bottom) }
+            }
+            #endif
             }
             .navigationTitle {
                 Text("Chili").font(WatchEmber.display(17)).foregroundStyle(WatchEmber.kicker)

@@ -573,10 +573,12 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
 
   // Not the same place pick after pick: anything put in front of this person in the last three days (any outlet of it)
   // steps aside while there are at least two others to choose from.
-  const shown = await prisma.recShown.findMany({ where: { userId, shownAt: { gte: new Date(Date.now() - SHOWN_FOR_MS) } }, select: { key: true, brand: true } });
+  const shown = await prisma.recShown.findMany({ where: { userId, shownAt: { gte: new Date(Date.now() - SHOWN_FOR_MS) } }, select: { key: true, brand: true }, orderBy: { shownAt: "asc" } });
   const shownKeys = new Set(shown.map((r) => r.key)), shownBrands = new Set(shown.map((r) => r.brand).filter(Boolean));
   const isShown = (x: Scored) => shownKeys.has(x.c.key) || shownBrands.has(brandKey(x.c.name));
   // And a vote behind every pick: while anything vouched for is left that you haven't just been shown, only those.
+  // Surprise me keeps every vouched place in reserve (shown ones last), so "again" never runs dry after one pick.
+  const vouchedReserve = scored.filter((x) => x.vouch);
   const fresh = scored.filter((x) => !isShown(x));
   const freshVouched = fresh.filter((x) => x.vouch);
   if (freshVouched.length) scored = freshVouched;
@@ -604,6 +606,12 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   // Newer apps: a vote behind every pick, or nothing. An empty answer means "nothing vouched for here", and the
   // app says so (with the nearest vouched place) instead of guessing.
   if (b.strict || b.surprise) scored = scored.filter((s) => s.vouch);
+  // Nothing vouched left that you haven't just seen: Surprise goes back to the vouched places you saw longest ago,
+  // and only says "no more" when there's truly nothing with a vote behind it near you.
+  if (b.surprise && scored.length === 0 && vouchedReserve.length) {
+    const seenAt = new Map(shown.map((r, i) => [r.key, i]));
+    scored = vouchedReserve.filter((x) => x.score > -Infinity).sort((x, y) => (seenAt.get(x.c.key) ?? -1) - (seenAt.get(y.c.key) ?? -1) || y.score - x.score);
+  }
 
   // The last word: Gemini weighs the best eight against this person's profile, the way a friend who knows them would.
   const top = scored.slice(0, 8);

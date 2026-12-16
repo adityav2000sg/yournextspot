@@ -13,6 +13,7 @@ struct YourNextSpotApp: App {
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
+        WidgetBridge.shared.start()
         #endif
     }
     var body: some Scene {
@@ -358,7 +359,8 @@ struct RootView: View {
         // The Lock Screen widget: Log it for where you are.
         if url.host() == "log" { router.logNearest(); return }
         if url.host() == "place", let id = parts.first?.removingPercentEncoding {
-            trips.showPlace = store.place(id)
+            // One of yours, or one a friend logged (the friends widget).
+            trips.showPlace = store.place(id) ?? store.friendVisits.first { $0.place.id == id }?.place
             return
         }
         // Someone's shared list: read-only, with Save all to Chili. Mid-onboarding, it waits until you're in.

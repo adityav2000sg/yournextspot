@@ -222,6 +222,9 @@ struct Friend: Identifiable, Hashable, Codable {
     let name: String
     /// Set when they've added a profile photo; changes whenever they change it.
     var avatarVersion: Int64? = nil
+    /// On a request only: friends you share, and spots they've logged (absent when they keep their visits private).
+    var mutualFriends: Int? = nil
+    var spots: Int? = nil
     var initials: String { String(name.prefix(1)).uppercased() }
     /// The same colour every launch (Swift's hashValue changes each time the app starts).
     var hue: Double { Double(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 1000) / 1000 }
@@ -1070,17 +1073,29 @@ final class Store: ObservableObject {
         enqueue(.unfriend(f.id))
     }
 
-    func acceptRequest(_ f: Friend) async {
+    @discardableResult
+    func acceptRequest(_ f: Friend) async -> Bool {
         // Off the requests list at once, so a second tap has nothing to accept.
-        guard incoming.contains(where: { $0.id == f.id }) else { return }
+        guard incoming.contains(where: { $0.id == f.id }) else { return false }
         incoming.removeAll { $0.id == f.id }
+        if demo { if !friends.contains(where: { $0.id == f.id }) { friends.append(f) }; return true }
         let ok = await saving {
             _ = try await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
             await self.pullFriends()
         }
         // Didn't go through: the request stays where it was, so Retry (or another tap) has it to accept.
         if !ok, !incoming.contains(where: { $0.id == f.id }) { incoming.append(f) }
+        return ok
     }
+
+    #if DEBUG
+    /// -requests (demo): two people asking, one you've asked.
+    func seedRequests() {
+        incoming = [Friend(id: "r-sam", name: "Sam Okafor", mutualFriends: 3, spots: 42), Friend(id: "r-lena", name: "Lena Fischer", mutualFriends: 1),
+                    Friend(id: "r-kai", name: "Kai Tan", mutualFriends: 2, spots: 8)]
+        outgoing = [Friend(id: "r-noor", name: "Noor Haddad")]
+    }
+    #endif
 
     // Removing, blocking and unblocking go through the same queue as visits: done offline, they still reach the
     // server once you're back, and a refresh in the meantime can't quietly bring the person back.

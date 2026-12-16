@@ -35,9 +35,9 @@ struct CoverChoice: View {
     private func option(_ t: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
             Text(t).font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(on ? Theme.onPrimary : Theme.ink.opacity(0.7))
+                .foregroundStyle(on ? Ember.selectedText : Theme.ink.opacity(0.7))
                 .padding(.horizontal, 11).padding(.vertical, 6)
-                .background(on ? tint : .clear, in: Capsule())
+                .background(on ? Ember.selectedFill : .clear, in: Capsule())
                 .padding(.vertical, 7).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

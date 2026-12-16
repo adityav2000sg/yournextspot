@@ -707,9 +707,9 @@ struct AddReceiptItem: View {
                                 name = p
                                 discount = p == "Discount"
                             } label: {
-                                Text(p).font(Typo.secondary).foregroundStyle(name == p ? Theme.onPrimary : Theme.ink)
+                                Text(p).font(Typo.secondary).foregroundStyle(name == p ? Ember.selectedText : Theme.ink)
                                     .padding(.horizontal, 12).padding(.vertical, 7)
-                                    .background(name == p ? tint : Ember.solidGlass, in: Capsule())
+                                    .background(name == p ? Ember.selectedFill : Ember.solidGlass, in: Capsule())
                             }
                             .buttonStyle(.plain)
                         }

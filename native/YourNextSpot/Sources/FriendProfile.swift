@@ -208,15 +208,13 @@ struct FriendProfileView: View {
     @ObservedObject private var profiles = FriendProfiles.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showAll = false
-    /// A city picked in the Cities row: Obsessed with and Recent spots show only that city. nil is everywhere.
+    /// A city picked in the Cities row: Recent spots show only that city. nil is everywhere.
     @State private var city: String?
     private func inCity(_ p: Place) -> Bool { city.map { p.cityKey == $0 || p.city == $0 } ?? true }
     @State private var reporting = false
     @State private var blocking = false
     @State private var camera: MapCameraPosition?
     @EnvironmentObject var session: Session
-    @State private var together = false
-    @State private var openPlace: Place?
     #if DEBUG
     struct PreviewCard: Identifiable { let id = UUID(); let card: TasteShareCard }
     @State private var sharePreview: PreviewCard?
@@ -229,22 +227,29 @@ struct FriendProfileView: View {
                 header(s)
                 if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
                     typeHero(s)
-                    note("You're not friends any more, so their spots are hidden.")
+                    if store.incoming.contains(where: { $0.id == friend.id }) {
+                        note("\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots.")
+                        EmberButton(title: "Accept", icon: "checkmark") { Task { await store.acceptRequest(friend) } }
+                    } else if store.outgoing.contains(where: { $0.id == friend.id }) {
+                        note("You've asked to be friends. Their spots show up here when they say yes.")
+                        RequestedButton(friend: friend)
+                    } else {
+                        note("You're not friends any more, so their spots are hidden.")
+                    }
                 } else if !s.sharing {
                     typeHero(s)
                     note("Keeps their visits to themselves.")
                 } else {
                     if let t = taste(s) {
-                        TasteMatchHero(friend: friend, taste: t, summary: s,
-                                       onTogether: { together = true }, onShare: { shareMatch(t) })
+                        TasteMatchHero(friend: friend, taste: t, onShare: { shareMatch(t) })
                     }
-                    typeHero(s)
                     stats(s)
-                    if !s.visits.isEmpty { mapCard(s) }
+                    // What they've been up to comes first; their map, what you share and their type follow.
                     if !s.cityRows.isEmpty { citiesRow(s) }
-                    if s.favourites.contains(where: inCity) { favourites(s) }
-                    if !s.bothBeen.isEmpty { bothBeen(s) }
                     recent(s)
+                    if !s.visits.isEmpty { mapCard(s) }
+                    if !s.bothBeen.isEmpty { bothBeen(s) }
+                    typeHero(s)
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 32)
@@ -275,13 +280,6 @@ struct FriendProfileView: View {
         }
         .task { await profiles.load(friend) }
         .refreshable { await profiles.load(friend, force: true) }
-        .sheet(isPresented: $together) {
-            WhereShouldWeGoSheet(preselected: [friend.id]) { p in
-                Task { try? await Task.sleep(for: .milliseconds(350)); openPlace = p }
-            }
-            .environmentObject(store).environmentObject(session)
-        }
-        .navigationDestination(item: $openPlace) { PlacePage(place: $0) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in
             TasteSharePreview(card: c.card) { present(c.card) }.environmentObject(store).environmentObject(session)
@@ -451,20 +449,6 @@ struct FriendProfileView: View {
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .accessibilityHint(on ? "Shows every city again" : "Shows only spots in \(c.name)")
-                    }
-                }
-            }
-            .scrollClipDisabled()
-        }
-    }
-
-    private func favourites(_ s: FriendSummary) -> some View {
-        VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Obsessed with")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(s.favourites.filter(inCity).prefix(12)) { p in
-                        ZoomLink(value: Route.place(p)) { WantCard(place: p) }.buttonStyle(.pressable)
                     }
                 }
             }

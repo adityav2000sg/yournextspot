@@ -50,6 +50,9 @@ struct SDPlayer: Codable, Identifiable, Hashable {
     var name: String
     var swiped: Bool
     var offered: Int
+    /// Where their phone is, and whether that's somewhere other than the game's city.
+    var city: String? = nil
+    var away: Bool? = nil
     var initial: String { String(name.prefix(1)).uppercased() }
     /// A steady colour per name (hashValue changes every launch, so it can't be used).
     var hue: Double { Double(name.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) % 997 }) / 997 }
@@ -70,6 +73,9 @@ struct SDMatch: Codable, Hashable {
 
 enum SDPhase: String, Codable { case lobby, swipe, finals, done }
 
+/// The city a Showdown is for.
+struct SDCity: Codable, Equatable { var name: String; var country: String? = nil }
+
 struct SDRoom: Codable, Equatable {
     var code: String
     var version: Int
@@ -85,6 +91,10 @@ struct SDRoom: Codable, Equatable {
     var finalists: [String]
     var matches: [SDMatch]
     var winner: String?
+    /// What the game is for: the host's city, unless the host picked another (cityByHost).
+    var city: SDCity? = nil
+    var cityByHost: Bool? = nil
+    var allHere: Bool? = nil
 
     func card(_ id: String?) -> SDCard? { deck.first { $0.id == id } }
     var currentMatchIndex: Int? { matches.firstIndex { $0.winner == nil } }
@@ -128,6 +138,12 @@ final class Showdown: ObservableObject {
     @Published var myPicks: Set<String> = []
     @Published private(set) var nearbyPicks: [SDCard] = []
     @Published private(set) var findingNearby = false
+    /// "Play for Singapore anyway": asked once per city, until someone else turns out to be away.
+    @Published var awayAccepted: Set<String> = []
+    /// The middle of the game's city, for nearby places and for which of your spots belong in this deck.
+    @Published private(set) var cityCentre: CLLocationCoordinate2D?
+    private var centreFor: SDCity?
+    private var sentHere: HereCity?
     /// Opening the lobby on my own code.
     @Published private(set) var opening = false
     /// My own code: the same every time, so friends can keep it. Remembered so it shows before the server answers.
@@ -176,9 +192,11 @@ final class Showdown: ObservableObject {
         guard !demo, API.token != nil, !opening else { return }
         opening = true; defer { opening = false }
         error = nil
-        struct Body: Encodable { let name: String; let vibe: String }
+        struct Body: Encodable { let name: String; let vibe: String; let here: HereCity? }
+        let here = await Whereabouts.shared.current()
+        sentHere = here
         do {
-            let r: Joined = try await Self.post(path: "/mine", body: Body(name: myName, vibe: vibe.id), secret: onMyCode ? secret : nil, signedIn: true)
+            let r: Joined = try await Self.post(path: "/mine", body: Body(name: myName, vibe: vibe.id, here: here), secret: onMyCode ? secret : nil, signedIn: true)
             myCode = r.myCode ?? r.room.code
             adopt(r)
             Nearby.shared.advertise(code: r.room.code, host: myName)
@@ -203,6 +221,7 @@ final class Showdown: ObservableObject {
         poller?.cancel(); bots?.cancel()
         room = nil; meID = nil; secret = nil; error = nil
         myLikes = []; swipedIDs = []; myPicks = []; nearbyPicks = []
+        awayAccepted = []; cityCentre = nil; centreFor = nil; sentHere = nil
         groupSession?.leave(); groupSession = nil
         Nearby.shared.stop()
         endActivity()
@@ -214,9 +233,11 @@ final class Showdown: ObservableObject {
         busy = true; defer { busy = false }
         error = nil
         if demo { startDemo(); return }
-        struct Body: Encodable { let name: String; let vibe: String }
+        struct Body: Encodable { let name: String; let vibe: String; let here: HereCity? }
+        let here = await Whereabouts.shared.current()
+        sentHere = here
         do {
-            let r: Joined = try await Self.post(path: "", body: Body(name: myName, vibe: vibe.id))
+            let r: Joined = try await Self.post(path: "", body: Body(name: myName, vibe: vibe.id, here: here))
             adopt(r)
             Nearby.shared.advertise(code: r.room.code, host: myName)
             await preparePicks()
@@ -237,18 +258,75 @@ final class Showdown: ObservableObject {
             Task { let _: API.Empty? = try? await Self.post(code: old, "leave", body: [String: String](), secret: secret) }
         }
         reset()
-        struct Body: Encodable { let name: String }
+        struct Body: Encodable { let name: String; let here: HereCity? }
+        let here = await Whereabouts.shared.current()
+        sentHere = here
         do {
-            let r: Joined = try await Self.post(code: code, "join", body: Body(name: myName))
+            let r: Joined = try await Self.post(code: code, "join", body: Body(name: myName, here: here))
             adopt(r)
             await preparePicks()
         } catch { self.error = error.localizedDescription }
     }
 
-    /// Preselects up to five hit-list spots near where the group is.
-    private func preparePicks() async {
+    // MARK: The city this game is for
+
+    /// Tells the game where this phone is, when that's news (the lobby opening, or coming back to it).
+    func updateHere() async {
+        guard !demo, room?.phase == .lobby, let here = await Whereabouts.shared.current(), here != sentHere, let room, let secret else { return }
+        sentHere = here
+        struct Body: Encodable { let here: HereCity }
+        if let r: Wrapped = try? await Self.post(code: room.code, "here", body: Body(here: here), secret: secret) { apply(r.room) }
+    }
+
+    /// The host's choice: everyone's spread out, but this one's for somewhere in particular.
+    func setCity(_ c: HereCity) async {
+        guard isHost, let room else { return }
+        if demo {
+            mutate { $0.city = SDCity(name: c.name, country: c.country); $0.cityByHost = true }
+            return
+        }
+        guard let secret else { return }
+        struct Body: Encodable { let city: HereCity }
+        do {
+            let r: Wrapped = try await Self.post(code: room.code, "city", body: Body(city: c), secret: secret)
+            centreFor = r.room.city; cityCentre = c.centre
+            apply(r.room)
+            await preparePicks()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    /// The middle of the game's city: where the phone is when that's the city, else looked up by name.
+    private func locateCity() async {
+        guard let city = room?.city else { cityCentre = nil; centreFor = nil; return }
+        if centreFor == city, cityCentre != nil { return }
+        centreFor = city
+        cityCentre = nil
+        if let here = Whereabouts.shared.city, here.name == city.name, city.country == nil || here.country == city.country {
+            cityCentre = Whereabouts.shared.here ?? here.centre
+            return
+        }
+        let country = city.country.flatMap { Locale(identifier: "en").localizedString(forRegionCode: $0) }
+        let found = try? await CLGeocoder().geocodeAddressString([city.name, country].compactMap { $0 }.joined(separator: ", ")).first?.location?.coordinate
+        if centreFor == city { cityCentre = found }
+    }
+
+    /// Whether a spot belongs in this game: in its city, or within 60 km of it (the server's rule too).
+    private func inCity(_ p: Place) -> Bool {
+        guard let city = room?.city else { return true }
+        if let c = cityCentre { return CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) <= 60_000 }
+        return p.cityKey.caseInsensitiveCompare(city.name) == .orderedSame
+    }
+
+    /// Your hit list in the game's city; without one, in the city Home shows.
+    private var wants: [Place] {
         let store = Store.shared
-        let wants = store.cityWants.isEmpty ? store.wantToGo : store.cityWants
+        if room?.city != nil { return store.wantToGo.filter(inCity) }
+        return store.cityWants.isEmpty ? store.wantToGo : store.cityWants
+    }
+
+    /// Preselects up to five hit-list spots in the game's city.
+    private func preparePicks() async {
+        await locateCity()
         myPicks = Set(wants.prefix(5).map(\.id))
         if isHost { await findNearby() }
         await sendPicks()
@@ -256,11 +334,14 @@ final class Showdown: ObservableObject {
 
     var pickable: [Place] {
         let store = Store.shared
-        let wants = store.cityWants.isEmpty ? store.wantToGo : store.cityWants
         var all: [Place] = wants
-        all += Array(store.ranked(.restaurant).prefix(4))
-        all += Array(store.ranked(.bar).prefix(2))
-        all += Array(store.ranked(.coffee).prefix(2))
+        all += Array(ranked(.restaurant).prefix(4))
+        all += Array(ranked(.bar).prefix(2))
+        all += Array(ranked(.coffee).prefix(2))
+        func ranked(_ e: Experience) -> [Place] {
+            room?.city == nil ? store.ranked(e) : (store.visits.map(\.place).filter { $0.experience == e && inCity($0) && store.bestRatings[$0.id] != .never })
+                .sorted { (store.bestRatings[$0.id]?.rawValue ?? 0) > (store.bestRatings[$1.id]?.rawValue ?? 0) }
+        }
         var seen = Set<String>()
         return all.filter { seen.insert($0.id).inserted }
     }
@@ -296,11 +377,16 @@ final class Showdown: ObservableObject {
     /// Up to ten places near the group that match the vibe, from Apple Maps (free).
     func findNearby() async {
         findingNearby = true; defer { findingNearby = false }
-        let centre = await Here.shared.coordinate() ?? Store.shared.city.center
+        await locateCity()
+        // In the game's city: right where you are when that's the city, else its middle (and a wider look).
+        let phone = await Here.shared.coordinate()
+        let local = cityCentre.flatMap { c in phone.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) <= 60_000 } } ?? (room?.city == nil)
+        guard let centre = local ? phone ?? cityCentre ?? Store.shared.city.center : cityCentre else { nearbyPicks = []; return }
+        let reach = local ? 3000.0 : 8000
         let req = MKLocalSearch.Request()
         req.naturalLanguageQuery = vibe.query
         req.resultTypes = .pointOfInterest
-        req.region = MKCoordinateRegion(center: centre, latitudinalMeters: 3000, longitudinalMeters: 3000)
+        req.region = MKCoordinateRegion(center: centre, latitudinalMeters: reach, longitudinalMeters: reach)
         let food: [MKPointOfInterestCategory] = [.restaurant, .cafe, .bakery, .nightlife, .brewery, .winery]
         req.pointOfInterestFilter = MKPointOfInterestFilter(including: food)
         guard let items = try? await MKLocalSearch(request: req).start().mapItems else { return }
@@ -433,8 +519,11 @@ final class Showdown: ObservableObject {
         if let old = room, let i = next.currentMatchIndex, i < old.matches.count, next.matches[i].myVote == nil, let mine = old.matches[i].myVote {
             next.matches[i].myVote = mine
         }
+        let cityMoved = room != nil && room?.code == next.code && room?.city != next.city && next.phase == .lobby
         withAnimation(.snappy) { room = next }
         updateActivity(next)
+        // The host changed the city: your spots for the new one go in instead.
+        if cityMoved, centreFor != next.city { Task { await preparePicks() } }
     }
 
     // MARK: Live Activity: the clock on the Lock Screen, so nobody misses their turn
@@ -554,7 +643,7 @@ final class Showdown: ObservableObject {
     private func demoRoom() -> SDRoom {
         SDRoom(code: "K7MX", version: 1, phase: .lobby, hostId: "me", vibe: vibe.id, serverNow: now,
                players: [SDPlayer(id: "me", name: myName, swiped: false, offered: 0)], nearbyCount: 0, deck: [],
-               swipeEndsAt: nil, tally: [:], finalists: [], matches: [], winner: nil)
+               swipeEndsAt: nil, tally: [:], finalists: [], matches: [], winner: nil, city: SDCity(name: "Singapore", country: "SG"))
     }
 
     private func startDemo() {
@@ -569,7 +658,7 @@ final class Showdown: ObservableObject {
             if stage == "lobby" {
                 for (i, n) in Self.botNames.enumerated() {
                     try? await Task.sleep(for: .milliseconds(i == 0 ? 600 : 900))
-                    self.mutate { $0.players.append(SDPlayer(id: n, name: n, swiped: false, offered: 3)) }
+                    self.mutate { $0.players.append(SDPlayer(id: n, name: n, swiped: false, offered: 3, city: n == "Mei" && Launch.has("-away") ? "Dubai" : nil, away: n == "Mei" && Launch.has("-away"))); $0.allHere = !$0.players.contains { $0.away == true } }
                 }
                 return
             }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 // MARK: - Taste match on a friend's profile: the flagship moment.
-// An ember band with both of you, the match counting up, a named verdict, what you both love and the one you'll argue
-// about. Under it: plan a night out together, or share the match as a story card.
+// A short ember band: both of you, the match counting up, a named verdict and a share button. Short on purpose, so their
+// latest spots are on the first screen.
 
 enum TasteMatch {
     /// Shared places it takes before there's a number (the server's threshold too).
@@ -66,20 +66,14 @@ struct TastePressStyle: ButtonStyle {
 struct TasteMatchHero: View {
     let friend: Friend
     let taste: FriendProfile.Taste
-    let summary: FriendSummary
-    var onTogether: () -> Void
     var onShare: () -> Void
 
-    @EnvironmentObject var store: Store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Int
     @State private var landed = 0
-    @State private var replays = 0
 
-    init(friend: Friend, taste: FriendProfile.Taste, summary: FriendSummary,
-         onTogether: @escaping () -> Void, onShare: @escaping () -> Void) {
-        self.friend = friend; self.taste = taste; self.summary = summary
-        self.onTogether = onTogether; self.onShare = onShare
+    init(friend: Friend, taste: FriendProfile.Taste, onShare: @escaping () -> Void) {
+        self.friend = friend; self.taste = taste; self.onShare = onShare
         let a = taste.agreement ?? 0
         let counts = !UIAccessibility.isReduceMotionEnabled && !TasteMatch.hasCounted(friend.id)
         _shown = State(initialValue: counts ? 0 : a)
@@ -90,63 +84,50 @@ struct TasteMatchHero: View {
     private let cream = Ember.cream
 
     var body: some View {
-        VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 22) {
-                top
-                if let a = agreement { score(a) } else { locked }
-                if !taste.bothLoved.isEmpty { bothObsessed }
-                if agreement != nil, let split = taste.splits.first(where: { $0.mine != $0.theirs }) ?? taste.splits.first {
-                    argue(split)
-                }
-                if agreement == nil, !starters.isEmpty { startWith }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ember.band, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .environment(\.colorScheme, .dark)
-
-            EmberButton(title: "Where should we go?", icon: "fork.knife", action: onTogether)
-            if agreement != nil {
-                Button(action: onShare) {
-                    Label("Share your match", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cream)
-                .overlay(Capsule().strokeBorder(Ember.emberLo.opacity(0.28), lineWidth: 1))
-            }
+        Group {
+            if let a = agreement { score(a) } else { locked }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ember.band, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .environment(\.colorScheme, .dark)
         .sensoryFeedback(.impact(weight: .medium), trigger: landed)
         .task(id: taste.agreement) { await countUp(force: false) }
     }
 
     // MARK: Parts
 
-    private var top: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: -14) {
-                MyFace(size: 46).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
-                Avatar(friend: friend, size: 46).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
-            }
-            .accessibilityHidden(true)
-            Text("You and \(them)").font(.system(.headline)).foregroundStyle(cream)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+    private var faces: some View {
+        HStack(spacing: -12) {
+            MyFace(size: 38).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
+            Avatar(friend: friend, size: 38).overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
         }
+        .accessibilityHidden(true)
     }
 
     private func score(_ a: Int) -> some View {
         let v = TasteMatch.verdict(a)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Taste match").font(.system(.subheadline, weight: .semibold)).foregroundStyle(cream.opacity(0.78))
-            number(a)
-            Text(v.name).font(Typo.display(28)).foregroundStyle(cream)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(v.line).font(.system(.body)).foregroundStyle(.white.opacity(0.82))
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Based on \(taste.shared) places you've both been.").font(.system(.footnote)).foregroundStyle(.white.opacity(0.62))
-                .padding(.top, 2)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                faces
+                Text("You and \(them)").font(.system(.headline)).foregroundStyle(cream).lineLimit(1)
+                Spacer(minLength: 0)
+                Button(action: onShare) { IconCircleLabel(icon: "square.and.arrow.up", size: 38) }
+                    .buttonStyle(.circle(.light))
+                    .accessibilityLabel("Share your match")
+            }
+            HStack(alignment: .center, spacing: 14) {
+                number(a)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(v.name).font(Typo.display(22)).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
+                    Text("Taste match, from \(taste.shared) places you've both been").font(.system(.footnote)).foregroundStyle(.white.opacity(0.78))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Taste match \(a) percent. \(v.name). From \(taste.shared) places you've both been")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Taste match \(a) percent. \(v.name). \(v.line)")
     }
 
     @ViewBuilder private func number(_ a: Int) -> some View {
@@ -155,7 +136,7 @@ struct TasteMatchHero: View {
             Text("\(a)%").hidden()
             Text("\(shown)%")
         }
-        .font(Typo.display(96)).tracking(-3).monospacedDigit()
+        .font(Typo.display(54)).tracking(-2).monospacedDigit()
         .foregroundStyle(cream)
         .lineLimit(1).minimumScaleFactor(0.5)
         #if DEBUG
@@ -168,147 +149,16 @@ struct TasteMatchHero: View {
 
     private var locked: some View {
         let short = max(1, TasteMatch.threshold - taste.shared)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Taste match").font(.system(.subheadline, weight: .semibold)).foregroundStyle(cream.opacity(0.78))
-            Text("\(short) more \(short == 1 ? "place" : "places") in common unlocks your match")
-                .font(Typo.display(28)).foregroundStyle(cream)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                ForEach(0..<TasteMatch.threshold, id: \.self) { i in
-                    let on = i < min(taste.shared, TasteMatch.threshold)
-                    Circle().fill(on ? cream : .white.opacity(0.18))
-                        .overlay(Circle().strokeBorder(.white.opacity(on ? 0 : 0.35), lineWidth: 1.5))
-                        .frame(width: 14, height: 14)
-                }
-                Text("\(min(taste.shared, TasteMatch.threshold)) of \(TasteMatch.threshold)")
-                    .font(.system(.footnote, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).padding(.leading, 4)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(taste.shared) of \(TasteMatch.threshold) places in common")
-        }
-    }
-
-    private func heading(_ t: String) -> some View {
-        Text(t).font(.system(.headline)).foregroundStyle(cream).accessibilityAddTraits(.isHeader)
-    }
-
-    private var bothObsessed: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            heading("Both obsessed")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(taste.bothLoved.prefix(10).enumerated()), id: \.offset) { _, s in
-                        tile(name: s.name, place: resolve(s.name, s.city), caption: s.city)
-                    }
-                }
-            }
-            .scrollClipDisabled()
-        }
-    }
-
-    private func argue(_ s: TasteTwin.Split) -> some View {
-        let p = resolve(s.name, s.city)
-        let mine = Rating(rawValue: s.mine), theirs = Rating(rawValue: s.theirs)
-        let row = HStack(alignment: .center, spacing: 12) {
-            thumb(name: s.name, place: p, side: 64)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(s.name).font(.system(.headline)).foregroundStyle(cream).lineLimit(2)
+        return HStack(spacing: 12) {
+            faces
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Taste match").font(.system(.headline)).foregroundStyle(cream)
+                Text("\(short) more \(short == 1 ? "place" : "places") in common unlocks it").font(.system(.subheadline)).foregroundStyle(.white.opacity(0.82))
                     .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) { chips(mine, theirs) }
-                    VStack(alignment: .leading, spacing: 6) { chips(mine, theirs) }
-                }
             }
             Spacer(minLength: 0)
-            if p != nil {
-                Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-            }
         }
-        .padding(12)
-        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        return VStack(alignment: .leading, spacing: 10) {
-            heading("The one you'll argue about")
-            if let p {
-                NavigationLink(value: Route.place(p)) { row }.buttonStyle(TastePressStyle())
-                    .accessibilityHint("Opens \(s.name)")
-            } else {
-                row
-            }
-        }
-    }
-
-    @ViewBuilder private func chips(_ mine: Rating?, _ theirs: Rating?) -> some View {
-        if let mine { chip("You: \(mine.short)", strong: false) }
-        if let theirs { chip("\(them): \(theirs.short)", strong: true) }
-    }
-
-    private func chip(_ t: String, strong: Bool) -> some View {
-        Text(t).font(.system(.footnote, weight: .semibold))
-            .foregroundStyle(strong ? Ember.emberLo : cream)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(strong ? AnyShapeStyle(cream) : AnyShapeStyle(Color.white.opacity(0.14)), in: Capsule())
-            .lineLimit(1)
-    }
-
-    /// Their Obsessed spots you haven't logged, for when there's no number yet.
-    private var starters: [Place] {
-        let mine = Set(store.visits.map { Outlet.key($0.place) })
-        let ids = Set(store.visits.map(\.place.id))
-        return Array(summary.favourites.filter { !ids.contains($0.id) && !mine.contains(Outlet.key($0)) }.prefix(3))
-    }
-
-    private var startWith: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            heading("Start with \(them)'s picks")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(starters) { p in tile(name: p.name, place: p, caption: p.area.ifEmpty(p.city)) }
-                }
-            }
-            .scrollClipDisabled()
-        }
-    }
-
-    // MARK: Tiles
-
-    @ViewBuilder private func tile(name: String, place: Place?, caption: String?) -> some View {
-        let content = VStack(alignment: .leading, spacing: 6) {
-            thumb(name: name, place: place, side: 116)
-            Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(cream)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            if let caption, !caption.isEmpty {
-                Text(caption).font(.system(.caption)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
-            }
-        }
-        .frame(width: 116, alignment: .leading)
-        .contentShape(Rectangle())
-        if let place {
-            NavigationLink(value: Route.place(place)) { content }.buttonStyle(TastePressStyle())
-                .accessibilityHint("Opens \(name)")
-        } else {
-            content.accessibilityElement(children: .combine)
-        }
-    }
-
-    @ViewBuilder private func thumb(name: String, place: Place?, side: CGFloat) -> some View {
-        if let place {
-            PlaceThumb(place: place, size: CGSize(width: side * 2, height: side * 2), corner: 14).frame(width: side, height: side)
-        } else {
-            Text(String(name.prefix(1)).uppercased())
-                .font(.system(size: side * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(cream)
-                .frame(width: side, height: side)
-                .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// A name from the match as one of the places on this phone: yours first, then theirs.
-    private func resolve(_ name: String, _ city: String?) -> Place? {
-        let pool = store.visits.map(\.place) + summary.visits.map(\.place) + summary.favourites + summary.bothBeen.map(\.place.place)
-        let named = pool.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
-        guard let city, !city.isEmpty else { return named.first }
-        return named.first { $0.city == city || $0.cityKey == city } ?? named.first
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Count-up

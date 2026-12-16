@@ -73,6 +73,11 @@ struct HomeHero: View {
 
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
+                    CityLabel()
+                    Spacer(minLength: 0)
+                    ProfileCircle(showProfile: $showProfile)
+                }
+                HStack(spacing: 10) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35)
@@ -87,7 +92,6 @@ struct HomeHero: View {
                     .buttonStyle(.pressable)
                     .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
                     .accessibilityLabel("Search and add")
-                    ProfileCircle(showProfile: $showProfile)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {

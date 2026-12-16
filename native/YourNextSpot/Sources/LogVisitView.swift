@@ -750,7 +750,7 @@ struct LogVisitView: View {
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {
-                        Image(systemName: "checkmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(.white)
+                        Image(systemName: "checkmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(spot.experience.onColor)
                             .frame(width: 20, height: 20).background(tint, in: Circle())
                             .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
                             .offset(x: 3, y: 3)
@@ -770,9 +770,9 @@ struct LogVisitView: View {
                 Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                 Text(title).font(Typo.headline)
             }
-            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+            .foregroundStyle(on ? Ember.selectedText : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(on ? tint : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(on ? Ember.selectedFill : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
         }
         .buttonStyle(.pressable)

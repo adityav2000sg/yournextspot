@@ -4,10 +4,22 @@
     "NSCalendarsFullAccessUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Chili busca reservas de restaurantes y bares en tu calendario para que las apuntes con un toque. Nada sale de tu teléfono."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili szuka w kalendarzu rezerwacji w restauracjach i barach, by można je było zapisać jednym dotknięciem. Nic nie opuszcza Twojego telefonu."
           }
         },
         "pt-BR": {
@@ -21,22 +33,28 @@
             "state": "translated",
             "value": "O Chili procura reservas de restaurantes e bares no teu calendário para as registares com um toque. Nada sai do teu telefone."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili szuka w kalendarzu rezerwacji w restauracjach i barach, by można je było zapisać jednym dotknięciem. Nic nie opuszcza Twojego telefonu."
-          }
         }
       }
     },
     "NSCameraUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snap a receipt and Chili fills in what you ordered and what it cost, or point the camera at a shopfront or menu to find the spot. It is read on this phone and not kept."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Haz una foto a un recibo y Chili apuntará qué pediste y cuánto costó, o apunta la cámara a una fachada o un menú para encontrar el sitio. Se lee en este teléfono y no se guarda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zrób zdjęcie rachunku, a Chili wpisze, co było zamówione i ile kosztowało, albo skieruj aparat na szyld lub menu, by znaleźć miejsce. Odczyt odbywa się na tym telefonie i nie jest zapisywany."
           }
         },
         "pt-BR": {
@@ -50,22 +68,28 @@
             "state": "translated",
             "value": "Fotografa um recibo e o Chili preenche o que pediste e quanto custou, ou aponta a câmara a uma fachada ou a uma ementa para encontrar o sítio. É lido neste telefone e não fica guardado."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zrób zdjęcie rachunku, a Chili wpisze, co było zamówione i ile kosztowało, albo skieruj aparat na szyld lub menu, by znaleźć miejsce. Odczyt odbywa się na tym telefonie i nie jest zapisywany."
-          }
         }
       }
     },
     "NSContactsUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick who came along, and find friends already on Chili. Only first names are saved with visits. To find friends, email addresses and phone numbers are turned into one-way codes on this phone; only those codes are checked with Chili, and they are not kept."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Elige quién fue contigo y encuentra amigos que ya están en Chili. Con las visitas solo se guardan los nombres de pila. Para encontrar amigos, los correos y teléfonos se convierten en códigos irreversibles en este teléfono; solo esos códigos se comprueban con Chili y no se conservan."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaznacz, kto był z Tobą, i znajdź znajomych, którzy już są w Chili. Przy wizytach zapisujemy tylko imiona. Aby znaleźć znajomych, adresy e-mail i numery telefonów są zamieniane na tym telefonie w nieodwracalne kody; tylko te kody są sprawdzane w Chili i nie są przechowywane."
           }
         },
         "pt-BR": {
@@ -79,22 +103,28 @@
             "state": "translated",
             "value": "Escolhe quem foi contigo e encontra amigos que já estão no Chili. Só os primeiros nomes são guardados com as visitas. Para encontrar amigos, os e-mails e telefones tornam-se códigos irreversíveis neste telefone; só esses códigos são verificados com o Chili e não são guardados."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaznacz, kto był z Tobą, i znajdź znajomych, którzy już są w Chili. Przy wizytach zapisujemy tylko imiona. Aby znaleźć znajomych, adresy e-mail i numery telefonów są zamieniane na tym telefonie w nieodwracalne kody; tylko te kody są sprawdzane w Chili i nie są przechowywane."
-          }
         }
       }
     },
     "NSLocalNetworkUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Chili busca partidas de Showdown en teléfonos cercanos para que los amigos de la misma mesa se unan sin escribir un código."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili szuka gier Showdown na telefonach w pobliżu, by znajomi przy tym samym stole mogli dołączyć bez wpisywania kodu."
           }
         },
         "pt-BR": {
@@ -108,22 +138,28 @@
             "state": "translated",
             "value": "O Chili procura jogos de Showdown em telefones próximos, para os amigos na mesma mesa entrarem sem escrever um código."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili szuka gier Showdown na telefonach w pobliżu, by znajomi przy tym samym stole mogli dołączyć bez wpisywania kodu."
-          }
         }
       }
     },
     "NSLocationAlwaysAndWhenInUseUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on walk-past nudges and Chili gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location never leaves it."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Activa los avisos al pasar y Chili te avisará cuando estés cerca de un sitio de tu lista de antojos, y te enseñará los favoritos de tus amigos al llegar a otra ciudad. Es tu teléfono el que vigila; tu ubicación exacta nunca sale de él."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącz podpowiedzi w drodze, a Chili da znać, gdy będziesz blisko miejsca z listy życzeń, i pokaże ulubione miejsca znajomych, gdy wylądujesz w nowym mieście. Pilnuje tego Twój telefon; dokładna lokalizacja nigdy go nie opuszcza."
           }
         },
         "pt-BR": {
@@ -137,22 +173,28 @@
             "state": "translated",
             "value": "Ativa os avisos ao passar por perto e o Chili avisa quando estiveres perto de um sítio da tua lista de desejos, e mostra os favoritos dos amigos quando chegas a outra cidade. Quem observa é o teu telefone; a tua localização exata nunca sai dele."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Włącz podpowiedzi w drodze, a Chili da znać, gdy będziesz blisko miejsca z listy życzeń, i pokaże ulubione miejsca znajomych, gdy wylądujesz w nowym mieście. Pilnuje tego Twój telefon; dokładna lokalizacja nigdy go nie opuszcza."
-          }
         }
       }
     },
     "NSLocationWhenInUseUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili uses your location to find spots near you. Your exact location never leaves your phone."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Chili usa tu ubicación para encontrar sitios cerca de ti. Tu ubicación exacta nunca sale de tu teléfono."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili używa Twojej lokalizacji, by znajdować miejsca w pobliżu. Dokładna lokalizacja nigdy nie opuszcza Twojego telefonu."
           }
         },
         "pt-BR": {
@@ -166,22 +208,28 @@
             "state": "translated",
             "value": "O Chili usa a tua localização para encontrar sítios perto de ti. A tua localização exata nunca sai do teu telefone."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili używa Twojej lokalizacji, by znajdować miejsca w pobliżu. Dokładna lokalizacja nigdy nie opuszcza Twojego telefonu."
-          }
         }
       }
     },
     "NSPhotoLibraryAddUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save your Chili posters to Photos."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Guarda tus pósters de Chili en Fotos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisuj swoje plakaty z Chili w Zdjęciach."
           }
         },
         "pt-BR": {
@@ -195,22 +243,28 @@
             "state": "translated",
             "value": "Guarda os teus pósteres do Chili nas Fotografias."
           }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisuj swoje plakaty z Chili w Zdjęciach."
-          }
         }
       }
     },
     "NSPhotoLibraryUsageDescription": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick photos to keep with your visits, and find spots you have been to from where your photos were taken. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
+          }
+        },
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Elige fotos para guardar con tus visitas y encuentra sitios donde has estado según dónde hiciste tus fotos. Las fotos que añades a una visita se guardan en tu cuenta si has iniciado sesión; el resto de tu fototeca se queda en este teléfono."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybieraj zdjęcia do swoich wizyt i znajduj odwiedzone miejsca po tym, gdzie je zrobiono. Zdjęcia dodane do wizyty zapisują się po zalogowaniu na Twoim koncie; reszta biblioteki zostaje na tym telefonie."
           }
         },
         "pt-BR": {
@@ -223,12 +277,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolhe fotos para guardar com as tuas visitas e encontra sítios onde estiveste pelo local das fotos. As fotos que juntas a uma visita são guardadas na tua conta se tiveres sessão iniciada; o resto da fototeca fica neste telefone."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybieraj zdjęcia do swoich wizyt i znajduj odwiedzone miejsca po tym, gdzie je zrobiono. Zdjęcia dodane do wizyty zapisują się po zalogowaniu na Twoim koncie; reszta biblioteki zostaje na tym telefonie."
           }
         }
       }

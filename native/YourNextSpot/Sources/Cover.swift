@@ -24,8 +24,8 @@ struct CoverChoice: View {
         HStack(spacing: 10) {
             Text("Cover").font(Typo.secondary).foregroundStyle(.secondary)
             HStack(spacing: 0) {
-                option("Your photo", on: !prefs.usesVenue(placeID)) { prefs.set(venue: false, for: placeID) }
-                option("The venue's", on: prefs.usesVenue(placeID)) { prefs.set(venue: true, for: placeID) }
+                option(String(localized: "Your photo"), on: !prefs.usesVenue(placeID)) { prefs.set(venue: false, for: placeID) }
+                option(String(localized: "The venue's"), on: prefs.usesVenue(placeID)) { prefs.set(venue: true, for: placeID) }
             }
             .padding(2)
             .background(Theme.ink.opacity(0.07), in: Capsule())

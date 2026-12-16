@@ -83,14 +83,14 @@ struct BeenThereCard: View {
         Group {
             if let s = open.first {
                 VStack(alignment: .leading, spacing: 14) {
-                    EmberTitle(title: "Been there?", count: open.count > 1 ? "\(open.count) near you" : nil)
+                    EmberTitle(title: String(localized: "Been there?"), count: open.count > 1 ? String(localized: "\(open.count) near you") : nil)
                     VStack(alignment: .leading, spacing: 14) {
                         NavigationLink(value: Route.place(s.place.place)) {
                             HStack(spacing: 14) {
                                 PlaceThumb(place: s.place.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 64, height: 64)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                                    Text([s.place.place.realCuisine ?? s.place.experience.single, Self.distance(s.distanceM)].joined(separator: " · "))
+                                    Text([loc(s.place.place.realCuisine ?? s.place.experience.single), Self.distance(s.distanceM)].joined(separator: " · "))
                                         .font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                                     HStack(spacing: 6) {
                                         FaceStack(people: s.friends.map(\.friend), size: 22)
@@ -127,23 +127,22 @@ struct BeenThereCard: View {
                 .sensoryFeedback(.success, trigger: taps)
             }
         }
-        .task { await been.load(store) }
     }
 
     private func log(_ s: BeenThere.Spot, _ r: Rating) {
         withAnimation(.easeOut(duration: 0.25)) {
-            store.undoable("\(s.place.name) logged: \(r.word)") { Trips.quickRate(s.place.place, r, on: .now, notify: false) }
+            store.undoable(String(localized: "\(s.place.name) logged: \(r.word)")) { Trips.quickRate(s.place.place, r, on: .now, notify: false) }
         }
     }
 
-    static func distance(_ m: Int) -> String { m < 1000 ? "\(max(50, (m / 50) * 50)) m away" : String(format: "%.1f km away", Double(m) / 1000) }
+    static func distance(_ m: Int) -> String { m < 1000 ? String(localized: "\(max(50, (m / 50) * 50)) m away") : String(localized: "\(String(format: "%.1f", Double(m) / 1000)) km away") }
     static func who(_ s: BeenThere.Spot) -> String {
         let n = s.friends.map(\.first)
         switch n.count {
-        case 0: return "A friend's been"
-        case 1: return "\(n[0])'s been"
-        case 2: return "\(n[0]) and \(n[1]) have been"
-        default: return "\(n[0]) and \(n.count - 1) others have been"
+        case 0: return String(localized: "A friend's been")
+        case 1: return String(localized: "\(n[0])'s been")
+        case 2: return String(localized: "\(n[0]) and \(n[1]) have been")
+        default: return String(localized: "\(n[0]) and \(n.count - 1) others have been")
         }
     }
 }

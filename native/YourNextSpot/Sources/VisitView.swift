@@ -154,7 +154,7 @@ struct MediaViewer: View {
                         .background(.black.opacity(0.35), in: Capsule())
                 }
                 Spacer()
-                IconCircle(icon: "xmark", label: "Close", size: 44, overImagery: true) { dismiss() }
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44, overImagery: true) { dismiss() }
             }
             .padding(.horizontal, 16).padding(.top, 8)
             .allowsHitTesting(drop == 0)
@@ -319,9 +319,9 @@ struct VisitDetailView: View {
                 top
                 VStack(alignment: .leading, spacing: 26) {
                     heading
-                    if !occasions.isEmpty { chips("What it was", occasions) }
-                    if !vibes.isEmpty { chips("The vibe", vibes) }
-                    if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: "What you had") }
+                    if !occasions.isEmpty { chips(String(localized: "What it was"), occasions) }
+                    if !vibes.isEmpty { chips(String(localized: "The vibe"), vibes) }
+                    if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had")) }
                     facts
                     // A shared visit: who else came, how they rated it, their photos and the split.
                     if visit.outingId != nil { TogetherSection(visit: visit) } else {
@@ -336,8 +336,8 @@ struct VisitDetailView: View {
                     // Friends' chilis and comments on it, once there are any.
                     OwnVisitConversation(clientKey: visit.id)
                     HStack(spacing: 10) {
-                        CreamButton(title: "Share", icon: "square.and.arrow.up") { onShare() }
-                        CreamButton(title: "Delete", icon: "trash") { onDelete() }
+                        CreamButton(title: String(localized: "Share"), icon: "square.and.arrow.up") { onShare() }
+                        CreamButton(title: String(localized: "Delete"), icon: "trash") { onDelete() }
                     }
                     .padding(.top, 4)
                 }
@@ -356,7 +356,7 @@ struct VisitDetailView: View {
         .task { if visit.outingId == nil { await PastVisits.shared.load() } }
         .overlay(alignment: .top) {
             HStack {
-                IconCircle(icon: "xmark", label: "Close", size: 40, overImagery: !scrolled) { dismiss() }
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40, overImagery: !scrolled) { dismiss() }
                 Spacer()
                 Button { onEdit() } label: { Label("Edit", systemImage: "pencil") }
                     .buttonStyle(GlassButtonStyle(height: 40, wide: false, dark: false))
@@ -408,7 +408,7 @@ struct VisitDetailView: View {
                 }
                 .padding(.horizontal, 11).padding(.vertical, 6)
                 .background(visit.rating.color.opacity(0.14), in: Capsule())
-                Text("\(visit.date) · \(visit.moment)").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+                Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
         }
     }
@@ -418,7 +418,7 @@ struct VisitDetailView: View {
             Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
             FlowLayout(spacing: 8) {
                 ForEach(words, id: \.self) { w in
-                    Text(w).font(.system(.subheadline, weight: .medium))
+                    Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
                         .emberSurface(Capsule())
                 }
@@ -428,8 +428,8 @@ struct VisitDetailView: View {
 
     @ViewBuilder private var facts: some View {
         let rows: [(String, String, String)] = [
-            cost.map { ("creditcard.fill", "Paid", $0) },
-            visit.with.isEmpty ? nil : ("person.2.fill", "Went with", visit.with.joined(separator: ", ")),
+            cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
+            visit.with.isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), visit.with.joined(separator: ", ")),
         ].compactMap { $0 } + others.map { ("text.quote", $0.0, $0.1) }
         if !rows.isEmpty {
             VStack(spacing: 0) {

@@ -23,7 +23,7 @@ struct ListEditorsSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if store.friends.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            Poster(line: "No friends on Chili yet.", size: 26)
+                            Poster(line: String(localized: "No friends on Chili yet."), size: 26)
                             Text("Add a friend first, then come back and make this a list you edit together.")
                                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         }

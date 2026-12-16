@@ -33,13 +33,13 @@ struct MySpotsView: View {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .none: "No groups"
-            case .verdict: "Verdict"
-            case .kind: "Restaurant, café, bar"
-            case .city: "City"
-            case .area: "Area"
-            case .cuisine: "Cuisine"
-            case .month: "Month you last went"
+            case .none: String(localized: "No groups")
+            case .verdict: String(localized: "Verdict")
+            case .kind: String(localized: "Restaurant, café, bar")
+            case .city: String(localized: "City")
+            case .area: String(localized: "Area")
+            case .cuisine: String(localized: "Cuisine")
+            case .month: String(localized: "Month you last went")
             }
         }
     }
@@ -58,10 +58,10 @@ struct MySpotsView: View {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .ranked: "Your ranking"
-            case .recent: "Most recent"
-            case .most: "Most visited"
-            case .name: "A to Z"
+            case .ranked: String(localized: "Your ranking")
+            case .recent: String(localized: "Most recent")
+            case .most: String(localized: "Most visited")
+            case .name: String(localized: "A to Z")
             }
         }
     }
@@ -71,9 +71,9 @@ struct MySpotsView: View {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .recent: "Newest first"
-            case .oldest: "Oldest first"
-            case .best: "Best verdict first"
+            case .recent: String(localized: "Newest first")
+            case .oldest: String(localized: "Oldest first")
+            case .best: String(localized: "Best verdict first")
             }
         }
     }
@@ -151,13 +151,17 @@ struct MySpotsView: View {
     /// "Last 12 Nov", with the year only when it isn't this one.
     static func lastLine(_ d: Date) -> String {
         let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
-        return "Last " + d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
+        let day = d.formatted(sameYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
+        return String(localized: "Last \(day)")
     }
+
+    /// A city as it's shown: its name, or "Elsewhere" in your language.
+    static func cityShown(_ key: String) -> String { key == "Elsewhere" ? loc(key) : key }
 
     static func dayTitle(_ d: Date) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today" }
-        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if cal.isDateInToday(d) { return String(localized: "Today") }
+        if cal.isDateInYesterday(d) { return String(localized: "Yesterday") }
         let sameYear = cal.isDate(d, equalTo: .now, toGranularity: .year)
         return d.formatted(sameYear ? .dateTime.weekday(.wide).day().month(.wide) : .dateTime.weekday(.abbreviated).day().month(.wide).year())
     }
@@ -185,13 +189,22 @@ struct MySpotsView: View {
 
     /// "Best for date night", "Best with friends", "Best solo".
     static func bestFor(_ word: String) -> String {
+        // The words everyone has are whole phrases, so each can be translated as one.
+        switch word {
+        case "Date night": return String(localized: "Best for date night")
+        case "With friends": return String(localized: "Best with friends")
+        case "With family": return String(localized: "Best with family")
+        case "Work": return String(localized: "Best for work")
+        case "Work meal": return String(localized: "Best for work meal")
+        default: break
+        }
         let first = String(word.split(separator: " ").first ?? "")
         let shouted = first.count > 1 && first == first.uppercased()
         let w = shouted ? word : word.prefix(1).lowercased() + word.dropFirst()
-        if w.hasPrefix("with ") { return "Best " + w }
-        if w == "solo" { return "Best solo" }
-        if w == "celebration" { return "Best for a celebration" }
-        return "Best for " + w
+        if w.hasPrefix("with ") { return String(localized: "Best \(w)") }
+        if w == "solo" { return String(localized: "Best solo") }
+        if w == "celebration" { return String(localized: "Best for a celebration") }
+        return String(localized: "Best for \(w)")
     }
 
     // MARK: The screen
@@ -209,7 +222,7 @@ struct MySpotsView: View {
                 if mode == .spots {
                     let cut = picked
                     let list = rows(visits).filter { cut?.spots.contains($0.id) ?? true }
-                    header(summary(list.count, one: "spot", many: "spots"))
+                    header(summary(list.count))
                     if let cut {
                         Text(Self.bestFor(cut.word))
                             .font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink)
@@ -226,7 +239,7 @@ struct MySpotsView: View {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(s.title).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
                                     Spacer(minLength: 8)
-                                    Text(s.rows.count == 1 ? "1 spot" : "\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                                    Text("\(s.rows.count) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
                                 .padding(.top, 6)
                                 spotList(s.rows)
@@ -234,7 +247,7 @@ struct MySpotsView: View {
                         }
                     }
                 } else {
-                    header(summary(visits.count, one: "visit", many: "visits"))
+                    header(summary(visits.count))
                     if visits.isEmpty { empty } else { visitList(visits) }
                 }
             }
@@ -246,11 +259,11 @@ struct MySpotsView: View {
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.ground)
         .sensoryFeedback(.selection, trigger: taps)
-        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? "Your spots") : "Your visits")
+        .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? String(localized: "Your spots")) : String(localized: "Your visits"))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
-                SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: "Add to list",
+                SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: String(localized: "Add to list"),
                           onMove: { moving = true }, onDelete: deletePicked)
                     .readableColumn()
             }
@@ -260,7 +273,7 @@ struct MySpotsView: View {
         .onChange(of: mode) { _, _ in ticked = [] }
         .sheet(isPresented: $moving) {
             let n = pickedPlaces().count
-            ListPickerSheet(title: "Add \(n == 1 ? "1 spot" : "\(n) spots") to…") { id, name in addPicked(to: id, named: name) }
+            ListPickerSheet(title: String(localized: "Add \(n) spots to…")) { id, name in addPicked(to: id, named: name) }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -281,11 +294,11 @@ struct MySpotsView: View {
                 .accessibilityLabel(filter.isEmpty ? "Filter" : "Filter, \(filter.count) on")
                 Menu {
                     if mode == .spots {
-                        Picker("Order", selection: $order) { ForEach(Order.allCases) { Text($0.title).tag($0) } }
+                        Picker("Sort by", selection: $order) { ForEach(Order.allCases) { Text($0.title).tag($0) } }
                         Picker("Group by", selection: $group) { ForEach(GroupBy.allCases) { Text($0.title).tag($0) } }
                             .pickerStyle(.menu)
                     } else {
-                        Picker("Order", selection: $visitOrder) { ForEach(VisitOrder.allCases) { Text($0.title).tag($0) } }
+                        Picker("Sort by", selection: $visitOrder) { ForEach(VisitOrder.allCases) { Text($0.title).tag($0) } }
                     }
                 } label: {
                     Image(systemName: "arrow.up.arrow.down.circle").foregroundStyle(Ember.ink)
@@ -332,7 +345,7 @@ struct MySpotsView: View {
         let places = pickedPlaces()
         guard !places.isEmpty else { return }
         withAnimation(.snappy) {
-            store.undoable("Added \(places.count == 1 ? places[0].name : "\(places.count) spots") to \(name)") {
+            store.undoable(places.count == 1 ? String(localized: "Added \(places[0].name) to \(name)") : String(localized: "Added \(places.count) spots to \(name)")) {
                 for p in places { store.set(p, inList: id, on: true) }
             }
         }
@@ -344,9 +357,16 @@ struct MySpotsView: View {
         let gone = pickedVisits()
         guard !gone.isEmpty else { return }
         let spots = Set(gone.map { Outlet.key($0.place) }).count
-        let text = mode == .visits
-            ? (gone.count == 1 ? "Deleted your visit to \(gone[0].place.name)" : "Deleted \(gone.count) visits")
-            : (spots == 1 ? "Deleted \(gone[0].place.name)" : "Deleted \(spots) spots") + (gone.count > spots ? " and \(spots == 1 ? "its" : "their") \(gone.count) visits" : "")
+        let place = gone[0].place.name
+        let text: String
+        if mode == .visits {
+            text = gone.count == 1 ? String(localized: "Deleted your visit to \(place)") : String(localized: "Deleted \(gone.count) visits")
+        } else if spots == 1 {
+            text = gone.count > 1 ? String(localized: "Deleted \(place) and its \(gone.count) visits") : String(localized: "Deleted \(place)")
+        } else {
+            let deleted = String(localized: "Deleted \(spots) spots")
+            text = gone.count > spots ? String(localized: "\(deleted) and their \(gone.count) visits") : deleted
+        }
         withAnimation(.snappy) { store.undoable(text) { for v in gone { store.deleteVisit(v) } } }
         endSelecting()
     }
@@ -379,7 +399,7 @@ struct MySpotsView: View {
     /// Spots or visits, then how many: the segment on the left, the count on the right.
     private func header(_ count: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Segment(options: Mode.allCases.map { ($0, $0.rawValue) }, selection: $mode)
+            Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode)
             Spacer(minLength: 8)
             Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 .contentTransition(.numericText())
@@ -417,9 +437,9 @@ struct MySpotsView: View {
             case .none: ""
             case .verdict: r.rating.word
             case .kind: r.place.experience.name
-            case .city: r.place.cityKey
-            case .area: (r.place.areaName ?? r.place.area).ifEmpty(r.place.cityKey)
-            case .cuisine: r.place.realCuisine ?? r.place.experience.single
+            case .city: Self.cityShown(r.place.cityKey)
+            case .area: (r.place.areaName ?? r.place.area).ifEmpty(Self.cityShown(r.place.cityKey))
+            case .cuisine: loc(r.place.realCuisine ?? r.place.experience.single)
             case .month: r.last.formatted(.dateTime.month(.wide).year())
             }
         }
@@ -444,7 +464,7 @@ struct MySpotsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { kind = nil } } label: { Chip(text: "All", selected: kind == nil) }
+                Button { withAnimation(.snappy) { kind = nil } } label: { Chip(text: String(localized: "All"), selected: kind == nil) }
                     .buttonStyle(.pressable)
                     .accessibilityAddTraits(kind == nil ? .isSelected : [])
                 ForEach(kinds) { e in
@@ -468,9 +488,9 @@ struct MySpotsView: View {
                     Button {
                         taps += 1
                         withAnimation(.easeOut(duration: 0.2)) { occasion = on == o.word ? nil : o.word }
-                    } label: { Chip(text: o.word, selected: on == o.word) }
+                    } label: { Chip(text: loc(o.word), selected: on == o.word) }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("\(o.word), \(o.spots.count == 1 ? "1 spot" : "\(o.spots.count) spots")")
+                    .accessibilityLabel("\(loc(o.word)), \(String(localized: "\(o.spots.count) spots"))")
                     .accessibilityHint(on == o.word ? "Shows your whole ranking again" : "Shows only spots you tagged with it")
                     .accessibilityAddTraits(on == o.word ? .isSelected : [])
                 }
@@ -516,8 +536,8 @@ struct MySpotsView: View {
             .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 4)
     }
 
-    private func summary(_ n: Int, one: String, many: String) -> String {
-        let count = n == 1 ? "1 \(one)" : "\(n) \(many)"
+    private func summary(_ n: Int) -> String {
+        let count = mode == .spots ? String(localized: "\(n) spots") : String(localized: "\(n) visits")
         let sort: String? = mode == .spots ? (order == .ranked ? nil : order.title) : (visitOrder == .recent ? nil : visitOrder.title)
         return [count, sort].compactMap { $0 }.joined(separator: " · ")
     }
@@ -569,7 +589,7 @@ struct MySpotsView: View {
                         .swipeRow("visit-\(v.id)", [
                             .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
                             .addToList { saving = v.place },
-                            .delete { withAnimation(.snappy) { store.undoable("Deleted your visit to \(v.place.name)") { store.deleteVisit(v) } } },
+                            .delete { withAnimation(.snappy) { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } },
                         ])
                     }
                     if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16 + (selecting ? 42 : 0)) }
@@ -592,11 +612,11 @@ struct MySpotsView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
-                Text([dated ? v.date : "", v.moment, v.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([dated ? v.date : "", loc(v.moment), v.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 HStack(spacing: 6) {
                     RatingMark(rating: v.rating, size: 15)
-                    Text(([v.rating.word] + v.vibes.prefix(2)).joined(separator: " · "))
+                    Text(([v.rating.word] + v.vibes.prefix(2).map { loc($0) }).joined(separator: " · "))
                         .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
             }
@@ -628,11 +648,11 @@ struct MySpotsView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(r.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
-                    Text([r.place.realCuisine ?? r.place.experience.single, r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([loc(r.place.realCuisine ?? r.place.experience.single), r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     HStack(spacing: 6) {
                         RatingMark(rating: r.rating, size: 15)
-                        Text([r.rating.word, r.visits > 1 ? "\(r.visits) visits" : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
+                        Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
                             .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                 }
@@ -680,10 +700,10 @@ struct SpotFilter: Equatable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .all: "All time"
-            case .week: "This week"
-            case .month: "This month"
-            case .year: "This year"
+            case .all: String(localized: "All time")
+            case .week: String(localized: "This week")
+            case .month: String(localized: "This month")
+            case .year: String(localized: "This year")
             }
         }
     }
@@ -730,17 +750,17 @@ struct SpotFilter: Equatable {
 
     var chips: [Shown] {
         var out: [Shown] = Rating.allCases.reversed().filter { ratings.contains($0) }.map { Shown(id: .rating($0), label: $0.word) }
-        if let city { out.append(Shown(id: .city, label: city)) }
+        if let city { out.append(Shown(id: .city, label: MySpotsView.cityShown(city))) }
         if let area { out.append(Shown(id: .area, label: area)) }
         if when != .all { out.append(Shown(id: .when, label: when.title)) }
-        out += vibes.sorted().map { Shown(id: .vibe($0), label: $0) }
-        out += with.sorted().map { Shown(id: .with($0), label: "With \($0)") }
-        if beenBack { out.append(Shown(id: .beenBack, label: "Been back")) }
-        if hasPhotos { out.append(Shown(id: .photos, label: "Has photos")) }
-        out += cuisines.sorted().map { Shown(id: .cuisine($0), label: $0) }
+        out += vibes.sorted().map { Shown(id: .vibe($0), label: loc($0)) }
+        out += with.sorted().map { Shown(id: .with($0), label: String(localized: "With \($0)")) }
+        if beenBack { out.append(Shown(id: .beenBack, label: String(localized: "Been back"))) }
+        if hasPhotos { out.append(Shown(id: .photos, label: String(localized: "Has photos"))) }
+        out += cuisines.sorted().map { Shown(id: .cuisine($0), label: loc($0)) }
         out += areas.sorted().map { Shown(id: .areaPick($0), label: $0) }
         out += prices.sorted { $0.count < $1.count }.map { Shown(id: .price($0), label: $0) }
-        if withNotes { out.append(Shown(id: .notes, label: "Has a note")) }
+        if withNotes { out.append(Shown(id: .notes, label: String(localized: "Has a note"))) }
         return out
     }
 
@@ -797,7 +817,7 @@ struct SpotFilterSheet: View {
                     Section("City") {
                         Picker("City", selection: $filter.city) {
                             Text("Everywhere").tag(String?.none)
-                            ForEach(cities, id: \.self) { Text($0).tag(Optional($0)) }
+                            ForEach(cities, id: \.self) { Text(MySpotsView.cityShown($0)).tag(Optional($0)) }
                         }
                     }
                 }
@@ -810,7 +830,7 @@ struct SpotFilterSheet: View {
                 }
                 if cuisines.count > 1 {
                     Section("Cuisine") {
-                        chips(cuisines, on: { filter.cuisines.contains(cuisines[$0]) }) { i in
+                        chips(cuisines.map { loc($0) }, on: { filter.cuisines.contains(cuisines[$0]) }) { i in
                             if filter.cuisines.contains(cuisines[i]) { filter.cuisines.remove(cuisines[i]) } else { filter.cuisines.insert(cuisines[i]) }
                         }
                     }
@@ -824,7 +844,7 @@ struct SpotFilterSheet: View {
                 }
                 if !vibes.isEmpty {
                     Section("Vibes") {
-                        chips(vibes, on: { filter.vibes.contains(vibes[$0]) }) { i in
+                        chips(vibes.map { loc($0) }, on: { filter.vibes.contains(vibes[$0]) }) { i in
                             if filter.vibes.contains(vibes[i]) { filter.vibes.remove(vibes[i]) } else { filter.vibes.insert(vibes[i]) }
                         }
                     }

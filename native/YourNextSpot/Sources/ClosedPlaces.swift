@@ -76,13 +76,13 @@ final class ClosedPlaces: ObservableObject {
     /// "Closed for good?" from a place's menu. Counts for you at once, with Undo.
     func flag(_ p: Place) async {
         set(p.id, mine: true)
-        Store.shared.offerUndo("Marked \(p.name) as closed for good") { [weak self] in
+        Store.shared.offerUndo(String(localized: "Marked \(p.name) as closed for good")) { [weak self] in
             Task { await self?.unflag(p, quiet: true) }
         }
         guard !AppConfig.demo else { return }
         struct Body: Encodable { let key: String; let name: String; let applePlaceId: String?; let lat: Double?; let lng: Double? }
         struct R: Decodable { let closed: Bool }
-        let ok = await Store.shared.saving("Couldn't save that.") {
+        let ok = await Store.shared.saving(String(localized: "Couldn't save that.")) {
             let r: R = try await API.call("POST", "/places/closed", body: Body(key: p.id, name: p.name, applePlaceId: p.id, lat: p.lat, lng: p.lng))
             if r.closed { self.setClosed(p.id) }
         }
@@ -92,10 +92,10 @@ final class ClosedPlaces: ObservableObject {
     /// It's still open after all: takes your flag back.
     func unflag(_ p: Place, quiet: Bool = false) async {
         set(p.id, mine: false)
-        if !quiet { Store.shared.banner = "Thanks. \(p.name) is back on." }
+        if !quiet { Store.shared.banner = String(localized: "Thanks. \(p.name) is back on.") }
         guard !AppConfig.demo else { return }
         let key = p.id
-        let ok = await Store.shared.saving("Couldn't save that.") {
+        let ok = await Store.shared.saving(String(localized: "Couldn't save that.")) {
             let _: API.Empty = try await API.call("DELETE", "/places/closed", query: ["key": key])
         }
         if ok {

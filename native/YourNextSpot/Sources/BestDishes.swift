@@ -34,7 +34,7 @@ struct BestDish: Identifiable {
     var detail: String {
         guard let first = spots.first else { return "" }
         let more = spots.count - 1
-        return more == 0 ? "At \(first.place.name)" : "At \(first.place.name) and \(more) more"
+        return more == 0 ? String(localized: "At \(first.place.name)") : String(localized: "At \(first.place.name) and \(more) more")
     }
 
     /// Case- and plural-insensitive: "Crab spaghettini" and "crab spaghettinis" are one dish.
@@ -190,7 +190,7 @@ struct BestDishPlacesView: View {
                 Text(dish.name).font(Typo.display(30)).tracking(-0.8).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(dish.times == 1 ? "Had once" : "Had \(dish.times) times, at \(dish.spots.count == 1 ? "1 place" : "\(dish.spots.count) places")")
+                Text(dish.times == 1 ? String(localized: "Had once") : String(localized: "Had \(dish.times) times") + ", " + String(localized: "at \(dish.spots.count) places"))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .padding(.top, 4).padding(.bottom, 12)
                 ForEach(Array(dish.spots.enumerated()), id: \.element.id) { i, s in

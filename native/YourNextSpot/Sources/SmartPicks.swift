@@ -7,18 +7,18 @@ import SwiftUI
 final class TastePrefs: ObservableObject {
     static let shared = TastePrefs()
     enum Budget: String, CaseIterable { case everyday, mix, treat
-        var title: String { switch self { case .everyday: "Everyday"; case .mix: "Bit of both"; case .treat: "Treat me" } }
+        var title: String { switch self { case .everyday: String(localized: "Everyday"); case .mix: String(localized: "Bit of both"); case .treat: String(localized: "Treat me") } }
     }
     enum Style: String, CaseIterable { case gems, mix, classics
-        var title: String { switch self { case .gems: "Hidden gems"; case .mix: "Both"; case .classics: "The classics" } }
+        var title: String { switch self { case .gems: String(localized: "Hidden gems"); case .mix: String(localized: "Both"); case .classics: String(localized: "The classics") } }
     }
     enum NotForMe: String, CaseIterable, Identifiable {
         case tooCasual, mall, cuisine, pricey, far
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .tooCasual: "Too casual"; case .mall: "Mall food"; case .cuisine: "Not my cuisine"
-            case .pricey: "Too pricey"; case .far: "Too far"
+            case .tooCasual: String(localized: "Too casual"); case .mall: String(localized: "Mall food"); case .cuisine: String(localized: "Not my cuisine")
+            case .pricey: String(localized: "Too pricey"); case .far: String(localized: "Too far")
             }
         }
     }
@@ -125,7 +125,7 @@ enum SmartPicks {
                         prefs: .init(budget: t.budget.rawValue, newcomer: t.newcomer, style: t.style.rawValue, looks: t.looks ? "aesthetic" : "any"),
                         notForMe: .init(tooCasual: c.tooCasual, mall: c.mall, pricey: c.pricey, cuisines: c.cuisines),
                         rejected: Array(t.rejected) + alsoSkip, rejectedNames: t.rejectedNames, want: want, occasion: occasion, openNow: openNow,
-                        here: here.map { Here(lat: $0.coordinate.latitude, lng: $0.coordinate.longitude, radius: min(40_000, max(100, radius ?? 1500))) },
+                        here: here.map { Here(lat: ($0.coordinate.latitude * 1000).rounded() / 1000, lng: ($0.coordinate.longitude * 1000).rounded() / 1000, radius: min(40_000, max(100, radius ?? 1500))) },
                         includeFound: includeFound ? true : nil, strict: strict || surprise ? true : nil, surprise: surprise ? true : nil)
         guard let out: Out = try? await API.call("POST", "/recs/rank", body: body, timeout: 20) else { return nil }
         // Strict: an empty answer means nothing nearby has a vote, which is an answer, not a failure.

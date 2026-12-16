@@ -41,8 +41,8 @@ enum PublicList {
         guard let s = l.shareUrl, let url = URL(string: s) else { return }
         let n = l.places.count
         RichShare.present(image: nil, url: url,
-                          text: "My list on Chili: \(l.name). \(n == 1 ? "1 spot" : "\(n) spots") worth stealing.",
-                          title: "\(l.name) on Chili")
+                          text: String(localized: "My list on Chili: \(l.name). \(n) spots worth stealing."),
+                          title: String(localized: "\(l.name) on Chili"))
     }
 }
 
@@ -71,7 +71,7 @@ struct SharedListView: View {
 
     enum Load { case loading, ready, gone, failed }
 
-    private var first: String { owner?.name.split(separator: " ").first.map(String.init) ?? "A friend" }
+    private var first: String { owner?.name.split(separator: " ").first.map(String.init) ?? String(localized: "A friend") }
 
     var body: some View {
         NavigationStack {
@@ -81,11 +81,11 @@ struct SharedListView: View {
                     case .loading:
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                     case .gone:
-                        message("This list is private now.", "Its owner stopped sharing it.")
+                        message(String(localized: "This list is private now."), String(localized: "Its owner stopped sharing it."))
                     case .failed:
                         VStack(alignment: .leading, spacing: 16) {
-                            message("Couldn't open the list.", "Check your connection and try again.")
-                            EmberButton(title: "Try again", icon: "arrow.clockwise") { taps += 1; Task { await load() } }
+                            message(String(localized: "Couldn't open the list."), String(localized: "Check your connection and try again."))
+                            EmberButton(title: String(localized: "Try again"), icon: "arrow.clockwise") { taps += 1; Task { await load() } }
                         }
                     case .ready:
                         content
@@ -128,7 +128,7 @@ struct SharedListView: View {
                 Text(name).font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(places.count == 1 ? "1 spot worth stealing." : "\(places.count) spots worth stealing.")
+                Text("\(places.count) spots worth stealing.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2)
             }
             if !places.isEmpty { saveAll }
@@ -163,18 +163,18 @@ struct SharedListView: View {
                 Text("Save them where?").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 EmberRowGroup {
                     Button { taps += 1; saveAsList() } label: {
-                        EmberRowLabel(icon: "folder.fill", title: "A new list of yours", subtitle: "\"\(name)\", all \(places.count) of them")
+                        EmberRowLabel(icon: "folder.fill", title: String(localized: "A new list of yours"), subtitle: String(localized: "\"\(name)\", all \(places.count) of them"))
                     }
                     .buttonStyle(.row)
                     Button { taps += 1; saveToHitList() } label: {
-                        EmberRowLabel(icon: "bookmark.fill", title: "Your Hit list", subtitle: "With the other spots you want to try")
+                        EmberRowLabel(icon: "bookmark.fill", title: String(localized: "Your Hit list"), subtitle: String(localized: "With the other spots you want to try"))
                     }
                     .buttonStyle(.row)
                 }
             }
             .transition(.opacity)
         } else {
-            EmberButton(title: "Save all to Chili", icon: "square.and.arrow.down") { taps += 1; choosing = true }
+            EmberButton(title: String(localized: "Save all to Chili"), icon: "square.and.arrow.down") { taps += 1; choosing = true }
                 .transition(.opacity)
         }
     }

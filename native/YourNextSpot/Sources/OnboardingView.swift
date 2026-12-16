@@ -102,7 +102,7 @@ struct OnboardingView: View {
     private var topBar: some View {
         HStack(spacing: 14) {
             // The passport is built by then: going back would log the same spots twice.
-            IconCircle(icon: "chevron.left", label: "Back", size: 40) { back() }
+            IconCircle(icon: "chevron.left", label: String(localized: "Back"), size: 40) { back() }
                 .opacity(step == .reveal ? 0 : 1)
                 .disabled(step == .reveal)
             GeometryReader { g in
@@ -275,7 +275,7 @@ private struct HookStep: View {
                         // Someone sent you: their face first.
                         HStack(spacing: 12) {
                             InviterFace(name: inviter, size: 44)
-                            Text("\(inviter ?? "A friend") saved you a seat").font(.system(.headline)).foregroundStyle(Ember.ink)
+                            Text(inviter.map { String(localized: "\($0) saved you a seat") } ?? String(localized: "A friend saved you a seat")).font(.system(.headline)).foregroundStyle(Ember.ink)
                         }
                         .padding(.leading, 6).padding(.trailing, 18).frame(height: 56)
                         .glass(Capsule())
@@ -293,7 +293,7 @@ private struct HookStep: View {
                     Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 6) {
-                        EmberButton(title: invite == nil ? "Start my list" : "Join \(inviter ?? "them")", height: 58) { start() }
+                        EmberButton(title: invite == nil ? String(localized: "Start my list") : (inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")), height: 58) { start() }
                         if invite == nil && mayPaste {
                             // A link copied from Messages before the install: one tap to bring it in.
                             PasteButton(payloadType: String.self) { strings in
@@ -310,7 +310,7 @@ private struct HookStep: View {
                             .frame(height: 50)
                             .accessibilityLabel("Use my invite")
                         }
-                        TextLink(title: "I already have an account") { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
+                        TextLink(title: String(localized: "I already have an account")) { signIn() }.frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .padding(.top, 6)
                 }
@@ -557,12 +557,12 @@ private struct BringStep: View {
                     VStack(alignment: .leading, spacing: 14) {
                         // Three glass doors, side by side: each one a way in.
                         HStack(spacing: 10) {
-                            door(icon: "calendar", title: "My calendar", busy: calendar.scanning, action: checkCalendar)
-                            door(icon: "doc.on.clipboard", title: "Paste a list", busy: false) {
+                            door(icon: "calendar", title: String(localized: "My calendar"), busy: calendar.scanning, action: checkCalendar)
+                            door(icon: "doc.on.clipboard", title: String(localized: "Paste a list"), busy: false) {
                                 before = (Set(store.visits.map(\.place.id)), Set(RateQueue.shared.places.map(\.id)))
                                 importing = true
                             }
-                            door(icon: "magnifyingglass", title: "Name a few", busy: false) {
+                            door(icon: "magnifyingglass", title: String(localized: "Name a few"), busy: false) {
                                 withAnimation(.easeInOut(duration: 0.3)) { mode = .search }
                                 focused = true
                             }
@@ -599,8 +599,8 @@ private struct BringStep: View {
             }
 
             VStack(spacing: 4) {
-                StepButton(title: places.isEmpty ? "Bring in at least one" : "Put \(places.count) on my map", enabled: !places.isEmpty) { next() }
-                TextLink(title: mode == .search ? "Other ways to bring them in" : "Skip for now") {
+                StepButton(title: places.isEmpty ? String(localized: "Bring in at least one") : String(localized: "Put \(places.count) on my map"), enabled: !places.isEmpty) { next() }
+                TextLink(title: mode == .search ? String(localized: "Other ways to bring them in") : String(localized: "Skip for now")) {
                     if mode == .search { withAnimation(.easeInOut(duration: 0.3)) { mode = .choose } } else { next() }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -626,10 +626,10 @@ private struct BringStep: View {
     }
 
     private var calendarLine: String {
-        if calendarOff { return "Calendar's off for Chili. Try a list, or name a few." }
-        if calendar.scanning { return calendar.total > 0 ? "Looking through \(calendar.total) events. Keep going whenever you like." : "Looking through your calendar." }
-        if mode == .calendar { return places.isEmpty ? "No bookings found. Try a list, or name a few." : "Done. The rest turn up on Home as we find them." }
-        return "Bookings you've made, found on your phone. Nothing leaves it."
+        if calendarOff { return String(localized: "Calendar's off for Chili. Try a list, or name a few.") }
+        if calendar.scanning { return calendar.total > 0 ? String(localized: "Looking through \(calendar.total) events. Keep going whenever you like.") : String(localized: "Looking through your calendar.") }
+        if mode == .calendar { return places.isEmpty ? String(localized: "No bookings found. Try a list, or name a few.") : String(localized: "Done. The rest turn up on Home as we find them.") }
+        return String(localized: "Bookings you've made, found on your phone. Nothing leaves it.")
     }
 
     private func checkCalendar() {
@@ -765,7 +765,7 @@ private struct FindsMap: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("We found").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
                 Text("\(count)").font(Typo.display(22)).hotText().contentTransition(.numericText(value: Double(count)))
-                Text(count == 1 ? "place" : "places").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
+                Text(countWord(count, String(localized: "\(count) places"))).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, 14).frame(height: 40)
             .glass(Capsule(), dark: true)
@@ -806,14 +806,14 @@ private struct RateStep: View {
     var body: some View {
         if pool.indices.contains(i) {
             let p = pool[i]
-            StepScaffold(kicker: pool.count > 1 ? "\(i + 1) of \(pool.count)" : "Your verdict", title: "How good is \(p.name)?",
-                         text: "Every spot gets a verdict. Slide it.") {
+            StepScaffold(kicker: pool.count > 1 ? String(localized: "\(i + 1) of \(pool.count)") : String(localized: "Your verdict"), title: String(localized: "How good is \(p.name)?"),
+                         text: String(localized: "Every spot gets a verdict. Slide it.")) {
                 VStack(alignment: .leading, spacing: 18) {
                     PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 28, hero: true)
                         .frame(height: 230).frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                         .overlay(alignment: .bottomLeading) {
-                            Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                            Text([loc(p.experience.single), p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.ink)
                                 .padding(.horizontal, 12).frame(height: 30).glass(Capsule(), shadow: false).padding(12)
                         }
@@ -822,7 +822,7 @@ private struct RateStep: View {
                 .id(p.id)
                 .transition(.opacity)
             } footer: {
-                PrimaryButton(title: i + 1 < pool.count ? "Next" : pool.count > 1 ? "Which one wins?" : "Build my passport") {
+                PrimaryButton(title: i + 1 < pool.count ? String(localized: "Next") : pool.count > 1 ? String(localized: "Which one wins?") : String(localized: "Build my passport")) {
                     buzz(.medium)
                     if ratings[p.id] == nil { ratings[p.id] = .goBack }
                     if i + 1 < pool.count { withAnimation(.easeInOut(duration: 0.3)) { i += 1 } } else { next() }
@@ -857,8 +857,8 @@ private struct RankStep: View {
     var body: some View {
         Group {
             if deciding, let a = challenger, let b = rival {
-                StepScaffold(kicker: "Round \(round) of \(max(round, pool.count == 3 ? 3 : pool.count - 1))", title: "Which one wins?",
-                             text: "Tap the one you'd go back to first. This is how Chili ranks your spots.") {
+                StepScaffold(kicker: String(localized: "Round \(round) of \(max(round, pool.count == 3 ? 3 : pool.count - 1))"), title: String(localized: "Which one wins?"),
+                             text: String(localized: "Tap the one you'd go back to first. This is how Chili ranks your spots.")) {
                     HStack(spacing: 12) {
                         contender(b)
                         contender(a)
@@ -868,7 +868,7 @@ private struct RankStep: View {
                 } footer: { EmptyView() }
             } else if sorted.count == pool.count, !pool.isEmpty {
                 // Settled: the podium, then on.
-                StepScaffold(kicker: "Your top \(sorted.count)", title: "That's the order.", text: "You can always change it later, a round at a time.") {
+                StepScaffold(kicker: String(localized: "Your top \(sorted.count)"), title: String(localized: "That's the order."), text: String(localized: "You can always change it later, a round at a time.")) {
                     VStack(spacing: 0) {
                         ForEach(Array(sorted.enumerated()), id: \.element.id) { i, p in
                             HStack(spacing: 14) {
@@ -885,7 +885,7 @@ private struct RankStep: View {
                         }
                     }
                 } footer: {
-                    PrimaryButton(title: "Build my passport") { podium = sorted; next() }
+                    PrimaryButton(title: String(localized: "Build my passport")) { podium = sorted; next() }
                 }
                 .transition(.opacity)
             }
@@ -908,7 +908,7 @@ private struct RankStep: View {
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 Text(p.name).font(Typo.display(21)).tracking(-0.4).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
-                Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([loc(p.experience.single), p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .padding(.bottom, 6)
@@ -977,11 +977,11 @@ private struct RevealStep: View {
                         Text("\(count)").font(Typo.display(compact ? 72 : 96)).tracking(-3).hotText()
                             .shadow(color: Ember.glow.opacity(0.45), radius: 24)
                             .contentTransition(.numericText(value: Double(count)))
-                        Text(count == 1 ? "spot on\nyour map" : "spots on\nyour map").font(Typo.display(24)).lineSpacing(-2).foregroundStyle(Ember.ink)
+                        Text(countWord(count, String(localized: "\(count) spots on\nyour map"))).font(Typo.display(24)).lineSpacing(-2).foregroundStyle(Ember.ink)
                     }
                     HStack(spacing: 24) {
-                        stat(cityCount, cities == 1 ? "city" : "cities")
-                        stat(areaCount, areas == 1 ? "neighbourhood" : "neighbourhoods")
+                        stat(cityCount, countWord(cities, String(localized: "\(cities) cities")))
+                        stat(areaCount, countWord(areas, String(localized: "\(areas) neighbourhoods")))
                     }
                     mixBar
                     VStack(alignment: .leading, spacing: 14) {
@@ -991,7 +991,7 @@ private struct RevealStep: View {
                             if !compact { Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2) }
                         }
                         MetalCard(a: Self.archetype(places), name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "",
-                                  number: "\(places.count) \(places.count == 1 ? "spot" : "spots")")
+                                  number: String(localized: "\(places.count) spots"))
                             // Drawn at full size and scaled down (its type is laid out for a wide card), small enough that the
                             // whole card sits above Keep going, on the smallest iPhone too.
                             .frame(width: 340, height: 340 / 1.586)
@@ -1023,7 +1023,7 @@ private struct RevealStep: View {
             .scrollIndicators(.hidden)
             // What's below scrolls softly under the button: the ground fades up behind it over 80pt.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                PrimaryButton(title: "Keep going") { next() }
+                PrimaryButton(title: String(localized: "Keep going")) { next() }
                     .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 24)
                     .background {
                         LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground, location: 0.4)],
@@ -1070,7 +1070,7 @@ private struct RevealStep: View {
                 ForEach(mix.filter { $0.1 > 0 }, id: \.0) { e, n in
                     HStack(spacing: 5) {
                         Circle().fill(e == .restaurant ? Ember.c(0xF0433A) : e == .coffee ? Ember.c(0xFFB25E) : Ember.c(0x9E1B2C)).frame(width: 8, height: 8)
-                        Text("\(n) \(n == 1 ? e.single.lowercased() : e.name.lowercased())").font(Typo.caption).opacity(0.8)
+                        Text(e.counted(n)).font(Typo.caption).opacity(0.8)
                     }
                 }
             }
@@ -1089,16 +1089,17 @@ private struct RevealStep: View {
     static func earlyType(_ places: [Place]) -> (String, String) {
         let n = Double(max(1, places.count))
         let share = { (e: Experience) in Double(places.filter { $0.experience == e }.count) / n }
-        if places.count >= 2, share(.bar) >= 0.5 { return ("The Night Owl", "Always knows where the second round is.") }
-        if places.count >= 2, share(.coffee) >= 0.5 { return ("The Café Regular", "On first-name terms with a barista or three.") }
-        if share(.restaurant) >= 0.7 { return ("The Table Hunter", "Has the booking before anyone asks.") }
-        return ("The All-Rounder", "Coffee at nine, a table at eight, a nightcap after.")
+        if places.count >= 2, share(.bar) >= 0.5 { return (String(localized: "The Night Owl"), String(localized: "Always knows where the second round is.")) }
+        if places.count >= 2, share(.coffee) >= 0.5 { return (String(localized: "The Café Regular"), String(localized: "On first-name terms with a barista or three.")) }
+        if share(.restaurant) >= 0.7 { return (String(localized: "The Table Hunter"), String(localized: "Has the booking before anyone asks.")) }
+        return (String(localized: "The All-Rounder"), String(localized: "Coffee at nine, a table at eight, a nightcap after."))
     }
 
     /// The metal card's colour for the early read, from the server's own palette.
     static func archetype(_ places: [Place]) -> ArchetypeStore.Archetype {
         let t = earlyType(places)
-        let key = t.0.contains("Night") ? "night" : t.0.contains("Café") ? "cafe" : t.0.contains("Table") ? "street" : "cocktail"
+        let key = t.0 == String(localized: "The Night Owl") ? "night" : t.0 == String(localized: "The Café Regular") ? "cafe"
+            : t.0 == String(localized: "The Table Hunter") ? "street" : "cocktail"
         return ArchetypeStore.Archetype(key: key, title: t.0, line: t.1, mix: nil, facts: nil, card: nil)
     }
 
@@ -1143,7 +1144,7 @@ private struct TopThreeCard: View {
                             .foregroundStyle(i == 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(cream.opacity(0.5)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.name).font(display(21)).lineLimit(1).minimumScaleFactor(0.7)
-                            Text([p.experience.single, p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
+                            Text([loc(p.experience.single), p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(fixed ? .system(size: 13) : Typo.caption).opacity(0.65).lineLimit(1)
                         }
                     }
@@ -1172,12 +1173,12 @@ private struct DietStep: View {
     var next: () -> Void
     @ObservedObject private var diet = Dietary.shared
     var body: some View {
-        StepScaffold(kicker: "Your taste", title: "Anything you don't eat?",
-                     text: "Pick any that apply and picks lean your way. Nothing picked means anything goes.") {
+        StepScaffold(kicker: String(localized: "Your taste"), title: String(localized: "Anything you don't eat?"),
+                     text: String(localized: "Pick any that apply and picks lean your way. Nothing picked means anything goes.")) {
             DietaryChips()
         } footer: {
-            PrimaryButton(title: "Continue") { next() }
-            TextLink(title: "Skip for now") { next() }.frame(maxWidth: .infinity, minHeight: 44)
+            PrimaryButton(title: String(localized: "Continue")) { next() }
+            TextLink(title: String(localized: "Skip for now")) { next() }.frame(maxWidth: .infinity, minHeight: 44)
         }
     }
 }
@@ -1206,9 +1207,9 @@ private struct FriendsStep: View {
     var body: some View {
         if let invite {
             // Invited: you're friends with whoever sent it, no code to type.
-            StepScaffold(kicker: "Your people", title: "\(inviter ?? "Your friend")'s already here.",
-                         text: session.user == nil ? "You'll be friends the moment you're signed in. Their spots, verdicts and the where-should-we-go debate, all here."
-                                                   : befriended ? "You're friends now. Their spots are on your map." : "Making you friends…") {
+            StepScaffold(kicker: String(localized: "Your people"), title: inviter.map { String(localized: "\($0)'s already here.") } ?? String(localized: "Your friend's already here."),
+                         text: session.user == nil ? String(localized: "You'll be friends the moment you're signed in. Their spots, verdicts and the where-should-we-go debate, all here.")
+                                                   : befriended ? String(localized: "You're friends now. Their spots are on your map.") : String(localized: "Making you friends…")) {
                 HStack(spacing: -16) {
                     InviterFace(name: inviter, size: 84)
                     MyFace(size: 84).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 4))
@@ -1218,7 +1219,7 @@ private struct FriendsStep: View {
                 .aura(0.6, size: 300)
                 codeCard
             } footer: {
-                PrimaryButton(title: "Continue") { next() }
+                PrimaryButton(title: String(localized: "Continue")) { next() }
             }
             .task {
                 inviter = await InviterFace.name(invite.code)
@@ -1231,16 +1232,16 @@ private struct FriendsStep: View {
         } else {
             // Who do you eat with? One person from Contacts (the system picker: nothing is uploaded) or your link in
             // the share sheet, both with the words filled in. Skippable, and nothing waits on it.
-            StepScaffold(kicker: "Your people", title: "Who do you eat with?", text: "Bring them along. See their spots, swap verdicts, settle the where-should-we-go debate.") {
+            StepScaffold(kicker: String(localized: "Your people"), title: String(localized: "Who do you eat with?"), text: String(localized: "Bring them along. See their spots, swap verdicts, settle the where-should-we-go debate.")) {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(spacing: 0) {
                         TextAFriendRow {
-                            row(icon: "message", title: "Text a friend", text: "Pick someone from Contacts. Your invite's written for you.")
+                            row(icon: "message", title: String(localized: "Text a friend"), text: String(localized: "Pick someone from Contacts. Your invite's written for you."))
                                 .padding(.horizontal, 14)
                         }
                         Hairline().padding(.leading, 72)
                         InviteShareLink {
-                            row(icon: "square.and.arrow.up", title: "Share your invite link", text: "WhatsApp, Instagram, wherever your people are.")
+                            row(icon: "square.and.arrow.up", title: String(localized: "Share your invite link"), text: String(localized: "WhatsApp, Instagram, wherever your people are."))
                                 .padding(.horizontal, 14)
                         }
                         .buttonStyle(.row)
@@ -1255,8 +1256,8 @@ private struct FriendsStep: View {
                     codeCard
                 }
             } footer: {
-                PrimaryButton(title: "Continue") { next() }
-                TextLink(title: "Skip for now") { next() }.frame(maxWidth: .infinity, minHeight: 44)
+                PrimaryButton(title: String(localized: "Continue")) { next() }
+                TextLink(title: String(localized: "Skip for now")) { next() }.frame(maxWidth: .infinity, minHeight: 44)
             }
             .onChange(of: session.user) { _, u in
                 // Signed in to look through contacts: carry on where you were.
@@ -1272,19 +1273,19 @@ private struct FriendsStep: View {
                 wantContacts = true
                 if session.user == nil { signIn() } else { Task { await contacts.start(allowed: true) } }
             } label: {
-                row(icon: "person.crop.circle.badge.checkmark", title: "Who's already here?",
-                    text: session.user == nil ? "Sign in, then we'll check your contacts. Only a scrambled code leaves your phone."
-                                              : "We'll check your contacts. Only a scrambled code leaves your phone.",
+                row(icon: "person.crop.circle.badge.checkmark", title: String(localized: "Who's already here?"),
+                    text: session.user == nil ? String(localized: "Sign in, then we'll check your contacts. Only a scrambled code leaves your phone.")
+                                              : String(localized: "We'll check your contacts. Only a scrambled code leaves your phone."),
                     busy: contacts.state == .loading || contacts.state == .asking)
             }
             .buttonStyle(.pressable)
             switch contacts.state {
             case .denied:
-                note("Contacts are off for Chili. You can switch them on in Settings, or use a code.")
+                note(String(localized: "Contacts are off for Chili. You can switch them on in Settings, or use a code."))
             case .failed:
-                note("Couldn't check just now. Try again in a moment.")
+                note(String(localized: "Couldn't check just now. Try again in a moment."))
             case .ready where contacts.onChili.isEmpty:
-                note("Nobody yet. You could be the one who brings them.")
+                note(String(localized: "Nobody yet. You could be the one who brings them."))
             case .ready:
                 VStack(spacing: 8) {
                     ForEach(contacts.onChili.prefix(8), id: \.match.id) { c, m in
@@ -1293,7 +1294,7 @@ private struct FriendsStep: View {
                             Text(c).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
                             Spacer()
                             if m.status == "none" {
-                                EmberButton(title: "Add", height: 34) { Task { await contacts.add(m) } }.fixedSize()
+                                EmberButton(title: String(localized: "Add"), height: 34) { Task { await contacts.add(m) } }.fixedSize()
                             } else {
                                 Text(m.status == "friends" ? "Friends" : "Sent").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2)
                                     .padding(.horizontal, 14).frame(height: 34).glass(Capsule(), shadow: false)
@@ -1314,7 +1315,7 @@ private struct FriendsStep: View {
                     .font(Typo.body).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .focused($typing).submitLabel(.send).onSubmit(sendCode)
                 if !code.trimmingCharacters(in: .whitespaces).isEmpty {
-                    EmberButton(title: "Add", height: 36) { sendCode() }.fixedSize()
+                    EmberButton(title: String(localized: "Add"), height: 36) { sendCode() }.fixedSize()
                 }
             }
             .padding(.leading, 18).padding(.trailing, 6).frame(height: 50)
@@ -1331,11 +1332,11 @@ private struct FriendsStep: View {
         typing = false
         if session.user != nil {
             Task { await store.acceptInvite(c) }
-            withAnimation { codeNote = "Request sent to \(c)." }
+            withAnimation { codeNote = String(localized: "Request sent to \(c).") }
         } else {
             // The same place an invite link opened before sign-in waits: it lands once you're in.
             UserDefaults.standard.set([c, ""], forKey: "invite.waiting")
-            withAnimation { codeNote = "Saved. It goes through the moment you sign in." }
+            withAnimation { codeNote = String(localized: "Saved. It goes through the moment you sign in.") }
         }
     }
 
@@ -1391,16 +1392,16 @@ private struct SaveStep: View {
             }
             VStack(alignment: .leading, spacing: 16) {
                 Text("Keep it safe").kicker()
-                Text(count > 0 ? "Keep your \(count) \(count == 1 ? "spot" : "spots")." : "Keep your spots.")
+                Text(count > 0 ? "Keep your \(count) spots." : "Keep your spots.")
                     .font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Text("Backed up, private to you, back on any phone you pick up next, and ready to swap with friends.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 6) {
                     if signedIn {
-                        PrimaryButton(title: "Show me my map") { done() }
+                        PrimaryButton(title: String(localized: "Show me my map")) { done() }
                     } else {
                         SignInButtons()
-                        TextLink(title: "Later") { done() }.frame(maxWidth: .infinity, minHeight: 44)
+                        TextLink(title: String(localized: "Later")) { done() }.frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
                 .padding(.top, 6)

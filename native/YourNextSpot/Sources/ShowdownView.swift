@@ -13,7 +13,7 @@ struct ShowdownView: View {
             Group {
                 switch sd.room?.phase {
                 case nil:
-                    if sd.opening { SDLoading(text: "Shuffling the deck…") } else { SDStartScreen() }
+                    if sd.opening { SDLoading(text: String(localized: "Shuffling the deck…")) } else { SDStartScreen() }
                 case .lobby?: SDLobbyScreen()
                 case .swipe?:
                     if sd.me?.swiped == true || (sd.room.map { sd.swipedIDs.count >= $0.deck.count } ?? false) { SDWaitingScreen() }
@@ -65,9 +65,9 @@ struct SDStartScreen: View {
                 SDFaceOffArt().frame(height: 210).staggerIn(1)
 
                 VStack(spacing: 0) {
-                    SDStep(n: 1, title: "Drop in your spots", text: "Your hit list goes in, plus places nearby that fit the mood.")
-                    SDStep(n: 2, title: "Swipe for 15 seconds", text: "Everyone at once. Right if you'd go, left if not.")
-                    SDStep(n: 3, title: "Vote in the face-offs", text: "Top four, head to head, live. Ties go to a coin flip.")
+                    SDStep(n: 1, title: String(localized: "Drop in your spots"), text: String(localized: "Your hit list goes in, plus places nearby that fit the mood."))
+                    SDStep(n: 2, title: String(localized: "Swipe for 15 seconds"), text: String(localized: "Everyone at once. Right if you'd go, left if not."))
+                    SDStep(n: 3, title: String(localized: "Vote in the face-offs"), text: String(localized: "Top four, head to head, live. Ties go to a coin flip."))
                 }
                 .padding(.vertical, 6)
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -94,7 +94,7 @@ struct SDStartScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: sd.busy ? "Shuffling the deck…" : "Start a game", icon: "flame.fill") { Task { await sd.create() } }
+            PrimaryButton(title: sd.busy ? String(localized: "Shuffling the deck…") : String(localized: "Start a game"), icon: "flame.fill") { Task { await sd.create() } }
                 .disabled(sd.busy)
                 .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
                 .background(Theme.ground)
@@ -288,7 +288,7 @@ struct SDLobbyScreen: View {
             .animation(.easeInOut(duration: 0.25), value: room.players.count == 1)
             .animation(.easeInOut(duration: 0.25), value: nearby.games)
         } else {
-            SDLoading(text: "Shuffling the deck…")
+            SDLoading(text: String(localized: "Shuffling the deck…"))
         }
     }
 
@@ -321,11 +321,13 @@ struct SDLobbyScreen: View {
     private func awayLine(_ room: SDRoom) -> String {
         let away = room.players.filter { $0.away == true }
         guard away.count == 1, let p = away.first else {
-            let names = away.prefix(2).map { $0.id == sd.meID ? "you" : $0.name }.joined(separator: ", ")
-            return away.count > 2 ? "\(names) and \(away.count - 2) more are somewhere else." : "Elsewhere right now: \(names)."
+            let names = away.prefix(2).map { $0.id == sd.meID ? String(localized: "you") : $0.name }.joined(separator: ", ")
+            return away.count > 2 ? String(localized: "\(names) and \(away.count - 2) more are somewhere else.") : String(localized: "Elsewhere right now: \(names).")
         }
-        let place = p.city.map { "in \($0)" } ?? "somewhere else"
-        return p.id == sd.meID ? "You're \(place)." : "\(p.name) is \(place)."
+        if let city = p.city {
+            return p.id == sd.meID ? String(localized: "You're in \(city).") : String(localized: "\(p.name) is in \(city).")
+        }
+        return p.id == sd.meID ? String(localized: "You're somewhere else.") : String(localized: "\(p.name) is somewhere else.")
     }
 
     @ViewBuilder private func cityCard(_ room: SDRoom) -> some View {
@@ -352,7 +354,7 @@ struct SDLobbyScreen: View {
                         Text("\(awayLine(room)) Every spot will be in \(city.name). Play for \(city.name) anyway?")
                             .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
-                    EmberButton(title: "Continue", height: 44) { playAnyway(room) }
+                    EmberButton(title: String(localized: "Continue"), height: 44) { playAnyway(room) }
                 }
             }
             .padding(16)
@@ -360,7 +362,7 @@ struct SDLobbyScreen: View {
             .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
         } else if sd.isHost {
             // No location: the host can still say where.
-            GlassButton(title: "Pick the city", icon: "mappin.and.ellipse") { pickingCity = true }
+            GlassButton(title: String(localized: "Pick the city"), icon: "mappin.and.ellipse") { pickingCity = true }
         }
     }
 
@@ -372,7 +374,7 @@ struct SDLobbyScreen: View {
                     Text("Friends type this under Got a code and land in your game, wherever they are. It never changes.")
                         .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else {
-                    Text("\(sd.host?.name ?? "This")'s game").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text(sd.host.map { "\($0.name)'s game" } ?? "This game").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text(sd.isHost ? "Friends type this under Got a code to join, wherever they are." : "Pass this code on to bring more people in.")
                         .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
@@ -433,8 +435,8 @@ struct SDLobbyScreen: View {
                     ForEach(room.players) { p in
                         VStack(spacing: 6) {
                             SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.c(0xFF8E5E) : nil)
-                            Text(p.id == sd.meID ? "You" : p.name).font(Typo.caption.weight(.medium)).lineLimit(1)
-                            Text(p.away == true ? (p.city ?? "Away") : p.offered == 0 ? "Picking…" : "\(p.offered) in").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium)).lineLimit(1)
+                            Text(p.away == true ? (p.city ?? String(localized: "Away")) : p.offered == 0 ? String(localized: "Picking…") : String(localized: "\(p.offered) in")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .frame(width: 68)
                         .transition(.opacity)
@@ -457,7 +459,7 @@ struct SDLobbyScreen: View {
 
     private func deckLine(_ room: SDRoom) -> String {
         let n = min(12, room.players.map(\.offered).reduce(0, +) + room.nearbyCount)
-        return n == 0 ? "Deck's empty" : "\(n) spots in the deck"
+        return n == 0 ? String(localized: "Deck's empty") : String(localized: "\(n) spots in the deck")
     }
 
     @ViewBuilder private func vibes(_ room: SDRoom) -> some View {
@@ -469,7 +471,7 @@ struct SDLobbyScreen: View {
             if sd.isHost {
                 FlowLayout(spacing: 8) {
                     ForEach(SDVibe.all) { v in
-                        Button { sd.setVibe(v) } label: { TagChip(text: v.id, color: v.experience.color, selected: sd.vibe == v) }
+                        Button { sd.setVibe(v) } label: { TagChip(text: loc(v.id), color: v.experience.color, selected: sd.vibe == v) }
                             .buttonStyle(.pressable)
                     }
                 }
@@ -477,8 +479,8 @@ struct SDLobbyScreen: View {
                     .font(Typo.secondary).foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 8) {
-                    TagChip(text: room.vibe, selected: true)
-                    Text("\(sd.host?.name ?? "The host") picks the mood").font(Typo.secondary).foregroundStyle(.secondary)
+                    TagChip(text: loc(room.vibe), selected: true)
+                    Text(sd.host.map { "\($0.name) picks the mood" } ?? "The host picks the mood").font(Typo.secondary).foregroundStyle(.secondary)
                 }
             }
         }
@@ -511,7 +513,7 @@ struct SDLobbyScreen: View {
                                 PlaceThumb(place: p, size: CGSize(width: 48, height: 48), corner: 12).frame(width: 48, height: 48)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(Store.shared.visited(p) ? "Been, \(p.subtitle)" : p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
@@ -536,9 +538,9 @@ struct SDLobbyScreen: View {
     @ViewBuilder private func bottom(_ room: SDRoom) -> some View {
         VStack(spacing: 8) {
             if sd.isHost {
-                PrimaryButton(title: room.players.count == 1 ? "Start anyway" : "Start the showdown", icon: "flame.fill") { if unsettled(room) { askingStart = true } else { Task { await sd.start() } } }
+                PrimaryButton(title: room.players.count == 1 ? String(localized: "Start anyway") : String(localized: "Start the showdown"), icon: "flame.fill") { if unsettled(room) { askingStart = true } else { Task { await sd.start() } } }
                     .disabled(sd.busy)
-                    .confirmationDialog("Not everyone's in \(room.city?.name ?? "the same city"). Play for \(room.city?.name ?? "it") anyway?", isPresented: $askingStart, titleVisibility: .visible) {
+                    .confirmationDialog(room.city.map { "Not everyone's in \($0.name). Play for \($0.name) anyway?" } ?? "Not everyone's in the same city. Play for it anyway?", isPresented: $askingStart, titleVisibility: .visible) {
                         Button("Play anyway") { playAnyway(room); Task { await sd.start() } }
                         Button("Change city") { pickingCity = true }
                     }
@@ -548,7 +550,7 @@ struct SDLobbyScreen: View {
             } else {
                 HStack(spacing: 10) {
                     SDDots()
-                    Text("Waiting for \(sd.host?.name ?? "the host") to start").font(Typo.headline).foregroundStyle(Ember.ink)
+                    Text(sd.host.map { "Waiting for \($0.name) to start" } ?? "Waiting for the host to start").font(Typo.headline).foregroundStyle(Ember.ink)
                 }
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .glass(Capsule(), shadow: false)
@@ -605,8 +607,8 @@ struct SDSwipeScreen: View {
                 .frame(maxHeight: .infinity)
                 .padding(.horizontal, 20)
                 HStack(spacing: 22) {
-                    swipeButton(icon: "xmark", label: "Nah", color: Color.secondary) { if let c = left.first { decide(c, false) } }
-                    swipeButton(icon: "heart.fill", label: "I'd go", color: Theme.primary) { if let c = left.first { decide(c, true) } }
+                    swipeButton(icon: "xmark", label: String(localized: "Nah"), color: Color.secondary) { if let c = left.first { decide(c, false) } }
+                    swipeButton(icon: "heart.fill", label: String(localized: "I'd go"), color: Theme.primary) { if let c = left.first { decide(c, true) } }
                 }
                 .padding(.bottom, 10)
             }
@@ -635,7 +637,7 @@ struct SDSwipeScreen: View {
                 .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Would you go?").font(Typo.display(26))
-                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count) · \(room.vibe)").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count) · \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer()
             }
@@ -729,7 +731,7 @@ struct SDSwipeCard: View {
                 // What it is, always: the kind of spot and its cuisine, so nobody swipes blind.
                 HStack(spacing: 6) {
                     card.experience.glyph(color: card.experience.onColor).frame(width: 14, height: 14)
-                    Text([card.experience.single, card.cuisine].compactMap { $0 }.joined(separator: " · "))
+                    Text([card.experience.single, card.cuisine].compactMap { $0.map(loc) }.joined(separator: " · "))
                 }
                 .scaledFont(14, .semibold).foregroundStyle(card.experience.onColor)
                 .padding(.horizontal, 12).padding(.vertical, 7)
@@ -748,7 +750,7 @@ struct SDSwipeCard: View {
     }
 
     private var fromLine: String {
-        card.from.count == 1 ? "On \(card.from[0])'s hit list" : "On \(card.from.count) hit lists"
+        card.from.count == 1 ? String(localized: "On \(card.from[0])'s hit list") : String(localized: "On \(card.from.count) hit lists")
     }
 
     /// Which way you're leaning: an ember pill for yes, a glass one for nah. Level, never stamped on.
@@ -784,7 +786,7 @@ struct SDWaitingScreen: View {
                                         .contentTransition(.symbolEffect(.replace))
                                 }
                                 .opacity(p.swiped || p.id == sd.meID ? 1 : 0.55)
-                            Text(p.id == sd.meID ? "You" : p.name).font(Typo.caption.weight(.medium))
+                            Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium))
                         }
                     }
                 }
@@ -844,13 +846,13 @@ struct SDFinalsScreen: View {
 
     private func roundTitle(_ room: SDRoom, index i: Int, waiting: Bool) -> some View {
         let finalRound = room.matches.count == 1 || i == 2
-        let name = finalRound ? "The final" : "Semi-final \(i + 1)"
+        let name = finalRound ? String(localized: "The final") : String(localized: "Semi-final \(i + 1)")
         return VStack(spacing: 4) {
-            Text(waiting && i == 0 ? "The top four" : name).font(Typo.display(30)).accessibilityAddTraits(.isHeader)
+            Text(waiting && i == 0 ? String(localized: "The top four") : name).font(Typo.display(30)).accessibilityAddTraits(.isHeader)
             Text(waiting ? "Get ready…" : "Tap the one you want. Everyone's voting live.")
                 .font(Typo.secondary).foregroundStyle(.secondary)
             if !waiting {
-                FirstUseHint("showdown", "Pick the one you'd go back to.").fixedSize().padding(.top, 2)
+                FirstUseHint("showdown", String(localized: "Pick the one you'd go back to.")).fixedSize().padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity)
@@ -873,7 +875,7 @@ struct SDLeaderboard: View {
                         }
                         Spacer()
                         let n = room.tally[id] ?? 0
-                        Text("\(n) \(n == 1 ? "yes" : "yeses")").font(Typo.secondary.weight(.semibold))
+                        Text("\(n) yeses").font(Typo.secondary.weight(.semibold))
                     }
                     .padding(12)
                     .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -882,7 +884,7 @@ struct SDLeaderboard: View {
             }
             let cut = room.deck.count - room.finalists.count
             if cut > 0 {
-                Text("\(cut) \(cut == 1 ? "spot" : "spots") didn't make it. Brutal.").font(Typo.secondary).foregroundStyle(.secondary).padding(.top, 6)
+                Text("\(cut) spots didn't make it. Brutal.").font(Typo.secondary).foregroundStyle(.secondary).padding(.top, 6)
             }
             Spacer()
         }
@@ -984,7 +986,7 @@ struct SDFaceOff: View {
         .buttonStyle(.pressable)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(c.name), \(c.line)")
-        .accessibilityValue("\(votes) \(votes == 1 ? "vote" : "votes")" + (decided ? (won ? ", winner" : ", out") : ""))
+        .accessibilityValue(decided ? (won ? "\(votes) votes, winner" : "\(votes) votes, out") : "\(votes) votes")
         .accessibilityAddTraits(mine ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint(live && match.myVote == nil ? "Votes for this one" : "")
         .disabled(!live || match.myVote != nil)
@@ -1049,7 +1051,7 @@ struct SDWinnerScreen: View {
                     Text("That's a wrap").font(Typo.display(36)).foregroundStyle(Ember.ink)
                     Text("We couldn't load the winner. Everyone's phone has it too.").font(Typo.body).foregroundStyle(Ember.ink2)
                         .multilineTextAlignment(.center)
-                    GlassButton(title: "Done") { sd.close() }.frame(width: 160)
+                    GlassButton(title: String(localized: "Done")) { sd.close() }.frame(width: 160)
                 }
                 .padding(30)
             }
@@ -1059,17 +1061,17 @@ struct SDWinnerScreen: View {
     /// "Tonight" only after 5 pm.
     static func when(_ now: Date = .now) -> String {
         let h = Calendar.current.component(.hour, from: now)
-        return h < 11 ? "This morning, you're going to" : h < 17 ? "This afternoon, you're going to" : "Tonight, you're going to"
+        return h < 11 ? String(localized: "This morning, you're going to") : h < 17 ? String(localized: "This afternoon, you're going to") : String(localized: "Tonight, you're going to")
     }
 
     private func subline(_ room: SDRoom, _ w: SDCard) -> String {
         let final = room.matches.last
-        let score = final.map { "\(max($0.votesA, $0.votesB)) to \(min($0.votesA, $0.votesB))" } ?? ""
-        if final?.coinFlip == true { return "Won the final on a coin flip. Fate has spoken." }
+        let score = final.map { String(localized: "\(max($0.votesA, $0.votesB)) to \(min($0.votesA, $0.votesB))") } ?? ""
+        if final?.coinFlip == true { return String(localized: "Won the final on a coin flip. Fate has spoken.") }
         // One voter: no score to speak of.
-        if room.players.count <= 1 || (final.map { $0.votesA + $0.votesB <= 1 } ?? true) { return "Your call. No take-backs." }
-        if let r = w.verdict, r.rawValue >= Rating.goBack.rawValue { return "Won the final \(score). Someone here already rates it \(r.word.lowercased())." }
-        return "Won the final \(score). No take-backs."
+        if room.players.count <= 1 || (final.map { $0.votesA + $0.votesB <= 1 } ?? true) { return String(localized: "Your call. No take-backs.") }
+        if let r = w.verdict, r.rawValue >= Rating.goBack.rawValue { return String(localized: "Won the final \(score). Someone here already rates it \(r.word.lowercased()).") }
+        return String(localized: "Won the final \(score). No take-backs.")
     }
 
     #if APPCLIP
@@ -1077,8 +1079,8 @@ struct SDWinnerScreen: View {
     /// The App Clip ends here: directions to the winner, and the full app to keep it.
     private func actions(_ place: Place, _ w: SDCard) -> some View {
         VStack(spacing: 10) {
-            bigButton("Save this spot: get Chili", icon: "arrow.down.app.fill", filled: true) { getChili = true }
-            bigButton("Directions", icon: "arrow.triangle.turn.up.right.diamond.fill", filled: false) {
+            bigButton(String(localized: "Save this spot: get Chili"), icon: "arrow.down.app.fill", filled: true) { getChili = true }
+            bigButton(String(localized: "Directions"), icon: "arrow.triangle.turn.up.right.diamond.fill", filled: false) {
                 mapItem(place).openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
             }
             HStack {
@@ -1095,15 +1097,15 @@ struct SDWinnerScreen: View {
     private func actions(_ place: Place, _ w: SDCard) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                bigButton("Directions", icon: "arrow.triangle.turn.up.right.diamond.fill", filled: true) { directions(place) }
-                bigButton("Book it", icon: "calendar.badge.plus", filled: false) { Task { await book(place) } }
+                bigButton(String(localized: "Directions"), icon: "arrow.triangle.turn.up.right.diamond.fill", filled: true) { directions(place) }
+                bigButton(String(localized: "Book it"), icon: "calendar.badge.plus", filled: false) { Task { await book(place) } }
             }
             HStack(spacing: 10) {
-                bigButton("Share", icon: "square.and.arrow.up", filled: false) {
-                    sharing = ShareCardContent(place: place, rating: w.verdict, rankLine: "Won our Chili Showdown",
+                bigButton(String(localized: "Share"), icon: "square.and.arrow.up", filled: false) {
+                    sharing = ShareCardContent(place: place, rating: w.verdict, rankLine: String(localized: "Won our Chili Showdown"),
                                                dateLine: Date.now.formatted(.dateTime.day().month(.wide).year()))
                 }
-                bigButton(store.isSaved(place) ? "On your list" : "Save it", icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", filled: false) {
+                bigButton(store.isSaved(place) ? String(localized: "On your list") : String(localized: "Save it"), icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", filled: false) {
                     if !store.isSaved(place) { store.setHitList(place, on: true) }
                 }
             }
@@ -1166,7 +1168,7 @@ struct SDInviteSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Poster(kicker: "Showdown", line: "Who's coming?", size: 34).padding(.bottom, 16)
+                    Poster(kicker: String(localized: "Showdown"), line: String(localized: "Who's coming?"), size: 34).padding(.bottom, 16)
                     ForEach(store.friends) { f in
                         let on = picked.contains(f.id)
                         Button { if on { picked.remove(f.id) } else { picked.insert(f.id) } } label: {
@@ -1193,7 +1195,7 @@ struct SDInviteSheet: View {
             }
             .background(Theme.ground)
             .safeAreaInset(edge: .bottom) {
-                EmberButton(title: sending ? "Sending…" : picked.isEmpty ? "Pick who to invite" : "Invite \(picked.count)", height: 52) { send() }
+                EmberButton(title: sending ? String(localized: "Sending…") : picked.isEmpty ? String(localized: "Pick who to invite") : String(localized: "Invite \(picked.count)"), height: 52) { send() }
                     .disabled(picked.isEmpty || sending)
                     .padding(.horizontal, Theme.margin).padding(.vertical, 8)
             }
@@ -1206,11 +1208,11 @@ struct SDInviteSheet: View {
         Task {
             do {
                 try await sd.invite(Array(picked))
-                store.banner = "Invite sent"
+                store.banner = String(localized: "Invite sent")
                 dismiss()
             } catch {
                 // The server's own words: "Join the game first.", "The game's already started.", or too many.
-                note = (error as? APIError).flatMap { if case .server(let m) = $0 { m } else { nil } } ?? "Couldn't send just now. Try again."
+                note = (error as? APIError).flatMap { if case .server(let m) = $0 { m } else { nil } } ?? String(localized: "Couldn't send just now. Try again.")
             }
             sending = false
         }
@@ -1233,10 +1235,10 @@ struct ShowdownEntryCard: View {
             Text("Everyone swipes, the top four fight it out, and Chili names a winner.")
                 .font(.system(.body)).foregroundStyle(.white.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                CreamButton(title: "Start one") { sd.open() }
+                CreamButton(title: String(localized: "Start one")) { sd.open() }
                     .zoomTile("showdown", corner: 23)
                 if let onCode {
-                    GlassButton(title: "Got a code?", height: 46, dark: true, action: onCode)
+                    GlassButton(title: String(localized: "Got a code?"), height: 46, dark: true, action: onCode)
                 }
             }
             .padding(.top, 6)

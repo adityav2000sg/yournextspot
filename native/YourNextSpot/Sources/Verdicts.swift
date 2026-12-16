@@ -45,7 +45,7 @@ struct VerdictsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { kind = nil; locked = nil } } label: { TagChip(text: "Overall", color: Theme.primary, selected: kind == nil) }
+                Button { withAnimation(.snappy) { kind = nil; locked = nil } } label: { TagChip(text: String(localized: "Overall"), color: Theme.primary, selected: kind == nil) }
                 ForEach(kinds) { e in
                     Button { withAnimation(.snappy) { kind = e; locked = nil } } label: { TagChip(text: e.name, color: e.color, selected: kind == e) }
                 }
@@ -67,7 +67,7 @@ struct VerdictsView: View {
                         Text(r.word).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(c)").font(Typo.display(40)).contentTransition(.numericText()).foregroundStyle(r.color)
-                            Text(c == 1 ? "visit" : "visits").font(Typo.headline)
+                            Text(countWord(c, String(localized: "\(c) visits"))).font(Typo.headline)
                             Text(Double(c) / Double(total), format: .percent.precision(.fractionLength(0))).font(Typo.headline).foregroundStyle(.secondary)
                         }
                     }
@@ -76,7 +76,7 @@ struct VerdictsView: View {
                         Text("All verdicts").font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(vs.count)").font(Typo.display(40)).contentTransition(.numericText()).foregroundStyle(lead)
-                            Text(vs.count == 1 ? "visit" : "visits").font(Typo.headline)
+                            Text(countWord(vs.count, String(localized: "\(vs.count) visits"))).font(Typo.headline)
                         }
                     }
                 }
@@ -144,7 +144,7 @@ struct VerdictsView: View {
             }
             let list = by.values.sorted { $0.last > $1.last }
             VStack(alignment: .leading, spacing: 8) {
-                Text(list.count == 1 ? "1 spot you called \(r.word)" : "\(list.count) spots you called \(r.word)").font(Typo.headline)
+                Text("\(list.count) spots you called \(r.word)").font(Typo.headline)
                 if list.isEmpty {
                     Text("None yet.").font(Typo.secondary).foregroundStyle(.secondary)
                 } else {
@@ -155,9 +155,9 @@ struct VerdictsView: View {
                                     PlaceThumb(place: s.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(s.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                                        Text([s.place.experience.single, (s.place.areaName ?? s.place.area).ifEmpty(s.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        Text([loc(s.place.experience.single), (s.place.areaName ?? s.place.area).ifEmpty(s.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                                             .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
-                                        Text([s.visits > 1 ? "\(s.visits) visits" : "1 visit", MySpotsView.lastLine(s.last)].joined(separator: " · "))
+                                        Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: " · "))
                                             .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)

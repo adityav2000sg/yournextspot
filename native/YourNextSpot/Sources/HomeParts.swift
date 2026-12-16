@@ -96,7 +96,7 @@ struct HomeHero: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         Button { withAnimation(Weight.settle) { kind = nil } } label: {
-                            Chip(text: "All \(store.spotCount)", selected: kind == nil, overImagery: true)
+                            Chip(text: String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true)
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(kind == nil ? .isSelected : [])
@@ -227,10 +227,10 @@ enum RightNow {
         let c = calendar.dateComponents([.hour, .minute], from: now)
         let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         switch m {
-        case 420..<630: return "Breakfast"
-        case 690..<870: return "Lunch"
-        case 1080..<1290: return "Dinner"
-        case 1020..<1410: return "Drinks"
+        case 420..<630: return String(localized: "Breakfast")
+        case 690..<870: return String(localized: "Lunch")
+        case 1080..<1290: return String(localized: "Dinner")
+        case 1020..<1410: return String(localized: "Drinks")
         default: return nil
         }
     }
@@ -281,27 +281,27 @@ enum RightNow {
         if case .opensAt(let m) = t {
             let at = OpeningHours.clock(m)
             switch p.experience {
-            case .coffee: return "Opens at \(at). Café run, sorted."
-            case .bar: return "Opens at \(at). First round, sorted."
-            case .restaurant: return m < 15 * 60 ? "Opens at \(at). Lunch, sorted." : "Opens at \(at). Dinner, sorted."
+            case .coffee: return String(localized: "Opens at \(at). Café run, sorted.")
+            case .bar: return String(localized: "Opens at \(at). First round, sorted.")
+            case .restaurant: return m < 15 * 60 ? String(localized: "Opens at \(at). Lunch, sorted.") : String(localized: "Opens at \(at). Dinner, sorted.")
             }
         }
-        if w?.raining == true { return "Raining out. Stay dry somewhere good." }
-        if w?.cold == true, p.experience != .bar { return "Cold out. Something warm, then." }
+        if w?.raining == true { return String(localized: "Raining out. Stay dry somewhere good.") }
+        if w?.cold == true, p.experience != .bar { return String(localized: "Cold out. Something warm, then.") }
         switch (slot(h), p.experience) {
-        case (.morning, .coffee): return "Good morning. Café first."
-        case (.morning, .restaurant): return t == .open ? "Morning. Breakfast's on." : "Lunch plans, sorted early."
-        case (.lunch, .coffee): return "Café after lunch?"
-        case (.lunch, _): return "Lunch plans?"
-        case (.afternoon, .coffee): return "Afternoon slump? Fix it."
-        case (.afternoon, .bar): return "Early drinks? Go on."
-        case (.afternoon, _): return "Dinner, sorted early."
-        case (.evening, .bar): return "One drink. Maybe two."
-        case (.evening, .restaurant): return "Where's dinner tonight?"
-        case (.late, .bar): return "Still up? So are they."
-        case (.late, .restaurant): return t == .open ? "Still open. Late bite?" : "Tomorrow's lunch, sorted."
-        case (_, .coffee): return "Tomorrow's café run, sorted."
-        case (_, .bar): return "Tonight, sorted early."
+        case (.morning, .coffee): return String(localized: "Good morning. Café first.")
+        case (.morning, .restaurant): return t == .open ? String(localized: "Morning. Breakfast's on.") : String(localized: "Lunch plans, sorted early.")
+        case (.lunch, .coffee): return String(localized: "Café after lunch?")
+        case (.lunch, _): return String(localized: "Lunch plans?")
+        case (.afternoon, .coffee): return String(localized: "Afternoon slump? Fix it.")
+        case (.afternoon, .bar): return String(localized: "Early drinks? Go on.")
+        case (.afternoon, _): return String(localized: "Dinner, sorted early.")
+        case (.evening, .bar): return String(localized: "One drink. Maybe two.")
+        case (.evening, .restaurant): return String(localized: "Where's dinner tonight?")
+        case (.late, .bar): return String(localized: "Still up? So are they.")
+        case (.late, .restaurant): return t == .open ? String(localized: "Still open. Late bite?") : String(localized: "Tomorrow's lunch, sorted.")
+        case (_, .coffee): return String(localized: "Tomorrow's café run, sorted.")
+        case (_, .bar): return String(localized: "Tonight, sorted early.")
         }
     }
 }
@@ -674,8 +674,8 @@ struct PosterCard: View {
         var bits: [String] = []
         if let elsewhere { bits.append(elsewhere) }
         if let o = OrderText.summary(visit.orderItems.isEmpty ? nil : OrderItem.text(visit.orderItems), show: 1), !o.isEmpty { bits.append(o.count > 22 ? String(o.prefix(21)) + "…" : o) }
-        else if !visit.with.isEmpty { bits.append("With " + (visit.with.first?.components(separatedBy: " ").first ?? "") + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
-        else if let c = visit.place.realCuisine { bits.append(c) }
+        else if !visit.with.isEmpty { bits.append(String(localized: "With \(visit.with.first?.components(separatedBy: " ").first ?? "")") + (visit.with.count > 1 ? " +\(visit.with.count - 1)" : "")) }
+        else if let c = visit.place.realCuisine { bits.append(loc(c)) }
         bits.append(visit.visitDate.formatted(.dateTime.day().month(.abbreviated)))
         return bits.joined(separator: " · ")
     }
@@ -728,10 +728,10 @@ struct BestOfCard: View {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall(kinds).prefix(3))
             let best = store.bestRatings
-            let caption: (Place) -> String = { p in [p.experience.single, p.area, best[p.id]?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+            let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, best[p.id]?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
-                    EmberTitle(title: store.city.id.isEmpty ? "Your best" : "Your best in \(store.city.name)")
+                    EmberTitle(title: store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)"))
                     Spacer(minLength: 8)
                     if store.spotCount > top.count {
                         // Every spot, not just the top three: the full list, sortable and searchable.
@@ -746,7 +746,7 @@ struct BestOfCard: View {
                     // Scrolls sideways on a small phone or with large text, rather than squashing the pills.
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            Button { withAnimation(Weight.settle) { kind = nil } } label: { Chip(text: "Overall", selected: current == nil) }
+                            Button { withAnimation(Weight.settle) { kind = nil } } label: { Chip(text: String(localized: "Overall"), selected: current == nil) }
                                 .buttonStyle(.pressable)
                                 .accessibilityAddTraits(current == nil ? .isSelected : [])
                             ForEach(kinds) { e in
@@ -825,7 +825,7 @@ struct DecideSection: View {
     var onSurprise: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Can't decide?")
+            SectionHeader(title: String(localized: "Can't decide?"))
             ShowdownCard { sd.open() }.zoomTile("showdown", corner: 22)
         }
     }

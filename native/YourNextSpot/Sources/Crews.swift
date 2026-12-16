@@ -99,8 +99,8 @@ final class Crews: ObservableObject {
 
     /// You, as a crew member.
     var me: Friend {
-        if let u = Session.shared.user { return Friend(id: u.id, name: u.displayName ?? "You", avatarVersion: u.avatarVersion) }
-        return Friend(id: "me", name: "You")
+        if let u = Session.shared.user { return Friend(id: u.id, name: u.displayName ?? String(localized: "You"), avatarVersion: u.avatarVersion) }
+        return Friend(id: "me", name: String(localized: "You"))
     }
     func isMe(_ f: Friend?) -> Bool { f?.id == me.id }
 
@@ -148,7 +148,7 @@ final class Crews: ObservableObject {
         struct Body: Encodable { let name: String; let memberIds: [String] }
         struct Out: Decodable { let id: String }
         var made: String?
-        let ok = await Store.shared.saving("Couldn't start the crew.") { [weak self] in
+        let ok = await Store.shared.saving(String(localized: "Couldn't start the crew.")) { [weak self] in
             let r: Out = try await API.call("POST", "/crews", body: Body(name: name, memberIds: memberIds))
             made = r.id
             await self?.load()
@@ -161,7 +161,7 @@ final class Crews: ObservableObject {
         guard !name.isEmpty else { return }
         if AppConfig.demo { patch(id) { $0.name = name }; return }
         struct Body: Encodable { let name: String }
-        await Store.shared.saving("Couldn't rename the crew.") { [weak self] in
+        await Store.shared.saving(String(localized: "Couldn't rename the crew.")) { [weak self] in
             let _: API.Empty = try await API.call("PUT", "/crews/\(id)", body: Body(name: name))
             await self?.loadDetail(id)
         }
@@ -175,7 +175,7 @@ final class Crews: ObservableObject {
             return
         }
         struct Body: Encodable { let addIds: [String] }
-        await Store.shared.saving("Couldn't add them to the crew.") { [weak self] in
+        await Store.shared.saving(String(localized: "Couldn't add them to the crew.")) { [weak self] in
             let _: API.Empty = try await API.call("PUT", "/crews/\(id)", body: Body(addIds: people))
             await self?.loadDetail(id)
         }
@@ -187,7 +187,7 @@ final class Crews: ObservableObject {
         patch(id) { $0.list.insert(.init(placeKey: place.id, place: place, addedBy: self.me.id), at: 0) }
         if AppConfig.demo { return }
         struct Body: Encodable { let placeKey: String; let place: PlaceDTO }
-        let ok = await Store.shared.saving("Couldn't add \(place.name) to the crew list.") { [weak self] in
+        let ok = await Store.shared.saving(String(localized: "Couldn't add \(place.name) to the crew list.")) { [weak self] in
             let _: API.Empty = try await API.call("POST", "/crews/\(id)/list", body: Body(placeKey: place.id, place: PlaceDTO(place)))
             await self?.loadDetail(id)
         }
@@ -198,7 +198,7 @@ final class Crews: ObservableObject {
         let before = details[id]
         patch(id) { $0.list.removeAll { $0.placeKey == item.placeKey } }
         if AppConfig.demo { return }
-        let ok = await Store.shared.saving("Couldn't take \(item.place.name) off the list.") { [weak self] in
+        let ok = await Store.shared.saving(String(localized: "Couldn't take \(item.place.name) off the list.")) { [weak self] in
             let _: API.Empty = try await API.call("DELETE", "/crews/\(id)/list/\(item.placeKey)")
             await self?.loadDetail(id)
         }
@@ -215,7 +215,7 @@ final class Crews: ObservableObject {
             return
         }
         struct Out: Decodable { let nextPicker: Friend? }
-        await Store.shared.saving("Couldn't pass the turn on.") { [weak self] in
+        await Store.shared.saving(String(localized: "Couldn't pass the turn on.")) { [weak self] in
             let r: Out = try await API.call("POST", "/crews/\(id)/picked", body: [String: String]())
             self?.patch(id) { $0.nextPicker = r.nextPicker }
         }
@@ -224,7 +224,7 @@ final class Crews: ObservableObject {
     /// Returns whether you're out.
     func leave(_ id: String) async -> Bool {
         if AppConfig.demo { drop(id); return true }
-        return await Store.shared.saving("Couldn't leave the crew.") { [weak self] in
+        return await Store.shared.saving(String(localized: "Couldn't leave the crew.")) { [weak self] in
             let _: API.Empty = try await API.call("POST", "/crews/\(id)/leave", body: [String: String]())
             self?.drop(id)
         }
@@ -280,13 +280,13 @@ struct CrewsSection: View {
             Text("Crews").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader)
             if crews.all.isEmpty && crews.loadFailed {
-                LoadFailedRow(title: "Couldn't load your crews.") { await crews.load() }
+                LoadFailedRow(title: String(localized: "Couldn't load your crews.")) { await crews.load() }
             } else {
                 EmberRowGroup {
                     ForEach(crews.all) { c in row(c) }
                     Button { creating = true } label: {
-                        EmberRowLabel(icon: "person.3.fill", title: crews.all.isEmpty ? "Start a crew" : "Start another crew",
-                                      subtitle: crews.all.isEmpty ? "The people you always eat with: a shared list, a group taste match and whose turn it is to pick" : nil)
+                        EmberRowLabel(icon: "person.3.fill", title: crews.all.isEmpty ? String(localized: "Start a crew") : String(localized: "Start another crew"),
+                                      subtitle: crews.all.isEmpty ? String(localized: "The people you always eat with: a shared list, a group taste match and whose turn it is to pick") : nil)
                     }
                     .buttonStyle(.row)
                 }
@@ -323,9 +323,9 @@ struct CrewsSection: View {
     }
 
     private func subtitle(_ c: CrewSummary) -> String {
-        let turn: String? = c.nextPicker.map { crews.isMe($0) ? "Your turn to pick" : "\(TasteMatch.first($0.name))'s turn to pick" }
-        let places = c.places == 0 ? nil : "\(c.places) \(c.places == 1 ? "place" : "places") on the list"
-        return [turn, places].compactMap { $0 }.joined(separator: " · ").ifEmpty("\(c.members.count) of you")
+        let turn: String? = c.nextPicker.map { crews.isMe($0) ? String(localized: "Your turn to pick") : String(localized: "\(TasteMatch.first($0.name))'s turn to pick") }
+        let places = c.places == 0 ? nil : String(localized: "\(c.places) places on the list")
+        return [turn, places].compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "\(c.members.count) of you"))
     }
 }
 
@@ -396,7 +396,7 @@ struct CrewCreateSheet: View {
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 10) {
-                        EmberTitle(title: "Name it").accessibilityAddTraits(.isHeader)
+                        EmberTitle(title: String(localized: "Name it")).accessibilityAddTraits(.isHeader)
                         TextField("Thursday dinner lot", text: $name)
                             .font(.system(.body, weight: .semibold))
                             .focused($naming)
@@ -406,7 +406,7 @@ struct CrewCreateSheet: View {
                             .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        EmberTitle(title: "Who's in", count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
+                        EmberTitle(title: String(localized: "Who's in"), count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
                         if store.friends.isEmpty {
                             Text("Add friends first. A crew is made of people who've said yes to you.")
                                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -428,7 +428,7 @@ struct CrewCreateSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
                     Hairline()
-                    EmberButton(title: saving ? "Starting…" : "Start the crew", icon: "person.3.fill") { Task { await create() } }
+                    EmberButton(title: saving ? String(localized: "Starting…") : String(localized: "Start the crew"), icon: "person.3.fill") { Task { await create() } }
                         .disabled(!ready).opacity(ready ? 1 : 0.5)
                         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
                 }
@@ -471,7 +471,7 @@ struct CrewView: View {
                 if let c = crew {
                     content(c, proxy: proxy).readableColumn()
                 } else if crews.detailFailed.contains(crewId) {
-                    LoadFailedRow(title: "Couldn't load the crew.") { await crews.loadDetail(crewId) }
+                    LoadFailedRow(title: String(localized: "Couldn't load the crew.")) { await crews.loadDetail(crewId) }
                         .padding(.horizontal, Theme.margin).padding(.top, 20)
                 } else {
                     ProgressView().tint(Ember.ink3).frame(maxWidth: .infinity).padding(.top, 80)
@@ -479,7 +479,7 @@ struct CrewView: View {
             }
         }
         .background(Theme.ground)
-        .navigationTitle(crew?.name ?? "Crew")
+        .navigationTitle(crew?.name ?? String(localized: "Crew"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .solidTopEdge()
@@ -532,7 +532,7 @@ struct CrewView: View {
                     Text("\(m.agreement)%").font(Typo.display(72)).tracking(-2.4).monospacedDigit().foregroundStyle(cream)
                         .lineLimit(1).minimumScaleFactor(0.5)
                     Text(v.name).font(Typo.display(24)).foregroundStyle(cream).fixedSize(horizontal: false, vertical: true)
-                    Text("Averaged over \(m.pairs) \(m.pairs == 1 ? "pair" : "pairs") of you with enough places in common.")
+                    Text("Averaged over \(m.pairs) pairs of you with enough places in common.")
                         .font(.system(.footnote)).foregroundStyle(.white.opacity(0.62)).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("Not enough places in common yet. Eat out together and it turns up.")
@@ -551,7 +551,7 @@ struct CrewView: View {
 
     private func whoseTurn(_ c: CrewDetail) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            EmberTitle(title: "Whose turn").accessibilityAddTraits(.isHeader)
+            EmberTitle(title: String(localized: "Whose turn")).accessibilityAddTraits(.isHeader)
             if let p = c.nextPicker {
                 HStack(spacing: 14) {
                     Avatar(friend: p, size: 48)
@@ -559,12 +559,13 @@ struct CrewView: View {
                         Text(crews.isMe(p) ? "Your turn to pick" : "\(TasteMatch.first(p.name))'s turn to pick")
                             .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(after(c).map { "Then \(crews.isMe($0) ? "you" : TasteMatch.first($0.name))" } ?? "Pick somewhere, then tap Picked")
+                        Text(after(c).map { crews.isMe($0) ? String(localized: "Then you") : String(localized: "Then \(TasteMatch.first($0.name))") }
+                             ?? String(localized: "Pick somewhere, then tap Picked"))
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    EmberButton(title: passing ? "…" : "Picked", height: 40, wide: false) {
+                    EmberButton(title: passing ? "…" : String(localized: "Picked"), height: 40, wide: false) {
                         turns += 1
                         Task { passing = true; await crews.picked(crewId); passing = false }
                     }
@@ -588,12 +589,12 @@ struct CrewView: View {
 
     private func theList(_ c: CrewDetail) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            EmberTitle(title: "The list", count: c.list.isEmpty ? nil : "\(c.list.count)").accessibilityAddTraits(.isHeader)
+            EmberTitle(title: String(localized: "The list"), count: c.list.isEmpty ? nil : "\(c.list.count)").accessibilityAddTraits(.isHeader)
             EmberRowGroup {
                 ForEach(c.list) { item in listRow(item, c) }
                 Button { adding = true } label: {
-                    EmberRowLabel(icon: "plus", title: "Add a place",
-                                  subtitle: c.list.isEmpty ? "From your I want to go, or search for any restaurant, café or bar" : nil)
+                    EmberRowLabel(icon: "plus", title: String(localized: "Add a place"),
+                                  subtitle: c.list.isEmpty ? String(localized: "From your I want to go, or search for any restaurant, café or bar") : nil)
                 }
                 .buttonStyle(.row)
             }
@@ -633,7 +634,7 @@ struct CrewView: View {
 
     private func rowLine(_ item: CrewDetail.Item, _ c: CrewDetail) -> String {
         let by = item.addedBy.flatMap { id in c.members.first { $0.id == id } }
-        let who = by.map { crews.isMe($0) ? "Added by you" : "Added by \(TasteMatch.first($0.name))" }
+        let who = by.map { crews.isMe($0) ? String(localized: "Added by you") : String(localized: "Added by \(TasteMatch.first($0.name))") }
         return [item.place.subtitle.isEmpty ? nil : item.place.subtitle, who].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -663,7 +664,7 @@ struct CrewView: View {
     private func theMap(_ c: CrewDetail) -> some View {
         let all = pins(c)
         return VStack(alignment: .leading, spacing: 10) {
-            EmberTitle(title: "Where you've been", count: "\(all.count)").accessibilityAddTraits(.isHeader)
+            EmberTitle(title: String(localized: "Where you've been"), count: "\(all.count)").accessibilityAddTraits(.isHeader)
             Map(initialPosition: framing(all)) {
                 ForEach(all) { p in
                     Annotation(p.place.name, coordinate: p.place.coordinate, anchor: .center) {
@@ -705,7 +706,7 @@ struct CrewView: View {
                                       : "The crew carries on without you. Someone can add you back later.")
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
-                EmberButton(title: leaving ? "Leaving…" : "Leave crew", height: 44, wide: false) {
+                EmberButton(title: leaving ? String(localized: "Leaving…") : String(localized: "Leave crew"), height: 44, wide: false) {
                     Task {
                         leaving = true
                         let out = await crews.leave(crewId)
@@ -714,7 +715,7 @@ struct CrewView: View {
                     }
                 }
                 .disabled(leaving)
-                TextLink(title: "Stay", chevron: false) { confirmingLeave = false }
+                TextLink(title: String(localized: "Stay"), chevron: false) { confirmingLeave = false }
                     .frame(minHeight: 44)
             }
         }
@@ -816,7 +817,7 @@ struct CrewRenameSheet: View {
                     .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                     .padding(.horizontal, 16).frame(minHeight: 52)
                     .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                EmberButton(title: "Save") { save() }
+                EmberButton(title: String(localized: "Save")) { save() }
                     .disabled(!ready).opacity(ready ? 1 : 0.5)
                 Spacer()
             }
@@ -875,7 +876,7 @@ struct CrewAddPeopleSheet: View {
                 if !free.isEmpty {
                     VStack(spacing: 0) {
                         Hairline()
-                        EmberButton(title: chosen.isEmpty ? "Pick who to add" : "Add \(chosen.count)", icon: "person.badge.plus") {
+                        EmberButton(title: chosen.isEmpty ? String(localized: "Pick who to add") : String(localized: "Add \(chosen.count)"), icon: "person.badge.plus") {
                             let ids = Array(chosen)
                             dismiss()
                             Task { await crews.add(crewId, people: ids) }

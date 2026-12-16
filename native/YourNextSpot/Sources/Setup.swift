@@ -76,10 +76,10 @@ struct SetupCard: View {
 
     private func row(_ s: Step) -> some View {
         let (icon, title, sub): (String, String, String) = switch s {
-        case .signIn: ("person.crop.circle.fill", "Sign in", "Back up your map and photos, and add friends")
-        case .calendar: ("calendar.badge.clock", "Connect your calendar", "We spot your bookings and remind you to log them. It stays on your phone.")
-        case .lists: ("square.and.arrow.down.on.square", "Bring your lists", "Paste a Notes list, or screenshot your Google or Apple Maps lists")
-        case .phone: ("phone.fill", "Let friends find you", "Confirm your number so friends see you in their contacts")
+        case .signIn: ("person.crop.circle.fill", String(localized: "Sign in"), String(localized: "Back up your map and photos, and add friends"))
+        case .calendar: ("calendar.badge.clock", String(localized: "Connect your calendar"), String(localized: "We spot your bookings and remind you to log them. It stays on your phone."))
+        case .lists: ("square.and.arrow.down.on.square", String(localized: "Bring your lists"), String(localized: "Paste a Notes list, or screenshot your Google or Apple Maps lists"))
+        case .phone: ("phone.fill", String(localized: "Let friends find you"), String(localized: "Confirm your number so friends see you in their contacts"))
         }
         return HStack(spacing: 12) {
             Button { act(s) } label: {
@@ -173,7 +173,7 @@ struct SetupSection: View {
 
     var body: some View {
         Section {
-            row("calendar.badge.clock", "Calendar bookings", calendarNote) {
+            row("calendar.badge.clock", String(localized: "Calendar bookings"), calendarNote) {
                 switch calendarStatus {
                 case .notDetermined:
                     Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
@@ -181,9 +181,9 @@ struct SetupSection: View {
                 default: if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
             }
-            row("square.and.arrow.down.on.square", "Bring your lists", "Notes, Google or Apple Maps lists, screenshots, or a CSV") { sheet = .lists }
+            row("square.and.arrow.down.on.square", String(localized: "Bring your lists"), String(localized: "Notes, Google or Apple Maps lists, screenshots, or a CSV")) { sheet = .lists }
             if PhoneCheck.available {
-                row("phone.fill", "Let friends find you by phone", phoneNote) {
+                row("phone.fill", String(localized: "Let friends find you by phone"), phoneNote) {
                     if session.signedIn && session.user?.phoneVerified != true { sheet = .phone }
                 }
                 .disabled(!session.signedIn || session.user?.phoneVerified == true)
@@ -198,15 +198,15 @@ struct SetupSection: View {
 
     private var calendarNote: String {
         switch calendarStatus {
-        case .fullAccess: watch.unlogged.isEmpty ? "Connected" : "Connected · \(watch.unlogged.count) to log"
-        case .notDetermined: "Spot your bookings and get reminded to log them"
-        default: "Turned off. Tap to allow it in Settings"
+        case .fullAccess: watch.unlogged.isEmpty ? String(localized: "Connected") : String(localized: "Connected · \(watch.unlogged.count) to log")
+        case .notDetermined: String(localized: "Spot your bookings and get reminded to log them")
+        default: String(localized: "Turned off. Tap to allow it in Settings")
         }
     }
     private var phoneNote: String {
-        if !session.signedIn { return "Sign in first" }
-        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { "On · number ending \($0)" } ?? "On" }
-        return "Confirm your number with a one-time code"
+        if !session.signedIn { return String(localized: "Sign in first") }
+        if session.user?.phoneVerified == true { return PhoneCheck.last4.map { String(localized: "On · number ending \($0)") } ?? String(localized: "On") }
+        return String(localized: "Confirm your number with a one-time code")
     }
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {

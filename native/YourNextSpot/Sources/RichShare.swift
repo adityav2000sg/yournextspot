@@ -67,7 +67,7 @@ enum RichShare {
             // Instagram can't take a link, but its Link sticker offers whatever is on the clipboard: put the link there.
             let copy: (() -> Void)? = url.map { u in {
                 UIPasteboard.general.setItems([[UTType.url.identifier: u, UTType.utf8PlainText.identifier: u.absoluteString]])
-                Store.shared.banner = "Link copied. Add a Link sticker in Instagram to make it tappable."
+                Store.shared.banner = String(localized: "Link copied. Add a Link sticker in Instagram to make it tappable.")
             } }
             items.append(ImageItem(image, alwaysImage: url == nil, onInstagram: copy))
         }

@@ -28,17 +28,17 @@ struct ProfileView: View {
     private var initial: String { String((session.user?.displayName ?? "").prefix(1)).uppercased() }
 
     private var setupNote: String? {
-        CalendarWatch.shared.unlogged.isEmpty ? nil : "\(CalendarWatch.shared.unlogged.count) to log"
+        CalendarWatch.shared.unlogged.isEmpty ? nil : String(localized: "\(CalendarWatch.shared.unlogged.count) to log")
     }
     private var signInsNote: String? {
         if SignInMethodsPage.demoData { return "Apple" }
         guard let s = session.user?.signIns, !s.isEmpty else { return nil }
-        let names = s.map { ["apple": "Apple", "google": "Google", "email": "Email code"][$0] ?? $0.capitalized }
+        let names = s.map { ["apple": "Apple", "google": "Google", "email": String(localized: "Email code")][$0] ?? $0.capitalized }
         return ListFormatter.localizedString(byJoining: names)
     }
     private var privacyNote: String? {
         guard session.user != nil else { return nil }
-        return (session.user?.shareVisits ?? true) ? "Friends see your visits" : "Visits hidden from friends"
+        return (session.user?.shareVisits ?? true) ? String(localized: "Friends see your visits") : String(localized: "Visits hidden from friends")
     }
 
     /// Get set up stays only while something in it is still to do.
@@ -67,15 +67,15 @@ struct ProfileView: View {
                         }
                     }
                     if setupIncomplete {
-                        EmberSection(title: "Get set up") {
-                            page("sparkles", "Get set up", setupNote ?? "A few steps left") { SetupPage() }
+                        EmberSection(title: String(localized: "Get set up")) {
+                            page("sparkles", String(localized: "Get set up"), setupNote ?? String(localized: "A few steps left")) { SetupPage() }
                         }
                     }
                     if let code = session.user?.inviteCode {
-                        EmberSection(title: "You", footer: "Friends type it in Friends › Enter a code.") {
-                            EmberRowLabel(icon: "person.badge.plus", title: code, subtitle: "Your friend code") {
+                        EmberSection(title: String(localized: "You"), footer: String(localized: "Friends type it in Friends › Enter a code.")) {
+                            EmberRowLabel(icon: "person.badge.plus", title: code, subtitle: String(localized: "Your friend code")) {
                                 HStack(spacing: 8) {
-                                    IconCircle(icon: copied ? "checkmark" : "doc.on.doc", label: copied ? "Copied" : "Copy your friend code", size: 40) {
+                                    IconCircle(icon: copied ? "checkmark" : "doc.on.doc", label: copied ? String(localized: "Copied") : String(localized: "Copy your friend code"), size: 40) {
                                         UIPasteboard.general.string = code; copied = true
                                     }
                                     if session.user?.inviteUrl != nil {
@@ -88,25 +88,25 @@ struct ProfileView: View {
                         }
                     }
                     if card.pass != nil || WalletCard.demoPreview, card.canAdd {
-                        EmberSection(title: "Your Chili card", footer: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.") {
+                        EmberSection(title: String(localized: "Your Chili card"), footer: String(localized: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.")) {
                             WalletRow()
                         }
                     }
-                    EmberSection(title: "Your taste") {
-                        page("fork.knife", "What you eat", diet.summary) { DietarySettingsView() }
+                    EmberSection(title: String(localized: "Your taste")) {
+                        page("fork.knife", String(localized: "What you eat"), diet.summary) { DietarySettingsView() }
                     }
-                    EmberSection(title: "Notifications and privacy") {
-                        page("bell.fill", "Notifications", "What Chili tells you, and when") { NotificationsPage() }
-                        page("hand.raised.fill", "Privacy", privacyNote) { PrivacyPage() }
+                    EmberSection(title: String(localized: "Notifications and privacy")) {
+                        page("bell.fill", String(localized: "Notifications"), String(localized: "What Chili tells you, and when")) { NotificationsPage() }
+                        page("hand.raised.fill", String(localized: "Privacy"), privacyNote) { PrivacyPage() }
                     }
-                    EmberSection(title: "Appearance") {
-                        page("circle.lefthalf.filled", "Appearance", ["System", "Light", "Dark"][min(max(appearance, 0), 2)]) { AppearancePage() }
+                    EmberSection(title: String(localized: "Appearance")) {
+                        page("circle.lefthalf.filled", String(localized: "Appearance"), [String(localized: "System"), String(localized: "Light"), String(localized: "Dark")][min(max(appearance, 0), 2)]) { AppearancePage() }
                     }
-                    EmberSection(title: "Your data") {
-                        page("square.and.arrow.up.on.square.fill", "Export and sync", "Download your spots, or bring your lists") { DataPage() }
+                    EmberSection(title: String(localized: "Your data")) {
+                        page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
                     }
-                    EmberSection(title: "About") {
-                        page("info.circle.fill", "About Chili", nil) { AboutPage() }
+                    EmberSection(title: String(localized: "About")) {
+                        page("info.circle.fill", String(localized: "About Chili"), nil) { AboutPage() }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
                             page("flag.fill", "Reports", "Reported comments and people, and the backup check") { ModerationAdminView() }
@@ -115,10 +115,10 @@ struct ProfileView: View {
                             page("chart.line.uptrend.xyaxis", "Growth", "Users, retention, sources and crashes") { GrowthAdminView() }
                         }
                         if session.user != nil || SignInMethodsPage.demoData {
-                            page("key.fill", "Sign-in methods", signInsNote) { SignInMethodsPage() }
+                            page("key.fill", String(localized: "Sign-in methods"), signInsNote) { SignInMethodsPage() }
                         }
                         if session.user != nil {
-                            page("person.crop.circle.fill", "Account", "Sign out or delete your account") {
+                            page("person.crop.circle.fill", String(localized: "Account"), String(localized: "Sign out or delete your account")) {
                                 AccountPage(deleting: $deleting, close: { dismiss() })
                             }
                         }
@@ -175,7 +175,7 @@ struct ProfileView: View {
                     Text("Not signed in").font(Typo.display(26)).foregroundStyle(Ember.ink)
                 }
                 let cities = store.cities.filter { !$0.id.isEmpty && store.spots(in: $0) > 0 }.count
-                Text("\(store.spotCount) spots across \(cities) \(cities == 1 ? "city" : "cities")").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text("\(store.spotCount) spots across \(String(localized: "\(cities) cities"))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 SyncLine()
             }
         }
@@ -209,7 +209,7 @@ struct WalletRow: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                Text(types.current?.title ?? "Your eating type").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(types.current?.title ?? String(localized: "Your eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if added || card.inWallet {
@@ -238,7 +238,7 @@ struct AccountPage: View {
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
     var body: some View {
-        SettingsPage("Account") {
+        SettingsPage(String(localized: "Account")) {
             Section {
                 Button("Sign out") { confirmSignOut = true }
                     .disabled(deleting)
@@ -300,7 +300,7 @@ struct SettingsPage<Content: View>: View {
 struct SetupPage: View {
     @State private var sheet: SetupSheet?
     var body: some View {
-        SettingsPage("Get set up") {
+        SettingsPage(String(localized: "Get set up")) {
             SetupSection(sheet: $sheet)
         }
         .sheet(item: $sheet) { which in
@@ -317,7 +317,7 @@ struct PrivacyPage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     var body: some View {
-        SettingsPage("Privacy") {
+        SettingsPage(String(localized: "Privacy")) {
             if session.user != nil {
                 Section {
                     Toggle("Let friends see my visits", isOn: Binding(
@@ -360,7 +360,7 @@ struct PrivacyPage: View {
                             Label("Share my best spots", systemImage: "square.and.arrow.up")
                         }
                         // A link that lives in your Instagram or TikTok bio: every visitor sees your spots and the app.
-                        Button { UIPasteboard.general.url = url; Store.shared.banner = "Link copied. Paste it in your bio." } label: {
+                        Button { UIPasteboard.general.url = url; Store.shared.banner = String(localized: "Link copied. Paste it in your bio.") } label: {
                             Label("Copy link for your bio", systemImage: "link")
                         }
                     }
@@ -389,7 +389,7 @@ struct PrivacyPage: View {
 
 struct NotificationsPage: View {
     var body: some View {
-        SettingsPage("Notifications") {
+        SettingsPage(String(localized: "Notifications")) {
             WalkPastSettings()
             NotificationSettings()
         }
@@ -399,7 +399,7 @@ struct NotificationsPage: View {
 struct AppearancePage: View {
     @AppStorage("appearance") private var appearance = 2
     var body: some View {
-        SettingsPage("Appearance") {
+        SettingsPage(String(localized: "Appearance")) {
             Picker("Appearance", selection: $appearance) {
                 Text("System").tag(0); Text("Light").tag(1); Text("Dark").tag(2)
             }
@@ -413,7 +413,7 @@ struct DataPage: View {
     @EnvironmentObject var store: Store
     @State private var importing = false
     var body: some View {
-        SettingsPage("Your data") {
+        SettingsPage(String(localized: "Your data")) {
             Section {
                 // The file is written when you share it, not every time this screen draws.
                 DownloadSpotsButton()
@@ -423,7 +423,7 @@ struct DataPage: View {
                 Button { importing = true } label: { Label("Bring your lists", systemImage: "square.and.arrow.down.on.square") }
             } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
             Section {
-                Text("\(store.spotCount) \(store.spotCount == 1 ? "spot" : "spots") · \(store.visits.count) \(store.visits.count == 1 ? "visit" : "visits")")
+                Text(String(localized: "\(store.spotCount) spots") + " · " + String(localized: "\(store.visits.count) visits"))
                     .foregroundStyle(.secondary)
             } footer: { Text("Backed up to your account when you're signed in.") }
         }
@@ -433,7 +433,7 @@ struct DataPage: View {
 
 struct AboutPage: View {
     var body: some View {
-        SettingsPage("About") {
+        SettingsPage(String(localized: "About")) {
             Section {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }

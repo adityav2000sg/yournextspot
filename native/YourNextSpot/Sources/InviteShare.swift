@@ -19,12 +19,12 @@ struct InviteShareLink<Label: View>: View {
             Button { picking = true } label: { label() }
                 .sensoryFeedback(.impact(weight: .light), trigger: picking)
                 .sheet(isPresented: $picking) {
-                    StoryShareSheet(url: url, text: "Add me on Chili, where I keep my best restaurants, cafés and bars.",
-                                    title: first.isEmpty ? "Add me on Chili" : "Add \(first) on Chili")
+                    StoryShareSheet(url: url, text: String(localized: "Add me on Chili, where I keep my best restaurants, cafés and bars."),
+                                    title: first.isEmpty ? String(localized: "Add me on Chili") : String(localized: "Add \(first) on Chili"))
                         .presentationDragIndicator(.visible)
                 }
         } else {
-            ShareLink(item: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore(.invite).absoluteString)", label: label)
+            ShareLink(item: String(localized: "Add me on Chili, where I keep my best restaurants, cafés and bars. \(ShareLinks.appStore(.invite).absoluteString)"), label: label)
         }
     }
 }

@@ -72,22 +72,22 @@ final class WeatherPicks: ObservableObject {
         // Each line is written for the kind of place it lands on, so iced coffee never sells a dumpling house.
         if w.raining {
             place = pool.first
-            line = "Stay dry somewhere good."
+            line = String(localized: "Stay dry somewhere good.")
         } else if w.hot && evening {
             place = pool.first { $0.experience == .bar } ?? pool.first
-            line = place?.experience == .bar ? "Too hot to cook. Cold drinks, then." : "Too hot to cook. Let them do it."
+            line = place?.experience == .bar ? String(localized: "Too hot to cook. Cold drinks, then.") : String(localized: "Too hot to cook. Let them do it.")
         } else if w.hot {
             place = pool.first { $0.experience == .coffee } ?? pool.first
-            line = place?.experience == .coffee ? "Iced drink weather." : "Too hot out. Somewhere with proper aircon."
+            line = place?.experience == .coffee ? String(localized: "Iced drink weather.") : String(localized: "Too hot out. Somewhere with proper aircon.")
         } else if w.cold {
             place = pool.first { $0.experience == .restaurant } ?? pool.first
-            line = place?.experience == .restaurant ? "Something warm and very carby." : "Cold out. Somewhere cosy, then."
+            line = place?.experience == .restaurant ? String(localized: "Something warm and very carby.") : String(localized: "Cold out. Somewhere cosy, then.")
         } else if evening {
             place = pool.first { !vibes($0).isDisjoint(with: ["Rooftop", "Outdoor seats"]) } ?? pool.first { $0.experience == .bar } ?? pool.first
-            line = "Lovely out. Sit outside while you can."
+            line = String(localized: "Lovely out. Sit outside while you can.")
         } else {
             place = pool.first
-            line = "Nice day for it."
+            line = String(localized: "Nice day for it.")
         }
         return place.map { ($0, line) }
     }

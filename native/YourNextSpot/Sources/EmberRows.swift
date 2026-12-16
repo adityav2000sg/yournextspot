@@ -87,8 +87,8 @@ struct EmberSection<Content: View>: View {
 /// A screen or section whose load didn't come back: says so, with Retry, instead of looking empty.
 /// Reads stay quiet everywhere else; this is for places where empty would be a lie ("No friends yet").
 struct LoadFailedRow: View {
-    var title = "Couldn't load this."
-    var subtitle: String? = "Check your connection, then try again."
+    var title = String(localized: "Couldn't load this.")
+    var subtitle: String? = String(localized: "Check your connection, then try again.")
     var retry: () async -> Void
     @State private var trying = false
     var body: some View {

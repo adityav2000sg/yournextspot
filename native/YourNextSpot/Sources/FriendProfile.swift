@@ -228,17 +228,17 @@ struct FriendProfileView: View {
                 if !store.friends.contains(where: { $0.id == friend.id }) && !store.friends.isEmpty {
                     typeHero(s)
                     if store.incoming.contains(where: { $0.id == friend.id }) {
-                        note("\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots.")
-                        EmberButton(title: "Accept", icon: "checkmark") { Task { await store.acceptRequest(friend) } }
+                        note(String(localized: "\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots."))
+                        EmberButton(title: String(localized: "Accept"), icon: "checkmark") { Task { await store.acceptRequest(friend) } }
                     } else if store.outgoing.contains(where: { $0.id == friend.id }) {
-                        note("You've asked to be friends. Their spots show up here when they say yes.")
+                        note(String(localized: "You've asked to be friends. Their spots show up here when they say yes."))
                         RequestedButton(friend: friend)
                     } else {
-                        note("You're not friends any more, so their spots are hidden.")
+                        note(String(localized: "You're not friends any more, so their spots are hidden."))
                     }
                 } else if !s.sharing {
                     typeHero(s)
-                    note("Keeps their visits to themselves.")
+                    note(String(localized: "Keeps their visits to themselves."))
                 } else {
                     if let t = taste(s) {
                         TasteMatchHero(friend: friend, taste: t, onShare: { shareMatch(t) })
@@ -268,7 +268,7 @@ struct FriendProfileView: View {
                     } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel("Report or block \(friend.name)")
                     .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
-                        ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Misleading", "misleading"), ("Something else", "other")], id: \.1) { label, reason in
+                        ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                             Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }
                         }
                     }
@@ -306,7 +306,7 @@ struct FriendProfileView: View {
 
     private func shareCard(_ t: FriendProfile.Taste) -> TasteShareCard? {
         guard let a = t.agreement, t.shared >= TasteMatch.threshold else { return nil }
-        let me = session.user?.displayName.map(TasteMatch.first).flatMap { $0.isEmpty ? nil : $0 } ?? "Me"
+        let me = session.user?.displayName.map(TasteMatch.first).flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Me")
         let hue = session.user.map { Friend(id: $0.id, name: me, avatarVersion: nil).hue } ?? 0.3
         return TasteShareCard(me: me, meHue: hue, friend: friend, agreement: a, loved: t.bothLoved.prefix(3).map(\.name))
     }
@@ -319,8 +319,8 @@ struct FriendProfileView: View {
     private func present(_ card: TasteShareCard) {
         let v = TasteMatch.verdict(card.agreement)
         RichShare.present(image: TasteShareCard.image(card), url: nil,
-                          text: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name).",
-                          title: "Our taste match")
+                          text: String(localized: "\(TasteMatch.first(friend.name)) and I are a \(card.agreement)% taste match on Chili. \(v.name)."),
+                          title: String(localized: "Our taste match"))
     }
 
     private func header(_ s: FriendSummary) -> some View {
@@ -344,7 +344,7 @@ struct FriendProfileView: View {
             // Their top cred, the same quiet way as yours: one line of plain text, nothing more next to the taste match.
             let also = Cred.also(t.creds, max: 1)
             TypeHero(key: t.key, title: t.name, card: t.card,
-                     eyebrow: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type",
+                     eyebrow: String(localized: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type"),
                      also: also, height: also == nil ? 300 : 330, textTop: 120)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
@@ -352,18 +352,17 @@ struct FriendProfileView: View {
 
     private func stats(_ s: FriendSummary) -> some View {
         HStack(spacing: 0) {
-            stat(s.spots, s.spots == 1 ? "spot" : "spots")
+            stat(s.spots, countLabel(String(localized: "\(s.spots) spots")))
             Divider().frame(height: 34)
-            stat(s.cities, s.cities == 1 ? "city" : "cities")
+            stat(s.cities, countLabel(String(localized: "\(s.cities) cities")))
             Divider().frame(height: 34)
-            stat(s.monthSpots, "this month")
+            stat(s.monthSpots, String(localized: "this month"))
         }
         .padding(.vertical, 14)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(.bottom, s.partial ? 22 : 0)
         .overlay(alignment: .bottomLeading) {
-            if s.partial {
-                Text("From their latest posts").font(.caption2).foregroundStyle(.tertiary).padding(.leading, 14).offset(y: 18)
-            }
+            if s.partial { Text("From their latest posts").font(.caption).foregroundStyle(.secondary).padding(.leading, 14) }
         }
     }
 
@@ -428,7 +427,7 @@ struct FriendProfileView: View {
 
     private func citiesRow(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            SectionHeader(title: "Cities")
+            SectionHeader(title: String(localized: "Cities"))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(s.cityRows, id: \.self) { c in
@@ -460,7 +459,7 @@ struct FriendProfileView: View {
         let total = max(s.bothBeen.count, profiles.bothCount(friend) ?? 0)
         return VStack(alignment: .leading, spacing: Theme.inside) {
             HStack {
-                SectionHeader(title: "You've both been")
+                SectionHeader(title: String(localized: "You've both been"))
                 Spacer()
                 if total > 3 {
                     NavigationLink {
@@ -483,7 +482,7 @@ struct FriendProfileView: View {
     private func recent(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             let visits = s.visits.filter { inCity($0.place) }
-            SectionHeader(title: city.map { "Recent in \($0)" } ?? "Recent spots")
+            SectionHeader(title: city.map { String(localized: "Recent in \($0)") } ?? String(localized: "Recent spots"))
             if visits.isEmpty {
                 Text(city == nil ? "Nothing logged yet." : "Nothing in \(city ?? "") yet.").font(Typo.secondary).foregroundStyle(.secondary)
             } else {
@@ -519,9 +518,9 @@ struct CompactVisitRow: View {
     var showName = false
     private var shortWhen: String {
         let s = Date.now.timeIntervalSince(visit.createdAt)
-        if s < 60 { return "Now" }
-        if s < 3600 { return "\(Int(s / 60))m" }
-        if s < 86400 { return "\(Int(s / 3600))h" }
+        if s < 60 { return String(localized: "Now") }
+        if s < 3600 { return String(localized: "\(Int(s / 60))m") }
+        if s < 86400 { return String(localized: "\(Int(s / 3600))h") }
         return visit.when
     }
     var body: some View {
@@ -561,7 +560,7 @@ struct BothBeenRow: View {
             guard let v, let r = Rating(rawValue: v) else { return nil }
             return "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")
         }
-        return [part("You", both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: " · ")
+        return [part(String(localized: "You"), both.mine, both.myVisits), part(first, both.theirs, both.theirVisits)].compactMap { $0 }.joined(separator: " · ")
     }
     var body: some View {
         HStack(spacing: 12) {

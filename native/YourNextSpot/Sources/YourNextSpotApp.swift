@@ -350,7 +350,7 @@ struct RootView: View {
         if let guest {
             if API.token == nil && !AppConfig.demo || onboarding {
                 UserDefaults.standard.set(guest, forKey: "outing.waiting")
-                if API.token == nil, !onboarding { store.banner = "Sign in from your profile and their visit will be waiting." }
+                if API.token == nil, !onboarding { store.banner = String(localized: "Sign in from your profile and their visit will be waiting.") }
                 return
             }
             claimGuest(guest)
@@ -385,10 +385,10 @@ struct RootView: View {
         // Not signed in yet, or still in onboarding: the request waits and shows the moment you're in.
         if API.token == nil || onboarding {
             UserDefaults.standard.set([code, key ?? ""], forKey: "invite.waiting")
-            if API.token == nil, !onboarding { store.banner = "Sign in from your profile and their request will be waiting." }
+            if API.token == nil, !onboarding { store.banner = String(localized: "Sign in from your profile and their request will be waiting.") }
             return
         }
-        if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { store.banner = "That's your own invite. Send it to a friend."; return }
+        if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { store.banner = String(localized: "That's your own invite. Send it to a friend."); return }
         pendingInvite = InviteAsk(code: code, key: key)
     }
 
@@ -549,7 +549,7 @@ struct TopBar: View {
                 }
             }
             Spacer()
-            RoundIconButton(icon: "magnifyingglass", label: "Search and add") { showSearch = true }
+            RoundIconButton(icon: "magnifyingglass", label: String(localized: "Search and add")) { showSearch = true }
             Button { showProfile = true } label: {
                 if let u = session.user, u.avatarVersion != nil {
                     Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: 40)
@@ -605,7 +605,7 @@ struct BannerStack: View {
     var body: some View {
         VStack(spacing: 8) {
             if !net.online {
-                Toast(icon: "wifi.slash", text: "You're offline. Keep logging, we'll sync when you're back.")
+                Toast(icon: "wifi.slash", text: String(localized: "You're offline. Keep logging, we'll sync when you're back."))
             }
             if let u = store.undoOffer {
                 UndoToast(text: u.text) { store.undo() }

@@ -118,7 +118,7 @@ struct PlacePage: View {
                     // For the venue: print it, or send it to them. It points people to Chili.
                     Button("Table card for the venue", systemImage: "qrcode") {
                         RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
-                                          text: "\(enriched.name) on Chili", title: "\(enriched.name) table card")
+                                          text: String(localized: "\(enriched.name) on Chili"), title: String(localized: "\(enriched.name) table card"))
                     }
                     if scene != nil {
                         Button(showStreet ? "Back to the photo" : "See the street", systemImage: showStreet ? "photo" : "binoculars") {
@@ -157,7 +157,7 @@ struct PlacePage: View {
         .tint(Ember.ink)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? "I've been! Log it" : "Log round \(history.count + 1)", icon: history.isEmpty ? "plus" : nil) { sheet = .log }
+                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = .log }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 10).padding(.bottom, 6)
             .readableColumn()
@@ -200,8 +200,8 @@ struct PlacePage: View {
             }
             await load()
         }
-        .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? "Delete this visit and its photos?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable("Deleted your visit to \(d.place.name)") { store.deleteVisit(d) } } } }
+        .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }
         }
         .sensoryFeedback(.selection, trigger: opened)
         .fullScreenCover(item: $viewing) { v in MediaViewer(items: v.items, start: v.start) }
@@ -240,7 +240,7 @@ struct PlacePage: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if !showStreet, ownPhoto == nil, let src = PlaceImages.shared.source(place, size: CGSize(width: 900, height: 1000)), PlaceImages.isReal(src) {
-                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 1000)) ?? "Google") : src == .website ? "Their website" : "Wikimedia")
+                    Text(src == .google ? (PlaceImages.shared.credit(place, size: CGSize(width: 900, height: 1000)) ?? "Google") : src == .website ? String(localized: "Their website") : "Wikimedia")
                         .scaledFont(10, .medium).foregroundStyle(Ember.ink3)
                         .padding(.horizontal, Theme.margin).padding(.bottom, 8)
                 }
@@ -248,7 +248,7 @@ struct PlacePage: View {
             if !showStreet {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(place.name).font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
-                    Text([place.experience.single, enriched.realCuisine ?? "", place.area.ifEmpty(place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([loc(place.experience.single), loc(enriched.realCuisine ?? ""), place.area.ifEmpty(place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
                     if diet.fitsClearly(enriched) { FitsYouChip().padding(.top, 2).transition(.opacity) }
@@ -257,7 +257,7 @@ struct PlacePage: View {
                             Circle().fill(v.rating == .obsessed ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)
                                 .shadow(color: Ember.glow.opacity(v.rating == .obsessed ? 0.7 : 0), radius: 5)
                             Text(v.rating.word).foregroundStyle(Ember.ink)
-                            Text("· " + (history.count == 1 ? "been once" : "been \(history.count) times")).foregroundStyle(Ember.ink2)
+                            Text("· " + (history.count == 1 ? String(localized: "been once") : String(localized: "been \(history.count) times"))).foregroundStyle(Ember.ink2)
                         }
                         .font(.system(.subheadline, weight: .medium))
                         .padding(.top, 2)
@@ -281,14 +281,14 @@ struct PlacePage: View {
             Hairline()
             hoursRow
             if let order { Hairline(); line(order.label, order.text) }
-            if let sp = Usual(history).spend { Hairline(); line(history.count > 1 ? "You spend about" : "You spent", sp) }
-            if let v = history.first { Hairline(); line("Last went", v.date) }
+            if let sp = Usual(history).spend { Hairline(); line(history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp) }
+            if let v = history.first { Hairline(); line(String(localized: "Last went"), v.date) }
             if let c = Here.shared.last {
                 let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
-                Hairline(); line("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)))
+                Hairline(); line(String(localized: "From you"), Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)))
             }
-            if let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
-                Hairline(); line("Pay", pay.text)
+            if let pay = info?.facts.first(where: { f in ["Apple Pay", "Contactless", "Card only", "Cash only"].contains { $0 == f.text || loc($0) == f.text } }) {
+                Hairline(); line(String(localized: "Pay"), loc(pay.text))
             }
             ForEach(Array(fv.enumerated()), id: \.element.id) { i, f in
                 Hairline()
@@ -375,7 +375,7 @@ struct PlacePage: View {
             roundActions
             if let l = bookLink {
                 VStack(spacing: 6) {
-                    EmberButton(title: "Book a table", icon: "calendar") { sheet = .web(l.url) }
+                    EmberButton(title: String(localized: "Book a table"), icon: "calendar") { sheet = .web(l.url) }
                         .accessibilityHint("Opens \(l.platform)")
                     Text("On \(l.platform). Chili never charges for this.").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
@@ -387,14 +387,14 @@ struct PlacePage: View {
 
     private var roundActions: some View {
         HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: "Directions") { chooseMaps = true }
+            RoundAction(icon: "arrow.triangle.turn.up.right.diamond", label: String(localized: "Directions")) { chooseMaps = true }
                 .frame(maxWidth: .infinity)
                 .confirmationDialog("Open in", isPresented: $chooseMaps) {
                     Button("Apple Maps") { Trips.shared.start(enriched); mapsItem.openInMaps() }
                     Button("Google Maps") { Trips.shared.start(enriched); openGoogleMaps() }
                 }
             if place.experience != .coffee, bookLink == nil {
-                RoundAction(icon: "calendar", label: "Book") { booking = true }
+                RoundAction(icon: "calendar", label: String(localized: "Book")) { booking = true }
                     .frame(maxWidth: .infinity)
                     .sheet(isPresented: $booking) {
                         BookSheet(place: place, link: bookLink, phone: item?.phoneNumber, site: item?.url,
@@ -402,7 +402,7 @@ struct PlacePage: View {
                             .presentationDetents([.medium]).presentationBackground(Theme.ground)
                     }
             }
-            RoundAction(icon: "phone", label: "Call") {
+            RoundAction(icon: "phone", label: String(localized: "Call")) {
                 if let p = item?.phoneNumber?.filter({ "+0123456789".contains($0) }), let url = URL(string: "tel:\(p)") { UIApplication.shared.open(url) }
             }
             .disabled(item?.phoneNumber == nil)
@@ -419,7 +419,7 @@ struct PlacePage: View {
         let u = Usual(history)
         guard let o = u.topOrder else { return nil }
         let had = u.orderCount > 1 ? o : (OrderText.summary(history.first { $0.order != nil }?.order) ?? o)
-        return (u.orderCount > 1 ? "Your usual" : "You had", had)
+        return (u.orderCount > 1 ? String(localized: "Your usual") : String(localized: "You had"), had)
     }
 
     /// Many venues list only a social page as their "website": say which.
@@ -427,12 +427,12 @@ struct PlacePage: View {
         let host = item?.url?.host()?.lowercased() ?? ""
         if host.contains("facebook") { return "Facebook" }
         if host.contains("instagram") { return "Instagram" }
-        return "Website"
+        return String(localized: "Website")
     }
 
     private var historySection: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            EmberTitle(title: "Your visits")
+            EmberTitle(title: String(localized: "Your visits"))
             ForEach(history) { v in
                 VisitPoster(visit: v, onPhoto: { viewing = Viewing(items: MediaItem.of(v), start: $0) }) {
                     Button("Edit", systemImage: "pencil") { sheet = .edit(v) }
@@ -456,7 +456,7 @@ struct PlacePage: View {
         let fv = store.friendVisits.filter { $0.place.id == place.id }
         if !fv.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
-                SectionHeader(title: "Friends who've been")
+                SectionHeader(title: String(localized: "Friends who've been"))
                 ForEach(fv) { f in
                     // Tap a friend to see their visit here.
                     ZoomLink(value: Route.friendVisit(f)) {
@@ -483,15 +483,15 @@ struct PlacePage: View {
 
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            EmberTitle(title: "Details")
+            EmberTitle(title: String(localized: "Details"))
             Button { chooseMaps = true } label: { smallMap.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)) }.buttonStyle(.pressable)
             VStack(spacing: 0) {
-                InfoRow(icon: "mappin.and.ellipse", label: "Address", value: address, chevron: true) {
+                InfoRow(icon: "mappin.and.ellipse", label: String(localized: "Address"), value: address, chevron: true) {
                     if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }
                 }
                 if let ig = info?.instagram {
                     Hairline()
-                    InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? "Open" : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
+                    InfoRow(icon: "camera", label: "Instagram", value: ig.lastPathComponent.isEmpty ? String(localized: "Open") : "@" + ig.lastPathComponent) { UIApplication.shared.open(ig) }
                 }
             }
         }
@@ -537,21 +537,23 @@ struct PlacePage: View {
     private var glanceStats: [(label: String, value: String, color: Color)] {
         var out: [(String, String, Color)] = []
         if let sp = Usual(history).spend {
-            out.append((history.count > 1 ? "You spend about" : "You spent", sp, Theme.ink))
+            out.append((history.count > 1 ? String(localized: "You spend about") : String(localized: "You spent"), sp, Theme.ink))
         }
         if let st = hours?.status(in: item?.timeZone) {
-            let short = st.text.replacingOccurrences(of: "Open · closes ", with: "Till ")
+            var short = st.text.replacingOccurrences(of: "Open · closes ", with: "Till ")
                 .replacingOccurrences(of: "Closed · opens ", with: "Opens ")
                 .replacingOccurrences(of: "Open 24 hours", with: "24 hours")
-            out.append(("Hours", short, st.open ? Color.green : Theme.primary))
+            // Another language: what comes after "Open · ", on its own.
+            if let dot = short.range(of: " · ") { short = short[dot.upperBound...].prefix(1).uppercased() + String(short[dot.upperBound...].dropFirst()) }
+            out.append((String(localized: "Hours"), short, st.open ? Color.green : Theme.primary))
         }
         if let c = Here.shared.last {
             let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
-            out.append(("From you", Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
+            out.append((String(localized: "From you"), Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)), Theme.ink))
         }
 
-        if out.count < 3, let pay = info?.facts.first(where: { ["Apple Pay", "Contactless", "Card only", "Cash only"].contains($0.text) }) {
-            out.append(("Pay", pay.text, Theme.ink))
+        if out.count < 3, let pay = info?.facts.first(where: { f in ["Apple Pay", "Contactless", "Card only", "Cash only"].contains { $0 == f.text || loc($0) == f.text } }) {
+            out.append((String(localized: "Pay"), loc(pay.text), Theme.ink))
         }
         return out.prefix(3).map { (label: $0.0, value: $0.1, color: $0.2) }
     }
@@ -561,10 +563,10 @@ struct PlacePage: View {
         let facts = info?.facts ?? []
         if !facts.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
-                EmberTitle(title: "Good to know")
+                EmberTitle(title: String(localized: "Good to know"))
                 FlowLayout(spacing: 8) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
-                        Label(f.text, systemImage: f.icon)
+                        Label(loc(f.text), systemImage: f.icon)
                             .scaledFont(14, .medium, cap: 1.8).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 12).frame(minHeight: 34)
                             .glass(Capsule(), shadow: false)
@@ -584,7 +586,7 @@ struct PlacePage: View {
                         Text("Hours").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
                         let st = h.status(in: item?.timeZone)
-                        Text(st?.text ?? "See the week").font(.system(.body)).foregroundStyle(st?.open == false ? Ember.link : Ember.ink)
+                        Text(st?.text ?? String(localized: "See the week")).font(.system(.body)).foregroundStyle(st?.open == false ? Ember.link : Ember.ink)
                         Image(systemName: "chevron.down").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
                             .rotationEffect(.degrees(showWeek ? 180 : 0))
                     }
@@ -598,7 +600,7 @@ struct PlacePage: View {
                             HStack {
                                 Text(row.day).frame(width: 48, alignment: .leading)
                                 Spacer()
-                                Text(row.hours).foregroundStyle(row.hours == "Closed" ? Ember.ink3 : Ember.ink)
+                                Text(loc(row.hours)).foregroundStyle(row.hours == "Closed" || row.hours == loc("Closed") ? Ember.ink3 : Ember.ink)
                             }
                             .font(.system(.subheadline, weight: i == today ? .semibold : .regular))
                             .foregroundStyle(i == today ? Ember.link : Ember.ink2)
@@ -611,10 +613,10 @@ struct PlacePage: View {
                 }
             }
         } else if let raw = info?.hours {
-            line("Hours", raw.replacingOccurrences(of: "; ", with: "\n"))
+            line(String(localized: "Hours"), raw.replacingOccurrences(of: "; ", with: "\n"))
         } else {
             Button { if let item { placeCard = item } } label: {
-                line("Hours", info == nil && loadingInfo ? "Checking…" : item == nil ? "Not listed" : "Not listed. Tap for Apple Maps")
+                line(String(localized: "Hours"), info == nil && loadingInfo ? String(localized: "Checking…") : item == nil ? String(localized: "Not listed") : String(localized: "Not listed. Tap for Apple Maps"))
             }
             .buttonStyle(.row)
             .disabled(item == nil)
@@ -632,7 +634,7 @@ struct PlacePage: View {
 
     private var address: String {
         guard let p = item?.placemark else {
-            return lookupFailed ? "Couldn't find the address. Tap to try again" : "Finding the address…"
+            return lookupFailed ? String(localized: "Couldn't find the address. Tap to try again") : String(localized: "Finding the address…")
         }
         let line = [p.subThoroughfare, p.thoroughfare].compactMap { $0 }.joined(separator: " ")
         return [line, p.locality, p.postalCode].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -816,7 +818,7 @@ struct CoverPicker: View {
         do {
             let o = try await PlaceImages.shared.coverCandidates(place)
             options = o
-            if o.candidates.isEmpty { error = "Google has no photos of this place." }
+            if o.candidates.isEmpty { error = String(localized: "Google has no photos of this place.") }
             await withTaskGroup(of: (Int, UIImage?).self) { group in
                 for c in o.candidates {
                     group.addTask {
@@ -827,7 +829,7 @@ struct CoverPicker: View {
                 for await (rank, img) in group { if let img { images[rank] = img } }
             }
         } catch {
-            self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't load the photos. Try again later."
+            self.error = (error as? LocalizedError)?.errorDescription ?? String(localized: "Couldn't load the photos. Try again later.")
         }
     }
 
@@ -840,7 +842,7 @@ struct CoverPicker: View {
             onPicked()
             dismiss()
         } catch {
-            self.error = (error as? LocalizedError)?.errorDescription ?? "Couldn't save the cover. Try again."
+            self.error = (error as? LocalizedError)?.errorDescription ?? String(localized: "Couldn't save the cover. Try again.")
         }
     }
 }
@@ -905,7 +907,7 @@ struct VisitPoster<Actions: View>: View {
                     Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()
                 }
                 if !visit.vibes.isEmpty {
-                    Text(visit.vibes.joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor)
+                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor)
                 }
             }
             .padding(16)
@@ -952,7 +954,7 @@ struct VisitPoster<Actions: View>: View {
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(.white, in: Capsule())
                 .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                Text("\(visit.date) · \(visit.moment)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
+                Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
             }
             .padding(14)
             .allowsHitTesting(false)
@@ -974,7 +976,7 @@ struct VisitPoster<Actions: View>: View {
                     .padding(.horizontal, 9).padding(.vertical, 5)
                     .background(.black.opacity(0.4), in: Capsule())
                     .padding(12)
-                    .accessibilityLabel(visit.videoFiles.count == 1 ? "1 video" : "\(visit.videoFiles.count) videos")
+                    .accessibilityLabel("\(visit.videoFiles.count) videos")
             }
         }
         .overlay(alignment: .topTrailing) {

@@ -62,6 +62,7 @@ struct WrappedData {
         let month = top(vs.map { cal.component(.month, from: $0.visitDate) })
         let obsessed = vs.filter { $0.rating == .obsessed }.count
         let share = vs.isEmpty ? 0 : Double(obsessed) / Double(vs.count)
+        // Kept in English (it goes on your Hot Takes page too) and translated where it's drawn.
         let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
         let crew = top(vs.flatMap(\.with))
         let split = Experience.allCases.map { e in (e, vs.filter { $0.place.experience == e }.count) }
@@ -94,9 +95,9 @@ struct WrappedData {
     }
 
     /// What the year-end recap is called. One place to change it.
-    static let name = "Hot Takes"
+    static let name = String(localized: "Hot Takes")
     /// How the year's recap is written: "Your 2026 Hot Takes".
-    static func title(_ year: Int) -> String { "Your \(String(year)) \(name)" }
+    static func title(_ year: Int) -> String { String(localized: "Your \(String(year)) Hot Takes") }
 
     /// November: the recap is coming. Counts down to 1 December.
     static var teaser: Bool {
@@ -295,9 +296,9 @@ struct WrappedView: View {
         .sheet(item: Binding(get: { shareImage.map(IdentifiedImage.init) }, set: { shareImage = $0?.image })) { item in
             VStack(spacing: 18) {
                 RichShareButton(image: { item.image }, url: nil,
-                                text: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)",
-                                title: "My \(String(d.year)) on Chili") {
-                    Label("Share my \(String(d.year)) \(WrappedData.name)", systemImage: "square.and.arrow.up").font(Typo.headline)
+                                text: String(localized: "My \(String(d.year)) in spots, on Chili: \((hotLink ?? HotTakesLink.cached(d.year) ?? ShareLinks.appStore(.story)).absoluteString)"),
+                                title: String(localized: "My \(String(d.year)) on Chili")) {
+                    Label("Share my \(String(d.year)) Hot Takes", systemImage: "square.and.arrow.up").font(Typo.headline)
                 }
                 // The year as a 15-second map video, for Reels, TikTok and Stories: a quiet line well under the share button.
                 if YearVideo.available(store: store, year: d.year) { YearVideoButton(year: d.year) }
@@ -346,11 +347,11 @@ struct WrappedView: View {
         add({ HTGlow(at: .topLeading, radius: 560, strength: 0.5) }) {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                HTKicker(text: "This year you went out")
+                HTKicker(text: String(localized: "This year you went out"))
                 CountUp(value: d.visits, font: Typo.display(170)).foregroundStyle(Ember.hotNight)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .shadow(color: Ember.ember.opacity(0.45), radius: 26)
-                Text("times, to \(d.spots) different \(d.spots == 1 ? "spot" : "spots").").font(Typo.display(30)).tracking(-0.9)
+                Text("times, to \(d.spots) different spots.").font(Typo.display(30)).tracking(-0.9)
                     .fixedSize(horizontal: false, vertical: true)
                 if d.firstTimers > 0 {
                     Text("\(d.firstTimers) of them brand new to you. Adventurous.").font(Typo.body).foregroundStyle(HT.cream2)
@@ -370,8 +371,8 @@ struct WrappedView: View {
             }) {
                 VStack(alignment: .leading, spacing: 12) {
                     Spacer()
-                    HTKicker(text: "Cuisine of the year", color: Ember.c(0xFFC49A))
-                    Text(c.name).font(Typo.display(92)).tracking(-3.5).lineLimit(2).minimumScaleFactor(0.45)
+                    HTKicker(text: String(localized: "Cuisine of the year"), color: Ember.c(0xFFC49A))
+                    Text(loc(c.name)).font(Typo.display(92)).tracking(-3.5).lineLimit(2).minimumScaleFactor(0.45)
                     Text(c.count >= 5 ? "\(c.count) times. At this point it's a personality trait." : "\(c.count) times. A pattern is forming.")
                         .font(Typo.display(24)).tracking(-0.6).foregroundStyle(HT.cream.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
@@ -396,7 +397,7 @@ struct WrappedView: View {
             }) {
                 VStack(alignment: .leading, spacing: 4) {
                     Spacer()
-                    HTKicker(text: "Your number one")
+                    HTKicker(text: String(localized: "Your number one"))
                     Text("1").font(Typo.display(180)).tracking(-6).foregroundStyle(Ember.hotNight)
                         .shadow(color: Ember.ember.opacity(0.55), radius: 26)
                         .padding(.bottom, -18)
@@ -418,7 +419,7 @@ struct WrappedView: View {
             }) {
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer()
-                    HTKicker(text: "Your world")
+                    HTKicker(text: String(localized: "Your world"))
                     Text(d.cities.count == 1 ? "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
                         .font(Typo.display(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                     HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
@@ -432,15 +433,15 @@ struct WrappedView: View {
             add({ HTGlow(at: .topTrailing, color: HT.saffron, radius: 520, strength: 0.42) }) {
                 VStack(alignment: .leading, spacing: 6) {
                     Spacer()
-                    HTKicker(text: "Peak hunger")
+                    HTKicker(text: String(localized: "Peak hunger"))
                     Text("You're a").font(Typo.display(34)).tracking(-1)
-                    Text(m.name.lowercased()).font(Typo.display(96)).tracking(-4).foregroundStyle(Ember.hotNight)
+                    Text(loc(m.name).lowercased()).font(Typo.display(96)).tracking(-4).foregroundStyle(Ember.hotNight)
                         .lineLimit(1).minimumScaleFactor(0.45)
                     Text("person. \(m.share)% of your outings.").font(Typo.display(28)).tracking(-0.8)
                     if d.months.count == 12, d.months.contains(where: { $0 > 0 }) {
                         HTMonths(months: d.months).padding(.top, 30)
                         if let mo = d.month {
-                            Text("\(mo.name) was your hungriest month, with \(mo.visits) \(mo.visits == 1 ? "visit" : "visits").")
+                            Text("\(mo.name) was your hungriest month, with \(mo.visits) visits.")
                                 .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 8)
                         }
                     }
@@ -453,19 +454,19 @@ struct WrappedView: View {
         add({ HTGlow(at: .bottom, color: Ember.wine, radius: 560, strength: 0.9) }) {
             VStack(alignment: .leading, spacing: 10) {
                 Spacer()
-                HTKicker(text: "Critic type")
-                Text(d.critic + ".").font(Typo.display(58)).tracking(-2).lineLimit(2).minimumScaleFactor(0.6)
+                HTKicker(text: String(localized: "Critic type"))
+                Text(loc(d.critic) + ".").font(Typo.display(58)).tracking(-2).lineLimit(2).minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
                 if d.verdicts.count == 5, d.verdicts.contains(where: { $0 > 0 }) {
                     HTVerdicts(counts: d.verdicts).padding(.top, 20)
                 }
-                Text(d.obsessed == 0 ? "Nothing made you Obsessed this year. Next year, surely." : "\(d.obsessed) \(d.obsessed == 1 ? "spot" : "spots") made you Obsessed. They should frame that.")
+                Text(d.obsessed == 0 ? "Nothing made you Obsessed this year. Next year, surely." : "\(d.obsessed) spots made you Obsessed. They should frame that.")
                     .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 12)
                 if let c = d.crew {
                     VStack(alignment: .leading, spacing: 2) {
-                        HTKicker(text: "Partner in crime")
+                        HTKicker(text: String(localized: "Partner in crime"))
                         Text(c.name).font(Typo.display(30)).tracking(-0.9)
-                        Text("\(c.visits) \(c.visits == 1 ? "outing" : "outings") together.").font(Typo.body).foregroundStyle(HT.cream2)
+                        Text("\(c.visits) outings together.").font(Typo.body).foregroundStyle(HT.cream2)
                     }
                     .padding(.top, 22)
                 }
@@ -653,7 +654,7 @@ struct WrappedSummaryCard: View {
     private func posterFacts(_ facts: [String], _ t: (place: Place, visits: Int, rating: Rating)) -> some View {
         let meta = facts.filter { !$0.isEmpty }.joined(separator: " · ")
         return (Text(meta.isEmpty ? "" : meta + " · ").foregroundStyle(HT.cream2)
-                + Text(t.visits > 1 ? "\(t.rating.word), \(t.visits) visits" : t.rating.word).foregroundStyle(HT.kicker))
+                + Text(t.visits > 1 ? String(localized: "\(t.rating.word), \(t.visits) visits") : t.rating.word).foregroundStyle(HT.kicker))
             .font(.system(size: 14, weight: .medium)).lineLimit(1).fixedSize()
     }
 
@@ -666,7 +667,7 @@ struct WrappedSummaryCard: View {
                 Text(String(d.year)).font(heading(20)).foregroundStyle(Ember.hotNight)
             }
             Spacer(minLength: 18)
-            Text(d.top3.count > 1 ? "My top \(d.top3.count == 2 ? "two" : "three")" : "My number one").font(heading(42)).tracking(-1.4)
+            Text(d.top3.count > 2 ? "My top three" : d.top3.count == 2 ? "My top two" : "My number one").font(heading(42)).tracking(-1.4)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text("of \(String(d.year))").font(heading(42)).tracking(-1.4).foregroundStyle(Ember.hotNight)
             Spacer(minLength: 22)
@@ -681,7 +682,7 @@ struct WrappedSummaryCard: View {
                             Text(t.place.name).font(heading(i == 0 ? 28 : 23)).tracking(-0.6)
                                 .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                             // Never cut off with "…" on a card people share: drop the area, then the cuisine, before the verdict.
-                            let kind = t.place.realCuisine ?? t.place.experience.single
+                            let kind = loc(t.place.realCuisine ?? t.place.experience.single)
                             let area = t.place.area.ifEmpty(t.place.cityName)
                             ViewThatFits(in: .horizontal) {
                                 posterFacts([kind, area], t)
@@ -696,14 +697,14 @@ struct WrappedSummaryCard: View {
             Spacer(minLength: 18)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(d.spots)").font(heading(28)).foregroundStyle(Ember.hotNight)
-                Text(d.spots == 1 ? "spot" : "spots").font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
+                Text(countWord(d.spots, String(localized: "\(d.spots) spots"))).font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 if !d.cities.isEmpty {
                     Text("·").foregroundStyle(HT.cream2)
                     Text("\(d.cities.count)").font(heading(28)).foregroundStyle(Ember.hotNight)
-                    Text(d.cities.count == 1 ? "city" : "cities").font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
+                    Text(countWord(d.cities.count, String(localized: "\(d.cities.count) cities"))).font(.system(size: 15, weight: .medium)).foregroundStyle(HT.cream2)
                 }
             }
-            hotTakesFooter(link, "What's your top three? Get Chili.").padding(.top, 6)
+            hotTakesFooter(link, String(localized: "What's your top three? Get Chili.")).padding(.top, 6)
         }
         .foregroundStyle(HT.cream)
         .padding(26)
@@ -737,14 +738,14 @@ struct WrappedFactsCard: View {
             Text(d.spots == 1 ? "spot this year" : "spots this year").font(heading(26)).tracking(-0.8)
             Spacer(minLength: 16)
             VStack(alignment: .leading, spacing: 12) {
-                if let n1 = d.number1 { fact("Number one", n1.place.name) }
-                if let c = d.topCuisine { fact("Cuisine of the year", c.name) }
-                if let m = d.moment { fact("Peak hunger", m.name) }
-                fact("Critic type", d.critic)
-                if !d.cities.isEmpty { fact(d.cities.count == 1 ? "City" : "Cities", d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
+                if let n1 = d.number1 { fact(String(localized: "Number one"), n1.place.name) }
+                if let c = d.topCuisine { fact(String(localized: "Cuisine of the year"), loc(c.name)) }
+                if let m = d.moment { fact(String(localized: "Peak hunger"), loc(m.name)) }
+                fact(String(localized: "Critic type"), loc(d.critic))
+                if !d.cities.isEmpty { fact(d.cities.count == 1 ? String(localized: "City") : String(localized: "Cities"), d.cities.prefix(3).map(\.name).joined(separator: ", ")) }
             }
             Spacer(minLength: 16)
-            hotTakesFooter(link, "What's your year look like? Get Chili.")
+            hotTakesFooter(link, String(localized: "What's your year look like? Get Chili."))
         }
         .foregroundStyle(HT.cream)
         .padding(24)

@@ -103,7 +103,7 @@ struct DishListEditor: View {
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
                 // UIKit's field, so Return adds the dish and the keyboard stays up for the next one.
-                KeepTypingField(placeholder: items.isEmpty ? placeholder : "Add a dish", text: $draft,
+                KeepTypingField(placeholder: items.isEmpty ? placeholder : String(localized: "Add a dish"), text: $draft,
                                 tint: UIColor(tint), onReturn: { add() }, onEnd: { add() })
                     .frame(minHeight: 24)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {

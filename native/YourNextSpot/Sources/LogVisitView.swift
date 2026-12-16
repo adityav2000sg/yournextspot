@@ -86,14 +86,14 @@ struct LogVisitView: View {
 
     private var dayWord: String {
         let cal = Calendar.current
-        if cal.isDateInToday(visitDate) { return "Today" }
-        if cal.isDateInYesterday(visitDate) { return "Yesterday" }
+        if cal.isDateInToday(visitDate) { return String(localized: "Today") }
+        if cal.isDateInYesterday(visitDate) { return String(localized: "Yesterday") }
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: visitDate), to: cal.startOfDay(for: .now)).day ?? 0
-        if days < 7 { return "\(days) days ago" }
-        if days < 14 { return "Last week" }
-        if days < 28 { return "\(days / 7) weeks ago" }
+        if days < 7 { return String(localized: "\(days) days ago") }
+        if days < 14 { return String(localized: "Last week") }
+        if days < 28 { return String(localized: "\(days / 7) weeks ago") }
         let months = cal.dateComponents([.month], from: visitDate, to: .now).month ?? 0
-        if months <= 1 { return "Last month" }
+        if months <= 1 { return String(localized: "Last month") }
         return visitDate.formatted(.dateTime.month(.wide).year())
     }
     private var people: Int { costIsTable ? max(tableSize, with.count + 1) : 1 }
@@ -107,11 +107,11 @@ struct LogVisitView: View {
         let tagged = store.friends.filter { withIds.contains($0.id) }
         let taggedNames = Set(tagged.map(\.name))
         let named = with.filter { !taggedNames.contains($0) }
-        var out = [BillSplitEditor.Person(id: "me", label: "You")]
+        var out = [BillSplitEditor.Person(id: "me", label: String(localized: "You"))]
         out += tagged.map { .init(id: "u:" + $0.id, label: $0.name) }
         out += named.map { .init(id: "n:" + $0, label: $0) }
         let extra = max(0, people - out.count)
-        if extra > 0 { out += (1...extra).map { .init(id: "x:\($0)", label: extra == 1 ? "Someone else" : "Someone else \($0)") } }
+        if extra > 0 { out += (1...extra).map { .init(id: "x:\($0)", label: extra == 1 ? String(localized: "Someone else") : String(localized: "Someone else \($0)")) } }
         return out
     }
 
@@ -147,11 +147,13 @@ struct LogVisitView: View {
             }
         }
         guard let t = total, t.value > 0 else { return nil }
-        let parts = zip(splitPeople, values).map { p, v -> OutingBill.Part in
+        let table = splitPeople
+        let extras = table.filter { $0.id.hasPrefix("x:") }.count
+        let parts = zip(table, values).map { p, v -> OutingBill.Part in
             switch p.id.prefix(2) {
             case "u:": return .init(userId: String(p.id.dropFirst(2)), value: v)
             case "n:": return .init(name: String(p.id.dropFirst(2)), value: v)
-            default: return p.id == "me" ? (myID.isEmpty ? .init(name: "You", value: v) : .init(userId: myID, value: v)) : .init(name: p.label, value: v)
+            default: return p.id == "me" ? (myID.isEmpty ? .init(name: "You", value: v) : .init(userId: myID, value: v)) : .init(name: extras == 1 ? "Someone else" : "Someone else \(p.id.dropFirst(2))", value: v)   // saved in English
             }
         }
         return OutingBill(currency: t.symbol, total: t.value, mode: splitMode, parts: parts)
@@ -172,7 +174,7 @@ struct LogVisitView: View {
     /// What stops saving: a split that doesn't add up.
     private var splitProblem: String? {
         guard costIsTable, splitMode != .even else { return nil }
-        guard let b = currentBill else { return splitMode == .amount ? "Add what the table paid to split it by amount." : nil }
+        guard let b = currentBill else { return splitMode == .amount ? String(localized: "Add what the table paid to split it by amount.") : nil }
         return b.problem
     }
 
@@ -215,9 +217,9 @@ struct LogVisitView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     header.staggerIn(0)
-                    field("Who came along?") { withRow }.staggerIn(1)
+                    field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
                     scoreCard.staggerIn(2)
-                    field("When'd you go?") {
+                    field(String(localized: "When'd you go?")) {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
@@ -245,14 +247,14 @@ struct LogVisitView: View {
                         }
                         FlowLayout(spacing: 8) {
                             ForEach(spot.experience.moments, id: \.self) { m in
-                                Button { momentTouched = true; moment = m } label: { TagChip(text: m, color: tint, selected: moment == m) }
+                                Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), color: tint, selected: moment == m) }
                                     .buttonStyle(.pressable)
                             }
                         }
                     }
                     .staggerIn(2)
                     // What kind of outing: every kind of spot asks, so a date night at a bar counts as one too.
-                    field("What was it?") {
+                    field(String(localized: "What was it?")) {
                         FlowLayout(spacing: 8) {
                             ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
                             ForEach(vibes.sorted().filter { VibeWords.isOccasion($0) && !VibeWords.occasions(spot.experience).contains($0) }, id: \.self) { v in vibeChip(v) }
@@ -262,7 +264,7 @@ struct LogVisitView: View {
                     }
                     .staggerIn(3)
                     // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
-                    field(VibeWords.low(rating) ? "What let it down?" : "The vibe") {
+                    field(VibeWords.low(rating) ? String(localized: "What let it down?") : String(localized: "The vibe")) {
                         FlowLayout(spacing: 8) {
                             ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                             // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
@@ -277,11 +279,11 @@ struct LogVisitView: View {
                         let ours = Set(VibeWords.allSuggested(spot.experience))
                         withAnimation(Weight.settle) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) || !ours.contains($0) } }
                     }
-                    field("The bill") {
+                    field(String(localized: "The bill")) {
                         // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
                         HStack(spacing: 10) {
-                            billOption("Just mine", "person.fill", on: !costIsTable) { costIsTable = false }
-                            billOption("Whole table", "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
+                            billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { costIsTable = false }
+                            billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { costIsTable = true; tableSize = max(tableSize, with.count + 1) }
                         }
                         if costIsTable {
                             Stepper(value: $tableSize, in: max(2, with.count + 1)...20) {
@@ -318,17 +320,17 @@ struct LogVisitView: View {
                             if q.key == "cost" {
                                 CostField(text: $answers[i], country: spot.country, tint: tint)
                             } else if q.key == "order" {
-                                DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, tint: Ember.ember)
+                                DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember)
                             } else {
-                                TextField(q.key == "order" && VibeWords.low(rating) ? "So nobody orders it again" : q.placeholder, text: $answers[i])
+                                TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
                                     .padding(14)
                                     .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                         }
                     }
-                    field("Pics or it didn't happen") { photoRow }
-                    field("Notes to future you") {
+                    field(String(localized: "Pics or it didn't happen")) { photoRow }
+                    field(String(localized: "Notes to future you")) {
                         TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                             .lineLimit(3...6)
                             .font(Typo.body)
@@ -339,9 +341,9 @@ struct LogVisitView: View {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
                             .font(Typo.body).frame(maxWidth: .infinity, minHeight: 44)
                             // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
-                            .confirmationDialog(editing.map(Outing.deleteQuestion) ?? "Delete this visit and its photos?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            .confirmationDialog(editing.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {
-                                    if let editing { withAnimation { store.undoable("Deleted your visit to \(editing.place.name)") { store.deleteVisit(editing) } } }
+                                    if let editing { withAnimation { store.undoable(String(localized: "Deleted your visit to \(editing.place.name)")) { store.deleteVisit(editing) } } }
                                     dismiss()
                                 }
                             }
@@ -379,7 +381,7 @@ struct LogVisitView: View {
                     if let sameDay {
                         sameDayStep(sameDay)
                     } else {
-                        PrimaryButton(title: saving ? "Saving…" : (isEdit ? "Save changes" : "Log it")) { save() }
+                        PrimaryButton(title: saving ? String(localized: "Saving…") : (isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
                             .disabled(saving || splitProblem != nil)
                     }
                 }
@@ -409,7 +411,7 @@ struct LogVisitView: View {
                 let clips = Array(items.filter(Videos.isVideo).prefix(videoRoom))
                 let picked = Array(items.filter { !Videos.isVideo($0) }.prefix(photoRoom))
                 if items.filter(Videos.isVideo).count > clips.count {
-                    store.banner = "Three videos a visit. The first \(Videos.perVisit) are in."
+                    store.banner = String(localized: "Three videos a visit. The first \(Videos.perVisit) are in.")
                 }
                 withAnimation(Weight.settle) { loadingPhotos += picked.count; loadingVideos += clips.count }
                 Task {
@@ -427,7 +429,7 @@ struct LogVisitView: View {
                         let name = await VideoPrep.importClip(item)
                         withAnimation(Weight.settle) {
                             loadingVideos = max(0, loadingVideos - 1)
-                            if let name { videos.append(name) } else { store.banner = "That video couldn't be added." }
+                            if let name { videos.append(name) } else { store.banner = String(localized: "That video couldn't be added.") }
                         }
                     }
                 }
@@ -519,17 +521,20 @@ struct LogVisitView: View {
 
     /// "You logged this today. Add to that visit?": in the bar where Log it was, not a pop-up.
     private func sameDayStep(_ v: Visit) -> some View {
-        let day = Calendar.current.isDateInToday(v.visitDate) ? "today" : Calendar.current.isDateInYesterday(v.visitDate) ? "yesterday"
-            : "on " + v.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let date = v.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
+            : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
+            : String(localized: "You logged this on \(date). Add to that visit?")
         return VStack(spacing: 10) {
             VStack(spacing: 3) {
-                Text("You logged this \(day). Add to that visit?")
+                Text(ask)
                     .font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
-                Text("Your new photos, notes and dishes go on your \(v.moment.isEmpty ? "earlier" : v.moment.lowercased()) visit. Its verdict stays.")
+                Text(v.moment.isEmpty ? "Your new photos, notes and dishes go on your earlier visit. Its verdict stays."
+                     : "Your new photos, notes and dishes go on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            PrimaryButton(title: saving ? "Adding…" : "Add to that visit") { addToSameDay(v) }
+            PrimaryButton(title: saving ? String(localized: "Adding…") : String(localized: "Add to that visit")) { addToSameDay(v) }
                 .disabled(saving)
             Button("Log separately") { separate = true; sameDay = nil; save() }
                 .buttonStyle(.textLink)
@@ -569,7 +574,7 @@ struct LogVisitView: View {
                 merged.answers["dishes"] = OrderItem.encode(items)
                 merged.answers["order"] = OrderItem.text(items)
             }
-            store.undoable("Added to your visit to \(spot.name)") { _ = store.log(merged, rankPosition: nil) }
+            store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil) }
             saving = false
             Haptics.verdictSaved()
             dismiss()
@@ -631,7 +636,7 @@ struct LogVisitView: View {
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         let tag = (!withIds.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
         clipsSaved = true
-        result = store.undoable(isEdit ? "Saved your changes to \(spot.name)" : "Logged \(spot.name)") {
+        result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)")) {
             if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
             return store.log(visit, rankPosition: rank)
         }
@@ -642,7 +647,7 @@ struct LogVisitView: View {
         saving = false
         if isEdit {
             Haptics.verdictSaved()
-            store.banner = "Updated \(spot.name)."
+            store.banner = String(localized: "Updated \(spot.name).")
             dismiss()
         } else {
             savedVisit = visit
@@ -656,10 +661,10 @@ struct LogVisitView: View {
                 Text(spot.name).font(Typo.title)
                 Text(spot.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
                 Button { choosingKind = true } label: {
-                    Text("\(spot.experience.single.capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                    Text("\(loc(spot.experience.single).capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         .frame(minHeight: 30)
                 }
-                .accessibilityLabel("Kind of place: \(spot.experience.single). Change")
+                .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
             }
             .confirmationDialog("What kind of place is it?", isPresented: $choosingKind, titleVisibility: .visible) {
                 ForEach(Experience.allCases, id: \.self) { e in
@@ -673,7 +678,7 @@ struct LogVisitView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 10) {
                 RatingSlider(rating: $rating)
-                FirstUseHint("verdict", "Five verdicts, from Never again to Obsessed. Drag across the card to pick one.")
+                FirstUseHint("verdict", String(localized: "Five verdicts, from Never again to Obsessed. Drag across the card to pick one."))
             }
             CardBox(padding: 18) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -735,7 +740,7 @@ struct LogVisitView: View {
             }
             let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
             if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
-                ShareLink(item: "I just logged \(spot.name) on Chili and put you down as coming along. Get it and add me: \(invite)") {
+                ShareLink(item: String(localized: "I just logged \(spot.name) on Chili and put you down as coming along. Get it and add me: \(invite)")) {
                     Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
                           systemImage: "paperplane.fill")
                         .scaledFont(15, .semibold).foregroundStyle(tint)
@@ -885,7 +890,7 @@ struct LogVisitView: View {
 
     private func vibeChip(_ v: String) -> some View {
         Button { if vibes.contains(v) { vibes.remove(v) } else { vibes.insert(v) } } label: {
-            TagChip(text: v, color: tint, selected: vibes.contains(v))
+            TagChip(text: loc(v), color: tint, selected: vibes.contains(v))
         }
         .buttonStyle(.pressable)
     }
@@ -942,7 +947,7 @@ struct MomentView: View {
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .background(.white.opacity(0.18), in: Capsule())
                     Spacer(minLength: 8)
-                    Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + visit.moment)
+                    Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + loc(visit.moment))
                         .scaledFont(15, .medium).opacity(0.85)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
@@ -1108,7 +1113,7 @@ struct MomentView: View {
                     // Always dark text on the white pill: Theme.ink turns white in dark mode.
                     .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
                     Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
-                    Text([place.realCuisine, place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
+                    Text([place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
                         .scaledFont(15).opacity(0.85).lineLimit(1)
                 }
@@ -1120,11 +1125,15 @@ struct MomentView: View {
     /// The poster says exactly what the scoreboard says.
     private var posterContent: ShareCardContent {
         var c = ShareCardContent.make(place: place, visit: shown, store: store)
-        if let t = shownTiles.first, t.icon == "trophy.fill" { c.rankLine = "\(t.value) \(t.label.replacingOccurrences(of: "of your ", with: "of my "))" }
+        if let r = shownTiles.first?.poster { c.rankLine = r }
         return c
     }
 
-    private struct Tile { let value: String; let label: String; let icon: String }
+    private struct Tile {
+        let value: String; let label: String; let icon: String
+        /// The rank tile, as the share poster words it.
+        var poster: String? = nil
+    }
     /// Worked out once when the screen opens, so the scoreboard and the poster can never disagree.
     @State private var frozen: [Tile] = []
     private var shownTiles: [Tile] { frozen.isEmpty ? tiles : frozen }
@@ -1147,28 +1156,30 @@ struct MomentView: View {
     /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
     private var tiles: [Tile] {
         let e = place.experience
-        let kind = e.name.lowercased()
         let ranked = store.ranked(e)
         var out: [Tile] = []
         if let pos = ranked.firstIndex(where: { Outlet.same($0, place) }) {
-            out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? "of your \(ranked.count) \(kind)" : "your first \(e.single.lowercased())", icon: "trophy.fill"))
+            out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? e.ofYours(ranked.count) : e.yourFirst, icon: "trophy.fill",
+                            poster: ranked.count > 1 ? e.rankLine(pos + 1, of: ranked.count) : "#\(pos + 1) " + e.yourFirst))
         } else if let rank {
-            out.append(Tile(value: "#\(rank)", label: "of your \(kind)", icon: "trophy.fill"))
+            out.append(Tile(value: "#\(rank)", label: e.amongYours, icon: "trophy.fill", poster: "#\(rank) " + e.amongYours))
         }
         let here = store.visits(at: place).filter { $0.id != visit.id }.count + 1
-        out.append(here > 1 ? Tile(value: "\(here)×", label: "visits here so far", icon: "arrow.counterclockwise")
-                            : Tile(value: "New", label: result.newOutlet ? "first time at this location" : "first time here", icon: "sparkles"))
+        out.append(here > 1 ? Tile(value: "\(here)×", label: countWord(here, String(localized: "\(here) visits here so far")), icon: "arrow.counterclockwise")
+                            : Tile(value: String(localized: "New"), label: result.newOutlet ? String(localized: "first time at this location") : String(localized: "first time here"), icon: "sparkles"))
         let month = result.visitsThisMonth
         let monthName = visit.visitDate.formatted(.dateTime.month(.wide))
         let sameMonth = Calendar.current.isDate(visit.visitDate, equalTo: .now, toGranularity: .month)
-        out.append(Tile(value: "\(month)", label: (month == 1 ? "visit in " : "visits in ") + (sameMonth ? "\(monthName) so far" : monthName), icon: "calendar"))
+        out.append(Tile(value: "\(month)", label: countWord(month, sameMonth ? String(localized: "\(month) visits in \(monthName) so far")
+                                                                          : String(localized: "\(month) visits in \(monthName)")), icon: "calendar"))
         let c = store.city(for: place)
         let spots = store.spots(in: c)
         // A new area that's already the headline doesn't need saying twice.
         if result.newArea && !place.area.isEmpty && headline.kind != .area {
-            out.append(Tile(value: place.area, label: "new area unlocked", icon: "map.fill"))
+            out.append(Tile(value: place.area, label: String(localized: "new area unlocked"), icon: "map.fill"))
         } else {
-            out.append(Tile(value: "\(spots)", label: spots == 1 ? "spot in \(c.name.ifEmpty("this city"))" : "spots in \(c.name.ifEmpty("this city"))", icon: "map.fill"))
+            out.append(Tile(value: "\(spots)", label: countWord(spots, c.name.isEmpty ? String(localized: "\(spots) spots in this city")
+                                                                             : String(localized: "\(spots) spots in \(c.name)")), icon: "map.fill"))
         }
         return Array(out.prefix(4))
     }
@@ -1176,9 +1187,9 @@ struct MomentView: View {
     /// What you had, who with, the vibe: the bits you just typed, played back.
     private var details: [String] {
         var d: [String] = []
-        if let o = OrderText.summary(visit.order) { d.append("Had the " + o.prefix(1).lowercased() + o.dropFirst()) }
-        if !visit.with.isEmpty { d.append("With " + visit.with.joined(separator: ", ")) }
-        d += visit.vibes.prefix(3)
+        if let o = OrderText.summary(visit.order) { d.append(String(localized: "Had the \(o.prefix(1).lowercased() + String(o.dropFirst()))")) }
+        if !visit.with.isEmpty { d.append(String(localized: "With \(visit.with.joined(separator: ", "))")) }
+        d += visit.vibes.prefix(3).map(loc)
         return d
     }
 
@@ -1316,8 +1327,8 @@ enum OrderText {
     static func summary(_ order: String?, show n: Int = 2) -> String? {
         let all = items(order)
         guard !all.isEmpty else { return nil }
-        if all.count <= n + 1 { return all.count == 1 ? all[0] : all.dropLast().joined(separator: ", ") + " and " + all.last! }
-        return all.prefix(n).joined(separator: ", ") + " and \(all.count - n) more"
+        if all.count <= n + 1 { return Outing.list(all) }
+        return String(localized: "\(all.prefix(n).joined(separator: ", ")) and \(all.count - n) more")
     }
 }
 

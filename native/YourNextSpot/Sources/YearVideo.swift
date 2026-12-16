@@ -36,7 +36,7 @@ struct YearVideoPlan: Sendable {
         }
         let keep = Set(order.sorted { (byCity[$0]?.count ?? 0) > (byCity[$1]?.count ?? 0) }.prefix(6))
         let stops = order.filter(keep.contains).map { c in
-            CityStop(name: c == "Elsewhere" ? "On the road" : c,
+            CityStop(name: c == "Elsewhere" ? String(localized: "On the road") : c,
                      pins: (byCity[c] ?? []).prefix(30).map { Pin(lat: $0.lat, lng: $0.lng, country: $0.country) })
         }
         let countries = Set(vs.map(\.place.country).filter { !$0.isEmpty }).count
@@ -66,8 +66,8 @@ enum YearVideo {
         case nothing, writer
         var errorDescription: String? {
             switch self {
-            case .nothing: "Log a spot this year first, then there's a map to show."
-            case .writer: "Couldn't make the video. Try again."
+            case .nothing: String(localized: "Log a spot this year first, then there's a map to show.")
+            case .writer: String(localized: "Couldn't make the video. Try again.")
             }
         }
     }
@@ -288,7 +288,7 @@ enum YearVideo {
             let textIn = ramp(t, from: 0.2, over: 0.6) * out
             if textIn > 0 {
                 ctx.saveGState(); ctx.setAlpha(textIn)
-                text("My \(String(plan.year)) on the map", at: CGPoint(x: 80, y: 250), size: 46, color: UIColor(hex: 0xFFC49A), weight: .semibold)
+                text(String(localized: "My \(String(plan.year)) on the map"), at: CGPoint(x: 80, y: 250), size: 46, color: UIColor(hex: 0xFFC49A), weight: .semibold)
                 if plan.cities.indices.contains(shownCity) {
                     let cityIn = shownCity == 0 ? 1 : ramp(t, from: segments[shownCity].start, over: fade)
                     ctx.setAlpha(textIn * cityIn)
@@ -296,9 +296,9 @@ enum YearVideo {
                 }
                 ctx.setAlpha(textIn)
                 let ys: CGFloat = CGFloat(YearVideo.height) - 420
-                counter(spotsSoFar, spotsSoFar == 1 ? "spot" : "spots", x: 80, y: ys)
-                counter(min(citiesSoFar, plan.totalCities == 0 ? citiesSoFar : plan.totalCities), citiesSoFar == 1 ? "city" : "cities", x: 420, y: ys)
-                counter(countries.count, countries.count == 1 ? "country" : "countries", x: 740, y: ys)
+                counter(spotsSoFar, countWord(spotsSoFar, String(localized: "\(spotsSoFar) spots")), x: 80, y: ys)
+                counter(min(citiesSoFar, plan.totalCities == 0 ? citiesSoFar : plan.totalCities), countWord(citiesSoFar, String(localized: "\(citiesSoFar) cities")), x: 420, y: ys)
+                counter(countries.count, countWord(countries.count, String(localized: "\(countries.count) countries")), x: 740, y: ys)
                 ctx.restoreGState()
             }
 
@@ -341,7 +341,8 @@ struct YearVideoEndCard: View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer(minLength: 0)
             Text("My \(String(plan.year)) on Chili").font(Typo.fixedDisplay(38)).tracking(-1).foregroundStyle(Ember.hotNight)
-            Text("\(plan.totalSpots) \(plan.totalSpots == 1 ? "spot" : "spots") · \(plan.totalCities) \(plan.totalCities == 1 ? "city" : "cities") · \(plan.totalCountries) \(plan.totalCountries == 1 ? "country" : "countries")")
+            Text([String(localized: "\(plan.totalSpots) spots"), String(localized: "\(plan.totalCities) cities"),
+                  String(localized: "\(plan.totalCountries) countries")].joined(separator: " · "))
                 .font(.system(size: 17, weight: .semibold)).foregroundStyle(ink.opacity(0.8))
             if let type {
                 MetalCard(a: type, name: name, number: number).padding(.vertical, 10)
@@ -459,7 +460,7 @@ struct YearVideoRow: View {
     var body: some View {
         EmberRowGroup {
             Button { making = true } label: {
-                EmberRowLabel(icon: "film.fill", title: "My year on the map", subtitle: "A 15-second video of every city, for Reels, TikTok and Stories")
+                EmberRowLabel(icon: "film.fill", title: String(localized: "My year on the map"), subtitle: String(localized: "A 15-second video of every city, for Reels, TikTok and Stories"))
             }
             .buttonStyle(.row)
         }

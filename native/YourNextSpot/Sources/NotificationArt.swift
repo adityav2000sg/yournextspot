@@ -14,13 +14,13 @@ enum NotificationArt {
 
     /// Actions on the notifications. Registered once at launch.
     static func registerCategories() {
-        let go = UNNotificationAction(identifier: "go", title: "Take me there", options: [.foreground],
+        let go = UNNotificationAction(identifier: "go", title: String(localized: "Take me there"), options: [.foreground],
                                       icon: UNNotificationActionIcon(systemImageName: "figure.walk"))
-        let later = UNNotificationAction(identifier: "snooze", title: "Not today", options: [],
+        let later = UNNotificationAction(identifier: "snooze", title: String(localized: "Not today"), options: [],
                                          icon: UNNotificationActionIcon(systemImageName: "moon.zzz"))
         let walk = UNNotificationCategory(identifier: walkCategory, actions: [go, later], intentIdentifiers: [],
-                                          hiddenPreviewsBodyPlaceholder: "A spot on your hit list is nearby", options: [])
-        let open = UNNotificationAction(identifier: "open", title: "See the list", options: [.foreground],
+                                          hiddenPreviewsBodyPlaceholder: String(localized: "A spot on your hit list is nearby"), options: [])
+        let open = UNNotificationAction(identifier: "open", title: String(localized: "See the list"), options: [.foreground],
                                         icon: UNNotificationActionIcon(systemImageName: "list.star"))
         let trip = UNNotificationCategory(identifier: tripCategory, actions: [open], intentIdentifiers: [], options: [])
         // "How was it?": hold the banner and give it a verdict without opening Chili. Tapping the banner still opens the log screen.
@@ -63,14 +63,14 @@ enum NotificationArt {
         let mins = metres.map { max(1, Int(($0 / 80).rounded())) }
         let c = UNMutableNotificationContent()
         let lines: [(String, String)] = [
-            ("\(p.name) is right here", "It's on your hit list. Today could be the day."),
-            ("Psst. \(p.name) is round the corner", "You saved it for a reason. Go and find out why."),
-            ("You're steps from \(p.name)", "The one on your hit list. Got a minute?"),
+            (String(localized: "\(p.name) is right here"), String(localized: "It's on your hit list. Today could be the day.")),
+            (String(localized: "Psst. \(p.name) is round the corner"), String(localized: "You saved it for a reason. Go and find out why.")),
+            (String(localized: "You're steps from \(p.name)"), String(localized: "The one on your hit list. Got a minute?")),
         ]
         let pick = lines[Int(UInt(bitPattern: p.id.hashValue) % UInt(lines.count))]
         c.title = pick.0
         c.body = pick.1
-        c.subtitle = [p.realCuisine, p.area.isEmpty ? nil : p.area, mins.map { "\($0) min walk" }].compactMap { $0 }.joined(separator: " · ")
+        c.subtitle = [p.realCuisine.map(loc), p.area.isEmpty ? nil : p.area, mins.map { String(localized: "\($0) min walk") }].compactMap { $0 }.joined(separator: " · ")
         c.sound = .default
         c.categoryIdentifier = walkCategory
         c.threadIdentifier = "walk-past"
@@ -88,15 +88,15 @@ enum NotificationArt {
         let sameYear = Calendar.current.isDate(lastVisit, equalTo: .now, toGranularity: .year)
         let since = lastVisit.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
         let c = UNMutableNotificationContent()
-        c.title = "Long time no see"
-        c.body = "You called \(p.name) \(rating.word) and haven't been back since \(since)."
-        c.subtitle = [p.area.isEmpty ? nil : p.area, mins.map { "\($0) min walk" }].compactMap { $0 }.joined(separator: " · ")
+        c.title = String(localized: "Long time no see")
+        c.body = String(localized: "You called \(p.name) \(rating.word) and haven't been back since \(since).")
+        c.subtitle = [p.area.isEmpty ? nil : p.area, mins.map { String(localized: "\($0) min walk") }].compactMap { $0 }.joined(separator: " · ")
         c.sound = .default
         c.categoryIdentifier = walkCategory
         c.threadIdentifier = "walk-past"
         c.relevanceScore = 0.7
         c.userInfo = ["kind": "walk", "placeID": p.id, "place": (try? JSONEncoder().encode(p))?.base64EncodedString() ?? ""]
-        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: nil, badge: "You said \(rating.word)")
+        let art = WalkPastCard(place: p, photo: cachedPhoto(p), minutes: mins, savedOn: nil, badge: String(localized: "You said \(rating.word)"))
         c.attachments = attachment(file(art, name: "fav"))
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "walk-" + p.id, content: c, trigger: nil))
     }
@@ -106,11 +106,11 @@ enum NotificationArt {
         // Home asks too, in "Waiting on you", once the question is due.
         DwellLog.shared.record(p, at: Date.now.addingTimeInterval(max(60, seconds)))
         let c = UNMutableNotificationContent()
-        c.title = "So... how was \(p.name)?"
+        c.title = String(localized: "So... how was \(p.name)?")
         c.body = switch p.experience {
-        case .restaurant: "Rate it before the food coma wins."
-        case .coffee: "Rate it while the caffeine's still talking."
-        case .bar: "Rate it while you still remember the order."
+        case .restaurant: String(localized: "Rate it before the food coma wins.")
+        case .coffee: String(localized: "Rate it while the caffeine's still talking.")
+        case .bar: String(localized: "Rate it while you still remember the order.")
         }
         c.sound = .default
         c.categoryIdentifier = TripNudge.category
@@ -135,40 +135,41 @@ enum NotificationArt {
         let names = Array(Set((trip?.places ?? []).flatMap { $0.friends.map(\.first) })).sorted()
         let who: String
         switch names.count {
-        case 0: who = "Your friends"
+        case 0: who = String(localized: "Your friends")
         case 1: who = names[0]
-        case 2: who = "\(names[0]) and \(names[1])"
-        default: who = "\(names[0]) and \(names.count - 1) friends"
+        case 2: who = String(localized: "\(names[0]) and \(names[1])")
+        default: who = String(localized: "\(names[0]) and \(names.count - 1) friends")
         }
         var lines: [(String, Color, String)] = []
         if spots > 0 {
             let loved = mine.filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
             let best = (loved.isEmpty ? mine.map(\.place) : loved)
                 .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
-            c.title = "\(city), round two."
-            var body = "Your \(spots) \(spots == 1 ? "spot is" : "spots are") still here."
+            c.title = String(localized: "\(city), round two.")
+            var body = [String(localized: "Your \(spots) spots are still here.")]
             if let best {
                 let mins = Int((here.distance(from: CLLocation(latitude: best.lat, longitude: best.lng)) / 80).rounded())
-                body += mins <= 30 ? " \(best.name) is \(max(1, mins)) minutes away." : " \(best.name) still has your name on it."
+                body.append(mins <= 30 ? String(localized: "\(best.name) is \(max(1, mins)) minutes away.")
+                            : String(localized: "\(best.name) still has your name on it."))
             }
-            if let trip { body += " Plus \(trip.places.count) from \(who)." }
-            c.body = body
+            if let trip { body.append(String(localized: "Plus \(trip.places.count) from \(who).")) }
+            c.body = body.joined(separator: " ")
             var seen = Set<String>()
             for v in mine where seen.insert(v.place.id).inserted && lines.count < 3 { lines.append((v.place.name, v.place.experience.color, v.rating.word)) }
         } else if let trip {
-            c.title = "Welcome to \(city)."
-            c.body = "\(who) left you \(trip.places.count) \(trip.places.count == 1 ? "spot" : "spots") worth the trip. Your list is ready."
+            c.title = String(localized: "Welcome to \(city).")
+            c.body = String(localized: "\(who) left you \(trip.places.count) spots worth the trip. Your list is ready.")
             for p in trip.places.prefix(3) { lines.append((p.place.name, p.place.experience.color, p.friends.first?.first ?? "")) }
         } else {
-            c.title = "Landed in \(city)."
-            c.body = "Your map here is blank. Let's fix that."
+            c.title = String(localized: "Landed in \(city).")
+            c.body = String(localized: "Your map here is blank. Let's fix that.")
         }
         c.sound = .default
         c.categoryIdentifier = tripCategory
         c.threadIdentifier = "trip"
         c.relevanceScore = 0.9
         c.userInfo = ["kind": "arrival", "city": city]
-        let pill = spots > 0 ? "\(spots) of your spots" : trip.map { "\($0.places.count) \($0.places.count == 1 ? "spot" : "spots") from friends" } ?? "New city"
+        let pill = spots > 0 ? String(localized: "\(spots) of your spots") : trip.map { String(localized: "\($0.places.count) spots from friends") } ?? String(localized: "New city")
         c.attachments = attachment(file(ArrivalCard(city: city, pill: pill, lines: lines), name: "arrival"))
         var trigger: UNNotificationTrigger?
         if let when {
@@ -236,14 +237,14 @@ struct WalkPastCard: View {
     let photo: UIImage?
     let minutes: Int?
     let savedOn: Date?
-    var badge = "On your hit list"
+    var badge = String(localized: "On your hit list")
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             CardBackdrop(experience: place.experience, photo: photo)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Pill(text: badge)
-                    if let minutes { Pill(text: "\(minutes) min walk", fill: .white.opacity(0.22)) }
+                    if let minutes { Pill(text: String(localized: "\(minutes) min walk"), fill: .white.opacity(0.22)) }
                 }
                 Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6)
                 Text(detail).font(.system(size: 14, weight: .medium)).foregroundStyle(cream.opacity(0.85)).lineLimit(1)
@@ -258,8 +259,8 @@ struct WalkPastCard: View {
         .dynamicTypeSize(.large)
     }
     private var detail: String {
-        let saved = savedOn.map { "Saved \($0.formatted(.dateTime.month(.wide).year()))" }
-        return [place.realCuisine, place.area.isEmpty ? nil : place.area, saved].compactMap { $0 }.joined(separator: " · ")
+        let saved = savedOn.map { String(localized: "Saved \($0.formatted(.dateTime.month(.wide).year()))") }
+        return [place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, saved].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -270,7 +271,7 @@ struct HowWasItCard: View {
         ZStack(alignment: .bottomLeading) {
             CardBackdrop(experience: place.experience, photo: photo)
             VStack(alignment: .leading, spacing: 8) {
-                Pill(text: "How was it?")
+                Pill(text: String(localized: "How was it?"))
                 Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6)
                 HStack(spacing: 0) {
                     ForEach(Rating.allCases, id: \.self) { r in

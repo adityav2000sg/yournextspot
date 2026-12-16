@@ -21,7 +21,7 @@ final class WantReasons: ObservableObject {
     }
 
     /// "From Priya", or nil when it wasn't a friend's visit that put it there.
-    func reason(_ p: Place) -> String? { from[p.id].map { "From \($0)" } }
+    func reason(_ p: Place) -> String? { from[p.id].map { String(localized: "From \($0)") } }
 
     func set(_ id: String, friend: String?) {
         guard from[id] != friend else { return }
@@ -36,7 +36,7 @@ extension Store {
     /// One tap on a friend's visit: the place goes on your Hit list (with Undo), and the row says who it's from.
     func wantFrom(_ v: FriendVisit) {
         let on = wantToGo.contains(v.place)
-        undoable(on ? "Took \(v.place.name) off your Hit list" : "Added \(v.place.name) to your Hit list, from \(WantReasons.first(v.friend.name))") {
+        undoable(on ? String(localized: "Took \(v.place.name) off your Hit list") : String(localized: "Added \(v.place.name) to your Hit list, from \(WantReasons.first(v.friend.name))")) {
             setHitList(v.place, on: !on)
         }
         if !on { WantReasons.shared.set(v.place.id, friend: WantReasons.first(v.friend.name)) }
@@ -47,7 +47,7 @@ extension SwipeAction {
     /// A friend's visit, swiped: onto your Hit list (or off it), from them.
     @MainActor static func iWantToGo(_ v: FriendVisit, store: Store) -> SwipeAction {
         let on = store.wantToGo.contains(v.place)
-        return SwipeAction(title: on ? "Saved" : "I want to go", icon: on ? "bookmark.slash" : "bookmark", tint: Ember.bandB) { store.wantFrom(v) }
+        return SwipeAction(title: on ? String(localized: "Saved") : String(localized: "I want to go"), icon: on ? "bookmark.slash" : "bookmark", tint: Ember.bandB) { store.wantFrom(v) }
     }
 }
 
@@ -84,10 +84,10 @@ struct WantNowBar: View {
     @Binding var nearest: Bool
     var body: some View {
         HStack(spacing: 8) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { openNow.toggle() } } label: { Chip(text: "Open now", selected: openNow) }
+            Button { withAnimation(.easeOut(duration: 0.2)) { openNow.toggle() } } label: { Chip(text: String(localized: "Open now"), selected: openNow) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(openNow ? .isSelected : [])
-            Button { withAnimation(.easeOut(duration: 0.2)) { nearest.toggle() } } label: { Chip(text: "Nearest first", selected: nearest) }
+            Button { withAnimation(.easeOut(duration: 0.2)) { nearest.toggle() } } label: { Chip(text: String(localized: "Nearest first"), selected: nearest) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(nearest ? .isSelected : [])
             Spacer(minLength: 0)

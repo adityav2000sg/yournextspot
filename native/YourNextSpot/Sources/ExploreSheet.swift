@@ -105,7 +105,7 @@ struct ExploreFilters: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 8) {
-                        EmberTitle(title: "How far", count: Self.label(metres))
+                        EmberTitle(title: String(localized: "How far"), count: Self.label(metres))
                         Slider(value: $stop, in: 0...Double(Self.stops.count - 1), step: 1) { editing in if !editing { m.setRadius(metres) } }
                             .tint(Ember.ember)
                             .accessibilityValue(Self.label(metres))
@@ -114,26 +114,26 @@ struct ExploreFilters: View {
                             .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        EmberTitle(title: "What kind")
+                        EmberTitle(title: String(localized: "What kind"))
                         FlowLayout(spacing: 8) {
                             ForEach(Experience.allCases) { e in chip(e.name, m.text == nil && m.kind == e) { m.setKind(e) } }
                         }
                     }
                     if m.kind == .restaurant {
                         VStack(alignment: .leading, spacing: 12) {
-                            EmberTitle(title: "Cuisine")
+                            EmberTitle(title: String(localized: "Cuisine"))
                             FlowLayout(spacing: 8) {
-                                chip("Any", m.cuisine == nil) { m.setCuisine(nil) }
-                                ForEach(cuisines, id: \.self) { c in chip(c, m.cuisine == c) { m.setCuisine(m.cuisine == c ? nil : c) } }
+                                chip(String(localized: "Any"), m.cuisine == nil) { m.setCuisine(nil) }
+                                ForEach(cuisines, id: \.self) { c in chip(loc(c), m.cuisine == c) { m.setCuisine(m.cuisine == c ? nil : c) } }
                             }
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        EmberTitle(title: "Price")
+                        EmberTitle(title: String(localized: "Price"))
                         FlowLayout(spacing: 8) {
-                            chip("Any", m.maxPrice == nil) { m.maxPrice = nil }
+                            chip(String(localized: "Any"), m.maxPrice == nil) { m.maxPrice = nil }
                             ForEach(1...4, id: \.self) { n in
-                                chip(n == 1 ? "$" : "Up to \(Self.prices[n - 1])", m.maxPrice == n) { m.maxPrice = n }
+                                chip(n == 1 ? "$" : String(localized: "Up to \(Self.prices[n - 1])"), m.maxPrice == n) { m.maxPrice = n }
                             }
                         }
                         if m.maxPrice != nil {
@@ -144,7 +144,7 @@ struct ExploreFilters: View {
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .safeAreaInset(edge: .bottom) {
-                EmberButton(title: "Show spots") { dismiss() }.padding(.horizontal, Theme.margin).padding(.vertical, 10).background(Theme.ground)
+                EmberButton(title: String(localized: "Show spots")) { dismiss() }.padding(.horizontal, Theme.margin).padding(.vertical, 10).background(Theme.ground)
             }
             .background(Theme.ground)
             .navigationTitle("Filters")

@@ -10,7 +10,7 @@ enum StoryKind: String, CaseIterable, Identifiable {
     case type, match, list
     var id: String { rawValue }
     var name: String {
-        switch self { case .type: "Your type"; case .match: "Taste match"; case .list: "Steal my list" }
+        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "Steal my list") }
     }
 }
 
@@ -100,7 +100,7 @@ struct StoryCard: View {
     }
 
     private var hook: String {
-        switch kind { case .type: "What's your type?"; case .match: "Find out on Chili"; case .list: "Get my list on Chili" }
+        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili") }
     }
 
     // MARK: Backdrops
@@ -232,7 +232,7 @@ struct StoryCard: View {
         return VStack(spacing: 0) {
             Who(first: d.first)
             Text("Steal my list.").font(S.bric(40)).tracking(-1.6).padding(.top, 16)
-            Text("My \(d.rated) favourite spots in \(d.cities) \(d.cities == 1 ? "city" : "cities"), ranked.")
+            Text("My \(d.rated) favourite spots in \(String(localized: "\(d.cities) cities")), ranked.")
                 .font(S.sans(11.3)).opacity(0.72).padding(.top, 6)
             VStack(spacing: 0) {
                 ForEach(Array(d.top.prefix(3).enumerated()), id: \.offset) { i, s in
@@ -266,7 +266,7 @@ struct StoryCard: View {
                 Text(s.name).font(S.sans(13, .semibold)).lineLimit(1)
                 HStack(spacing: 4) {
                     Circle().fill(dot(s.kind)).frame(width: 4, height: 4)
-                    Text(s.kind.single).font(S.sans(8.5)).opacity(0.62)
+                    Text(loc(s.kind.single)).font(S.sans(8.5)).opacity(0.62)
                 }
             }
             .padding(.leading, 8)
@@ -319,9 +319,9 @@ private struct Stats: View {
     let d: StoryData
     var body: some View {
         HStack(spacing: 5) {
-            pill(d.spots, d.spots == 1 ? "spot" : "spots")
-            pill(d.cities, d.cities == 1 ? "city" : "cities")
-            if d.countries > 0 { pill(d.countries, d.countries == 1 ? "country" : "countries") }
+            pill(d.spots, countWord(d.spots, String(localized: "\(d.spots) spots")))
+            pill(d.cities, countWord(d.cities, String(localized: "\(d.cities) cities")))
+            if d.countries > 0 { pill(d.countries, countWord(d.countries, String(localized: "\(d.countries) countries"))) }
         }
     }
     private func pill(_ n: Int, _ l: String) -> some View {
@@ -401,7 +401,7 @@ struct StoryShareSheet: View {
             HStack {
                 Text("Share your card").font(Typo.display(24)).foregroundStyle(Ember.ink)
                 Spacer()
-                IconCircle(icon: "xmark", label: "Close", size: 32) { dismiss() }
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 32) { dismiss() }
             }
             .padding(.horizontal, 20).padding(.top, 12)
             if let data {
@@ -435,7 +435,7 @@ struct StoryShareSheet: View {
                     // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
                     if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {
                         RichShare.present(image: images[page] ?? data.render(page), url: u,
-                                          text: "Steal my list on Chili: \(l.name).", title: "\(l.name) on Chili")
+                                          text: String(localized: "Steal my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"))
                     } else {
                         RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title)
                     }

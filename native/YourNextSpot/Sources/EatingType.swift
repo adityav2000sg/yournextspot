@@ -44,7 +44,7 @@ struct EatingTypeView: View {
             let months: [Date] = (0..<6).reversed().compactMap { cal.date(byAdding: .month, value: -$0, to: cal.startOfMonth(.now)) }
             let byMonth = months.map { m in Experience.allCases.map { e in visits.filter { cal.isDate($0.visitDate, equalTo: m, toGranularity: .month) && $0.place.experience == e }.count } }
             let top = max(1, byMonth.map { $0.reduce(0, +) }.max() ?? 1)
-            section("Your mix") {
+            section(String(localized: "Your mix")) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) {
                         ForEach(counts, id: \.0) { e, n in
@@ -73,7 +73,7 @@ struct EatingTypeView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                                 .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("\(months[i].formatted(.dateTime.month(.wide))): " + Experience.allCases.enumerated().map { "\(byMonth[i][$0.offset]) \($0.element.name.lowercased())" }.joined(separator: ", "))
+                                .accessibilityLabel("\(months[i].formatted(.dateTime.month(.wide))): " + Experience.allCases.enumerated().map { Self.counted(byMonth[i][$0.offset], $0.element) }.joined(separator: ", "))
                             }
                         }
                     }
@@ -82,9 +82,18 @@ struct EatingTypeView: View {
         }
     }
 
+    /// "3 restaurants", for VoiceOver.
+    private static func counted(_ n: Int, _ e: Experience) -> String {
+        switch e {
+        case .restaurant: String(localized: "\(n) restaurants")
+        case .coffee: String(localized: "\(n) cafés")
+        case .bar: String(localized: "\(n) bars")
+        }
+    }
+
     // MARK: When
 
-    private static let slots = ["Breakfast", "Lunch", "Afternoon", "Dinner", "Late"]
+    private static let slots = [String(localized: "Breakfast"), String(localized: "Lunch"), String(localized: "Afternoon"), String(localized: "Dinner"), String(localized: "Late")]
     private static func slot(_ moment: String) -> Int? {
         switch moment.lowercased() {
         case "breakfast", "brunch", "early morning", "morning": 0
@@ -105,7 +114,7 @@ struct EatingTypeView: View {
             let peakSlot = bySlot.indices.max { bySlot[$0] < bySlot[$1] } ?? 0
             let peakDay = days.indices.max { days[$0] < days[$1] } ?? 0
             let dayNames = cal.weekdaySymbols.indices.map { cal.weekdaySymbols[($0 + 1) % 7] }
-            section("When you go") {
+            section(String(localized: "When you go")) {
                 VStack(alignment: .leading, spacing: 14) {
                     strip(Self.slots, bySlot, peak: peakSlot)
                     strip(cal.veryShortWeekdaySymbols.indices.map { cal.shortWeekdaySymbols[($0 + 1) % 7] }, days, peak: peakDay)
@@ -163,11 +172,11 @@ struct EatingTypeView: View {
         let areas = tally(visits.map { $0.place.areaName ?? $0.place.area }).prefix(5)
         let cities = tally(visits.map(\.place.cityName)).prefix(5)
         if !cuisines.isEmpty || !areas.isEmpty || !cities.isEmpty {
-            section("What you go for") {
+            section(String(localized: "What you go for")) {
                 VStack(alignment: .leading, spacing: 14) {
-                    if !cuisines.isEmpty { ranked("Cuisines", Array(cuisines)) }
-                    if !areas.isEmpty { ranked("Areas", Array(areas)) }
-                    if cities.count > 1 { ranked("Cities", Array(cities)) }
+                    if !cuisines.isEmpty { ranked(String(localized: "Cuisines"), cuisines.map { (loc($0.0), $0.1) }) }
+                    if !areas.isEmpty { ranked(String(localized: "Areas"), Array(areas)) }
+                    if cities.count > 1 { ranked(String(localized: "Cities"), Array(cities)) }
                 }
             }
         }
@@ -201,9 +210,9 @@ struct EatingTypeView: View {
         // Same order as Passport's crew: most outings, then most recent, then name.
         let top = counts.sorted { $0.value.n != $1.value.n ? $0.value.n > $1.value.n : $0.value.last != $1.value.last ? $0.value.last > $1.value.last : $0.key < $1.key }.prefix(5)
         if !visits.isEmpty {
-            section("Who with") {
+            section(String(localized: "Who with")) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("\(withPeople) with people, \(solo) on your own").font(Typo.body).foregroundStyle(Theme.ink)
+                    Text([String(localized: "\(withPeople) with people"), String(localized: "\(solo) on your own")].joined(separator: ", ")).font(Typo.body).foregroundStyle(Theme.ink)
                     if !top.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(top.enumerated()), id: \.offset) { i, c in
@@ -213,7 +222,7 @@ struct EatingTypeView: View {
                                     Avatar(friend: store.friends.first { $0.name == c.key } ?? Friend(id: c.key, name: c.key), size: 32)
                                     Text(c.key).font(Typo.body).foregroundStyle(Theme.ink)
                                     Spacer()
-                                    Text("\(c.value.n)\(tied ? " (tied)" : "")").font(Typo.secondary).foregroundStyle(.secondary)
+                                    Text(tied ? "\(c.value.n) (tied)" : "\(c.value.n)").font(Typo.secondary).foregroundStyle(.secondary)
                                 }
                                 .padding(.vertical, 8)
                             }
@@ -229,7 +238,7 @@ struct EatingTypeView: View {
     @ViewBuilder private var friendsTypes: some View {
         let typed = store.friends.compactMap { f in profiles.loaded[f.id]?.type.map { (f, $0) } }
         if !typed.isEmpty {
-            section("Friends' types") {
+            section(String(localized: "Friends' types")) {
                 VStack(spacing: 0) {
                     ForEach(Array(typed.enumerated()), id: \.element.0.id) { i, pair in
                         if i > 0 { Divider() }
@@ -238,7 +247,7 @@ struct EatingTypeView: View {
                                 Avatar(friend: pair.0, size: 36)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(pair.0.name).font(Typo.headline).foregroundStyle(Theme.ink)
-                                    Text(pair.1.name).font(Typo.secondary).foregroundStyle(.secondary)
+                                    Text(loc(pair.1.name)).font(Typo.secondary).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)

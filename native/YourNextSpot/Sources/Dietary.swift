@@ -12,8 +12,8 @@ final class Dietary: ObservableObject {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .vegetarian: "Vegetarian"; case .vegan: "Vegan"; case .halal: "Halal"; case .kosher: "Kosher"
-            case .noPork: "No pork"; case .noAlcohol: "No alcohol"; case .glutenFree: "Gluten-free"
+            case .vegetarian: String(localized: "Vegetarian"); case .vegan: String(localized: "Vegan"); case .halal: String(localized: "Halal"); case .kosher: String(localized: "Kosher")
+            case .noPork: String(localized: "No pork"); case .noAlcohol: String(localized: "No alcohol"); case .glutenFree: String(localized: "Gluten-free")
             }
         }
     }
@@ -39,7 +39,7 @@ final class Dietary: ObservableObject {
     /// "Vegetarian, halal", for the Settings row.
     var summary: String {
         let t = Need.allCases.filter(needs.contains).map(\.title)
-        guard let first = t.first else { return "Anything goes" }
+        guard let first = t.first else { return String(localized: "Anything goes") }
         return ([first] + t.dropFirst().map { $0.lowercased() }).joined(separator: ", ")
     }
 

@@ -53,7 +53,7 @@ struct MetalCard: View {
         .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
         .shadow(color: f.sub.opacity(0.35), radius: 30, y: 16)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your eating type: \(a.title)" + (InviteLadder.hasFounding ? ", Founding stamp" : ""))
+        .accessibilityLabel(InviteLadder.hasFounding ? "Your eating type: \(a.title), Founding stamp" : "Your eating type: \(a.title)")
     }
 
     /// The plate for a type with no art: colour, edge light, sheen, grain and the pressed mark.
@@ -182,11 +182,11 @@ struct EmberHeroNumbers: View {
                         .fixedSize()
                 }
                 HStack(spacing: 0) {
-                    fact(d.visits, d.visits == 1 ? "visit" : "visits")
+                    fact(d.visits, String(localized: "\(d.visits) visits"))
                     Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                    fact(d.cities.count, d.cities.count == 1 ? "city" : "cities").padding(.leading, 16)
+                    fact(d.cities.count, String(localized: "\(d.cities.count) cities")).padding(.leading, 16)
                     Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                    fact(d.areas, d.areas == 1 ? "area" : "areas").padding(.leading, 16)
+                    fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,8 +195,10 @@ struct EmberHeroNumbers: View {
         .buttonStyle(.pressable)
         .accessibilityHint("Shows every spot")
     }
-    private func fact(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    /// The number big, its word under it: `counted` is the whole "3 visits", so the word always agrees with the number.
+    private func fact(_ n: Int, _ counted: String) -> some View {
+        let label = counted.trimmingCharacters(in: CharacterSet.letters.inverted)
+        return VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
             Text(label).scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
         }
@@ -214,7 +216,7 @@ struct HotTakesBand: View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(ready ? "December only" : "\(WrappedData.daysToGo) \(WrappedData.daysToGo == 1 ? "day" : "days") to go")
+                    Text(ready ? "December only" : "\(WrappedData.daysToGo) days to go")
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.9))
                     Text(WrappedData.title(year)).font(Typo.display(32)).tracking(-1).foregroundStyle(.white)
                     Text(ready ? "Your year, ranked and roasted." : "Served 1 December. Every spot you log until then counts.")
@@ -257,11 +259,11 @@ struct EmberCritic: View {
     var body: some View {
         let top = d.topRating
         let maxC = max(1, d.critic.max() ?? 1)
-        let article = "aeiou".contains(top.word.lowercased().prefix(1)) ? "an" : "a"
+        let word = Text("\u{201C}\(top.word.lowercased())\u{201D}").foregroundStyle(Ember.hot)
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Critic type").kicker()
-                (Text("You're \(article) ") + Text("\u{201C}\(top.word.lowercased())\u{201D}").foregroundStyle(Ember.hot) + Text(" kind of person."))
+                (top == .obsessed ? Text("You're an \(word) kind of person.") : Text("You're a \(word) kind of person."))
                     .font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -348,7 +350,7 @@ struct EmberHunger: View {
             .accessibilityLabel("Visits by day")
             .accessibilityValue(order.map { "\(Calendar.current.standaloneWeekdaySymbols[($0 + 1) % 7]), \(d.days[$0])" }.joined(separator: "; "))
             if total > 0 {
-                Text("\(d.days[peak]) of your \(total) \(total == 1 ? "visit" : "visits") landed on a \(dayName).")
+                Text("\(String(d.days[peak])) of your \(total) visits landed on a \(dayName).")
                     .scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)
             }
         }
@@ -370,8 +372,8 @@ struct EmberCrave: View {
     let d: PassportData
     var filter: Experience? = nil
     @State private var open: Experience?
-    private func label(_ e: Experience) -> String { e == .restaurant ? "Food" : e == .coffee ? "Café" : "Drinks" }
-    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? "Food you order" : e == .coffee ? "Your café orders" : "Your drinks" }
+    private func label(_ e: Experience) -> String { e == .restaurant ? String(localized: "Food") : e == .coffee ? String(localized: "Café") : String(localized: "Drinks") }
+    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? String(localized: "Food you order") : e == .coffee ? String(localized: "Your café orders") : String(localized: "Your drinks") }
     var body: some View {
         let groups = d.orders.filter { (filter == nil || $0.kind == filter) && !$0.dishes.isEmpty }
         VStack(alignment: .leading, spacing: 4) {
@@ -394,7 +396,7 @@ struct EmberCrave: View {
                     .padding(.vertical, 12)
                 }
                 .buttonStyle(.row)
-                .accessibilityHint("Shows everything in \(label(g.kind).lowercased())")
+                .accessibilityHint(g.kind == .restaurant ? "Shows everything in food" : g.kind == .coffee ? "Shows everything in café" : "Shows everything in drinks")
             }
         }
         .sheet(item: $open) { e in
@@ -416,8 +418,8 @@ struct EmberCities: View {
         // started never shows as a lone sliver.
         let most = max(1, rows.map(\.row.spots).max() ?? 1)
         VStack(alignment: .leading, spacing: 18) {
-            Poster(kicker: "Your world",
-                   line: "\(rows.count) \(rows.count == 1 ? "city" : "cities")" + (countries > 1 ? ", \(countries) countries." : "."), size: 32)
+            Poster(kicker: String(localized: "Your world"),
+                   line: [String(localized: "\(rows.count) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".", size: 32)
             WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -430,10 +432,10 @@ struct EmberCities: View {
                                 Text([r.city.flag, r.city.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(25)).tracking(-0.7).foregroundStyle(Ember.ink)
                                 Spacer()
                                 if r.row.index > 0 {
-                                    (Text(share, format: .percent.precision(.fractionLength(share < 0.01 ? 2 : 1))).fontWeight(.semibold) + Text(" explored"))
+                                    Text("\(Text(share, format: .percent.precision(.fractionLength(share < 0.01 ? 2 : 1))).fontWeight(.semibold)) explored")
                                         .scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
                                 } else {
-                                    Text("\(r.row.spots) \(r.row.spots == 1 ? "spot" : "spots")").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
+                                    Text("\(r.row.spots) spots").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
                                 }
                             }
                             GeometryReader { g in
@@ -500,8 +502,8 @@ struct EmberAreas: View {
         let stamps = store.stamps.filter { filter == nil || $0.experience == filter }
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 18) {
-            Poster(kicker: filter == .coffee ? "Cafés, by area" : filter == .bar ? "Areas you've drunk in" : "Areas you've explored",
-                   line: ranked.count == 1 ? "1 area, and \(ranked[0].stamp.area) is home." : "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.", size: 32)
+            Poster(kicker: filter == .coffee ? String(localized: "Cafés, by area") : filter == .bar ? String(localized: "Areas you've drunk in") : String(localized: "Areas you've explored"),
+                   line: String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home."), size: 32)
             FlowLayout(spacing: 8) {
                 ForEach(Array(ranked.prefix(18).enumerated()), id: \.element.stamp.id) { i, a in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, area: a.stamp.area, areaCity: a.stamp.city))) {
@@ -522,7 +524,7 @@ struct EmberAreas: View {
                 }
             }
             if stamps.count > 6 {
-                TextLink(title: "All \(stamps.count) areas") { showAll = true }
+                TextLink(title: String(localized: "All \(stamps.count) areas")) { showAll = true }
             }
         }
         .sheet(isPresented: $showAll) { AllAreasSheet(stamps: stamps, filter: filter) }

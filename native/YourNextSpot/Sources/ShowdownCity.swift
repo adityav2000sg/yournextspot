@@ -30,7 +30,7 @@ private final class CitySearch: NSObject, ObservableObject, MKLocalSearchComplet
 }
 
 struct CityPicker: View {
-    var title = "Which city?"
+    var title = String(localized: "Which city?")
     let current: String?
     var onPick: (HereCity) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -53,7 +53,7 @@ struct CityPicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if search.results.isEmpty {
-                        if let here = where_.city { row(here.label, icon: "location.fill", detail: "Where you are") { await choose(here) } }
+                        if let here = where_.city { row(here.label, icon: "location.fill", detail: String(localized: "Where you are")) { await choose(here) } }
                         ForEach(mine, id: \.name) { c in row(c.name, icon: "mappin", detail: nil) { await choose(c) } }
                     } else {
                         ForEach(Array(search.results.enumerated()), id: \.offset) { _, r in

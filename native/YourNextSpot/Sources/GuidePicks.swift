@@ -68,7 +68,7 @@ final class GuidePicks {
                     var p = Place(item: m)
                     guard p.cityKey == city.id, !c.found.contains(where: { $0.place.id == p.id }) else { continue }
                     p.experience = kind
-                    c.found.append(Found(place: p, line: it.line ?? it.source ?? "On \(city.name)'s best lists", source: it.source, url: it.url, website: m.url != nil))
+                    c.found.append(Found(place: p, line: it.line ?? it.source ?? String(localized: "On \(city.name)'s best lists"), source: it.source, url: it.url, website: m.url != nil))
                 }
                 cache[key] = c
                 save()

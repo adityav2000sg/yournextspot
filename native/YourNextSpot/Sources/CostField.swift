@@ -172,7 +172,7 @@ struct CurrencyPicker: View {
         NavigationStack {
             List {
                 if query.isEmpty {
-                    Section("Suggested") { ForEach(suggested, id: \.self) { row($0, note: $0 == local ? "Where you ate" : nil) } }
+                    Section("Suggested") { ForEach(suggested, id: \.self) { row($0, note: $0 == local ? String(localized: "Where you ate") : nil) } }
                 }
                 Section(query.isEmpty ? "All currencies" : "Results") { ForEach(matches, id: \.self) { row($0) } }
             }

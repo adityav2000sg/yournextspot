@@ -518,7 +518,7 @@ extension View {
 
 /// A sheet's close: a glass circle with a cross (Liquid Glass's own close on iOS 26).
 struct CloseButton: View {
-    var label = "Close"
+    var label = String(localized: "Close")
     let action: () -> Void
     @State private var taps = 0
     var body: some View {

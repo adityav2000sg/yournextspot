@@ -41,10 +41,10 @@ enum Verdict: Int, CaseIterable, Identifiable {
     /// Best first, as the phone's verdict buttons go.
     static let best: [Verdict] = [.obsessed, .goBack, .solid, .meh, .never]
     var short: String {
-        switch self { case .never: "Never"; case .meh: "Meh"; case .solid: "Solid"; case .goBack: "Go back"; case .obsessed: "Obsessed" }
+        switch self { case .never: String(localized: "Never"); case .meh: String(localized: "Meh"); case .solid: String(localized: "Solid"); case .goBack: String(localized: "Go back"); case .obsessed: String(localized: "Obsessed") }
     }
     var word: String {
-        switch self { case .never: "Never again"; case .meh: "Meh"; case .solid: "Solid"; case .goBack: "Would go back"; case .obsessed: "Obsessed" }
+        switch self { case .never: String(localized: "Never again"); case .meh: String(localized: "Meh"); case .solid: String(localized: "Solid"); case .goBack: String(localized: "Would go back"); case .obsessed: String(localized: "Obsessed") }
     }
     var symbol: String {
         switch self {

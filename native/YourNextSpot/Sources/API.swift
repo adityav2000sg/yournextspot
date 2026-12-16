@@ -67,7 +67,7 @@ final class Connectivity: ObservableObject {
 enum APIError: LocalizedError {
     case offline, unauthorized, server(String), decoding
     /// What a 5xx says: worth trying again, unlike a refusal with the server's own reason.
-    static let busy = "Chili's servers are having a moment. Try again shortly."
+    static let busy = String(localized: "Chili's servers are having a moment. Try again shortly.")
     /// Trying the same thing again might work: no connection, the server busy, or an answer we couldn't read.
     var retryable: Bool {
         switch self {
@@ -78,10 +78,10 @@ enum APIError: LocalizedError {
     }
     var errorDescription: String? {
         switch self {
-        case .offline: "You're offline. We'll sync when you're back."
-        case .unauthorized: "You've been signed out. Sign in again to keep syncing."
+        case .offline: String(localized: "You're offline. We'll sync when you're back.")
+        case .unauthorized: String(localized: "You've been signed out. Sign in again to keep syncing.")
         case .server(let m): m
-        case .decoding: "Something went wrong on our side. Try again in a moment."
+        case .decoding: String(localized: "Something went wrong on our side. Try again in a moment.")
         }
     }
 }
@@ -97,7 +97,7 @@ struct API {
         let (data, status) = try await raw(method, path, body: body, query: query, timeout: timeout)
         guard (200..<300).contains(status) else {
             let msg = (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error
-            throw APIError.server(status >= 500 ? APIError.busy : (msg ?? "That didn't work. Try again."))
+            throw APIError.server(status >= 500 ? APIError.busy : (msg ?? String(localized: "That didn't work. Try again.")))
         }
         if T.self == Empty.self { return Empty() as! T }
         do { return try JSONDecoder.api.decode(T.self, from: data) } catch { throw APIError.decoding }
@@ -151,7 +151,7 @@ struct API {
         var req = URLRequest(url: AppConfig.apiBase.appendingPathComponent("api/native" + path), timeoutInterval: 20)
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw APIError.server("Not found") }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw APIError.server(String(localized: "Not found")) }
         return data
     }
 }
@@ -293,7 +293,7 @@ final class Session: NSObject, ObservableObject {
               let cred = auth.credential as? ASAuthorizationAppleIDCredential,
               let tokenData = cred.identityToken, let token = String(data: tokenData, encoding: .utf8) else {
             if case .failure(let e) = result, (e as? ASAuthorizationError)?.code == .canceled { return }
-            error = "Apple sign-in didn't finish. Try again."
+            error = String(localized: "Apple sign-in didn't finish. Try again.")
             return
         }
         let name = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
@@ -310,7 +310,7 @@ final class Session: NSObject, ObservableObject {
             struct Body: Encodable { let idToken: String }
             await run { try await API.call("POST", "/auth/google", body: Body(idToken: idToken)) }
         } catch {
-            self.error = "Google sign-in didn't finish. Try again."
+            self.error = String(localized: "Google sign-in didn't finish. Try again.")
         }
     }
 
@@ -349,7 +349,7 @@ final class Session: NSObject, ObservableObject {
             .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }.joined(separator: "&").data(using: .utf8)
         let (data, _) = try await URLSession.shared.data(for: req)
         guard let idToken = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["id_token"] as? String else {
-            throw APIError.server("Google sign-in didn't finish. Try again.")
+            throw APIError.server(String(localized: "Google sign-in didn't finish. Try again."))
         }
         return idToken
     }

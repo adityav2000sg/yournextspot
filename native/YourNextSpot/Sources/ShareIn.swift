@@ -29,6 +29,13 @@ enum SpotFinder {
         return "From \(bare)"
     }
 
+    /// A source as it's shown. `source` itself stays in English: it's kept with the spot.
+    static func shown(_ source: String) -> String {
+        if source == "From a screenshot" { return String(localized: "From a screenshot") }
+        if source == "From a note" { return String(localized: "From a note") }
+        return source.hasPrefix("From ") ? String(localized: "From \(String(source.dropFirst(5)))") : loc(source)
+    }
+
     /// Words a caption uses that are never a place's name.
     private static let stop: Set<String> = ["the", "a", "best", "top", "my", "new", "this", "food", "foodie", "eats", "date night", "must try",
         "hidden gem", "brunch", "coffee", "cafe", "café", "bar", "bars", "restaurant", "restaurants", "spot", "spots", "fyp", "foryou",
@@ -295,7 +302,7 @@ struct ShareInSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(model.source).font(.subheadline.weight(.semibold)).foregroundStyle(Ember.kicker)
+                    Text(SpotFinder.shown(model.source)).font(.subheadline.weight(.semibold)).foregroundStyle(Ember.kicker)
                     Spacer()
                     CloseButton { dismiss() }
                 }
@@ -334,7 +341,7 @@ struct ShareInSheet: View {
                 .sensoryFeedback(.selection, trigger: picked)
                 let p = Place(item: items[min(picked, items.count - 1)])
                 let saved = store.wantToGo.contains(p)
-                EmberButton(title: saved ? "Already on your Hit list" : "I want to go", icon: saved ? "checkmark" : "plus") { add(p) }
+                EmberButton(title: saved ? String(localized: "Already on your Hit list") : String(localized: "I want to go"), icon: saved ? "checkmark" : "plus") { add(p) }
                     .disabled(saved)
                     .padding(.top, 4)
                 Button("None of these") { withAnimation(.easeOut(duration: 0.2)) { searching = true }; typing = true }
@@ -364,7 +371,7 @@ struct ShareInSheet: View {
                 .padding(.horizontal, 16).frame(minHeight: 48)
                 .emberSurface(Capsule())
                 .onSubmit { Task { await model.search(typed) } }
-            GlassButton(title: "Search", height: 48) { Task { await model.search(typed) } }
+            GlassButton(title: String(localized: "Search"), height: 48) { Task { await model.search(typed) } }
                 .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
@@ -375,7 +382,7 @@ struct ShareInSheet: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text([p.experience.single, (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([loc(p.experience.single), (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -393,7 +400,7 @@ struct ShareInSheet: View {
     private func add(_ p: Place) {
         // The row says where it came from, like a friend's: "From TikTok".
         WantReasons.shared.set(p.id, friend: model.source.hasPrefix("From ") ? String(model.source.dropFirst(5)) : model.source)
-        store.undoable("Added \(p.name) to your Hit list") { store.setHitList(p, on: true) }
+        store.undoable(String(localized: "Added \(p.name) to your Hit list")) { store.setHitList(p, on: true) }
         dismiss()
     }
 }

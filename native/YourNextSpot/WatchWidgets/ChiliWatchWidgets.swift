@@ -49,7 +49,6 @@ private struct MonthSpotsView: View {
     let entry: MonthSpots.Entry
     @Environment(\.widgetFamily) private var family
 
-    private var label: String { entry.spots == 1 ? "spot this month" : "spots this month" }
 
     var body: some View {
         Group {
@@ -69,19 +68,19 @@ private struct MonthSpotsView: View {
                     .widgetCurvesContent()
                     .widgetLabel { Text("Spots this month") }
             case .accessoryInline:
-                Text("\(entry.spots) \(label)")
+                Text("\(entry.spots) spots this month")
             default:
                 HStack(spacing: 8) {
                     Text("\(entry.spots)").font(.system(.title, design: .rounded, weight: .bold)).foregroundStyle(ember)
                         .widgetAccentable()
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Chili").font(.system(.headline, design: .rounded)).foregroundStyle(kicker)
-                        Text(label).font(.system(.caption, design: .rounded)).foregroundStyle(.secondary)
+                        Text("Spots this month").font(.system(.caption, design: .rounded)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                 }
             }
         }
-        .accessibilityLabel("\(entry.spots) \(label)")
+        .accessibilityLabel("\(entry.spots) spots this month")
     }
 }

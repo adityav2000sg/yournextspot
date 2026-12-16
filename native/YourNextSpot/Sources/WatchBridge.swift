@@ -102,7 +102,7 @@ final class WatchBridge: NSObject {
         guard let meal = meals().first else { return nil }
         let k = key(for: meal)
         guard let body = try? JSONEncoder.api.encode(VisitDTO(visit(meal, key: k, rating: .solid))) else { return nil }
-        return WatchPayload.Pending(key: k, name: meal.place.name, kind: meal.place.experience.single,
+        return WatchPayload.Pending(key: k, name: meal.place.name, kind: loc(meal.place.experience.single),
                                     when: WaitingInbox.whenStart(meal.date), body: body)
     }
 
@@ -116,10 +116,10 @@ final class WatchBridge: NSObject {
             switch RightNow.today(p) {
             case .open: (open, opensAt, tier) = (true, nil, 0)
             case .unknown: (open, opensAt, tier) = (nil, nil, 1)
-            case .opensAt(let m): (open, opensAt, tier) = (false, "Opens at \(OpeningHours.clock(m))", 2)
+            case .opensAt(let m): (open, opensAt, tier) = (false, String(localized: "Opens at \(OpeningHours.clock(m))"), 2)
             case .shut: (open, opensAt, tier) = (false, nil, 3)
             }
-            return (WatchPayload.Nearby(id: p.id, name: p.name, kind: p.experience.single, metres: metres, open: open,
+            return (WatchPayload.Nearby(id: p.id, name: p.name, kind: loc(p.experience.single), metres: metres, open: open,
                                         opensAt: opensAt, lat: p.lat, lng: p.lng), tier)
         }
         // Somewhere in another city isn't "nearby": keep to 25 km when we know where you are.
@@ -144,7 +144,7 @@ final class WatchBridge: NSObject {
         _ = store.log(visit(meal, key: r.key, rating: rating), rankPosition: nil)
         for b in meal.bookings { CalendarWatch.shared.finished(b, store: store) }
         DwellLog.shared.remove(meal.place.id)
-        store.banner = "\(meal.place.name): \(rating.word). Add photos and dishes any time."
+        store.banner = String(localized: "\(meal.place.name): \(rating.word). Add photos and dishes any time.")
         send()
         return true
     }

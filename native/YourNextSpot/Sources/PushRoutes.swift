@@ -106,7 +106,7 @@ struct JoinedSheet: View {
     @State private var state: String?   // nil, "requested", "friends"
     @State private var sending = false
 
-    private var person: Friend { Friend(id: ref.id, name: ref.name.isEmpty ? "Someone you know" : ref.name) }
+    private var person: Friend { Friend(id: ref.id, name: ref.name.isEmpty ? String(localized: "Someone you know") : ref.name) }
     private var already: Friend? { store.friends.first { $0.id == ref.id } }
 
     var body: some View {
@@ -145,7 +145,7 @@ struct JoinedSheet: View {
                     Label("You're friends now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         .frame(minHeight: 50)
                 default:
-                    EmberButton(title: sending ? "Adding…" : "Add \(person.name)") { Task { await add() } }
+                    EmberButton(title: sending ? String(localized: "Adding…") : String(localized: "Add \(person.name)")) { Task { await add() } }
                         .disabled(sending)
                 }
             }
@@ -164,7 +164,7 @@ struct JoinedSheet: View {
         defer { sending = false }
         if AppConfig.demo { state = "requested"; return }
         let id = ref.id
-        await store.saving("Couldn't send the request.") {
+        await store.saving(String(localized: "Couldn't send the request.")) {
             let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())
             withAnimation(.easeOut(duration: 0.2)) { state = r.status == "friends" ? "friends" : "requested" }
             await Store.shared.pullFriends()

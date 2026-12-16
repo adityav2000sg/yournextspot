@@ -91,7 +91,7 @@ struct TalkedAboutShelf: View {
         Group {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    EmberTitle(title: "\(store.city.name)'s talking about").padding(.bottom, 8)
+                    EmberTitle(title: String(localized: "\(store.city.name)'s talking about")).padding(.bottom, 8)
                     ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { i, f in
                         if i > 0 { Hairline() }
                         row(f)
@@ -187,7 +187,7 @@ struct WordOnTheStreet: View {
                     Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(.secondary)
                 } else {
                     Text("What people are saying").font(Typo.headline)
-                    line("Loved for", w.love); line("Order", w.order); line("Heads-up", w.headsUp); line("Vibe", w.vibe)
+                    line(String(localized: "Loved for"), w.love); line(String(localized: "Order"), w.order); line(String(localized: "Heads-up"), w.headsUp); line(String(localized: "Vibe"), w.vibe)
                     if !w.sources.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(w.sources.prefix(3), id: \.self) { s in
@@ -229,9 +229,9 @@ struct WordOnTheStreet: View {
             withAnimation(.snappy) { state = .done(w) }
         } catch let e as APIError {
             // A timeout reads as "offline" elsewhere; here it just means the search took too long.
-            if case .server(let m) = e { state = .failed(m) } else if case .offline = e { state = .failed("That took too long. Try again in a moment.") } else { state = .failed(e.errorDescription ?? "Couldn't check right now.") }
+            if case .server(let m) = e { state = .failed(m) } else if case .offline = e { state = .failed(String(localized: "That took too long. Try again in a moment.")) } else { state = .failed(e.errorDescription ?? String(localized: "Couldn't check right now.")) }
         } catch {
-            state = .failed("Couldn't check right now.")
+            state = .failed(String(localized: "Couldn't check right now."))
         }
     }
 }

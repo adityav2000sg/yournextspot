@@ -71,7 +71,7 @@ final class Reactions: ObservableObject {
         let before = s
         counts[visitId] = VisitSocial(chilis: max(0, s.chilis + (on ? 1 : -1)), chilied: on, comments: s.comments)
         if let me = Session.shared.user {
-            let you = Friend(id: me.id, name: "You", avatarVersion: me.avatarVersion)
+            let you = Friend(id: me.id, name: String(localized: "You"), avatarVersion: me.avatarVersion)
             var people = chiliPeople[visitId] ?? []
             people.removeAll { $0.id == me.id }
             if on { people.insert(you, at: 0) }
@@ -90,7 +90,7 @@ final class Reactions: ObservableObject {
             var back = counts[visitId] ?? before
             back.chilis = before.chilis; back.chilied = before.chilied
             counts[visitId] = back
-            Store.shared.couldntSave("Couldn't save your chili.") { [weak self] in
+            Store.shared.couldntSave(String(localized: "Couldn't save your chili.")) { [weak self] in
                 guard let self else { return false }
                 await self.toggleChili(visitId, from: back)
                 return self.counts[visitId]?.chilied == on
@@ -103,7 +103,7 @@ final class Reactions: ObservableObject {
         struct R: Decodable { let people: Lossy<Friend> }
         if let r: R = try? await API.call("GET", "/visits/\(visitId)/chilis") {
             let me = Session.shared.user?.id
-            chiliPeople[visitId] = r.people.items.map { $0.id == me ? Friend(id: $0.id, name: "You", avatarVersion: $0.avatarVersion) : $0 }
+            chiliPeople[visitId] = r.people.items.map { $0.id == me ? Friend(id: $0.id, name: String(localized: "You"), avatarVersion: $0.avatarVersion) : $0 }
         }
     }
 
@@ -130,11 +130,11 @@ final class Reactions: ObservableObject {
     func post(_ text: String, on visitId: String) async -> String? {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return nil }
-        guard t.count <= 280 else { return "Keep it to 280 characters." }
+        guard t.count <= 280 else { return String(localized: "Keep it to 280 characters.") }
         let added: VisitComment
         if demo {
             let me = Session.shared.user
-            added = VisitComment(id: UUID().uuidString, by: Friend(id: me?.id ?? "me", name: me?.displayName ?? "You", avatarVersion: me?.avatarVersion),
+            added = VisitComment(id: UUID().uuidString, by: Friend(id: me?.id ?? "me", name: me?.displayName ?? String(localized: "You"), avatarVersion: me?.avatarVersion),
                                  text: t, createdAt: .now, mine: true, canDelete: true)
         } else {
             struct Body: Encodable { let text: String }
@@ -145,7 +145,7 @@ final class Reactions: ObservableObject {
             } catch let e as APIError where !e.retryable {
                 return e.localizedDescription
             } catch {
-                return "Couldn't send that. Check your connection and try again."
+                return String(localized: "Couldn't send that. Check your connection and try again.")
             }
         }
         comments[visitId, default: []].append(added)
@@ -165,7 +165,7 @@ final class Reactions: ObservableObject {
         } catch {
             comments[visitId] = before
             if var s = counts[visitId] { s.comments = before.count; counts[visitId] = s }
-            Store.shared.couldntSave("Couldn't delete that comment.") { [weak self] in
+            Store.shared.couldntSave(String(localized: "Couldn't delete that comment.")) { [weak self] in
                 guard let self else { return false }
                 await self.delete(c, on: visitId)
                 return !(self.comments[visitId] ?? []).contains(c)
@@ -176,13 +176,13 @@ final class Reactions: ObservableObject {
     /// Reported comments disappear for you straight away; two reports hide them for everyone until we look.
     func report(_ c: VisitComment, on visitId: String, reason: String) async {
         struct Body: Encodable { let commentId: String; let reason: String }
-        let ok = demo ? true : await Store.shared.saving("Couldn't send your report.") {
+        let ok = demo ? true : await Store.shared.saving(String(localized: "Couldn't send your report.")) {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(commentId: c.id, reason: reason))
         }
         guard ok else { return }
         withAnimation(.easeOut(duration: 0.2)) { comments[visitId]?.removeAll { $0.id == c.id } }
         if var s = counts[visitId] { s.comments = max(0, s.comments - 1); counts[visitId] = s }
-        Store.shared.banner = "Thanks. We'll look at it within 24 hours."
+        Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
     }
 
     // MARK: Demo (-demo): believable chilis and a short back-and-forth
@@ -196,7 +196,7 @@ final class Reactions: ObservableObject {
     private static func demoComments(_ visitId: String, count: Int) -> [VisitComment] {
         let lines: [(Friend, String, Bool)] = [
             (Friend(id: "f-arjun", name: "Arjun Mehta"), "Was it busy? Thinking Friday.", false),
-            (Friend(id: "me", name: "You"), "Book ahead. The counter goes first.", true),
+            (Friend(id: "me", name: String(localized: "You")), "Book ahead. The counter goes first.", true),
             (Friend(id: "f-mei", name: "Mei Tan"), "Adding it to my list. Thank you.", false),
         ]
         return lines.prefix(max(0, count)).enumerated().map { i, l in
@@ -236,7 +236,7 @@ struct ChiliToggle: View {
         }
         .buttonStyle(.circle(.medium))
         .accessibilityLabel(s.chilied ? "Take back your chili" : (whose.isEmpty ? "Give it a chili" : "Give \(whose) take a chili"))
-        .accessibilityValue(s.chilis == 1 ? "1 chili" : "\(s.chilis) chilis")
+        .accessibilityValue("\(s.chilis) chilis")
     }
 }
 
@@ -255,7 +255,7 @@ struct CommentCount: View {
         .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(n == 0 ? "Comment" : (n == 1 ? "1 comment" : "\(n) comments"))
+        .accessibilityLabel(n == 0 ? "Comment" : "\(n) comments")
     }
 }
 
@@ -299,7 +299,7 @@ struct VisitConversation: View {
                     Text("Comments").font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
                     if reactions.failed.contains(visitId) && list.isEmpty {
-                        LoadFailedRow(title: "Couldn't load the comments.") { await reactions.loadComments(visitId) }
+                        LoadFailedRow(title: String(localized: "Couldn't load the comments.")) { await reactions.loadComments(visitId) }
                     } else {
                         card
                     }
@@ -334,13 +334,17 @@ struct VisitConversation: View {
 
     private var chiliWords: String {
         let n = social.chilis
-        if n == 0 { return own ? "" : "No chilis yet. Be the first." }
-        let names = people.map { $0.id == Session.shared.user?.id || $0.name == "You" ? "You" : ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
-        if names.isEmpty { return n == 1 ? "1 chili" : "\(n) chilis" }
+        if n == 0 { return own ? "" : String(localized: "No chilis yet. Be the first.") }
+        let you = String(localized: "You")
+        let names = people.map { $0.id == Session.shared.user?.id || $0.name == you ? you : ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
+        if names.isEmpty { return String(localized: "\(n) chilis") }
         let shown = Array(names.prefix(2))
         let more = max(0, n - shown.count)
-        let who = more > 0 ? shown.joined(separator: ", ") + " and \(more) more" : (shown.count == 2 ? "\(shown[0]) and \(shown[1])" : shown[0])
-        return "\(who) gave it a chili"
+        if more > 0 { return String(localized: "\(shown.joined(separator: ", ")) and \(more) more gave it a chili") }
+        if shown.count == 2 {
+            return shown[0] == you ? String(localized: "You and \(shown[1]) gave it a chili") : String(localized: "\(shown[0]) and \(shown[1]) gave it a chili")
+        }
+        return shown[0] == you ? String(localized: "You gave it a chili") : String(localized: "\(shown[0]) gave it a chili")
     }
 
     private var card: some View {
@@ -368,7 +372,7 @@ struct VisitConversation: View {
             Avatar(friend: c.by, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(c.mine ? "You" : c.by.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(c.mine ? String(localized: "You") : c.by.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                     Text(c.createdAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))
                         .font(.system(.caption)).foregroundStyle(Ember.ink3).lineLimit(1)
                 }
@@ -387,7 +391,7 @@ struct VisitConversation: View {
             }
             if !c.mine {
                 Menu {
-                    ForEach([("Inappropriate", "inappropriate"), ("Spam", "spam"), ("Harassment", "harassment"), ("Something else", "other")], id: \.1) { label, reason in
+                    ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                         Button(label) { Task { await reactions.report(c, on: visitId, reason: reason) } }
                     }
                 } label: { Label("Report comment", systemImage: "flag") }

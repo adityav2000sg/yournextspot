@@ -38,14 +38,14 @@ struct SelectableRow<Content: View>: View {
 /// never read through it.
 struct SelectBar: View {
     let count: Int
-    let noun: (one: String, many: String)
-    var moveTitle = "Move to list"
+    let noun: (one: String, many: String)   // "spots" or "visits", in English: it picks the sentence
+    var moveTitle = String(localized: "Move to list")
     var onMove: () -> Void
     var onDelete: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(count == 0 ? "Tick the ones you want" : "\(count) \(count == 1 ? noun.one : noun.many) ticked")
+            Text(count == 0 ? "Tick the ones you want" : noun.many == "visits" ? "\(count) visits ticked" : "\(count) spots ticked")
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .contentTransition(.numericText())
                 .animation(.easeOut(duration: 0.2), value: count)
@@ -101,7 +101,7 @@ struct ListPickerSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if excluding != Store.hitListKey {
-                        ListRow(icon: "bookmark.fill", name: "Hit list", count: store.wantToGo.count, on: false) { pick(Store.hitListKey, "Hit list") }
+                        ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, on: false) { pick(Store.hitListKey, String(localized: "Hit list")) }
                     }
                     ForEach(store.lists.filter { $0.id != excluding }) { l in
                         ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: false) { pick(l.id, l.name) }
@@ -126,7 +126,7 @@ struct ListPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
-                ListNameSheet(title: "New list", action: "Create") { name in
+                ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                     let id = store.newList(name)
                     pick(id, name)
                 }

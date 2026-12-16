@@ -282,7 +282,7 @@ extension ImportStamp {
         let when = Calendar.current.isDate(last.day, equalTo: .now, toGranularity: .year)
             ? last.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
             : last.day.formatted(.dateTime.day().month(.abbreviated).year())
-        let slot = kind.moment(hour: last.hour).lowercased()
-        return days.count == 1 ? "\(when), \(slot)" : "\(days.count) visits, last \(when), \(slot)"
+        let slot = loc(kind.moment(hour: last.hour)).lowercased()
+        return days.count == 1 ? "\(when), \(slot)" : String(localized: "\(days.count) visits, last \(when), \(slot)")
     }
 }

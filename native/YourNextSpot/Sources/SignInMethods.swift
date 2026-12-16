@@ -29,7 +29,7 @@ final class AppleIDTokenRequest: NSObject, ASAuthorizationControllerDelegate, AS
     nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
         let token = (authorization.credential as? ASAuthorizationAppleIDCredential)?.identityToken.flatMap { String(data: $0, encoding: .utf8) }
         MainActor.assumeIsolated {
-            if let token { cont?.resume(returning: token) } else { cont?.resume(throwing: APIError.server("Apple sign-in didn't finish. Try again.")) }
+            if let token { cont?.resume(returning: token) } else { cont?.resume(throwing: APIError.server(String(localized: "Apple sign-in didn't finish. Try again."))) }
             cont = nil
         }
     }
@@ -37,7 +37,7 @@ final class AppleIDTokenRequest: NSObject, ASAuthorizationControllerDelegate, AS
     nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         let cancelled = (error as? ASAuthorizationError)?.code == .canceled
         MainActor.assumeIsolated {
-            if cancelled { cont?.resume(returning: nil) } else { cont?.resume(throwing: APIError.server("Apple sign-in didn't finish. Try again.")) }
+            if cancelled { cont?.resume(returning: nil) } else { cont?.resume(throwing: APIError.server(String(localized: "Apple sign-in didn't finish. Try again."))) }
             cont = nil
         }
     }
@@ -68,7 +68,7 @@ struct SignInMethodsPage: View {
     private var methods: [String]? { Self.demoData ? demo : session.user?.signIns }
 
     var body: some View {
-        SettingsPage("Sign-in methods") {
+        SettingsPage(String(localized: "Sign-in methods")) {
             if let have = methods {
                 Section {
                     row("apple", icon: "apple.logo", title: "Apple", have: have)
@@ -81,7 +81,7 @@ struct SignInMethodsPage: View {
                 }
             } else {
                 Section {
-                    LoadFailedRow(title: "Couldn't check your sign-ins.", subtitle: "Check your connection, then try again.") { await session.refresh() }
+                    LoadFailedRow(title: String(localized: "Couldn't check your sign-ins."), subtitle: String(localized: "Check your connection, then try again.")) { await session.refresh() }
                 }
             }
         }
@@ -128,7 +128,8 @@ struct SignInMethodsPage: View {
             SettingsIcon("envelope.fill")
             VStack(alignment: .leading, spacing: 2) {
                 Text("Email code").font(.system(.body, weight: .semibold))
-                Text(on ? "A code to \(session.user?.email ?? "your email") gets you in" : "Comes with a real email on your Apple or Google sign-in")
+                Text(!on ? String(localized: "Comes with a real email on your Apple or Google sign-in")
+                     : session.user?.email.map { String(localized: "A code to \($0) gets you in") } ?? String(localized: "A code to your email gets you in"))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -157,7 +158,7 @@ struct SignInMethodsPage: View {
             try await session.link(provider: provider, idToken: token)
             linked += 1
         } catch {
-            failure = (provider, (error as? LocalizedError)?.errorDescription ?? "That didn't link. Try again.")
+            failure = (provider, (error as? LocalizedError)?.errorDescription ?? String(localized: "That didn't link. Try again."))
         }
     }
 }

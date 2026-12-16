@@ -99,6 +99,7 @@ final class FindFriendsModel: ObservableObject {
             let r: R = try await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
             // Look it up again: the list may have changed while the request was out.
             if let j = self.onChili.firstIndex(where: { $0.match.id == m.id }) { self.onChili[j].match.status = r.status }
+            if r.status == "requested" { Push.askForFriends() }
             await Store.shared.pullFriends()
         }
         // It didn't go through: don't claim it did (Retry on the toast sends it again).

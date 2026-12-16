@@ -154,7 +154,8 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             NavigationLink(value: Route.visits) {
                                 EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(store.city.name)"),
-                                           count: String(localized: "\(store.visits.count) visits"))
+                                           // The number goes with the title: this city's visits beside "Lately in Dubai", all of them beside "Lately".
+                                           count: String(localized: "\((store.cityVisits.isEmpty ? store.visits : store.cityVisits).count) visits"))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(.plain)

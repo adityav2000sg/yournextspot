@@ -1061,6 +1061,7 @@ final class Store: ObservableObject {
             let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key))
             await self.pullFriends()
             let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
+            if r.status == "requested" { Push.askForFriends() }
             self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
                                                   : String(localized: "You and \(name) are now friends.")
         }

@@ -22,6 +22,18 @@ enum Push {
         }
     }
 
+    /// You've just asked someone to be friends, so there's a yes to hear about: iOS's own question, if it's never been
+    /// asked. Before this, only the check-in and calendar nudges asked, and anyone who skipped those never got a
+    /// friend alert.
+    @MainActor static func askForFriends() {
+        guard !AppConfig.demo else { return }
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+            if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true { register() }
+        }
+    }
+
     static func received(_ token: Data) {
         d.set(token.map { String(format: "%02x", $0) }.joined(), forKey: tokenKey)
         Task { await upload() }

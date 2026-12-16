@@ -42664,6 +42664,35 @@
         }
       }
     },
+    "Friend alerts are off": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los avisos de amigos están desactivados"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os avisos de amigos estão desativados"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os avisos de amigos estão desativados"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powiadomienia o znajomych są wyłączone"
+          }
+        }
+      }
+    },
     "Friend code": {
       "extractionState": "manual",
       "localizations": {
@@ -45714,6 +45743,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zdrowo"
+          }
+        }
+      }
+    },
+    "Hear when someone asks or says yes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entérate cuando alguien te lo pida o te diga que sí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saiba quando alguém pedir ou disser sim."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica a saber quando alguém pedir ou disser que sim."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dowiedz się, gdy ktoś zapyta lub się zgodzi."
           }
         }
       }

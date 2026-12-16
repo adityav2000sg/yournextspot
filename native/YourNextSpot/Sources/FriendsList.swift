@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 // MARK: - Your friends, in full: the page behind "See all" on Friends
 
@@ -289,10 +290,55 @@ struct RequestsCard: View {
                 }
                 .buttonStyle(.plain)
             }
+            FriendAlertsRow()
         }
         .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Under your requests, only while this phone can't be told about them: what's missing, and the way to fix it.
+/// Never asked: iOS asks now. Said no before: Settings, the only place it can be changed.
+struct FriendAlertsRow: View {
+    @State private var status: UNAuthorizationStatus?
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        Group {
+            if status == .notDetermined || status == .denied {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Friend alerts are off").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Text("Hear when someone asks or says yes.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Turn on") { turnOn() }.buttonStyle(.glass(height: 38))
+                }
+                .padding(.vertical, 12)
+            } else {
+                Color.clear.frame(height: 0)
+            }
+        }
+        .task { await check() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await check() } } }
+    }
+
+    private func check() async {
+        guard !AppConfig.demo else { return }
+        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    private func turnOn() {
+        if status == .denied {
+            if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
+            return
+        }
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            Push.register()
+            await check()
+        }
     }
 }
 
@@ -333,7 +379,10 @@ struct RequestsView: View {
                         }
                     }
                 }
-                EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus") { adding = true }
+                VStack(spacing: 0) {
+                    FriendAlertsRow()
+                    EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus") { adding = true }
+                }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40)
             .readableColumn()

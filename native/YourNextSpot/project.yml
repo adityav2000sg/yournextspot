@@ -99,7 +99,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
@@ -139,7 +139,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -171,7 +171,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -193,7 +193,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -229,7 +229,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         # An App Clip must run on the same devices as its app, which is iPhone and iPad since 1.3.3. Same iPad set-up as the app.
@@ -272,7 +272,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "4"
@@ -302,7 +302,7 @@ targets:
         DEVELOPMENT_TEAM: 6KVBPSZ3WS
         CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.3.4"
-        CURRENT_PROJECT_VERSION: "69"
+        CURRENT_PROJECT_VERSION: "70"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "4"

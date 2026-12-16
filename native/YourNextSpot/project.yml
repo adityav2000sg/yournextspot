@@ -117,7 +117,12 @@ targets:
   ChiliWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared]
+    sources: [Widgets, Shared, Resources/Fonts/BricolageDisplay-SemiBold.ttf]
+    entitlements:
+      path: Widgets/ChiliWidgets.entitlements
+      properties:
+        # The app leaves what the Home Screen widgets show here (WidgetFeed).
+        com.apple.security.application-groups: [group.com.adityavaidya.chili]
     info:
       path: Widgets/Info.plist
       properties:

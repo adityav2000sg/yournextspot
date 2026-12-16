@@ -6,6 +6,8 @@ import AppIntents
 @main
 struct ChiliWidgets: WidgetBundle {
     var body: some Widget {
+        NextSpotWidget()
+        FriendFindsWidget()
         ShowdownLiveActivity()
         LogSpotControl()
         LogSpotAccessory()

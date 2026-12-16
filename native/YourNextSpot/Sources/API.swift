@@ -455,6 +455,9 @@ enum LocalData {
         TotalSurprise.reset()
         BeenThere.shared.reset()
         TripPlans.shared.reset()
+        #if !APPCLIP
+        WidgetBridge.shared.wipe()
+        #endif
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
         ReviewAsk.reset()

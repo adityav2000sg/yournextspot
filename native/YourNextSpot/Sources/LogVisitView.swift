@@ -879,7 +879,7 @@ struct LogVisitView: View {
                 }
             }
             Label {
-                Text(Session.shared.user?.sharePhotos == true
+                Text(Session.shared.user?.isPublic == true
                      ? "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
                      : "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.")
             } icon: { Image(systemName: "lock.fill") }

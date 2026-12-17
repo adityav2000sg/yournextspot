@@ -43041,35 +43041,6 @@
         }
       }
     },
-    "Friends see your photos and videos": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus amigos ven tus fotos y vídeos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amigos veem suas fotos e vídeos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os amigos veem as tuas fotos e vídeos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Znajomi widzą twoje zdjęcia i filmy"
-          }
-        }
-      }
-    },
     "Friends see your visits": {
       "extractionState": "manual",
       "localizations": {
@@ -95448,6 +95419,702 @@
           "stringUnit": {
             "state": "translated",
             "value": "· Z tobą"
+          }
+        }
+      }
+    },
+    "Public account": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta pública"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta pública"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta pública"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto publiczne"
+          }
+        }
+      }
+    },
+    "Private account": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta privada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta privada"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta privada"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto prywatne"
+          }
+        }
+      }
+    },
+    "Friends see the photos and videos on your visits, and can open your friends list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos ven las fotos y los vídeos de tus visitas y pueden abrir tu lista de amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos veem as fotos e os vídeos das suas visitas e podem abrir sua lista de amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos veem as fotos e os vídeos das tuas visitas e podem abrir a tua lista de amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi widzą zdjęcia i filmy z twoich wizyt i mogą otworzyć twoją listę znajomych."
+          }
+        }
+      }
+    },
+    "Friends can open your friends list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos pueden abrir tu lista de amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos podem abrir sua lista de amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos podem abrir a tua lista de amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi mogą otworzyć twoją listę znajomych."
+          }
+        }
+      }
+    },
+    "Friends still see where you went and how many friends you have. No photos, and your friends list stays closed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos siguen viendo dónde has ido y cuántos amigos tienes. Sin fotos, y tu lista de amigos queda cerrada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos ainda veem aonde você foi e quantos amigos você tem. Sem fotos, e sua lista de amigos fica fechada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos continuam a ver onde foste e quantos amigos tens. Sem fotos, e a tua lista de amigos fica fechada."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi nadal widzą, gdzie byłeś lub byłaś i ilu masz znajomych. Bez zdjęć, a twoja lista znajomych pozostaje zamknięta."
+          }
+        }
+      }
+    },
+    "Friends only see how many friends you have. Your friends list stays closed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos solo ven cuántos amigos tienes. Tu lista de amigos queda cerrada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos só veem quantos amigos você tem. Sua lista de amigos fica fechada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos só veem quantos amigos tens. A tua lista de amigos fica fechada."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi widzą tylko, ilu masz znajomych. Twoja lista znajomych pozostaje zamknięta."
+          }
+        }
+      }
+    },
+    "Either way, people only see your visits once you're friends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En ambos casos, la gente solo ve tus visitas cuando ya sois amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nos dois casos, as pessoas só veem suas visitas depois que vocês viram amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em ambos os casos, as pessoas só veem as tuas visitas quando já são amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W obu przypadkach inni widzą twoje wizyty dopiero, gdy jesteście znajomymi."
+          }
+        }
+      }
+    },
+    "%@'s friends": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amigos de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amigos de %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amigos de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi: %@"
+          }
+        }
+      }
+    },
+    "%@ has a private account, so their friends list stays closed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene una cuenta privada, así que su lista de amigos está cerrada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tem uma conta privada, então a lista de amigos fica fechada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tem uma conta privada, por isso a lista de amigos fica fechada."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ma konto prywatne, więc lista znajomych jest zamknięta."
+          }
+        }
+      }
+    },
+    "No other friends yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay más amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum outro amigo ainda."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda sem outros amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na razie bez innych znajomych."
+          }
+        }
+      }
+    },
+    "You can see someone's Passport once you're friends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes ver el Pasaporte de alguien cuando ya sois amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você pode ver o Passaporte de alguém depois que vocês viram amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podes ver o Passaporte de alguém quando já são amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paszport innej osoby zobaczysz, gdy będziecie znajomymi."
+          }
+        }
+      }
+    },
+    "Opens their friends list": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre su lista de amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a lista de amigos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a lista de amigos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwiera listę znajomych"
+          }
+        }
+      }
+    },
+    "Make your account public?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Hacer pública tu cuenta?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar sua conta pública?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tornar a tua conta pública?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustawić konto jako publiczne?"
+          }
+        }
+      }
+    },
+    "Friends would see the photos and videos on your visits, and could open your friends list. You can change this any time in Privacy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos verían las fotos y los vídeos de tus visitas y podrían abrir tu lista de amigos. Puedes cambiarlo cuando quieras en Privacidad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos veriam as fotos e os vídeos das suas visitas e poderiam abrir sua lista de amigos. Você pode mudar isso quando quiser em Privacidade."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos veriam as fotos e os vídeos das tuas visitas e poderiam abrir a tua lista de amigos. Podes mudar isto quando quiseres em Privacidade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi zobaczą zdjęcia i filmy z twoich wizyt i będą mogli otworzyć twoją listę znajomych. Możesz to zmienić w każdej chwili w sekcji Prywatność."
+          }
+        }
+      }
+    },
+    "Say yes and you'll see each other's spots. You can remove a friend any time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di que sí y cada quien verá los sitios del otro. Puedes eliminar a un amigo cuando quieras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diga sim e um vê os lugares do outro. Você pode remover um amigo quando quiser."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diz que sim e cada um vê os sítios do outro. Podes remover um amigo quando quiseres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powiedz „tak”, a zobaczycie nawzajem swoje miejsca. Znajomego możesz usunąć w każdej chwili."
+          }
+        }
+      }
+    },
+    "Chili %@ is out": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está aquí Chili %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili %@ chegou"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili %@ já saiu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili %@ już jest"
+          }
+        }
+      }
+    },
+    "New in Chili %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novedades de Chili %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novidades do Chili %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novidades do Chili %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowości w Chili %@"
+          }
+        }
+      }
+    },
+    "Fresh fixes and a few new tricks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arreglos recientes y algún truco nuevo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correções novas e alguns truques a mais."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correções novas e mais uns truques."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Świeże poprawki i kilka nowych sztuczek."
+          }
+        }
+      }
+    },
+    "Update": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uaktualnij"
+          }
+        }
+      }
+    },
+    "Dismiss": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknij"
+          }
+        }
+      }
+    },
+    "Update Chili to keep going": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza Chili para seguir"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualize o Chili para continuar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualiza o Chili para continuar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uaktualnij Chili, aby kontynuować"
+          }
+        }
+      }
+    },
+    "This version's had a good run. The new one has everything you've logged, waiting where you left it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versión ya ha dado mucho de sí. En la nueva te espera todo lo que has apuntado, justo donde lo dejaste."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versão já cumpriu seu papel. Na nova, tudo o que você registrou está esperando onde você deixou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versão já cumpriu o seu papel. Na nova, tudo o que registaste está à espera onde o deixaste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta wersja dobrze się spisała. W nowej czeka wszystko, co masz zapisane, dokładnie tam, gdzie było."
+          }
+        }
+      }
+    },
+    "Update on the App Store": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar en el App Store"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar na App Store"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar na App Store"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uaktualnij w App Store"
+          }
+        }
+      }
+    },
+    "Save this spot: get Chili": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda este sitio: consigue Chili"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salve este lugar: baixe o Chili"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda este sítio: instala o Chili"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz to miejsce: pobierz Chili"
           }
         }
       }

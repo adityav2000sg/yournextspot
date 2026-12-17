@@ -61,6 +61,8 @@ enum Route: Hashable {
     /// Your verdicts, charted.
     case verdicts(Experience?)
     case friend(Friend)
+    /// A friend's friends, from their Passport (public accounts only).
+    case friendsOf(Friend)
     /// One friend's visit: their photos, verdict, dishes and note.
     case friendVisit(FriendVisit)
     case coverage
@@ -315,7 +317,7 @@ struct RootView: View {
             PhotoShareAsk { yes in
                 UserDefaults.standard.set(true, forKey: PhotoShareAsk.askedKey)
                 askPhotos = false
-                if yes { Task { await session.update(sharePhotos: true) } }
+                if yes { Task { await session.update(publicProfile: true) } }
             }
         }
         .sheet(item: $pendingInvite) { ask in
@@ -590,6 +592,7 @@ extension View {
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)
+                case .friendsOf(let f): FriendsOfFriendView(friend: f)
                 case .friendVisit(let v): FriendVisitView(visit: v)
                 case .crew(let id): CrewView(crewId: id)
                 }

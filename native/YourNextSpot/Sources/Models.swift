@@ -1067,6 +1067,19 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Asks someone to be friends. "requested", "friends" (they'd already asked you), or nil when it didn't go through.
+    func requestFriend(_ id: String) async -> String? {
+        struct R: Decodable { let status: String }
+        var status: String?
+        await saving(String(localized: "Couldn't send the request.")) {
+            let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())
+            status = r.status
+            if r.status == "requested" { Push.askForFriends() }
+            await self.pullFriends()
+        }
+        return status
+    }
+
     /// "Not now" on a request, or taking back one you sent: the request goes, nobody is told.
     func dropRequest(_ f: Friend) {
         incoming.removeAll { $0.id == f.id }

@@ -46,7 +46,7 @@ discoverRouter.get("/hot", requireAuth, async (req, res) => {
   const since = new Date(Date.now() - HOT_DAYS * 86_400_000);
   // About 20 km around the point, or the city by name.
   const where: Prisma.VisitEntryWhereInput = {
-    createdAt: { gte: since }, verdict: { gte: 3 },
+    createdAt: { gte: since }, verdict: { gte: 3 }, justMe: false,
     ...(near ? { lat: { gte: lat - 0.18, lte: lat + 0.18 }, lng: { gte: lng - 0.22, lte: lng + 0.22 } } : { city: { equals: city, mode: "insensitive" } }),
   };
   const rows = await prisma.visitEntry.findMany({ where, orderBy: { createdAt: "desc" }, take: 5000 });
@@ -79,7 +79,7 @@ discoverRouter.get("/starter", requireAuth, async (req, res) => {
   const popular = await prisma.$queryRaw<{ name: string; kind: string | null; area: string | null; n: number }[]>(Prisma.sql`
     SELECT "customName" AS name, MAX("customCategory"::text) AS kind, MAX("customArea") AS area, COUNT(DISTINCT "userId")::int AS n
     FROM "VisitEntry"
-    WHERE lower(city) = lower(${city}) AND "customName" IS NOT NULL AND verdict IS NOT NULL
+    WHERE lower(city) = lower(${city}) AND "customName" IS NOT NULL AND verdict IS NOT NULL AND NOT "justMe"
     GROUP BY "customName" HAVING COUNT(DISTINCT "userId") >= ${HOT_MIN_PEOPLE}
     ORDER BY n DESC LIMIT 24`);
   const out: { name: string; kind: string; area: string | null; why: string }[] = [];

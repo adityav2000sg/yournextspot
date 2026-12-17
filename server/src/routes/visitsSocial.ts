@@ -31,11 +31,11 @@ type Visit = { id: string; userId: string; customName: string | null };
 export async function visibleVisit(viewer: string, visitId: string): Promise<Visit | null> {
   const v = await prisma.visitEntry.findUnique({
     where: { id: visitId },
-    select: { id: true, userId: true, customName: true, verdict: true, user: { select: { shareVisits: true } } },
+    select: { id: true, userId: true, customName: true, verdict: true, justMe: true, user: { select: { shareVisits: true } } },
   });
   if (!v) return null;
   if (v.userId === viewer) return v;
-  if (v.verdict === null || !v.user.shareVisits) return null;
+  if (v.verdict === null || v.justMe || !v.user.shareVisits) return null;
   if ((await blockedIds(viewer)).has(v.userId)) return null;
   const link = await prisma.friendship.findFirst({
     where: { status: "accepted", OR: [{ requesterId: viewer, addresseeId: v.userId }, { requesterId: v.userId, addresseeId: viewer }] },
@@ -93,7 +93,7 @@ visitsSocialRouter.post("/visits/:visitId/chili", requireAuth, async (req, res) 
   if (made.count && v.userId !== userId && pushOnce.take(`chili:${v.id}`)) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     void pushToUser(v.userId, (l) => pushText.chili(firstOf(from?.displayName, l), v.customName?.trim() || yourSpot[l], l),
-      { thread: "visit-social", kind: "chili", collapseId: `chili-${v.id}`, data: { visitId: v.id } });
+      { thread: "visit-social", kind: "chili", collapseId: `chili-${v.id}`, data: { visitId: v.id }, from: userId });
   }
   const chilis = await prisma.visitChili.count({ where: { visitId: v.id } });
   res.json({ chilis, chilied: true });
@@ -137,7 +137,7 @@ visitsSocialRouter.get("/visits/:visitId/comments", requireAuth, async (req, res
   const hide = new Set(hidden.map((h) => h.id));
   res.json({
     comments: rows.filter((c) => !blocked.has(c.userId) && !hide.has(c.id) && !c.user.bannedAt).map((c) => ({
-      id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt,
+      id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt, editedAt: c.editedAt,
       mine: c.userId === userId, canDelete: c.userId === userId || v.userId === userId,
     })),
   });
@@ -164,7 +164,7 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
   const quote = body.data.text.length > 90 ? `${body.data.text.slice(0, 87)}...` : body.data.text;
   for (const t of to) {
     if (blocked.has(t) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
-    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id } });
+    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id }, from: userId });
   }
   res.status(201).json({ comment: { id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt, mine: true, canDelete: true } });
 });
@@ -176,6 +176,24 @@ visitsSocialRouter.delete("/comments/:id", requireAuth, async (req, res) => {
   if (c.userId !== userId && c.visit.userId !== userId) return res.status(403).json({ error: "Only the person who wrote it, or the visit's owner, can delete it." });
   await prisma.visitComment.delete({ where: { id: c.id } });
   res.status(204).end();
+});
+
+/** Edit your own comment. Same rules as writing one. */
+visitsSocialRouter.patch("/comments/:id", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const body = z.object({ text: z.string().trim().min(1).max(280) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Comments are 1 to 280 characters." });
+  if (isObjectionable(body.data.text)) return res.status(400).json(BLOCKED);
+  if (!commentTries.take(userId)) return res.status(429).json(TOO_MANY);
+  if (await isBanned(userId)) return res.status(403).json(BANNED);
+  const c = await prisma.visitComment.findUnique({ where: { id: req.params.id }, select: { id: true, userId: true, visitId: true } });
+  if (!c || !(await visibleVisit(userId, c.visitId))) return res.status(404).json({ error: "That comment isn't there any more." });
+  if (c.userId !== userId) return res.status(403).json({ error: "Only the person who wrote it can edit it." });
+  const u = await prisma.visitComment.update({
+    where: { id: c.id }, data: { text: body.data.text, editedAt: new Date() },
+    include: { user: { select: { id: true, displayName: true, avatarAt: true } } },
+  });
+  res.json({ comment: { id: u.id, by: person(u.user), text: u.text, createdAt: u.createdAt, editedAt: u.editedAt, mine: true, canDelete: true } });
 });
 
 // ---------- Q8 Closed for good ----------

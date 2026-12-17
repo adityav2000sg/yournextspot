@@ -105,11 +105,11 @@ export const pushText = {
     }, l);
   },
   chili: (who: string, place: string, l: Lang) => pick({
-    en: { title: `${who} gave ${place} a chili`, body: "Your take is going down well." },
-    es: { title: `${who} le ha dado un chili a ${place}`, body: "Tu opinión está gustando." },
-    "pt-BR": { title: `${who} deu um chili para ${place}`, body: "Sua opinião está fazendo sucesso." },
-    "pt-PT": { title: `${who} deu um chili a ${place}`, body: "A tua opinião está a agradar." },
-    pl: { title: `${who} dał(a) chili za ${place}`, body: "Twoja opinia się podoba." },
+    en: { title: `${who} liked your visit to ${place}`, body: "Your take is going down well." },
+    es: { title: `A ${who} le ha gustado tu visita a ${place}`, body: "Tu opinión está gustando." },
+    "pt-BR": { title: `${who} curtiu sua visita a ${place}`, body: "Sua opinião está fazendo sucesso." },
+    "pt-PT": { title: `${who} gostou da tua visita a ${place}`, body: "A tua opinião está a agradar." },
+    pl: { title: `${who} polubił(a) twoją wizytę w ${place}`, body: "Twoja opinia się podoba." },
   }, l),
   comment: (who: string, place: string, reply: boolean, quote: string, l: Lang) => ({
     title: reply

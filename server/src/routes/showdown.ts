@@ -160,7 +160,7 @@ showdownRouter.post("/:code/invite", requireAuth, async (req, res) => {
     const alert = (l: Lang) => pushText.showdownInvite(firstOf(inviterName, l, l === "en" ? "Someone" : undefined), l);
     const code = room.code;
     const sent = await Promise.all(ids.map((id) =>
-      pushToUser(id, alert, { thread: "showdown", kind: "showdown", collapseId: `showdown-${code}-${userId}`, data: { code, url: `yournextspot://showdown/${code}` } })));
+      pushToUser(id, alert, { thread: "showdown", kind: "showdown", collapseId: `showdown-${code}-${userId}`, data: { code, url: `yournextspot://showdown/${code}` }, from: userId })));
     res.set("Cache-Control", "no-store").json({ invited: ids.length, delivered: sent.filter(Boolean).length, push: hasPush });
   } catch (e) {
     countMiss(req, e);

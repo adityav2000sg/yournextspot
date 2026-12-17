@@ -47,7 +47,7 @@ export async function runDigest(now = new Date()): Promise<number> {
     const friendIds = links.map((l) => (l.requesterId === p.id ? l.addresseeId : l.requesterId)).filter((id) => !blocked.has(id));
     if (friendIds.length < 2) continue;
     const visits = await prisma.visitEntry.findMany({
-      where: { userId: { in: friendIds }, user: { shareVisits: true }, verdict: { not: null }, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } },
+      where: { userId: { in: friendIds }, user: { shareVisits: true }, verdict: { not: null }, justMe: false, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } },
       select: { userId: true, customName: true, user: { select: { displayName: true } } },
     });
     const by = new Map<string, string>();

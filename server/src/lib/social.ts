@@ -9,6 +9,12 @@ export async function blockedIds(userId: string) {
   return new Set(rows.map((r) => (r.blockerId === userId ? r.blockedId : r.blockerId)));
 }
 
+/** Friends this person has muted: out of their feed, and their alerts stop. The muted person isn't told. */
+export async function mutedIds(userId: string): Promise<Set<string>> {
+  const rows = await prisma.friendMute.findMany({ where: { userId }, select: { mutedId: true } });
+  return new Set(rows.map((r) => r.mutedId));
+}
+
 /**
  * Idempotent: a double tap (two requests at once) ends with one accepted friendship, not a unique-constraint error.
  * True when this made them friends (they weren't already), so the other side is told once.

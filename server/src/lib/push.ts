@@ -140,13 +140,17 @@ export function showdownInviteAlert(fromName: string | null | undefined): Alert 
  * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
  * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number }): Promise<boolean> {
+export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number; from?: string }): Promise<boolean> {
   if (!hasPush) return false;
   try {
+    // A friend you muted: their alerts stop (they aren't told).
+    if (opts.from && (await prisma.friendMute.findUnique({ where: { userId_mutedId: { userId: toUserId, mutedId: opts.from } } }))) return false;
+    const group = alertGroup(opts.kind);
     const [to, tokens] = await Promise.all([
       prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
       // anyPhone: Chili's own once-a-year moments (Hot Takes, New Year), which aren't friend news.
-      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }) }, select: { token: true, sandbox: true, locale: true } }),
+      // Each phone's own switches under Friends (requests, likes, comments, showdowns, lists).
+      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }), ...(group ? { NOT: { offKinds: { has: group } } } : {}) }, select: { token: true, sandbox: true, locale: true } }),
     ]);
     if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);
@@ -178,11 +182,27 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
   }
 }
 
+/** Which Friends sub-switch (PUT /me/push `kinds`) a push kind sits under. Null: only the Friends switch itself. */
+export const ALERT_GROUPS = ["requests", "likes", "comments", "showdowns", "lists"] as const;
+export type AlertGroup = (typeof ALERT_GROUPS)[number];
+export function alertGroup(kind: string): AlertGroup | null {
+  switch (kind) {
+    case "friends": return "requests";
+    case "chili": return "likes";
+    case "comment": return "comments";
+    case "showdown": return "showdowns";
+    case "list": return "lists";
+    default: return null;
+  }
+}
+
 /**
  * Tells `toUserId`'s phones that `fromUserId` asked to be friends, said yes, or added them through their invite
  * link. Only phones with the Friends switch on.
  */
 export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: FriendEvent): Promise<void> {
+  // Activity keeps "said yes" and "added you" (a request is its own record until it's answered).
+  if (ev === "yes" || ev === "added") await prisma.activityNote.create({ data: { userId: toUserId, kind: ev, byId: fromUserId } }).catch(() => {});
   if (!hasPush) return;
   try {
     const from = await prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } });

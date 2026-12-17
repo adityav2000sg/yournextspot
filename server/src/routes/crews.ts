@@ -100,7 +100,7 @@ crewsRouter.post("/crews", requireAuth, async (req, res) => {
   const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   for (const id of ids) {
     void pushToUser(id, (l) => pushText.crew(firstOf(from?.displayName, l), crew.name, l),
-      { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id } });
+      { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id }, from: userId });
   }
   res.status(201).json({ id: crew.id });
 });
@@ -114,7 +114,8 @@ crewsRouter.get("/crews/:id", requireAuth, async (req, res) => {
   // The map and the match use members the viewer can already see: themselves, and friends who share their visits.
   const visible = members.filter((m) => m.userId === userId || (friends.has(m.userId) && m.user.shareVisits)).map((m) => m.userId);
   const visits = await prisma.visitEntry.findMany({
-    where: { userId: { in: visible }, verdict: { not: null } },
+    // Others never see "just me" visits; your own count for you.
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false }] },
     orderBy: { visitDate: "desc" },
     take: 1500,
   });
@@ -159,7 +160,7 @@ crewsRouter.put("/crews/:id", requireAuth, async (req, res) => {
   const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   for (const id of add) {
     void pushToUser(id, (l) => pushText.crew(firstOf(from?.displayName, l), body.data.name ?? crew.name, l),
-      { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id } });
+      { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id }, from: userId });
   }
   res.json({ added: add.length });
 });

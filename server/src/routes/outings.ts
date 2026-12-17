@@ -89,7 +89,7 @@ async function outingView(outingId: string, viewerId: string) {
   // Each joined person's own visit: their rating, and (for people in it) their photos.
   const visits = joined
     ? await prisma.visitEntry.findMany({
-        where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) } },
+        where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false },
         select: { id: true, userId: true, clientKey: true, verdict: true },
       })
     : [];
@@ -176,6 +176,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   }
   const visit = await prisma.visitEntry.findFirst({ where: { userId, clientKey: clientKey.data, verdict: { not: null } } });
   if (!visit) return res.status(404).json({ error: "Save the visit first." });
+  if (visit.justMe) return res.status(409).json({ error: "This visit is just for you. Turn off Just me to tag friends." });
 
   let outingId = visit.outingId;
   if (outingId) {
@@ -245,7 +246,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
       // They'd already logged it themselves: one tap links theirs, nothing to rate again.
       const already = !past && (await yourMatch(id, placeRow).catch(() => null));
       const send = already ? (l: Lang) => pushText.outingAlready(firstOf(from?.displayName, l), visit.customName, l) : alert;
-      pushToUser(id, send, { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId: outingId! } })
+      pushToUser(id, send, { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId: outingId! }, from: userId })
         .catch(() => undefined);
     }
   }
@@ -266,7 +267,7 @@ outingsRouter.get("/outings/suggestions", requireAuth, async (req, res) => {
   });
   if (!friends.length) return res.json({ suggestions: [] });
   const mine = await prisma.visitEntry.findMany({
-    where: { userId, outingId: null, verdict: { not: null }, clientKey: { not: null } },
+    where: { userId, outingId: null, verdict: { not: null }, clientKey: { not: null }, justMe: false },
     orderBy: { visitDate: "desc" },
     take: 400,
     select: { clientKey: true, customName: true, applePlaceId: true, lat: true, lng: true, visitDate: true, withNames: true },
@@ -276,7 +277,7 @@ outingsRouter.get("/outings/suggestions", requireAuth, async (req, res) => {
   const oldest = mine[mine.length - 1].visitDate, newest = mine[0].visitDate;
   const theirs = sharing.length ? await prisma.visitEntry.findMany({
     where: {
-      userId: { in: sharing.map((f) => f.id) }, verdict: { not: null },
+      userId: { in: sharing.map((f) => f.id) }, verdict: { not: null }, justMe: false,
       visitDate: { gte: new Date(oldest.getTime() - 36 * 3_600_000), lte: new Date(newest.getTime() + 36 * 3_600_000) },
     },
     select: { userId: true, customName: true, applePlaceId: true, lat: true, lng: true, visitDate: true, outing: { select: { members: { select: { userId: true } } } } },

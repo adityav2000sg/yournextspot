@@ -1,0 +1,241 @@
+import { Router, type Request } from "express";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../prisma.js";
+import { env } from "../env.js";
+import { requireAuth, type AuthPayload } from "../lib/auth.js";
+import { blockedIds } from "../lib/social.js";
+import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
+import { cleanUsername, usernameProblem } from "../lib/usernames.js";
+
+/**
+ * 1.3.5 social basics, mounted under /native: Activity (who liked, commented, asked, said yes, tagged you), mute,
+ * @username search, and the founder's No. 0001.
+ */
+export const peopleRouter = Router();
+const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
+const isAdmin = (req: Request) => env.adminEmails.includes((me(req).email ?? "").toLowerCase());
+
+type U = { id: string; displayName: string | null; avatarAt: Date | null; username: string | null };
+const userSelect = { id: true, displayName: true, avatarAt: true, username: true } as const;
+const person = (u: U) => ({
+  id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null, ...(u.username ? { username: u.username } : {}),
+});
+
+// ---------- Activity ----------
+
+export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing";
+type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; placeName?: string; text?: string; createdAt: Date };
+
+const PAGE = 50;
+
+/** Newest first, one page, merged from every source. Pure, for tests. */
+export function mergeActivity(lists: Item[][], blocked: Set<string>, banned: Set<string>, limit = PAGE): Item[] {
+  return lists.flat()
+    .filter((i) => !blocked.has(i.by.id) && !banned.has(i.by.id))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
+    .slice(0, limit);
+}
+
+const placeNameOf = (place: Prisma.JsonValue | null | undefined) =>
+  place && typeof place === "object" && !Array.isArray(place) && typeof (place as { name?: unknown }).name === "string" ? (place as { name: string }).name : undefined;
+
+/**
+ * GET /activity?before=<iso>: what happened to you, newest first. `unseen` counts items newer than your last
+ * POST /activity/seen. Anyone blocked either way, and banned accounts, are left out.
+ */
+peopleRouter.get("/activity", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const beforeQ = typeof req.query.before === "string" ? new Date(req.query.before) : null;
+  const before = beforeQ && Number.isFinite(beforeQ.getTime()) ? beforeQ : null;
+  const at = before ? { lt: before } : undefined;
+  const [blocked, self] = await Promise.all([
+    blockedIds(userId),
+    prisma.user.findUnique({ where: { id: userId }, select: { activitySeenAt: true } }),
+  ]);
+  if (!self) return res.status(401).json({ error: "Account not found." });
+
+  // Replies: comments on someone else's visit after you'd commented there.
+  const myThreads = await prisma.visitComment.groupBy({
+    by: ["visitId"], where: { userId, visit: { userId: { not: userId } } }, _min: { createdAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 200,
+  });
+
+  const [likes, comments, replies, requests, notes, outings] = await Promise.all([
+    prisma.visitChili.findMany({
+      where: { visit: { userId }, userId: { not: userId }, ...(at ? { createdAt: at } : {}) },
+      include: { user: { select: userSelect }, visit: { select: { id: true, customName: true } } },
+      orderBy: { createdAt: "desc" }, take: PAGE,
+    }),
+    prisma.visitComment.findMany({
+      where: { visit: { userId }, userId: { not: userId }, ...(at ? { createdAt: at } : {}) },
+      include: { user: { select: userSelect }, visit: { select: { id: true, customName: true } } },
+      orderBy: { createdAt: "desc" }, take: PAGE,
+    }),
+    myThreads.length ? prisma.visitComment.findMany({
+      where: {
+        userId: { not: userId },
+        visit: { justMe: false },
+        OR: myThreads.map((t) => ({ visitId: t.visitId, createdAt: { gt: t._min.createdAt!, ...(before ? { lt: before } : {}) } })),
+      },
+      include: { user: { select: userSelect }, visit: { select: { id: true, userId: true, customName: true } } },
+      orderBy: { createdAt: "desc" }, take: PAGE,
+    }) : Promise.resolve([]),
+    prisma.friendship.findMany({
+      where: { addresseeId: userId, status: "pending", ...(at ? { createdAt: at } : {}) },
+      include: { requester: { select: userSelect } },
+      orderBy: { createdAt: "desc" }, take: PAGE,
+    }),
+    prisma.activityNote.findMany({ where: { userId, ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
+    prisma.outingMember.findMany({
+      where: { userId, invitedById: { not: null }, status: { in: ["invited", "joined"] }, ...(at ? { createdAt: at } : {}) },
+      include: { outing: { select: { id: true, place: true } } },
+      orderBy: { createdAt: "desc" }, take: PAGE,
+    }),
+  ]);
+
+  const extraIds = [...new Set([...notes.map((n) => n.byId), ...outings.map((o) => o.invitedById!)])];
+  const extra = new Map((await prisma.user.findMany({ where: { id: { in: extraIds } }, select: userSelect })).map((u) => [u.id, u]));
+
+  const lists: Item[][] = [
+    likes.map((l) => ({ id: `like:${l.visitId}:${l.userId}`, kind: "like" as const, by: l.user, visitId: l.visit.id, visitOwnerId: userId, placeName: l.visit.customName ?? undefined, createdAt: l.createdAt })),
+    comments.map((c) => ({ id: `comment:${c.id}`, kind: "comment" as const, by: c.user, visitId: c.visit.id, visitOwnerId: userId, placeName: c.visit.customName ?? undefined, text: c.text, createdAt: c.createdAt })),
+    replies.map((c) => ({ id: `reply:${c.id}`, kind: "reply" as const, by: c.user, visitId: c.visit.id, visitOwnerId: c.visit.userId, placeName: c.visit.customName ?? undefined, text: c.text, createdAt: c.createdAt })),
+    requests.map((f) => ({ id: `request:${f.id}`, kind: "request" as const, by: f.requester, createdAt: f.createdAt })),
+    notes.flatMap((n) => {
+      const by = extra.get(n.byId);
+      return by ? [{ id: `note:${n.id}`, kind: n.kind as ActivityKind, by, createdAt: n.createdAt }] : [];
+    }),
+    outings.flatMap((o) => {
+      const by = extra.get(o.invitedById!);
+      return by ? [{ id: `outing:${o.outingId}`, kind: "outing" as const, by, placeName: placeNameOf(o.outing.place), createdAt: o.createdAt }] : [];
+    }),
+  ];
+  const byIds = [...new Set(lists.flat().map((i) => i.by.id))];
+  const banned = new Set((await prisma.user.findMany({ where: { id: { in: byIds }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
+  const items = mergeActivity(lists, blocked, banned);
+  const seen = self.activitySeenAt?.getTime() ?? 0;
+  res.set("Cache-Control", "private, no-store").json({
+    items: items.map(({ by, ...i }) => ({ ...i, by: person(by) })),
+    unseen: before ? 0 : items.filter((i) => i.createdAt.getTime() > seen).length,
+    nextBefore: items.length === PAGE ? items[items.length - 1].createdAt : null,
+  });
+});
+
+peopleRouter.post("/activity/seen", requireAuth, async (req, res) => {
+  await prisma.user.update({ where: { id: me(req).userId }, data: { activitySeenAt: new Date() } });
+  res.status(204).end();
+});
+
+// ---------- Mute ----------
+
+const isFriend = async (a: string, b: string) => !!(await prisma.friendship.findFirst({
+  where: { status: "accepted", OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] }, select: { id: true },
+}));
+
+/** Mute a friend: their visits leave your feed and their alerts stop. They aren't told. */
+peopleRouter.put("/friends/:id/mute", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const other = String(req.params.id);
+  if (other === userId || !(await isFriend(userId, other))) return res.status(404).json({ error: "Not found" });
+  await prisma.friendMute.upsert({ where: { userId_mutedId: { userId, mutedId: other } }, create: { userId, mutedId: other }, update: {} });
+  res.json({ muted: true });
+});
+
+peopleRouter.delete("/friends/:id/mute", requireAuth, async (req, res) => {
+  await prisma.friendMute.deleteMany({ where: { userId: me(req).userId, mutedId: String(req.params.id) } });
+  res.json({ muted: false });
+});
+
+// ---------- @usernames ----------
+
+const searchTries = slidingWindow(120, 3_600_000, "people.searchTries");
+const checkTries = slidingWindow(120, 3_600_000, "people.checkTries");
+
+/** Is this username free? {ok} or {ok: false, error}. Yours counts as free. */
+peopleRouter.get("/username/check", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  if (!checkTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const raw = String(req.query.u ?? "");
+  const why = usernameProblem(raw);
+  if (why) return res.json({ ok: false, error: why });
+  const taken = await prisma.user.findFirst({ where: { username: cleanUsername(raw), id: { not: userId } }, select: { id: true } });
+  res.json(taken ? { ok: false, error: "That username is taken. Try another." } : { ok: true, username: cleanUsername(raw) });
+});
+
+/** Rank: exact username, then username starts with it, then name matches. Pure, for tests. */
+export function rankPeople<T extends { username: string | null; displayName: string | null }>(q: string, people: T[]): T[] {
+  const score = (p: T) => (p.username === q ? 0 : p.username?.startsWith(q) ? 1 : 2);
+  return [...people].sort((a, b) => score(a) - score(b) || (a.username ?? "").localeCompare(b.username ?? ""));
+}
+
+/**
+ * GET /people/search?q=: people who've picked a username, by @username or name. Never you, anyone blocked either
+ * way, or banned accounts. Each comes with where you stand: friend, requested, incoming or none.
+ */
+peopleRouter.get("/people/search", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  if (!searchTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const raw = String(req.query.q ?? "").trim().slice(0, 40);
+  const q = cleanUsername(raw);
+  if (q.length < 2) return res.json({ people: [] });
+  const blocked = await blockedIds(userId);
+  const found = await prisma.user.findMany({
+    where: {
+      username: { not: null }, bannedAt: null, id: { notIn: [userId, ...blocked] },
+      OR: [{ username: { startsWith: q } }, { displayName: { contains: raw.replace(/^@/, ""), mode: "insensitive" } }],
+    },
+    select: userSelect, take: 40,
+  });
+  const ranked = rankPeople(q, found).slice(0, 20);
+  const ids = ranked.map((u) => u.id);
+  const links = ids.length ? await prisma.friendship.findMany({
+    where: { OR: [{ requesterId: userId, addresseeId: { in: ids } }, { addresseeId: userId, requesterId: { in: ids } }] },
+    select: { requesterId: true, addresseeId: true, status: true },
+  }) : [];
+  res.set("Cache-Control", "private, no-store").json({
+    people: ranked.map((u) => {
+      const l = links.find((x) => x.requesterId === u.id || x.addresseeId === u.id);
+      const status = !l ? "none" : l.status === "accepted" ? "friend" : l.requesterId === userId ? "requested" : "incoming";
+      return { ...person(u), status };
+    }),
+  });
+});
+
+// ---------- No. 0001 ----------
+
+/** Admin: who holds No. 0001 now, so the founder can see before taking it. */
+peopleRouter.get("/admin/founder", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can see this." });
+  const userId = me(req).userId;
+  const [holder, mine] = await Promise.all([
+    prisma.user.findUnique({ where: { memberNo: 1 }, select: { id: true, displayName: true, createdAt: true, _count: { select: { visitEntries: true } } } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { memberNo: true, founder: true } }),
+  ]);
+  res.json({
+    yourNo: mine?.memberNo ?? null,
+    founder: mine?.founder ?? false,
+    holder: holder ? { you: holder.id === userId, name: holder.displayName, memberSince: holder.createdAt, visits: holder._count.visitEntries } : null,
+  });
+});
+
+/**
+ * Admin: become Chili's founder. You take No. 0001 (whoever had it gets your old number) and every invite reward.
+ * Only one founder at a time.
+ */
+peopleRouter.post("/admin/founder", requireAuth, async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ error: "Only Chili's editors can do this." });
+  const userId = me(req).userId;
+  const mine = await prisma.user.findUnique({ where: { id: userId }, select: { memberNo: true } });
+  if (!mine) return res.status(401).json({ error: "Account not found." });
+  const holder = await prisma.user.findUnique({ where: { memberNo: 1 }, select: { id: true } });
+  await prisma.$transaction([
+    prisma.user.updateMany({ where: { founder: true, id: { not: userId } }, data: { founder: false } }),
+    ...(holder && holder.id !== userId
+      ? [
+          prisma.user.update({ where: { id: holder.id }, data: { memberNo: -1 } }),
+          prisma.user.update({ where: { id: userId }, data: { memberNo: 1, founder: true } }),
+          prisma.user.update({ where: { id: holder.id }, data: { memberNo: mine.memberNo } }),
+        ]
+      : [prisma.user.update({ where: { id: userId }, data: { memberNo: 1, founder: true } })]),
+  ]);
+  res.json({ memberNo: 1, founder: true });
+});

@@ -801,6 +801,7 @@ struct WrappedEntryCard: View {
     let year: Int
     var action: () -> Void
     @State private var shimmer = false
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
@@ -820,7 +821,7 @@ struct WrappedEntryCard: View {
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.pressable)
-        .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { shimmer = true } }
+        .onAppear { if still { return }; withAnimation(.easeInOut(duration: 1.2).repeatForever()) { shimmer = true } }
     }
 }
 

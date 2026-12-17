@@ -750,6 +750,7 @@ struct OutletGroupRow: View {
 
 /// The searching state: rings that breathe in and out while Apple Maps looks.
 struct SearchingPulse: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     let city: String?
     @State private var breathe = false
     private var lines: [String] {
@@ -774,7 +775,7 @@ struct SearchingPulse: View {
             TimelineView(.periodic(from: .now, by: 1.5)) { t in
                 let i = Int(t.date.timeIntervalSinceReferenceDate / 1.5) % lines.count
                 Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
-                    .id(i).transition(.push(from: .bottom))
+                    .id(i).transition(still ? .opacity : .push(from: .bottom))
                     .animation(.snappy, value: i)
             }
             .frame(height: 22)
@@ -796,7 +797,7 @@ struct SearchingPulse: View {
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         }
         .frame(maxWidth: .infinity)
-        .onAppear { breathe = true }
+        .onAppear { breathe = !still }
         .transition(.opacity)
     }
 }

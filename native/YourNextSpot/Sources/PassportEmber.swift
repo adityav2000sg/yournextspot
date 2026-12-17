@@ -212,6 +212,7 @@ struct HotTakesBand: View {
     var ready: Bool
     var action: () -> Void
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 14) {
@@ -247,7 +248,7 @@ struct HotTakesBand: View {
         }
         .buttonStyle(.pressable)
         .disabled(!ready)
-        .onAppear { if ready { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true } } }
+        .onAppear { if ready, !still { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true } } }
     }
 }
 

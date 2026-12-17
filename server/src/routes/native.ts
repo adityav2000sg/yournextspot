@@ -13,7 +13,7 @@ import { visitDishes } from "../lib/dishes.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
-import { befriend, blockedIds } from "../lib/social.js";
+import { befriend, blockedIds, friendsOfFriend, seesThroughFriend } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
 import { markActive } from "../lib/growth.js";
 import { socialCounts } from "./visitsSocial.js";
@@ -102,7 +102,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean;
+  leaderboards?: boolean; publicProfile?: boolean;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -122,6 +122,8 @@ function serializeMe(user: {
     publicListUrl: (user.friendCode ?? user.inviteCode) ? `${env.publicWebBase}/u/${user.friendCode ?? user.inviteCode}` : null,
     // On friends' leaderboards (counts only). Off: you still see the boards, friends don't see you on them.
     leaderboards: user.leaderboards ?? true,
+    // Public: friends see your visit photos and your friend list. Private: neither, only your friend count.
+    publicProfile: user.publicProfile ?? false,
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -363,11 +365,15 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     shareCompany: z.boolean().optional(),
     shareSpend: z.boolean().optional(),
     leaderboards: z.boolean().optional(),
+    publicProfile: z.boolean().optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
     dietary: z.array(z.enum(DIETARY)).max(DIETARY.length).optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
-  const data = body.data.dietary ? { ...body.data, dietary: [...new Set(body.data.dietary)] } : body.data;
+  const data: typeof body.data = body.data.dietary ? { ...body.data, dietary: [...new Set(body.data.dietary)] } : { ...body.data };
+  // One switch for photos: public/private wins; an older app's photo switch moves the account with it.
+  if (data.publicProfile !== undefined) data.sharePhotos = data.publicProfile;
+  else if (data.sharePhotos !== undefined) data.publicProfile = data.sharePhotos;
   const user = await prisma.user.update({ where: { id: me(req).userId }, data });
   // A newcomer who just told us their name can now be announced to friends who have them in their contacts.
   if (body.data.displayName) void notifyContactsJoined(user.id);
@@ -405,7 +411,7 @@ nativeRouter.get("/avatar/:userId", requireAuth, async (req, res) => {
     const friends = await prisma.friendship.findFirst({
       where: { status: "accepted", OR: [{ requesterId: viewer, addresseeId: owner }, { requesterId: owner, addresseeId: viewer }] },
     });
-    if (!friends) return res.status(404).end();
+    if (!friends && !(await seesThroughFriend(viewer, owner))) return res.status(404).end();
   }
   const row = await prisma.avatar.findUnique({ where: { userId: owner } });
   if (!row) return res.status(404).end();
@@ -892,10 +898,13 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
       where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
       select: { id: true },
     }),
-    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, timeZone: true } }),
+    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, timeZone: true, publicProfile: true } }),
   ]);
   if (!friend || !link || blocked.has(other)) return notFound();
-  if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false });
+  // Everyone sees how many friends they have; only a public account's list opens (GET /friends/:id/friends).
+  const friendCount = await prisma.friendship.count({ where: { status: "accepted", OR: [{ requesterId: other }, { addresseeId: other }] } });
+  const account = { publicProfile: friend.publicProfile, friendCount };
+  if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false, ...account });
 
   const [visits, mine] = await Promise.all([
     prisma.visitEntry.findMany({ where: { userId: other, verdict: { not: null } }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }] }),
@@ -908,6 +917,7 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   res.json({
     friend: person(friend),
     sharing: true,
+    ...account,
     stats: profileStats(visits, new Date(), safeTimeZone(req.query.tz)),
     cities: cityBreakdown(visits),
     type: { key: a.key, name: a.title, card: cardFor(a.key), creds: creds.slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
@@ -935,6 +945,41 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
 });
 
 /**
+ * A friend's friends, so you can ask them to be friends too (like Instagram). Only for an accepted friend with a public
+ * account; a private one answers hidden: true. Anyone blocked either way (by you or by them) is left out, and so are you. Each person
+ * comes with where you stand: "friend", "requested" (you asked), "incoming" (they asked you) or "none".
+ */
+nativeRouter.get("/friends/:id/friends", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const other = String(req.params.id);
+  if (other === userId) return res.status(404).json({ error: "Not found" });
+  const [blocked, link, friend] = await Promise.all([
+    blockedIds(userId),
+    prisma.friendship.findFirst({
+      where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
+      select: { id: true },
+    }),
+    prisma.user.findUnique({ where: { id: other }, select: { id: true, publicProfile: true } }),
+  ]);
+  if (!friend || !link || blocked.has(other)) return res.status(404).json({ error: "Not found" });
+  if (!friend.publicProfile) return res.json({ hidden: true, people: [] });
+  const theirs = await prisma.friendship.findMany({
+    where: { status: "accepted", OR: [{ requesterId: other }, { addresseeId: other }] },
+    select: { requesterId: true, addresseeId: true },
+  });
+  const ids = theirs.map((f) => (f.requesterId === other ? f.addresseeId : f.requesterId)).filter((id) => id !== userId && !blocked.has(id));
+  if (ids.length === 0) return res.json({ hidden: false, people: [] });
+  const [users, mineRows] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: ids }, bannedAt: null }, select: { id: true, displayName: true, avatarAt: true } }),
+    prisma.friendship.findMany({
+      where: { OR: [{ requesterId: userId, addresseeId: { in: ids } }, { addresseeId: userId, requesterId: { in: ids } }] },
+      select: { requesterId: true, addresseeId: true, status: true },
+    }),
+  ]);
+  res.json({ hidden: false, people: friendsOfFriend(userId, users, mineRows).map(({ u, status }) => ({ ...person(u), status })) });
+});
+
+/**
  * A friend's take on one visit: the verdict, when, what it was and the vibe, what they ordered, and their note. Photos,
  * who they went with and what they paid only when they've chosen to share those with friends.
  */
@@ -949,13 +994,13 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
       where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
       select: { id: true },
     }),
-    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, sharePhotos: true, shareCompany: true, shareSpend: true } }),
+    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, publicProfile: true, shareCompany: true, shareSpend: true } }),
     prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: other, verdict: { not: null } } }),
   ]);
   if (!friend || !link || blocked.has(other) || !friend.shareVisits || !v) return notFound();
   const answers = (v.answers ?? {}) as Record<string, unknown>;
   const text = (k: string) => (typeof answers[k] === "string" ? (answers[k] as string).trim() : "");
-  const media = friend.sharePhotos && v.clientKey && hasR2
+  const media = friend.publicProfile && v.clientKey && hasR2
     ? await prisma.cloudPhoto.findMany({ where: { userId: other, visitClientKey: v.clientKey, uploaded: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 15 })
     : [];
   const social = (await socialCounts(userId, [v.id])).get(v.id);
@@ -982,7 +1027,7 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
         id: p.id, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType, url: await downloadUrl(p.objectKey),
       }))),
       // So the app can say why there are no photos: none taken, or not shared.
-      photosShared: friend.sharePhotos,
+      photosShared: friend.publicProfile,
     },
   });
 });

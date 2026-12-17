@@ -140,6 +140,10 @@ struct Visit: Identifiable, Hashable, Codable {
     /// visit logged for midnight on the 14th would read as the 13th; this keeps the day, and `visitDate` is moved
     /// onto it (same time of day) wherever you are now. Older visits get theirs from the zone they're first read in.
     var day: String? = nil
+    /// "Just me": friends never see this visit or count it anywhere (the server leaves it out). nil: never chosen,
+    /// which is the same as friends.
+    var justMe: Bool? = nil
+    var isJustMe: Bool { justMe == true }
 
     init(id: String, place: Place, visitDate: Date, moment: String, rating: Rating, rank: Int? = nil, vibes: [String],
          answers: [String: String], note: String, with: [String], photoFiles: [String] = [], videoFiles: [String] = [],
@@ -427,6 +431,7 @@ extension Visit {
         withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
+        justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
         let d = ((try? c.decodeIfPresent(String.self, forKey: .day)) ?? nil).flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
         day = d
@@ -1455,6 +1460,8 @@ final class Store: ObservableObject {
                 v.videoFiles = videoIndex[o.clientKey] ?? []
                 if let l = localIndex[o.clientKey] {
                     v.withIds = l.withIds; v.bill = l.bill
+                    // A server that doesn't say: what you chose on this phone stands.
+                    if o.justMe == nil { v.justMe = l.justMe }
                     // Logged before the day went up with visits: this phone's day stands over one read from the instant.
                     if o.answers?[Visit.dayAnswer] == nil, let d = l.day { v.pin(to: d) }
                 }
@@ -1871,7 +1878,10 @@ struct VisitDTO: Encodable {
     let note: String?
     /// Left out when there isn't one, which keeps whatever the server has: null would mean "leave it".
     let outingId: String?
+    /// Left out until it's been chosen, so nothing here can show friends a visit another phone set to Just me.
+    let justMe: Bool?
     init(_ v: Visit) {
+        justMe = v.justMe
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank
         // The day rides along in answers (the server keeps them as they are), so another phone or a reinstall
         // gets the day you logged, not the one the instant falls on where it's read.
@@ -1896,11 +1906,14 @@ struct VisitDTO: Encodable {
         let withNames: [String]
         let note: String?
         let outingId: String?
+        let justMe: Bool?
         func visit(photos: [String]) -> Visit {
             var a = answers ?? [:]
             let day = a.removeValue(forKey: Visit.dayAnswer)
-            return Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
+            var v = Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
                          rank: rank, vibes: vibes, answers: a, note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId, day: day)
+            v.justMe = justMe
+            return v
         }
     }
 }

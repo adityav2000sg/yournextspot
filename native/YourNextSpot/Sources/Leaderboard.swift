@@ -1,7 +1,7 @@
 import SwiftUI
 
-// MARK: - Friends' leaderboard: you and your friends this month, this year or all time, by new spots, cities or
-// guide places. Counts only, never which places. From GET /leaderboard; ranks come from the server (ties share one).
+// MARK: - Friends' leaderboard: you and your friends this month, this year or all time, by new spots or
+// cities. Counts only, never which places. From GET /leaderboard; ranks come from the server (ties share one).
 
 enum BoardPeriod: String, CaseIterable, Hashable {
     case month, year, all
@@ -10,13 +10,12 @@ enum BoardPeriod: String, CaseIterable, Hashable {
 }
 
 enum BoardMetric: String, CaseIterable, Hashable {
-    case newSpots, cities, guidePlaces
-    var label: String { self == .newSpots ? String(localized: "New spots") : self == .cities ? String(localized: "Cities") : String(localized: "List spots") }
+    case newSpots, cities
+    var label: String { self == .newSpots ? String(localized: "New spots") : String(localized: "Cities") }
     func count(_ n: Int) -> String {
         switch self {
         case .newSpots: String(localized: "\(n) spots")
         case .cities: String(localized: "\(n) cities")
-        case .guidePlaces: String(localized: "\(n) list spots")
         }
     }
     /// What the number means, under the board.
@@ -28,9 +27,6 @@ enum BoardMetric: String, CaseIterable, Hashable {
         case (.cities, .all): return String(localized: "Every city each of you has logged a visit in.")
         case (.cities, .month): return String(localized: "Cities each of you logged a visit in this month.")
         case (.cities, .year): return String(localized: "Cities each of you logged a visit in this year.")
-        case (.guidePlaces, .all): return String(localized: "Spots off the best-of lists each of you has ticked off.")
-        case (.guidePlaces, .month): return String(localized: "Spots off the best-of lists each of you ticked off this month.")
-        case (.guidePlaces, .year): return String(localized: "Spots off the best-of lists each of you ticked off this year.")
         }
     }
 }
@@ -72,8 +68,8 @@ struct Leaderboard: Decodable {
         }
         enum K: String, CodingKey { case friend, me, newSpots, cities, guidePlaces, visits, rank }
 
-        func count(_ m: BoardMetric) -> Int { m == .newSpots ? newSpots : m == .cities ? cities : guidePlaces }
-        func place(_ m: BoardMetric) -> Int? { m == .newSpots ? rank.newSpots : m == .cities ? rank.cities : rank.guidePlaces }
+        func count(_ m: BoardMetric) -> Int { m == .newSpots ? newSpots : cities }
+        func place(_ m: BoardMetric) -> Int? { m == .newSpots ? rank.newSpots : rank.cities }
     }
     let youShow: Bool
     let people: [Person]
@@ -150,7 +146,7 @@ final class Leaderboards: ObservableObject {
     }
 }
 
-/// The board on Friends: a title that follows the period, New spots / Cities / Guide places, Month / Year / All time,
+/// The board on Friends: a title that follows the period, New spots / Cities, Month / Year / All time,
 /// then one row each. Hidden until there are at least two of you on it.
 struct FriendsLeaderboard: View {
     @EnvironmentObject var session: Session
@@ -220,7 +216,7 @@ struct FriendsLeaderboard: View {
         Segment(options: BoardPeriod.allCases.map { ($0, $0.short) }, selection: period)
     }
 
-    /// The three metrics as mode capsules: the chosen one solid ink, the others a breath of ink.
+    /// The two metrics as mode capsules: the chosen one solid ink, the others a breath of ink.
     private var metricTabs: some View {
         let tabs = ForEach(BoardMetric.allCases, id: \.self) { m in
             Button {

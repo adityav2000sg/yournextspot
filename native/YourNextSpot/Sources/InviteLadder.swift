@@ -22,8 +22,9 @@ enum InviteLadder {
         if now > best { UserDefaults.standard.set(now, forKey: bestKey) }
         return max(now, best)
     }
-    @MainActor static var hasFounding: Bool { count >= founding }
-    @MainActor static var hasScoville: Bool { count >= scoville }
+    @MainActor static var isFounder: Bool { Session.shared.user?.founder == true }
+    @MainActor static var hasFounding: Bool { isFounder || count >= founding }
+    @MainActor static var hasScoville: Bool { isFounder || count >= scoville }
 
     /// The card finish you picked: "scoville", or "" for your eating type's own.
     static let finishKey = "card.finish"
@@ -74,7 +75,7 @@ struct LadderRows: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row(InviteLadder.founding, icon: "seal", title: String(localized: "Founding stamp"), text: String(localized: "On your Chili card, for your first friend.")) { EmptyView() }
+            row(InviteLadder.founding, icon: "seal", title: String(localized: "Founding stamp"), text: String(localized: "On your Chili card, once someone you invited joins."), stamp: true) { EmptyView() }
             Hairline().padding(.leading, 58)
             row(InviteLadder.colours, icon: "paintpalette", title: String(localized: "Ember and Saffron"), text: String(localized: "Two share card colours, yours for good.")) {
                 if actions { Button("Try") { tryColours() }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
@@ -90,8 +91,8 @@ struct LadderRows: View {
         }
     }
 
-    private func row<T: View>(_ goal: Int, icon: String, title: String, text: String, @ViewBuilder done: () -> T) -> some View {
-        let got = count >= goal || (goal == InviteLadder.colours && coloursGot)
+    private func row<T: View>(_ goal: Int, icon: String, title: String, text: String, stamp: Bool = false, @ViewBuilder done: () -> T) -> some View {
+        let got = InviteLadder.isFounder || count >= goal || (goal == InviteLadder.colours && coloursGot)
         return HStack(spacing: 14) {
             ZStack {
                 Circle().fill(got ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Ember.wash))
@@ -104,6 +105,8 @@ struct LadderRows: View {
                 Text("\(goal) friends").font(.caption.weight(.semibold)).foregroundStyle(got ? Ember.kicker : Ember.ink3)
                 Text(title).font(.headline).foregroundStyle(got ? Ember.ink : Ember.ink2)
                 Text(text).font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                // What you get, as it looks on the card.
+                if stamp { FoundingStamp(ink: got ? Ember.kicker : Ember.ink3).padding(.top, 6) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if got {

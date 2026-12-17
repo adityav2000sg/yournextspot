@@ -202,7 +202,7 @@ struct FriendsView: View {
         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
     }
 
-    // MARK: Your friends: the three who logged last, then See all.
+    // MARK: Your friends: the three with the most spots, then See all.
 
     private var yourFriends: some View {
         let rows = FriendListRow.rows(store: store, profiles: profiles)

@@ -70,10 +70,10 @@ enum InviteReward {
 
     @MainActor static var unlocked: Bool {
         if debugLocked { return false }
-        return UserDefaults.standard.bool(forKey: "reward.colours") || Store.shared.friends.count >= goal || InviteLadder.count >= InviteLadder.colours
+        return UserDefaults.standard.bool(forKey: "reward.colours") || Store.shared.friends.count >= goal || InviteLadder.isFounder || InviteLadder.count >= InviteLadder.colours
     }
     @MainActor static func note() {
-        if !debugLocked, Store.shared.friends.count >= goal || InviteLadder.count >= InviteLadder.colours { UserDefaults.standard.set(true, forKey: "reward.colours") }
+        if !debugLocked, Store.shared.friends.count >= goal || InviteLadder.isFounder || InviteLadder.count >= InviteLadder.colours { UserDefaults.standard.set(true, forKey: "reward.colours") }
     }
 
     /// The friends who count towards the reward, first to join first (one, with -unlockLocked).

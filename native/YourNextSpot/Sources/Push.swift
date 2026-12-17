@@ -75,7 +75,7 @@ enum Push {
     /// switch in Notifications changes.
     static func upload() async {
         guard API.token != nil, let token = d.string(forKey: tokenKey) else { return }
-        /// `locale`: the language Chili is shown in here ("es", "pt-BR"), so alerts can come in it. Older servers ignore it.
+        /// `locale`: alerts come in the language Chili is shown in.
         struct Body: Encodable { let token: String; let sandbox: Bool; let friends: Bool; let locale: String }
         struct R: Decodable { let live: Bool? }
         #if DEBUG
@@ -84,20 +84,20 @@ enum Push {
         let sandbox = false     // TestFlight and the App Store use the real one
         #endif
         if let r: R = try? await API.call("PUT", "/me/push", body: Body(token: token, sandbox: sandbox, friends: Notify.enabled(.friends),
-                                                                             locale: Bundle.main.preferredLocalizations.first ?? "en")) {
+                                                                             locale: locale)) {
             d.set(r.live ?? false, forKey: "push.live")
         }
     }
 
-    /// Signing out: this phone stops getting that account's alerts. Sent with the old sign-in, before it's cleared.
-    static func forget(authToken: String?) {
-        guard let authToken, let token = d.string(forKey: tokenKey) else { return }
-        var req = URLRequest(url: AppConfig.apiBase.appendingPathComponent("api/native/me/push"), timeoutInterval: 15)
-        req.httpMethod = "DELETE"
-        req.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONEncoder().encode(["token": token])
-        URLSession.shared.dataTask(with: req).resume()
-        d.set(false, forKey: "push.live")
+    /// Where Apple delivers this phone's alerts.
+    static var address: String? { d.string(forKey: tokenKey) }
+
+    /// Signed out: the server stops sending here (SignOutQueue tells it), so the background check isn't left to it.
+    static func stopped() { d.set(false, forKey: "push.live") }
+
+    /// The language Chili is shown in, as the server knows it. Anything else would be refused, address and all.
+    static var locale: String {
+        let l = Bundle.main.preferredLocalizations.first ?? "en"
+        return ["es", "pt-BR", "pt-PT", "pl"].contains(l) ? l : "en"
     }
 }

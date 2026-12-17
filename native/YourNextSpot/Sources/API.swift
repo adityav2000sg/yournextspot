@@ -55,7 +55,7 @@ final class Connectivity: ObservableObject {
             Task { @MainActor in
                 let was = Connectivity.shared.online
                 Connectivity.shared.online = path.status == .satisfied
-                if !was && path.status == .satisfied { await Store.shared.flush() }
+                if !was && path.status == .satisfied { await SignOutQueue.flush(); await Store.shared.flush() }
             }
         }
         monitor.start(queue: DispatchQueue(label: "connectivity"))
@@ -132,7 +132,8 @@ struct API {
         var req = URLRequest(url: comps.url!, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let sent = token
+        if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONEncoder.api.encode(AnyEncodable(body))
@@ -140,9 +141,18 @@ struct API {
         let data: Data, resp: URLResponse
         do { (data, resp) = try await URLSession.shared.data(for: req) } catch { throw APIError.offline }
         guard let http = resp as? HTTPURLResponse, http.url?.host == AppConfig.apiBase.host else { throw APIError.offline }
-        if http.statusCode == 401 { throw APIError.unauthorized }
+        if http.statusCode == 401 {
+            let said = (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error
+            // A wrong phone code or a sign-in that couldn't be checked is a 401 too, with its own words: you're still signed in.
+            if let said, !signedOutAnswers.contains(said) { throw APIError.server(said) }
+            if let sent { await Session.shared.signedOutByServer(token: sent) }
+            throw APIError.unauthorized
+        }
         return (data, http.statusCode)
     }
+
+    /// What our server says when a sign-in no longer counts (requireAuth in server/src/lib/auth.ts, and a deleted account).
+    private static let signedOutAnswers: Set<String> = ["Signed out.", "Not signed in.", "Account not found."]
 
     struct Empty: Decodable {}
 
@@ -290,7 +300,7 @@ final class Session: NSObject, ObservableObject {
             Store.shared.claim(r.user.id)
             save(r.user)
             Dietary.shared.adopt(r.user)
-        } catch APIError.unauthorized { signOut() } catch {}
+        } catch {}   // a sign-in that no longer counts has already been signed out (API.raw)
     }
 
     // Apple
@@ -422,13 +432,39 @@ final class Session: NSObject, ObservableObject {
     }
 
     /// Changes that hadn't synced yet are put aside for this account (not deleted) and come back when it signs in again.
-    func signOut(keepUnsynced: Bool = true) {
+    /// `cancel`: tell the server this sign-in is over, so a copy of it is worth nothing. Not when the server ended it.
+    func signOut(keepUnsynced: Bool = true, cancel: Bool = true) {
         let id = user?.id ?? Store.shared.owner
-        Push.forget(authToken: API.token)
+        if cancel, let t = API.token { SignOutQueue.add(t) }
+        Push.stopped()
         Keychain.set(nil, for: "token")
         save(nil)
         Dietary.shared.forget()
         LocalData.wipeAccount(parkFor: keepUnsynced ? id : nil)
+    }
+
+    /// The server says this sign-in is over: signed out of every device from another phone, or the account is gone.
+    /// Only if it's still the one in use: an answer to an older one (this phone has just been given a new one) is ignored.
+    func signedOutByServer(token: String) {
+        guard !replacingToken, token == API.token else { return }
+        signOut(cancel: false)
+        Store.shared.banner = APIError.unauthorized.errorDescription
+    }
+    private var replacingToken = false
+
+    /// Every other phone and tablet is signed out on its next call to the server; this one gets a new sign-in.
+    func signOutEverywhere() async -> Bool {
+        struct R: Decodable { let token: String }
+        guard API.token != nil, !replacingToken else { return false }
+        replacingToken = true
+        defer { replacingToken = false }
+        do {
+            let r: R = try await API.call("POST", "/auth/sign-out-everywhere")
+            Keychain.set(r.token, for: "token")
+            save(user)              // the Watch is sent the new sign-in too
+            await Push.upload()     // the server forgot every phone's address for alerts, this one's included
+            return true
+        } catch { self.error = error.localizedDescription; return false }
     }
 
     func deleteAccount() async -> Bool {
@@ -438,9 +474,44 @@ final class Session: NSObject, ObservableObject {
             Photos.deleteAll()
             Videos.deleteAll()
             PhotoSync.shared.reset()
-            signOut(keepUnsynced: false)
+            signOut(keepUnsynced: false, cancel: false)
             return true
         } catch { self.error = error.localizedDescription; return false }
+    }
+}
+
+/// Sign-ins ended on this phone that the server hasn't cancelled yet (signed out with no signal, say). Kept in the
+/// Keychain and tried again when Chili opens or the connection comes back, so signing out always counts in the end.
+@MainActor
+enum SignOutQueue {
+    private static let key = "signout.pending"
+    private static var busy = false
+
+    static func add(_ token: String) {
+        Keychain.set((waiting + [token]).suffix(5).joined(separator: "\n"), for: key)
+        Task { await flush() }
+    }
+
+    private static var waiting: [String] { (Keychain.get(key) ?? "").split(separator: "\n").map(String.init) }
+
+    static func flush() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        for token in waiting {
+            var req = URLRequest(url: AppConfig.apiBase.appendingPathComponent("api/native/auth/sign-out"), timeoutInterval: 15)
+            req.httpMethod = "POST"
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            // This phone's alerts stop with it, unless someone is signed in here again by now: then the address is theirs.
+            let address = API.token == nil ? Push.address : nil
+            req.httpBody = try? JSONEncoder().encode(address.map { ["pushToken": $0] } ?? [:])
+            guard let (_, resp) = try? await URLSession.shared.data(for: req), let http = resp as? HTTPURLResponse,
+                  http.url?.host == AppConfig.apiBase.host, http.statusCode == 200 || http.statusCode == 401 else { continue }
+            // Done, or already over.
+            let left = waiting.filter { $0 != token }
+            Keychain.set(left.isEmpty ? nil : left.joined(separator: "\n"), for: key)
+        }
     }
 }
 

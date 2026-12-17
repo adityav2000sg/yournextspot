@@ -236,6 +236,8 @@ struct AccountPage: View {
     @Binding var deleting: Bool
     var close: () -> Void
     @State private var confirmSignOut = false
+    @State private var confirmEverywhere = false
+    @State private var endingOthers = false
     @State private var confirmDelete = false
     var body: some View {
         SettingsPage(String(localized: "Account")) {
@@ -245,6 +247,26 @@ struct AccountPage: View {
                     .confirmationDialog("Sign out? Your visits are backed up and come back when you sign in.", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { session.signOut(); close() }
                     }
+            }
+            Section {
+                Button { confirmEverywhere = true } label: {
+                    HStack {
+                        Text("Sign out of all other devices")
+                        if endingOthers { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(deleting || endingOthers)
+                .confirmationDialog("Every phone and tablet signed in to your Chili is signed out, except this one.", isPresented: $confirmEverywhere, titleVisibility: .visible) {
+                    Button("Sign out the others", role: .destructive) {
+                        endingOthers = true
+                        Task {
+                            if await session.signOutEverywhere() { Store.shared.banner = String(localized: "Every other device is signed out.") }
+                            endingOthers = false
+                        }
+                    }
+                }
+            } footer: { Text("For a lost or stolen phone, or one you've given away.") }
+            Section {
                 Button(role: .destructive) { confirmDelete = true } label: {
                     Text("Delete account").fontWeight(.bold).foregroundStyle(Color.red)
                 }
@@ -263,7 +285,7 @@ struct AccountPage: View {
             }
         }
         // Leaving the page closes any question still open, so nothing is left behind.
-        .onDisappear { confirmSignOut = false; confirmDelete = false }
+        .onDisappear { confirmSignOut = false; confirmEverywhere = false; confirmDelete = false }
     }
 }
 

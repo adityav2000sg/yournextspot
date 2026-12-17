@@ -128,7 +128,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
 <h2>Your photos</h2>
-<p>Photos you add to a visit are backed up to your account so they follow you to a new phone. They're stored privately with Cloudflare R2 and only you can see them. Friends don't see your visit photos unless you choose to share them. Your profile photo is visible to you and your friends.</p>
+<p>Photos you add to a visit are backed up to your account so they follow you to a new phone. They're stored privately with Cloudflare R2. Friends you've accepted see them only if you set your account to Public (or turn on photo sharing in an older version of the app); otherwise only you can see them. Your profile photo is visible to you, your friends, people you've sent a request to or had one from, and people who can see you in a Public friend's friend list.</p>
 <h2>Receipts</h2>
 <p>When you snap a receipt, your phone reads it on the device. Only if it can't read it clearly do we send that one photo to Google's Gemini service to read the items and total. Google processes it under its paid terms, which don't use it to train its models, and we don't keep the photo. Just the items and amounts you save are stored with your visit.</p>
 <h2>What never leaves your phone</h2>
@@ -139,6 +139,8 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>Optional. If you turn on "Let friends find me by phone", we text your number a code through Google Firebase to check it's yours. We then keep only a one-way code (SHA-256 hash) of the number, never the number itself, so friends who have you in their contacts can find you. Turn it off in your profile at any time and the code is deleted.</p>
 <h2>Who can see your visits</h2>
 <p>Only friends you've accepted, and only if "Let friends see my visits" is on. You can turn it off at any time in your profile. Nobody else can see your log.</p>
+<h2>Public and private accounts</h2>
+<p>Your account is Private unless you choose Public in your profile. Either way, only friends you've accepted can open your Passport and see where you've been. On a Public account, those friends also see your visit photos and can open your friend list, which shows each person's name and profile photo so they can ask them to be friends. On a Private account they see how many friends you have, but not who. If one of your friends has a Public account, your name and profile photo can appear in their friend list to their other friends, even if your own account is Private. Nobody sees your visits until you've accepted them as a friend, and anyone you've blocked never sees you there.</p>
 <p>If you turn on "Public best-spots page" in your profile, anyone with your link can see your top 10 places: each place's name, type and area, and whether you'd go back. Never dates, notes, photos or who you went with. It's off until you turn it on, search engines are asked not to list it, and turning it off hides it straight away.</p>
 <p>With that setting on, Chili can also tell a friend when you've both saved the same place or both been there, and show your favourites in a city when a friend travels there. Turning it off stops all of this.</p>
 <h2>Comments, chilis, crews and shared lists</h2>
@@ -161,7 +163,7 @@ pagesRouter.get("/support", (_req, res) => {
 <h1>Support</h1>
 <p>Stuck, found a bug, or want to report someone? Email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we'll reply within two working days.</p>
 <h2>Common questions</h2>
-<p><b>Where are my photos?</b> On your phone and backed up to your account, so they come back when you sign in on a new phone. Only you can see them.</p>
+<p><b>Where are my photos?</b> On your phone and backed up to your account, so they come back when you sign in on a new phone. Only you can see them, unless your account is Public: then your friends can too.</p>
 <p><b>How do I add a friend?</b> Friends tab, then Invite. Send the link. When they open it, you're friends.</p>
 <p><b>How do I report or block someone?</b> Press and hold their post in the Friends feed, then choose Report or Block. Manage blocked people in Profile.</p>
 <p><b>How do I delete my account?</b> Profile, then Delete account. It's immediate and permanent.</p>

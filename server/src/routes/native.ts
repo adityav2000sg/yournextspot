@@ -371,9 +371,8 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
   const data: typeof body.data = body.data.dietary ? { ...body.data, dietary: [...new Set(body.data.dietary)] } : { ...body.data };
-  // One switch for photos: public/private wins; an older app's photo switch moves the account with it.
+  // Public/private sets photos too. An older app's photo switch changes photos only, never the friend list.
   if (data.publicProfile !== undefined) data.sharePhotos = data.publicProfile;
-  else if (data.sharePhotos !== undefined) data.publicProfile = data.sharePhotos;
   const user = await prisma.user.update({ where: { id: me(req).userId }, data });
   // A newcomer who just told us their name can now be announced to friends who have them in their contacts.
   if (body.data.displayName) void notifyContactsJoined(user.id);
@@ -994,13 +993,13 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
       where: { status: "accepted", OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
       select: { id: true },
     }),
-    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, publicProfile: true, shareCompany: true, shareSpend: true } }),
+    prisma.user.findUnique({ where: { id: other }, select: { id: true, displayName: true, avatarAt: true, shareVisits: true, sharePhotos: true, shareCompany: true, shareSpend: true } }),
     prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: other, verdict: { not: null } } }),
   ]);
   if (!friend || !link || blocked.has(other) || !friend.shareVisits || !v) return notFound();
   const answers = (v.answers ?? {}) as Record<string, unknown>;
   const text = (k: string) => (typeof answers[k] === "string" ? (answers[k] as string).trim() : "");
-  const media = friend.publicProfile && v.clientKey && hasR2
+  const media = friend.sharePhotos && v.clientKey && hasR2
     ? await prisma.cloudPhoto.findMany({ where: { userId: other, visitClientKey: v.clientKey, uploaded: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 15 })
     : [];
   const social = (await socialCounts(userId, [v.id])).get(v.id);
@@ -1027,7 +1026,7 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
         id: p.id, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType, url: await downloadUrl(p.objectKey),
       }))),
       // So the app can say why there are no photos: none taken, or not shared.
-      photosShared: friend.publicProfile,
+      photosShared: friend.sharePhotos,
     },
   });
 });

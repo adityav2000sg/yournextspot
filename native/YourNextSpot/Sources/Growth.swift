@@ -232,14 +232,8 @@ final class AppNews: ObservableObject {
     private let hadChili = UserDefaults.standard.bool(forKey: "onboarded")
 
     /// The best two or three changes in each version, written for people who'll skim them.
-    private static let notes: [String: [String]] = [
-        "1.3": [
-            String(localized: "All your spots in one list: restaurants, cafés and bars, filtered and grouped any way you like."),
-            String(localized: "Friend requests land on Home: add a code or tap a link, they say yes."),
-            String(localized: "Smart nudges ask how it was after you've been, so nothing goes unrated."),
-            String(localized: "Your verdicts and your spending, month by month, in Passport."),
-        ],
-    ]
+    /// By version: "1.4": [String(localized: "…")]. Translate each line; a version with none shows no card.
+    private static let notes: [String: [String]] = [:]
 
     init() {
         if d.object(forKey: "install.firstSeen") == nil { d.set(Date.now, forKey: "install.firstSeen") }

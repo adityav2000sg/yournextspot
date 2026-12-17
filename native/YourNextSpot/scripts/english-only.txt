@@ -1,0 +1,27 @@
+# Text that stays English on purpose. scripts/check-build.py skips it.
+# "file X.swift" skips a whole file; any other line is one exact text.
+
+# Only Boss's account sees these.
+file GrowthAdmin.swift
+file ModerationAdmin.swift
+# Logo sketches, not in the app's screens.
+file Artwork.swift
+
+# The small stats page in Growth.swift, admin only. The rest of that file is for everyone, so it isn't skipped.
+Back within 7 days
+Growth
+3+ spots in their first week
+Invites this week
+Still active after 4 weeks
+Last 8 weeks
+Week
+People
+Kind
+Top cities
+Updated %@
+Chili stats
+
+# Names.
+Chili
+Showdown
+VS

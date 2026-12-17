@@ -68,9 +68,12 @@ struct FriendProfile: Decodable {
         enum K: String, CodingKey { case shared, agreement, bothLoved, splits }
     }
     let taste: Taste?
+    /// Public: you can open their friends list. Private: only how many they have. nil from an older server.
+    let publicProfile: Bool?
+    let friendCount: Int?
 
     enum CodingKeys: String, CodingKey {
-        case friend, sharing, stats, cities, type, favourites, visits, bothBeenCount, bothBeen, taste
+        case friend, sharing, stats, cities, type, favourites, visits, bothBeenCount, bothBeen, taste, publicProfile, friendCount
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -85,6 +88,8 @@ struct FriendProfile: Decodable {
         bothBeen = try c.decodeIfPresent([Both].self, forKey: .bothBeen)
         // Never lets the rest of the profile fail.
         taste = (try? c.decodeIfPresent(Taste.self, forKey: .taste)) ?? nil
+        publicProfile = (try? c.decodeIfPresent(Bool.self, forKey: .publicProfile)) ?? nil
+        friendCount = (try? c.decodeIfPresent(Int.self, forKey: .friendCount)) ?? nil
     }
 
     /// The visits as the app's own type.
@@ -108,6 +113,9 @@ struct FriendSummary {
     let visits: [FriendVisit]
     let bothBeen: [FriendProfile.Both]
     let taste: FriendProfile.Taste?
+    let publicProfile: Bool
+    /// nil until the server has said (or from an older one): then nothing is shown.
+    let friendCount: Int?
     /// True when this came from the feed on the phone, which only holds their latest few.
     let partial: Bool
 
@@ -121,6 +129,7 @@ struct FriendSummary {
         visits = p.friendVisits().sorted { $0.visitDate > $1.visitDate }
         bothBeen = p.bothBeen ?? []
         taste = p.taste
+        publicProfile = p.publicProfile ?? false; friendCount = p.friendCount
         partial = false
     }
 
@@ -142,6 +151,9 @@ struct FriendSummary {
         favourites = vs.filter { $0.rating == .obsessed }.compactMap { seen.insert($0.place.id).inserted ? $0.place : nil }
         bothBeen = []
         taste = AppConfig.demo ? Self.demoTaste[friend.id] : nil
+        // Demo: Priya's account is public, everyone else's private.
+        publicProfile = AppConfig.demo && friend.id == "f-priya"
+        friendCount = AppConfig.demo ? (friend.id == "f-priya" ? 6 : 14) : nil
         partial = true
     }
 }
@@ -332,10 +344,34 @@ struct FriendProfileView: View {
                     if let since = s.since, !s.partial {
                         Text("On Chili since \(since.formatted(.dateTime.month(.wide).year()))").font(Typo.secondary).foregroundStyle(.secondary)
                     }
+                    if let n = s.friendCount, store.friends.contains(where: { $0.id == friend.id }) { friendsStat(n, open: s.publicProfile) }
                 }
             }
         }
         .padding(.top, 8)
+    }
+
+    /// "12 friends": opens their list when their account is public. Private: the number, and a lock saying why not.
+    @ViewBuilder private func friendsStat(_ n: Int, open: Bool) -> some View {
+        let count = Text("\(n) friends").font(.system(.subheadline, weight: .semibold))
+        if open {
+            NavigationLink(value: Route.friendsOf(friend)) {
+                HStack(spacing: 5) {
+                    count.foregroundStyle(Theme.primaryText)
+                    Image(systemName: "chevron.right").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Theme.primaryText)
+                }
+                .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens their friends list")
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                count.foregroundStyle(Ember.ink)
+                Label("Private account", systemImage: "lock.fill").font(.system(.footnote)).foregroundStyle(Ember.ink2)
+            }
+            .padding(.top, 4)
+            .accessibilityElement(children: .combine)
+        }
     }
 
     /// Their type the way yours leads your Passport: its art in its own colour, fading into the page.

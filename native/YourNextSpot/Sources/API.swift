@@ -206,6 +206,10 @@ struct MeUser: Codable, Equatable {
     var publicListUrl: String?
     /// What friends see of a visit beyond the verdict and note. All off unless you turn them on.
     var sharePhotos: Bool?
+    /// Public: friends see your visit photos and can open your friends list. Private: neither, only how many friends
+    /// you have. The server keeps sharePhotos the same as this. nil from an older server.
+    var publicProfile: Bool?
+    var isPublic: Bool { publicProfile ?? sharePhotos ?? false }
     var shareCompany: Bool?
     var shareSpend: Bool?
     /// On friends' leaderboards (counts only). nil from a server that doesn't have boards yet: treated as on.
@@ -372,23 +376,23 @@ final class Session: NSObject, ObservableObject {
     }
 
     func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil,
-                sharePhotos: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil) async {
+                publicProfile: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil) async {
         struct Body: Encodable {
             let displayName: String?; let shareVisits: Bool?; let publicList: Bool?
-            let sharePhotos: Bool?; let shareCompany: Bool?; let shareSpend: Bool?; let leaderboards: Bool?
+            let publicProfile: Bool?; let shareCompany: Bool?; let shareSpend: Bool?; let leaderboards: Bool?
         }
         struct R: Decodable { let user: MeUser }
         // Show the switch moved straight away; the server's answer settles it.
         let before = user
         if var u = user {
-            if let sharePhotos { u.sharePhotos = sharePhotos }
+            if let publicProfile { u.publicProfile = publicProfile; u.sharePhotos = publicProfile }
             if let shareCompany { u.shareCompany = shareCompany }
             if let shareSpend { u.shareSpend = shareSpend }
             if let leaderboards { u.leaderboards = leaderboards }
             save(u)
         }
         let body = Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList,
-                        sharePhotos: sharePhotos, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards)
+                        publicProfile: publicProfile, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards)
         let ok = await Store.shared.saving {
             let r: R = try await API.call("PATCH", "/me", body: body)
             self.save(r.user)

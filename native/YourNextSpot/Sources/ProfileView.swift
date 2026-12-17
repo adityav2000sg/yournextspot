@@ -318,7 +318,17 @@ struct PrivacyPage: View {
     @EnvironmentObject var session: Session
     var body: some View {
         SettingsPage(String(localized: "Privacy")) {
-            if session.user != nil {
+            if let me = session.user {
+                let visits = me.shareVisits
+                Section {
+                    account(true, String(localized: "Public account"), visits
+                            ? String(localized: "Friends see the photos and videos on your visits, and can open your friends list.")
+                            : String(localized: "Friends can open your friends list."))
+                    account(false, String(localized: "Private account"), visits
+                            ? String(localized: "Friends still see where you went and how many friends you have. No photos, and your friends list stays closed.")
+                            : String(localized: "Friends only see how many friends you have. Your friends list stays closed."))
+                } footer: { Text("Either way, people only see your visits once you're friends.") }
+                    .sensoryFeedback(.selection, trigger: me.isPublic)
                 Section {
                     Toggle("Let friends see my visits", isOn: Binding(
                         get: { session.user?.shareVisits ?? true },
@@ -327,9 +337,6 @@ struct PrivacyPage: View {
                 } footer: { Text("When it's off, friends can't see where you've been.") }
                 if session.user?.shareVisits ?? true {
                     Section {
-                        Toggle("Friends see your photos and videos", isOn: Binding(
-                            get: { session.user?.sharePhotos ?? false },
-                            set: { v in Task { await session.update(sharePhotos: v) } }))
                         Toggle("Friends see who you went with", isOn: Binding(
                             get: { session.user?.shareCompany ?? false },
                             set: { v in Task { await session.update(shareCompany: v) } }))
@@ -370,7 +377,7 @@ struct PrivacyPage: View {
                 }
             }
             Section {
-                Label(session.user?.sharePhotos == true
+                Label(session.user?.isPublic == true
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                     .font(Typo.secondary).foregroundStyle(.secondary)
@@ -384,6 +391,30 @@ struct PrivacyPage: View {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
             }
         }
+    }
+}
+
+extension PrivacyPage {
+    /// One of the two kinds of account: its name, what friends get, and a tick on yours.
+    fileprivate func account(_ open: Bool, _ title: String, _ detail: String) -> some View {
+        let on = (session.user?.isPublic ?? false) == open
+        return Button { if !on { Task { await session.update(publicProfile: open) } } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: open ? "person.2.fill" : "lock.fill").scaledFont(15, .semibold, cap: 1.35)
+                    .foregroundStyle(on ? Ember.ember : Ember.ink2).frame(width: 24)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                    Text(detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ember).opacity(on ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 4).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }
 

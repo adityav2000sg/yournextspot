@@ -234,6 +234,8 @@ struct MeUser: Codable, Equatable {
     var signIns: [String]?
     /// Your founding number: the 142nd person on Chili is No. 0142. nil from an older server.
     var memberNo: Int?
+    /// Chili's founder: every invite perk is theirs.
+    var founder: Bool?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// What you don't eat or drink (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
@@ -286,6 +288,10 @@ final class Session: NSObject, ObservableObject {
 
     func save(_ u: MeUser?) {
         user = u
+        // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
+        if u?.founder == true, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
+            UserDefaults.standard.set("scoville", forKey: InviteLadder.finishKey)
+        }
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
     }
 

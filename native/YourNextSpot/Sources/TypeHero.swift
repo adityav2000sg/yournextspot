@@ -220,30 +220,23 @@ struct TypePageView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var added = false
     @State private var pastHero = false
+    /// Room for the words on the art, more of it with larger text.
+    @ScaledMetric(relativeTo: .body) private var heroText: CGFloat = 200
     @State private var openList: GuideProgress.Book?
 
     var body: some View {
         ScrollView {
             if let a = types.current {
                 VStack(alignment: .leading, spacing: 0) {
-                    TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 540, oneLine: true, textTop: 280)
-                    VStack(alignment: .leading, spacing: 0) {
-                        why(a).padding(.top, -40)
-                        yourCard(a).padding(.top, 48)
-                        allTypes(a).padding(.top, 48)
-                        ZoomLink(value: Route.eatingType) {
-                            HStack {
-                                Text("Your mix, your week and who you go with").font(.system(.body)).foregroundStyle(Ember.ink)
-                                Spacer()
-                                EmberChevron()
-                            }
-                            .padding(.vertical, 16)
-                            .overlay(alignment: .top) { Rectangle().fill(Ember.line).frame(height: 1) }
-                            .overlay(alignment: .bottom) { Rectangle().fill(Ember.line).frame(height: 1) }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.row)
-                        .padding(.top, 40)
+                    TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 240 + min(max(heroText, 200), 360),
+                             oneLine: true, textTop: 240)
+                    // One gap between sections, all the way down.
+                    VStack(alignment: .leading, spacing: 40) {
+                        why(a)
+                        let creds = Cred.clean(a.creds)
+                        if !creds.isEmpty { credRows(creds) }
+                        yourCard(a)
+                        allTypes(a)
                     }
                     .padding(.horizontal, 24)
                 }
@@ -251,7 +244,7 @@ struct TypePageView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 300 } action: { _, past in
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 240 } action: { _, past in
             withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
         }
         .background(Theme.ground)
@@ -270,88 +263,152 @@ struct TypePageView: View {
         }
     }
 
-    private struct Fact: Hashable { let big: String; let text: String }
+    private func name(_ a: ArchetypeStore.Archetype) -> String { a.title.replacingOccurrences(of: "The ", with: "") }
 
-    /// A short number or word on the left where the line starts with one; otherwise the line stands on its own.
-    private func facts(_ a: ArchetypeStore.Archetype) -> [Fact] {
-        var out: [Fact] = []
-        for f in a.facts ?? [] {
-            let words = f.split(separator: " ", maxSplits: 1).map(String.init)
-            if words.count == 2, let first = words.first, first.count <= 5, first.rangeOfCharacter(from: .decimalDigits) != nil {
-                out.append(Fact(big: first, text: words[1].prefix(1).uppercased() + words[1].dropFirst()))
-            } else {
-                out.append(Fact(big: "", text: f))
-            }
-        }
-        if let peak = a.peak, !peak.isEmpty, !out.contains(where: { $0.text.localizedCaseInsensitiveContains(peak) }) {
-            out.append(Fact(big: String(localized: "Most"), text: String(localized: "\(peak), more than any other time")))
-        }
-        if let go = a.goTo, !go.isEmpty, !out.contains(where: { $0.text.contains(go) }) {
-            out.append(Fact(big: String(localized: "Go-to"), text: go))
-        }
-        return out
-    }
-
-    @ViewBuilder private func why(_ a: ArchetypeStore.Archetype) -> some View {
-        let rows = facts(a)
-        let creds = Cred.clean(a.creds)
-        if !rows.isEmpty || !creds.isEmpty {
-            let accent = TypeColours.accent(a.key, a.card, scheme)
-            VStack(alignment: .leading, spacing: 14) {
-                let name = a.title.replacingOccurrences(of: "The ", with: "")
-                Text(takesAn(name) ? "Why you're an \(name)" : "Why you're a \(name)")
-                    .font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                        HStack(alignment: .firstTextBaseline, spacing: 16) {
-                            if !r.big.isEmpty {
-                                Text(r.big).font(Typo.display(r.big.count > 3 ? 22 : 30)).tracking(-0.8).foregroundStyle(accent)
-                                    .frame(width: 64, alignment: .leading).lineLimit(1).minimumScaleFactor(0.6)
-                            }
-                            Text(r.text).font(.system(.body)).foregroundStyle(Ember.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.vertical, 14)
-                        .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Ember.line).frame(height: 1) } }
-                    }
+    /// One card, read top to bottom: how much, what kind, then when and where. Every part has the same padding.
+    private func why(_ a: ArchetypeStore.Archetype) -> some View {
+        let accent = TypeColours.accent(a.key, a.card, scheme)
+        let areas = Set(store.visits.compactMap { v in v.place.areaName ?? (v.place.area.isEmpty ? nil : v.place.area) }).count
+        let rows: [(String, String)] = [(String(localized: "Usually out"), a.peak ?? ""), (String(localized: "Go-to"), a.goTo ?? ""),
+                                        (String(localized: "Your usual"), a.usual ?? "")].filter { !$0.1.isEmpty }
+        return section(takesAn(name(a)) ? Text("Why you're an \(name(a))") : Text("Why you're a \(name(a))")) {
+            panel {
+                HStack(alignment: .top, spacing: 12) {
+                    stat(store.spotCount, String(localized: "Spots"), accent)
+                    stat(store.cities.count, String(localized: "Cities"), accent)
+                    if areas > 0 { stat(areas, String(localized: "Areas"), accent) }
                 }
-                if !creds.isEmpty { credRows(creds, after: !rows.isEmpty) }
-            }
-        }
-    }
-
-    /// What the best-of lists say about you, as part of the description: the title, what's true, the joke.
-    /// A row opens the list behind it (its strongest), titled with the list's own name.
-    private func credRows(_ creds: [Cred], after: Bool) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(creds.enumerated()), id: \.element.id) { i, c in
-                let list = c.lists.first
-                Button {
-                    guard let list else { return }
-                    openList = GuideProgress.shared.book(for: list)
-                } label: {
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(c.title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                            if !c.fact.isEmpty {
-                                Text(c.fact).font(.system(.body)).foregroundStyle(Ember.ink)
-                            }
-                            if !c.quip.isEmpty {
-                                Text(c.quip).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        if list != nil { EmberChevron() }
+                .padding(.vertical, 16)
+                if let m = a.mix, m.restaurant + m.coffee + m.bar > 0 {
+                    line
+                    mix(m).padding(.vertical, 16)
+                }
+                ForEach(rows, id: \.0) { title, value in
+                    line
+                    fact(title, value)
+                }
+                line
+                ZoomLink(value: Route.eatingType) {
+                    HStack(spacing: 12) {
+                        Text("Your mix, your week and who you go with").font(.system(.body)).foregroundStyle(Ember.ink)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        EmberChevron()
                     }
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 16)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.row)
-                .disabled(list == nil)
-                .overlay(alignment: .top) { if i > 0 || after { Rectangle().fill(Ember.line).frame(height: 1) } }
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(list.map { "Opens \($0.title)" } ?? "")
+            }
+        }
+    }
+
+    /// Every section of this page: the same title, the same gap under it.
+    private func section<C: View>(_ title: Text, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            title.font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func panel<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(spacing: 0) { content() }
+            .padding(.horizontal, 18)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+    }
+
+    private var line: some View { Rectangle().fill(Ember.line).frame(height: 1) }
+
+    private func stat(_ n: Int, _ label: String, _ accent: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(n)").font(Typo.display(30)).tracking(-0.8).monospacedDigit().foregroundStyle(accent)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Restaurants, cafés and bars as one bar, with what each part is underneath.
+    private func mix(_ m: ArchetypeStore.Archetype.Mix) -> some View {
+        let parts: [(Experience, Double)] = [(.restaurant, m.restaurant), (.coffee, m.coffee), (.bar, m.bar)].filter { $0.1 > 0 }
+        let total = parts.reduce(0) { $0 + $1.1 }
+        let key = ForEach(parts, id: \.0) { e, share in
+            HStack(spacing: 6) {
+                Circle().fill(e.color).frame(width: 8, height: 8)
+                Text("\(e.name) \(Int((share / total * 100).rounded()))%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    .lineLimit(1)
+            }
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            GeometryReader { g in
+                let room = g.size.width - 3 * CGFloat(parts.count - 1)
+                HStack(spacing: 3) {
+                    ForEach(parts, id: \.0) { e, share in
+                        Capsule().fill(e.color).frame(width: max(6, room * share / total))
+                    }
+                }
+            }
+            .frame(height: 10)
+            .clipShape(Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { key }
+                VStack(alignment: .leading, spacing: 4) { key }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What it is on the left, the answer on the right; one above the other when they don't fit.
+    private func fact(_ title: String, _ value: String) -> some View {
+        let label = Text(title).font(.system(.body)).foregroundStyle(Ember.ink2)
+        let answer = Text(value).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                label.lineLimit(1)
+                Spacer(minLength: 0)
+                answer.lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 2) { label; answer }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 16)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What the best-of lists say about you: the title, what's true, the joke. A row opens the list behind it
+    /// (its strongest), titled with the list's own name.
+    private func credRows(_ creds: [Cred]) -> some View {
+        section(Text("From the best-of lists")) {
+            panel {
+                ForEach(Array(creds.enumerated()), id: \.element.id) { i, c in
+                    let list = c.lists.first
+                    if i > 0 { line }
+                    Button {
+                        guard let list else { return }
+                        openList = GuideProgress.shared.book(for: list)
+                    } label: {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(c.title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                if !c.fact.isEmpty { Text(c.fact).font(.system(.subheadline)).foregroundStyle(Ember.ink) }
+                                if !c.quip.isEmpty { Text(c.quip).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                            }
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            if list != nil { EmberChevron() }
+                        }
+                        .padding(.vertical, 16)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row)
+                    .disabled(list == nil)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(list.map { "Opens \($0.title)" } ?? "")
+                }
             }
         }
     }
@@ -362,8 +419,8 @@ struct TypePageView: View {
         let f = CardFinish.of(a.key, card: a.card)
         let finish = a.card?.name ?? CardFinish.types[a.key]?.finish
         let poster = URL(string: "\(AppConfig.apiBase.absoluteString)/brand/cards/\(a.key)-poster@2x.png")
-        return VStack(alignment: .leading, spacing: 18) {
-            Text("Your Chili card").font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        return section(Text("Your Chili card")) {
+            VStack(spacing: 16) {
             // The card itself, big, lit by its own colour: the thing you'd show someone.
             AsyncImage(url: poster) { phase in
                 if let img = phase.image { img.resizable().scaledToFill() } else { f.background(endRadius: 260) }
@@ -374,7 +431,7 @@ struct TypePageView: View {
             .shadow(color: f.glow.opacity(0.45), radius: 34, y: 18)
             .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
             .accessibilityHidden(true)
             VStack(spacing: 6) {
                 Text(finish.map { String(localized: "\($0) finish") } ?? String(localized: "Your finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
@@ -396,6 +453,7 @@ struct TypePageView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+            }
             }
         }
     }

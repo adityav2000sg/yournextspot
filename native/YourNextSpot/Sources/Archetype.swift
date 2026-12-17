@@ -18,6 +18,8 @@ final class ArchetypeStore: ObservableObject {
         /// "Friday dinners", and the place you go back to most.
         var peak: String? = nil
         var goTo: String? = nil
+        /// The order you repeat most ("flat white"), when there is one.
+        var usual: String? = nil
         /// The card's colours, the same as on the Wallet pass (hex), and the art for the top of Passport (dark, light).
         struct Card: Decodable, Equatable {
             let name: String?; let background: String?; let foreground: String?; let label: String?

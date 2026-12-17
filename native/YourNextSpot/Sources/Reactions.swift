@@ -1,6 +1,7 @@
 import SwiftUI
 
-// MARK: - Chilis and comments on visits (G10). One reaction, a chili, and a short conversation under a visit.
+// MARK: - Likes and comments on visits (G10): a heart, and a short conversation under a visit. The server and the
+// code still call a like a "chili", its first name; nobody using the app sees that.
 // Friends see them on the feed and on a friend's take; you see them on your own visit.
 
 /// A visit's counts, as the feed and the visit view send them.
@@ -90,7 +91,7 @@ final class Reactions: ObservableObject {
             var back = counts[visitId] ?? before
             back.chilis = before.chilis; back.chilied = before.chilied
             counts[visitId] = back
-            Store.shared.couldntSave(String(localized: "Couldn't save your chili.")) { [weak self] in
+            Store.shared.couldntSave(String(localized: "Couldn't save your like.")) { [weak self] in
                 guard let self else { return false }
                 await self.toggleChili(visitId, from: back)
                 return self.counts[visitId]?.chilied == on
@@ -205,12 +206,12 @@ final class Reactions: ObservableObject {
     }
 }
 
-// MARK: - The chili toggle: a quiet glyph and a count. Ember when it's yours.
+// MARK: - The like button: a heart and a count. Filled when it's yours.
 
 struct ChiliToggle: View {
     let visitId: String
     let fallback: VisitSocial?
-    /// Who it belongs to, for VoiceOver ("Give Priya's take a chili").
+    /// Who it belongs to, for VoiceOver ("Like Priya's take").
     var whose: String = ""
     @ObservedObject private var reactions = Reactions.shared
 
@@ -220,10 +221,9 @@ struct ChiliToggle: View {
             Task { await reactions.toggleChili(visitId, from: s) }
         } label: {
             HStack(spacing: 5) {
-                Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit()
-                    .scaledFrame(15)
+                Image(systemName: s.chilied ? "heart.fill" : "heart").scaledFont(15, .semibold, cap: 1.6)
                     .foregroundStyle(s.chilied ? Ember.ember : Ember.ink3)
-                    .opacity(s.chilied ? 1 : 0.8)
+                    .contentTransition(.symbolEffect(.replace))
                 if s.chilis > 0 {
                     Text("\(s.chilis)").font(.system(.subheadline, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(s.chilied ? Ember.ember : Ember.ink2)
@@ -235,8 +235,8 @@ struct ChiliToggle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.circle(.medium))
-        .accessibilityLabel(s.chilied ? "Take back your chili" : (whose.isEmpty ? "Give it a chili" : "Give \(whose) take a chili"))
-        .accessibilityValue("\(s.chilis) chilis")
+        .accessibilityLabel(s.chilied ? "Unlike" : (whose.isEmpty ? "Like" : "Like \(whose) take"))
+        .accessibilityValue("\(s.chilis) likes")
     }
 }
 
@@ -259,26 +259,12 @@ struct CommentCount: View {
     }
 }
 
-private extension View {
-    /// A square glyph that grows with Dynamic Type.
-    func scaledFrame(_ side: CGFloat) -> some View { modifier(ScaledSquare(side: side)) }
-}
-
-private struct ScaledSquare: ViewModifier {
-    @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
-    let side: CGFloat
-    func body(content: Content) -> some View {
-        let s = side * min(scale, 1.6)
-        return content.frame(width: s, height: s)
-    }
-}
-
-// MARK: - The conversation under a visit: who gave it a chili, then the comments on one card, the box at the bottom.
+// MARK: - The conversation under a visit: who liked it, then the comments on one card, the box at the bottom.
 
 struct VisitConversation: View {
     let visitId: String
     let fallback: VisitSocial?
-    /// Your own visit: nothing shows until someone has given it a chili or said something.
+    /// Your own visit: nothing shows until someone has liked it or said something.
     var own = false
     @ObservedObject private var reactions = Reactions.shared
     @State private var draft = ""
@@ -317,12 +303,12 @@ struct VisitConversation: View {
         }
     }
 
-    /// "Priya, Arjun and 2 more gave it a chili". The toggle itself sits up by the verdict.
+    /// "Priya, Arjun and 2 more liked this". The toggle itself sits up by the verdict.
     @ViewBuilder private var chiliLine: some View {
         let words = chiliWords
         if !words.isEmpty {
             HStack(spacing: 8) {
-                Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().scaledFrame(14)
+                Image(systemName: social.chilis > 0 ? "heart.fill" : "heart").scaledFont(13, .semibold, cap: 1.6)
                     .foregroundStyle(social.chilis > 0 ? Ember.ember : Ember.ink3)
                     .accessibilityHidden(true)
                 Text(words).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
@@ -334,17 +320,17 @@ struct VisitConversation: View {
 
     private var chiliWords: String {
         let n = social.chilis
-        if n == 0 { return own ? "" : String(localized: "No chilis yet. Be the first.") }
+        if n == 0 { return own ? "" : String(localized: "No likes yet. Be the first.") }
         let you = String(localized: "You")
         let names = people.map { $0.id == Session.shared.user?.id || $0.name == you ? you : ($0.name.split(separator: " ").first.map(String.init) ?? $0.name) }
-        if names.isEmpty { return String(localized: "\(n) chilis") }
+        if names.isEmpty { return String(localized: "\(n) likes") }
         let shown = Array(names.prefix(2))
         let more = max(0, n - shown.count)
-        if more > 0 { return String(localized: "\(shown.joined(separator: ", ")) and \(more) more gave it a chili") }
+        if more > 0 { return String(localized: "\(shown.joined(separator: ", ")) and \(more) more liked this") }
         if shown.count == 2 {
-            return shown[0] == you ? String(localized: "You and \(shown[1]) gave it a chili") : String(localized: "\(shown[0]) and \(shown[1]) gave it a chili")
+            return shown[0] == you ? String(localized: "You and \(shown[1]) liked this") : String(localized: "\(shown[0]) and \(shown[1]) liked this")
         }
-        return shown[0] == you ? String(localized: "You gave it a chili") : String(localized: "\(shown[0]) gave it a chili")
+        return shown[0] == you ? String(localized: "You liked this") : String(localized: "\(shown[0]) liked this")
     }
 
     private var card: some View {

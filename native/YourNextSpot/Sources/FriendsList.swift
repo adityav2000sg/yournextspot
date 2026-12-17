@@ -65,7 +65,7 @@ struct FriendListRow: View {
     }
     let row: Row
 
-    /// Whoever logged last comes first, then by name.
+    /// Most spots first, then by name. Anyone who keeps their visits private comes last: they show no count.
     @MainActor static func rows(store: Store, profiles: FriendProfiles) -> [Row] {
         let latest = Dictionary(grouping: store.friendVisits, by: \.friend.id).compactMapValues { $0.max { $0.visitDate < $1.visitDate } }
         return store.friends.map { f in
@@ -74,7 +74,7 @@ struct FriendListRow: View {
             return Row(friend: f, summary: s, last: s.sharing ? last : nil)
         }
         .sorted { a, b in
-            let x = a.last?.visitDate ?? .distantPast, y = b.last?.visitDate ?? .distantPast
+            let x = a.summary.sharing ? a.summary.spots : -1, y = b.summary.sharing ? b.summary.spots : -1
             return x != y ? x > y : a.friend.name.localizedCaseInsensitiveCompare(b.friend.name) == .orderedAscending
         }
     }

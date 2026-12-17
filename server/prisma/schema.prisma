@@ -90,7 +90,7 @@ model User {
   // could count these anyway; this lets you sit out.
   leaderboards           Boolean         @default(true)
   // Public account: friends see your visit photos and can open your friend list from your Passport (and ask your
-  // friends to be friends). Private: no photos, and only how many friends you have. Kept in step with sharePhotos.
+  // friends to be friends). Private: no photos, and only how many friends you have. Setting it sets sharePhotos; sharePhotos alone (older apps) never makes an account public.
   publicProfile          Boolean         @default(false)
   homeCity               String?
   // IANA zone the app last sent (?tz=), so "Usually out" counts the right weekday, also when friends look.

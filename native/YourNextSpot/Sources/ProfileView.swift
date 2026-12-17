@@ -327,7 +327,14 @@ struct PrivacyPage: View {
                     account(false, String(localized: "Private account"), visits
                             ? String(localized: "Friends still see where you went and how many friends you have. No photos, and your friends list stays closed.")
                             : String(localized: "Friends only see how many friends you have. Your friends list stays closed."))
-                } footer: { Text("Either way, people only see your visits once you're friends.") }
+                } footer: {
+                    if me.isPublic != me.photosShown {
+                        Text(me.photosShown ? "Right now friends see your photos, but can't open your friends list. Pick one to set both."
+                                            : "Right now friends can open your friends list, but don't see your photos. Pick one to set both.")
+                    } else {
+                        Text("Either way, people only see your visits once you're friends.")
+                    }
+                }
                     .sensoryFeedback(.selection, trigger: me.isPublic)
                 Section {
                     Toggle("Let friends see my visits", isOn: Binding(
@@ -377,7 +384,7 @@ struct PrivacyPage: View {
                 }
             }
             Section {
-                Label(session.user?.isPublic == true
+                Label(session.user?.photosShown == true
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
                     .font(Typo.secondary).foregroundStyle(.secondary)
@@ -397,7 +404,8 @@ struct PrivacyPage: View {
 extension PrivacyPage {
     /// One of the two kinds of account: its name, what friends get, and a tick on yours.
     fileprivate func account(_ open: Bool, _ title: String, _ detail: String) -> some View {
-        let on = (session.user?.isPublic ?? false) == open
+        // Photos and the list set apart in an older version: neither choice is true yet, so neither is ticked.
+        let on = session.user.map { $0.isPublic == open && $0.photosShown == open } ?? false
         return Button { if !on { Task { await session.update(publicProfile: open) } } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: open ? "person.2.fill" : "lock.fill").scaledFont(15, .semibold, cap: 1.35)

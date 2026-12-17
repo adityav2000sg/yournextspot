@@ -1,4 +1,5 @@
 import { prisma } from "../prisma.js";
+import { pruneRevokedTokens } from "./auth.js";
 import { attachHitStore, namedLimiters, replayHit } from "./rateLimit.js";
 
 /**
@@ -43,4 +44,6 @@ export async function startRateStore(): Promise<void> {
   const sweep = () => prisma.rateHit.deleteMany({ where: { at: { lt: new Date(Date.now() - KEEP_MS) } } }).catch(() => {});
   setInterval(sweep, 3_600_000).unref();
   void sweep();
+  // Cancelled sign-ins past their expiry: nothing left to refuse.
+  setInterval(() => { void pruneRevokedTokens().catch(() => {}); }, 3_600_000).unref();
 }

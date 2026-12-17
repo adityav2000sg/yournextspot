@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../env.js";
@@ -5,10 +6,11 @@ import { prisma } from "../prisma.js";
 
 const COOKIE_NAME = "yns_token";
 
-export type AuthPayload = { userId: string; email: string };
+export type AuthPayload = { userId: string; email: string; jti?: string; iat?: number; exp?: number };
 
+/** Every token gets its own id (jti), so signing out on one phone can cancel just that sign-in. */
 export function signToken(payload: AuthPayload, expiresIn: `${number}d` = "30d") {
-  return jwt.sign(payload, env.jwtSecret, { expiresIn });
+  return jwt.sign({ userId: payload.userId, email: payload.email }, env.jwtSecret, { expiresIn, jwtid: crypto.randomUUID() });
 }
 
 export function issueToken(res: Response, payload: AuthPayload) {
@@ -45,30 +47,71 @@ export function readToken(req: Request): AuthPayload | null {
   }
 }
 
-// Whether each signed-in account still exists, remembered for a minute so most requests skip the lookup.
+// Whether each signed-in account still exists, and from when its sign-ins count ("Sign out everywhere"),
+// remembered for a minute so most requests skip the lookup.
 const ACCOUNT_TTL_MS = 60_000;
-const accounts = new Map<string, { exists: boolean; at: number }>();
+const accounts = new Map<string, { exists: boolean; validAfter: number; at: number }>();
 
-async function accountExists(userId: string) {
+async function account(userId: string) {
   const now = Date.now();
   const hit = accounts.get(userId);
-  if (hit && now - hit.at < ACCOUNT_TTL_MS) return hit.exists;
-  const exists = Boolean(await prisma.user.findUnique({ where: { id: userId }, select: { id: true } }));
+  if (hit && now - hit.at < ACCOUNT_TTL_MS) return hit;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, tokensValidAfter: true } });
+  const row = { exists: Boolean(u), validAfter: u?.tokensValidAfter ? u.tokensValidAfter.getTime() : 0, at: now };
   if (accounts.size > 50_000) accounts.clear();
-  accounts.set(userId, { exists, at: now });
-  return exists;
+  accounts.set(userId, row);
+  return row;
 }
 
 /** Call when an account is deleted, so its tokens stop working straight away on this server. */
 export function forgetAccount(userId: string) {
-  accounts.set(userId, { exists: false, at: Date.now() });
+  accounts.set(userId, { exists: false, validAfter: 0, at: Date.now() });
+}
+
+// Cancelled single sign-ins, by token id. Checked against the table, remembered a minute either way.
+const revoked = new Map<string, { yes: boolean; at: number }>();
+async function isRevoked(jti: string) {
+  const now = Date.now();
+  const hit = revoked.get(jti);
+  if (hit && (hit.yes || now - hit.at < ACCOUNT_TTL_MS)) return hit.yes;
+  const yes = Boolean(await prisma.revokedToken.findUnique({ where: { jti }, select: { jti: true } }));
+  if (revoked.size > 100_000) revoked.clear();
+  revoked.set(jti, { yes, at: now });
+  return yes;
+}
+
+/** Signing out on one phone: that token stops working (on this server at once). Old tokens without an id can't be. */
+export async function revokeSignIn(auth: AuthPayload) {
+  if (!auth.jti) return false;
+  const expiresAt = new Date((auth.exp ?? Math.floor(Date.now() / 1000) + 180 * 86400) * 1000);
+  await prisma.revokedToken.upsert({ where: { jti: auth.jti }, create: { jti: auth.jti, expiresAt }, update: {} });
+  revoked.set(auth.jti, { yes: true, at: Date.now() });
+  return true;
+}
+
+/** "Sign out everywhere": every token issued up to now stops working. The caller hands this phone a new one. */
+export async function revokeAllTokens(userId: string) {
+  // Whole seconds, a second back: a token's iat is in seconds, and the new one for this phone must count.
+  const at = new Date(Math.floor(Date.now() / 1000) * 1000);
+  await prisma.user.update({ where: { id: userId }, data: { tokensValidAfter: at } });
+  accounts.set(userId, { exists: true, validAfter: at.getTime(), at: Date.now() });
+  return at;
+}
+
+/** Tidy-up: cancelled tokens past their expiry can go. */
+export async function pruneRevokedTokens() {
+  return (await prisma.revokedToken.deleteMany({ where: { expiresAt: { lt: new Date() } } })).count;
 }
 
 /** A valid token isn't enough: the account behind it must still exist (tokens outlive deleted accounts). */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const auth = readToken(req);
   if (!auth || typeof auth.userId !== "string" || !auth.userId) return res.status(401).json({ error: "Not signed in." });
-  if (!(await accountExists(auth.userId))) return res.status(401).json({ error: "Not signed in." });
+  const a = await account(auth.userId);
+  if (!a.exists) return res.status(401).json({ error: "Not signed in." });
+  // Issued before "Sign out everywhere" (iat is in whole seconds, as is the cut-off).
+  if (a.validAfter && (typeof auth.iat !== "number" || auth.iat * 1000 < a.validAfter)) return res.status(401).json({ error: "Signed out." });
+  if (auth.jti && (await isRevoked(auth.jti))) return res.status(401).json({ error: "Signed out." });
   (req as Request & { auth: AuthPayload }).auth = auth;
   next();
 }

@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Prisma } from "@prisma/client";
 import { env, hasEmail, hasR2 } from "../env.js";
 import { prisma } from "../prisma.js";
-import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
+import { requireAuth, revokeAllTokens, revokeSignIn, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { downloadUrl } from "../lib/r2.js";
 import { visitDishes } from "../lib/dishes.js";
@@ -30,6 +30,7 @@ import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } fro
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent, pushToUser } from "../lib/push.js";
+import { firstOf, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
@@ -444,13 +445,15 @@ const pushTokenSchema = z.object({
   token: z.string().regex(/^[0-9a-fA-F]{32,200}$/),
   sandbox: z.boolean().optional(),
   friends: z.boolean().optional(),
+  // 1.3.5+: the language the app is in, for translated pushes. Older apps read English alert titles, so they send none.
+  locale: z.enum(["en", "es", "pt-BR", "pt-PT", "pl"]).optional(),
 });
 nativeRouter.put("/me/push", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const body = pushTokenSchema.safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "That isn't a push address." });
   const token = body.data.token.toLowerCase();
-  const data = { userId, sandbox: body.data.sandbox ?? false, friends: body.data.friends ?? true };
+  const data = { userId, sandbox: body.data.sandbox ?? false, friends: body.data.friends ?? true, locale: body.data.locale ?? null };
   await prisma.pushToken.upsert({ where: { token }, create: { token, ...data }, update: data });
   // Phones come and go: keep the ten most recent per person.
   const stale = await prisma.pushToken.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, skip: 10, select: { token: true } });
@@ -463,6 +466,29 @@ nativeRouter.delete("/me/push", requireAuth, async (req, res) => {
   const token = String(req.body?.token ?? req.query.token ?? "").toLowerCase();
   if (token) await prisma.pushToken.deleteMany({ where: { token, userId: me(req).userId } });
   res.status(204).end();
+});
+
+/**
+ * Sign out on this phone: this sign-in stops working everywhere it might have been copied, and this phone stops
+ * getting alerts (pass its push address as `pushToken`). Call before forgetting the token on the phone.
+ */
+nativeRouter.post("/auth/sign-out", requireAuth, async (req, res) => {
+  const auth = me(req) as AuthPayload;
+  const pushToken = String(req.body?.pushToken ?? "").toLowerCase();
+  if (pushToken) await prisma.pushToken.deleteMany({ where: { token: pushToken, userId: auth.userId } });
+  const cancelled = await revokeSignIn(auth);
+  res.json({ cancelled });
+});
+
+/**
+ * "Sign out everywhere" (a lost or stolen phone): every sign-in so far stops working, every phone stops getting
+ * alerts, and this phone gets a fresh token back so it stays signed in. Send its push address again afterwards.
+ */
+nativeRouter.post("/auth/sign-out-everywhere", requireAuth, async (req, res) => {
+  const { userId, email } = me(req);
+  await revokeAllTokens(userId);
+  await prisma.pushToken.deleteMany({ where: { userId } });
+  res.json({ token: signToken({ userId, email }, "180d") });
 });
 
 // ---------- Visits ----------
@@ -648,7 +674,7 @@ nativeRouter.put("/lists/:clientKey", requireAuth, async (req, res) => {
   if (added.length) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     for (const id of added) {
-      void pushToUser(id, { title: `${(from?.displayName ?? "A friend").split(" ")[0]} wants your help with "${list.name}"`, body: "Add the places you'd go. It's a list you both edit now." },
+      void pushToUser(id, (l) => pushText.listInvite(firstOf(from?.displayName, l), list.name, l),
         { thread: "lists", kind: "list", collapseId: `list-${list.id}`, data: { listId: list.id } });
     }
   }
@@ -675,10 +701,9 @@ nativeRouter.put("/lists/by-id/:id/items", requireAuth, async (req, res) => {
   if (newOnes.length) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     const name = (newOnes[0].place as { name?: string }).name ?? "a place";
-    const what = newOnes.length === 1 ? name : `${name} and ${newOnes.length - 1} more`;
     for (const id of [l.userId, ...l.members.map((m) => m.userId)]) {
       if (id === userId || !listEditPush.take(`${l.id}:${id}`)) continue;
-      void pushToUser(id, { title: `${(from?.displayName ?? "A friend").split(" ")[0]} added ${what}`, body: `to "${l.name}"` },
+      void pushToUser(id, (lang) => pushText.listAdded(firstOf(from?.displayName, lang), name, newOnes.length - 1, l.name, lang),
         { thread: "lists", kind: "list", collapseId: `list-${l.id}`, data: { listId: l.id } });
     }
   }

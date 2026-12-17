@@ -1,5 +1,5 @@
 /**
- * Push alerts in the language the person uses Chili in (the app's Accept-Language, kept as User.locale).
+ * Push alerts in the language the person uses Chili in (User.locale, sent by 1.3.5+ with its push address; older apps read English titles, so they stay English).
  * English stays word for word what it was; Spanish, Portuguese (Brazil and Portugal) and Polish follow the app's own
  * translations. Seasonal and digest pushes are still English only.
  */

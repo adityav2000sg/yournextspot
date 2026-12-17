@@ -140,28 +140,29 @@ export function showdownInviteAlert(fromName: string | null | undefined): Alert 
  * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
  * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean }): Promise<boolean> {
+export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean; badge?: number }): Promise<boolean> {
   if (!hasPush) return false;
   try {
     const [to, tokens] = await Promise.all([
-      prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true, locale: true } }),
+      prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
       // anyPhone: Chili's own once-a-year moments (Hot Takes, New Year), which aren't friend news.
-      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }) }, select: { token: true, sandbox: true } }),
+      prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }) }, select: { token: true, sandbox: true, locale: true } }),
     ]);
     if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);
-    // In the language they use Chili in (User.locale, from the app's Accept-Language on launch).
-    const alert = typeof alertIn === "function" ? alertIn(asLang(to.locale)) : alertIn;
-    const payload = {
+    // Each phone in the language its app is in (PushToken.locale; older apps: English, which they read).
+    const payloadFor = (locale: string | null) => ({
       aps: {
-        alert,
+        alert: typeof alertIn === "function" ? alertIn(asLang(locale)) : alertIn,
         "thread-id": opts.thread,
+        // The red number on the icon (friend requests waiting); the app sets it right when it opens.
+        ...(typeof opts.badge === "number" ? { badge: opts.badge } : {}),
         ...(quiet ? { "interruption-level": "passive" } : { sound: "default" }),
       },
       kind: opts.kind,
       ...(opts.data ?? {}),
-    };
-    const results = await Promise.all(tokens.map(async (t) => ({ t, r: await send(t.token, t.sandbox, payload, opts.collapseId) })));
+    });
+    const results = await Promise.all(tokens.map(async (t) => ({ t, r: await send(t.token, t.sandbox, payloadFor(t.locale), opts.collapseId) })));
     const isGone = (r: Sent) => r.status === 410 || (r.status === 400 && (r.reason === "BadDeviceToken" || r.reason === "DeviceTokenNotForTopic"));
     const gone = results.filter(({ r }) => isGone(r)).map(({ t }) => t.token);
     if (gone.length) await prisma.pushToken.deleteMany({ where: { token: { in: gone } } });
@@ -186,7 +187,14 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
   try {
     const from = await prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } });
     if (!from) return;
-    await pushToUser(toUserId, (l) => localFriendAlert(ev, firstOf(from.displayName, l, someoneFor(l)), l), { thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}` });
+    // Requests still waiting for them: the icon's red number while the app is closed.
+    const waiting = await prisma.friendship.count({ where: { addresseeId: toUserId, status: "pending" } });
+    await pushToUser(toUserId, (l) => localFriendAlert(ev, firstOf(from.displayName, l, someoneFor(l)), l), {
+      thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}`,
+      // 1.3.5 opens the right screen from these, not from the (now translated) title.
+      data: { event: ev, userId: fromUserId },
+      badge: waiting,
+    });
   } catch (e) {
     console.warn("Friend push failed:", e);
   }

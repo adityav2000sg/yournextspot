@@ -30,7 +30,7 @@ import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } fro
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent, pushToUser } from "../lib/push.js";
-import { firstOf, langFrom, pushText } from "../lib/pushText.js";
+import { firstOf, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
@@ -352,9 +352,6 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   const stale = typeof iat !== "number" || Date.now() / 1000 - iat > RENEW_AFTER_S;
   const token = stale ? signToken({ userId: user.id, email: user.email }, "180d") : undefined;
   markActive(user.id);
-  // Pushes go out in the language the app is in (URLSession sends the app's language as Accept-Language).
-  const locale = langFrom(req.headers["accept-language"]);
-  if (req.headers["accept-language"] && locale !== user.locale) void prisma.user.update({ where: { id: user.id }, data: { locale } }).catch(() => {});
   // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
   const invitedCount = await prisma.user.count({ where: { sourceRef: user.id } });
   res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
@@ -448,13 +445,15 @@ const pushTokenSchema = z.object({
   token: z.string().regex(/^[0-9a-fA-F]{32,200}$/),
   sandbox: z.boolean().optional(),
   friends: z.boolean().optional(),
+  // 1.3.5+: the language the app is in, for translated pushes. Older apps read English alert titles, so they send none.
+  locale: z.enum(["en", "es", "pt-BR", "pt-PT", "pl"]).optional(),
 });
 nativeRouter.put("/me/push", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const body = pushTokenSchema.safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "That isn't a push address." });
   const token = body.data.token.toLowerCase();
-  const data = { userId, sandbox: body.data.sandbox ?? false, friends: body.data.friends ?? true };
+  const data = { userId, sandbox: body.data.sandbox ?? false, friends: body.data.friends ?? true, locale: body.data.locale ?? null };
   await prisma.pushToken.upsert({ where: { token }, create: { token, ...data }, update: data });
   // Phones come and go: keep the ten most recent per person.
   const stale = await prisma.pushToken.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, skip: 10, select: { token: true } });

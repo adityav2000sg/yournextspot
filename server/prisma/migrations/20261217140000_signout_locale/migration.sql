@@ -1,4 +1,4 @@
-ALTER TABLE "User" ADD COLUMN "locale" TEXT;
+ALTER TABLE "PushToken" ADD COLUMN "locale" TEXT;
 ALTER TABLE "User" ADD COLUMN "tokensValidAfter" TIMESTAMP(3);
 
 CREATE TABLE "RevokedToken" (

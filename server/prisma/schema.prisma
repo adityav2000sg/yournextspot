@@ -92,8 +92,6 @@ model User {
   // Public account: friends see your visit photos and can open your friend list from your Passport (and ask your
   // friends to be friends). Private: no photos, and only how many friends you have. Setting it sets sharePhotos; sharePhotos alone (older apps) never makes an account public.
   publicProfile          Boolean         @default(false)
-  // The language they use Chili in (en, es, pt-BR, pt-PT, pl), from the app's Accept-Language: pushes use it.
-  locale                 String?
   // "Sign out everywhere": every sign-in issued before this stops working.
   tokensValidAfter       DateTime?
   homeCity               String?
@@ -539,6 +537,9 @@ model PushToken {
   sandbox   Boolean  @default(false)
   // Profile > Notifications > Friends, as last set on that phone.
   friends   Boolean  @default(true)
+  // The language the app on this phone is in (en, es, pt-BR, pt-PT, pl), sent by 1.3.5+. None: English, because
+  // older apps read English alert titles to open the right screen.
+  locale    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

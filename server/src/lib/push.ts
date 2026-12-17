@@ -107,6 +107,13 @@ export function quietFor(timeZone: string | null | undefined, at = new Date()): 
   return hour >= 22 || hour < 8;
 }
 
+import { asLang, firstOf, pushText, type Lang } from "./pushText.js";
+
+const someoneFor = (l: Lang) => ({ en: "Someone", es: "Alguien", "pt-BR": "Alguém", "pt-PT": "Alguém", pl: "Ktoś" } as const)[l];
+function localFriendAlert(ev: FriendEvent, who: string, l: Lang) {
+  return ev === "request" ? pushText.friendRequest(who, l) : ev === "yes" ? pushText.friendYes(who, l) : pushText.friendAdded(who, l);
+}
+
 export type FriendEvent = "request" | "yes" | "added";
 
 const firstName = (n: string | null | undefined) => (n ?? "").trim().split(/\s+/)[0] || "Someone";
@@ -133,16 +140,18 @@ export function showdownInviteAlert(fromName: string | null | undefined): Alert 
  * we push comes from a friend). Quiet hours where they are make it silent, not absent. Apple's "this phone is
  * gone" answers remove the address. Never throws: a push is a nice-to-have, never a reason for a request to fail.
  */
-export async function pushToUser(toUserId: string, alert: Alert, opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean }): Promise<boolean> {
+export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) => Alert), opts: { thread: string; kind: string; collapseId: string; data?: Record<string, string>; anyPhone?: boolean }): Promise<boolean> {
   if (!hasPush) return false;
   try {
     const [to, tokens] = await Promise.all([
-      prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true } }),
+      prisma.user.findUnique({ where: { id: toUserId }, select: { timeZone: true, locale: true } }),
       // anyPhone: Chili's own once-a-year moments (Hot Takes, New Year), which aren't friend news.
       prisma.pushToken.findMany({ where: { userId: toUserId, ...(opts.anyPhone ? {} : { friends: true }) }, select: { token: true, sandbox: true } }),
     ]);
     if (!to || tokens.length === 0) return false;
     const quiet = quietFor(to.timeZone);
+    // In the language they use Chili in (User.locale, from the app's Accept-Language on launch).
+    const alert = typeof alertIn === "function" ? alertIn(asLang(to.locale)) : alertIn;
     const payload = {
       aps: {
         alert,
@@ -177,7 +186,7 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
   try {
     const from = await prisma.user.findUnique({ where: { id: fromUserId }, select: { displayName: true } });
     if (!from) return;
-    await pushToUser(toUserId, friendAlert(ev, from.displayName), { thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}` });
+    await pushToUser(toUserId, (l) => localFriendAlert(ev, firstOf(from.displayName, l, someoneFor(l)), l), { thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}` });
   } catch (e) {
     console.warn("Friend push failed:", e);
   }

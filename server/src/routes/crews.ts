@@ -8,6 +8,7 @@ import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { compareTaste, MIN_SHARED } from "../lib/tasteTwin.js";
 import { serializeVisit } from "./native.js";
+import { firstOf, pushText } from "../lib/pushText.js";
 
 /**
  * R1 Crews: a named group of friends who eat out together. Shared want-to-go list, a group map of members' visits
@@ -98,7 +99,7 @@ crewsRouter.post("/crews", requireAuth, async (req, res) => {
   });
   const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   for (const id of ids) {
-    void pushToUser(id, { title: `${firstName(from?.displayName)} put you in "${crew.name}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },
+    void pushToUser(id, (l) => pushText.crew(firstOf(from?.displayName, l), crew.name, l),
       { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id } });
   }
   res.status(201).json({ id: crew.id });
@@ -157,7 +158,7 @@ crewsRouter.put("/crews/:id", requireAuth, async (req, res) => {
   });
   const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   for (const id of add) {
-    void pushToUser(id, { title: `${firstName(from?.displayName)} put you in "${body.data.name ?? crew.name}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },
+    void pushToUser(id, (l) => pushText.crew(firstOf(from?.displayName, l), body.data.name ?? crew.name, l),
       { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id } });
   }
   res.json({ added: add.length });

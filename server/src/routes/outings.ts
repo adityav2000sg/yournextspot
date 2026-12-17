@@ -10,6 +10,7 @@ import { befriend, blockedIds } from "../lib/social.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
+import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
@@ -234,17 +235,16 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   if (add.length) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     const past = isPastVisit(visit.visitDate);
-    const first = (from?.displayName ?? "").trim().split(/\s+/)[0] || "A friend";
-    const alert = past
-      ? { title: `${first} linked past visits with you`, body: "Rate them and they're in your Passport too." }
-      : outingAlert(from?.displayName, visit.customName ?? "");
+    const alert = (l: Lang) => past
+      ? pushText.outingPast(firstOf(from?.displayName, l), l)
+      : pushText.outing(firstOf(from?.displayName, l), visit.customName ?? "", l);
     const placeRow = { place: (await prisma.outing.findUnique({ where: { id: outingId }, select: { place: true } }))?.place ?? null, visitDate: visit.visitDate };
     for (const id of add) {
       if (past && !pastPushes.take(`${userId}>${id}`)) continue;
       if (!tagTries.take(userId)) break;
       // They'd already logged it themselves: one tap links theirs, nothing to rate again.
       const already = !past && (await yourMatch(id, placeRow).catch(() => null));
-      const send = already ? { title: `${first} was at ${visit.customName ?? "your spot"} with you`, body: "You logged it too. One tap links your visits." } : alert;
+      const send = already ? (l: Lang) => pushText.outingAlready(firstOf(from?.displayName, l), visit.customName, l) : alert;
       pushToUser(id, send, { thread: "outings", kind: "outing", collapseId: `outing-${outingId}`, data: { outingId: outingId! } })
         .catch(() => undefined);
     }

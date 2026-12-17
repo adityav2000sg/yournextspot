@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Prisma } from "@prisma/client";
 import { env, hasEmail, hasR2 } from "../env.js";
 import { prisma } from "../prisma.js";
-import { requireAuth, signToken, type AuthPayload } from "../lib/auth.js";
+import { requireAuth, revokeAllTokens, revokeSignIn, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { downloadUrl } from "../lib/r2.js";
 import { visitDishes } from "../lib/dishes.js";
@@ -30,6 +30,7 @@ import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } fro
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
 import { hasPush, pushFriendEvent, pushToUser } from "../lib/push.js";
+import { firstOf, langFrom, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
@@ -351,6 +352,9 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   const stale = typeof iat !== "number" || Date.now() / 1000 - iat > RENEW_AFTER_S;
   const token = stale ? signToken({ userId: user.id, email: user.email }, "180d") : undefined;
   markActive(user.id);
+  // Pushes go out in the language the app is in (URLSession sends the app's language as Accept-Language).
+  const locale = langFrom(req.headers["accept-language"]);
+  if (req.headers["accept-language"] && locale !== user.locale) void prisma.user.update({ where: { id: user.id }, data: { locale } }).catch(() => {});
   // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
   const invitedCount = await prisma.user.count({ where: { sourceRef: user.id } });
   res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
@@ -463,6 +467,29 @@ nativeRouter.delete("/me/push", requireAuth, async (req, res) => {
   const token = String(req.body?.token ?? req.query.token ?? "").toLowerCase();
   if (token) await prisma.pushToken.deleteMany({ where: { token, userId: me(req).userId } });
   res.status(204).end();
+});
+
+/**
+ * Sign out on this phone: this sign-in stops working everywhere it might have been copied, and this phone stops
+ * getting alerts (pass its push address as `pushToken`). Call before forgetting the token on the phone.
+ */
+nativeRouter.post("/auth/sign-out", requireAuth, async (req, res) => {
+  const auth = me(req) as AuthPayload;
+  const pushToken = String(req.body?.pushToken ?? "").toLowerCase();
+  if (pushToken) await prisma.pushToken.deleteMany({ where: { token: pushToken, userId: auth.userId } });
+  const cancelled = await revokeSignIn(auth);
+  res.json({ cancelled });
+});
+
+/**
+ * "Sign out everywhere" (a lost or stolen phone): every sign-in so far stops working, every phone stops getting
+ * alerts, and this phone gets a fresh token back so it stays signed in. Send its push address again afterwards.
+ */
+nativeRouter.post("/auth/sign-out-everywhere", requireAuth, async (req, res) => {
+  const { userId, email } = me(req);
+  await revokeAllTokens(userId);
+  await prisma.pushToken.deleteMany({ where: { userId } });
+  res.json({ token: signToken({ userId, email }, "180d") });
 });
 
 // ---------- Visits ----------
@@ -648,7 +675,7 @@ nativeRouter.put("/lists/:clientKey", requireAuth, async (req, res) => {
   if (added.length) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     for (const id of added) {
-      void pushToUser(id, { title: `${(from?.displayName ?? "A friend").split(" ")[0]} wants your help with "${list.name}"`, body: "Add the places you'd go. It's a list you both edit now." },
+      void pushToUser(id, (l) => pushText.listInvite(firstOf(from?.displayName, l), list.name, l),
         { thread: "lists", kind: "list", collapseId: `list-${list.id}`, data: { listId: list.id } });
     }
   }
@@ -675,10 +702,9 @@ nativeRouter.put("/lists/by-id/:id/items", requireAuth, async (req, res) => {
   if (newOnes.length) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     const name = (newOnes[0].place as { name?: string }).name ?? "a place";
-    const what = newOnes.length === 1 ? name : `${name} and ${newOnes.length - 1} more`;
     for (const id of [l.userId, ...l.members.map((m) => m.userId)]) {
       if (id === userId || !listEditPush.take(`${l.id}:${id}`)) continue;
-      void pushToUser(id, { title: `${(from?.displayName ?? "A friend").split(" ")[0]} added ${what}`, body: `to "${l.name}"` },
+      void pushToUser(id, (lang) => pushText.listAdded(firstOf(from?.displayName, lang), name, newOnes.length - 1, l.name, lang),
         { thread: "lists", kind: "list", collapseId: `list-${l.id}`, data: { listId: l.id } });
     }
   }

@@ -7,7 +7,8 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
 import { prisma } from "../prisma.js";
-import { hasPush, pushToUser, showdownInviteAlert } from "../lib/push.js";
+import { hasPush, pushToUser } from "../lib/push.js";
+import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { pickInvitees } from "../lib/showdownInvite.js";
 
 /**
@@ -155,7 +156,8 @@ showdownRouter.post("/:code/invite", requireAuth, async (req, res) => {
     const friends = new Set(rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)));
     const inRoom = new Set(room.players.map((p) => p.userId).filter((x): x is string => !!x));
     const ids = pickInvitees(asked, { inviterId: userId, friends, blocked, inRoom, seats: MAX_PLAYERS - room.players.length });
-    const alert = showdownInviteAlert(inviter?.displayName ?? room.players.find((p) => p.id === meId)?.name);
+    const inviterName = inviter?.displayName ?? room.players.find((p) => p.id === meId)?.name;
+    const alert = (l: Lang) => pushText.showdownInvite(firstOf(inviterName, l, l === "en" ? "Someone" : undefined), l);
     const code = room.code;
     const sent = await Promise.all(ids.map((id) =>
       pushToUser(id, alert, { thread: "showdown", kind: "showdown", collapseId: `showdown-${code}-${userId}`, data: { code, url: `yournextspot://showdown/${code}` } })));

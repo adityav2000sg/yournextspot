@@ -2,7 +2,7 @@ import { prisma } from "../prisma.js";
 import { blockedIds } from "./social.js";
 import { pushToUser } from "./push.js";
 import { slidingWindow } from "./rateLimit.js";
-import { joinedAlert } from "./growthDays.js";
+import { pushText } from "./pushText.js";
 
 /**
  * "Sam just joined Chili": when someone looks up their contacts (POST /friends/match), the hashes that matched nobody
@@ -47,7 +47,7 @@ export async function notifyContactsJoined(userId: string): Promise<number> {
     let sent = 0;
     for (const ownerId of owners) {
       if (blocked.has(ownerId) || already.has(ownerId) || !perOwner.take(ownerId)) continue;
-      void pushToUser(ownerId, joinedAlert(u.displayName), { thread: "friends", kind: "joined", collapseId: `joined-${userId}`, data: { userId } });
+      void pushToUser(ownerId, (l) => pushText.joined(u.displayName, l), { thread: "friends", kind: "joined", collapseId: `joined-${userId}`, data: { userId } });
       sent++;
     }
     return sent;

@@ -6,6 +6,7 @@ import { blockedIds } from "../lib/social.js";
 import { pushToUser } from "../lib/push.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
+import { firstOf, pushText, yourSpot } from "../lib/pushText.js";
 
 /**
  * G10 chilis and comments on visits, and Q8 "closed for good". Mounted under /native.
@@ -91,7 +92,7 @@ visitsSocialRouter.post("/visits/:visitId/chili", requireAuth, async (req, res) 
   const made = await prisma.visitChili.createMany({ data: [{ visitId: v.id, userId }], skipDuplicates: true });
   if (made.count && v.userId !== userId && pushOnce.take(`chili:${v.id}`)) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
-    void pushToUser(v.userId, { title: `${firstName(from?.displayName)} gave ${placeName(v)} a chili`, body: "Your take is going down well." },
+    void pushToUser(v.userId, (l) => pushText.chili(firstOf(from?.displayName, l), v.customName?.trim() || yourSpot[l], l),
       { thread: "visit-social", kind: "chili", collapseId: `chili-${v.id}`, data: { visitId: v.id } });
   }
   const chilis = await prisma.visitChili.count({ where: { visitId: v.id } });
@@ -163,8 +164,7 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
   const quote = body.data.text.length > 90 ? `${body.data.text.slice(0, 87)}...` : body.data.text;
   for (const t of to) {
     if (blocked.has(t) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
-    const title = t === v.userId ? `${firstName(c.user.displayName)} on ${placeName(v)}` : `${firstName(c.user.displayName)} replied on ${placeName(v)}`;
-    void pushToUser(t, { title, body: quote }, { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id } });
+    void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${v.id}`, data: { visitId: v.id } });
   }
   res.status(201).json({ comment: { id: c.id, by: person(c.user), text: c.text, createdAt: c.createdAt, mine: true, canDelete: true } });
 });

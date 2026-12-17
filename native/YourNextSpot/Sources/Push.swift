@@ -7,6 +7,38 @@ import UserNotifications
 // moment they happen (server/src/lib/push.ts), but only to phones that have told it where to send them. Before
 // this, the app never did, so those alerts waited for iOS's background check, which can take hours or never come.
 
+/// The red number on Chili's icon: friend requests you haven't seen yet. Opening Friends (or a request) clears it, and
+/// so does answering one. While Chili is closed, the number on a push comes from the server; this puts it right on opening.
+@MainActor
+enum AppIconBadge {
+    private static let seenKey = "badge.seenRequests"
+
+    static func update(_ incoming: [Friend]) {
+        guard !AppConfig.demo else { return }
+        #if !APPCLIP
+        // Whoever isn't waiting any more is forgotten, so if they ask again they count again.
+        let before = UserDefaults.standard.stringArray(forKey: seenKey) ?? []
+        let seen = Set(before).intersection(incoming.map(\.id))
+        if seen.count != before.count { UserDefaults.standard.set(Array(seen), forKey: seenKey) }
+        show(incoming.filter { !seen.contains($0.id) }.count)
+        #endif
+    }
+
+    /// Friends is on screen.
+    static func seen(_ incoming: [Friend]) {
+        guard !AppConfig.demo else { return }
+        #if !APPCLIP
+        UserDefaults.standard.set(incoming.map(\.id), forKey: seenKey)
+        show(0)
+        #endif
+    }
+
+    private static func show(_ n: Int) {
+        // Refused when notifications are off, which is fine: there's no number to show then.
+        UNUserNotificationCenter.current().setBadgeCount(n) { _ in }
+    }
+}
+
 enum Push {
     private static let d = UserDefaults.standard
     private static let tokenKey = "push.token"
@@ -43,14 +75,16 @@ enum Push {
     /// switch in Notifications changes.
     static func upload() async {
         guard API.token != nil, let token = d.string(forKey: tokenKey) else { return }
-        struct Body: Encodable { let token: String; let sandbox: Bool; let friends: Bool }
+        /// `locale`: the language Chili is shown in here ("es", "pt-BR"), so alerts can come in it. Older servers ignore it.
+        struct Body: Encodable { let token: String; let sandbox: Bool; let friends: Bool; let locale: String }
         struct R: Decodable { let live: Bool? }
         #if DEBUG
         let sandbox = true      // a build from Xcode gets Apple's test push service
         #else
         let sandbox = false     // TestFlight and the App Store use the real one
         #endif
-        if let r: R = try? await API.call("PUT", "/me/push", body: Body(token: token, sandbox: sandbox, friends: Notify.enabled(.friends))) {
+        if let r: R = try? await API.call("PUT", "/me/push", body: Body(token: token, sandbox: sandbox, friends: Notify.enabled(.friends),
+                                                                             locale: Bundle.main.preferredLocalizations.first ?? "en")) {
             d.set(r.live ?? false, forKey: "push.live")
         }
     }

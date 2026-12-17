@@ -325,9 +325,12 @@ struct VisitDetailView: View {
                     facts
                     // A shared visit: who else came, how they rated it, their photos and the split.
                     if visit.outingId != nil { TogetherSection(visit: visit) } else {
-                        // A friend who looks like they were there: one tap links it for both of you.
-                        PastVisitLine(visitID: visit.id)
-                        GuestLinksSection(visit: visit)
+                        // A friend who looks like they were there: one tap links it for both of you. Never on a
+                        // visit that's just yours.
+                        if !visit.isJustMe {
+                            PastVisitLine(visitID: visit.id)
+                            GuestLinksSection(visit: visit)
+                        }
                     }
                     if !visit.note.isEmpty {
                         Text("\u{201C}\(visit.note)\u{201D}").font(.system(.title3)).italic().foregroundStyle(Ember.ink)
@@ -409,6 +412,10 @@ struct VisitDetailView: View {
                 .padding(.horizontal, 11).padding(.vertical, 6)
                 .background(visit.rating.color.opacity(0.14), in: Capsule())
                 Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            }
+            if visit.isJustMe {
+                Label("Just me", systemImage: "lock.fill").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+                    .accessibilityLabel("Only you can see this visit")
             }
         }
     }

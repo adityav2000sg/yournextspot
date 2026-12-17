@@ -28,6 +28,8 @@ struct LogVisitView: View {
     @State private var with: [String] = []
     /// The Chili friends among them, by id: they're tagged and get a notification.
     @State private var withIds: [String] = []
+    /// Only you see this visit. nil until it's been chosen.
+    @State private var justMe: Bool?
     /// Who was tagged and the bill when the form opened, so saving only re-sends them when they changed.
     @State private var initialTag = ""
     /// How a whole-table bill is split, and each person's % or amount as typed.
@@ -80,7 +82,7 @@ struct LogVisitView: View {
         [String(visitDate.timeIntervalSince1970.rounded()), String(rating.rawValue), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
-         String(costIsTable), String(tableSize), kind?.rawValue ?? ""].joined(separator: "\u{2}")
+         String(costIsTable), String(tableSize), kind?.rawValue ?? "", justMe == true ? "me" : ""].joined(separator: "\u{2}")
     }
     private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
 
@@ -337,6 +339,21 @@ struct LogVisitView: View {
                             .padding(14)
                             .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                    // Only worth asking when friends could see it at all (or it's already yours alone).
+                    if Session.shared.user?.shareVisits == true || justMe == true {
+                        field(String(localized: "Who can see this?")) {
+                            HStack(spacing: 10) {
+                                option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
+                                option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
+                            }
+                            if justMe == true {
+                                Text(isShared ? "Friends won't see your side of this visit. Everyone else who came keeps theirs."
+                                              : "It's on your map and in your Passport, and nowhere your friends can see. Nobody who came is told.")
+                                    .font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    .transition(.opacity)
+                            }
+                        }
+                    }
                     if isEdit {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
                             .font(Typo.body).frame(maxWidth: .infinity, minHeight: 44)
@@ -471,6 +488,7 @@ struct LogVisitView: View {
             note = v.note
             with = v.with
             withIds = v.withIds
+            justMe = v.justMe
             if let b = v.bill { loadSplit(b) }
             keptPhotos = v.photoFiles
             keptVideos = v.videoFiles
@@ -559,6 +577,8 @@ struct LogVisitView: View {
             merged.videoFiles += videos.prefix(clipRoom)
             Videos.discard(Array(videos.dropFirst(clipRoom)))
             clipsSaved = true
+            // Logged as Just me, so what's added here mustn't end up on a visit friends can see.
+            if justMe == true { merged.justMe = true }
             let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if !n.isEmpty, !merged.note.contains(n) { merged.note = merged.note.isEmpty ? n : merged.note + "\n\n" + n }
             var items = merged.orderItems
@@ -627,14 +647,17 @@ struct LogVisitView: View {
             a["cost"] = Money.format(bill.currency, mine)
             a["costTable"] = Money.format(bill.currency, bill.total)
         }
-        let visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
+        // Just me: the names stay on your visit, but nobody is tagged or told.
+        let tagged = justMe == true && !isShared ? [] : withIds
+        var visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
-                          videoFiles: keptVideos + videos, outingId: joining?.id ?? editing?.outingId, withIds: withIds, bill: bill,
+                          videoFiles: keptVideos + videos, outingId: joining?.id ?? editing?.outingId, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
                           clearBill: bill == nil && editing?.outingId != nil && (editing?.bill != nil || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
-        let tag = (!withIds.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
+        visit.justMe = justMe
+        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)")) {
             if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
@@ -734,7 +757,7 @@ struct LogVisitView: View {
                 .padding(.vertical, 4)
             }
             // Friends newly tagged hear about it, and can add their own rating.
-            if !withIds.isEmpty, joining == nil, editing?.outingId == nil {
+            if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {
                 Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
                     .font(Typo.caption).foregroundStyle(.secondary)
             }
@@ -770,7 +793,21 @@ struct LogVisitView: View {
     }
 
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
-        Button { withAnimation(Weight.settle) { tap(); receiptTable = nil } } label: {
+        option(title, icon, on: on) { tap(); receiptTable = nil }
+    }
+
+    /// A shared visit: one you're adding your rating to, or one friends are already on.
+    private var isShared: Bool { joining != nil || editing?.outingId != nil }
+
+    private func setJustMe(_ on: Bool) {
+        justMe = on
+        // Open to friends again: the friends named on it are tagged, as they'd have been.
+        if !on, !isShared { withIds = store.friends.filter { with.contains($0.name) }.map(\.id) }
+    }
+
+    /// Two big choices side by side; the chosen one solid.
+    private func option(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button { withAnimation(Weight.settle) { tap() } } label: {
             HStack(spacing: 8) {
                 Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
                 Text(title).font(Typo.headline)
@@ -879,7 +916,8 @@ struct LogVisitView: View {
                 }
             }
             Label {
-                Text(Session.shared.user?.photosShown == true
+                Text(justMe == true ? "Only you can see this visit and its photos. We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
+                     : Session.shared.user?.photosShown == true
                      ? "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
                      : "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.")
             } icon: { Image(systemName: "lock.fill") }

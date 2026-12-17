@@ -96553,6 +96553,180 @@
           }
         }
       }
+    },
+    "Who can see this?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quién puede verla?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem pode ver?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem pode ver?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kto może to zobaczyć?"
+          }
+        }
+      }
+    },
+    "Just me": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo yo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só eu"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só eu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko ja"
+          }
+        }
+      }
+    },
+    "Friends won't see your side of this visit. Everyone else who came keeps theirs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos no verán tu parte de esta visita. Los demás conservan la suya."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos não vão ver a sua parte desta visita. Os outros mantêm a deles."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus amigos não veem a tua parte desta visita. Os outros mantêm a deles."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi nie zobaczą twojej części tej wizyty. Pozostali zachowają swoją."
+          }
+        }
+      }
+    },
+    "It's on your map and in your Passport, and nowhere your friends can see. Nobody who came is told.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en tu mapa y en tu Pasaporte, y en ningún sitio que vean tus amigos. No se avisa a nadie que fuera."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica no seu mapa e no seu Passaporte, e em nenhum lugar que seus amigos vejam. Ninguém que foi é avisado."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica no teu mapa e no teu Passaporte, e em nenhum sítio que os teus amigos vejam. Ninguém que foi é avisado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jest na twojej mapie i w Paszporcie, ale nigdzie, gdzie widzą to znajomi. Nikt, kto był z tobą, nie dostanie powiadomienia."
+          }
+        }
+      }
+    },
+    "Only you can see this visit and its photos. We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú puedes ver esta visita y sus fotos. Las guardamos de forma segura como copia, nunca las vendemos ni las usamos para anuncios, y puedes borrarlas cuando quieras."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só você pode ver esta visita e as fotos. Guardamos tudo com segurança como backup, nunca vendemos nem usamos em anúncios, e você pode apagar quando quiser."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só tu podes ver esta visita e as fotos. Guardamo-las em segurança como cópia, nunca as vendemos nem usamos em anúncios, e podes apagá-las quando quiseres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko ty widzisz tę wizytę i jej zdjęcia. Przechowujemy je bezpiecznie jako kopię, nigdy ich nie sprzedajemy ani nie używamy w reklamach, a ty możesz je usunąć w każdej chwili."
+          }
+        }
+      }
+    },
+    "Only you can see this visit": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú puedes ver esta visita"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só você pode ver esta visita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só tu podes ver esta visita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko ty widzisz tę wizytę"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

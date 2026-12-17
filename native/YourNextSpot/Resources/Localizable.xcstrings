@@ -96118,6 +96118,64 @@
           }
         }
       }
+    },
+    "Right now friends see your photos, but can't open your friends list. Pick one to set both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora tus amigos ven tus fotos, pero no pueden abrir tu lista de amigos. Elige una opción para ajustar ambas cosas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No momento, seus amigos veem suas fotos, mas não podem abrir sua lista de amigos. Escolha uma opção para ajustar os dois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neste momento, os amigos veem as tuas fotos, mas não podem abrir a tua lista de amigos. Escolhe uma opção para ajustar ambas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teraz znajomi widzą twoje zdjęcia, ale nie mogą otworzyć listy znajomych. Wybierz jedną opcję, aby ustawić oba."
+          }
+        }
+      }
+    },
+    "Right now friends can open your friends list, but don't see your photos. Pick one to set both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora tus amigos pueden abrir tu lista de amigos, pero no ven tus fotos. Elige una opción para ajustar ambas cosas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No momento, seus amigos podem abrir sua lista de amigos, mas não veem suas fotos. Escolha uma opção para ajustar os dois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neste momento, os amigos podem abrir a tua lista de amigos, mas não veem as tuas fotos. Escolhe uma opção para ajustar ambas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teraz znajomi mogą otworzyć twoją listę znajomych, ale nie widzą zdjęć. Wybierz jedną opcję, aby ustawić oba."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

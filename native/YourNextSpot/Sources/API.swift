@@ -207,9 +207,11 @@ struct MeUser: Codable, Equatable {
     /// What friends see of a visit beyond the verdict and note. All off unless you turn them on.
     var sharePhotos: Bool?
     /// Public: friends see your visit photos and can open your friends list. Private: neither, only how many friends
-    /// you have. The server keeps sharePhotos the same as this. nil from an older server.
+    /// you have. Choosing one sets sharePhotos to match, but an older app's photos switch moves sharePhotos alone, so
+    /// the two can differ: what's said about photos goes by sharePhotos. nil from an older server.
     var publicProfile: Bool?
     var isPublic: Bool { publicProfile ?? sharePhotos ?? false }
+    var photosShown: Bool { sharePhotos ?? false }
     var shareCompany: Bool?
     var shareSpend: Bool?
     /// On friends' leaderboards (counts only). nil from a server that doesn't have boards yet: treated as on.

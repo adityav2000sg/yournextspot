@@ -104,6 +104,12 @@ model User {
   defaultLockersCreated  Boolean         @default(false)
   // Founding-member number: 1 for the first account, 2 for the next... Shown on the Chili card ("No. 0142").
   memberNo               Int             @unique @default(autoincrement())
+  // Chili's founder (set from the admin screen with "Take No. 0001"): the invite rewards are all theirs.
+  founder                Boolean         @default(false)
+  // @name for people search: 3-20 of a-z 0-9 _ . (stored lowercase). Null until they pick one.
+  username               String?         @unique
+  // Activity: items newer than this are "unseen".
+  activitySeenAt         DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
   // clip, appstore, other. sourceRef is the person or page that brought them (a user id, list token or city slug).
   // Q6 dietary profile: vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free. Picks respect it.
@@ -241,6 +247,8 @@ model VisitEntry {
   city           String?
   country        String?
   applePlaceId   String?
+  // "Just me": no one else ever sees this visit or counts it (feed, profile, boards, picks, public pages).
+  justMe         Boolean            @default(false)
   // Logged together with friends: the shared visit this one belongs to (place, day, who, photos, bill).
   outing         Outing?            @relation(fields: [outingId], references: [id], onDelete: SetNull)
   outingId       String?
@@ -540,6 +548,8 @@ model PushToken {
   // The language the app on this phone is in (en, es, pt-BR, pt-PT, pl), sent by 1.3.5+. None: English, because
   // older apps read English alert titles to open the right screen.
   locale    String?
+  // Alert kinds switched off on this phone under Friends: requests, likes, comments, showdowns, lists.
+  offKinds  String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -704,6 +714,7 @@ model VisitComment {
   userId    String
   text      String
   createdAt DateTime   @default(now())
+  editedAt  DateTime?
 
   @@index([visitId, createdAt])
 }
@@ -794,4 +805,24 @@ model RevokedToken {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+/// Mute: their visits leave your feed and their alerts stop. They aren't told.
+model FriendMute {
+  userId    String
+  mutedId   String
+  createdAt DateTime @default(now())
+
+  @@id([userId, mutedId])
+}
+
+/// Activity items with no other record: a friend said yes, added you through your link, or a contact joined.
+model ActivityNote {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String
+  byId      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

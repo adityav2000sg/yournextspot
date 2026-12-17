@@ -35,6 +35,9 @@ export async function deleteAccount(userId: string) {
   // brought in no longer point back at them.
   await prisma.appDiagnostic.updateMany({ where: { userId }, data: { userId: null } });
   await prisma.user.updateMany({ where: { sourceRef: userId }, data: { sourceRef: null } });
+  // Mutes and Activity entries either way.
+  await prisma.friendMute.deleteMany({ where: { OR: [{ userId }, { mutedId: userId }] } });
+  await prisma.activityNote.deleteMany({ where: { OR: [{ userId }, { byId: userId }] } });
   // Same layout as cloudPhotos.ts: u/<userId>/<uuid>.<ext>
   await removePrefix(`u/${userId}/`);
   await Promise.all(spotPhotos.map(async ({ imageUrl }) => {

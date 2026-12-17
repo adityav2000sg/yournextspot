@@ -84,7 +84,7 @@ ${list}`;
 async function knownVenues(city: string): Promise<KnownVenue[]> {
   const out: KnownVenue[] = guideFor(city).flatMap((g) => g.name.split("/").map((n) => ({ name: n.trim(), kind: g.kind })));
   const logged = await prisma.visitEntry.findMany({
-    where: { city: { equals: city, mode: "insensitive" } },
+    where: { city: { equals: city, mode: "insensitive" }, justMe: false },
     select: { customName: true, customCategory: true, spot: { select: { name: true, category: true } } },
     take: 20_000,
   });

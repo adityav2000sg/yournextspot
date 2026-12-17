@@ -405,13 +405,13 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     const blocked = await blockedIds(userId);
     const shared = await prisma.visitEntry.groupBy({
       by: ["userId"],
-      where: { applePlaceId: { in: lovedKeys }, verdict: { gte: 4 }, userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true } },
+      where: { applePlaceId: { in: lovedKeys }, verdict: { gte: 4 }, justMe: false, userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true } },
       _count: true,
     });
     if (shared.length >= MIN_PEERS) {
       const weight = new Map(shared.map((s) => [s.userId, Math.log1p(s._count)]));
       const hits = await prisma.visitEntry.findMany({
-        where: { userId: { in: [...weight.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 } },
+        where: { userId: { in: [...weight.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 }, justMe: false },
         select: { userId: true, applePlaceId: true },
       });
       for (const h of hits) if (h.applePlaceId) peerBoost.set(h.applePlaceId, (peerBoost.get(h.applePlaceId) ?? 0) + (weight.get(h.userId) ?? 0));
@@ -434,7 +434,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
     if (friends.size) {
       const hits = await prisma.visitEntry.findMany({
-        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 } },
+        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { gte: 4 }, justMe: false },
         select: { userId: true, applePlaceId: true },
       });
       for (const h of hits) {
@@ -452,7 +452,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     const blocked = await blockedIds(userId);
     const rows = await prisma.visitEntry.groupBy({
       by: ["applePlaceId", "userId"],
-      where: { applePlaceId: { in: pool.map((c) => c.key).filter((k) => !k.startsWith("g:")) }, verdict: { gte: 4 }, userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true } },
+      where: { applePlaceId: { in: pool.map((c) => c.key).filter((k) => !k.startsWith("g:")) }, verdict: { gte: 4 }, justMe: false, userId: { notIn: [userId, ...blocked] }, user: { shareVisits: true } },
     });
     for (const r of rows) if (r.applePlaceId) chiliLoved.set(r.applePlaceId, (chiliLoved.get(r.applePlaceId) ?? 0) + 1);
   }

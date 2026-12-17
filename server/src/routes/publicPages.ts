@@ -98,7 +98,7 @@ export async function chiliFavourites(city: string, limit = 30) {
     SELECT MAX("customName") AS name, MAX("customCategory"::text) AS kind, MAX("customCuisine") AS cuisine, MAX("customArea") AS area,
            AVG(lat) AS lat, AVG(lng) AS lng, COUNT(DISTINCT "userId")::int AS people
     FROM "VisitEntry"
-    WHERE lower(city) = lower(${city}) AND verdict >= 4 AND "customName" IS NOT NULL
+    WHERE lower(city) = lower(${city}) AND verdict >= 4 AND "customName" IS NOT NULL AND NOT "justMe"
     GROUP BY COALESCE("applePlaceId", lower("customName"))
     HAVING COUNT(DISTINCT "userId") >= ${LOVED_MIN}
     ORDER BY people DESC, name ASC LIMIT ${limit}`;
@@ -175,7 +175,7 @@ async function cuisinePages() {
   const rows = await prisma.$queryRaw<{ city: string; cuisine: string; n: number }[]>`
     SELECT lower(city) AS city, lower("customCuisine") AS cuisine, COUNT(*)::int AS n FROM (
       SELECT city, MAX("customCuisine") AS "customCuisine" FROM "VisitEntry"
-      WHERE verdict >= 4 AND city IS NOT NULL AND "customCuisine" IS NOT NULL AND "customName" IS NOT NULL
+      WHERE verdict >= 4 AND city IS NOT NULL AND "customCuisine" IS NOT NULL AND "customName" IS NOT NULL AND NOT "justMe"
       GROUP BY city, COALESCE("applePlaceId", lower("customName"))
       HAVING COUNT(DISTINCT "userId") >= ${LOVED_MIN}
     ) p GROUP BY 1, 2 HAVING COUNT(*) >= ${TOPIC_MIN}`.catch(() => []);
@@ -233,7 +233,7 @@ const keyFromId = (id: string) => { try { return Buffer.from(id.slice(0, 400), "
 export async function lovedInfo(key: string) {
   if (!key) return null;
   const rows = await prisma.visitEntry.findMany({
-    where: { applePlaceId: key, verdict: 5 }, select: { userId: true, customName: true, city: true }, orderBy: { createdAt: "desc" }, take: 2000,
+    where: { applePlaceId: key, verdict: 5, justMe: false }, select: { userId: true, customName: true, city: true }, orderBy: { createdAt: "desc" }, take: 2000,
   });
   const people = new Set(rows.map((r) => r.userId)).size;
   return { obsessed: people, name: rows[0]?.customName ?? "", city: rows[0]?.city ?? null, loved: people >= LOVED_MIN };

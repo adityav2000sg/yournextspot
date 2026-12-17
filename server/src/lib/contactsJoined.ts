@@ -47,6 +47,7 @@ export async function notifyContactsJoined(userId: string): Promise<number> {
     let sent = 0;
     for (const ownerId of owners) {
       if (blocked.has(ownerId) || already.has(ownerId) || !perOwner.take(ownerId)) continue;
+      await prisma.activityNote.create({ data: { userId: ownerId, kind: "joined", byId: userId } }).catch(() => {});
       void pushToUser(ownerId, (l) => pushText.joined(u.displayName, l), { thread: "friends", kind: "joined", collapseId: `joined-${userId}`, data: { userId, name: (u.displayName ?? "").trim().split(/\s+/)[0] ?? "" } });
       sent++;
     }

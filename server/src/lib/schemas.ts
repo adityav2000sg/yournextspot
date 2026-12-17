@@ -73,6 +73,8 @@ export const visitSchema = z.object({
   note: text(4000).nullable().optional(),
   // A shared visit: an id joins it (once you're tagged), null leaves it, left out changes nothing (older apps).
   outingId: z.string().min(1).max(40).nullable().optional(),
+  // "Just me": hidden from everyone else. Left out keeps what it was, so an older app's edit can't expose a visit.
+  justMe: z.boolean().optional(),
 });
 
 export const listSchema = z.object({

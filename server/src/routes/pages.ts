@@ -123,7 +123,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 14 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 17 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
@@ -143,8 +143,10 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>Your account is Private unless you choose Public in your profile. Either way, only friends you've accepted can open your Passport and see where you've been. On a Public account, those friends also see your visit photos and can open your friend list, which shows each person's name and profile photo so they can ask them to be friends. On a Private account they see how many friends you have, but not who. If one of your friends has a Public account, your name and profile photo can appear in their friend list to their other friends, even if your own account is Private. Nobody sees your visits until you've accepted them as a friend, and anyone you've blocked never sees you there.</p>
 <p>If you turn on "Public best-spots page" in your profile, anyone with your link can see your top 10 places: each place's name, type and area, and whether you'd go back. Never dates, notes, photos or who you went with. It's off until you turn it on, search engines are asked not to list it, and turning it off hides it straight away.</p>
 <p>With that setting on, Chili can also tell a friend when you've both saved the same place or both been there, and show your favourites in a city when a friend travels there. Turning it off stops all of this.</p>
-<h2>Comments, chilis, crews and shared lists</h2>
-<p>Chilis and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
+<h2>Just me visits, usernames and search</h2>
+<p>A visit marked "Just me" is never shown to anyone else or counted anywhere they can see: not on your Passport for friends, the friends feed, leaderboards, picks, shared visits or public pages. If you pick a username, people signed in to Chili can find you by it or by your name and send you a friend request. They see your name and username, nothing else until you accept. Without a username you don't appear in search. Muting a friend hides their visits from your feed and stops their alerts; they aren't told.</p>
+<h2>Likes, comments, crews and shared lists</h2>
+<p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
 <h2>Pages you choose to share</h2>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>
@@ -189,7 +191,7 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   // Wrong codes are counted per IP (lib/inviteLookup.ts).
   const inviter = await findInviter(code, ip);
   const first = firstNameOf(inviter?.displayName);
-  const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id } }).catch(() => 0) : 0;
+  const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id, justMe: false } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";
   const title = first ? `${who} invited you to Chili` : "You're invited to Chili";
   const desc = spots > 1
@@ -313,7 +315,7 @@ pagesRouter.get("/u/:code", async (req, res) => {
   if (!owner?.publicList) return unavailable();
 
   const visits = await prisma.visitEntry.findMany({
-    where: { userId: owner.id, verdict: { gte: 4 } },
+    where: { userId: owner.id, verdict: { gte: 4 }, justMe: false },
     select: {
       applePlaceId: true, customName: true, customCategory: true, customCuisine: true, customArea: true,
       city: true, lat: true, lng: true, verdict: true, visitDate: true,

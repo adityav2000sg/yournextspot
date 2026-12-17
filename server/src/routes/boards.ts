@@ -61,7 +61,8 @@ boardsRouter.get("/leaderboard", requireAuth, async (req, res) => {
   });
   const people = [self, ...friends];
   const visits = await prisma.visitEntry.findMany({
-    where: { userId: { in: people.map((p) => p.id) }, verdict: { not: null } },
+    // Friends see these numbers, so "just me" visits never count, yours included.
+    where: { userId: { in: people.map((p) => p.id) }, verdict: { not: null }, justMe: false },
     select: { userId: true, applePlaceId: true, customName: true, customCategory: true, customArea: true, city: true, visitDate: true },
     take: 150_000,
   });

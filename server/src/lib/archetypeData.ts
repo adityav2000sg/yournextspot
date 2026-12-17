@@ -11,9 +11,10 @@ const ORDER_KEYS = ["order", "The dish", "Your order", "Your poison"];
  * Everything the eating type needs: this person's visits, with our tags for the places where we have them.
  * `timeZone` decides the weekday in "Usually out"; UTC when not known.
  */
-export async function archetypeFor(userId: string, timeZone = "UTC"): Promise<{ a: Archetype; spots: number; cities: number; creds: Cred[] }> {
+export async function archetypeFor(userId: string, timeZone = "UTC", opts: { forOthers?: boolean } = {}): Promise<{ a: Archetype; spots: number; cities: number; creds: Cred[] }> {
   const visits = await prisma.visitEntry.findMany({
-    where: { userId },
+    // Seen by someone else (a friend's profile): "just me" visits don't count.
+    where: { userId, ...(opts.forOthers ? { justMe: false } : {}) },
     select: { customCategory: true, moment: true, verdict: true, city: true, customArea: true, customName: true, applePlaceId: true, visitDate: true, answers: true, spot: { select: { name: true } } },
   });
   const ids = [...new Set(visits.map((v) => v.applePlaceId).filter((x): x is string => !!x))];

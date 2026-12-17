@@ -40,6 +40,23 @@ enum NotifyKind: String, CaseIterable, Identifiable {
     }
 }
 
+/// The alerts inside Friends, each with its own switch. The server keeps to them (PUT /me/push, `kinds`).
+enum FriendAlert: String, CaseIterable, Identifiable {
+    case requests, likes, comments, showdowns, lists
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .requests: String(localized: "Friend requests")
+        case .likes: String(localized: "Likes")
+        case .comments: String(localized: "Comments")
+        case .showdowns: String(localized: "Showdown invites")
+        case .lists: String(localized: "Shared lists")
+        }
+    }
+    var on: Bool { UserDefaults.standard.object(forKey: "notify-friends-" + rawValue) as? Bool ?? true }
+    func set(_ on: Bool) { UserDefaults.standard.set(on, forKey: "notify-friends-" + rawValue) }
+}
+
 enum Notify {
     private static let d = UserDefaults.standard
 
@@ -324,7 +341,7 @@ enum FriendWatch {
         let newRequest = store.incoming.first { !s.incoming.contains($0.id) }
         let saidYes = store.friends.first { (s.outgoing ?? []).contains($0.id) }
         let addedYou = store.friends.first { !s.friends.contains($0.id) && !(s.outgoing ?? []).contains($0.id) && !s.incoming.contains($0.id) }
-        if newRequest != nil || saidYes != nil || addedYou != nil, !Push.live {
+        if newRequest != nil || saidYes != nil || addedYou != nil, !Push.live, FriendAlert.requests.on {
             // Found at 2am: it's said at 8 instead of being lost.
             let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
             guard Notify.mayPost(.friends, at: when ?? .now, request: true) else { return }
@@ -375,6 +392,7 @@ enum FriendWatch {
 
 struct NotificationSettings: View {
     @State private var on: [NotifyKind: Bool] = Dictionary(uniqueKeysWithValues: NotifyKind.allCases.map { ($0, Notify.enabled($0)) })
+    @State private var alerts: [FriendAlert: Bool] = Dictionary(uniqueKeysWithValues: FriendAlert.allCases.map { ($0, $0.on) })
     var body: some View {
         Section {
             ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
@@ -385,6 +403,14 @@ struct NotificationSettings: View {
                     }
                 }
                 .tint(Ember.ember)
+                // What's in Friends, one by one.
+                if k == .friends, on[k] ?? true {
+                    ForEach(FriendAlert.allCases) { a in
+                        Toggle(a.title, isOn: Binding(get: { alerts[a] ?? true }, set: { alerts[a] = $0; a.set($0); Task { await Push.upload() } }))
+                            .tint(Ember.ember)
+                            .padding(.leading, 20)
+                    }
+                }
             }
         } header: { Text("Notifications") } footer: {
             Text("At most one a day, and never between 10pm and 8am (except How was it?).")

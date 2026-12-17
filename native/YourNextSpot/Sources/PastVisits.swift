@@ -50,7 +50,7 @@ final class PastVisits: ObservableObject {
 
     /// What's still there to link: skipped and linked people taken out, and visits that are shared already.
     var open: [PastVisitSuggestion] {
-        let shared = Set(Store.shared.visits.filter { $0.outingId != nil }.map(\.id))
+        let shared = Set(Store.shared.visits.filter { $0.outingId != nil || $0.isJustMe }.map(\.id))
         return all.compactMap { s in
             guard !shared.contains(s.clientKey) else { return nil }
             var s = s

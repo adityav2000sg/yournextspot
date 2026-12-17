@@ -234,6 +234,8 @@ struct MeUser: Codable, Equatable {
     var signIns: [String]?
     /// Your founding number: the 142nd person on Chili is No. 0142. nil from an older server.
     var memberNo: Int?
+    /// What people can find you by, when you've picked one.
+    var username: String?
     /// Chili's founder: every invite perk is theirs.
     var founder: Bool?
     /// People who joined Chili through you.
@@ -535,6 +537,7 @@ enum LocalData {
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()
+        ActivityStore.shared.reset()
         TotalSurprise.reset()
         BeenThere.shared.reset()
         TripPlans.shared.reset()

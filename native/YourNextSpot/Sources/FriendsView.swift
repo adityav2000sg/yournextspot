@@ -30,6 +30,7 @@ struct FriendsView: View {
                     HStack(alignment: .center, spacing: 10) {
                         Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         Spacer()
+                        if session.signedIn { ActivityButton() }
                         if session.signedIn { EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true } }
                     }
                     .padding(.horizontal, Theme.margin)
@@ -63,6 +64,18 @@ struct FriendsView: View {
                                 EmberTitle(title: String(localized: "Latest from friends")).padding(.horizontal, Theme.margin)
                                 friendCards
                                 summary.padding(.horizontal, Theme.margin)
+                                if !store.friendVisits.isEmpty {
+                                    NavigationLink(value: FriendFeedPage()) {
+                                        HStack {
+                                            Text("Everything from friends").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.kicker)
+                                            Spacer(minLength: 8)
+                                            EmberChevron()
+                                        }
+                                        .frame(minHeight: 44).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.row)
+                                    .padding(.horizontal, Theme.margin)
+                                }
                                 // Only while there's something left to link (nothing skipped or linked comes back).
                                 if !past.open.isEmpty {
                                     PastVisitsRow().padding(.horizontal, Theme.margin).transition(.opacity)
@@ -106,6 +119,7 @@ struct FriendsView: View {
             #endif
             }
             .refreshable {
+                await ActivityStore.shared.load(force: true)
                 await store.pullFriends(); await Social.shared.refresh(); await past.load(force: true); await Crews.shared.load()
                 await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
                 for f in store.friends { await profiles.load(f, force: true) }
@@ -134,6 +148,10 @@ struct FriendsView: View {
             .navigationDestination(for: AllFriendsPage.self) { _ in
                 AllFriendsView { f in path.append(Route.friend(f)) }
             }
+            .navigationDestination(for: ActivityPage.self) { _ in
+                ActivityView { f in path.append(Route.friend(f)) }
+            }
+            .navigationDestination(for: FriendFeedPage.self) { _ in FriendFeedView() }
             .navigationDestination(for: RequestsPage.self) { _ in
                 RequestsView { f in path.append(Route.friend(f)) }
             }
@@ -169,7 +187,7 @@ struct FriendsView: View {
 
     private var friendCards: some View {
         let latest = Dictionary(grouping: store.friendVisits, by: \.friend.id).compactMapValues { $0.max { $0.createdAt < $1.createdAt } }
-        let order = store.friends.sorted { (latest[$0.id]?.createdAt ?? .distantPast) > (latest[$1.id]?.createdAt ?? .distantPast) }
+        let order = store.friends.filter { $0.muted != true }.sorted { (latest[$0.id]?.createdAt ?? .distantPast) > (latest[$1.id]?.createdAt ?? .distantPast) }
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(order) { f in
@@ -197,6 +215,7 @@ struct FriendsView: View {
     /// Held on a friend's card or row: their Passport, then remove, report and block.
     @ViewBuilder private func friendActions(_ f: Friend) -> some View {
         Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
+        MuteButton(friend: f)
         Button("Remove friend", systemImage: "person.badge.minus") { removing = f }
         Button("Report", systemImage: "flag") { reportingFriend = f }
         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = f }
@@ -303,7 +322,7 @@ struct FriendsView: View {
                                     Button("Comments", systemImage: "bubble.left") { path.append(Route.friendVisit(v)) }
                                     Button("Report post", systemImage: "flag") { reporting = v }
                                 }
-                            // A chili to give, and the comments (which open their take, where the conversation is).
+                            // A like to give, and the comments (which open their take, where the conversation is).
                             ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(first(v.friend.name))'s"))
                             ZoomLink(value: Route.friendVisit(v)) { CommentCount(visitId: v.id, fallback: v.social) }
                                 .buttonStyle(.circle(.light))

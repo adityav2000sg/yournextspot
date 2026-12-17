@@ -85,6 +85,8 @@ struct ProfileView: View {
                                     }
                                 }
                             }
+                            page("at", session.user?.username.map { "@" + $0 } ?? String(localized: "Pick a username"),
+                                 String(localized: "So friends can find you by typing it")) { UsernamePage() }
                         }
                     }
                     if card.pass != nil || WalletCard.demoPreview, card.canAdd {

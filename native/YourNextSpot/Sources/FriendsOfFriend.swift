@@ -12,7 +12,8 @@ struct FriendOfFriend: Decodable, Identifiable {
     let avatarVersion: Int64?
     /// "none", "incoming" (they asked you), "requested" (you asked) or "friend".
     var status: String
-    var person: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
+    var username: String? = nil
+    var person: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion, username: username) }
 }
 
 struct FriendsOfFriendView: View {
@@ -107,7 +108,7 @@ private struct SearchWhenLong: ViewModifier {
 }
 
 /// Face, name, and the one thing you can do. Friends open their Passport; nobody else's row is tappable.
-private struct FriendOfFriendRow: View {
+struct FriendOfFriendRow: View {
     let person: FriendOfFriend
     var onStatus: (String) -> Void
     @EnvironmentObject var store: Store
@@ -137,8 +138,13 @@ private struct FriendOfFriendRow: View {
         let t = trailing()
         let name = HStack(spacing: 14) {
             Avatar(friend: person.person, size: 44)
-            Text(person.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(person.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                if let u = person.username, !u.isEmpty {
+                    Text(verbatim: "@" + u).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         return Group {
             if type.isAccessibilitySize {
@@ -160,7 +166,7 @@ private struct FriendOfFriendRow: View {
             EmberButton(title: String(localized: "Accept"), height: 38, wide: false) { accept() }
                 .disabled(working)
                 .accessibilityLabel("Accept \(person.name)")
-        case "friend":
+        case "friend", "friends":
             // Friends on the server, not on this phone yet: no Passport to open until it has caught up.
             Label("Friends", systemImage: "checkmark").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .task { if !AppConfig.demo { await store.pullFriends() } }

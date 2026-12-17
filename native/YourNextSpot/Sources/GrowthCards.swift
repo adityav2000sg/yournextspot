@@ -83,7 +83,7 @@ enum InviteReward {
 
     /// What the colours get tried on: your latest logged spot, or a made-up one before you've logged any.
     @MainActor static func tryOn(_ store: Store) -> ShareCardContent {
-        if let v = store.visits.max(by: { $0.visitDate < $1.visitDate }) {
+        if let v = store.visits.filter({ !$0.isJustMe }).max(by: { $0.visitDate < $1.visitDate }) {
             return ShareCardContent.make(place: v.place, visit: v, store: store)
         }
         let demo = Place(id: "reward-demo", name: String(localized: "Your favourite spot"), experience: .restaurant, cuisine: "", area: String(localized: "Your city"),

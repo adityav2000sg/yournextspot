@@ -1,0 +1,317 @@
+import SwiftUI
+
+// MARK: - Activity: what friends did about you, newest first (GET /activity)
+//
+// Likes, comments and replies, friend requests and yeses, who joined, and who logged somewhere with you. The same
+// things the alerts say, so one that was swiped away can still be found. Opening the page marks it all seen.
+
+struct ActivityPage: Hashable {}
+
+struct ActivityItem: Decodable, Identifiable {
+    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing }
+    let id: String
+    let kind: String
+    let by: Friend
+    let visitId: String?
+    let visitOwnerId: String?
+    let placeName: String?
+    let text: String?
+    let createdAt: Date
+    /// nil for something this version doesn't know yet: the row is left out.
+    var what: Kind? { Kind(rawValue: kind) }
+}
+
+@MainActor
+final class ActivityStore: ObservableObject {
+    static let shared = ActivityStore()
+    @Published private(set) var items: [ActivityItem]?
+    /// How many came in since you last opened the page: the number on the heart.
+    @Published private(set) var unseen = 0
+    @Published private(set) var failed = false
+    private var more = false
+    private var before: String?
+    private var loadedAt: Date?
+    private var loading = false
+
+    func reset() { items = nil; unseen = 0; failed = false; more = false; before = nil; loadedAt = nil }
+
+    private struct Page: Decodable { let items: Lossy<ActivityItem>; let unseen: Int?; let nextBefore: String? }
+
+    /// Friends is on screen: at most every 20 seconds, unless you pulled to refresh or opened the page.
+    func load(force: Bool = false) async {
+        if AppConfig.demo { if items == nil { items = Self.demo; unseen = 2 }; return }
+        guard API.token != nil, !loading, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 20 }) ?? true else { return }
+        loading = true
+        defer { loading = false }
+        let who = Store.shared.owner
+        do {
+            let p: Page = try await API.call("GET", "/activity")
+            guard Store.shared.owner == who else { return }
+            items = p.items.items.filter { $0.what != nil }
+            unseen = p.unseen ?? 0
+            before = p.nextBefore
+            more = before != nil
+            failed = false
+            loadedAt = .now
+        } catch is CancellationError {
+        } catch {
+            if Store.shared.owner == who { failed = true }
+        }
+    }
+
+    func loadMore() async {
+        guard !loading, !AppConfig.demo, let from = before else { return }
+        loading = true
+        defer { loading = false }
+        let who = Store.shared.owner
+        guard let p: Page = try? await API.call("GET", "/activity", query: ["before": from]), Store.shared.owner == who else { return }
+        let have = Set((items ?? []).map(\.id))
+        let new = p.items.items.filter { $0.what != nil && !have.contains($0.id) }
+        items = (items ?? []) + new
+        before = p.nextBefore
+        more = before != nil
+    }
+
+    func markSeen() async {
+        guard unseen > 0 else { return }
+        unseen = 0
+        guard !AppConfig.demo else { return }
+        _ = try? await API.send("POST", "/activity/seen")
+    }
+
+    private static var demo: [ActivityItem] {
+        func at(_ hours: Double) -> Date { .now.addingTimeInterval(-hours * 3600) }
+        let priya = Friend(id: "f-priya", name: "Priya"), arjun = Friend(id: "f-arjun", name: "Arjun"), mei = Friend(id: "f-mei", name: "Mei")
+        return [
+            .init(id: "a1", kind: "like", by: priya, visitId: nil, visitOwnerId: "me", placeName: "Burnt Ends", text: nil, createdAt: at(1)),
+            .init(id: "a2", kind: "comment", by: arjun, visitId: nil, visitOwnerId: "me", placeName: "Burnt Ends", text: "Counter or table?", createdAt: at(3)),
+            .init(id: "a3", kind: "yes", by: mei, visitId: nil, visitOwnerId: nil, placeName: nil, text: nil, createdAt: at(30)),
+        ]
+    }
+}
+
+/// A date as the server's `before` reads it, to the millisecond.
+enum FeedDate {
+    static func text(_ d: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: d)
+    }
+}
+
+/// The heart at the top of Friends, with a number on it while there's something new.
+struct ActivityButton: View {
+    @ObservedObject private var activity = ActivityStore.shared
+    var body: some View {
+        let n = activity.unseen
+        NavigationLink(value: ActivityPage()) {
+            IconCircleLabel(icon: n > 0 ? "heart.fill" : "heart", size: 40)
+                .overlay(alignment: .topTrailing) {
+                    if n > 0 {
+                        Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .background(Ember.ember, in: Capsule())
+                            .offset(x: 4, y: -4)
+                            .transition(.opacity)
+                    }
+                }
+        }
+        .buttonStyle(.circle)
+        .animation(.easeOut(duration: 0.2), value: n)
+        .accessibilityLabel("Activity")
+        .accessibilityValue(n > 0 ? String(localized: "\(n) new") : "")
+    }
+}
+
+struct ActivityView: View {
+    /// Opens a friend's Passport on this tab.
+    var onFriend: (Friend) -> Void
+    @EnvironmentObject var store: Store
+    @ObservedObject private var activity = ActivityStore.shared
+    /// The ones that were new when the page opened keep their dot while you read.
+    @State private var fresh: Set<String> = []
+    @State private var opening: String?
+
+    var body: some View {
+        let blocked = Set(store.blocked.map(\.id))
+        let items = activity.items?.filter { !blocked.contains($0.by.id) }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if let items, !items.isEmpty {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
+                        if i > 0 { EmberHairline(inset: 58) }
+                        row(a).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
+                    }
+                } else if items != nil {
+                    Text("Nothing yet. Likes, comments and friend requests show up here.")
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 24)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if activity.failed {
+                    LoadFailedRow { await activity.load(force: true) }.padding(.top, 12)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 48)
+                }
+            }
+            .padding(.horizontal, Theme.margin).padding(.bottom, 40)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationTitle("Activity")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .refreshable { await activity.load(force: true); await settle() }
+        .task { await activity.load(force: true); await settle() }
+    }
+
+    private func settle() async {
+        fresh.formUnion((activity.items ?? []).prefix(activity.unseen).map(\.id))
+        await activity.markSeen()
+    }
+
+    private func row(_ a: ActivityItem) -> some View {
+        Button { open(a) } label: {
+            HStack(alignment: .center, spacing: 14) {
+                Avatar(friend: a.by, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    words(a).font(.system(.body)).foregroundStyle(Ember.ink)
+                    if let t = a.text, !t.isEmpty {
+                        Text(t).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    }
+                    Text(FriendListRow.ago(a.createdAt)).font(.system(.footnote)).foregroundStyle(Ember.ink3)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if opening == a.id {
+                    ProgressView().tint(Ember.ink3)
+                } else if fresh.contains(a.id) {
+                    Circle().fill(Ember.ember).frame(width: 8, height: 8).accessibilityLabel("New")
+                }
+            }
+            .padding(.vertical, 12)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func words(_ a: ActivityItem) -> Text {
+        let who = Text(TasteMatch.first(a.by.name)).fontWeight(.semibold)
+        let place = (a.placeName ?? "").ifEmpty(String(localized: "your spot"))
+        switch a.what {
+        case .like: return Text("\(who) liked your visit to \(place)")
+        case .comment: return Text("\(who) commented on \(place)")
+        case .reply: return Text("\(who) replied on \(place)")
+        case .request: return Text("\(who) wants to be friends")
+        case .yes: return Text("\(who) said yes. You're friends now.")
+        case .added: return Text("\(who) added you as a friend")
+        case .joined: return Text("\(who) joined Chili")
+        case .outing: return Text("\(who) logged \(place) with you")
+        case nil: return who
+        }
+    }
+
+    private func open(_ a: ActivityItem) {
+        let router = AppRouter.shared
+        let friend = store.friends.first { $0.id == a.by.id }
+        switch a.what {
+        case .request:
+            // Still waiting: the requests page. Answered already: their Passport, if it was a yes.
+            if store.incoming.contains(where: { $0.id == a.by.id }) { router.openRequests = true } else if let friend { onFriend(friend) }
+        case .yes, .added:
+            if let friend { onFriend(friend) }
+        case .joined:
+            if let friend { onFriend(friend) } else { router.openJoined = JoinedRef(id: a.by.id, name: a.by.name) }
+        case .outing:
+            // "outing:<id>": the shared visit itself.
+            if a.id.hasPrefix("outing:") { router.openOuting = OutingRef(id: String(a.id.dropFirst(7))) }
+        default:
+            openVisit(a)
+        }
+    }
+
+    private func openVisit(_ a: ActivityItem) {
+        guard let id = a.visitId, opening == nil else { return }
+        opening = a.id
+        Task {
+            defer { opening = nil }
+            if let owner = a.visitOwnerId, owner != Session.shared.user?.id { await PushRoutes.openFriendsVisit(id, owner: owner) }
+            else { await PushRoutes.openVisit(id) }
+        }
+    }
+}
+
+// MARK: - Everything from friends: the feed, as far back as it goes
+
+struct FriendFeedPage: Hashable {}
+
+struct FriendFeedView: View {
+    @EnvironmentObject var store: Store
+    @State private var older: [FriendVisit] = []
+    @State private var cursor: String?
+    @State private var done = AppConfig.demo
+    @State private var loading = false
+    @State private var failed = false
+
+    private var all: [FriendVisit] {
+        // Someone removed, blocked or muted while this is open goes from here too.
+        let show = Set(store.friends.filter { $0.muted != true }.map(\.id))
+        var seen = Set<String>()
+        return (store.friendVisits + older).filter { show.contains($0.friend.id) && seen.insert($0.id).inserted }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    var body: some View {
+        let rows = all
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, v in
+                    if i > 0 { EmberHairline(inset: 70) }
+                    HStack(spacing: 0) {
+                        ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v, showName: true) }
+                            .buttonStyle(.row)
+                        ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(TasteMatch.first(v.friend.name))'s"))
+                    }
+                }
+                if failed {
+                    LoadFailedRow { await more() }.padding(.horizontal, 14).padding(.top, 12)
+                } else if !done {
+                    // Comes into view at the end of the list, and brings the next page in. A new page makes a new one.
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .id(cursor ?? "first")
+                        .onAppear { Task { await more() } }
+                } else if rows.isEmpty {
+                    Text("Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(14)
+                }
+            }
+            .padding(.horizontal, 6).padding(.bottom, 40)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationTitle("From your friends")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .refreshable { await store.pullFriends() }
+    }
+
+    private func more() async {
+        guard !loading, !done else { return }
+        loading = true
+        defer { loading = false }
+        struct R: Decodable { let items: Lossy<FeedItem>; let nextBefore: String? }
+        let from = cursor ?? store.friendVisits.map(\.createdAt).min().map(FeedDate.text)
+        do {
+            let r: R = try await API.call("GET", "/feed", query: from.map { ["before": $0] } ?? [:])
+            let new = r.items.items.map(\.friendVisit)
+            older += new
+            let next = r.nextBefore ?? new.map(\.createdAt).min().map(FeedDate.text)
+            done = new.isEmpty || next == nil || next == from
+            cursor = next
+            failed = false
+        } catch is CancellationError {
+        } catch {
+            failed = true
+        }
+    }
+}

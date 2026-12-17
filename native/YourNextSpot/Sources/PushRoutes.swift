@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Where a server push opens: chilis, comments, crews, lists, the Sunday digest and "just joined"
+// MARK: - Where a server push opens: likes, comments, crews, lists, the Sunday digest and "just joined"
 
 @MainActor
 enum PushRoutes {
@@ -80,6 +80,25 @@ enum PushRoutes {
         await store.refresh()
         if openOwn(serverId) { return }
         router.tab = "friends"
+    }
+
+    /// A friend's visit that may be older than the feed on this phone: asked for by itself when it isn't here.
+    static func openFriendsVisit(_ id: String, owner: String) async {
+        if openFriends(id) { return }
+        struct R: Decodable {
+            struct V: Decodable { let visitId: String; let place: PlaceDTO; let verdict: Int; let visitDate: Date; let note: String?; let withYou: Bool?; let outingId: String? }
+            let friend: Friend; let visit: V
+        }
+        do {
+            let r: R = try await API.call("GET", "/friends/\(owner)/visits/\(id)")
+            let v = r.visit
+            AppRouter.shared.openFriendVisit = FriendVisit(id: v.visitId, friend: r.friend, place: v.place.place, visitDate: v.visitDate, createdAt: v.visitDate,
+                                                           rating: Rating(rawValue: v.verdict) ?? .solid, note: v.note ?? "", withYou: v.withYou, outingId: v.outingId)
+        } catch let e as APIError where e.retryable {
+            Store.shared.banner = e.localizedDescription
+        } catch {
+            Store.shared.banner = String(localized: "That visit isn't there any more.")
+        }
     }
 
     private static func openOwn(_ serverId: String) -> Bool {

@@ -340,14 +340,15 @@ struct LogVisitView: View {
                             .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     // Only worth asking when friends could see it at all (or it's already yours alone).
-                    if Session.shared.user?.shareVisits == true || justMe == true {
+                    // Not while adding your rating to a friend's shared visit: that one is for the people who came.
+                    if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
                         field(String(localized: "Who can see this?")) {
                             HStack(spacing: 10) {
                                 option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
                                 option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
                             }
                             if justMe == true {
-                                Text(isShared ? "Friends won't see your side of this visit. Everyone else who came keeps theirs."
+                                Text(isShared ? "Your side comes off the shared visit and friends stop seeing it. Everyone else who came keeps theirs."
                                               : "It's on your map and in your Passport, and nowhere your friends can see. Nobody who came is told.")
                                     .font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                     .transition(.opacity)
@@ -578,7 +579,7 @@ struct LogVisitView: View {
             Videos.discard(Array(videos.dropFirst(clipRoom)))
             clipsSaved = true
             // Logged as Just me, so what's added here mustn't end up on a visit friends can see.
-            if justMe == true { merged.justMe = true }
+            if justMe == true { merged.justMe = true; merged.outingId = nil; merged.withIds = [] }
             let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if !n.isEmpty, !merged.note.contains(n) { merged.note = merged.note.isEmpty ? n : merged.note + "\n\n" + n }
             var items = merged.orderItems
@@ -648,13 +649,15 @@ struct LogVisitView: View {
             a["costTable"] = Money.format(bill.currency, bill.total)
         }
         // Just me: the names stay on your visit, but nobody is tagged or told.
-        let tagged = justMe == true && !isShared ? [] : withIds
+        // It leaves a visit it was shared on, too; the others keep theirs.
+        let alone = justMe == true
+        let tagged = alone ? [] : withIds
         var visit = Visit(id: editing?.id ?? UUID().uuidString.lowercased(), place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
-                          videoFiles: keptVideos + videos, outingId: joining?.id ?? editing?.outingId, withIds: tagged, bill: bill,
+                          videoFiles: keptVideos + videos, outingId: alone ? nil : joining?.id ?? editing?.outingId, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
-                          clearBill: bill == nil && editing?.outingId != nil && (editing?.bill != nil || editing?.clearBill == true) ? true : nil)
+                          clearBill: !alone && bill == nil && editing?.outingId != nil && (editing?.bill != nil || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
@@ -1049,7 +1052,8 @@ struct MomentView: View {
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                Button { sharing = true } label: {
+                // Just me: nothing here asks you to show it to anyone.
+                if !visit.isJustMe { Button { sharing = true } label: {
                     HStack(spacing: 12) {
                         ShareCardView(content: posterContent, link: ShareLinks.download(session))
                             .scaleEffect(36.0 / 360.0)
@@ -1067,7 +1071,7 @@ struct MomentView: View {
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressable) }
                 NudgeAsk(tint: bg)
                 Button(action: onDone) {
                     Text("Done").font(Typo.headline).foregroundStyle(.white)

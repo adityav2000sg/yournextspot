@@ -21,7 +21,7 @@ struct YearVideoPlan: Sendable {
     /// (the ones with most spots) and 30 pins each, so every city gets time on screen.
     @MainActor static func make(store: Store, year: Int) -> YearVideoPlan? {
         let cal = Calendar.current
-        let vs = store.visits.filter { cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
+        let vs = store.visits.filter { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
             .sorted { $0.visitDate < $1.visitDate }
         guard !vs.isEmpty else { return nil }
         var order: [String] = []
@@ -437,7 +437,7 @@ extension YearVideo {
     /// Whether there's anything to put on the map this year.
     @MainActor static func available(store: Store, year: Int = Calendar.current.component(.year, from: .now)) -> Bool {
         let cal = Calendar.current
-        return store.visits.contains { cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
+        return store.visits.contains { !$0.isJustMe && cal.component(.year, from: $0.visitDate) == year && ($0.place.lat != 0 || $0.place.lng != 0) }
     }
 
     #if DEBUG

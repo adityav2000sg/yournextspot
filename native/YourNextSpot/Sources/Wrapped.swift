@@ -31,10 +31,12 @@ struct WrappedData {
     @MainActor
     static func make(store: Store, year: Int) -> WrappedData {
         let cal = Calendar.current
-        let vs = store.visits.filter { cal.component(.year, from: $0.visitDate) == year }
+        // Made to be shown around (and a public page): nothing from a Just me visit is in it.
+        let open = store.visits.filter { !$0.isJustMe }
+        let vs = open.filter { cal.component(.year, from: $0.visitDate) == year }
         // Same counting as Home and the Passport: a place with several outlets is one spot.
         let spotIDs = Set(vs.map { Outlet.key($0.place) })
-        let before = Set(store.visits.filter { cal.component(.year, from: $0.visitDate) < year }.map { Outlet.key($0.place) })
+        let before = Set(open.filter { cal.component(.year, from: $0.visitDate) < year }.map { Outlet.key($0.place) })
 
         func top<K: Hashable>(_ keys: [K]) -> (K, Int)? {
             Dictionary(keys.map { ($0, 1) }, uniquingKeysWith: +).max { $0.value < $1.value }.map { ($0.key, $0.value) }

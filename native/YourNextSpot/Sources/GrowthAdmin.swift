@@ -136,6 +136,67 @@ private enum GrowthInk {
     static let mau = Ember.wine
 }
 
+/// No. 0001: who holds it now, and a button to take it (GET and POST /admin/founder).
+private struct FounderSection: View {
+    struct Info: Decodable {
+        struct Holder: Decodable { let you: Bool; let name: String?; let memberSince: Date?; let visits: Int? }
+        let yourNo: Int?; let founder: Bool?; let holder: Holder?
+    }
+    @State private var info: Info?
+    @State private var failed = false
+    @State private var asking = false
+    @State private var taking = false
+
+    private static func no(_ n: Int?) -> String { n.map { String(format: "No. %04d", $0) } ?? "no number" }
+    private var done: Bool { info?.founder == true && info?.holder?.you == true }
+    private var line: String {
+        guard let i = info else { return "" }
+        if done { return "It's yours, with every invite reward." }
+        guard let h = i.holder else { return "Nobody has it. You're \(Self.no(i.yourNo))." }
+        if h.you { return "You have the number. Tap to mark your account as the founder's." }
+        let since = h.memberSince.map { ", joined " + $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? ""
+        return "Held by \(h.name ?? "someone with no name")\(since), \(h.visits ?? 0) visits. You're \(Self.no(i.yourNo))."
+    }
+
+    var body: some View {
+        EmberSection(title: "No. 0001", footer: done ? "" : "Taking it makes you Chili's founder: No. 0001, the Founding stamp and every card finish. Whoever has the number now gets yours.") {
+            if info != nil {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(line).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                    if !done { EmberButton(title: taking ? "Taking it…" : "Take No. 0001") { asking = true }.disabled(taking) }
+                }
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else if failed {
+                LoadFailedRow(title: "Couldn't load who has it.") { await load() }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 60)
+            }
+        }
+        .task { await load() }
+        .confirmationDialog("Take No. 0001? \(line)", isPresented: $asking, titleVisibility: .visible) {
+            Button("Take No. 0001") { take() }
+        }
+    }
+
+    private func load() async {
+        guard !GrowthAdminView.demoData else { info = Info(yourNo: 7, founder: false, holder: nil); return }
+        do { info = try await API.call("GET", "/admin/founder", as: Info.self); failed = false } catch { failed = info == nil }
+    }
+
+    private func take() {
+        guard !taking, !GrowthAdminView.demoData else { return }
+        taking = true
+        Task {
+            let _: API.Empty? = try? await API.call("POST", "/admin/founder")
+            await load()
+            await Session.shared.refresh()
+            taking = false
+            Store.shared.banner = done ? "You're No. 0001." : "That didn't work. Try again."
+        }
+    }
+}
+
 struct GrowthAdminView: View {
     @State private var report: GrowthReport?
     @State private var failure: String?
@@ -168,6 +229,7 @@ struct GrowthAdminView: View {
                     retention(r)
                     viral(r)
                     crashes(r)
+                    FounderSection()
                     EmberSection(title: "Chili in numbers", footer: "A 1080 × 1350 picture of the totals, for posts and the founder story.") {
                         Button { share(r) } label: {
                             EmberRowLabel(icon: "square.and.arrow.up", title: "Share Chili in numbers", subtitle: "People, spots, friendships and who's active")

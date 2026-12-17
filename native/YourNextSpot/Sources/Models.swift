@@ -229,6 +229,10 @@ struct Friend: Identifiable, Hashable, Codable {
     /// On a request only: friends you share, and spots they've logged (absent when they keep their visits private).
     var mutualFriends: Int? = nil
     var spots: Int? = nil
+    /// Muted by you: out of your feed, and their alerts stop. They aren't told.
+    var muted: Bool? = nil
+    /// "@maya", when they've picked one.
+    var username: String? = nil
     var initials: String { String(name.prefix(1)).uppercased() }
     /// The same colour every launch (Swift's hashValue changes each time the app starts).
     var hue: Double { Double(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 1000) / 1000 }
@@ -465,7 +469,7 @@ final class Store: ObservableObject {
     @Published private(set) var friends: [Friend] = []
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
-    var friendsOpen = false { didSet { if friendsOpen { requestsChanged() } } }
+    var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
     private func requestsChanged() {
         if friendsOpen { AppIconBadge.seen(incoming) } else { AppIconBadge.update(incoming) }
     }
@@ -1129,6 +1133,23 @@ final class Store: ObservableObject {
         enqueue(.unfriend(f.id))
     }
 
+    /// Keeps a friend, without their visits in your feed or alerts about them.
+    func setMuted(_ f: Friend, _ on: Bool) async {
+        await saving {
+            let _: API.Empty = try await API.call(on ? "PUT" : "DELETE", "/friends/\(f.id)/mute")
+            if let i = self.friends.firstIndex(where: { $0.id == f.id }) { self.friends[i].muted = on }
+            let name = TasteMatch.first(f.name)
+            if on {
+                self.friendVisits.removeAll { $0.friend.id == f.id }
+                self.save()
+                self.banner = String(localized: "Muted \(name). Their visits stay out of your feed, and they aren't told.")
+            } else {
+                await self.pullFriends()
+                self.banner = String(localized: "\(name) is back in your feed.")
+            }
+        }
+    }
+
     func block(_ f: Friend) async {
         friends.removeAll { $0.id == f.id }
         incoming.removeAll { $0.id == f.id }
@@ -1272,7 +1293,8 @@ final class Store: ObservableObject {
             guard let v = visits.first(where: { $0.id == id }) else { return 200 }   // gone since; nothing to send
             return try await API.send("PUT", "/visits/\(id)", body: VisitDTO(v))
         case .tagOuting(let id):
-            guard let v = visits.first(where: { $0.id == id }) else { return 200 }
+            // Made Just me since: there's nobody to tag.
+            guard let v = visits.first(where: { $0.id == id }), !v.isJustMe else { return 200 }
             let tagged = Set(friends.filter { v.withIds.contains($0.id) }.map(\.name))
             let body = OutingTagBody(friendIds: v.withIds, guests: v.with.filter { !tagged.contains($0) }, bill: v.bill,
                                      clearBill: v.bill == nil && v.clearBill == true ? true : nil)

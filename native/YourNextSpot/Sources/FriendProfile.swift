@@ -275,10 +275,11 @@ struct FriendProfileView: View {
             if store.friends.contains(where: { $0.id == friend.id }) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        MuteButton(friend: friend)
                         Button("Report", systemImage: "flag") { reporting = true }
                         Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }
                     } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityLabel("Report or block \(friend.name)")
+                    .accessibilityLabel("More for \(friend.name)")
                     .confirmationDialog("What's wrong with \(friend.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
                         ForEach([(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"), (String(localized: "Misleading"), "misleading"), (String(localized: "Something else"), "other")], id: \.1) { label, reason in
                             Button(label) { Task { await store.report(visit: nil, user: friend, reason: reason) } }

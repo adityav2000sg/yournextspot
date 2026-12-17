@@ -30,6 +30,7 @@ struct AllFriendsView: View {
                                 .buttonStyle(.row)
                                 .contextMenu {
                                     Button("See their Passport", systemImage: "person.crop.circle") { onOpen(r.friend) }
+                                    MuteButton(friend: r.friend)
                                     Button("Remove friend", systemImage: "person.badge.minus") { removing = r.friend }
                                     Button("Report", systemImage: "flag") { reporting = r.friend }
                                     Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = r.friend }
@@ -57,6 +58,17 @@ struct AllFriendsView: View {
     }
 }
 
+/// Mute or Unmute, for a friend's menu.
+struct MuteButton: View {
+    let friend: Friend
+    @EnvironmentObject var store: Store
+    var body: some View {
+        // The friends list knows; the friend a page was opened with may be older.
+        let on = (store.friends.first { $0.id == friend.id } ?? friend).muted == true
+        Button(on ? "Unmute" : "Mute", systemImage: on ? "bell" : "bell.slash") { Task { await store.setMuted(friend, !on) } }
+    }
+}
+
 /// One friend: avatar, name, their latest and when, and how many spots.
 struct FriendListRow: View {
     struct Row: Identifiable {
@@ -81,7 +93,7 @@ struct FriendListRow: View {
 
     var body: some View {
         let s = row.summary
-        let line: String = !s.sharing ? String(localized: "Keeps their visits private")
+        let line: String = row.friend.muted == true ? String(localized: "Muted") : !s.sharing ? String(localized: "Keeps their visits private")
             : row.last.map { [$0.place.name, $0.withYou == true ? String(localized: "with you") : nil, Self.ago($0.visitDate)].compactMap { $0 }.joined(separator: " · ") } ?? String(localized: "Nothing logged yet")
         HStack(spacing: 14) {
             Avatar(friend: row.friend, size: 38)
@@ -160,16 +172,23 @@ struct AddFriendsSheet: View {
     @State private var contacts = false
     @State private var entering = false
     @State private var code = ""
+    @State private var search = ""
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 28) {
-                    FriendCodeCard(onContacts: { contacts = true }, onEnterCode: { entering = true })
-                    PhoneFindCard()
+                    PeopleSearch(query: $search)
+                    // Out of the way while you're searching.
+                    if search.isEmpty {
+                        FriendCodeCard(onContacts: { contacts = true }, onEnterCode: { entering = true })
+                        PhoneFindCard()
+                    }
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
             }
             .background(Theme.ground)
+            .scrollDismissesKeyboard(.interactively)
+            .appDestinations()
             .navigationTitle("Add friends")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }

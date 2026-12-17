@@ -41,7 +41,9 @@ struct StoryData {
         let first = session.user?.displayName?.split(separator: " ").first.map(String.init) ?? ""
         // Each place once, with its best verdict; ordered by verdict, then by where you ranked it in its kind.
         var best: [String: (Place, Rating)] = [:]
-        for v in store.visits {
+        // For your story, so Just me visits stay out of it.
+        let open = store.visits.filter { !$0.isJustMe }
+        for v in open {
             let k = Outlet.key(v.place)
             if let b = best[k], b.1.rawValue >= v.rating.rawValue { continue }
             best[k] = (v.place, v.rating)
@@ -55,9 +57,9 @@ struct StoryData {
         .prefix(5).map { Spot(name: $0.value.0.name, kind: $0.value.0.experience, verdict: $0.value.1) }
         let avatar = session.user.flatMap { AvatarStore.shared.image(for: $0.id, version: $0.avatarVersion) }
         return StoryData(first: first, code: session.user?.inviteCode ?? "", number: session.memberNumberText,
-                         spots: store.spotCount,
-                         cities: Set(store.visits.map(\.place.cityKey)).count,
-                         countries: Set(store.visits.map(\.place.country).filter { !$0.isEmpty }).count,
+                         spots: best.count,
+                         cities: Set(open.map(\.place.cityKey)).count,
+                         countries: Set(open.map(\.place.country).filter { !$0.isEmpty }).count,
                          archetype: ArchetypeStore.shared.current, avatar: avatar, top: Array(top), rated: best.count)
     }
 

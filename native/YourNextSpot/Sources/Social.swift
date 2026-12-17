@@ -149,6 +149,7 @@ struct SocialHooks: ViewModifier {
                 try? await Task.sleep(for: .seconds(2))   // after the first sync
                 WalkPast.shared.sync(store)
                 Push.register()
+                await SignOutQueue.flush()
                 await store.pullFriends()
                 await social.refresh()
                 FriendWatch.announce(store: store)

@@ -1477,9 +1477,7 @@ final class Store: ObservableObject {
             rebuildRankings()
             save()
             if waitForPhotos { await PhotoSync.shared.run(download: true) } else { Task { await PhotoSync.shared.run(download: true) } }
-        } catch APIError.unauthorized {
-            Session.shared.signOut()
-        } catch {}
+        } catch {}   // signed out on the server: already dealt with (API.raw)
     }
 
     func pullFriends() async {

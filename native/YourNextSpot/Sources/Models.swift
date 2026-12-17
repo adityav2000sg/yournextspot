@@ -458,7 +458,12 @@ final class Store: ObservableObject {
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var friends: [Friend] = []
-    @Published private(set) var incoming: [Friend] = []
+    @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
+    /// Friends is on screen, so a request that arrives now has been seen.
+    var friendsOpen = false { didSet { if friendsOpen { requestsChanged() } } }
+    private func requestsChanged() {
+        if friendsOpen { AppIconBadge.seen(incoming) } else { AppIconBadge.update(incoming) }
+    }
     /// Requests you've sent that they haven't said yes to yet.
     @Published private(set) var outgoing: [Friend] = []
     @Published private(set) var friendVisits: [FriendVisit] = []

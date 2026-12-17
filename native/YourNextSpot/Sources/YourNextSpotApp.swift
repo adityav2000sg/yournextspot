@@ -162,6 +162,7 @@ struct RootView: View {
         }
         .onChange(of: onboarding) { _, on in if !on { showWaitingInvite(); Task { await askAboutPhotos() } } }
         .modifier(SocialHooks())
+        .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
         // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
         .task(id: phase) {
             guard phase == .active, !AppConfig.demo else { return }

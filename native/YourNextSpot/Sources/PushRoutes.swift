@@ -15,7 +15,7 @@ enum PushRoutes {
         case "joined":
             guard let id = info["userId"], !id.isEmpty else { router.tab = "friends"; return true }
             router.tab = "friends"
-            router.openJoined = JoinedRef(id: id, name: joinedName(title))
+            router.openJoined = JoinedRef(id: id, name: info["name"] ?? joinedName(title))
             return true
         case "friends" where info["event"] == "request" || title.localizedCaseInsensitiveContains("wants to be friends"):
             router.tab = "friends"

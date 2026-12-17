@@ -25,7 +25,7 @@ export function asLang(x: string | null | undefined): Lang {
 }
 
 const someone: Record<Lang, string> = { en: "A friend", es: "Alguien", "pt-BR": "Alguém", "pt-PT": "Alguém", pl: "Ktoś" };
-export const yourSpot: Record<Lang, string> = { en: "your spot", es: "tu sitio", "pt-BR": "seu lugar", "pt-PT": "o seu sítio", pl: "twoim miejscu" };
+export const yourSpot: Record<Lang, string> = { en: "your spot", es: "tu sitio", "pt-BR": "seu lugar", "pt-PT": "o teu sítio", pl: "twoim miejscu" };
 const aSpot: Record<Lang, string> = { en: "a spot", es: "un sitio", "pt-BR": "um lugar", "pt-PT": "um sítio", pl: "jedno miejsce" };
 
 export const firstOf = (name: string | null | undefined, l: Lang, fallback = someone[l]) =>
@@ -43,30 +43,30 @@ export const pushText = {
     en: { title: `${who} wants to be friends on Chili`, body: "Say yes and you'll see each other's spots." },
     es: { title: `${who} quiere ser tu amigo en Chili`, body: "Acepta y veréis los sitios del otro." },
     "pt-BR": { title: `${who} quer ser seu amigo no Chili`, body: "Aceite e vocês vão ver os lugares um do outro." },
-    "pt-PT": { title: `${who} quer ser seu amigo no Chili`, body: "Aceite e vão ver os sítios um do outro." },
+    "pt-PT": { title: `${who} quer ser teu amigo no Chili`, body: "Aceita e vão ver os sítios um do outro." },
     pl: { title: `${who} chce być twoim znajomym w Chili`, body: "Zaakceptuj, a zobaczycie nawzajem swoje miejsca." },
   }, l),
   friendYes: (who: string, l: Lang) => pick({
     en: { title: `${who} said yes. See their spots.`, body: "Your maps just got bigger." },
     es: { title: `${who} ha aceptado. Mira sus sitios.`, body: "Tu mapa acaba de crecer." },
     "pt-BR": { title: `${who} aceitou. Veja os lugares.`, body: "Seu mapa acabou de crescer." },
-    "pt-PT": { title: `${who} aceitou. Veja os sítios.`, body: "O seu mapa acabou de crescer." },
+    "pt-PT": { title: `${who} aceitou. Vê os sítios.`, body: "O teu mapa acabou de crescer." },
     pl: { title: `${who} zaakceptował(a). Zobacz miejsca.`, body: "Twoja mapa właśnie urosła." },
   }, l),
   friendAdded: (who: string, l: Lang) => pick({
     en: { title: `${who} added you on Chili`, body: "Your maps are officially an item. Go and see where they've been." },
     es: { title: `${who} te ha añadido en Chili`, body: "Vuestros mapas ya van juntos. Mira dónde ha estado." },
     "pt-BR": { title: `${who} adicionou você no Chili`, body: "Seus mapas agora andam juntos. Veja onde essa pessoa já foi." },
-    "pt-PT": { title: `${who} adicionou-o no Chili`, body: "Os vossos mapas agora andam juntos. Veja onde já esteve." },
+    "pt-PT": { title: `${who} adicionou-te no Chili`, body: "Os vossos mapas agora andam juntos. Vê onde já esteve." },
     pl: { title: `${who} dodał(a) cię w Chili`, body: "Wasze mapy są teraz razem. Zobacz, gdzie już był(a)." },
   }, l),
   joined: (name: string | null | undefined, l: Lang) => {
-    const who = firstOf(name, l, { en: "Someone you know", es: "Alguien que conoces", "pt-BR": "Alguém que você conhece", "pt-PT": "Alguém que conhece", pl: "Ktoś, kogo znasz" }[l]);
+    const who = firstOf(name, l, { en: "Someone you know", es: "Alguien que conoces", "pt-BR": "Alguém que você conhece", "pt-PT": "Alguém que conheces", pl: "Ktoś, kogo znasz" }[l]);
     return pick({
       en: { title: `${who} just joined Chili`, body: "They're in your contacts. Add them and see where they've been eating." },
       es: { title: `${who} acaba de unirse a Chili`, body: "Está en tus contactos. Añádelo y mira dónde ha estado." },
       "pt-BR": { title: `${who} acabou de entrar no Chili`, body: "Está nos seus contatos. Adicione e veja onde já foi." },
-      "pt-PT": { title: `${who} acabou de aderir ao Chili`, body: "Está nos seus contactos. Adicione e veja onde já esteve." },
+      "pt-PT": { title: `${who} acabou de aderir ao Chili`, body: "Está nos teus contactos. Adiciona e vê onde já esteve." },
       pl: { title: `${who} właśnie dołączył(a) do Chili`, body: "Masz go w kontaktach. Dodaj i zobacz, gdzie bywa." },
     }, l);
   },
@@ -74,7 +74,7 @@ export const pushText = {
     en: { title: `${who} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
     es: { title: `${who} ha empezado un Showdown. ¿Te unes?`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
     "pt-BR": { title: `${who} começou um Showdown. Bora?`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
-    "pt-PT": { title: `${who} começou um Showdown. Alinha?`, body: "Deslize nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
+    "pt-PT": { title: `${who} começou um Showdown. Alinha?`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
     pl: { title: `${who} odpalił(a) Showdown. Dołączysz?`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
   }, l),
   outing: (who: string, place: string, l: Lang) => {
@@ -83,7 +83,7 @@ export const pushText = {
       en: { title: `${who} logged ${p} with you`, body: "Add your rating and it's in your Passport too." },
       es: { title: `${who} ha apuntado ${p} contigo`, body: "Pon tu nota y también irá a tu Pasaporte." },
       "pt-BR": { title: `${who} registrou ${p} com você`, body: "Dê sua nota e ele entra no seu Passaporte também." },
-      "pt-PT": { title: `${who} registou ${p} consigo`, body: "Dê a sua nota e entra também no seu Passaporte." },
+      "pt-PT": { title: `${who} registou ${p} contigo`, body: "Dá a tua nota e entra também no teu Passaporte." },
       pl: { title: `${who} zapisał(a) ${p} z tobą`, body: "Dodaj swoją ocenę, a trafi też do twojego Paszportu." },
     }, l);
   },
@@ -91,7 +91,7 @@ export const pushText = {
     en: { title: `${who} linked past visits with you`, body: "Rate them and they're in your Passport too." },
     es: { title: `${who} ha enlazado visitas pasadas contigo`, body: "Puntúalas y también irán a tu Pasaporte." },
     "pt-BR": { title: `${who} vinculou visitas passadas com você`, body: "Avalie e elas entram no seu Passaporte também." },
-    "pt-PT": { title: `${who} ligou visitas passadas consigo`, body: "Avalie-as e entram também no seu Passaporte." },
+    "pt-PT": { title: `${who} ligou visitas passadas contigo`, body: "Avalia-as e entram também no teu Passaporte." },
     pl: { title: `${who} połączył(a) z tobą dawne wizyty`, body: "Oceń je, a trafią też do twojego Paszportu." },
   }, l),
   outingAlready: (who: string, place: string | null | undefined, l: Lang) => {
@@ -100,7 +100,7 @@ export const pushText = {
       en: { title: `${who} was at ${p} with you`, body: "You logged it too. One tap links your visits." },
       es: { title: `${who} estuvo en ${p} contigo`, body: "Tú también lo apuntaste. Un toque y quedan enlazadas." },
       "pt-BR": { title: `${who} estava em ${p} com você`, body: "Você também registrou. Um toque liga as visitas." },
-      "pt-PT": { title: `${who} esteve em ${p} consigo`, body: "Também registou. Um toque liga as visitas." },
+      "pt-PT": { title: `${who} esteve em ${p} contigo`, body: "Também registaste. Um toque liga as visitas." },
       pl: { title: `${who} był(a) z tobą w ${p}`, body: "Ty też to zapisałeś. Jedno dotknięcie połączy wizyty." },
     }, l);
   },
@@ -108,7 +108,7 @@ export const pushText = {
     en: { title: `${who} gave ${place} a chili`, body: "Your take is going down well." },
     es: { title: `${who} le ha dado un chili a ${place}`, body: "Tu opinión está gustando." },
     "pt-BR": { title: `${who} deu um chili para ${place}`, body: "Sua opinião está fazendo sucesso." },
-    "pt-PT": { title: `${who} deu um chili a ${place}`, body: "A sua opinião está a agradar." },
+    "pt-PT": { title: `${who} deu um chili a ${place}`, body: "A tua opinião está a agradar." },
     pl: { title: `${who} dał(a) chili za ${place}`, body: "Twoja opinia się podoba." },
   }, l),
   comment: (who: string, place: string, reply: boolean, quote: string, l: Lang) => ({
@@ -121,14 +121,14 @@ export const pushText = {
     en: { title: `${who} put you in "${crew}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },
     es: { title: `${who} te ha metido en "${crew}"`, body: "La lista de tu grupo, el mapa y a quién le toca elegir, todo junto." },
     "pt-BR": { title: `${who} colocou você em "${crew}"`, body: "A lista da turma, o mapa e de quem é a vez de escolher, tudo junto." },
-    "pt-PT": { title: `${who} pô-lo em "${crew}"`, body: "A lista do grupo, o mapa e de quem é a vez de escolher, tudo junto." },
+    "pt-PT": { title: `${who} pôs-te em "${crew}"`, body: "A lista do grupo, o mapa e de quem é a vez de escolher, tudo junto." },
     pl: { title: `${who} dodał(a) cię do „${crew}”`, body: "Lista ekipy, mapa i czyja kolej wybierać, wszystko w jednym miejscu." },
   }, l),
   listInvite: (who: string, list: string, l: Lang) => pick({
     en: { title: `${who} wants your help with "${list}"`, body: "Add the places you'd go. It's a list you both edit now." },
     es: { title: `${who} quiere tu ayuda con "${list}"`, body: "Añade los sitios a los que irías. Ahora la editáis los dos." },
     "pt-BR": { title: `${who} quer sua ajuda com "${list}"`, body: "Adicione os lugares aonde você iria. Agora vocês dois editam a lista." },
-    "pt-PT": { title: `${who} quer a sua ajuda com "${list}"`, body: "Adicione os sítios onde iria. Agora editam a lista os dois." },
+    "pt-PT": { title: `${who} quer a tua ajuda com "${list}"`, body: "Adiciona os sítios onde irias. Agora editam a lista os dois." },
     pl: { title: `${who} prosi o pomoc z „${list}”`, body: "Dodaj miejsca, do których byś poszedł. Teraz edytujecie listę razem." },
   }, l),
   listAdded: (who: string, name: string, more: number, list: string, l: Lang) => {

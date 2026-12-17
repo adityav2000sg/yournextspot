@@ -472,6 +472,7 @@ struct FriendsEmpty: View {
 
 /// Three friends' spots floating together, each a category icon, bobbing gently out of step.
 struct FriendsCluster: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var bob = false
     var body: some View {
         HStack(spacing: -14) {
@@ -489,7 +490,7 @@ struct FriendsCluster: View {
                 .scaleEffect(bob ? 1.06 : 0.94)
                 .animation(.easeInOut(duration: 1.6).repeatForever(), value: bob)
         }
-        .onAppear { bob = true }
+        .onAppear { bob = !still }
     }
 }
 

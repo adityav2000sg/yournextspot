@@ -813,6 +813,7 @@ struct FakeBars: View {
     let color: Color
     var height: CGFloat = 60
     @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(0..<count, id: \.self) { i in
@@ -825,7 +826,7 @@ struct FakeBars: View {
             }
         }
         .frame(height: height, alignment: .bottom)
-        .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever()) { phase = true } }
+        .onAppear { if still { return }; withAnimation(.easeInOut(duration: 1.8).repeatForever()) { phase = true } }
     }
 }
 

@@ -908,6 +908,7 @@ struct LogVisitView: View {
 /// The celebration: the screen fills with the rating's colour, the picture lands, the count rolls over,
 /// and a little scoreboard explains what this visit did to your stats.
 struct MomentView: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     let visit: Visit
     var rank: Int? = nil
     var result: LogResult
@@ -1197,7 +1198,7 @@ struct MomentView: View {
         count = max(0, result.spotNumber - 1)
         frozen = tiles
         frozenHeadline = headline
-        breathe = true
+        breathe = !still
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(Weight.settle) { stage = 1 }
         Haptics.verdictSaved()

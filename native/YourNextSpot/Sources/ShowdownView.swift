@@ -198,6 +198,7 @@ struct SDStep: View {
 
 /// Two spots facing off, gently bobbing, with a VS seal between them. Straight edges only, nothing tilted.
 struct SDFaceOffArt: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     @EnvironmentObject var store: Store
     @State private var bob = false
     var body: some View {
@@ -213,7 +214,7 @@ struct SDFaceOffArt: View {
             card(picks.dropFirst().first, fallback: .bar).offset(y: bob ? 6 : -6)
         }
         .frame(maxWidth: .infinity)
-        .onAppear { withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { bob = true } }
+        .onAppear { if still { return }; withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { bob = true } }
     }
 
     @ViewBuilder private func card(_ p: Place?, fallback: Experience) -> some View {
@@ -561,7 +562,7 @@ struct SDLobbyScreen: View {
     }
 }
 
-/// Three dots that breathe while we wait on someone.
+/// Three dots that fade in and out while we wait on someone. Nothing moves, so Reduce Motion keeps them.
 struct SDDots: View {
     @State private var on = false
     var color: Color = Theme.primary
@@ -1265,6 +1266,7 @@ struct ShowdownEntryCard: View {
 
 /// While a game is being set up or joined: the bolt, breathing, and a line saying what's happening.
 struct SDLoading: View {
+    @Environment(\.accessibilityReduceMotion) private var still
     var text: String
     @State private var on = false
     var body: some View {
@@ -1276,6 +1278,6 @@ struct SDLoading: View {
             Text(text).font(Typo.headline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { on = true }
+        .onAppear { on = !still }
     }
 }

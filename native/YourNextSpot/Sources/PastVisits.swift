@@ -108,6 +108,42 @@ final class PastVisits: ObservableObject {
         }
     }
 
+    // MARK: Offered right after tagging
+
+    /// Friends this phone has already offered "link your past visits" for after a tag: once each, never a nag.
+    private static let askedKey = "pastVisits.askedAfterTag"
+    /// Suggestions came back for the friends just tagged; the sheet waits for the log screen to close.
+    private var offerReady = false
+    /// The log screen closed before the suggestions came back: show as soon as they do.
+    private var logClosed = false
+
+    /// Just tagged friends on a visit: look (after the tag has synced) for older visits with them that aren't
+    /// linked yet, so the moment you tag Anousha once, the other four nights with her can come along too.
+    func offerAfterTagging(_ ids: [String]) {
+        var asked = Set(UserDefaults.standard.stringArray(forKey: Self.askedKey) ?? [])
+        let fresh = ids.filter { !asked.contains($0) }
+        guard !fresh.isEmpty, !AppConfig.demo, API.token != nil else { return }
+        asked.formUnion(fresh)
+        UserDefaults.standard.set(Array(asked), forKey: Self.askedKey)
+        offerReady = false; logClosed = false
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            await load(force: true)
+            guard open.contains(where: { s in s.friends.contains { fresh.contains($0.id) } }) else { return }
+            if logClosed { logClosed = false; presented = true } else { offerReady = true }
+        }
+    }
+
+    /// The log screen (and its moment) has closed: the offer, if one is waiting, slides up now.
+    func logScreenClosed() {
+        if offerReady {
+            offerReady = false
+            Task { try? await Task.sleep(for: .milliseconds(700)); presented = true }
+        } else {
+            logClosed = true
+        }
+    }
+
     /// Links every row still there. Returns how many visits.
     @discardableResult
     func linkAll() -> Int {

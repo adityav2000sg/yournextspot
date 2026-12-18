@@ -290,7 +290,7 @@ struct FriendVisitView: View {
     /// Everyone else at the table, by first name: Chili friends, then names typed in. Just them until it loads.
     private var others: [String] {
         guard let o = outing else { return [name] }
-        let names = o.people.filter { $0.id != myId }.map(\.first) + (o.guests ?? [])
+        let names = o.people.filter { $0.id != myId }.map(\.first) + o.guestNames
         return names.isEmpty ? [name] : names
     }
 

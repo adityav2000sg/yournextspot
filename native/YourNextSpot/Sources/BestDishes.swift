@@ -51,6 +51,16 @@ struct BestDish: Identifiable {
         return words.joined(separator: " ")
     }
 
+    /// One typed line into its dishes: split on commas, " + " and new lines. "Mac & cheese" stays one dish.
+    static func split(_ line: String) -> [String] {
+        line.replacingOccurrences(of: "\n", with: ",")
+            .replacingOccurrences(of: " + ", with: ",")
+            .replacingOccurrences(of: "+", with: ",")
+            .components(separatedBy: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
     @MainActor
     static func make(_ visits: [Visit], store: Store) -> [BestDish] {
         var rankOf: [String: Int] = [:]
@@ -63,7 +73,9 @@ struct BestDish: Identifiable {
         for v in visits {
             let brand = Outlet.key(v.place)
             for item in v.orderItems {
-                let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+              // "Tawa Sea Bream, Chicken Lollipop, Okra Fries" typed as one line is three dishes, each on its own row.
+              for part in Self.split(item.name) {
+                let name = part
                 let k = key(name)
                 guard !k.isEmpty else { continue }
                 spellings[k, default: [:]][name, default: 0] += 1
@@ -77,6 +89,7 @@ struct BestDish: Identifiable {
                     spots[k, default: [:]][brand] = BestDishSpot(id: brand, place: v.place, star: item.star, rating: v.rating,
                                                                 rank: rankOf[brand] ?? .max, last: v.visitDate)
                 }
+              }
             }
         }
         let dishes: [BestDish] = spots.compactMap { k, byBrand in
@@ -108,7 +121,7 @@ struct EmberBestDishes: View {
             VStack(spacing: 0) {
                 ForEach(Array(dishes.prefix(Self.shown).enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
-                    NavigationLink { BestDishPlacesView(dish: d) } label: { BestDishRow(dish: d) }
+                    NavigationLink { BestDishPlacesView(dish: d) } label: { BestDishRow(dish: d, rank: i + 1) }
                         .buttonStyle(.row)
                 }
             }
@@ -131,8 +144,16 @@ struct EmberBestDishes: View {
 /// A dish: the standout mark when you starred it, its name, where you had it best, and a chevron.
 struct BestDishRow: View {
     let dish: BestDish
+    /// Its place on the list (1 is your best), drawn in the poster face; nil hides it.
+    var rank: Int? = nil
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
+            if let rank {
+                Text("\(rank)").font(Typo.display(rank < 10 ? 26 : 22)).tracking(-0.6).monospacedDigit()
+                    .foregroundStyle(rank <= 3 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3))
+                    .frame(width: 36, alignment: .leading)
+                    .accessibilityLabel("Number \(rank)")
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if dish.starred {
@@ -145,7 +166,8 @@ struct BestDishRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let best = dish.spots.first {
-                Text(best.rating.word).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink3).lineLimit(1)
+                // The verdict as its mark, the same one the place page and shared visits use, not a grey word.
+                RatingMark(rating: best.rating, size: 24).accessibilityLabel(best.rating.word)
             }
             EmberChevron()
         }
@@ -162,15 +184,17 @@ struct AllBestDishesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                Poster(kicker: String(localized: "\(dishes.count) dishes, best first"), line: String(localized: "What you'd order again"), size: 32)
+                    .padding(.bottom, 16)
                 ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                     if i > 0 { Hairline() }
-                    NavigationLink { BestDishPlacesView(dish: d) } label: { BestDishRow(dish: d) }
+                    NavigationLink { BestDishPlacesView(dish: d) } label: { BestDishRow(dish: d, rank: i + 1) }
                         .buttonStyle(.row)
                 }
             }
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .padding(.bottom, 40)
+            .padding(.bottom, 130)   // clear of the tab bar
         }
         .background(Theme.ground)
         .navigationTitle("Your best dishes")

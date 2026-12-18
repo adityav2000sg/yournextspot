@@ -29,15 +29,15 @@ struct WhoWasThereSheet: View {
 
     /// Names from your own visits, most frequent first (not already a friend).
     private var past: [String] {
-        let friendNames = Set(store.friends.map(\.name))
+        // A typed "Anousha" is your friend Anousha: she's listed once, up in Friends, not again down here.
         var counts: [String: Int] = [:]
-        for v in store.visits { for n in v.with where !friendNames.contains(n) { counts[n, default: 0] += 1 } }
+        for v in store.visits { for n in v.with where store.friend(named: n) == nil { counts[n, default: 0] += 1 } }
         return counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }.filter(matches)
     }
 
     private var fromContacts: [(full: String, first: String)] {
         let known = Set(store.friends.map(\.name) + past)
-        return contacts.filter { !known.contains($0.first) && matches($0.full) }
+        return contacts.filter { !known.contains($0.first) && store.friend(named: $0.full) == nil && matches($0.full) }
     }
 
     private var typed: String? {

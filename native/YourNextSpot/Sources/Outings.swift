@@ -124,7 +124,21 @@ struct Outing: Decodable, Identifiable {
 
     var invited: Bool { you.status == "invited" }
     /// Everyone who came, by first name: Chili friends, then the names typed in.
-    var names: [String] { people.map(\.first) + (guests ?? []) }
+    @MainActor var names: [String] { people.map(\.first) + guestNames }
+    /// The typed-in names that aren't someone already here. An app that saved "Anousha" as a name next to Anousha
+    /// the friend (or a friend's app that saved your own first name) showed the same person twice, once as
+    /// "Not on Chili yet"; the person wins.
+    @MainActor var guestNames: [String] {
+        let me = Session.shared.user?.displayName
+        var out: [String] = []
+        for g in guests ?? [] {
+            if people.contains(where: { PastVisits.sameName(g, $0.name) }) { continue }
+            if let me, PastVisits.sameName(g, me) { continue }
+            if out.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { continue }
+            out.append(g)
+        }
+        return out
+    }
     var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? String(localized: "A friend") }
 }
 
@@ -401,7 +415,7 @@ struct OutingInviteSheet: View {
                     .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
                     .emberSurface(Capsule())
                 }
-                ForEach(o.guests ?? [], id: \.self) { g in
+                ForEach(o.guestNames, id: \.self) { g in
                     Text(g).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .emberSurface(Capsule())
@@ -549,7 +563,7 @@ struct TogetherSection: View {
                 .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take" : "\(m.first) hasn't rated it yet")
                 if i < o.people.count - 1 { Divider().padding(.leading, 66) }
             }
-            ForEach(o.guests ?? [], id: \.self) { g in
+            ForEach(o.guestNames, id: \.self) { g in
                 Divider().padding(.leading, 66)
                 HStack(spacing: 12) {
                     Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
@@ -783,9 +797,7 @@ struct GuestLinksSection: View {
     @EnvironmentObject var store: Store
 
     private var guests: [String] {
-        let friendNames = Set(store.friends.filter { visit.withIds.contains($0.id) }.map { $0.name.lowercased() })
-        let allFriends = Set(store.friends.map { $0.name.lowercased() })
-        return visit.with.filter { !friendNames.contains($0.lowercased()) && !allFriends.contains($0.lowercased()) }
+        store.guestNames(visit.with, tagged: visit.withIds)
     }
 
     var body: some View {

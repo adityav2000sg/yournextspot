@@ -308,7 +308,14 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: () -> Content
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) { self.title = title; self.content = content }
     var body: some View {
-        List { Group { content() }.listRowBackground(emberRow) }
+        // The same build as the You sheet these open from: titled groups, rows on one card each with hairlines,
+        // and room between groups so a footer never runs into the next title.
+        List { Group { content() }.listRowBackground(Theme.card) }
+            .listStyle(.insetGrouped)
+            .headerProminence(.increased)
+            .listSectionSpacing(28)
+            .listRowSeparatorTint(Ember.line)
+            .environment(\.defaultMinListRowHeight, 52)
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .foregroundStyle(Theme.ink)
@@ -351,7 +358,7 @@ struct PrivacyPage: View {
                     account(false, String(localized: "Private account"), visits
                             ? String(localized: "Friends still see where you went and how many friends you have. No photos, and your friends list stays closed.")
                             : String(localized: "Friends only see how many friends you have. Your friends list stays closed."))
-                } footer: {
+                } header: { Text("Your account") } footer: {
                     if me.isPublic != me.photosShown {
                         Text(me.photosShown ? "Right now friends see your photos, but can't open your friends list. Pick one to set both."
                                             : "Right now friends can open your friends list, but don't see your photos. Pick one to set both.")
@@ -365,7 +372,7 @@ struct PrivacyPage: View {
                         get: { session.user?.shareVisits ?? true },
                         set: { v in Task { await session.update(shareVisits: v) } }))
                         .tint(Ember.ember)
-                } footer: { Text("When it's off, friends can't see where you've been.") }
+                } header: { Text("Your visits") } footer: { Text("When it's off, friends can't see where you've been.") }
                 if session.user?.shareVisits ?? true {
                     Section {
                         Toggle("Friends see who you went with", isOn: Binding(
@@ -402,7 +409,7 @@ struct PrivacyPage: View {
                             Label("Copy link for your bio", systemImage: "link")
                         }
                     }
-                } footer: { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") }
+                } header: { Text("Your best spots, public") } footer: { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") }
                 if PhoneCheck.available {
                     Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
                 }
@@ -414,7 +421,7 @@ struct PrivacyPage: View {
                     .font(Typo.secondary).foregroundStyle(.secondary)
                 Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
                     .font(Typo.secondary).foregroundStyle(.secondary)
-            }
+            } header: { Text("Good to know") }
             if !store.blocked.isEmpty {
                 Section { NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() } }
             }

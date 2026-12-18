@@ -221,6 +221,55 @@ struct Visit: Identifiable, Hashable, Codable {
     func hash(into h: inout Hasher) { h.combine(id) }
 }
 
+/// Who a typed name on a visit means. "Anousha", "anousha" and "Anousha Rao" are all your friend Anousha Rao: her
+/// full name, or a first name only one friend has. A first name two friends share matches nobody (never a guess).
+extension Store {
+    func friend(named typed: String) -> Friend? {
+        let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        if let f = friends.first(where: { $0.name.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(t) == .orderedSame }) { return f }
+        let firsts = friends.filter { PastVisits.sameName(t, $0.name) }
+        return firsts.count == 1 ? firsts[0] : nil
+    }
+
+    /// Everyone on a visit, once each: friends tagged by id or named, then the other names. A friend is keyed by id
+    /// and shown by their full name, so "Anousha" typed on one visit and Anousha tagged on another are one person.
+    /// (Linking a past visit to a friend takes the typed name off it, so counting names alone missed those.)
+    func company(_ v: Visit) -> [(key: String, name: String)] {
+        var out: [(key: String, name: String)] = []
+        func add(_ k: String, _ n: String) { if !out.contains(where: { $0.key == k }) { out.append((k, n)) } }
+        for id in v.withIds { if let f = friends.first(where: { $0.id == id }) { add("u:" + id, f.name) } }
+        for raw in v.with {
+            let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { continue }
+            if let f = friends.first(where: { v.withIds.contains($0.id) && PastVisits.sameName(t, $0.name) }) ?? friend(named: t) {
+                add("u:" + f.id, f.name)
+            } else {
+                add("n:" + t.lowercased(), t)
+            }
+        }
+        return out
+    }
+
+    /// Who came, as names: friends by full name, then the others. Empty when it was just you.
+    func companyNames(_ v: Visit) -> [String] { company(v).map(\.name) }
+
+    /// The names on a visit that aren't a friend: the people to send a link to. A name that is one of the
+    /// friends tagged (or any friend at all) is never listed again as "not on Chili".
+    func guestNames(_ names: [String], tagged ids: [String] = []) -> [String] {
+        let tagged = friends.filter { ids.contains($0.id) }
+        var out: [String] = []
+        for n in names {
+            let t = n.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { continue }
+            if tagged.contains(where: { PastVisits.sameName(t, $0.name) }) || friend(named: t) != nil { continue }
+            if out.contains(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) { continue }
+            out.append(t)
+        }
+        return out
+    }
+}
+
 struct Friend: Identifiable, Hashable, Codable {
     let id: String
     let name: String
@@ -866,7 +915,7 @@ final class Store: ObservableObject {
             v.outingId = o.id
             let me = Session.shared.user?.id
             for p in o.people where p.id != me && !v.withIds.contains(p.id) { v.withIds.append(p.id) }
-            for g in o.guests ?? [] where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
+            for g in o.guestNames where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
         }
         for f in friends where !v.withIds.contains(f.id) { v.withIds.append(f.id) }
         v.with.removeAll { typed in friends.contains { PastVisits.sameName(typed, $0.name) } }
@@ -1295,8 +1344,8 @@ final class Store: ObservableObject {
         case .tagOuting(let id):
             // Made Just me since: there's nobody to tag.
             guard let v = visits.first(where: { $0.id == id }), !v.isJustMe else { return 200 }
-            let tagged = Set(friends.filter { v.withIds.contains($0.id) }.map(\.name))
-            let body = OutingTagBody(friendIds: v.withIds, guests: v.with.filter { !tagged.contains($0) }, bill: v.bill,
+            // Friends go by id; only the names that aren't a friend go as guests, so nobody shows up twice.
+            let body = OutingTagBody(friendIds: v.withIds, guests: guestNames(v.with, tagged: v.withIds), bill: v.bill,
                                      clearBill: v.bill == nil && v.clearBill == true ? true : nil)
             let (status, data) = try await API.sendReading("PUT", "/outings/by-visit/\(id)", body: body)
             // The visit now belongs to a shared visit: remember which, so the Together section can show it.

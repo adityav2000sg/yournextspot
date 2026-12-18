@@ -198,11 +198,11 @@ struct EatingTypeView: View {
     // MARK: Who with
 
     @ViewBuilder private var company: some View {
-        let solo = visits.filter { $0.with.isEmpty }.count
+        let solo = visits.filter { store.company($0).isEmpty }.count
         let withPeople = visits.count - solo
         var counts: [String: (n: Int, last: Date)] = [:]
         let _ = visits.forEach { v in
-            for n in Set(v.with) where !n.isEmpty {
+            for n in store.companyNames(v) {
                 let c = counts[n] ?? (0, .distantPast)
                 counts[n] = (c.n + 1, max(c.last, v.visitDate))
             }

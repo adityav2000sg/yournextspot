@@ -436,7 +436,7 @@ struct VisitDetailView: View {
     @ViewBuilder private var facts: some View {
         let rows: [(String, String, String)] = [
             cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
-            visit.with.isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), visit.with.joined(separator: ", ")),
+            Store.shared.companyNames(visit).isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Store.shared.companyNames(visit).joined(separator: ", ")),
         ].compactMap { $0 } + others.map { ("text.quote", $0.0, $0.1) }
         if !rows.isEmpty {
             VStack(spacing: 0) {

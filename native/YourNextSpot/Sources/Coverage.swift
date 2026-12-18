@@ -196,83 +196,108 @@ enum Coverage {
 func countLabel(_ phrase: String) -> String { String(phrase.drop { !$0.isLetter }) }
 
 /// The full breakdown: every country, its cities, and how much of each you've done, overall and by kind.
+/// Ember: the big numbers sit straight on the page, each country is a poster line, and its cities are hairline
+/// rows with the percentage in the hot face. No boxes inside boxes, no flags as emoji.
 struct CoverageView: View {
     @EnvironmentObject var store: Store
     var body: some View {
         let countries = Coverage.countries(store)
+        let cityCount = countries.flatMap(\.cities).count, countryCount = countries.filter { !$0.code.isEmpty }.count
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 0) {
-                    stat("\(store.spotCount)", countLabel(String(localized: "\(store.spotCount) spots overall")))
-                    let cityCount = countries.flatMap(\.cities).count, countryCount = countries.filter { !$0.code.isEmpty }.count
+            VStack(alignment: .leading, spacing: 0) {
+                Text("How much you've covered").kicker().padding(.bottom, 10)
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    stat("\(store.spotCount)", countLabel(String(localized: "\(store.spotCount) spots overall")), hot: true)
                     stat("\(cityCount)", countLabel(String(localized: "\(cityCount) cities")))
                     stat("\(countryCount)", countLabel(String(localized: "\(countryCount) countries")))
                 }
-                .padding(.vertical, 14)
-                .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .padding(.bottom, 32)
 
                 ForEach(countries) { c in
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text([c.flag, c.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.title)
-                            Spacer()
-                            Text("\(c.spots) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                            Text(c.name).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer(minLength: 8)
+                            Text("\(c.spots) spots").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink3)
                         }
-                        ForEach(c.cities) { r in cityCard(r) }
+                        .padding(.bottom, 4)
+                        ForEach(Array(c.cities.enumerated()), id: \.element.id) { i, r in
+                            if i > 0 { Hairline() }
+                            cityRow(r)
+                        }
                     }
+                    .padding(.bottom, 28)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Theme.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 130)   // clear of the tab bar
+            .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle("How much you've covered")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .solidTopEdge()
         .task { for r in countries.flatMap(\.cities) { await store.loadIndex(for: r.city) } }
     }
 
-    private func stat(_ v: String, _ l: String) -> some View {
-        VStack(spacing: 2) {
-            Text(v).font(Typo.display(24)).foregroundStyle(Theme.ink)
-            Text(l).font(Typo.caption).foregroundStyle(.secondary)
+    private func stat(_ v: String, _ l: String, hot: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(v).font(Typo.display(48)).tracking(-1.6).monospacedDigit()
+                .foregroundStyle(hot ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink))
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
-    private func cityCard(_ r: Coverage.CityRow) -> some View {
+    private func cityRow(_ r: Coverage.CityRow) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(loc(r.city.name)).font(Typo.headline)
-                Spacer()
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(loc(r.city.name)).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink)
+                    if let i = r.index, i.total > 0 {
+                        Text("\(r.spots) of \(i.total.formatted()) spots").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    } else {
+                        Text(store.indexUnavailable.contains(r.city.id) ? "\(r.spots) spots." : "\(r.spots) spots. Counting the rest of \(loc(r.city.name))…")
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
+                }
+                Spacer(minLength: 8)
                 if let i = r.index, let p = Coverage.percent(r.spots, of: i.total) {
-                    Text(p).font(Typo.display(22)).foregroundStyle(Theme.primaryText)
+                    Text(p).font(Typo.display(30)).tracking(-0.8).monospacedDigit().foregroundStyle(Ember.hot)
                 }
             }
             if let i = r.index, i.total > 0 {
-                Text("\(r.spots) of \(i.total.formatted()) spots").font(Typo.caption).foregroundStyle(.secondary)
+                // The bar always shows a spark for somewhere you've been: an empty track read as "nothing".
                 GeometryReader { g in
-                    Capsule().fill(Theme.ink.opacity(0.08)).overlay(alignment: .leading) {
-                        Capsule().fill(Theme.primary).frame(width: g.size.width * min(1, Double(r.spots) / Double(i.total)))
-                            .opacity(Double(r.spots) / Double(i.total) < 0.01 ? 0 : 1)   // under 1%: the numbers say it, not a sliver
+                    let share = min(1, Double(r.spots) / Double(i.total))
+                    Capsule().fill(Ember.wash).overlay(alignment: .leading) {
+                        Capsule().fill(Ember.hot).frame(width: max(r.spots > 0 ? 6 : 0, g.size.width * share))
                     }
                 }
-                .frame(height: 6)
-                HStack(spacing: 8) {
-                    ForEach(Experience.allCases) { e in
+                .frame(height: 4)
+                .accessibilityHidden(true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    ForEach(Experience.allCases.filter { i.count($0) > 0 }) { e in
                         let n = r.byKind[e] ?? 0
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
-                            Text(Coverage.percent(n, of: i.count(e)) ?? "–").font(Typo.headline).foregroundStyle(n > 0 ? e.textColor : .secondary)
-                            Text("\(n) of \(i.count(e).formatted())").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(e.name).font(.system(.caption, weight: .medium)).foregroundStyle(Ember.ink2)
+                            Text(n > 0 ? (Coverage.percent(n, of: i.count(e)) ?? "–") : "–")
+                                .font(.system(.headline)).monospacedDigit().foregroundStyle(n > 0 ? e.textColor : Ember.ink3)
+                            Text("\(n) of \(i.count(e).formatted())").font(.caption2).foregroundStyle(Ember.ink3).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
                     }
                 }
-            } else {
-                Text(store.indexUnavailable.contains(r.city.id) ? "\(r.spots) spots." : "\(r.spots) spots. Counting the rest of \(loc(r.city.name))…")
-                    .font(Typo.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(14)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(.vertical, 16)
     }
 }

@@ -107,8 +107,7 @@ struct LogVisitView: View {
     /// Everyone at the table, you first: tagged friends, the other names, then anyone not named.
     private var splitPeople: [BillSplitEditor.Person] {
         let tagged = store.friends.filter { withIds.contains($0.id) }
-        let taggedNames = Set(tagged.map(\.name))
-        let named = with.filter { !taggedNames.contains($0) }
+        let named = with.filter { n in !tagged.contains { PastVisits.sameName(n, $0.name) } }
         var out = [BillSplitEditor.Person(id: "me", label: String(localized: "You"))]
         out += tagged.map { .init(id: "u:" + $0.id, label: $0.name) }
         out += named.map { .init(id: "n:" + $0, label: $0) }
@@ -185,6 +184,30 @@ struct LogVisitView: View {
         return [withIds.sorted().joined(separator: ","), with.joined(separator: ","), b].joined(separator: "|")
     }
 
+    /// Who came, tidied so each person is there once: a typed name that's a friend becomes that friend (their full
+    /// name, tagged by id), a tagged friend always has their name on the row, and you're never on your own list.
+    /// Without this a shared visit opened as "Anousha" (first name) showed her twice: once as the friend, once
+    /// as "Not on Chili yet" with an invite.
+    private func normalizeWho() {
+        var names: [String] = []
+        var ids = withIds.filter { $0 != myID }
+        for n in with {
+            let t = n.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { continue }
+            if let f = store.friend(named: t) {
+                if !names.contains(f.name) { names.append(f.name) }
+                if !ids.contains(f.id), justMe != true { ids.append(f.id) }
+            } else if let f = store.friends.first(where: { ids.contains($0.id) && PastVisits.sameName(t, $0.name) }) {
+                if !names.contains(f.name) { names.append(f.name) }
+            } else if !names.contains(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) {
+                names.append(t)
+            }
+        }
+        for id in ids { if let f = store.friends.first(where: { $0.id == id }), !names.contains(f.name) { names.append(f.name) } }
+        if names != with { with = names }
+        if ids != withIds { withIds = ids }
+    }
+
     /// A bill saved with the visit, back into the form.
     private func loadSplit(_ b: OutingBill) {
         costIsTable = true
@@ -195,6 +218,7 @@ struct LogVisitView: View {
         for p in b.parts {
             let key: String
             if let u = p.userId { key = (u == myID || u == "me") ? "me" : "u:" + u }
+            else if let n = p.name, let f = store.friends.first(where: { withIds.contains($0.id) && PastVisits.sameName(n, $0.name) }) { key = "u:" + f.id }
             else if let n = p.name, with.contains(n) { key = "n:" + n }
             else { extra += 1; key = "x:\(extra)" }
             if let v = p.value { values[key] = b.mode == .percent ? OutingBill.number(v) : String(format: "%.2f", v) }
@@ -410,7 +434,7 @@ struct LogVisitView: View {
             }
             .onChange(of: with) { _, names in
                 // A friend taken off "who came" is untagged too.
-                let gone = store.friends.filter { !names.contains($0.name) }.map(\.id)
+                let gone = store.friends.filter { f in !names.contains { $0 == f.name || store.friend(named: $0)?.id == f.id } }.map(\.id)
                 if !gone.isEmpty { withIds.removeAll { gone.contains($0) } }
             }
             .sheet(isPresented: $picking) {
@@ -490,6 +514,7 @@ struct LogVisitView: View {
             with = v.with
             withIds = v.withIds
             justMe = v.justMe
+            normalizeWho()
             if let b = v.bill { loadSplit(b) }
             keptPhotos = v.photoFiles
             keptVideos = v.videoFiles
@@ -502,6 +527,7 @@ struct LogVisitView: View {
             momentTouched = true
             with = o.names
             withIds = o.people.map(\.id)
+            normalizeWho()
             if let b = o.bill { loadSplit(b) }
         } else {
             answers = spot.experience.questions.map { _ in "" }
@@ -606,6 +632,8 @@ struct LogVisitView: View {
         guard !saving else { return }
         // Already logged here that day: ask first (once), in place of the button.
         if !separate, sameDay == nil, let match = sameDayVisit { sameDay = match; return }
+        // A friend picked by name (from Contacts or typed) is tagged as that friend, not saved as a stranger.
+        normalizeWho()
         saving = true
         // Resizing and writing up to ten photos takes a moment: do it off the main thread, with "Saving…" showing.
         let picked = photos
@@ -723,10 +751,10 @@ struct LogVisitView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(store.friends) { f in
-                        let on = with.contains(f.name)
+                        let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
                             withAnimation(Weight.settle) {
-                                if on { with.removeAll { $0 == f.name }; withIds.removeAll { $0 == f.id } }
+                                if on { with.removeAll { $0 == f.name || store.friend(named: $0)?.id == f.id }; withIds.removeAll { $0 == f.id } }
                                 else { with.append(f.name); if !withIds.contains(f.id) { withIds.append(f.id) } }
                             }
                         } label: {
@@ -736,7 +764,7 @@ struct LogVisitView: View {
                         .accessibilityLabel(f.name)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    ForEach(with.filter { n in !store.friends.contains { $0.name == n } }, id: \.self) { name in
+                    ForEach(store.guestNames(with, tagged: withIds), id: \.self) { name in
                         Button { withAnimation(Weight.settle) { with.removeAll { $0 == name } } } label: {
                             face(Avatar(friend: Friend(id: "contact-" + name, name: name), size: 52), name: name, on: true)
                         }
@@ -764,7 +792,8 @@ struct LogVisitView: View {
                 Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
                     .font(Typo.caption).foregroundStyle(.secondary)
             }
-            let strangers = with.filter { n in !store.friends.contains { $0.name == n } }
+            // Only people who really aren't on Chili: a friend's first name is that friend, not a stranger to invite.
+            let strangers = store.guestNames(with, tagged: withIds)
             if !strangers.isEmpty, let invite = Session.shared.user?.inviteUrl {
                 ShareLink(item: String(localized: "I just logged \(spot.name) on Chili and put you down as coming along. Get it and add me: \(invite)")) {
                     Label(strangers.count == 1 ? "Invite \(strangers[0].components(separatedBy: " ").first ?? strangers[0]) to Chili" : "Invite them to Chili",
@@ -805,7 +834,11 @@ struct LogVisitView: View {
     private func setJustMe(_ on: Bool) {
         justMe = on
         // Open to friends again: the friends named on it are tagged, as they'd have been.
-        if !on, !isShared { withIds = store.friends.filter { with.contains($0.name) }.map(\.id) }
+        if !on, !isShared {
+            var ids: [String] = []
+            for n in with { if let f = store.friend(named: n), !ids.contains(f.id) { ids.append(f.id) } }
+            withIds = ids
+        }
     }
 
     /// Two big choices side by side; the chosen one solid.

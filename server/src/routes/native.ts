@@ -105,7 +105,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -137,6 +137,8 @@ function serializeMe(user: {
     founder: user.founder ?? false,
     // @name for people search. Null until picked.
     username: user.username ?? null,
+    // Confirmed on the "yours for good" screen: can't change any more.
+    usernameLocked: Boolean(user.usernameLockedAt),
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],
     // Editors can hand-pick venue cover photos for everyone (see placePhotos.ts).
@@ -376,20 +378,24 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     homeCity: z.string().trim().max(80).nullable().optional(),
     dietary: z.array(z.enum(DIETARY)).max(DIETARY.length).optional(),
     username: z.string().trim().max(40).optional(),
+    // 1.3.6+: sent from the "yours for good" confirm. Locks the username for good.
+    confirmUsername: z.boolean().optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
   if (body.data.username !== undefined) {
     const why = usernameProblem(body.data.username);
     if (why) return res.status(400).json({ error: why });
     body.data.username = cleanUsername(body.data.username);
-    // Set once, for good (Boss, 18 Dec): the same name again is fine, a different one is refused.
-    const current = (await prisma.user.findUnique({ where: { id: me(req).userId }, select: { username: true } }))?.username;
-    if (current && current !== body.data.username) return res.status(409).json({ error: "Your username is set for good.", code: "usernameLocked" });
-    if (current) delete body.data.username;
+    // Set once, for good (Boss, 18 Dec), counted from the confirm screen: 1.3.5 saved without one, so those can still change.
+    const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { username: true, usernameLockedAt: true } });
+    if (cur?.usernameLockedAt && cur.username !== body.data.username) return res.status(409).json({ error: "Your username is set for good.", code: "usernameLocked" });
+    if (cur?.username === body.data.username) delete body.data.username;
     const taken = body.data.username ? await prisma.user.findFirst({ where: { username: body.data.username, id: { not: me(req).userId } }, select: { id: true } }) : null;
     if (taken) return res.status(409).json({ error: "That username is taken. Try another." });
   }
-  const data: typeof body.data = body.data.dietary ? { ...body.data, dietary: [...new Set(body.data.dietary)] } : { ...body.data };
+  const { confirmUsername, ...fields } = body.data;
+  const data: typeof fields & { usernameLockedAt?: Date } = fields.dietary ? { ...fields, dietary: [...new Set(fields.dietary)] } : { ...fields };
+  if (confirmUsername && (data.username || (await prisma.user.findUnique({ where: { id: me(req).userId }, select: { username: true } }))?.username)) data.usernameLockedAt = new Date();
   // Public/private sets photos too. An older app's photo switch changes photos only, never the friend list.
   if (data.publicProfile !== undefined) data.sharePhotos = data.publicProfile;
   let user;

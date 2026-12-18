@@ -112,31 +112,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."
+            "value": "Chili finds friends' phones at the same table, for Clink and Showdown, so nobody types a code."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili busca partidas de Showdown en teléfonos cercanos para que los amigos de la misma mesa se unan sin escribir un código."
+            "value": "Chili encuentra los teléfonos de tus amigos en la misma mesa, para Clink y Showdown, sin escribir ningún código."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili szuka gier Showdown na telefonach w pobliżu, by znajomi przy tym samym stole mogli dołączyć bez wpisywania kodu."
+            "value": "Chili znajduje telefony znajomych przy tym samym stole, do Clink i Showdown, bez wpisywania kodu."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili procura jogos de Showdown em telefones por perto, para amigos na mesma mesa entrarem sem digitar um código."
+            "value": "O Chili encontra os telefones dos amigos na mesma mesa, para o Clink e o Showdown, sem digitar código."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili procura jogos de Showdown em telefones próximos, para os amigos na mesma mesa entrarem sem escrever um código."
+            "value": "O Chili encontra os telefones dos amigos na mesma mesa, para o Clink e o Showdown, sem escrever código."
           }
         }
       }
@@ -207,6 +207,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "O Chili usa a tua localização para encontrar sítios perto de ti. A tua localização exata nunca sai do teu telefone."
+          }
+        }
+      }
+    },
+    "NSNearbyInteractionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili measures how close a friend's phone is, so holding your phones together makes you friends."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili mide lo cerca que está el teléfono de un amigo, para que al juntar los teléfonos os hagáis amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili mierzy, jak blisko jest telefon znajomego, żeby zetknięcie telefonów dodało was do znajomych."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili mede a distância do telefone de um amigo, para que juntar os telefones faça de vocês amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili mede a distância do telefone de um amigo, para que juntar os telefones vos torne amigos."
           }
         }
       }

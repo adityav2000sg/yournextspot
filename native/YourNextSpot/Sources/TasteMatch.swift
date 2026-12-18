@@ -244,10 +244,7 @@ struct TasteShareCard: View {
     }
 
     private func initial(_ text: String, hue: Double) -> some View {
-        Text(String(text.prefix(1)).uppercased())
-            .font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: 62, height: 62)
-            .background(Theme.avatar(hue), in: Circle())
+        Monogram(initial: String(text.prefix(1)).uppercased(), hue: hue, size: 62)
             .overlay(Circle().strokeBorder(Ember.bandA, lineWidth: 3))
     }
 

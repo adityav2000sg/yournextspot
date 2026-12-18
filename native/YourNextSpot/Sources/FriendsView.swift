@@ -18,6 +18,7 @@ struct FriendsView: View {
     @State private var open: Set<String> = []
     @State private var allNews = false
 
+    @State private var clinking = Launch.has("-clink")
     @State private var codingShowdown = false
     @State private var showdownCode = ""
     @EnvironmentObject var sd: Showdown
@@ -41,6 +42,8 @@ struct FriendsView: View {
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
+                        ClinkEntry { clinking = true }
+                            .padding(.horizontal, Theme.margin).gapAbove(20)
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty {
                             RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
@@ -95,6 +98,9 @@ struct FriendsView: View {
                 // The page itself is cream (or char); only past the end, under the tab bar, is the Showdown red.
                 .background(Theme.ground)
             }
+            #if !APPCLIP
+            .fullScreenCover(isPresented: $clinking) { ClinkView().environmentObject(store).environmentObject(session) }
+            #endif
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
             // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the invite ladder.
@@ -397,12 +403,8 @@ struct MyFace: View {
         if let u = session.user, u.avatarVersion != nil {
             Avatar(friend: Friend(id: u.id, name: u.displayName ?? "", avatarVersion: u.avatarVersion), size: size)
         } else {
-            Group {
-                if let n = session.user?.displayName?.first { Text(String(n).uppercased()) } else { Image(systemName: "person.fill") }
-            }
-            .font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: size, height: size).emberFill(Circle(), glow: false)
-            .accessibilityHidden(true)
+            Monogram(initial: session.user?.displayName?.first.map { String($0).uppercased() } ?? "",
+                     hue: Monogram.hue(for: session.user?.id ?? ""), size: size)
         }
     }
 }
@@ -569,5 +571,33 @@ private struct TakeZoom: ViewModifier {
     @Environment(\.zoomSpace) private var space
     func body(content: Content) -> some View {
         if let space { content.navigationTransition(.zoom(sourceID: "take-" + id, in: space)) } else { content }
+    }
+}
+
+/// Clink's way in, at the top of Friends: phones together, friends in a second.
+struct ClinkEntry: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1).frame(width: 46, height: 46)
+                    Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.2).frame(width: 32, height: 32)
+                    Image(systemName: "iphone.gen3.radiowaves.left.and.right").font(.system(size: 17, weight: .semibold))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Clink").font(Typo.display(22))
+                    Text("Hold phones together. Friends in a second.").scaledFont(14, cap: 1.6).opacity(0.8)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).opacity(0.7)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .background(Ember.band, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: Ember.glowShadow, radius: 16, y: 8)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint(Text("Becomes friends with someone whose phone is next to yours"))
     }
 }

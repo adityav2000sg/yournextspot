@@ -785,8 +785,9 @@ struct PlaceThumb: View {
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else {
-                // No picture (yet): the place's kind at work. A photo fades in over it when one arrives.
-                PlaceholderScene(kind: place.experience)
+                // No picture (yet). Big: the place's kind at work. Small (rows, decks): the place's own lettered tile,
+                // so a list of spots doesn't repeat one drawing. A photo fades in over either when one arrives.
+                if size.width >= 240 { PlaceholderScene(kind: place.experience) } else { PlaceTile(place: place, corner: corner) }
             }
         }
         .overlay(alignment: .bottomTrailing) {

@@ -1021,6 +1021,13 @@ struct MomentView: View {
                 .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)
 
+                // The Drop: a new place climbs your ranking to where it landed.
+                if climbs {
+                    RankClimb(place: place, ranked: store.ranked(place.experience), go: stage >= 2)
+                        .padding(.top, 18)
+                        .opacity(stage >= 2 ? 1 : 0)
+                }
+
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
                         MomentTile(value: t.value, label: t.label, icon: t.icon)
@@ -1165,6 +1172,12 @@ struct MomentView: View {
             }
     }
 
+    /// Worked out once, so the climb doesn't vanish if the ranking shifts while you look at it.
+    @State private var climbFrozen: Bool?
+    private var climbs: Bool {
+        climbFrozen ?? (result.firstTime && RankClimb.worthShowing(rating: visit.rating, place: place, ranked: store.ranked(place.experience)))
+    }
+
     /// The poster says exactly what the scoreboard says.
     private var posterContent: ShareCardContent {
         var c = ShareCardContent.make(place: place, visit: shown, store: store)
@@ -1240,6 +1253,7 @@ struct MomentView: View {
         count = max(0, result.spotNumber - 1)
         frozen = tiles
         frozenHeadline = headline
+        climbFrozen = climbs
         breathe = !still
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(Weight.settle) { stage = 1 }

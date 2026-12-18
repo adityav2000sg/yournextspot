@@ -89,7 +89,7 @@ targets:
         NSSupportsGroupActivities: true
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.adityavaidya.chili.refresh]
-        NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp]
+        NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp, _chili-clink._tcp, _chili-clink._udp]
         UILaunchScreen:
           UIColorName: LaunchGround
           UIImageName: LaunchMark
@@ -115,7 +115,8 @@ targets:
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along, and find friends already on Chili. Only first names are saved with visits. To find friends, email addresses and phone numbers are turned into one-way codes on this phone; only those codes are checked with Chili, and they are not kept."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Snap a receipt and Chili fills in what you ordered and what it cost, or point the camera at a shopfront or menu to find the spot. It is read on this phone and not kept."
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili looks for Showdown games on phones near you, so friends at the same table can join without typing a code."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Chili finds friends' phones at the same table, for Clink and Showdown, so nobody types a code."
+        INFOPLIST_KEY_NSNearbyInteractionUsageDescription: "Chili measures how close a friend's phone is, so holding your phones together makes you friends."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Chili uses your location to find spots near you. Your exact location never leaves your phone."
         INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Turn on walk-past nudges and Chili gives you a heads-up when you're near a spot on your hit list, and shows your friends' favourites when you land in a new city. Your phone does the watching; your exact location never leaves it."
   ChiliWidgets:

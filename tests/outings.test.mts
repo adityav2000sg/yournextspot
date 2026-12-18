@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkBill, editedParts, friendForName, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, type Bill } from "../server/src/lib/outings.ts";
+import { checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, type Bill } from "../server/src/lib/outings.ts";
 
 const bill = (b: Partial<Bill>): Bill => ({ currency: "SGD", total: 100, mode: "even", parts: [{ userId: "a" }, { userId: "b" }, { name: "Mei" }], ...b });
 
@@ -104,4 +104,11 @@ test("a visit more than three days old is a past one", () => {
   const now = Date.parse("2026-12-14T09:00:00Z");
   assert.equal(isPastVisit(new Date("2026-12-13T20:00:00Z"), now), false);
   assert.equal(isPastVisit(new Date("2026-12-01T20:00:00Z"), now), true);
+});
+
+test("a typed name that is someone at the table isn't a guest too", () => {
+  const people = [{ displayName: "Anousha Rao" }, { displayName: "Aditya Vaidya" }, { displayName: null }];
+  assert.deepEqual(guestsBesides(["Anousha", "anousha rao", "Aditya", "Sam", "sam", " Mei "], people), ["Sam", " Mei "]);
+  assert.deepEqual(guestsBesides(["Anousha Kapoor"], people), ["Anousha Kapoor"]);
+  assert.deepEqual(guestsBesides([], people), []);
 });

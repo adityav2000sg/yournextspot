@@ -166,3 +166,27 @@ export function friendForName(typed: string, friends: { id: string; displayName:
   const theirs = normName(byFirst[0].displayName!).split(" ").slice(1).join(" ");
   return !rest || theirs.startsWith(rest) ? byFirst[0].id : null;
 }
+
+/**
+ * The typed-in names on a shared visit that aren't someone already in it. Older apps sent a tagged friend's first
+ * name ("Anousha") as a guest next to the friend herself, so the table showed her twice, once as "Not on Chili
+ * yet". A guest whose name is a member's whole name, or a member's first name, is that member. Repeats go too.
+ */
+export function guestsBesides(guests: string[], people: { displayName: string | null }[]): string[] {
+  const whole = new Set<string>();
+  const firsts = new Set<string>();
+  for (const p of people) {
+    const n = normName(p.displayName ?? "");
+    if (!n) continue;
+    whole.add(n);
+    firsts.add(n.split(" ")[0]);
+  }
+  const seen = new Set<string>();
+  return guests.filter((g) => {
+    const n = normName(g);
+    if (!n || whole.has(n) || firsts.has(n)) return false;
+    if (seen.has(n)) return false;
+    seen.add(n);
+    return true;
+  });
+}

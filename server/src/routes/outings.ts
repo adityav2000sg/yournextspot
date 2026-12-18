@@ -11,7 +11,7 @@ import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -111,7 +111,8 @@ async function outingView(outingId: string, viewerId: string) {
     place: o.place,
     visitDate: o.visitDate,
     moment: o.moment,
-    guests: o.guests,
+    // Anyone at the table by account isn't listed again as a typed-in name (you included).
+    guests: guestsBesides(o.guests, o.members.map((m) => m.user)),
     you: { status: mine.status, clientKey: mine.visitClientKey },
     invitedBy: inviter && !blocked.has(inviter.id) ? person(inviter) : null,
     people: shown.filter((m) => m.userId !== viewerId).map((m) => {
@@ -202,6 +203,12 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   const inIt = new Set(members.map((m) => m.userId));
   const allowed = friendIds.filter((id) => inIt.has(id) || (friends.has(id) && !blocked.has(id)));
   const { add, remove } = reconcileTags(members, allowed, userId);
+  // A name that's someone at the table (a tagged friend's first name, or the editor's own) is that person, not a guest.
+  if (guests) {
+    const atTable = new Set([...members.map((m) => m.userId), ...add, userId].filter((id) => !remove.includes(id)));
+    const people = await prisma.user.findMany({ where: { id: { in: [...atTable] } }, select: { displayName: true } });
+    guests = guestsBesides(guests, people);
+  }
   if (remove.length) await prisma.outingMember.deleteMany({ where: { outingId, userId: { in: remove }, status: "invited" } });
   if (add.length) await prisma.outingMember.createMany({ data: add.map((id) => ({ outingId: outingId!, userId: id, invitedById: userId })), skipDuplicates: true });
 

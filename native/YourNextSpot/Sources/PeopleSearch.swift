@@ -43,7 +43,8 @@ extension Session {
 
     /// Saves your username, once and for good. Sending the same one again is harmless, so a lost answer can be retried.
     func setUsername(_ name: String) async -> UsernameAnswer {
-        struct Body: Encodable { let username: String }
+        /// `usernameConfirmed`: they were told it's for good and said yes. 1.3.5 saved without asking, so it never sends it.
+        struct Body: Encodable { let username: String; let usernameConfirmed = true }
         struct R: Decodable { let user: MeUser }
         do {
             let (status, data) = try await API.sendReading("PATCH", "/me", body: Body(username: name))

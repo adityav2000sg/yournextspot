@@ -108,6 +108,8 @@ model User {
   founder                Boolean         @default(false)
   // @name for people search: 3-20 of a-z 0-9 _ . (stored lowercase). Null until they pick one.
   username               String?         @unique
+  // Set when they confirm it on the "yours for good" screen (1.3.6+). Until then (1.3.5 saves) it can still change.
+  usernameLockedAt       DateTime?
   // Activity: items newer than this are "unseen".
   activitySeenAt         DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,

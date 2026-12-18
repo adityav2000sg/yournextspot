@@ -183,6 +183,9 @@ struct PlacePage: View {
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         .task {
+            #if !APPCLIP
+            OutNow.placeOpened(place)
+            #endif
             #if DEBUG
             // Screenshots: open the edit sheet on the latest visit here, optionally with an order typed before dishes were itemised.
             if Launch.once("-edit"), var v = history.first {

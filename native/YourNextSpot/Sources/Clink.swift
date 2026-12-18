@@ -223,7 +223,7 @@ struct ClinkView: View {
             }
             Circle().fill(Ember.fill).frame(width: 120, height: 120)
                 .shadow(color: Ember.glow.opacity(0.4 + link.closeness * 0.5), radius: 30 + link.closeness * 40)
-                .overlay { Image("Logo").resizable().scaledToFit().padding(28).opacity(0.95) }
+                .overlay { Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().padding(34).foregroundStyle(Ember.cream) }
                 .opacity(friend == nil ? 1 : 0)
                 .animation(.spring(response: 0.3), value: link.closeness)
         }

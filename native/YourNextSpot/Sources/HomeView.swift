@@ -213,7 +213,8 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
-            .toolbar(.visible, for: .tabBar)
+            // With a page open, that page decides: forcing it here kept the bar over pages that hide it.
+            .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .task { await CalendarWatch.shared.scan(store: store) }

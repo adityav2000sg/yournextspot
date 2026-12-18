@@ -1153,7 +1153,9 @@ struct MomentView: View {
             }
             .ignoresSafeArea()
         }
-        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
+        // The rating's colour fills the screen in both modes, so the clock stays white.
+        .preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         .task { await play() }
     }
 

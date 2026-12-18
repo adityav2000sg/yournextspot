@@ -220,6 +220,24 @@ extension View {
     }
 }
 
+extension View {
+    /// A full screen that is dark in both modes: its colours, and a white clock and battery to match.
+    func alwaysDarkScreen() -> some View {
+        environment(\.colorScheme, .dark).preferredColorScheme(.dark)
+    }
+    /// For a screen opened from an always-dark one: back to the look chosen in Profile. "nil" doesn't reset a
+    /// presented screen, so System is resolved to the phone's own setting.
+    func chosenAppearance() -> some View { modifier(ChosenAppearance()) }
+}
+
+private struct ChosenAppearance: ViewModifier {
+    @AppStorage("appearance") private var appearance = 2
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
+                                     : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
+    }
+}
+
 // MARK: - Motion
 
 /// Buttons and cards give a little under your thumb, with a light tap, and settle back heavily.

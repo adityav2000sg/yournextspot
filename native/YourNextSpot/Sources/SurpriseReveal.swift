@@ -540,7 +540,7 @@ struct SurpriseReveal: View {
         .accessibilityAction(named: "Skip") { if stage == .tunnel { skip() } }
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
-        .environment(\.colorScheme, .dark)
+        .alwaysDarkScreen()
         .statusBarHidden(stage == .tunnel || stage == .exit)
         .onAppear {
             guard run == 0 else { return }

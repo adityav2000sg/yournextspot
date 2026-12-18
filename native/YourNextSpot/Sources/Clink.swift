@@ -201,7 +201,7 @@ struct ClinkView: View {
             .allowsHitTesting(false)
             content
         }
-        .environment(\.colorScheme, .dark)
+        .alwaysDarkScreen()
         .overlay(alignment: .topTrailing) {
             CloseButton { link.stop(); dismiss() }.padding(16)
         }

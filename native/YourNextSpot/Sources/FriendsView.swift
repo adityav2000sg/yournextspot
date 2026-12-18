@@ -172,7 +172,8 @@ struct FriendsView: View {
                 FriendVisitView(visit: t.visit).modifier(TakeZoom(id: t.visit.id))
             }
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
-            .toolbar(.visible, for: .tabBar)
+            // With a page open, that page decides: forcing it here kept the bar over pages that hide it.
+            .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
             .sheet(isPresented: $showProfile) { ProfileView() }
             .sheet(isPresented: $adding, onDismiss: { Task { await store.pullFriends() } }) { AddFriendsSheet() }
             .alert("Join a Showdown", isPresented: $codingShowdown) {

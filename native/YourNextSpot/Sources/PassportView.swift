@@ -4,6 +4,8 @@ import SwiftUI
 struct PassportView: View {
     @EnvironmentObject var store: Store
     @State private var filter: Experience? = Launch.value("-filter").flatMap(Experience.init(rawValue:))
+    /// Pages opened on top of Passport.
+    @State private var path = NavigationPath()
     @State private var showSearch = false
     @State private var showProfile = false
     @State private var showWrapped = Launch.has("-wrapped")
@@ -32,7 +34,7 @@ struct PassportView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
           GeometryReader { outer in
             ScrollView {
                 TidyStack(spacing: 0) {
@@ -112,7 +114,8 @@ struct PassportView: View {
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
-            .toolbar(.visible, for: .tabBar)
+            // With a page open, that page decides: forcing it here kept the bar over pages that hide it.
+            .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
             .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)).zoomFrom("hottakes") }

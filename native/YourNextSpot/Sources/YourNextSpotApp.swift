@@ -14,6 +14,7 @@ struct YourNextSpotApp: App {
         #if !APPCLIP
         WatchBridge.shared.start()
         WidgetBridge.shared.start()
+        OutNow.install()
         #endif
     }
     var body: some Scene {
@@ -180,6 +181,9 @@ struct RootView: View {
         .onChange(of: phase) { _, p in
             if p == .active {
                 trips.endStale()
+                #if !APPCLIP
+                OutNow.tidy()
+                #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
                 if Date.now.timeIntervalSince(lastMeRefresh) > 300 {
                     lastMeRefresh = .now

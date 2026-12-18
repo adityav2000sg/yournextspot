@@ -387,11 +387,14 @@ struct WrappedView: View {
         if let n1 = d.number1 {
             add({
                 GeometryReader { g in
+                    // The picture ends where the words begin: they need 480pt with a two-line name.
+                    let tall = g.size.height * 0.64, art = max(200, min(tall, g.size.height - 480))
                     ZStack(alignment: .top) {
-                        PlaceThumb(place: n1.place, size: CGSize(width: g.size.width, height: g.size.height * 0.64), corner: 0, hero: true)
-                            .frame(width: g.size.width, height: g.size.height * 0.64).clipped()
+                        PlaceThumb(place: n1.place, size: CGSize(width: g.size.width, height: tall), corner: 0, hero: true,
+                                   artTop: g.size.height > 700 ? 130 : 90)
+                            .frame(width: g.size.width, height: art).clipped()
                             .overlay(LinearGradient(stops: [.init(color: HT.char.opacity(0.6), location: 0), .init(color: HT.char.opacity(0), location: 0.24),
-                                                            .init(color: HT.char.opacity(0), location: 0.5), .init(color: HT.char, location: 1)],
+                                                            .init(color: HT.char.opacity(0), location: 0.7), .init(color: HT.char, location: 1)],
                                                     startPoint: .top, endPoint: .bottom))
                         HTGlow(at: .bottom, radius: 420, strength: 0.55)
                     }

@@ -1,0 +1,125 @@
+import ActivityKit
+import WidgetKit
+import SwiftUI
+import AppIntents
+
+/// The Lock Screen and Dynamic Island while you're out (see Shared/OutNow.swift). Ember Night on every phone: it's
+/// the face other people see on the table.
+struct OutNowLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: OutNowAttributes.self) { ctx in
+            OutNowLock(ctx: ctx)
+                .activityBackgroundTint(Color(red: 0.043, green: 0.031, blue: 0.027))
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { ctx in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    OutMark(kind: ctx.attributes.kind, size: 40).padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(ctx.state.verdict == nil ? "Out at" : "Logged").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        Text(ctx.attributes.name).font(.custom("BricolageDisplay-SemiBold", size: 19)).lineLimit(1).foregroundStyle(.white)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    OutVerdicts(ctx: ctx).padding(.top, 6)
+                }
+            } compactLeading: {
+                OutMark(kind: ctx.attributes.kind, size: 22)
+            } compactTrailing: {
+                if let v = ctx.state.verdict { Image(systemName: OutStyle.symbol(v)).foregroundStyle(OutStyle.colour(v)) }
+                else { Text(ctx.attributes.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).frame(maxWidth: 64).foregroundStyle(OutStyle.ember) }
+            } minimal: {
+                OutMark(kind: ctx.attributes.kind, size: 20)
+            }
+            .keylineTint(OutStyle.ember)
+            .widgetURL(URL(string: "yournextspot://place/\(ctx.attributes.placeID)"))
+        }
+    }
+}
+
+private struct OutNowLock: View {
+    let ctx: ActivityViewContext<OutNowAttributes>
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                OutMark(kind: ctx.attributes.kind, size: 44)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(ctx.state.verdict == nil ? "How is it?" : "Logged").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                    Text(ctx.attributes.name).font(.custom("BricolageDisplay-SemiBold", size: 22)).lineLimit(1).foregroundStyle(.white)
+                }
+                Spacer(minLength: 0)
+                if ctx.state.verdict == nil {
+                    Text(ctx.attributes.since, style: .relative).font(.system(size: 13, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.trailing).frame(maxWidth: 80)
+                }
+            }
+            OutVerdicts(ctx: ctx)
+        }
+        .padding(16)
+        .background(alignment: .topLeading) {
+            // A low ember glow behind the mark.
+            RadialGradient(colors: [OutStyle.ember.opacity(0.45), .clear], center: UnitPoint(x: 0.08, y: 0.15), startRadius: 0, endRadius: 220)
+        }
+    }
+}
+
+/// Five verdicts in a row: tap one and it's logged. Once rated, the chosen one stays lit and the rest fade.
+private struct OutVerdicts: View {
+    let ctx: ActivityViewContext<OutNowAttributes>
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...5, id: \.self) { v in
+                let on = ctx.state.verdict == v
+                Button(intent: OutNowVerdictIntent(placeID: ctx.attributes.placeID, verdict: v)) {
+                    VStack(spacing: 4) {
+                        Image(systemName: OutStyle.symbol(v)).font(.system(size: 15, weight: .bold))
+                            .frame(width: 34, height: 34)
+                            .background(OutStyle.colour(v), in: Circle())
+                            .foregroundStyle(.white)
+                        Text(OutStyle.word(v)).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .opacity(ctx.state.verdict == nil || on ? 1 : 0.25)
+                }
+                .buttonStyle(.plain)
+                .disabled(ctx.state.verdict != nil)
+            }
+        }
+    }
+}
+
+/// The Chili mark in its kind's finish, glowing.
+private struct OutMark: View {
+    let kind: String
+    let size: CGFloat
+    var body: some View {
+        Circle()
+            .fill(RadialGradient(colors: OutStyle.finish(kind), center: UnitPoint(x: 0.3, y: 0.15), startRadius: 0, endRadius: size))
+            .overlay(Image(uiImage: UIImage(named: "OutGlyph") ?? UIImage()).resizable().scaledToFit().padding(size * 0.24))
+            .frame(width: size, height: size)
+            .shadow(color: OutStyle.finish(kind)[1].opacity(0.7), radius: size * 0.25)
+    }
+}
+
+enum OutStyle {
+    static let ember = Color(red: 0.94, green: 0.263, blue: 0.227)
+    static func finish(_ kind: String) -> [Color] {
+        switch kind {
+        case "coffee": [Color(red: 1, green: 0.82, blue: 0.48), Color(red: 0.88, green: 0.60, blue: 0.16), Color(red: 0.43, green: 0.25, blue: 0.04)]
+        case "bar": [Color(red: 0.85, green: 0.96, blue: 0.48), Color(red: 0.44, green: 0.66, blue: 0.06), Color(red: 0.12, green: 0.23, blue: 0.02)]
+        default: [Color(red: 1, green: 0.54, blue: 0.36), Color(red: 0.90, green: 0.19, blue: 0.25), Color(red: 0.37, green: 0.04, blue: 0.08)]
+        }
+    }
+    static func symbol(_ v: Int) -> String { ["xmark", "minus", "hand.thumbsup.fill", "arrow.uturn.backward", "heart.fill"][max(0, min(4, v - 1))] }
+    static func colour(_ v: Int) -> Color {
+        [Color(red: 0.42, green: 0.39, blue: 0.36), Color(red: 0.33, green: 0.49, blue: 0.15), Color(red: 0.60, green: 0.45, blue: 0.07),
+         Color(red: 0.78, green: 0.20, blue: 0.16), Color(red: 0.56, green: 0.06, blue: 0.12)][max(0, min(4, v - 1))]
+    }
+    static func word(_ v: Int) -> String {
+        [String(localized: "Never"), String(localized: "Meh"), String(localized: "Solid"), String(localized: "Go back"), String(localized: "Obsessed")][max(0, min(4, v - 1))]
+    }
+}

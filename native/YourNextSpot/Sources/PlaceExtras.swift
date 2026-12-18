@@ -760,6 +760,8 @@ struct PlaceThumb: View {
     var hero = false
     /// Show a small "Google" credit when the picture is Google's (Google asks for one).
     var googleMark = false
+    /// Room kept clear above a hero's drawing, for controls that sit over it. A photo still fills the frame.
+    var artTop: CGFloat = 0
     @State private var image: UIImage?
     @State private var fromGoogle = false
     /// After a moment, stop shimmering (it reads as "still loading") and show the calm category tile instead.
@@ -781,12 +783,13 @@ struct PlaceThumb: View {
                     .transition(.opacity)
             } else if hero, image == nil || !real {
                 // A hero waits on its own art, so nothing moves when the picture lands: a photo fades in over it.
-                HeroArt(experience: place.experience)
+                HeroArt(experience: place.experience, topInset: artTop)
             } else if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else {
-                // No picture (yet): the place's kind at work. A photo fades in over it when one arrives.
-                PlaceholderScene(kind: place.experience)
+                // No picture (yet). Big: the place's kind at work. Small (rows, decks): the place's own lettered tile,
+                // so a list of spots doesn't repeat one drawing. A photo fades in over either when one arrives.
+                if size.width >= 240 { PlaceholderScene(kind: place.experience) } else { PlaceTile(place: place, corner: corner) }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -828,7 +831,8 @@ struct HeroArt: View {
     let experience: Experience
     /// Pictures rendered once (share cards, notifications) pass false: a still frame.
     var animates = true
-    var body: some View { PlaceholderScene(kind: experience, animates: animates) }
+    var topInset: CGFloat = 0
+    var body: some View { PlaceholderScene(kind: experience, animates: animates, topInset: topInset) }
 }
 
 /// A gentle moving highlight, for anything still loading.

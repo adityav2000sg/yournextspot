@@ -242,9 +242,7 @@ struct SDFace: View {
     var ring: Color? = nil
     var body: some View {
         let p = SDPlayer(id: name, name: name, swiped: false, offered: 0)
-        Text(p.initial).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Theme.avatar(p.hue), in: Circle())
+        Monogram(initial: p.initial, hue: p.hue, size: size)
             .overlay { if let ring { Circle().strokeBorder(ring, lineWidth: 3).padding(-5) } }
     }
 }

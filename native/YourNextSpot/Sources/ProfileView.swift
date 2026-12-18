@@ -482,6 +482,9 @@ struct AppearancePage: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            #if !APPCLIP
+            Section("App icon") { AppIconPicker() }
+            #endif
         }
     }
 }

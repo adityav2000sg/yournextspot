@@ -9,6 +9,7 @@ struct ChiliWidgets: WidgetBundle {
         NextSpotWidget()
         FriendFindsWidget()
         ShowdownLiveActivity()
+        OutNowLiveActivity()
         LogSpotControl()
         LogSpotAccessory()
     }
@@ -75,59 +76,66 @@ private struct LogSpotAccessoryView: View {
     }
 }
 
-private let chilli = Color(red: 0.898, green: 0.263, blue: 0.176)
 
+/// The Showdown on the Lock Screen and in the Island, in Ember Night like Out at.
 struct ShowdownLiveActivity: Widget {
+    private static let emberDisc = RadialGradient(colors: OutStyle.finish("restaurant"), center: UnitPoint(x: 0.3, y: 0.15), startRadius: 0, endRadius: 48)
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShowdownAttributes.self) { ctx in
             HStack(spacing: 14) {
-                Text("VS").font(.system(size: 18, weight: .heavy)).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).background(chilli, in: Circle())
+                Text("VS").font(.custom("BricolageDisplay-SemiBold", size: 18)).foregroundStyle(.white)
+                    .frame(width: 48, height: 48).background(Self.emberDisc, in: Circle())
+                    .shadow(color: OutStyle.ember.opacity(0.6), radius: 10)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ctx.state.winner == nil ? "Chili Showdown · \(ctx.state.players) playing" : "The group has spoken")
-                        .font(.system(size: 14)).foregroundStyle(Color(white: 0.4))
-                    Text(ctx.state.winner ?? ctx.state.stage).font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.12, green: 0.1, blue: 0.09)).lineLimit(1)
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                    Text(ctx.state.winner ?? ctx.state.stage).font(.custom("BricolageDisplay-SemiBold", size: 21))
+                        .foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if ctx.state.winner == nil, let end = ctx.state.endsAt, end > .now {
                     Text(timerInterval: Date.now...end, countsDown: true)
-                        .font(.system(size: 28, weight: .semibold).monospacedDigit()).foregroundStyle(chilli)
+                        .font(.system(size: 28, weight: .semibold).monospacedDigit()).foregroundStyle(OutStyle.ember)
                         .multilineTextAlignment(.trailing).frame(width: 80)
                 }
             }
             .padding(16)
-            .activityBackgroundTint(Color(red: 1, green: 0.96, blue: 0.92))
+            .background(alignment: .leading) {
+                RadialGradient(colors: [OutStyle.ember.opacity(0.4), .clear], center: UnitPoint(x: 0.08, y: 0.5), startRadius: 0, endRadius: 200)
+            }
+            .activityBackgroundTint(Color(red: 0.043, green: 0.031, blue: 0.027))
+            .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { ctx in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text("VS").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
-                        .frame(width: 40, height: 40).background(chilli, in: Circle())
+                    Text("VS").font(.custom("BricolageDisplay-SemiBold", size: 15)).foregroundStyle(.white)
+                        .frame(width: 40, height: 40).background(Self.emberDisc, in: Circle())
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ctx.state.winner == nil ? "Showdown" : "Winner").font(.system(size: 13)).foregroundStyle(.secondary)
-                        Text(ctx.state.winner ?? ctx.state.stage).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                        Text(ctx.state.winner == nil ? "Showdown" : "Winner").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        Text(ctx.state.winner ?? ctx.state.stage).font(.custom("BricolageDisplay-SemiBold", size: 18)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if ctx.state.winner == nil, let end = ctx.state.endsAt, end > .now {
                         Text(timerInterval: Date.now...end, countsDown: true).font(.system(size: 17, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(chilli).frame(width: 52, alignment: .trailing)
+                            .foregroundStyle(OutStyle.ember).frame(width: 52, alignment: .trailing)
                     }
                 }
             } compactLeading: {
-                Text("VS").font(.system(size: 12, weight: .heavy)).foregroundStyle(chilli)
+                Text("VS").font(.custom("BricolageDisplay-SemiBold", size: 12)).foregroundStyle(OutStyle.ember)
             } compactTrailing: {
                 if ctx.state.winner == nil, let end = ctx.state.endsAt, end > .now {
-                    Text(timerInterval: Date.now...end, countsDown: true).monospacedDigit().frame(width: 40).foregroundStyle(chilli)
+                    Text(timerInterval: Date.now...end, countsDown: true).monospacedDigit().frame(width: 40).foregroundStyle(OutStyle.ember)
                 } else {
-                    Image(systemName: "flame.fill").foregroundStyle(chilli)
+                    Image(systemName: "flame.fill").foregroundStyle(OutStyle.ember)
                 }
             } minimal: {
-                Image(systemName: "flame.fill").foregroundStyle(chilli)
+                Image(systemName: "flame.fill").foregroundStyle(OutStyle.ember)
             }
+            .keylineTint(OutStyle.ember)
             .widgetURL(URL(string: "yournextspot://showdown/\(ctx.attributes.code)"))
         }
     }

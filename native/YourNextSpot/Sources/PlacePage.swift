@@ -183,6 +183,9 @@ struct PlacePage: View {
         }
         .fullScreenCover(item: $sharing) { c in ShareComposer(content: c) }
         .task {
+            #if !APPCLIP
+            OutNow.placeOpened(place)
+            #endif
             #if DEBUG
             // Screenshots: open the edit sheet on the latest visit here, optionally with an order typed before dishes were itemised.
             if Launch.once("-edit"), var v = history.first {
@@ -735,9 +738,7 @@ struct Avatar: View {
             if let photo = avatars.image(for: friend.id, version: friend.avatarVersion) {
                 Image(uiImage: photo).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
             } else {
-                Text(friend.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: size, height: size)
-                    .background(Theme.avatar(friend.hue), in: Circle())
+                Monogram(initial: friend.initials, hue: friend.hue, size: size)
             }
         }
         .task(id: friend.avatarVersion) { await avatars.load(friend.id, version: friend.avatarVersion) }

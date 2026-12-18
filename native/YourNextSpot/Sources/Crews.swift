@@ -480,6 +480,7 @@ struct CrewView: View {
         }
         .background(Theme.ground)
         .navigationTitle(crew?.name ?? String(localized: "Crew"))
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .solidTopEdge()

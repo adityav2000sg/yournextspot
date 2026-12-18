@@ -77,10 +77,7 @@ struct ProfilePhotoButton: View {
                     if let photo {
                         Image(uiImage: photo).resizable().scaledToFill()
                     } else {
-                        Group { if initial.isEmpty { Image(systemName: "person.fill") } else { Text(initial) } }
-                            .font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(EmberFill(shape: Rectangle(), glow: false))
+                        Monogram(initial: initial, hue: Monogram.hue(for: session.user?.id ?? ""), size: size)
                     }
                 }
                 .frame(width: size, height: size).clipShape(Circle())

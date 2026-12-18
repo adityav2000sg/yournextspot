@@ -1059,6 +1059,13 @@ struct MomentView: View {
                 .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)
 
+                // The Drop: a new place climbs your ranking to where it landed.
+                if climbs {
+                    RankClimb(place: place, ranked: store.ranked(place.experience), go: stage >= 2)
+                        .padding(.top, 18)
+                        .opacity(stage >= 2 ? 1 : 0)
+                }
+
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     ForEach(Array(shownTiles.enumerated()), id: \.offset) { i, t in
                         MomentTile(value: t.value, label: t.label, icon: t.icon)
@@ -1137,16 +1144,18 @@ struct MomentView: View {
                 bg
                 Color.clear
                     .overlay(VisitPhoto(visit: visit, corner: 0))
-                    .scaleEffect(breathe ? 1.5 : 1.35)
+                    // Only the zoom breathes: animating the whole background also animated its width, leaving bars at the sides.
+                    .animation(.easeInOut(duration: 6).repeatForever()) { $0.scaleEffect(breathe ? 1.5 : 1.35) }
                     .blur(radius: 50)
                     .opacity(0.55)
                     .clipped()
                 LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
             }
             .ignoresSafeArea()
-            .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
         }
-        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
+        // The rating's colour fills the screen in both modes, so the clock stays white.
+        .preferredColorScheme(.dark)
+        .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         .task { await play() }
     }
 
@@ -1201,6 +1210,12 @@ struct MomentView: View {
                 .padding(18)
                 .allowsHitTesting(false)
             }
+    }
+
+    /// Worked out once, so the climb doesn't vanish if the ranking shifts while you look at it.
+    @State private var climbFrozen: Bool?
+    private var climbs: Bool {
+        climbFrozen ?? (result.firstTime && RankClimb.worthShowing(rating: visit.rating, place: place, ranked: store.ranked(place.experience)))
     }
 
     /// The poster says exactly what the scoreboard says.
@@ -1278,6 +1293,7 @@ struct MomentView: View {
         count = max(0, result.spotNumber - 1)
         frozen = tiles
         frozenHeadline = headline
+        climbFrozen = climbs
         breathe = !still
         try? await Task.sleep(for: .milliseconds(120))
         withAnimation(Weight.settle) { stage = 1 }

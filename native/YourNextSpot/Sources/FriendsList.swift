@@ -177,6 +177,7 @@ struct AddFriendsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 28) {
+                    if search.isEmpty { UsernameCard() }
                     PeopleSearch(query: $search)
                     // Out of the way while you're searching.
                     if search.isEmpty {

@@ -13,74 +13,215 @@ enum Username {
     static func valid(_ s: String) -> Bool { s.range(of: "^[a-z0-9_.]{3,20}$", options: .regularExpression) != nil }
 }
 
+/// Why a username didn't go through, in your language.
+enum UsernameAnswer: Equatable {
+    case fine, taken, refused, locked, failed(String)
+    var problem: String? {
+        switch self {
+        case .fine: nil
+        case .taken: String(localized: "That one's taken. Try another.")
+        case .refused: String(localized: "That one can't be used. Try another.")
+        case .locked: String(localized: "You already have a username, and it's yours for good.")
+        case .failed(let m): m
+        }
+    }
+}
+
 extension Session {
-    /// Saves your username. nil when it worked, otherwise what to say.
-    func setUsername(_ name: String) async -> String? {
+    private struct Refusal: Decodable { let code: String? }
+
+    /// Can you have this one? Asked before the confirm, so nobody confirms a name that's gone.
+    func checkUsername(_ name: String) async -> UsernameAnswer {
+        struct R: Decodable { let ok: Bool; let error: String?; let code: String? }
+        do {
+            let r: R = try await API.call("GET", "/username/check", query: ["u": name])
+            if r.ok { return .fine }
+            if r.code == "usernameLocked" { await refresh(); return .locked }
+            return r.error?.contains("taken") == true ? .taken : .refused
+        } catch { return .failed(error.localizedDescription) }
+    }
+
+    /// Saves your username, once and for good. Sending the same one again is harmless, so a lost answer can be retried.
+    func setUsername(_ name: String) async -> UsernameAnswer {
         struct Body: Encodable { let username: String }
         struct R: Decodable { let user: MeUser }
         do {
             let (status, data) = try await API.sendReading("PATCH", "/me", body: Body(username: name))
             switch status {
             case 200..<300:
-                guard let r = try? JSONDecoder.api.decode(R.self, from: data), r.user.username == name else { return APIError.decoding.errorDescription }
+                guard let r = try? JSONDecoder.api.decode(R.self, from: data), r.user.username == name else {
+                    return .failed(APIError.decoding.localizedDescription)
+                }
                 save(r.user)
-                return nil
-            case 409: return String(localized: "That one's taken. Try another.")
-            case 400, 422: return String(localized: "That one can't be used. Try another.")
-            default: return APIError.busy
+                return .fine
+            case 409:
+                // Set already, maybe on another phone: show the one you have.
+                if (try? JSONDecoder.api.decode(Refusal.self, from: data))?.code == "usernameLocked" { await refresh(); return .locked }
+                return .taken
+            case 400, 422: return .refused
+            default: return .failed(APIError.busy)
             }
-        } catch { return error.localizedDescription }
+        } catch { return .failed(error.localizedDescription) }
     }
 }
 
+/// Picking it: type one, we check it's free, then you confirm. It can't be changed afterwards.
 struct UsernamePage: View {
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var problem: String?
-    @State private var saving = false
+    @State private var checking = false
+    @State private var confirming: Pick?
     @FocusState private var typing: Bool
+    private struct Pick: Identifiable { let id: String }
 
     var body: some View {
         let name = Username.clean(text)
         SettingsPage(String(localized: "Username")) {
-            Section {
-                HStack(spacing: 4) {
-                    Text(verbatim: "@").foregroundStyle(.secondary)
-                    TextField("yourname", text: $text)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
-                        .submitLabel(.done).focused($typing)
-                        .onSubmit { save() }
-                        .onChange(of: text) { _, t in
-                            let c = Username.clean(t)
-                            if c != t { text = c }
-                            problem = nil
-                        }
-                }
-                Button { save() } label: {
-                    HStack { Text("Save"); if saving { Spacer(); ProgressView() } }
-                }
-                .disabled(saving || !Username.valid(name) || name == session.user?.username)
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let problem { Text(problem).foregroundStyle(Color.red) }
-                    Text("3 to 20 letters, numbers, dots or underscores. Once you pick one, anyone on Chili can find you by it or your name. They still have to ask, and you say yes.")
+            if let mine = session.user?.username {
+                Section {
+                    HStack {
+                        Text(verbatim: "@" + mine).fontWeight(.semibold)
+                        Spacer()
+                        Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                } footer: { Text("Yours for good. It can't be changed.") }
+            } else {
+                Section {
+                    HStack(spacing: 4) {
+                        Text(verbatim: "@").foregroundStyle(.secondary)
+                        TextField("yourname", text: $text)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
+                            .submitLabel(.continue).focused($typing)
+                            .onSubmit { check() }
+                            .onChange(of: text) { _, t in
+                                let c = Username.clean(t)
+                                if c != t { text = c }
+                                problem = nil
+                            }
+                            .disabled(checking)
+                    }
+                    Button { check() } label: {
+                        HStack { Text("Continue"); if checking { Spacer(); ProgressView() } }
+                    }
+                    .disabled(checking || !Username.valid(name))
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let problem { Text(problem).foregroundStyle(Color.red) }
+                        Text("You only pick once, so choose one you'll keep.").fontWeight(.semibold)
+                        Text("3 to 20 letters, numbers, dots or underscores. Once you pick one, anyone on Chili can find you by it or your name. They still have to ask, and you say yes.")
+                    }
                 }
             }
         }
-        .onAppear { text = session.user?.username ?? ""; typing = text.isEmpty }
+        .onAppear { if session.user?.username == nil { typing = true } }
+        .sheet(item: $confirming, onDismiss: { if session.user?.username != nil { dismiss() } }) { p in
+            UsernameConfirm(name: p.id) { why in problem = why }
+        }
     }
 
-    private func save() {
+    private func check() {
         let name = Username.clean(text)
-        guard !saving, Username.valid(name), name != session.user?.username else { return }
+        guard !checking, session.user?.username == nil, Username.valid(name) else { return }
+        checking = true
+        typing = false
+        Task {
+            let answer = await session.checkUsername(name)
+            checking = false
+            problem = answer.problem
+            if answer == .fine { confirming = Pick(id: name) }
+        }
+    }
+}
+
+/// The second step: the name, big, and that it's for good. Only Confirm saves.
+private struct UsernameConfirm: View {
+    let name: String
+    /// It didn't go through: back to the page, which says why.
+    var failed: (String) -> Void
+    @EnvironmentObject var session: Session
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(verbatim: "@" + name).font(Typo.display(38)).tracking(-1).hotText()
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text("@\(name) is yours for good. You can't change it later.")
+                        .font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: 10) {
+                    EmberButton(title: saving ? String(localized: "Saving…") : String(localized: "Confirm")) { confirm() }
+                    Button { dismiss() } label: { Text("Go back").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glass(height: 50))
+                }
+                .disabled(saving)
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 36).padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.ground)
+        .presentationDetents([.height(330), .large])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(saving)
+    }
+
+    private func confirm() {
+        guard !saving else { return }
         saving = true
         Task {
-            problem = await session.setUsername(name)
+            let answer = await session.setUsername(name)
             saving = false
-            if problem == nil {
+            if let why = answer.problem { failed(why) } else {
+                Haptics.verdictSaved()
                 Store.shared.banner = String(localized: "You're @\(name) on Chili.")
-                dismiss()
+            }
+            dismiss()
+        }
+    }
+}
+
+/// "Set your username", at the top of Friends and Add friends until you have one. Not now puts it away for three days.
+struct UsernameCard: View {
+    @EnvironmentObject var session: Session
+    @AppStorage("username.later") private var later = 0.0
+    @State private var leaving = false
+    @State private var picking = false
+    private var resting: Bool { Date.now.timeIntervalSince1970 - later < 3 * 86_400 }
+
+    var body: some View {
+        // Stays while its sheet is open, so saving a username doesn't pull the sheet away mid-close.
+        Group {
+            if session.signedIn, let u = session.user, u.username == nil || picking, !AppConfig.demo, !resting, !leaving {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Set your username").font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                        Text("It's how friends find you on Chili. You only pick once, so get yours before someone else does.")
+                            .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 10) {
+                        EmberButton(title: String(localized: "Pick yours"), icon: "at", height: 44, wide: false) { picking = true }
+                        Button("Not now") {
+                            // A saved setting changes outside the animation, so it's written once the card has gone.
+                            withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { later = Date.now.timeIntervalSince1970; leaving = false }
+                        }
+                        .buttonStyle(.glass(height: 44))
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .transition(.opacity)
+            }
+        }
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                UsernamePage()
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { picking = false } } }
             }
         }
     }

@@ -1144,14 +1144,14 @@ struct MomentView: View {
                 bg
                 Color.clear
                     .overlay(VisitPhoto(visit: visit, corner: 0))
-                    .scaleEffect(breathe ? 1.5 : 1.35)
+                    // Only the zoom breathes: animating the whole background also animated its width, leaving bars at the sides.
+                    .animation(.easeInOut(duration: 6).repeatForever()) { $0.scaleEffect(breathe ? 1.5 : 1.35) }
                     .blur(radius: 50)
                     .opacity(0.55)
                     .clipped()
                 LinearGradient(colors: [bg.opacity(0.55), bg.opacity(0.8), bg], startPoint: .top, endPoint: .bottom)
             }
             .ignoresSafeArea()
-            .animation(.easeInOut(duration: 6).repeatForever(), value: breathe)
         }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent) }
         .task { await play() }

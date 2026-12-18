@@ -192,9 +192,10 @@ struct ClinkView: View {
             GeometryReader { g in
                 Ember.band
                     .frame(height: g.size.height * 1.3 * wave)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
+                    // Faded on the wave itself, so its leading edge glows out instead of ending in a hard line.
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.45), .init(color: .clear, location: 1)],
                                          startPoint: .top, endPoint: .bottom))
+                    .frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea()
             }
             .allowsHitTesting(false)
@@ -240,6 +241,7 @@ struct ClinkView: View {
                     .font(Typo.display(34)).multilineTextAlignment(.center)
                     .foregroundStyle(Ember.hotNight)
                     .contentTransition(.opacity)
+                    .padding(.horizontal, 32)
                 Text(subline).font(.system(.body)).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.7))
                     .padding(.horizontal, 32)
                 if let n = theirName, !link.canMeasure {

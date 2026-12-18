@@ -85,13 +85,14 @@ struct ProfileView: View {
                                     }
                                 }
                             }
-                            // Set once: after that it's shown, with a lock, and there's nothing to open.
-                            if let mine = session.user?.username {
+                            // Confirmed once: after that it's shown, with a lock, and there's nothing to open.
+                            if session.user?.hasFinalUsername == true, let mine = session.user?.username {
                                 EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username, for good")) {
                                     Image(systemName: "lock.fill").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityLabel("Can't be changed")
                                 }
                             } else {
-                                page("at", String(localized: "Set your username"), String(localized: "So friends can find you. You only pick once.")) { UsernamePage() }
+                                page("at", session.user?.username.map { "@" + $0 } ?? String(localized: "Set your username"),
+                                     session.user?.username == nil ? String(localized: "So friends can find you. You only pick once.") : String(localized: "Not final yet. Keep it or change it.")) { UsernamePage() }
                             }
                         }
                     }

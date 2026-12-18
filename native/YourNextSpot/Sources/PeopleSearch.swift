@@ -43,8 +43,8 @@ extension Session {
 
     /// Saves your username, once and for good. Sending the same one again is harmless, so a lost answer can be retried.
     func setUsername(_ name: String) async -> UsernameAnswer {
-        /// `usernameConfirmed`: they were told it's for good and said yes. 1.3.5 saved without asking, so it never sends it.
-        struct Body: Encodable { let username: String; let usernameConfirmed = true }
+        // `confirmUsername` is what locks it: they were told it's for good and said yes. 1.3.5 never asked, so never sent it.
+        struct Body: Encodable { let username: String; let confirmUsername = true }
         struct R: Decodable { let user: MeUser }
         do {
             let (status, data) = try await API.sendReading("PATCH", "/me", body: Body(username: name))
@@ -80,7 +80,7 @@ struct UsernamePage: View {
     var body: some View {
         let name = Username.clean(text)
         SettingsPage(String(localized: "Username")) {
-            if let mine = session.user?.username {
+            if session.user?.hasFinalUsername == true, let mine = session.user?.username {
                 Section {
                     HStack {
                         Text(verbatim: "@" + mine).fontWeight(.semibold)
@@ -110,21 +110,29 @@ struct UsernamePage: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         if let problem { Text(problem).foregroundStyle(Color.red) }
-                        Text("You only pick once, so choose one you'll keep.").fontWeight(.semibold)
+                        if let mine = session.user?.username {
+                            Text("You're @\(mine) for now. Keep it or change it, then it's yours for good.").fontWeight(.semibold)
+                        } else {
+                            Text("You only pick once, so choose one you'll keep.").fontWeight(.semibold)
+                        }
                         Text("3 to 20 letters, numbers, dots or underscores. Once you pick one, anyone on Chili can find you by it or your name. They still have to ask, and you say yes.")
                     }
                 }
             }
         }
-        .onAppear { if session.user?.username == nil { typing = true } }
-        .sheet(item: $confirming, onDismiss: { if session.user?.username != nil { dismiss() } }) { p in
+        .onAppear {
+            // Coming back from the confirm keeps what was typed.
+            if text.isEmpty { text = session.user?.username ?? "" }
+            if text.isEmpty { typing = true }
+        }
+        .sheet(item: $confirming, onDismiss: { if session.user?.hasFinalUsername == true { dismiss() } }) { p in
             UsernameConfirm(name: p.id) { why in problem = why }
         }
     }
 
     private func check() {
         let name = Username.clean(text)
-        guard !checking, session.user?.username == nil, Username.valid(name) else { return }
+        guard !checking, session.user?.hasFinalUsername != true, Username.valid(name) else { return }
         checking = true
         typing = false
         Task {
@@ -186,7 +194,7 @@ private struct UsernameConfirm: View {
     }
 }
 
-/// "Set your username", at the top of Friends and Add friends until you have one. Not now puts it away for three days.
+/// "Set your username", at the top of Friends and Add friends until you've confirmed one. Not now puts it away for three days.
 struct UsernameCard: View {
     @EnvironmentObject var session: Session
     @AppStorage("username.later") private var later = 0.0
@@ -194,18 +202,23 @@ struct UsernameCard: View {
     @State private var picking = false
     private var resting: Bool { Date.now.timeIntervalSince1970 - later < 3 * 86_400 }
 
+    /// No username, or one saved in 1.3.5 that was never confirmed.
+    private var wanted: Bool { session.user.map { $0.username == nil || $0.usernameLocked == false } ?? false }
+
     var body: some View {
         // Stays while its sheet is open, so saving a username doesn't pull the sheet away mid-close.
         Group {
-            if session.signedIn, let u = session.user, u.username == nil || picking, !AppConfig.demo, !resting, !leaving {
+            if session.signedIn, let u = session.user, wanted || picking, !AppConfig.demo, !resting, !leaving {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Set your username").font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
-                        Text("It's how friends find you on Chili. You only pick once, so get yours before someone else does.")
+                        Text(u.username.map { String(localized: "Keep @\($0)?") } ?? String(localized: "Set your username"))
+                            .font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                        Text(u.username == nil ? "It's how friends find you on Chili. You only pick once, so get yours before someone else does."
+                                               : "Your username isn't final yet. Keep it or change it, then it's yours for good.")
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: 10) {
-                        EmberButton(title: String(localized: "Pick yours"), icon: "at", height: 44, wide: false) { picking = true }
+                        EmberButton(title: u.username == nil ? String(localized: "Pick yours") : String(localized: "Keep or change"), icon: "at", height: 44, wide: false) { picking = true }
                         Button("Not now") {
                             // A saved setting changes outside the animation, so it's written once the card has gone.
                             withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { later = Date.now.timeIntervalSince1970; leaving = false }

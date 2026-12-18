@@ -98331,6 +98331,151 @@
           }
         }
       }
+    },
+    "You're @%@ for now. Keep it or change it, then it's yours for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De momento eres @%@. Quédatelo o cámbialo, y será tuyo para siempre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por enquanto você é @%@. Mantenha ou mude, e aí é seu para sempre."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por agora és @%@. Mantém ou muda, e depois é teu para sempre."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na razie to @%@. Zostaw lub zmień, a potem będzie twoja na zawsze."
+          }
+        }
+      }
+    },
+    "Keep @%@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Te quedas con @%@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter @%@?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter @%@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostawić @%@?"
+          }
+        }
+      }
+    },
+    "Your username isn't final yet. Keep it or change it, then it's yours for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu nombre de usuario aún no es definitivo. Quédatelo o cámbialo, y será tuyo para siempre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu nome de usuário ainda não é definitivo. Mantenha ou mude, e aí é seu para sempre."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu nome de utilizador ainda não é definitivo. Mantém ou muda, e depois é teu para sempre."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja nazwa użytkownika nie jest jeszcze ostateczna. Zostaw ją lub zmień, a potem będzie twoja na zawsze."
+          }
+        }
+      }
+    },
+    "Keep or change": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener o cambiar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter ou mudar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter ou mudar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostaw lub zmień"
+          }
+        }
+      }
+    },
+    "Not final yet. Keep it or change it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no es definitivo. Quédatelo o cámbialo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não é definitivo. Mantenha ou mude."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não é definitivo. Mantém ou muda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeszcze nieostateczna. Zostaw lub zmień."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

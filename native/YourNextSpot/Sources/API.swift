@@ -236,6 +236,9 @@ struct MeUser: Codable, Equatable {
     var memberNo: Int?
     /// What people can find you by, when you've picked one.
     var username: String?
+    /// Confirmed on "yours for good". A name saved in 1.3.5, which never said so, can still be changed until then.
+    var usernameLocked: Bool?
+    var hasFinalUsername: Bool { username != nil && usernameLocked == true }
     /// Chili's founder: every invite perk is theirs.
     var founder: Bool?
     /// People who joined Chili through you.

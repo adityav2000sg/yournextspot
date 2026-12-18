@@ -334,17 +334,17 @@ struct PassportData {
         // Crew
         // A stable order: most outings, then the most recent one, then the name, so ties never shuffle.
         var crewCount: [String: (name: String, n: Int, last: Date)] = [:]
+        // Counted by person, not by spelling: tagged friends, and typed names that are a friend, are that friend.
         for v in vs {
-            for raw in Set(v.with.map { $0.trimmingCharacters(in: .whitespaces) }) where !raw.isEmpty {
-                let k = raw.lowercased()
-                let c = crewCount[k] ?? (raw, 0, .distantPast)
-                crewCount[k] = (c.name, c.n + 1, max(c.last, v.visitDate))
+            for p in store.company(v) {
+                let c = crewCount[p.key] ?? (p.name, 0, .distantPast)
+                crewCount[p.key] = (c.name, c.n + 1, max(c.last, v.visitDate))
             }
         }
         let withs: [(String, Int)] = crewCount.values.sorted {
             $0.n != $1.n ? $0.n > $1.n : $0.last != $1.last ? $0.last > $1.last : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }.map { ($0.name, $0.n) }
-        let solo = vs.filter { $0.with.isEmpty }.count
+        let solo = vs.filter { store.company($0).isEmpty }.count
         let crewTitle = e == .coffee ? String(localized: "Café companion") : e == .bar ? String(localized: "Drinking buddy") : e == .restaurant ? String(localized: "Dinner date") : String(localized: "Partner in crime")
         // Each a whole phrase, so it can be translated and counted properly.
         func together(_ n: Int) -> String {
@@ -386,7 +386,7 @@ struct PassportData {
             crewTied = tied.prefix(3).map { friend($0.0) }
             crewFriend = nil
             let names = Set(tied.map { $0.0.lowercased() })
-            let oneOuting = vs.contains { v in names.isSubset(of: Set(v.with.map { $0.lowercased() })) }
+            let oneOuting = vs.contains { v in names.isSubset(of: Set(store.companyNames(v).map { $0.lowercased() })) }
             if n == 1, oneOuting {
                 // Everyone came to the same one: nobody's ahead, and saying so beats picking one at random.
                 crewName = String(localized: "Too close to call")

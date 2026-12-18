@@ -491,7 +491,7 @@ struct ReceiptSheet: View {
                                         .font(Typo.caption).foregroundStyle(Theme.amberText)
                                 }
                             }
-                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : emberRow)
+                            .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : Theme.card)
                             .onChange(of: it.name) { _, _ in it.unsure = false }
                             .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
@@ -499,7 +499,7 @@ struct ReceiptSheet: View {
                         Button { adding = true } label: {
                             Label("Missed anything? Add it", systemImage: "plus.circle.fill").font(Typo.headline).foregroundStyle(tint)
                         }
-                    } header: { Text("What's on the receipt") } footer: { Text("Swipe left to remove a line. Tap a name or price to fix it.") }
+                    } header: { Text("What's on the receipt").kicker().textCase(nil) } footer: { Text("Swipe left to remove a line. Tap a name or price to fix it.") }
                     if !charges.isEmpty || leftover > 0.01 {
                         Section {
                             ForEach($charges) { $c in
@@ -508,14 +508,14 @@ struct ReceiptSheet: View {
                                     Spacer()
                                     PriceField(value: $c.price, currency: cur)
                                 }
-                                .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : emberRow)
+                                .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : Theme.card)
                                 .onChange(of: c.price) { _, _ in c.unsure = false }
                             }
                             .onDelete { charges.remove(atOffsets: $0) }
                             Button { addingCharge = true } label: {
                                 Label("Add service, tax or a discount", systemImage: "plus.circle").font(Typo.secondary).foregroundStyle(tint)
                             }
-                        } header: { Text("Service, tax and the rest") } footer: {
+                        } header: { Text("Service, tax and the rest").kicker().textCase(nil) } footer: {
                             Text("Each charge on its own, as the receipt prints it. Discounts count as minus.")
                         }
                     }
@@ -526,7 +526,7 @@ struct ReceiptSheet: View {
                         HStack {
                             Text("Total").font(Typo.headline)
                             Spacer()
-                            Text(cur).foregroundStyle(.secondary)
+                            Text(cur).foregroundStyle(Ember.ink2)
                             TextField("0.00", text: $totalText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                                 .font(Typo.headline.monospacedDigit()).frame(maxWidth: 110)
                         }
@@ -545,29 +545,42 @@ struct ReceiptSheet: View {
                             choice(String(localized: "Pick what I had"), String(localized: "Service, tax and the rest shared out in proportion"), on: pickMine)
                         }
                         .accessibilityAddTraits(pickMine ? .isSelected : [])
-                    } header: { Text("How do you want to split it?") }
+                    } header: { Text("How do you want to split it?").kicker().textCase(nil) }
                     if pickMine {
-                        Section("Tap what you had") {
+                        Section {
                             ForEach(items) { it in
                                 Button { if mine.contains(it.id) { mine.remove(it.id) } else { mine.insert(it.id) } } label: {
                                     HStack {
                                         Image(systemName: mine.contains(it.id) ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(mine.contains(it.id) ? tint : .secondary).scaledFont(20)
+                                            .foregroundStyle(mine.contains(it.id) ? tint : Ember.ink3).scaledFont(20)
                                             .accessibilityHidden(true)
-                                        Text(it.name).foregroundStyle(Theme.ink)
+                                        Text(it.name).foregroundStyle(Ember.ink)
                                         Spacer()
-                                        Text(Money.format(cur, it.price)).foregroundStyle(.secondary).monospacedDigit()
+                                        Text(Money.format(cur, it.price)).foregroundStyle(Ember.ink2).monospacedDigit()
                                     }
                                 }
                                 .accessibilityAddTraits(mine.contains(it.id) ? .isSelected : [])
                             }
-                        }
+                        } header: { Text("Tap what you had").kicker().textCase(nil) }
                     }
-                    Section { row(String(localized: "Your share"), myShare, bold: true) }
+                    // Your share, big: the number the whole sheet is for.
+                    Section {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your share").kicker()
+                            Text(Money.format(cur, myShare)).font(Typo.display(48)).tracking(-1.4).monospacedDigit()
+                                .foregroundStyle(Ember.hot).contentTransition(.numericText())
+                                .animation(.snappy, value: myShare)
+                        }
+                        .padding(.vertical, 6)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
                 }
-                .listRowBackground(emberRow)
+                .listRowBackground(Theme.card)
             }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(24)
+            .listRowSeparatorTint(Ember.line)
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .keyboardDone()
@@ -609,7 +622,7 @@ struct ReceiptSheet: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Something's missing", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
                     Text("The lines add up to \(Money.format(cur, have)), the receipt says \(Money.format(cur, want)). A line may be bent out of view or faded.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Button("Add what's missing") { adding = true }.font(Typo.headline).foregroundStyle(tint)
                 }
                 .padding(.vertical, 4)
@@ -619,7 +632,7 @@ struct ReceiptSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Doesn't add up", systemImage: "exclamationmark.triangle.fill").font(Typo.headline).foregroundStyle(Theme.amberText)
                     Text("The lines come to \(Money.format(cur, have)), more than the \(Money.format(cur, want)) printed. A price was probably misread. Check the highlighted ones.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 .padding(.vertical, 4)
             }
@@ -630,7 +643,7 @@ struct ReceiptSheet: View {
                           systemImage: "eye.fill").font(Typo.secondary).foregroundStyle(Theme.amberText)
                 }
             } else if items.isEmpty {
-                Section { Text("Type the total below, and add items if you want them in your stats.").font(Typo.secondary).foregroundStyle(.secondary) }
+                Section { Text("Type the total below, and add items if you want them in your stats.").font(Typo.secondary).foregroundStyle(Ember.ink2) }
             }
         }
     }
@@ -651,11 +664,11 @@ struct ReceiptSheet: View {
 
     private func choice(_ title: String, _ sub: String, on: Bool) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: on ? "largecircle.fill.circle" : "circle").scaledFont(22, cap: 1.35).foregroundStyle(on ? tint : .secondary)
+            Image(systemName: on ? "largecircle.fill.circle" : "circle").scaledFont(22, cap: 1.35).foregroundStyle(on ? tint : Ember.ink3)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                Text(title).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
         }
         .padding(.vertical, 4)

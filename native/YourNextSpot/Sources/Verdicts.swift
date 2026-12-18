@@ -22,22 +22,33 @@ struct VerdictsView: View {
         let vs = visits
         let counts = Rating.allCases.map { r in vs.filter { $0.rating == r }.count }
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            // Ember: one poster line, then each part straight on the page with a hairline between. No boxes.
+            VStack(alignment: .leading, spacing: 22) {
+                Poster(kicker: String(localized: "Your verdicts"), line: critic(vs), size: 34)
                 if kinds.count > 1 { pills }
                 chartCard(vs, counts)
                 spots(vs)
-                if kind == nil, kinds.count > 1 { byKind }
+                if kind == nil, kinds.count > 1 { Hairline(); byKind }
                 trend(vs)
                 firstVisits(vs)
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+            .readableColumn()
             .opacity(shown ? 1 : 0)
         }
         .background(Theme.ground)
-        .navigationTitle("Your verdicts")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .onAppear { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
+    }
+
+    /// The poster line: what kind of critic these verdicts make you.
+    private func critic(_ vs: [Visit]) -> String {
+        guard !vs.isEmpty else { return String(localized: "Nothing judged yet") }
+        let share = Double(vs.filter { $0.rating == .obsessed }.count) / Double(vs.count)
+        return share > 0.4 ? String(localized: "The hype machine") : share > 0.15 ? String(localized: "The fair judge")
+            : share > 0 ? String(localized: "The tough crowd") : String(localized: "The unimpressed")
     }
 
     // MARK: Kind pills
@@ -45,9 +56,9 @@ struct VerdictsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { kind = nil; locked = nil } } label: { TagChip(text: String(localized: "Overall"), color: Theme.primary, selected: kind == nil) }
+                Button { withAnimation(.snappy) { kind = nil; locked = nil } } label: { Chip(text: String(localized: "Overall"), selected: kind == nil) }
                 ForEach(kinds) { e in
-                    Button { withAnimation(.snappy) { kind = e; locked = nil } } label: { TagChip(text: e.name, color: e.color, selected: kind == e) }
+                    Button { withAnimation(.snappy) { kind = e; locked = nil } } label: { Chip(text: e.name, selected: kind == e) }
                 }
             }
         }
@@ -64,18 +75,18 @@ struct VerdictsView: View {
                 if let r = focus {
                     let c = counts[r.rawValue - 1]
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(r.word).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(r.word).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(c)").font(Typo.display(40)).contentTransition(.numericText()).foregroundStyle(r.color)
+                            Text("\(c)").font(Typo.display(56)).tracking(-1.8).contentTransition(.numericText()).foregroundStyle(r.color)
                             Text(countWord(c, String(localized: "\(c) visits"))).font(Typo.headline)
-                            Text(Double(c) / Double(total), format: .percent.precision(.fractionLength(0))).font(Typo.headline).foregroundStyle(.secondary)
+                            Text(Double(c) / Double(total), format: .percent.precision(.fractionLength(0))).font(Typo.headline).foregroundStyle(Ember.ink2)
                         }
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("All verdicts").font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("All verdicts").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(vs.count)").font(Typo.display(40)).contentTransition(.numericText()).foregroundStyle(lead)
+                            Text("\(vs.count)").font(Typo.display(56)).tracking(-1.8).contentTransition(.numericText()).foregroundStyle(Ember.hot)
                             Text(countWord(vs.count, String(localized: "\(vs.count) visits"))).font(Typo.headline)
                         }
                     }
@@ -124,10 +135,9 @@ struct VerdictsView: View {
             .accessibilityLabel(Rating.allCases.map { "\($0.word): \(counts[$0.rawValue - 1])" }.joined(separator: ", "))
 
             Text(focus == nil ? "Press and hold to scrub. Tap a bar to keep it." : locked != nil && scrubbed == nil ? "Tap the bar again to see everything." : " ")
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .font(Typo.caption).foregroundStyle(Ember.ink2)
         }
-        .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(.top, 4)
     }
 
     // MARK: The spots behind the bar
@@ -144,9 +154,9 @@ struct VerdictsView: View {
             }
             let list = by.values.sorted { $0.last > $1.last }
             VStack(alignment: .leading, spacing: 8) {
-                Text("\(list.count) spots you called \(r.word)").font(Typo.headline)
+                Text("\(list.count) spots you called \(r.word)").kicker()
                 if list.isEmpty {
-                    Text("None yet.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("None yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
@@ -154,23 +164,22 @@ struct VerdictsView: View {
                                 HStack(spacing: 12) {
                                     PlaceThumb(place: s.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
                                         Text([loc(s.place.experience.single), (s.place.areaName ?? s.place.area).ifEmpty(s.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                            .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                            .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                         Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: " · "))
-                                            .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                            .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                     }
                                     Spacer(minLength: 0)
-                                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                                 }
                                 .padding(.vertical, 10).contentShape(Rectangle())
                             }
                             .buttonStyle(.pressable)
-                            if i < list.count - 1 { Divider().padding(.leading, 64) }
+                            if i < list.count - 1 { Hairline().padding(.leading, 64) }
                         }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 4)
-                    .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+
                 }
             }
             .transition(.opacity)
@@ -190,14 +199,14 @@ struct VerdictsView: View {
         let generous = rated.max { $0.2 < $1.2 }
         let harsh = rated.min { $0.2 < $1.2 }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("By kind").font(Typo.headline)
+            Text("By kind").kicker()
             ForEach(rows, id: \.0) { e, c, _ in
                 let total = max(1, c.reduce(0, +))
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(e.name).font(Typo.secondary.weight(.semibold))
                         Spacer()
-                        Text("\(c.reduce(0, +)) visits").font(Typo.caption).foregroundStyle(.secondary)
+                        Text("\(c.reduce(0, +)) visits").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                     GeometryReader { g in
                         HStack(spacing: 2) {
@@ -213,11 +222,10 @@ struct VerdictsView: View {
             }
             if let generous, let harsh, generous.0 != harsh.0 {
                 Text("Most generous with \(generous.0.name.lowercased()), harshest on \(harsh.0.name.lowercased()).")
-                    .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(.top, 4)
     }
 
     // MARK: Over time
@@ -233,7 +241,7 @@ struct VerdictsView: View {
         }
         if points.count >= 2 {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Your average, month by month").font(Typo.headline)
+                Text("Your average, month by month").kicker()
                 Chart(points, id: \.0) { p in
                     LineMark(x: .value("Month", p.0, unit: .month), y: .value("Average", p.1))
                         .foregroundStyle(lead).interpolationMethod(.monotone)
@@ -251,11 +259,11 @@ struct VerdictsView: View {
                 if let first = points.first, let last = points.last {
                     let delta = last.1 - first.1
                     Text(abs(delta) < 0.25 ? "Steady. You know what you like." : delta > 0 ? "Getting kinder. Or eating better." : "Getting pickier. Standards rising.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
-            .padding(16)
-            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .padding(.top, 4)
+            .overlay(alignment: .top) { Hairline().offset(y: -12) }
         }
     }
 
@@ -267,18 +275,18 @@ struct VerdictsView: View {
             let hits = firsts.filter { $0.rating == .goBack || $0.rating == .obsessed }.count
             let share = Double(hits) / Double(firsts.count)
             VStack(alignment: .leading, spacing: 6) {
-                Text("First impressions").font(Typo.headline)
+                Text("First impressions").kicker()
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(share, format: .percent.precision(.fractionLength(0))).font(Typo.display(36)).foregroundStyle(lead)
-                    Text("of first visits were a Go back or Obsessed").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(share, format: .percent.precision(.fractionLength(0))).font(Typo.display(48)).tracking(-1.4).foregroundStyle(Ember.hot)
+                    Text("of first visits were a Go back or Obsessed").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(share >= 0.5 ? "You pick well before you even sit down." : "Plenty of maybes. That's what second visits are for.")
-                    .font(Typo.caption).foregroundStyle(.secondary)
+                    .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
-            .padding(16)
+            .padding(.top, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(alignment: .top) { Hairline().offset(y: -12) }
         }
     }
 }

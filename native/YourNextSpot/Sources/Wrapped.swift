@@ -66,7 +66,7 @@ struct WrappedData {
         let share = vs.isEmpty ? 0 : Double(obsessed) / Double(vs.count)
         // Kept in English (it goes on your Hot Takes page too) and translated where it's drawn.
         let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
-        let crew = top(vs.flatMap(\.with))
+        let crew = top(vs.flatMap { store.companyNames($0) })
         let split = Experience.allCases.map { e in (e, vs.filter { $0.place.experience == e }.count) }
         let ranked: [(place: Place, visits: Int, rating: Rating)] = byPlace.values.compactMap { g in
             guard let latest = g.max(by: { $0.visitDate < $1.visitDate }) else { return nil }

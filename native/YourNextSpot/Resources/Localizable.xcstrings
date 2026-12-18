@@ -97511,64 +97511,6 @@
         }
       }
     },
-    "Pick a username": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige un nombre de usuario"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha um nome de usuário"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolhe um nome de utilizador"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz nazwę użytkownika"
-          }
-        }
-      }
-    },
-    "So friends can find you by typing it": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para que tus amigos te encuentren al escribirlo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para os amigos acharem você digitando"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para os amigos te encontrarem ao escrevê-lo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Żeby znajomi mogli cię znaleźć, wpisując ją"
-          }
-        }
-      }
-    },
     "Your side comes off the shared visit and friends stop seeing it. Everyone else who came keeps theirs.": {
       "extractionState": "manual",
       "localizations": {
@@ -97710,6 +97652,296 @@
           "stringUnit": {
             "state": "translated",
             "value": "Od 3 do 20 liter, cyfr, kropek lub podkreśleń. Gdy ją wybierzesz, każdy w Chili znajdzie cię po niej lub po imieniu. Nadal musi poprosić, a ty się zgodzić."
+          }
+        }
+      }
+    },
+    "You already have a username, and it's yours for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes un nombre de usuario, y es tuyo para siempre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já tem um nome de usuário, e ele é seu para sempre."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tens um nome de utilizador, e é teu para sempre."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz już nazwę użytkownika i zostaje z tobą na zawsze."
+          }
+        }
+      }
+    },
+    "Yours for good. It can't be changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuyo para siempre. No se puede cambiar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu para sempre. Não dá para mudar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teu para sempre. Não pode ser alterado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja na zawsze. Nie można jej zmienić."
+          }
+        }
+      }
+    },
+    "You only pick once, so choose one you'll keep.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se elige una vez, así que escoge uno que te guste de verdad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você só escolhe uma vez, então pegue um que queira manter."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só escolhes uma vez, por isso escolhe um que queiras manter."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierasz tylko raz, więc weź taką, którą chcesz zachować."
+          }
+        }
+      }
+    },
+    "@%@ is yours for good. You can't change it later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ es tuyo para siempre. No podrás cambiarlo después."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ é seu para sempre. Não dá para mudar depois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ é teu para sempre. Não o podes mudar depois."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ zostaje z tobą na zawsze. Później jej nie zmienisz."
+          }
+        }
+      }
+    },
+    "Set your username": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige tu nombre de usuario"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha seu nome de usuário"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe o teu nome de utilizador"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustaw nazwę użytkownika"
+          }
+        }
+      }
+    },
+    "It's how friends find you on Chili. You only pick once, so get yours before someone else does.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Así te encuentran tus amigos en Chili. Solo se elige una vez, así que coge el tuyo antes que nadie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É assim que os amigos acham você no Chili. Você só escolhe uma vez, então garanta o seu antes de outra pessoa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É assim que os amigos te encontram no Chili. Só escolhes uma vez, por isso garante o teu antes de outra pessoa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po niej znajomi znajdą cię w Chili. Wybierasz tylko raz, więc zajmij swoją, zanim zrobi to ktoś inny."
+          }
+        }
+      }
+    },
+    "Pick yours": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige el tuyo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha o seu"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe o teu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz swoją"
+          }
+        }
+      }
+    },
+    "Your username, for good": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu nombre de usuario, para siempre"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu nome de usuário, para sempre"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu nome de utilizador, para sempre"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja nazwa użytkownika, na zawsze"
+          }
+        }
+      }
+    },
+    "Can't be changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede cambiar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não dá para mudar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não pode ser alterado"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie można zmienić"
+          }
+        }
+      }
+    },
+    "So friends can find you. You only pick once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para que tus amigos te encuentren. Solo se elige una vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para os amigos acharem você. Só dá para escolher uma vez."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para os amigos te encontrarem. Só escolhes uma vez."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby znajomi mogli cię znaleźć. Wybierasz tylko raz."
           }
         }
       }

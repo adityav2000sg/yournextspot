@@ -42,6 +42,7 @@ struct FriendsView: View {
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
+                        UsernameCard().padding(.horizontal, Theme.margin).gapAbove(20)
                         ClinkEntry { clinking = true }
                             .zoomTile("clink", corner: 22)
                             .padding(.horizontal, Theme.margin).gapAbove(20)

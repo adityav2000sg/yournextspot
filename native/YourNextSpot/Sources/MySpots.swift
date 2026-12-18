@@ -726,7 +726,7 @@ struct SpotFilter: Equatable {
     var isEmpty: Bool { self == SpotFilter() }
     var count: Int { chips.count }
 
-    func admits(_ v: Visit, visitsHere: Int) -> Bool {
+    @MainActor func admits(_ v: Visit, visitsHere: Int) -> Bool {
         if !ratings.isEmpty, !ratings.contains(v.rating) { return false }
         if let city, v.place.cityKey != city { return false }
         if let area, (v.place.areaName ?? v.place.area) != area || (areaCity.map { !$0.isEmpty && v.place.areaCityLine != $0 } ?? false) { return false }
@@ -735,7 +735,7 @@ struct SpotFilter: Equatable {
             if !Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: unit) { return false }
         }
         if !vibes.isEmpty, vibes.isDisjoint(with: v.vibes) { return false }
-        if !with.isEmpty, with.isDisjoint(with: v.with) { return false }
+        if !with.isEmpty, with.isDisjoint(with: Store.shared.companyNames(v)) { return false }
         if beenBack, visitsHere < 2 { return false }
         if hasPhotos, v.photos == 0 { return false }
         if !cuisines.isEmpty, !cuisines.contains(v.place.realCuisine ?? v.place.experience.single) { return false }
@@ -796,7 +796,7 @@ struct SpotFilterSheet: View {
     var body: some View {
         let cities = Self.top(visits.map(\.place.cityKey).filter { !$0.isEmpty }, 30)
         let vibes = Self.top(visits.flatMap(\.vibes), 24)
-        let people = Self.top(visits.flatMap(\.with), 24)
+        let people = Self.top(visits.flatMap { Store.shared.companyNames($0) }, 24)
         let cuisines = Self.top(visits.map { $0.place.realCuisine ?? $0.place.experience.single }, 30)
         let areas = Self.top(visits.filter { filter.city == nil || $0.place.cityKey == filter.city }.map { $0.place.areaName ?? $0.place.area }.filter { !$0.isEmpty }, 30)
         let prices = Array(Set(visits.map(\.place.price).filter { !$0.isEmpty })).sorted { $0.count < $1.count }

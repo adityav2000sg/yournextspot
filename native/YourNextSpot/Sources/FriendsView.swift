@@ -43,6 +43,7 @@ struct FriendsView: View {
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
                         ClinkEntry { clinking = true }
+                            .zoomTile("clink", corner: 22)
                             .padding(.horizontal, Theme.margin).gapAbove(20)
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty {
                             RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
@@ -99,7 +100,7 @@ struct FriendsView: View {
                 .background(Theme.ground)
             }
             #if !APPCLIP
-            .fullScreenCover(isPresented: $clinking) { ClinkView().environmentObject(store).environmentObject(session) }
+            .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
             #endif
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.

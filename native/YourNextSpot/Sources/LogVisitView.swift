@@ -443,6 +443,7 @@ struct LogVisitView: View {
             .fullScreenCover(item: $savedVisit) { v in
                 MomentView(visit: v, rank: rank.map { $0 + 1 }, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1)) {
                     savedVisit = nil; dismiss()
+                    PastVisits.shared.logScreenClosed()
                 }
             }
             .onChange(of: photoItems) { _, items in
@@ -696,6 +697,9 @@ struct LogVisitView: View {
         }
         if tag { store.shareOuting(visit.id) }
         if let joining { OutingStore.shared.joined(joining.id) }
+        // Tagged a friend: offer to link the older visits with them too, once this screen closes.
+        let newlyTagged = tagged.filter { !(editing?.withIds ?? []).contains($0) }
+        if !newlyTagged.isEmpty { PastVisits.shared.offerAfterTagging(newlyTagged) }
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
@@ -703,6 +707,7 @@ struct LogVisitView: View {
             Haptics.verdictSaved()
             store.banner = String(localized: "Updated \(spot.name).")
             dismiss()
+            PastVisits.shared.logScreenClosed()
         } else {
             savedVisit = visit
         }

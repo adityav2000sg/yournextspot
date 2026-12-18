@@ -14,17 +14,19 @@ struct EatingTypeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                Poster(kicker: String(localized: "Your habits"), line: String(localized: "How you go out"), size: 34)
                 mix
                 when
                 goesFor
                 company
                 friendsTypes
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
+            .readableColumn()
             .opacity(shown ? 1 : 0)
         }
         .background(Theme.ground)
-        .navigationTitle("Your habits")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .task {
@@ -50,8 +52,8 @@ struct EatingTypeView: View {
                         ForEach(counts, id: \.0) { e, n in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(n)").font(Typo.display(26)).foregroundStyle(e.textColor)
-                                Text(e.name).font(Typo.caption).foregroundStyle(.secondary)
-                                Text("\(Int((Double(n) / Double(total) * 100).rounded()))%").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.ink)
+                                Text(e.name).font(Typo.caption).foregroundStyle(Ember.ink2)
+                                Text("\(Int((Double(n) / Double(total) * 100).rounded()))%").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -69,7 +71,7 @@ struct EatingTypeView: View {
                                         }
                                     }
                                     .frame(height: 92, alignment: .bottom)
-                                    Text(months[i].formatted(.dateTime.month(.abbreviated))).font(.system(.caption2, weight: .medium)).foregroundStyle(.secondary)
+                                    Text(months[i].formatted(.dateTime.month(.abbreviated))).font(.system(.caption2, weight: .medium)).foregroundStyle(Ember.ink2)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .accessibilityElement(children: .ignore)
@@ -119,7 +121,7 @@ struct EatingTypeView: View {
                     strip(Self.slots, bySlot, peak: peakSlot)
                     strip(cal.veryShortWeekdaySymbols.indices.map { cal.shortWeekdaySymbols[($0 + 1) % 7] }, days, peak: peakDay)
                     Text("Most often: \(Self.slots[peakSlot].lowercased()) on \(dayNames[peakDay])s.")
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.kicker)
                 }
             }
         }
@@ -135,7 +137,7 @@ struct EatingTypeView: View {
                         .fill(tile.fill)
                         .frame(height: 34)
                         .overlay(Text("\(counts[i])").font(.system(.caption, weight: .semibold)).monospacedDigit().foregroundStyle(tile.ink))
-                    Text(labels[i]).font(.system(.caption2, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(labels[i]).font(.system(.caption2, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
@@ -184,10 +186,10 @@ struct EatingTypeView: View {
 
     private func ranked(_ title: String, _ rows: [(String, Int)]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
             FlowLayout(spacing: 6) {
                 ForEach(rows, id: \.0) { name, n in
-                    Text("\(name) · \(n)").font(Typo.secondary.weight(.medium)).foregroundStyle(Theme.ink)
+                    Text("\(name) · \(n)").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(Ember.ink.opacity(0.07), in: Capsule())
                 }
@@ -212,17 +214,17 @@ struct EatingTypeView: View {
         if !visits.isEmpty {
             section(String(localized: "Who with")) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text([String(localized: "\(withPeople) with people"), String(localized: "\(solo) on your own")].joined(separator: ", ")).font(Typo.body).foregroundStyle(Theme.ink)
+                    Text([String(localized: "\(withPeople) with people"), String(localized: "\(solo) on your own")].joined(separator: ", ")).font(Typo.body).foregroundStyle(Ember.ink)
                     if !top.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(top.enumerated()), id: \.offset) { i, c in
-                                if i > 0 { Divider() }
+                                if i > 0 { Hairline() }
                                 let tied = top.filter { $0.value.n == c.value.n }.count > 1
                                 HStack {
                                     Avatar(friend: store.friends.first { $0.name == c.key } ?? Friend(id: c.key, name: c.key), size: 32)
-                                    Text(c.key).font(Typo.body).foregroundStyle(Theme.ink)
+                                    Text(c.key).font(Typo.body).foregroundStyle(Ember.ink)
                                     Spacer()
-                                    Text(tied ? "\(c.value.n) (tied)" : "\(c.value.n)").font(Typo.secondary).foregroundStyle(.secondary)
+                                    Text(tied ? "\(c.value.n) (tied)" : "\(c.value.n)").font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 }
                                 .padding(.vertical, 8)
                             }
@@ -241,16 +243,16 @@ struct EatingTypeView: View {
             section(String(localized: "Friends' types")) {
                 VStack(spacing: 0) {
                     ForEach(Array(typed.enumerated()), id: \.element.0.id) { i, pair in
-                        if i > 0 { Divider() }
+                        if i > 0 { Hairline() }
                         ZoomLink(value: Route.friend(pair.0)) {
                             HStack(spacing: 12) {
                                 Avatar(friend: pair.0, size: 36)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(pair.0.name).font(Typo.headline).foregroundStyle(Theme.ink)
-                                    Text(loc(pair.1.name)).font(Typo.secondary).foregroundStyle(.secondary)
+                                    Text(pair.0.name).font(Typo.headline).foregroundStyle(Ember.ink)
+                                    Text(loc(pair.1.name)).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                                Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                             }
                             .padding(.vertical, 8).contentShape(Rectangle())
                         }

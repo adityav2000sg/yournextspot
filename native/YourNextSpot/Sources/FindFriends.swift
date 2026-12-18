@@ -124,38 +124,38 @@ struct FindFriendsView: View {
                 switch model.state {
                 case .explain:
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Find friends already on Chili").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                        Poster(kicker: String(localized: "Find friends"), line: String(localized: "Who's already on Chili?"), size: 34)
                         Text("Chili checks your contacts against people on Chili. Your phone scrambles each number and email before anything is sent, and names never leave your phone.")
-                            .font(Typo.body).foregroundStyle(.secondary)
+                            .font(Typo.body).foregroundStyle(Ember.ink2)
                         PrimaryButton(title: String(localized: "Find my friends"), icon: "person.2.fill") { Task { await model.start(allowed: true) } }
-                        InviteShareLink { Text("Send your invite link instead").font(Typo.headline).foregroundStyle(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44) }
+                        InviteShareLink { Text("Send your invite link instead").font(Typo.headline).foregroundStyle(Ember.link).frame(maxWidth: .infinity, minHeight: 44) }
                     }
                     .padding(Theme.margin)
                     .frame(maxHeight: .infinity, alignment: .top)
                 case .failed:
                     VStack(spacing: 14) {
-                        Image(systemName: "wifi.exclamationmark").scaledFont(34, cap: 1.35).foregroundStyle(.secondary)
+                        Image(systemName: "wifi.exclamationmark").scaledFont(34, cap: 1.35).foregroundStyle(Ember.ink2)
                         Text("Couldn't reach Chili").font(Typo.headline)
-                        Text("Check your connection and try again.").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text("Check your connection and try again.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         Button("Try again") { Task { await model.start(allowed: true) } }
-                            .font(Typo.headline).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                            .font(Typo.headline).foregroundStyle(Ember.link).frame(minHeight: 44)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .idle, .asking, .loading:
                     VStack(spacing: 14) {
                         ProgressView()
-                        Text("Looking through your contacts…").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text("Looking through your contacts…").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .denied:
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Chili can't see your contacts.").font(Typo.display(28)).foregroundStyle(Theme.ink)
+                        Poster(kicker: String(localized: "Contacts are off"), line: String(localized: "Chili can't see your contacts."), size: 30)
                         Text("Turn on Contacts for Chili in Settings to find friends who are already here. Or send your invite link instead.")
-                            .font(Typo.body).foregroundStyle(.secondary)
+                            .font(Typo.body).foregroundStyle(Ember.ink2)
                         PrimaryButton(title: String(localized: "Open Settings"), icon: "gear") {
                             if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
                         }
-                        InviteShareLink { Text("Send your invite link").font(Typo.headline).foregroundStyle(Theme.primaryText).frame(maxWidth: .infinity, minHeight: 44) }
+                        InviteShareLink { Text("Send your invite link").font(Typo.headline).foregroundStyle(Ember.link).frame(maxWidth: .infinity, minHeight: 44) }
                     }
                     .padding(Theme.margin)
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -190,35 +190,35 @@ struct FindFriendsView: View {
             if model.limited {
                 Section {
                     Text("Chili can only see the few contacts you picked, so it can't find most of your friends. Give it full access in Settings, then come back.")
-                        .font(Typo.secondary).foregroundStyle(Theme.ink)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink)
                     Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
-                        .font(Typo.headline).foregroundStyle(Theme.primaryText)
+                        .font(Typo.headline).foregroundStyle(Ember.link)
                 }
-                .listRowBackground(emberRow)
+                .listRowBackground(Theme.card)
             }
             Section {
                 if model.onChili.isEmpty {
                     Text("None of your contacts are on Chili yet. Be the first: invite a few below.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 if model.onChili.count < 3 {
                     Text("Friends show up here when the email they joined Chili with is in your contacts. If someone's missing, send them your link: one tap and you're friends.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 ForEach(model.onChili, id: \.match.id) { item in
                     HStack(spacing: 12) {
                         Avatar(friend: item.match.friend, size: 40)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(item.contact).font(Typo.headline).foregroundStyle(Theme.ink)
-                            if item.contact != item.match.name { Text("\(item.match.name) on Chili").font(Typo.caption).foregroundStyle(.secondary) }
+                            Text(item.contact).font(Typo.headline).foregroundStyle(Ember.ink)
+                            if item.contact != item.match.name { Text("\(item.match.name) on Chili").font(Typo.caption).foregroundStyle(Ember.ink2) }
                         }
                         Spacer()
                         statusButton(item.match)
                     }
-                    .listRowBackground(emberRow)
+                    .listRowBackground(Theme.card)
                 }
             } header: {
-                Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").textCase(nil)
+                Text(model.onChili.isEmpty ? "On Chili" : "On Chili · \(model.onChili.count)").kicker().textCase(nil)
             } footer: {
                 Text("Found by phone number (for people who turned on \"Let friends find me by phone\") and email address. Not here? Send them your code.")
             }
@@ -227,22 +227,22 @@ struct FindFriendsView: View {
                 Section {
                     ForEach(others.prefix(300)) { c in
                         HStack {
-                            Text(c.name).font(Typo.body).foregroundStyle(Theme.ink)
+                            Text(c.name).font(Typo.body).foregroundStyle(Ember.ink)
                             Spacer()
                             Button("Invite") {
                                 if MFMessageComposeViewController.canSendText() { texting = c }
                                 else if let p = c.phone, let u = URL(string: "sms:\(p.filter { $0.isNumber || $0 == "+" })") { UIApplication.shared.open(u) }
                             }
-                            .scaledFont(14, .semibold).foregroundStyle(Theme.primaryText)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .glass(Capsule(), shadow: false)
-                            .buttonStyle(.plain)
+                            .buttonStyle(CreamButtonStyle(height: 34))
                         }
-                        .listRowBackground(emberRow)
+                        .listRowBackground(Theme.card)
                     }
-                } header: { Text("Invite by text").textCase(nil) }
+                } header: { Text("Invite by text").kicker().textCase(nil) }
             }
         }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(24)
+        .listRowSeparatorTint(Ember.line)
         .scrollContentBackground(.hidden)
         .searchable(text: $search, prompt: "Search contacts")
     }
@@ -250,7 +250,7 @@ struct FindFriendsView: View {
     @ViewBuilder private func statusButton(_ m: ContactMatch) -> some View {
         switch m.status {
         case "friends":
-            Label("Friends", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.secondary)
+            Label("Friends", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(Ember.ink2)
         case "requested":
             RequestedButton(friend: m.friend) { model.cancelled(m) }
         default:

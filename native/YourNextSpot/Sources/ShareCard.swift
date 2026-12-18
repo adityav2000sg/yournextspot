@@ -249,10 +249,13 @@ struct ToggleChip: View {
                 Image(systemName: on ? "checkmark" : "plus").scaledFont(12, .bold, cap: 1.35).accessibilityHidden(true)
                 Text(title).scaledFont(14, .semibold, cap: 1.8)
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .foregroundStyle(on ? Theme.ground : Theme.ink)
-            .background(on ? Theme.ink : Theme.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.ink.opacity(on ? 0 : 0.15)))
+            // Ember chip: glass off, solid selected, the same as every other filter chip.
+            .padding(.horizontal, 14).frame(minHeight: 34)
+            .foregroundStyle(on ? Ember.selectedText : Ember.ink)
+            .background {
+                if on { Capsule().fill(Ember.selectedFill).shadow(color: Ember.shadow.opacity(0.22), radius: 6, y: 3) }
+                else { GlassFill(shape: Capsule(), dark: true, shadow: false) }
+            }
         }
         .sensoryFeedback(.selection, trigger: on)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -396,7 +399,7 @@ struct ShareComposer: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Show it off")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     if let rendered {
@@ -474,9 +477,9 @@ struct QuickAction: View {
         Button(action: action) {
             Label(title, systemImage: icon)
                 .scaledFont(15, .semibold, cap: 1.8)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Ember.ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .glass(Capsule(), dark: true, shadow: false)
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.pressable)

@@ -223,9 +223,18 @@ struct CoverageView: View {
                             Text("\(c.spots) spots").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink3)
                         }
                         .padding(.bottom, 4)
-                        ForEach(Array(c.cities.enumerated()), id: \.element.id) { i, r in
+                        // Cities get the full breakdown. Villages and small towns (a few hundred spots in all)
+                        // sit underneath as one quiet line each: a percentage of a village isn't a headline.
+                        let big = c.cities.filter { !Self.small($0) }, small = c.cities.filter(Self.small)
+                        ForEach(Array(big.enumerated()), id: \.element.id) { i, r in
                             if i > 0 { Hairline() }
                             cityRow(r)
+                        }
+                        if !small.isEmpty {
+                            if !big.isEmpty { Hairline() }
+                            Text(big.isEmpty ? "Towns" : "And smaller towns").font(.system(.footnote, weight: .semibold))
+                                .foregroundStyle(Ember.ink3).padding(.top, 14).padding(.bottom, 4)
+                            ForEach(small) { r in townRow(r) }
                         }
                     }
                     .padding(.bottom, 28)
@@ -253,6 +262,19 @@ struct CoverageView: View {
             Text(l).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Under 1,500 spots in all: a town, not a city.
+    private static func small(_ r: Coverage.CityRow) -> Bool { (r.index?.total ?? .max) < 1500 }
+
+    private func townRow(_ r: Coverage.CityRow) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(loc(r.city.name)).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink)
+            Spacer(minLength: 8)
+            Text(String(localized: "\(r.spots) spots")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+        }
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 

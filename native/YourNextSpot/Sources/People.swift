@@ -59,7 +59,7 @@ struct WhoWasThereSheet: View {
                                         Text(n).font(Typo.secondary.weight(.medium))
                                         Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35)
                                     }
-                                    .foregroundStyle(Theme.primaryText)
+                                    .foregroundStyle(Ember.link)
                                     .padding(.horizontal, 12).padding(.vertical, 7)
                                     .glass(Capsule(), shadow: false)
                                 }
@@ -73,26 +73,31 @@ struct WhoWasThereSheet: View {
                 if let typed {
                     Section {
                         Button { toggle(typed); query = "" } label: {
-                            Label("Add \(typed)", systemImage: "plus.circle.fill").foregroundStyle(Theme.primaryText)
+                            Label("Add \(typed)", systemImage: "plus.circle.fill").foregroundStyle(Ember.link)
                         }
                     }
                 }
-                section(String(localized: "Chili friends"), friends)
+                section(String(localized: "Chili friends"), friends, faces: true)
                 section(String(localized: "People you've been out with"), past)
                 if canReadContacts {
                     let list = fromContacts
                     if !list.isEmpty {
-                        Section("Contacts") {
+                        Section {
                             ForEach(list, id: \.full) { c in
                                 Button { toggle(c.first) } label: {
                                     HStack {
-                                        Text(c.full).foregroundStyle(Theme.ink)
+                                        Text(c.full).foregroundStyle(Ember.ink)
                                         Spacer()
-                                        if selected.contains(c.first) { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText) }
+                                        Image(systemName: selected.contains(c.first) ? "checkmark.circle.fill" : "circle")
+                                            .scaledFont(20, .semibold, cap: 1.35)
+                                            .foregroundStyle(selected.contains(c.first) ? Ember.ember : Ember.ink3)
                                     }
+                                    .frame(minHeight: 44).contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
+                                .listRowBackground(Theme.card)
                             }
-                        }
+                        } header: { Text("Contacts").kicker().textCase(nil) }
                     }
                 } else if access == .notDetermined {
                     Section {
@@ -103,19 +108,22 @@ struct WhoWasThereSheet: View {
                                 if canReadContacts { contacts = await Self.loadContacts() }
                             }
                         } label: {
-                            Label("Search your contacts here", systemImage: "magnifyingglass").foregroundStyle(Theme.primaryText)
+                            Label("Search your contacts here", systemImage: "magnifyingglass").foregroundStyle(Ember.link)
                         }
                     } footer: { Text("Names stay on your phone. Only the first name is saved with the visit.") }
                 } else {
                     Section {
                         Button { ContactsPresenter.pick { names in for n in names where !selected.contains(n) { selected.append(n) } } } label: {
-                            Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus").foregroundStyle(Theme.primaryText)
+                            Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus").foregroundStyle(Ember.link)
                         }
                     }
                 }
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search names")
             .searchFocused($searching)
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(24)
+            .listRowSeparatorTint(Ember.line)
             .scrollContentBackground(.hidden).background(Theme.ground)
             .navigationTitle("Who was there?")
             .navigationBarTitleDisplayMode(.inline)
@@ -127,24 +135,36 @@ struct WhoWasThereSheet: View {
         }
     }
 
-    @ViewBuilder private func section(_ title: String, _ names: [String]) -> some View {
+    /// Ember rows: a face for Chili friends, the name, and a filled ember tick when they're in.
+    @ViewBuilder private func section(_ title: String, _ names: [String], faces: Bool = false) -> some View {
         if !names.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(names, id: \.self) { n in
-                    Button { toggle(n) } label: {
-                        HStack {
-                            Text(n).foregroundStyle(Theme.ink)
+                    let on = selected.contains(n)
+                    Button { withAnimation(Weight.settle) { toggle(n) } } label: {
+                        HStack(spacing: 12) {
+                            if faces, let f = store.friends.first(where: { $0.name == n }) { Avatar(friend: f, size: 36) }
+                            Text(n).font(.system(.body, weight: on ? .semibold : .regular)).foregroundStyle(Ember.ink)
                             Spacer()
-                            if selected.contains(n) { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText) }
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                .scaledFont(20, .semibold, cap: 1.35)
+                                .foregroundStyle(on ? Ember.ember : Ember.ink3)
+                                .contentTransition(.symbolEffect(.replace))
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .accessibilityAddTraits(selected.contains(n) ? .isSelected : [])
+                    .buttonStyle(.plain)
+                    .listRowBackground(Theme.card)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
-            }
+            } header: { Text(title).kicker().textCase(nil) }
         }
     }
 
-    private func toggle(_ n: String) {
+    private func toggle(_ raw: String) {
+        // A friend picked by first name (from past visits or Contacts) is that friend: full name, tagged by id.
+        let n = store.friend(named: raw)?.name ?? raw
         if let i = selected.firstIndex(of: n) { selected.remove(at: i) } else { selected.append(n) }
         if let ids = friendIds, let f = store.friends.first(where: { $0.name == n }) {
             if selected.contains(n) { if !ids.wrappedValue.contains(f.id) { ids.wrappedValue.append(f.id) } }

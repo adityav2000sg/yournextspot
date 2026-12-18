@@ -382,7 +382,11 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     const why = usernameProblem(body.data.username);
     if (why) return res.status(400).json({ error: why });
     body.data.username = cleanUsername(body.data.username);
-    const taken = await prisma.user.findFirst({ where: { username: body.data.username, id: { not: me(req).userId } }, select: { id: true } });
+    // Set once, for good (Boss, 18 Dec): the same name again is fine, a different one is refused.
+    const current = (await prisma.user.findUnique({ where: { id: me(req).userId }, select: { username: true } }))?.username;
+    if (current && current !== body.data.username) return res.status(409).json({ error: "Your username is set for good.", code: "usernameLocked" });
+    if (current) delete body.data.username;
+    const taken = body.data.username ? await prisma.user.findFirst({ where: { username: body.data.username, id: { not: me(req).userId } }, select: { id: true } }) : null;
     if (taken) return res.status(409).json({ error: "That username is taken. Try another." });
   }
   const data: typeof body.data = body.data.dietary ? { ...body.data, dietary: [...new Set(body.data.dietary)] } : { ...body.data };

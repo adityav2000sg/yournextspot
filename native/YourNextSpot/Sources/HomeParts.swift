@@ -74,7 +74,8 @@ struct HomeHero: View {
                     }
                     ForEach(visited.filter { !starIDs.contains($0.id) }) { p in
                         Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
-                            EmberPin(experience: p.experience, rating: best[p.id], breathe: visited.count <= 60)
+                            // A few spots: each says what it is. Once there are many, dots, or the map is all icons.
+                            if fitted { Pin(experience: p.experience) } else { EmberPin(experience: p.experience, rating: best[p.id], breathe: visited.count <= 60) }
                         }
                         .annotationTitles(.hidden)
                     }

@@ -1485,6 +1485,9 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Who came or the bill, changed here and not on the server yet.
+    func sharedPartWaiting(_ visitID: String) -> Bool { pending.contains { $0.target == "o:" + visitID } }
+
     private func send(_ op: PendingOp) async throws -> Int {
         switch op {
         case .putVisit(let id):

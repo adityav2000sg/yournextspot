@@ -157,6 +157,7 @@ struct Outing: Decodable, Identifiable {
     let yourShare: Double?
     let yourMatch: String?
     let edited: Edited?
+    var updatedAt: Date? = nil
 
     var invited: Bool { you.status == "invited" }
     /// You've said you were there: all that's left is your rating, if you want to give one.
@@ -635,11 +636,12 @@ struct TogetherSection: View {
     var body: some View {
         // A stack, not a Group: an empty Group has nothing for the loading task to hang on.
         VStack(alignment: .leading, spacing: 0) {
-            if let o = outing {
+            // Everyone else has deleted theirs: nobody to show, so no heading over nothing.
+            if let o = outing, !o.people.isEmpty || !o.guestNames.isEmpty || !(o.media ?? []).isEmpty || o.bill != nil {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Together").font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
-                    people(o)
+                    if !o.people.isEmpty || !o.guestNames.isEmpty { people(o) }
                     if !(o.media ?? []).isEmpty { photos(o) }
                     if let bill = o.bill { split(o, bill) }
                     if let e = o.edited, e.by.id != Session.shared.user?.id {
@@ -839,6 +841,7 @@ struct BillSplitEditor: View {
     /// Names being typed for people who don't have one yet. The form holds them, so saving mid-word still counts them.
     @Binding var names: [String: String]
     @FocusState private var naming: String?
+    @FocusState private var typing: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -875,6 +878,8 @@ struct BillSplitEditor: View {
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
                                     .frame(width: 84)
+                                    .focused($typing, equals: p.id)
+                                    .accessibilityIdentifier("share." + p.label)
                                 if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                             }
                             .padding(.horizontal, 10).frame(minHeight: 36)
@@ -896,6 +901,11 @@ struct BillSplitEditor: View {
                 }
             }
             .onChange(of: naming) { old, _ in if let old { commit(old) } }
+            // There's always a number in a share: what you type replaces it, never adds to it (30 typed on 50 was 5030).
+            .onChange(of: typing) { _, now in
+                guard now != nil else { return }
+                Task { @MainActor in UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+            }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if mode != .even {
                 HStack(spacing: 6) {
@@ -909,6 +919,7 @@ struct BillSplitEditor: View {
             }
         }
         .sensoryFeedback(.selection, trigger: taps)
+        .preference(key: NumberPadUp.self, value: typing != nil)
     }
 
     /// The person's name. Someone not named yet is a field to type it in; someone who isn't on Chili can be invited.

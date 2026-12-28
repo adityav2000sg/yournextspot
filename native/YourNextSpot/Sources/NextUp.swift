@@ -33,13 +33,13 @@ final class NextUp: ObservableObject {
         box.set(restUntil, forKey: "nextUp.rest")
     }
 
-    func current(store: Store, session: Session, calendar: CalendarWatch, diet: Dietary) -> Step? {
+    func current(store: Store, session: Session, calendar: CalendarWatch, diet: Dietary, skipping: Step? = nil) -> Step? {
         #if DEBUG
         if let s = Launch.value("-nextUp").flatMap(Step.init(rawValue:)) { return s }
         #endif
         guard !AppConfig.demo, !box.bool(forKey: "setup.closed"), Date.now >= restUntil else { return nil }
         return Step.allCases.first { s in
-            guard !closed.contains(s.rawValue) else { return false }
+            guard !closed.contains(s.rawValue), s != skipping else { return false }
             switch s {
             case .signIn: return !session.signedIn
             case .lists: return store.visits.count + store.wantToGo.count < 8 && RateQueue.shared.places.isEmpty
@@ -61,11 +61,13 @@ struct NextUpCard: View {
     @ObservedObject private var diet = Dietary.shared
     var onImport: () -> Void
     var onSignIn: () -> Void
+    /// The card above already offers to bring your list in: not asked twice.
+    var listsAsked = false
     @State private var sheet: Sheet?
     enum Sheet: String, Identifiable { case friend, diet, phone; var id: String { rawValue } }
 
     var body: some View {
-        if let s = next.current(store: store, session: session, calendar: calendar, diet: diet) {
+        if let s = next.current(store: store, session: session, calendar: calendar, diet: diet, skipping: listsAsked ? .lists : nil) {
             let (icon, title, sub) = words(s)
             HStack(spacing: 0) {
                 Button { act(s) } label: {

@@ -129,9 +129,9 @@ struct TypeHero<Accessory: View>: View {
         ZStack(alignment: .topLeading) {
             TypeArt(key: key, card: card, onTone: { artDark = $0 })
                 .frame(height: height)
-                // On a narrow phone the ring runs behind the words, so it's quietened there and the words stay readable.
+                // On all but the widest phones the ring runs behind the words, so it's quietened there and the words stay readable.
                 .overlay {
-                    if UIScreen.main.bounds.width < 390 {
+                    if UIScreen.main.bounds.width < 430 {
                         let shade = (artDark ?? (scheme == .dark)) ? Color.black : Color.white
                         LinearGradient(stops: [.init(color: shade.opacity(0.72), location: 0), .init(color: shade.opacity(0.6), location: 0.45),
                                                .init(color: shade.opacity(0), location: 0.72)], startPoint: .leading, endPoint: .trailing)

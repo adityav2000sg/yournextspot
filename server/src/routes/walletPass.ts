@@ -7,10 +7,9 @@ import forge from "node-forge";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { type Archetype } from "../lib/archetype.js";
 import { archetypeFor, cardFor, timeZoneFor } from "../lib/archetypeData.js";
 import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
-import { colourFor, isLight, rgb } from "../lib/cardColours.js";
+import { colourFor, finishFor, isLight, rgb } from "../lib/cardColours.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -48,12 +47,12 @@ function markMask(): Mask | null {
  * falls back to the pressed-mark strip in its colour.
  */
 const art = new Map<string, [string, Buffer][]>();
-function artFiles(a: Archetype): [string, Buffer][] {
-  const hit = art.get(a.key);
+function artFiles(typeKey: string): [string, Buffer][] {
+  const hit = art.get(typeKey);
   if (hit) return hit;
   const dir = path.join(assets, "cards");
   const read = (kind: string, sc: number) => {
-    const f = path.join(dir, `${a.key}-${kind}@${sc}x.png`);
+    const f = path.join(dir, `${typeKey}-${kind}@${sc}x.png`);
     return fs.existsSync(f) ? fs.readFileSync(f) : null;
   };
   const files: [string, Buffer][] = [];
@@ -63,10 +62,10 @@ function artFiles(a: Archetype): [string, Buffer][] {
     if (strip) files.push([`strip@${sc}x.png`, strip]);
   }
   if (!files.some(([n]) => n.startsWith("strip"))) {
-    const c = colourFor(a.key).bg;
+    const c = colourFor(typeKey).bg;
     files.push(...[1, 2, 3].map((sc): [string, Buffer] => [sc === 1 ? "strip.png" : `strip@${sc}x.png`, renderStrip(sc, c, markMask())]));
   }
-  art.set(a.key, files);
+  art.set(typeKey, files);
   return files;
 }
 
@@ -153,11 +152,12 @@ export function zip(files: [string, Buffer][]) {
 walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const { a, spots, cities, creds } = await archetypeFor(userId, await timeZoneFor(userId, req.query.tz));
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { proUntil: true, cardFinish: true } });
   res.json({
     key: a.key, title: a.title, line: a.line, mix: a.mix, peak: a.peak, goTo: a.goTo, usual: a.usual, facts: a.facts, spots, cities,
     // Titles the best-of lists earned them, strongest first: part of the type's description, not a section.
     creds,
-    card: cardFor(a.key),
+    card: cardFor(finishFor(user, a.key)),
   });
 });
 
@@ -187,10 +187,11 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
   const cityCount = Math.max(cities, spots ? 1 : 0);
-  const colour = colourFor(a.key);
+  const finish = finishFor(user, a.key);
+  const colour = colourFor(finish);
   const back = [
     { key: "about", label: a.title, value: a.line + (creds[0] ? ` Also: ${creds[0].title.toLowerCase()}. ${creds[0].fact}` : "") },
-    { key: "finish", label: "Your card", value: `${colour.name}. Every eating type has its own finish; yours changes if your type does.` },
+    { key: "finish", label: "Your card", value: finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
     { key: "how", label: "Add me on Chili", value: code ? `My friend code is ${code}. Type it in Friends › Add code, or open ${link}.` : `Open ${link}.` },
@@ -256,7 +257,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
       const p = path.join(assets, src);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
-    files.push(...artFiles(a));
+    files.push(...artFiles(finish));
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));

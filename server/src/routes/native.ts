@@ -5,6 +5,8 @@ import bcrypt from "bcryptjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Prisma } from "@prisma/client";
 import { env, hasEmail, hasR2 } from "../env.js";
+import { isPro } from "../lib/appStore.js";
+import { CARD_COLOURS } from "../lib/cardColours.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, revokeAllTokens, revokeSignIn, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
@@ -105,7 +107,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; cardFinish?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -139,6 +141,9 @@ function serializeMe(user: {
     username: user.username ?? null,
     // Confirmed on the "yours for good" screen: can't change any more.
     usernameLocked: Boolean(user.usernameLockedAt),
+    // Chili Pro, and the card finish picked with it (kept, but not worn, once Pro ends).
+    pro: isPro(user),
+    cardFinish: user.cardFinish ?? null,
     // Q6: what picks should respect (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     dietary: user.dietary ?? [],
     // Editors can hand-pick venue cover photos for everyone (see placePhotos.ts).
@@ -380,8 +385,13 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     username: z.string().trim().max(40).optional(),
     // 1.3.6+: sent from the "yours for good" confirm. Locks the username for good.
     confirmUsername: z.boolean().optional(),
+    cardFinish: z.string().refine((k) => Object.hasOwn(CARD_COLOURS, k)).nullable().optional(),
   }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Check your profile details." });
+  if (body.data.cardFinish) {
+    const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { proUntil: true } });
+    if (!cur || !isPro(cur)) return res.status(402).json({ error: "That finish comes with Chili Pro.", code: "pro" });
+  }
   if (body.data.username !== undefined) {
     const why = usernameProblem(body.data.username);
     if (why) return res.status(400).json({ error: why });

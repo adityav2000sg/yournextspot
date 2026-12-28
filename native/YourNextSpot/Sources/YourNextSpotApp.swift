@@ -121,6 +121,8 @@ struct RootView: View {
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
     @State private var lastMeRefresh = Date.now
+    /// The one look at Chili Pro after setup.
+    @State private var offering = false
 
     /// A first launch opens straight onto the onboarding, decided before the first frame: Home never flashes behind it.
     @State private var firstRun = !UserDefaults.standard.bool(forKey: "onboarded") && !AppConfig.demo && !Launch.has("-onboarding")
@@ -144,15 +146,37 @@ struct RootView: View {
         }
     }
 
+    /// Home comes in under the setup as it fades.
+    private func enter() {
+        withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
+        // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
+        Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
+        // Joined a crew on the way in: that's where you land.
+        if router.openCrew != nil { tab = "friends" }
+    }
+
+    #if !APPCLIP
+    /// Once ever, straight after setup: only with real prices to show, never to someone who has Pro or came in on a friend's link.
+    private var offerIsDue: Bool {
+        Pro.offersAfterSetup && !Pro.shared.active && !Pro.shared.plans.isEmpty && !UserDefaults.standard.bool(forKey: "pro.offered") && !ByLink.came
+            && InviteWaiting.ask == nil && router.openCrew == nil
+    }
+    #endif
+
     private var setup: some View {
-        OnboardingView {
+        OnboardingView { through in
+            // Setup's done, whatever happens next: closed on the offer, Chili opens on Home and never shows it again.
             onboarded = true
-            withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
-            // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
-            Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
-            // Joined a crew on the way in: that's where you land.
-            if router.openCrew != nil { tab = "friends" }
+            #if !APPCLIP
+            if through, offerIsDue { UserDefaults.standard.set(true, forKey: "pro.offered"); offering = true; return }
+            #endif
+            enter()
         }
+        #if !APPCLIP
+        // Prices ready before it's needed, or there's no offer.
+        .task { if Pro.offersAfterSetup, !AppConfig.demo { await Pro.shared.loadPlans() } }
+        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView() }
+        #endif
         .tint(Theme.primary)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
@@ -177,7 +201,7 @@ struct RootView: View {
         // Banners sit in a window of their own, above any sheet.
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
         .fullScreenCover(isPresented: $onboarding) {
-            OnboardingView { onboarded = true; onboarding = false }
+            OnboardingView { _ in onboarded = true; onboarding = false }
                 .environmentObject(store).environmentObject(session)
                 .tint(Theme.primary)
         }
@@ -392,6 +416,10 @@ struct RootView: View {
         Attribution.note(url)
         PublicList.wait(url)
         if let ask = InviteAsk(url: url) { InviteWaiting.save(ask) }
+        // A visit somebody shared with you: kept as well, for once you're signed in.
+        let parts = url.pathComponents.filter { $0 != "/" }
+        if let guest = url.host() == "outing" ? parts.first : parts.first == "o" ? parts.dropFirst().first : nil { UserDefaults.standard.set(guest, forKey: "outing.waiting") }
+        if !url.isFileURL { ByLink.note() }
     }
 
     private func isMine(_ ask: InviteAsk) -> Bool {

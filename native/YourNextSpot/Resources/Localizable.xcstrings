@@ -101741,64 +101741,6 @@
         }
       }
     },
-    "Every card finish, here and in Wallet": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos los acabados, aquí y en Wallet"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos os acabamentos, aqui e na Wallet"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos os acabamentos, aqui e na Wallet"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wszystkie wykończenia, tu i w Wallet"
-          }
-        }
-      }
-    },
-    "Six more app icons": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seis iconos más para la app"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais seis ícones do app"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais seis ícones da app"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sześć dodatkowych ikon aplikacji"
-          }
-        }
-      }
-    },
     "Your habits, year on year": {
       "extractionState": "manual",
       "localizations": {
@@ -102520,35 +102462,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wykończenie, ikona i subskrypcja"
-          }
-        }
-      }
-    },
-    "Card finishes, icons, habits and trips": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acabados, iconos, hábitos y viajes"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acabamentos, ícones, hábitos e viagens"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acabamentos, ícones, hábitos e viagens"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wykończenia, ikony, zwyczaje i podróże"
           }
         }
       }
@@ -104955,6 +104868,174 @@
           "stringUnit": {
             "state": "translated",
             "value": "Na początek wystarczy jedno."
+          }
+        }
+      }
+    },
+    "As many picks as you like": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las propuestas que quieras"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantas sugestões você quiser"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as escolhas que quiseres"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tyle typów, ile chcesz"
+          }
+        }
+      }
+    },
+    "You've had your three free ones.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya usaste las tres gratis."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já usou as três grátis."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já usaste as três grátis."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trzy darmowe już za tobą."
+          }
+        }
+      }
+    },
+    "That was your last free pick.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa era tu última propuesta gratis."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa foi sua última sugestão grátis."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa foi a tua última escolha grátis."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To był ostatni darmowy typ."
+          }
+        }
+      }
+    },
+    "As many picks as you like, each with a vote behind it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las propuestas que quieras, cada una con un voto detrás"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantas sugestões você quiser, cada uma com um voto por trás"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as escolhas que quiseres, cada uma com um voto por trás"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tyle typów, ile chcesz, każdy z czyimś głosem"
+          }
+        }
+      }
+    },
+    "Every card finish, six more icons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los acabados y seis iconos más"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os acabamentos e mais seis ícones"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os acabamentos e mais seis ícones"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie wykończenia i sześć ikon"
+          }
+        }
+      }
+    },
+    "Picks, trips, finishes, icons and habits": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propuestas, viajes, acabados, iconos y hábitos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugestões, viagens, acabamentos, ícones e hábitos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugestões, viagens, acabamentos, ícones e hábitos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typy, podróże, wykończenia, ikony i nawyki"
           }
         }
       }

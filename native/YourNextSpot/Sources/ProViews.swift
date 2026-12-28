@@ -44,12 +44,14 @@ private struct FinishPlate: View {
     }
 }
 
-/// The offer. Opened only by someone tapping something Pro, never by itself.
+/// The offer. Opened by tapping something Pro, and by itself only once, right after setup (see RootView).
 struct ChiliProView: View {
     /// Straight after buying: put on the finish or the icon they were looking at.
     var onBought: () -> Void = {}
     /// Opened from the finish picker, "Next: your card" goes back to it.
     var fromPicker = false
+    /// Opened on the way to something (a pick): once bought it closes, and that carries on.
+    var carriesOn = false
     @ObservedObject private var pro = Pro.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.purchase) private var purchase
@@ -62,7 +64,7 @@ struct ChiliProView: View {
     @State private var canRemind = false
     @State private var problem: String?
 
-    /// An iPhone SE: the cards bunch up so all four perks fit above the price.
+    /// An iPhone SE: one card instead of four, so all four perks fit above the price.
     private var short: Bool { UIScreen.main.bounds.height < 700 }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
@@ -91,7 +93,7 @@ struct ChiliProView: View {
             guard on, step == .offer else { return }
             onBought()
             Haptics.unlocked()
-            withAnimation(Weight.fade) { step = .welcome }
+            if carriesOn { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
         }
         .alert("Chili Pro", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
@@ -110,10 +112,10 @@ struct ChiliProView: View {
                 }
                 .padding(.top, 4)
                 VStack(spacing: 0) {
-                    perk("creditcard", String(localized: "Every card finish, here and in Wallet"))
-                    perk("square.grid.2x2", String(localized: "Six more app icons"))
-                    perk("chart.bar", String(localized: "Your habits, year on year"))
-                    perk("airplane", String(localized: "As many trips as you like"), last: true)
+                    perk("dice", String(localized: "As many picks as you like, each with a vote behind it"))
+                    perk("airplane", String(localized: "As many trips as you like"))
+                    perk("creditcard", String(localized: "Every card finish, six more icons"))
+                    perk("chart.bar", String(localized: "Your habits, year on year"), last: true)
                 }
                 .padding(.top, 12)
                 if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
@@ -130,10 +132,10 @@ struct ChiliProView: View {
         }
     }
 
-    /// Four finishes, one behind the other as in Wallet, the last fading into the page.
+    /// Four finishes, one behind the other as in Wallet, the last fading into the page. On a small iPhone just the one.
     private var stack: some View {
-        let keys = short ? ["gem", "cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 34
-        return Color.clear.frame(height: short ? 84 : 196)
+        let keys = short ? ["cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 34
+        return Color.clear.frame(height: short ? 70 : 196)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
                     ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
@@ -405,7 +407,7 @@ struct ProProfileRow: View {
             if pro.active {
                 NavigationLink { ProPage() } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Your finish, icon and subscription")) }
             } else {
-                Button { offering = true } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Card finishes, icons, habits and trips")) }
+                Button { offering = true } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Picks, trips, finishes, icons and habits")) }
             }
         }
         .buttonStyle(.row)

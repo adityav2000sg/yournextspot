@@ -4,8 +4,8 @@ import UserNotifications
 
 // MARK: - Chili Pro: who has it, buying it, and what the card wears
 //
-// Pro adds: every card finish, the six app icons, habits year on year, and more than one planned trip. Everything else
-// in Chili is free for good. The App Store is what says you have it, on this phone and offline; the account's copy
+// Pro adds: picks after the three free ones (Picks.swift), more than one planned trip, every card finish, the six app
+// icons and habits year on year. Everything else in Chili is free for good. The App Store is what says you have it, on this phone and offline; the account's copy
 // (`pro` on /me) covers a phone signed in to a different Apple Account. App Clips can't sell anything: never Pro there.
 
 @MainActor

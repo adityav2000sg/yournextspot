@@ -34,7 +34,8 @@ enum OnboardStep: String, CaseIterable {
 }
 
 struct OnboardingView: View {
-    var onFinish: () -> Void
+    /// True when they went all the way through, false for "I already have an account" on the first screen.
+    var onFinish: (Bool) -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
 
@@ -79,7 +80,7 @@ struct OnboardingView: View {
             guard u != nil else { return }
             signIn = false
             // From the last step, or "I already have an account" on the first: your map comes back from the account.
-            if step == .save { arrive() } else if step == .welcome { finish() }
+            if step == .save { arrive() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
         .onAppear(perform: resume)
@@ -205,17 +206,17 @@ struct OnboardingView: View {
         withAnimation(.easeInOut(duration: 0.9)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
-            finish()
+            finish(true)
         }
     }
 
-    private func finish() {
+    private func finish(_ through: Bool) {
         SetupDraft.clear()
         finished = true
         SetupSteps.reached(.done)
         Retention.schedule(spots: store.spotCount)
         CheckIn.schedule(visits: store.visits, spots: store.spotCount)
-        onFinish()
+        onFinish(through)
     }
 
     /// For `-demo -onboarding -step X`: fill in what the earlier steps would have produced.
@@ -936,8 +937,8 @@ private struct SignInSheet: View {
 #else
 /// The App Clip opens straight onto a game: it has no first open.
 struct OnboardingView: View {
-    var onFinish: () -> Void
-    var body: some View { Color.clear.onAppear(perform: onFinish) }
+    var onFinish: (Bool) -> Void
+    var body: some View { Color.clear.onAppear { onFinish(false) } }
 }
 #endif
 

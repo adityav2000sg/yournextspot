@@ -392,6 +392,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let gen = generation
         loading = true
         ranking = true
+        look += 1
         skipped = []
         spots = []
         nearest = nil
@@ -399,6 +400,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         lastTogether = []
         task = Task { await run(gen) }
     }
+
+    /// One question asked: a new search, or Another. Each counts as one pick at most.
+    private(set) var look = 0
+    var counted = -1
 
     private func run(_ gen: Int) async {
         let c = center, r = radius, k = kind, t = text
@@ -687,6 +692,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     /// Another: the next one with a vote. Out of those, ask the ranking again for more, then start over.
     func another(after s: ExploreSpot, in shown: [ExploreSpot]) {
+        look += 1
         skipped.insert(s.id)
         let left = candidates(shown)
         if left.count < 2, !AppConfig.demo, API.token != nil {
@@ -739,6 +745,8 @@ struct ExploreView: View {
     var close: () -> Void
     @EnvironmentObject var store: Store
     @StateObject private var m = ExploreModel()
+    @ObservedObject private var pro = Pro.shared
+    @ObservedObject private var picks = PickCount.shared
     @State private var camera: MapCameraPosition = .automatic
     @State private var detent: Detent = .mid
     @State private var filtering = false
@@ -785,7 +793,10 @@ struct ExploreView: View {
 
     var body: some View {
         let list = shownSpots
-        let top = m.ranking ? nil : m.top(in: list)
+        let lead = m.ranking ? nil : m.top(in: list)
+        // Out of free picks: the pick's card gives way to one row, and the place takes its turn in the list.
+        let locked = lead.map { !pro.canPick($0.place) } ?? false
+        let top = locked ? nil : lead
         GeometryReader { geo in
             let h = geo.size.height
             ZStack(alignment: .bottom) {
@@ -807,7 +818,7 @@ struct ExploreView: View {
                     .transition(.opacity)
                 }
                 // iPad: the map fills the window; the panel, search and suggestions keep to one centred column.
-                resultsPanel(list: list, top: top, full: h).readableColumn()
+                resultsPanel(list: list, top: top, locked: locked, full: h).readableColumn()
                 if typing { suggestions.readableColumn().transition(.opacity) }
             }
             .animation(Weight.fade, value: moved)
@@ -819,6 +830,14 @@ struct ExploreView: View {
         .sensoryFeedback(.selection, trigger: taps)
         .onAppear { withAnimation(Weight.fade) { shown = true } }
         .task { await m.start() }
+        // Settled on one, with its vote: that's a pick. A better one landing a moment later in the same look isn't another.
+        .task(id: PickSeen(id: m.loading ? nil : top?.id, look: m.look)) {
+            guard let top, !m.loading, top.vouched else { return }
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled, m.counted != m.look else { return }
+            m.counted = m.look
+            pro.usedPick(top.place)
+        }
         .onChange(of: m.framing) { _, _ in frame() }
         .onChange(of: m.query) { _, _ in if !finder.query.isEmpty { finder.query = "" } }
         .onChange(of: tapped) { _, f in
@@ -1129,7 +1148,9 @@ struct ExploreView: View {
         return m.withFriends.isEmpty ? String(localized: "\(what) near you") : m.groupLine(.title(what))
     }
 
-    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, full: CGFloat) -> some View {
+    private struct PickSeen: Equatable { let id: String?; let look: Int }
+
+    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
         let rest = list.filter { !$0.vouched }
         return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
@@ -1149,6 +1170,7 @@ struct ExploreView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 0).id("results.top")
                         if !store.friends.isEmpty { withFriends.padding(.top, 14) }
                         if let n = m.note {
                             Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 14)
@@ -1160,7 +1182,12 @@ struct ExploreView: View {
                                            onAnother: { taps += 1; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
                                 .padding(.top, 16)
-                                .id(top.id)
+                                // Not the bare id: its row in the list has that, and the list kept showing the old card for it.
+                                .id("top." + top.id)
+                        } else if locked {
+                            #if !APPCLIP
+                            MorePicksRow().padding(.top, 16)
+                            #endif
                         } else if m.loading || (m.ranking && list.contains(where: \.vouched)) {
                             ExplorePlaceholder.card.padding(.top, 16)
                         } else if let n = m.nearest {
@@ -1192,9 +1219,11 @@ struct ExploreView: View {
                     .padding(.horizontal, Theme.margin)
                 }
                 .scrollIndicators(.hidden)
+                // Bought from the row: up to the pick that takes its place.
+                .onChange(of: pro.active) { _, on in if on { Task { try? await Task.sleep(for: .milliseconds(500)); withAnimation(Weight.fade) { proxy.scrollTo("results.top", anchor: .top) } } } }
                 .onChange(of: selected) { _, id in
                     guard let id else { return }
-                    withAnimation(Weight.fade) { proxy.scrollTo(id, anchor: .top) }
+                    withAnimation(Weight.fade) { proxy.scrollTo(id == top?.id ? "top." + id : id, anchor: .top) }
                 }
             }
         }
@@ -1290,6 +1319,9 @@ struct ExploreTopPick: View {
                 .disabled(working)
                 .accessibilityLabel(working ? "Picking" : "Another pick")
             }
+            if Pro.shared.wasLastFree(place) {
+                Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 10) {
                     PlaceThumb(place: place, item: spot.item, size: CGSize(width: 900, height: 560), corner: 18, hero: true, googleMark: true)
@@ -1331,7 +1363,6 @@ struct ExploreTopPick: View {
         .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .sensoryFeedback(.selection, trigger: taps)
         .transition(.opacity)
-        .id(spot.id)
     }
 
     private func vouchLine(_ v: ExploreVouch) -> some View {

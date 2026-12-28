@@ -719,32 +719,6 @@ struct MySpotsView: View {
     }
 }
 
-/// A verdict as an Ember chip: its mark, its word and how many. Selected is the solid chip look.
-private struct VerdictChip: View {
-    let rating: Rating
-    let count: Int
-    let selected: Bool
-    var body: some View {
-        HStack(spacing: 6) {
-            RatingMark(rating: rating, size: 16)
-            Text("\(rating.word) \(count)").monospacedDigit()
-        }
-        .font(.system(.subheadline, weight: .semibold))
-        .padding(.leading, 9).padding(.trailing, 14)
-        .frame(minHeight: 34)
-        .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
-        .background {
-            if selected {
-                Capsule().fill(Ember.selectedFill).shadow(color: Ember.shadow.opacity(0.22), radius: 6, y: 3)
-            } else {
-                GlassFill(shape: Capsule(), dark: true, shadow: false)
-            }
-        }
-        .contentShape(Capsule())
-        .animation(Weight.fade, value: selected)
-    }
-}
-
 // MARK: - Filters
 
 struct SpotFilter: Equatable {

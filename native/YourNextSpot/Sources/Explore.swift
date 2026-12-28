@@ -757,7 +757,7 @@ struct ExploreView: View {
     /// Finds a spot by name, in any alphabet, when Apple's suggestions don't have it. Runs only when asked.
     @StateObject private var finder = PlaceSearch()
     /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
-    @State private var close = false
+    @State private var zoomedIn = false
     @State private var tapped: MapFeature?
 
     enum Detent { case low, mid, high }
@@ -1096,10 +1096,10 @@ struct ExploreView: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(nil) : .excludingAll))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: zoomedIn ? MapSpots.shown(nil) : .excludingAll))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            close = MapSpots.close(ctx.region)
+            zoomedIn = MapSpots.close(ctx.region)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)

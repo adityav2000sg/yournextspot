@@ -427,22 +427,35 @@ struct MySpotsView: View {
     private var verdictBar: some View {
         var counts: [Rating: Int] = [:]
         for r in rows(store.visits.filter { kind == nil || $0.place.experience == kind }) { counts[r.rating, default: 0] += 1 }
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(Rating.allCases.reversed())) { r in
-                    let on = filter.ratings.contains(r)
-                    Button {
-                        taps += 1
-                        withAnimation(Weight.fade) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
-                    } label: { VerdictChip(rating: r, count: counts[r] ?? 0, selected: on) }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+        // All five fit across, none cut off at the edge, in the logging card's order: Never on the left, Obsessed on the right.
+        return HStack(alignment: .top, spacing: 8) {
+            ForEach(Rating.allCases) { r in
+                let on = filter.ratings.contains(r), n = counts[r] ?? 0
+                Button {
+                    taps += 1
+                    withAnimation(Weight.fade) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
+                } label: {
+                    VStack(spacing: 6) {
+                        HStack(spacing: 6) {
+                            RatingMark(rating: r, size: 18)
+                            Text(verbatim: "\(n)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
+                                .foregroundStyle(on ? Ember.selectedText : Ember.ink)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
+                        Text(r.short).scaledFont(12.5, on ? .semibold : .regular, cap: 1.2).foregroundStyle(on ? Ember.ink : Ember.ink2)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .opacity(n == 0 && !on ? 0.5 : 1)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.pressable)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "\(r.word), \(n)"))
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
-            .padding(.horizontal, Theme.margin)
         }
-        .scrollClipDisabled()
-        .padding(.horizontal, -Theme.margin)
     }
 
     struct Section_: Identifiable { var id: String { title }; let title: String; let rows: [Row] }

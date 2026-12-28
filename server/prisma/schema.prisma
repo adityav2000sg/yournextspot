@@ -151,8 +151,6 @@ model User {
   pushTokens             PushToken[]
   recsShown              RecShown[]
   outings                OutingMember[]
-  plans                  Plan[]
-  planVoices             PlanVoice[]
 
   @@index([emailHash])
 }
@@ -879,51 +877,4 @@ model SetupStepDay {
   count Int    @default(0)
 
   @@id([day, flow, step])
-}
-
-/// Someone's plan (Chili Pro): when, what and where, and the places on the table. Gone 30 days after the day.
-model Plan {
-  id        String      @id @default(cuid())
-  token     String      @unique
-  owner     User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  ownerId   String
-  at        DateTime
-  timeZone  String?
-  kind      String
-  city      String
-  area      String
-  lat       Float
-  lng       Float
-  radius    Int
-  budget    Int         @default(0)
-  picks     Json        @default("[]")
-  picksAt   DateTime?
-  chosen    String?
-  createdAt DateTime    @default(now())
-  voices    PlanVoice[]
-
-  @@index([ownerId, at])
-  @@index([at])
-}
-
-/// One person going: a Chili account, or a guest on the web (secretHash is of the key in their browser's cookie).
-model PlanVoice {
-  id         String    @id @default(cuid())
-  plan       Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
-  planId     String
-  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId     String?
-  secretHash String?
-  name       String
-  diet       String[]  @default([])
-  up         String[]  @default([])
-  skip       String[]  @default([])
-  budget     Int       @default(0)
-  votes      String[]  @default([])
-  answeredAt DateTime?
-  createdAt  DateTime  @default(now())
-
-  @@unique([planId, userId])
-  @@unique([planId, secretHash])
-  @@index([userId])
 }

@@ -12,14 +12,14 @@ struct SaveToListSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
+                    ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, progress: store.progress(Store.hitListKey), on: store.wantToGo.contains(place)) {
                         withAnimation(.snappy) {
                             let on = !store.wantToGo.contains(place)
                             store.undoable(on ? String(localized: "Added \(place.name) to your Hit list") : String(localized: "Took \(place.name) off your Hit list")) { store.setHitList(place, on: on) }
                         }
                     }
                     ForEach(store.lists) { l in
-                        ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
+                        ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, progress: store.progress(l.id), on: l.placeIDs.contains(place.id)) {
                             withAnimation(.snappy) {
                                 store.undoable(l.placeIDs.contains(place.id) ? String(localized: "Took \(place.name) off \(l.name)") : String(localized: "Added \(place.name) to \(l.name)")) { store.toggle(place, in: l) }
                             }
@@ -113,6 +113,8 @@ struct ListRow: View {
     let icon: String
     let name: String
     let count: Int
+    /// "4 of 12 done" in place of the count, once you've done any.
+    var progress: ListProgress? = nil
     let on: Bool
     var action: () -> Void
     var body: some View {
@@ -123,7 +125,7 @@ struct ListRow: View {
                     .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(Typo.headline)
-                    Text("\(count) spots").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -273,15 +275,46 @@ struct ListDetailView: View {
     }
 
     private func remove(_ p: Place, from name: String) {
-        withAnimation(.snappy) { store.undoable(String(localized: "Took \(p.name) off \(name)")) { store.set(p, inList: listID, on: false) } }
+        withAnimation(.snappy) {
+            store.undoable(String(localized: "Took \(p.name) off \(name)")) {
+                // Ticked off the Hit list already: it's the tick that goes, your visits stay.
+                if isHitList, !store.wantToGo.contains(p) { store.forgetTicked(p) } else { store.set(p, inList: listID, on: false) }
+            }
+        }
+    }
+
+    /// One spot: tap for its page, swipe or press for the rest. Done ones say your verdict and when.
+    @ViewBuilder private func spotRow(_ p: Place, done: Visit?, name: String, last: Bool) -> some View {
+        // Only places in the city Home is showing get hours: that's the clock we know.
+        let zone: TimeZone? = RightNow.zone
+        let row = ListSpotRow(place: p, been: store.visited(p), done: done,
+                              zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil,
+                              reason: isHitList ? reasons.reason(p) : nil)
+        if selecting {
+            SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
+                .transition(.opacity)
+        } else {
+        ZoomLink(value: Route.place(p)) { row }
+        .buttonStyle(.row)
+        .swipeRow("list-\(p.id)", [
+            .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
+            .addToList { saving = p },
+            .delete(String(localized: "Remove")) { remove(p, from: name) },
+        ])
+        .contextMenu {
+            Button("Add to another list", systemImage: "folder.badge.plus") { saving = p }
+            Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) }
+            Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
+        }
+        }
+        if !last { EmberHairline(inset: ListSpotRow.thumb + 16 + (selecting ? 42 : 0)) }
     }
 
     var body: some View {
         let list = store.lists.first { $0.id == listID }
         let places = store.places(inList: listID)
+        let progress = store.progress(listID)
         let name = isHitList ? String(localized: "Hit list") : (list?.name ?? String(localized: "List"))
-        // Only places in the city Home is showing get hours: that's the clock we know.
-        let zone: TimeZone? = RightNow.zone
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if isHitList || list != nil {
@@ -293,7 +326,7 @@ struct ListDetailView: View {
                             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
                             .padding(.top, 4)
                     }
-                    if places.isEmpty {
+                    if progress.total == 0 {
                         VStack(alignment: .leading, spacing: 10) {
                             Poster(line: String(localized: "Nothing here yet."), size: 30)
                             Text(isHitList ? "Spots you want to try land here." : "Fill it with spots you've been to or want to try.")
@@ -301,13 +334,20 @@ struct ListDetailView: View {
                         }
                         .padding(.top, 24)
                     } else {
-                        let all = places
-                        let places = shown(all)
-                        let count = openNow ? String(localized: "\(places.count) of \(all.count) open now") : String(localized: "\(all.count) spots")
+                        let todo = shown(progress.todo), done = shown(progress.done)
+                        let count = openNow ? String(localized: "\(todo.count + done.count) of \(progress.total) open now")
+                            : progress.line ?? String(localized: "\(progress.total) spots")
                         WantNowBar(openNow: $openNow, nearest: $nearest)
                         Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .contentTransition(.numericText())
-                        if places.isEmpty {
+                        if !openNow, !progress.done.isEmpty {
+                            ProgressView(value: Double(progress.done.count), total: Double(progress.total)).tint(Ember.ember)
+                                .accessibilityHidden(true)   // the line above says it
+                        }
+                        if !openNow, progress.todo.isEmpty {
+                            Text("Every spot ticked off.").font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink)
+                        }
+                        if todo.isEmpty, done.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Nothing open right now.").font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink)
                                 Text("Or we don't have their hours yet. Turn off Open now to see them all.")
@@ -317,28 +357,18 @@ struct ListDetailView: View {
                             .transition(.opacity)
                         }
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
-                                let row = ListSpotRow(place: p, been: store.visited(p),
-                                                      zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil,
-                                                      reason: isHitList ? reasons.reason(p) : nil)
-                                if selecting {
-                                    SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
-                                        .transition(.opacity)
-                                } else {
-                                ZoomLink(value: Route.place(p)) { row }
-                                .buttonStyle(.row)
-                                .swipeRow("list-\(p.id)", [
-                                    .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
-                                    .addToList { saving = p },
-                                    .delete(String(localized: "Remove")) { remove(p, from: name) },
-                                ])
-                                .contextMenu {
-                                    Button("Add to another list", systemImage: "folder.badge.plus") { saving = p }
-                                    Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) }
-                                    Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
+                            ForEach(Array(todo.enumerated()), id: \.element.id) { i, p in
+                                spotRow(p, done: nil, name: name, last: i == todo.count - 1)
+                            }
+                        }
+                        // What you've done, under what's left. The Hit list's ticks aren't on it any more, so they can't be moved.
+                        if !done.isEmpty, !(selecting && isHitList) {
+                            EmberTitle(title: String(localized: "Ticked off"), count: "\(done.count)").padding(.top, 14)
+                                .accessibilityAddTraits(.isHeader)
+                            LazyVStack(spacing: 0) {
+                                ForEach(Array(done.enumerated()), id: \.element.id) { i, p in
+                                    spotRow(p, done: store.latestVisit(p), name: name, last: i == done.count - 1)
                                 }
-                                }
-                                if i < places.count - 1 { EmberHairline(inset: ListSpotRow.thumb + 16 + (selecting ? 42 : 0)) }
                             }
                         }
                     }
@@ -436,6 +466,8 @@ struct ListSpotRow: View {
     static let thumb: CGFloat = 72
     let place: Place
     var been = false
+    /// Done: the visit to show, your verdict and the day, in place of what's useful for going.
+    var done: Visit? = nil
     /// The clock to read hours on. Nil skips hours (a place in another city).
     var zone: TimeZone? = nil
     /// Who it came from ("From Priya"), on the Hit list.
@@ -456,7 +488,8 @@ struct ListSpotRow: View {
                 if let reason {
                     Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
-                if gone { ClosedForGoodLabel() } else { facts }
+                if let done { ticked(done) }
+                if gone { ClosedForGoodLabel() } else if done == nil { facts }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             EmberChevron()
@@ -489,6 +522,19 @@ struct ListSpotRow: View {
         let m = CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: place.lat, longitude: place.lng))
         guard m < 200_000 else { return nil }
         return Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+    }
+
+    /// A tick, your verdict and the day.
+    private func ticked(_ v: Visit) -> some View {
+        let thisYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
+        let day = v.visitDate.formatted(thisYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
+        return Label { Text(verbatim: v.rating.word + " · " + day) } icon: { Image(systemName: "checkmark") }
+            .labelStyle(TightLabel())
+            .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)
+            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([String(localized: "Been"), v.rating.word, day].joined(separator: ", "))
     }
 
     @ViewBuilder private var facts: some View {

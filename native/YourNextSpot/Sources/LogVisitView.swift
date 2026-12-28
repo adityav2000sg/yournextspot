@@ -1228,6 +1228,14 @@ struct MomentView: View {
                             .background(.white.opacity(0.16), in: Capsule())
                             .padding(.top, 8)
                     }
+                    // It was on one of your lists: say it's done.
+                    if let ticked = result.ticked {
+                        Label(ticked, systemImage: "checkmark").font(.system(.subheadline, weight: .semibold))
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .background(.white.opacity(0.16), in: Capsule())
+                            .padding(.top, 8)
+                    }
                 }
                 .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)

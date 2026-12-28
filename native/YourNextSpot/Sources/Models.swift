@@ -144,6 +144,8 @@ struct Visit: Identifiable, Hashable, Codable {
     /// which is the same as friends.
     var justMe: Bool? = nil
     var isJustMe: Bool { justMe == true }
+    /// Logging this visit ticked the place off your Hit list: that's what the list's Ticked off section is made from.
+    var fromHitList: Bool? = nil
 
     init(id: String, place: Place, visitDate: Date, moment: String, rating: Rating, rank: Int? = nil, vibes: [String],
          answers: [String: String], note: String, with: [String], photoFiles: [String] = [], videoFiles: [String] = [],
@@ -214,7 +216,7 @@ struct Visit: Identifiable, Hashable, Codable {
     static func == (a: Visit, b: Visit) -> Bool {
         guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.day == b.day, a.moment == b.moment, a.rank == b.rank else { return false }
         guard a.note == b.note, a.vibes == b.vibes, a.answers == b.answers, a.with == b.with, a.photoFiles == b.photoFiles,
-              a.videoFiles == b.videoFiles else { return false }
+              a.videoFiles == b.videoFiles, a.fromHitList == b.fromHitList else { return false }
         let p = a.place, q = b.place
         return p.id == q.id && p.name == q.name && p.area == q.area && p.city == q.city && p.cuisine == q.cuisine && p.experience == q.experience
     }
@@ -485,6 +487,7 @@ extension Visit {
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
+        fromHitList = (try? c.decodeIfPresent(Bool.self, forKey: .fromHitList)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
         let d = ((try? c.decodeIfPresent(String.self, forKey: .day)) ?? nil).flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
         day = d
@@ -545,9 +548,12 @@ final class Store: ObservableObject {
         var firsts: [Visit]?
         /// Each brand's best verdict, and the country each city is in (for spots saved without one).
         var best: [String: Rating]?
+        /// Each brand's latest visit, and each list's spots split into still to do and done.
+        var latest: [String: Visit]?
+        var progress: [String: ListProgress] = [:]
         var cityCountry: [String: String]?
-        func visitsChanged() { best = nil; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
-        func placesChanged() { cities = nil; places = nil; placeByID = nil }
+        func visitsChanged() { best = nil; latest = nil; progress = [:]; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        func placesChanged() { progress = [:]; cities = nil; places = nil; placeByID = nil }
     }
     private let memo = Memo()
     @Published var cityID: String = Launch.value("-city") ?? UserDefaults.standard.string(forKey: "city") ?? "" {
@@ -841,6 +847,39 @@ final class Store: ObservableObject {
         return memo.best?[Outlet.key(p)] ?? .never
     }
 
+    /// Your latest visit to a place, at any of its outlets. Nil when you haven't been.
+    func latestVisit(_ p: Place) -> Visit? {
+        if memo.latest == nil {
+            // Newest first already, so the first one seen of each brand is the latest.
+            memo.latest = Dictionary(visits.map { (Outlet.key($0.place), $0) }, uniquingKeysWith: { a, _ in a })
+        }
+        return byPlace[p.id]?.first ?? memo.latest?[Outlet.key(p)]
+    }
+
+    /// A list's spots, the Hit list included: still to do, and done.
+    func progress(_ id: String) -> ListProgress {
+        if let p = memo.progress[id] { return p }
+        let out: ListProgress
+        if id == Self.hitListKey {
+            // Everything on it is still to do; what you've ticked off is remembered on the visit that did it.
+            var seen = Set(wantToGo.map(Outlet.key))
+            out = ListProgress(todo: wantToGo, done: visits.filter { $0.fromHitList == true && seen.insert(Outlet.key($0.place)).inserted }.map(\.place))
+        } else {
+            let all = places(inList: id)
+            out = ListProgress(todo: all.filter { latestVisit($0) == nil }, done: all.filter { latestVisit($0) != nil })
+        }
+        memo.progress[id] = out
+        return out
+    }
+
+    /// Takes a spot out of the Hit list's Ticked off section. The visits stay.
+    func forgetTicked(_ p: Place) {
+        for i in visits.indices where visits[i].fromHitList == true && Outlet.same(visits[i].place, p) {
+            visits[i].fromHitList = nil
+            enqueue(.putVisit(visits[i].id))
+        }
+    }
+
     /// The country a spot ranks in, as a code ("GB"). A spot saved without one takes it from the map (Singapore, Hong
     /// Kong) or from your other spots in its city; "" when there's no telling, and those rank among themselves.
     func countryKey(_ p: Place) -> String {
@@ -904,6 +943,15 @@ final class Store: ObservableObject {
         // Another outlet of a place you've been is "back again", at a new location, not a new spot.
         let firstTime = !visits.contains { Outlet.same($0.place, visit.place) && $0.id != visit.id }
         let newOutlet = !firstTime && !visits.contains { $0.place.id == visit.place.id && $0.id != visit.id }
+        let old = visits.first { $0.id == visit.id }
+        // On your lists before this visit: worked out now, as logging takes it off the Hit list.
+        let brand = Outlet.key(visit.place), cityKey = visit.place.cityKey
+        func isIt(_ p: Place) -> Bool { p.id == visit.place.id || (p.cityKey == cityKey && Outlet.key(p) == brand) }
+        let wanted = old == nil ? wantToGo.filter(isIt) : []
+        let onLists = old == nil && firstTime ? lists.filter { $0.places.contains(where: isIt) } : []
+        var visit = visit
+        // Editing a visit keeps what it ticked off.
+        visit.fromHitList = wanted.isEmpty ? old?.fromHitList : true
         visits.removeAll { $0.id == visit.id }
         visits.append(visit)
         visits.sort { $0.visitDate > $1.visitDate }
@@ -918,7 +966,7 @@ final class Store: ObservableObject {
             rankings[e.rawValue] = order
             if let i = visits.firstIndex(where: { $0.id == visit.id }), let s = standing(of: visit.place, e) { visits[i].rank = s.pos + 1 }
         }
-        if wantToGo.contains(visit.place) { setHitList(visit.place, on: false) }
+        for p in wanted { setHitList(p, on: false) }
         if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.cityKey }
         enqueue(.putVisit(visit.id))
         if rankPosition != nil { enqueue(.putRankings) }
@@ -928,7 +976,11 @@ final class Store: ObservableObject {
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).
         let thisMonth = visits.filter { Calendar.current.isDate($0.visitDate, equalTo: visit.visitDate, toGranularity: .month) }.count
-        return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth, newOutlet: newOutlet)
+        return LogResult(spotNumber: spotCount, newArea: newArea, firstTime: firstTime, visitsThisMonth: thisMonth, newOutlet: newOutlet,
+                         ticked: ListTick.line(hitList: !wanted.isEmpty, lists: onLists.map { l in
+                             let p = progress(l.id)
+                             return ListTick(name: l.name, done: p.done.count, total: p.total)
+                         }))
     }
 
     /// Makes one of a visit's photos its cover (the first), the one on its card and its poster.
@@ -975,6 +1027,14 @@ final class Store: ObservableObject {
     }
 
     func deleteVisit(_ v: Visit) {
+        // It ticked a spot off your Hit list: a later visit keeps the tick, otherwise the spot is still to do.
+        if let gone = visits.first(where: { $0.id == v.id }), gone.fromHitList == true {
+            if let i = visits.firstIndex(where: { $0.id != gone.id && $0.visitDate >= gone.visitDate && Outlet.same($0.place, gone.place) }) {
+                if visits[i].fromHitList != true { visits[i].fromHitList = true; enqueue(.putVisit(visits[i].id)) }
+            } else if !wantToGo.contains(where: { Outlet.same($0, gone.place) }) {
+                setHitList(gone.place, on: true)
+            }
+        }
         visits.removeAll { $0.id == v.id }
         enqueue(.deleteVisit(v.id))
         // The photos go once Undo has had its chance, and only if the visit didn't come back.
@@ -1980,6 +2040,8 @@ struct LogResult {
     let visitsThisMonth: Int
     /// Back at a brand you know, at one of its other locations.
     var newOutlet = false
+    /// "Ticked off your Hit list", when the place was on one of your lists.
+    var ticked: String? = nil
 }
 
 /// Which photo files belong to which visit. Kept apart from the synced data so sign-out doesn't orphan them.
@@ -2023,6 +2085,10 @@ struct PlaceDTO: Codable {
 extension Visit {
     /// The answers key the day travels under to the server and back. Never shown: it's taken out on the way in.
     static let dayAnswer = "_day"
+    /// And the one that says it ticked the place off your Hit list. An older app shows it with the visit's other
+    /// answers, so it reads as words there: "From: Hit list".
+    static let fromAnswer = "From"
+    static let fromHitListValue = "Hit list"
 }
 
 struct VisitDTO: Encodable {
@@ -2047,6 +2113,7 @@ struct VisitDTO: Encodable {
         moment = v.moment; vibes = v.vibes; withNames = v.with; note = v.note.isEmpty ? nil : v.note
         var a = v.answers
         a[Visit.dayAnswer] = v.day ?? Visit.dayKey(v.visitDate)
+        if v.fromHitList == true { a[Visit.fromAnswer] = Visit.fromHitListValue }
         answers = a
         outingId = v.outingId
     }
@@ -2069,9 +2136,12 @@ struct VisitDTO: Encodable {
         func visit(photos: [String]) -> Visit {
             var a = answers ?? [:]
             let day = a.removeValue(forKey: Visit.dayAnswer)
+            let ticked = a[Visit.fromAnswer] == Visit.fromHitListValue
+            if ticked { a[Visit.fromAnswer] = nil }
             var v = Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
                          rank: rank, vibes: vibes, answers: a, note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId, day: day)
             v.justMe = justMe
+            if ticked { v.fromHitList = true }
             return v
         }
     }

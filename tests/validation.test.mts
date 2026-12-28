@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clip, listSchema, parseVisitDate, visitSchema } from "../server/src/lib/schemas.ts";
+import { clip, listSchema, parseVisitDate, rankingsSchema, visitSchema } from "../server/src/lib/schemas.ts";
 
 const place = { key: "I123", name: "Burnt Ends", experience: "restaurant", city: "Singapore", country: "SG" };
 const visit = (extra: object = {}) => ({ place, visitDate: "2026-12-05T12:30:00Z", verdict: 5, ...extra });
@@ -74,4 +74,11 @@ test("cutting never splits an emoji in half", () => {
   assert.equal(clip("ab😀", 3), "ab");
   assert.equal(clip("ab😀", 4), "ab😀");
   assert.equal(clip("abc", 10), "abc");
+});
+
+test("a ranking keeps its order, once per place, and drops kinds it doesn't know", () => {
+  const r = rankingsSchema.parse({ rankings: { restaurant: ["b", "a", "b"], spa: ["x"] } });
+  assert.deepEqual(r.rankings, { restaurant: ["b", "a"], coffee: [], bar: [] });
+  assert.equal(rankingsSchema.safeParse({ rankings: { bar: [1] } }).success, false);
+  assert.equal(rankingsSchema.safeParse({}).success, false);
 });

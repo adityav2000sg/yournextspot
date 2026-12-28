@@ -92,4 +92,8 @@ export const listSchema = z.object({
 });
 
 export type VisitInput = z.infer<typeof visitSchema>;
+
+/** A ranking's order: each kind's place keys, best first. A key listed twice counts once, where it's highest. */
+const order = z.array(text(260)).max(20_000).default([]).transform((ids) => [...new Set(ids)]);
+export const rankingsSchema = z.object({ rankings: z.object({ restaurant: order, coffee: order, bar: order }) });
 export type ListInput = z.infer<typeof listSchema>;

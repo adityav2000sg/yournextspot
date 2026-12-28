@@ -13,7 +13,7 @@ import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { downloadUrl } from "../lib/r2.js";
 import { visitDishes } from "../lib/dishes.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
-import { listSchema, visitSchema } from "../lib/schemas.js";
+import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
@@ -619,6 +619,22 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   }
   if (!wants && was) visit = await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: null } });
   res.json({ visit: serializeVisit(visit) });
+});
+
+/**
+ * The order of your ranking, whole, so a new phone gets it back exactly (a visit's `rank` is only where it stood the
+ * day it was logged). `rankings: null` means it was never sent.
+ */
+nativeRouter.get("/rankings", requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { rankings: true } });
+  res.json({ rankings: user?.rankings ?? null });
+});
+
+nativeRouter.put("/rankings", requireAuth, async (req, res) => {
+  const body = rankingsSchema.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Check the ranking." });
+  await prisma.user.update({ where: { id: me(req).userId }, data: { rankings: body.data.rankings } });
+  res.json({ ok: true });
 });
 
 nativeRouter.delete("/visits/:clientKey", requireAuth, async (req, res) => {

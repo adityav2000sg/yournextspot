@@ -135,7 +135,8 @@ async function outingView(outingId: string, viewerId: string) {
     } : {
       yourMatch: await yourMatch(viewerId, o),
     }),
-    edited: o.editedAt && editor && !blocked.has(editor.id) ? { by: person(editor), at: o.editedAt, what: editedParts(o.editedWhat) } : null,
+    // Not what changed before you were tagged: you never saw it any other way.
+    edited: o.editedAt && o.editedAt > mine.createdAt && editor && !blocked.has(editor.id) ? { by: person(editor), at: o.editedAt, what: editedParts(o.editedWhat) } : null,
     updatedAt: o.updatedAt,
   };
 }
@@ -213,7 +214,9 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
     guests = guestsBesides(guests, people);
   }
   if (remove.length) await prisma.outingMember.deleteMany({ where: { outingId, userId: { in: remove }, status: "invited" } });
-  if (add.length) await prisma.outingMember.createMany({ data: add.map((id) => ({ outingId: outingId!, userId: id, invitedById: userId })), skipDuplicates: true });
+  // One moment for the tag and the edit it makes, so whoever's just been tagged isn't told about their own arrival.
+  const at = new Date();
+  if (add.length) await prisma.outingMember.createMany({ data: add.map((id) => ({ outingId: outingId!, userId: id, invitedById: userId, createdAt: at })), skipDuplicates: true });
 
   // Only real changes count as an edit (the app replays this after every save).
   const now = await prisma.outing.findUnique({ where: { id: outingId }, select: { bill: true, guests: true } });
@@ -226,9 +229,8 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
       data: {
         ...(guests !== undefined ? { guests } : {}),
         ...(bill !== undefined ? { bill: bill === null ? Prisma.DbNull : (bill as unknown as Prisma.InputJsonValue) } : {}),
-        editedById: userId,
-        editedAt: new Date(),
-        editedWhat: what.join(","),
+        // Only news to people who were already in it: a first tag isn't a change to anyone.
+        ...(members.some((m) => m.userId !== userId) ? { editedById: userId, editedAt: at, editedWhat: what.join(",") } : {}),
       },
     });
   }

@@ -18,7 +18,7 @@ export async function invitedCountOf(userId: string): Promise<number> {
       JOIN "User" me ON me.id = ${userId}
       WHERE f.status = 'accepted' AND (f."requesterId" = ${userId} OR f."addresseeId" = ${userId})
         AND o."createdAt" > me."createdAt"
-        AND f."createdAt" <= o."createdAt" + make_interval(days => ${FRIENDED_WITHIN_DAYS})
+        AND f."createdAt" <= o."createdAt" + make_interval(days => ${FRIENDED_WITHIN_DAYS}::int)
     ) people`;
   return rows[0]?.n ?? 0;
 }

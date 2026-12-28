@@ -367,11 +367,13 @@ struct WaitingRow: View {
             thumb
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    // The question stays on one line beside its buttons, so every row is the same height.
+                    .lineLimit(stage == .ask && !typeSize.isAccessibilitySize ? 1 : 2).minimumScaleFactor(0.85)
             }
             .multilineTextAlignment(.leading)
             .contentTransition(.opacity)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

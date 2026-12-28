@@ -626,6 +626,10 @@ struct FullMapView: View {
     @State private var placesVisited: [Place] = []
     @State private var framed = false
     @State private var taps = 0
+    /// Zoomed in far enough for Apple's own spots to show, and the one you tapped.
+    @State private var close = false
+    @State private var tapped: MapFeature?
+    @State private var searching = false
 
     private func recompute() {
         var seen = Set<String>()
@@ -672,6 +676,18 @@ struct FullMapView: View {
         .animation(.easeOut(duration: 0.3), value: selected?.id)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .fullScreenCover(isPresented: $searching) { SearchAddView() }
+        .onChange(of: tapped) { _, f in
+            guard let f else { return }
+            taps += 1
+            rating = nil
+            Task {
+                let p = await MapSpots.place(f, store: store)
+                if tapped == f { selected = p }
+            }
+        }
+        // Closing the card, or picking one of your own pins, lets go of Apple's.
+        .onChange(of: selected?.id) { _, id in if id == nil { tapped = nil } }
         .sensoryFeedback(.selection, trigger: taps)
     }
 
@@ -691,6 +707,13 @@ struct FullMapView: View {
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Back")
                     Spacer()
+                    Button { taps += 1; searching = true } label: {
+                        Image(systemName: "magnifyingglass").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                            .frame(width: 44, height: 44).glass(Circle(), dark: false)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Find a spot")
                 }
             }
             .padding(.horizontal, 14)
@@ -715,7 +738,7 @@ struct FullMapView: View {
     }
 
     private var map: some View {
-        Map(position: $position) {
+        Map(position: $position, selection: $tapped) {
             ForEach(Array(placesVisited.enumerated()), id: \.element.id) { i, p in
                 Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
                     DropPin(delay: min(Double(i) * 0.025, 0.6), pulse: fresh.contains(p.id)) {
@@ -737,8 +760,11 @@ struct FullMapView: View {
                 .annotationTitles(selected?.id == p.id ? .visible : .hidden)
             }
         }
-        // Apple's own map, light by day and dark at night, the same as Home's.
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        // Apple's own map, light by day and dark at night, the same as Home's. Up close, its food and drink spots show
+        // too, and tapping one brings up its card.
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(filter) : .excludingAll))
+        .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
+        .onMapCameraChange(frequency: .onEnd) { ctx in close = MapSpots.close(ctx.region) }
         .mapControls { MapUserLocationButton(); MapCompass() }
     }
 
@@ -766,6 +792,7 @@ struct FullMapView: View {
 
     /// Like Apple Maps: fly in to the pin you tapped and show what it is.
     private func focus(_ p: Place) {
+        tapped = nil
         withAnimation(.smooth(duration: 0.8)) {
             selected = p
             position = .camera(MapCamera(centerCoordinate: p.coordinate, distance: 1200))
@@ -786,7 +813,7 @@ struct FullMapView: View {
                             RatingMark(rating: last.rating, size: 15)
                             Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(.secondary)
                         }
-                    } else {
+                    } else if store.wantToGo.contains(p) {
                         Text("On your hit list").font(Typo.caption).foregroundStyle(.secondary)
                     }
                 }

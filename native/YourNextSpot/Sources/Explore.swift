@@ -147,6 +147,12 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     static let foodCategories: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife]
 
+    /// Somewhere to eat or drink. Apple files some cafés as a "food market": those count when the name says so.
+    static func isFood(_ i: MKMapItem) -> Bool {
+        guard let cat = i.pointOfInterestCategory else { return false }
+        return foodCategories.contains(cat) || (cat == .foodMarket && KindHints.serves(i.name ?? ""))
+    }
+
     private func categories(_ k: Experience) -> [MKPointOfInterestCategory] {
         switch k {
         case .restaurant: [.restaurant]
@@ -212,7 +218,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         for c in completions.prefix(5) {
             guard let resp = try? await MKLocalSearch(request: MKLocalSearch.Request(completion: c)).start(), let first = resp.mapItems.first,
                   let l = first.placemark.location, l.distance(from: origin) < 60_000 else { continue }
-            if let cat = first.pointOfInterestCategory, Self.foodCategories.contains(cat) { continue }
+            if Self.isFood(first) { continue }
             query = ""
             setArea(area, item: first)
             return true
@@ -245,7 +251,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
             reload()
             return .done
         }
-        if let cat = first.pointOfInterestCategory, Self.foodCategories.contains(cat) { return .spot(Place(item: first)) }
+        if Self.isFood(first) { return .spot(Place(item: first)) }
         query = ""
         setArea(c.title, item: first)
         return .done
@@ -447,7 +453,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
             if t == nil, style == nil {
                 g.addTask {
                     let req = MKLocalPointsOfInterestRequest(center: c, radius: min(r, 8000))
-                    req.pointOfInterestFilter = MKPointOfInterestFilter(including: cats)
+                    req.pointOfInterestFilter = MKPointOfInterestFilter(including: k == .bar ? cats : cats + [.foodMarket])
                     return (try? await MKLocalSearch(request: req).start().mapItems) ?? []
                 }
             }
@@ -465,7 +471,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let origin = CLLocation(latitude: c.latitude, longitude: c.longitude)
         var seen = Set<String>()
         return items.filter { i in
-            guard let cat = i.pointOfInterestCategory, Self.foodCategories.contains(cat), let name = i.name, !Surprise.isJunk(name),
+            guard let cat = i.pointOfInterestCategory, Self.isFood(i), let name = i.name, !Surprise.isJunk(name),
                   (i.placemark.location?.distance(from: origin) ?? .infinity) <= r * 1.15 else { return false }
             if t == nil, !cats.contains(cat) && KindHints.experience(name: name, category: cat) != k { return false }
             return seen.insert(i.identifier?.rawValue ?? name).inserted
@@ -476,7 +482,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         CLLocation(latitude: p.lat, longitude: p.lng).distance(from: CLLocation(latitude: center.latitude, longitude: center.longitude)) <= radius * 1.15
     }
     private func suits(_ p: Place) -> Bool {
-        if let t = text { return p.name.localizedCaseInsensitiveContains(t) || p.cuisine.localizedCaseInsensitiveContains(t) }
+        if let t = text { return p.name.localizedCaseInsensitiveContains(t) || SpotNames.sounds(p.name, like: t) || p.cuisine.localizedCaseInsensitiveContains(t) }
         guard p.experience == kind else { return false }
         guard let c = cuisine else { return true }
         return p.cuisine.localizedCaseInsensitiveContains(c) || p.name.localizedCaseInsensitiveContains(c)
@@ -747,6 +753,11 @@ struct ExploreView: View {
     @State private var shown = false
     @State private var resolving = false
     @FocusState private var typing: Bool
+    /// Finds a spot by name, in any alphabet, when Apple's suggestions don't have it. Runs only when asked.
+    @StateObject private var finder = PlaceSearch()
+    /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
+    @State private var close = false
+    @State private var tapped: MapFeature?
 
     enum Detent { case low, mid, high }
 
@@ -808,6 +819,16 @@ struct ExploreView: View {
         .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
         .task { await m.start() }
         .onChange(of: m.framing) { _, _ in frame() }
+        .onChange(of: m.query) { _, _ in if !finder.query.isEmpty { finder.query = "" } }
+        .onChange(of: tapped) { _, f in
+            guard let f else { return }
+            Task {
+                let p = await MapSpots.place(f, store: store)
+                guard tapped == f else { return }
+                tapped = nil
+                if let p { open(p) }
+            }
+        }
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in
                 NavigationStack {
@@ -855,7 +876,7 @@ struct ExploreView: View {
                         .submitLabel(.search)
                         .autocorrectionDisabled()
                         .foregroundStyle(Ember.ink)
-                        .onSubmit { if let c = m.completions.first { pick(c) } }
+                        .onSubmit { if let c = m.completions.first { pick(c) } else { find() } }
                     if !m.query.isEmpty {
                         Button { taps += 1; m.query = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(Ember.ink3)
@@ -993,6 +1014,23 @@ struct ExploreView: View {
                     .buttonStyle(.row)
                     Hairline()
                 }
+                if !m.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    if finder.query.isEmpty {
+                        Button { find() } label: { suggestionRow(icon: "fork.knife", title: String(localized: "Find a spot"), subtitle: "\u{201C}\(m.query)\u{201D}") }
+                            .buttonStyle(.row)
+                    } else if finder.loading {
+                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
+                    } else if finder.items.isEmpty {
+                        suggestionRow(icon: "fork.knife", title: String(localized: "Nothing called that. Yet."), subtitle: "")
+                    } else {
+                        ForEach(finder.items.prefix(8), id: \.self) { i in
+                            let p = Place(item: i)
+                            Button { m.query = ""; open(p) } label: { suggestionRow(icon: "fork.knife", title: p.name, subtitle: p.subtitle) }
+                                .buttonStyle(.row)
+                            Hairline()
+                        }
+                    }
+                }
                 if resolving { suggestionRow(icon: "mappin.and.ellipse", title: String(localized: "Finding the area"), subtitle: String(localized: "One moment")).redacted(reason: .placeholder) }
             }
             .padding(.horizontal, Theme.margin)
@@ -1014,6 +1052,15 @@ struct ExploreView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Looks for a spot by the name typed, around the area being explored.
+    private func find() {
+        let q = m.query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { return }
+        taps += 1
+        finder.setRegion(center: m.center, span: 0.1)
+        finder.query = q
+    }
+
     private func pick(_ c: MKLocalSearchCompletion) {
         taps += 1
         resolving = true
@@ -1031,7 +1078,7 @@ struct ExploreView: View {
     // MARK: Map
 
     private func map(_ list: [ExploreSpot]) -> some View {
-        Map(position: $camera) {
+        Map(position: $camera, selection: $tapped) {
             UserAnnotation()
             ForEach(list) { s in
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
@@ -1048,8 +1095,10 @@ struct ExploreView: View {
                 .annotationTitles(.hidden)
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(nil) : .excludingAll))
+        .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
+            close = MapSpots.close(ctx.region)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)

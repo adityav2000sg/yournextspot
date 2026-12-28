@@ -745,7 +745,8 @@ struct LogVisitView: View {
             let before = merged
             for n in names where !store.companyNames(merged).contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { merged.with.append(n) }
             if !merged.isJustMe { for id in ids where !merged.withIds.contains(id) { merged.withIds.append(id) } }
-            if !cost.isEmpty {
+            // A whole-table bill already on that visit stays, unless this log has one of its own.
+            if !cost.isEmpty, bill != nil || (merged.bill == nil && merged.answers["costTable"] == nil) {
                 merged.answers["cost"] = cost["cost"]
                 merged.answers["costTable"] = cost["costTable"]
             }

@@ -7,7 +7,9 @@ import SwiftUI
 // - a calendar booking or a "How was it?" stay (one row when it's the same place on the same day): were you there?
 // - a friend request.
 // Rating comes second. It opens under the row after a tick, takes one tap, and can wait. The place, the day and who came
-// are already known, so they're stated and never asked. Imported spots to rate and a trip aren't questions: they open.
+// are already known, so they're stated and never asked.
+// Two speeds, and no setting: tap a verdict and that's it, on to the next; or open the full card (photos, dishes, the bill)
+// from the same row, before you rate or just after. Imported spots to rate and a trip aren't questions: they open.
 
 /// The places you stayed long enough for "How was it?", kept in the app as well as the notification,
 /// so Home can ask too. Taken back when you leave quickly, log the place, or say it wasn't a visit.
@@ -144,6 +146,8 @@ enum WaitingInbox {
         let queued = RateQueue.shared.places.count
         if queued > 0 { out.append(WaitingItem(id: "imports", kind: .imports(queued), date: nil)) }
         if let t = Social.shared.trip { out.append(WaitingItem(id: "trip|" + t.city, kind: .trip(t), date: nil)) }
+        // Just rated: still in its place for a few seconds.
+        if let s = WaitingAnswers.shared.saved, !out.contains(where: { $0.id == s.item.id }) { out.insert(s.item, at: min(s.index, out.count)) }
         return out
     }
 
@@ -215,13 +219,19 @@ final class WaitingAnswers: ObservableObject {
     @Published private(set) var leaving: Set<String> = []
     /// Calendar meals and stays you said yes to and haven't rated. A friend's visit keeps this on the server.
     @Published private(set) var confirmed: [String]
+    /// Rated a moment ago: the row stays where it was a little longer, with a way into the full card.
+    @Published private(set) var saved: Saved?
+    struct Saved { let item: WaitingItem; let index: Int; let rating: Rating; let visitID: String }
+    private var savedTimer: Task<Void, Never>?
     private var timers: [String: Task<Void, Never>] = [:]
     private static let key = "waiting-confirmed.v1"
     private static let undoFor: Duration = .seconds(4)
+    private static let holdFor: Duration = .seconds(6)
 
     private init() { confirmed = UserDefaults.standard.stringArray(forKey: Self.key) ?? [] }
 
-    func openRating(_ item: WaitingItem) { rating.insert(item.id) }
+    /// Going on to the next one: nothing waits on the row you've just finished.
+    func openRating(_ item: WaitingItem) { clearSaved(); rating.insert(item.id) }
     func closeRating(_ item: WaitingItem) { rating.remove(item.id) }
 
     func confirm(_ item: WaitingItem) {
@@ -231,8 +241,24 @@ final class WaitingAnswers: ObservableObject {
         UserDefaults.standard.set(confirmed, forKey: Self.key)
     }
 
+    func hold(_ s: Saved) {
+        savedTimer?.cancel()
+        saved = s
+        savedTimer = Task { @MainActor in
+            try? await Task.sleep(for: Self.holdFor)
+            guard !Task.isCancelled else { return }
+            withAnimation(Weight.settle) { saved = nil }
+        }
+    }
+
+    func clearSaved() {
+        savedTimer?.cancel()
+        saved = nil
+    }
+
     /// Crossed out: the row stays with Undo on it, then `final` runs.
     func cross(_ item: WaitingItem, final: @escaping @MainActor () -> Void) {
+        clearSaved()
         leaving.insert(item.id)
         timers[item.id]?.cancel()
         timers[item.id] = Task { @MainActor in
@@ -252,6 +278,7 @@ final class WaitingAnswers: ObservableObject {
     /// Sign-out: these were the last person's answers, and nothing of theirs may still be on its way.
     func reset() {
         timers.values.forEach { $0.cancel() }
+        clearSaved()
         timers = [:]; rating = []; leaving = []; confirmed = []
         UserDefaults.standard.removeObject(forKey: Self.key)
     }
@@ -292,10 +319,10 @@ struct WaitingRow: View {
     @ObservedObject private var answers = WaitingAnswers.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picked: Rating?
-    @State private var working = false
 
-    private enum Stage { case ask, rate, rateLater, leaving }
+    private enum Stage { case ask, rate, rateLater, saved, leaving }
     private var stage: Stage {
+        if answers.saved?.item.id == item.id { return .saved }
         if answers.leaving.contains(item.id) { return .leaving }
         if answers.rating.contains(item.id) { return .rate }
         return item.confirmed ? .rateLater : .ask
@@ -363,6 +390,7 @@ struct WaitingRow: View {
             if case .friend = item.kind { return String(localized: "Request removed") }
             return String(localized: "You weren't there")
         }
+        if stage == .saved, let r = answers.saved?.rating { return String(localized: "\(r.word), saved") }
         switch item.kind {
         case .rate(_, let d, let bookings, _):
             return bookings.isEmpty ? WaitingInbox.whenStart(d) : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
@@ -405,6 +433,9 @@ struct WaitingRow: View {
             Button("Undo") { withAnimation(Weight.settle) { answers.undo(item) } }.buttonStyle(.textLink).tapTarget()
         case .rateLater:
             Button("Rate") { answers.openRating(item) }.buttonStyle(.textLink).tapTarget()
+        case .saved:
+            TextLink(title: String(localized: "Add more")) { openSaved() }.tapTarget()
+                .accessibilityLabel("Add photos, dishes and the bill")
         case .rate: EmptyView()
         case .ask:
             if item.isQuestion {
@@ -412,8 +443,6 @@ struct WaitingRow: View {
                     YesNoButton(yes: false, label: noLabel, action: no)
                     YesNoButton(yes: true, label: yesLabel, action: yes)
                 }
-                .allowsHitTesting(!working)
-                .opacity(working ? 0.5 : 1)
             } else {
                 Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
             }
@@ -432,17 +461,7 @@ struct WaitingRow: View {
             answers.openRating(item)
         case .invite(let o):
             // Logged it yourself already: the tick joins the two up, and there's nothing left to rate.
-            if o.yourMatch == nil { answers.openRating(item) } else { working = true }
-            Task {
-                let r = await OutingStore.shared.accept(o)
-                working = false
-                switch r {
-                case .linked:
-                    answers.closeRating(item)
-                    store.banner = String(localized: "Linked with \(o.inviterName)'s visit.")
-                case .rate: if o.yourMatch != nil { answers.openRating(item) }
-                }
-            }
+            if case .rate = OutingStore.shared.accept(o) { answers.openRating(item) }
         case .imports, .trip: break
         }
     }
@@ -485,8 +504,30 @@ struct WaitingRow: View {
                     .opacity(picked == nil ? 1 : 0).disabled(picked != nil)
             }
             VerdictButtons(picked: picked) { rate($0) }
+            TextLink(title: String(localized: "Add photos, dishes and the bill")) { openFull() }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .opacity(picked == nil ? 1 : 0).disabled(picked != nil)
         }
         .padding(.top, 10)
+    }
+
+    /// The whole card instead of a tap: photos, dishes, the bill, and the moment after.
+    private func openFull() {
+        switch item.kind {
+        case .rate(let place, let date, _, _):
+            present { Trips.shared.logDate = date; Trips.shared.logPlace = place }
+        case .invite(let o): present { AppRouter.shared.fullCard = .joining(o) }
+        default: return
+        }
+        // Closed without saving, it's back to "Rate", below the questions.
+        answers.closeRating(item)
+    }
+
+    /// Rated with a tap, then wanted the rest: the same card, with the verdict already on it.
+    private func openSaved() {
+        guard let s = answers.saved, let v = store.visits.first(where: { $0.id == s.visitID }) else { return }
+        answers.clearSaved()
+        present { AppRouter.shared.fullCard = .editing(v) }
     }
 
     /// One tap: logged with just the verdict. The pick shows for a moment, then the row goes.
@@ -496,18 +537,23 @@ struct WaitingRow: View {
         Haptics.verdictSaved()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(420))
+            let index = WaitingInbox.items().firstIndex { $0.id == item.id } ?? 0
             withAnimation(Weight.settle) {
+                var visitID: String?
                 switch item.kind {
                 case .rate(let place, let date, let bookings, _):
-                    Trips.quickRate(place, r, on: date, notify: false)
+                    visitID = Trips.quickRate(place, r, on: date, notify: false).id
                     for b in bookings { CalendarWatch.shared.finished(b, store: store) }
                     DwellLog.shared.remove(place.id)
-                case .invite(let o): OutingStore.shared.rate(o, r)
+                case .invite(let o):
+                    OutingStore.shared.rate(o, r)
+                    visitID = store.visits.first { $0.outingId == o.id }?.id
                 default: break
                 }
                 answers.closeRating(item)
+                if let visitID { answers.hold(.init(item: item, index: index, rating: r, visitID: visitID)) }
             }
-            store.banner = String(localized: "\(item.name): \(r.word). Add photos and dishes any time.")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "\(r.word), saved"))
         }
     }
 }

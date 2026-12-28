@@ -333,7 +333,6 @@ struct OutingInviteSheet: View {
     @State private var outing: Outing?
     @State private var loaded = false
     @State private var saidYes = false
-    @State private var working = false
     @State private var picked: Rating?
     /// The shared visit whose full form is open. Held here, so the form always saves to the visit it was opened for.
     @State private var form: OutingRef?
@@ -380,7 +379,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         .task(id: outingId) {
-            outing = nil; loaded = false; saidYes = false; working = false; picked = nil
+            outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
             guard !Task.isCancelled else { return }
             outing = o
@@ -419,7 +418,6 @@ struct OutingInviteSheet: View {
             .buttonStyle(.quiet)
             Button("I was there") { yes(o) }.buttonStyle(.ember)
         }
-        .disabled(working)
     }
 
     @ViewBuilder private func rate(_ o: Outing) -> some View {
@@ -437,7 +435,7 @@ struct OutingInviteSheet: View {
             }
         }
         VStack(spacing: 4) {
-            Button("Add photos, dishes and notes too") { form = OutingRef(id: o.id) }.buttonStyle(.quiet)
+            Button("Add photos, dishes and the bill") { form = OutingRef(id: o.id) }.buttonStyle(.quiet)
             Button("Later") { dismiss() }
                 .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
         }
@@ -447,17 +445,10 @@ struct OutingInviteSheet: View {
     }
 
     private func yes(_ o: Outing) {
-        working = true
-        Task {
-            let r = await outings.accept(o)
-            working = false
-            switch r {
-            case .linked:
-                Haptics.verdictSaved()
-                store.banner = String(localized: "Linked with \(o.inviterName)'s visit.")
-                dismiss()
-            case .rate: saidYes = true
-            }
+        switch outings.accept(o) {
+        // Joined up with the visit you'd logged yourself: nothing left to do here.
+        case .linked: dismiss()
+        case .rate: saidYes = true
         }
     }
 
@@ -471,6 +462,14 @@ struct OutingInviteSheet: View {
 }
 
 struct OutingRef: Identifiable, Equatable { let id: String }
+
+/// What the full logging card opens on.
+enum FullCard: Identifiable {
+    case joining(Outing), editing(Visit)
+    var id: String {
+        switch self { case .joining(let o): "joining-" + o.id; case .editing(let v): "editing-" + v.id }
+    }
+}
 
 /// Shared-visit tags that have already opened by themselves, so each one does it only once.
 enum OutingInviteNudge {

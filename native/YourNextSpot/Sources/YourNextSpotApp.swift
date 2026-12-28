@@ -248,6 +248,15 @@ struct RootView: View {
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.fullCard) { c in
+            Group {
+                switch c {
+                case .joining(let o): LogVisitView(place: o.place.place, joining: o)
+                case .editing(let v): LogVisitView(place: v.place, editing: v)
+                }
+            }
+            .environmentObject(store).environmentObject(session)
+        }
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }

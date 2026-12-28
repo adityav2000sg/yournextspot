@@ -20,7 +20,8 @@ struct HomeHero: View {
     /// Where each pin landed on the map, so a tap on one opens that spot (anywhere else opens the full map).
     @State private var spots: [String: CGPoint] = [:]
     @State private var camera: MapCameraPosition = .automatic
-    static let height: CGFloat = 560
+    /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) }
 
     private func locate() async { await Whereabouts.shared.update(store: store) }
 

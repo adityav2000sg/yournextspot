@@ -133,6 +133,7 @@ private extension XCUIElement {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
         XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: t), .completed, "\(self) can't be tapped")
-        tap()
+        // The middle, where a finger goes. tap() picks any point it thinks is free, sometimes beside the button.
+        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 }

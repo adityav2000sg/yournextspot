@@ -68,6 +68,8 @@ struct OnboardingView: View {
             // iPad: one centred column on the full-screen cover, not a stretched phone (the film fills the screen).
             .readableColumn(step == .welcome || step == .save ? .infinity : Pad.column)
         }
+        // On its way out it takes no touches, so a tap during the fade reaches Home underneath.
+        .allowsHitTesting(!leaving)
         .animation(.easeInOut(duration: 0.35), value: step)
         .sensoryFeedback(.selection, trigger: step)
         .onChange(of: session.user) { _, u in
@@ -286,7 +288,6 @@ private struct HookStep: View {
                 .padding(.top, 6)
                 .opacity(way ? 1 : 0)
                 .offset(y: way || reduce ? 0 : 26)
-                .allowsHitTesting(way)
             }
             .padding(.horizontal, Theme.margin + 4)
             .padding(.bottom, 8)
@@ -697,10 +698,13 @@ private struct RevealStep: View {
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                PrimaryButton(title: String(localized: "See my map")) { next() }
+                // Takes touches from the first frame, under a cover that fades. Switching touches on as it faded in lost any
+                // tap that landed right then. Tapped early, the card just lights at once.
+                PrimaryButton(title: String(localized: "See my map")) { rest ? next() : settle() }
                     .accessibilityIdentifier("seeMap")
+                    .accessibilityHidden(!rest)
                     .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 12)
-                    .opacity(rest ? 1 : 0).allowsHitTesting(rest).accessibilityHidden(!rest)
+                    .overlay { Theme.ground.padding(.horizontal, -8).padding(.vertical, -36).opacity(rest ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true) }
             }
             .overlayPreferenceValue(CardFrame.self) { anchor in
                 GeometryReader { all in
@@ -743,16 +747,18 @@ private struct RevealStep: View {
             .anchorPreference(key: CardFrame.self, value: .bounds) { $0 }
     }
 
+    private func settle() {
+        withAnimation(.easeOut(duration: 0.5)) { light = 1; heat = 0; words = true; rest = true }
+    }
+
     private func play() async {
-        if still {
-            withAnimation(.easeOut(duration: 0.5)) { light = 1; words = true; rest = true }
-            return
-        }
+        if still { return settle() }
         began = .now
         haptics.rumble(over: Self.gather)
         // It warms as they land, then catches.
         withAnimation(.easeIn(duration: Self.gather - 0.35).delay(0.35)) { light = 0.35; heat = 0.5 }
         try? await Task.sleep(for: .seconds(Self.gather))
+        guard !rest else { return }
         haptics.thud()
         withAnimation(.easeOut(duration: 0.3)) { light = 1 }
         withAnimation(.easeOut(duration: 0.9)) { heat = 0 }

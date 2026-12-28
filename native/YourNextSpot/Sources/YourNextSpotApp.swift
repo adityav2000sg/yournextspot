@@ -124,29 +124,37 @@ struct RootView: View {
     var body: some View {
         if Launch.has("-logos") {
             LogoBoardView()
-        } else if firstRun {
-            OnboardingView {
-                onboarded = true
-                withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
-                // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
-                Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
-                // Joined a crew on the way in: that's where you land.
-                if router.openCrew != nil { tab = "friends" }
-            }
-            .tint(Theme.primary)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
-            // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
-            .onOpenURL { waitForLater($0) }
-            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { waitForLater(u) } }
-            .transition(.opacity)
         } else {
-            tabs
-                // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
-                // tiles built around a photo or a map can't hold it.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .transition(.opacity)
+            // Home comes in whole underneath and only the setup fades, off the top. Fading Home in as well left a moment
+            // where it showed but took no taps.
+            ZStack {
+                if !firstRun {
+                    tabs
+                        // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
+                        // tiles built around a photo or a map can't hold it.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .transition(.identity)
+                }
+                if firstRun { setup.transition(.opacity).zIndex(1) }
+            }
         }
+    }
+
+    private var setup: some View {
+        OnboardingView {
+            onboarded = true
+            withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
+            // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
+            Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
+            // Joined a crew on the way in: that's where you land.
+            if router.openCrew != nil { tab = "friends" }
+        }
+        .tint(Theme.primary)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+        // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
+        .onOpenURL { waitForLater($0) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { waitForLater(u) } }
     }
 
     private var tabs: some View {

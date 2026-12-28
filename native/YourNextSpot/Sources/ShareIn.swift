@@ -134,35 +134,10 @@ enum SpotFinder {
     // Google Maps and Apple Maps links carry the name (and often the spot) in the link itself.
     struct MapsHint { var name: String; var near: CLLocationCoordinate2D? }
     static func mapsHint(_ url: URL) async -> MapsHint? {
-        var url = url
-        let host0 = url.host()?.lowercased() ?? ""
-        if ["maps.app.goo.gl", "goo.gl"].contains(where: { host0.contains($0) }) {
-            var req = URLRequest(url: url, timeoutInterval: 6)
-            req.httpMethod = "HEAD"
-            if let (_, resp) = try? await URLSession.shared.data(for: req), let u = resp.url { url = u }
-        }
-        let host = url.host()?.lowercased() ?? ""
-        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        func item(_ n: String) -> String? { q.first { $0.name == n }?.value }
-        func coord(_ s: String) -> CLLocationCoordinate2D? {
-            let n = s.split(separator: ",").prefix(2).compactMap { Double($0) }
-            guard n.count == 2, abs(n[0]) <= 90, abs(n[1]) <= 180 else { return nil }
-            return .init(latitude: n[0], longitude: n[1])
-        }
-        if host.contains("maps.apple") {
-            guard let name = item("q") ?? item("name") else { return nil }
-            return MapsHint(name: name, near: item("ll").flatMap(coord) ?? item("coordinate").flatMap(coord))
-        }
-        if host.contains("google") {
-            let parts = url.pathComponents
-            var name = ""
-            if let i = parts.firstIndex(of: "place"), parts.count > i + 1 { name = parts[i + 1].replacingOccurrences(of: "+", with: " ") }
-            if name.isEmpty { name = item("q") ?? item("query") ?? "" }
-            guard !name.isEmpty else { return nil }
-            let at = parts.first { $0.hasPrefix("@") }.map { String($0.dropFirst()) }
-            return MapsHint(name: name.removingPercentEncoding ?? name, near: at.flatMap(coord) ?? item("ll").flatMap(coord))
-        }
-        return nil
+        guard MapsLink.isMaps(url) else { return nil }
+        let found = await MapsLink.read(url.absoluteString)
+        guard let name = found.name else { return nil }
+        return MapsHint(name: name, near: found.coord)
     }
 
     /// When the server's reader can't help: the page's own title (og:title, then <title>).

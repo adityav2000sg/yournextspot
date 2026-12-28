@@ -166,15 +166,31 @@ enum HistoryImport {
     /// Apple Maps links that need a trip to Apple before they say which place they are: short links
     /// (maps.apple/p/…), and full links that carry only a place ID.
     static func appleMapsLinksToOpen(in text: String) -> [String] {
-        Array(Set(appleMapsLinks(in: text).filter { nameFromAppleMapsURL($0) == nil })).sorted { $0.count > $1.count }
+        Array(Set(appleMapsLinks(in: text).filter { nameFromAppleMapsURL($0) == nil } + googleLinksToOpen(in: text))).sorted { $0.count > $1.count }
+    }
+
+    private static let googleLink = try! NSRegularExpression(pattern: #"https?://(maps\.app\.goo\.gl|goo\.gl/maps|maps\.google\.[a-z.]+|(www\.)?google\.[a-z.]+/maps)[^\s<>"]*"#, options: .caseInsensitive)
+
+    /// Google Maps links that don't say their place's name until they're opened: the short ones its Share button copies.
+    private static func googleLinksToOpen(in text: String) -> [String] {
+        let ns = text as NSString
+        return googleLink.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
+            .filter { nameFromMapsURL($0) == nil }
     }
 
     /// Turns each of those links into a full one with the place's name and spot in it, so it reads like any other line.
-    /// Only Apple is asked: the short link's own redirect, then Apple Maps for the place's name.
+    /// Only the link's own maker is asked: the short link's redirect, then Apple Maps for an Apple place's name.
     static func openAppleMapsLinks(_ links: [String]) async -> [String: String] {
         var out: [String: String] = [:]
         for link in links.prefix(maxLines) {
             var full = link
+            if let u = URL(string: link), MapsLink.isGoogle(u) {
+                let found = await MapsLink.read(link)
+                if let name = found.name?.addingPercentEncoding(withAllowedCharacters: .alphanumerics) {
+                    out[link] = "https://www.google.com/maps/place/" + name + (found.coord.map { "/@\($0.latitude),\($0.longitude)" } ?? "")
+                }
+                continue
+            }
             if let u = URL(string: link), u.host?.lowercased() == "maps.apple", let long = await redirectTarget(of: u) {
                 full = long.absoluteString
             }

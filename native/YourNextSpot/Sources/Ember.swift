@@ -427,10 +427,11 @@ struct Chip: View {
     let text: String
     var selected = false
     var overImagery = false
+    var inset: CGFloat = 14
     var body: some View {
         Text(text)
             .font(.system(.subheadline, weight: .semibold))
-            .padding(.horizontal, 14)
+            .padding(.horizontal, inset)
             .frame(minHeight: 34)
             .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
             .background {

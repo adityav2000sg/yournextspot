@@ -542,7 +542,8 @@ struct EmberBests: View {
                             if i < cells.count {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                                    Text(cells[i].1).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                                    // One size for all four, small enough for a two-word name; a longer one takes a second line.
+                                    Text(cells[i].1).font(Typo.display(19)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.85)
                                     Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -17,6 +17,8 @@ struct SearchAddView: View {
     /// Surprise me: the full-screen reveal.
     @State private var surprise = false
     @State private var note: String?
+    /// A copied link is being opened.
+    @State private var readingLink = false
     @State private var nearTitle = String(localized: "Near you")
     @State private var expanded: Set<String> = []
     /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
@@ -44,7 +46,7 @@ struct SearchAddView: View {
                     }
                     if apple.query.isEmpty {
                         emptyState
-                        if apple.loading && apple.nearbyItems.isEmpty { SearchingPulse(city: nil) }
+                        if readingLink || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
                             ResultGroup(title: nearTitle) {
@@ -104,6 +106,8 @@ struct SearchAddView: View {
                 if filter == nil { filter = startFilter }
                 apple.setRegion(center: store.city.center, span: store.city.span)
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
+                // Checks on a simulator: -pasteLink <link> does what Paste a link does, without the clipboard.
+                if Launch.once("-pasteLink"), let l = Launch.value("-pasteLink") { open(link: l) }
             }
         }
         .sessionErrors()
@@ -134,12 +138,14 @@ struct SearchAddView: View {
         .padding(.top, 8)
     }
 
-    /// Everything fits on one line, nothing cut off at the edge. "Near me" is the pin at the end.
+    /// "Near me" is the pin at the end. Every word is written out in full: when they don't all fit (a small phone, big
+    /// text, a longer language) the row scrolls instead of cutting one short.
     private var filters: some View {
         HStack(spacing: 8) {
-            Button { filter = nil } label: { TagChip(text: String(localized: "All"), selected: filter == nil) }
-            ForEach(Experience.allCases) { e in
-                Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
+            ViewThatFits(in: .horizontal) {
+                kinds(spacing: 8, inset: 14)
+                kinds(spacing: 6, inset: 11)
+                ScrollView(.horizontal, showsIndicators: false) { kinds(spacing: 8, inset: 14) }
             }
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
@@ -151,6 +157,16 @@ struct SearchAddView: View {
         }
         .buttonStyle(.pressable)
         .lineLimit(1)
+    }
+
+    private func kinds(spacing: CGFloat, inset: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            Button { filter = nil } label: { Chip(text: String(localized: "All"), selected: filter == nil, inset: inset) }
+            ForEach(Experience.allCases) { e in
+                Button { filter = e } label: { Chip(text: e.name, selected: filter == e, inset: inset) }
+            }
+        }
+        .fixedSize()
     }
 
     private var indexMatches: [Place] {
@@ -455,19 +471,29 @@ struct SearchAddView: View {
 
     private func pasteLink() {
         note = nil
-        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+        let board = UIPasteboard.general
+        guard let text = (board.string ?? board.url?.absoluteString)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             note = String(localized: "Copy a link first, then tap Paste a link."); return
         }
-        let found = LinkParser.parse(text)
-        if let coord = found.coord {
-            Task {
-                if let name = found.name, let hit = await apple.search(name, near: coord).first { path.append(.place(Place(item: hit))) }
-                else { nearTitle = String(localized: "Around that link"); await apple.nearby(coord) }
+        open(link: text)
+    }
+
+    private func open(link text: String) {
+        guard !readingLink else { return }
+        focused = false
+        readingLink = true
+        Task {
+            defer { readingLink = false }
+            let found = await MapsLink.read(text)
+            if let name = found.name, let coord = found.coord {
+                path.append(.place(Place(item: await apple.spot(named: name, at: coord))))
+            } else if let coord = found.coord {
+                nearTitle = String(localized: "Around that link"); await apple.nearby(coord)
+            } else if let name = found.name {
+                apple.query = name
+            } else {
+                note = String(localized: "Couldn't read a place from that link. Type the name instead.")
             }
-        } else if let name = found.name {
-            apple.query = name
-        } else {
-            note = String(localized: "Couldn't read a place from that link. Type the name instead.")
         }
     }
 
@@ -493,32 +519,6 @@ struct SearchAddView: View {
         nearTitle = String(localized: "Where that photo was taken")
         await apple.nearby(CLLocationCoordinate2D(latitude: lat, longitude: lng))
         if apple.nearbyItems.isEmpty { note = String(localized: "Nothing to eat or drink right where that was taken.") }
-    }
-}
-
-/// Pulls a place name and/or coordinates out of a shared Apple Maps or Google Maps link.
-enum LinkParser {
-    static func parse(_ text: String) -> (name: String?, coord: CLLocationCoordinate2D?) {
-        guard let url = URL(string: text), url.scheme?.hasPrefix("http") == true,
-              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return (text.count < 80 ? text : nil, nil)
-        }
-        let q = Dictionary((comps.queryItems ?? []).compactMap { i in i.value.map { (i.name, $0) } }, uniquingKeysWith: { a, _ in a })
-        var name = q["q"] ?? q["query"] ?? q["name"]
-        var coord: CLLocationCoordinate2D?
-        func pair(_ s: String) -> CLLocationCoordinate2D? {
-            let n = s.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
-            return n.count >= 2 ? CLLocationCoordinate2D(latitude: n[0], longitude: n[1]) : nil
-        }
-        if let ll = q["ll"] ?? q["sll"] ?? q["coordinate"] { coord = pair(ll) }
-        // Google: /maps/place/Name+Here/@1.28,103.84,17z
-        let parts = url.path.split(separator: "/").map(String.init)
-        if let i = parts.firstIndex(of: "place"), i + 1 < parts.count {
-            name = name ?? parts[i + 1].replacingOccurrences(of: "+", with: " ").removingPercentEncoding
-        }
-        if let at = parts.first(where: { $0.hasPrefix("@") }) { coord = coord ?? pair(String(at.dropFirst())) }
-        if let n = name, let c = pair(n) { coord = coord ?? c; name = nil }
-        return (name, coord)
     }
 }
 

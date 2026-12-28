@@ -15,7 +15,7 @@ extension Rating {
         case .never: Ember.ink3
         case .meh: Ember.d(UIColor(hex: 0xA89892), UIColor(hex: 0x7A6A62))
         case .solid: Ember.d(UIColor(hex: 0xFFC46B), UIColor(hex: 0x9A5B0E))
-        case .goBack: Ember.d(UIColor(hex: 0xFF9A6E), UIColor(hex: 0xC2412A))
+        case .goBack: Ember.d(UIColor(hex: 0xFF9A9A), UIColor(hex: 0xC2412A))
         case .obsessed: Ember.d(UIColor(hex: 0xFF6A5A), UIColor(hex: 0xA3172B))
         }
     }

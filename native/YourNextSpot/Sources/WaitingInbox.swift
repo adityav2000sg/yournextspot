@@ -341,9 +341,11 @@ struct WaitingRow: View {
                 about
                 trailing
             }
+            // Room for a two-line question on every row, so they're all the same height.
+            .frame(minHeight: 66)
             if stage == .rate { verdicts.transition(.opacity) }
         }
-        .padding(.vertical, 15)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Weight.settle, value: stage)
     }
@@ -405,7 +407,7 @@ struct WaitingRow: View {
             if stage == .ask { return String(localized: "Were you there \(WaitingInbox.when(d))?") }
             return bookings.isEmpty ? WaitingInbox.whenStart(d) : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
         case .invite(let o):
-            if stage == .ask { return String(localized: "\(o.inviterName) added you") + " · " + WaitingInbox.whenStart(o.visitDate) }
+            if stage == .ask { return String(localized: "\(o.inviterName) added you") + ", " + WaitingInbox.when(o.visitDate) }
             // Who came is settled the moment you say yes, so it's stated and never asked.
             return o.names.isEmpty ? WaitingInbox.whenStart(o.visitDate) : String(localized: "With \(Outing.list(o.names))")
         case .friend(let f):

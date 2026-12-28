@@ -692,7 +692,7 @@ struct CalendarFindsView: View {
                     .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 6) {
-                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xFF8E5E))
+                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xF0707C))
                             Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? " · " + String(localized: "about \(watch.minutesLeft) min left") : ""))
                                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                         }

@@ -175,9 +175,9 @@ extension Rating {
         case .never: Theme.dynamic(light: 0x6B645C, dark: 0x7B736B)     // no heat at all
         case .meh: Color(uiColor: UIColor(hex: 0x557D27))       // mild green chilli
         case .solid: Color(uiColor: UIColor(hex: 0x9A7412))     // medium, golden chilli
-        case .goBack: Theme.dynamic(light: 0xC8332A, dark: 0xC4472C)    // hot red chilli
-        // Deeper than Go back by day; at night deep red sinks into black, so it lights up instead.
-        case .obsessed: Theme.dynamic(light: 0x8E0F1E, dark: 0xCF1F3A)  // the hottest, deep scorching red
+        case .goBack: Theme.dynamic(light: 0xC8332A, dark: 0xCC4039)    // hot red chilli
+        // Deeper than Go back by day; at night the deep red sinks into black, so it lifts to the button's.
+        case .obsessed: Theme.dynamic(light: 0x8E0F1E, dark: 0xB0142E)  // the hottest, deep scorching red
         }
     }
 }

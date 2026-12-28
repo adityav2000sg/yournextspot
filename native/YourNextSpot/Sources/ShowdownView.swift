@@ -125,7 +125,7 @@ struct SDCodeEntry: View {
                             .frame(maxWidth: .infinity).frame(height: 58)
                             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous)
-                                .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Ember.c(0xFF8E5E) : .clear, lineWidth: 2))
+                                .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Ember.c(0xF0707C) : .clear, lineWidth: 2))
                     }
                 }
                 TextField("", text: $code)
@@ -433,7 +433,7 @@ struct SDLobbyScreen: View {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(room.players) { p in
                         VStack(spacing: 6) {
-                            SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.c(0xFF8E5E) : nil)
+                            SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.c(0xF0707C) : nil)
                             Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium)).lineLimit(1)
                             Text(p.away == true ? (p.city ?? String(localized: "Away")) : p.offered == 0 ? String(localized: "Picking…") : String(localized: "\(p.offered) in")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
@@ -741,7 +741,7 @@ struct SDSwipeCard: View {
             .overlay(alignment: .topLeading) { stamp("YES", Theme.primary).opacity(Double(max(0, hint))) }
             .overlay(alignment: .topTrailing) { stamp("NAH", Color(uiColor: UIColor(hex: 0x5E554D))).opacity(Double(max(0, -hint))) }
             .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xFF8E5E), lineWidth: 3).opacity(Double(max(0, hint))))
+            .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xF0707C), lineWidth: 3).opacity(Double(max(0, hint))))
             .shadow(color: Ember.glow.opacity(0.7 * Double(max(0, hint))), radius: 24)
             .shadow(color: Ember.shadow.opacity(0.18), radius: 18, y: 10)
         }
@@ -971,7 +971,7 @@ struct SDFaceOff: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(mine ? Ember.c(0xFF8E5E) : .clear, lineWidth: 5).shadow(color: Ember.glow.opacity(mine ? 0.8 : 0), radius: 14))
+            .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(mine ? Ember.c(0xF0707C) : .clear, lineWidth: 5).shadow(color: Ember.glow.opacity(mine ? 0.8 : 0), radius: 14))
             .overlay(alignment: .topTrailing) {
                 if mine {
                     Label("Your vote", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.white)
@@ -1016,7 +1016,7 @@ struct SDWinnerScreen: View {
                         .opacity(shown ? 1 : 0)
                     PlaceThumb(place: place, size: CGSize(width: 520, height: 600), corner: 30, hero: true)
                         .frame(width: 250, height: 290)
-                        .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xFF8E5E), lineWidth: 3))
+                        .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xF0707C), lineWidth: 3))
                         .shadow(color: Ember.glow.opacity(0.7), radius: 30)
                         .opacity(shown ? 1 : 0)
                         // Fireworks behind the photo, never part of the layout or in the way of a tap.

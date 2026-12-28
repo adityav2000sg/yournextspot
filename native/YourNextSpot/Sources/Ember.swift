@@ -29,9 +29,9 @@ enum Ember {
     static let line = d(u(0xFFECDC, 0.10), u(inkL, 0.10), hcDark: u(0xFFECDC, 0.18), hcLight: u(inkL, 0.18))
     /// A breath of ink, for tracks, empty bars and quiet fills.
     static let wash = d(u(inkD, 0.06), u(inkL, 0.06))
-    static let kicker = d(u(0xFF9C90), u(0xA3172B))
-    static let link = d(u(0xFF8E7E), u(0xA3172B))
-    static let saffronText = d(u(0xFFC4BA), u(0xA3172B))
+    static let kicker = d(u(0xFF9A9A), u(0xA3172B))
+    static let link = d(u(0xFF8A8A), u(0xA3172B))
+    static let saffronText = d(u(0xFFC6C4), u(0xA3172B))
     static let emberHi = c(0xF0707C)
     /// The accent for small marks, ticks and switches: the same chili as `yes`, lifted at night so it reads on char.
     static let ember = d(u(0xE04A55), u(0xA3172B))

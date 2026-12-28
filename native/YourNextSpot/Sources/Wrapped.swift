@@ -139,7 +139,7 @@ enum HT {
     static let char = Ember.c(0x0B0807)
     static let cream = Ember.c(0xFFF3E8)
     static let cream2 = Ember.c(0xFFF3E8).opacity(0.62)
-    static let kicker = Ember.c(0xFF9A6E)
+    static let kicker = Ember.c(0xFF9A9A)
     static let saffron = Ember.c(0xFFC46B)
     static let line = Color.white.opacity(0.12)
     /// The kind colours as they look at night.

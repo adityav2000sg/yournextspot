@@ -201,3 +201,51 @@ struct PlaceHero<Lead: View>: View {
     }
 }
 
+
+/// "How was it?" on the left, a way out ("I wasn't there") on the right.
+struct QuestionLine: View {
+    var question = String(localized: "How was it?")
+    let decline: String
+    var hidden = false
+    var action: () -> Void
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(question).font(Typo.headline).foregroundStyle(Ember.ink)
+            Spacer(minLength: 0)
+            Button(action: action) {
+                Text(decline).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2).tapTarget()
+            }
+            .buttonStyle(.pressable)
+            .opacity(hidden ? 0 : 1)
+            .disabled(hidden)
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+extension View {
+    /// The plate a question sits on, with the edges of up to two more behind it.
+    func questionPlate(behind: Int) -> some View {
+        let shape = Corner.shape(Corner.hero)
+        let backs = min(2, max(0, behind))
+        return clipShape(shape)
+            // The photo's own top edge catches the light, as the plate's does.
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.1)), lineWidth: 1).allowsHitTesting(false))
+            .background {
+                ZStack(alignment: .bottom) {
+                    if backs > 1 { PlateFill(shape: shape, depth: 2).frame(height: 90).padding(.horizontal, 26).offset(y: 20) }
+                    if backs > 0 { PlateFill(shape: shape, depth: 1).frame(height: 90).padding(.horizontal, 12).offset(y: 10) }
+                    PlateFill(shape: shape)
+                }
+            }
+            .padding(.bottom, CGFloat(backs) * 10)
+    }
+}
+
+extension AnyTransition {
+    /// The next card comes up from behind the one you answered.
+    @MainActor static var nextCard: AnyTransition {
+        guard !UIAccessibility.isReduceMotionEnabled else { return .opacity }
+        return .asymmetric(insertion: .scale(scale: 0.94, anchor: .bottom).combined(with: .opacity), removal: .opacity)
+    }
+}

@@ -310,6 +310,7 @@ private struct HookStep: View {
                                 guard let found = strings.lazy.compactMap({ InviteAsk(text: $0) }).first else { return }
                                 Task { @MainActor in
                                     InviteWaiting.save(found)
+                                    Attribution.noteInvite(found.code)
                                     buzz(.medium)
                                     withAnimation(.easeOut(duration: 0.4)) { invite = found }
                                 }

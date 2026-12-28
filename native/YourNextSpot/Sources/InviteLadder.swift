@@ -75,7 +75,11 @@ struct LadderRows: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row(InviteLadder.founding, icon: "seal", title: String(localized: "Founding stamp"), text: String(localized: "On your Chili card, once someone you invited joins."), stamp: true) { EmptyView() }
+            row(InviteLadder.founding, icon: "seal", title: String(localized: "Founding stamp"),
+                text: count >= InviteLadder.founding || InviteLadder.isFounder ? String(localized: "It's on your Chili card.")
+                                                                               : String(localized: "On your Chili card, once someone you invited joins.")) {
+                if actions { Button("See it") { AppRouter.shared.tab = "passport" }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
+            }
             Hairline().padding(.leading, 58)
             row(InviteLadder.colours, icon: "paintpalette", title: String(localized: "Ember and Saffron"), text: String(localized: "Two share card colours, yours for good.")) {
                 if actions { Button("Try") { tryColours() }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
@@ -91,7 +95,7 @@ struct LadderRows: View {
         }
     }
 
-    private func row<T: View>(_ goal: Int, icon: String, title: String, text: String, stamp: Bool = false, @ViewBuilder done: () -> T) -> some View {
+    private func row<T: View>(_ goal: Int, icon: String, title: String, text: String, @ViewBuilder done: () -> T) -> some View {
         let got = InviteLadder.isFounder || count >= goal || (goal == InviteLadder.colours && coloursGot)
         return HStack(spacing: 14) {
             ZStack {
@@ -102,11 +106,18 @@ struct LadderRows: View {
             .frame(width: 40, height: 40)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(goal) friends").font(.caption.weight(.semibold)).foregroundStyle(got ? Ember.kicker : Ember.ink3)
+                // Yours or not, in words: the icon's colour alone didn't say.
+                if got {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark").font(.caption2.weight(.bold))
+                        Text("Earned").font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(Ember.kicker)
+                } else {
+                    Text("\(goal) friends").font(.caption.weight(.semibold)).foregroundStyle(Ember.ink3)
+                }
                 Text(title).font(.headline).foregroundStyle(got ? Ember.ink : Ember.ink2)
                 Text(text).font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                // What you get, as it looks on the card.
-                if stamp { FoundingStamp(ink: got ? Ember.kicker : Ember.ink3).padding(.top, 6) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if got {
@@ -122,8 +133,29 @@ struct LadderRows: View {
             }
         }
         .padding(.vertical, 12)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(got ? "Unlocked" : "\(goal - count) to go")
+        // The rows' buttons and switch stay reachable: combining would hide them behind one element.
+        .accessibilityElement(children: got && actions ? .contain : .combine)
+    }
+}
+
+/// Who joined Chili through you: how many, and the ones who are your friends, newest first. Anyone else is only counted.
+struct InvitedPeople: Decodable, Equatable {
+    let count: Int
+    let people: [Friend]
+
+    /// Nil from an older server, or with no connection: the card then says only how many.
+    @MainActor static func load() async -> InvitedPeople? {
+        if AppConfig.demo { return InvitedPeople(count: InviteLadder.count, people: Array(Store.shared.friends.prefix(InviteLadder.count))) }
+        guard API.token != nil else { return nil }
+        return try? await API.call("GET", "/me/invited", as: InvitedPeople.self)
+    }
+
+    /// "Dheeraj, Nina and 5 more", out of `total`. Nil when there's nobody to name.
+    func names(of total: Int) -> String? {
+        let n = people.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        guard let a = n.first else { return nil }
+        guard n.count > 1 else { return total > 1 ? String(localized: "\(a) and \(total - 1) more") : a }
+        return total > 2 ? String(localized: "\(a), \(n[1]) and \(total - 2) more") : String(localized: "\(a) and \(n[1])")
     }
 }
 
@@ -132,6 +164,7 @@ struct InviteLadderCard: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @State private var trying: ShareCardContent?
+    @State private var invited: InvitedPeople?
 
     var body: some View {
         let n = InviteLadder.count
@@ -141,6 +174,18 @@ struct InviteLadderCard: View {
             Text(n == 0 ? "Nobody's joined through you yet. Be the first to bring someone."
                         : "\(n) people joined Chili through you.")
                 .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            if let invited, let names = invited.names(of: max(n, invited.count)) {
+                HStack(spacing: 10) {
+                    HStack(spacing: -8) {
+                        ForEach(invited.people.prefix(4)) { f in
+                            Avatar(friend: f, size: 26).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 1.5))
+                        }
+                    }
+                    Text(names).font(.subheadline.weight(.medium)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 4)
+                .accessibilityElement(children: .combine)
+            }
             LadderRows(count: n, coloursGot: InviteReward.unlocked, tryColours: { trying = InviteReward.tryOn(store) })
                 .padding(.top, 6)
             InviteShareLink { Label("Invite a friend", systemImage: "person.badge.plus") }
@@ -151,6 +196,8 @@ struct InviteLadderCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .onChange(of: n, initial: true) { _, _ in InviteReward.note() }
+        // Again when your friends change: someone new may have just come through your link.
+        .task(id: store.friends.count) { if let p = await InvitedPeople.load() { invited = p } }
         .fullScreenCover(item: $trying) { ShareComposer(content: $0, paint: .ember) }
     }
 }

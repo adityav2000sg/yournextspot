@@ -139,14 +139,15 @@ struct SearchAddView: View {
     }
 
     /// "Near me" is the pin at the end. Every word is written out in full: when they don't all fit (a small phone, big
-    /// text, a longer language) the row scrolls instead of cutting one short.
+    /// text, a longer language) the row wraps instead of cutting one short.
     private var filters: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 kinds(spacing: 8, inset: 14)
                 kinds(spacing: 6, inset: 11)
-                ScrollView(.horizontal, showsIndicators: false) { kinds(spacing: 8, inset: 14) }
+                FlowLayout(spacing: 8) { kindButtons(inset: 14) }
             }
+            .padding(.vertical, 5)   // level with the pin, whose touch area is taller
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
@@ -160,13 +161,16 @@ struct SearchAddView: View {
     }
 
     private func kinds(spacing: CGFloat, inset: CGFloat) -> some View {
-        HStack(spacing: spacing) {
+        HStack(spacing: spacing) { kindButtons(inset: inset) }.fixedSize()
+    }
+
+    private func kindButtons(inset: CGFloat) -> some View {
+        Group {
             Button { filter = nil } label: { Chip(text: String(localized: "All"), selected: filter == nil, inset: inset) }
             ForEach(Experience.allCases) { e in
                 Button { filter = e } label: { Chip(text: e.name, selected: filter == e, inset: inset) }
             }
         }
-        .fixedSize()
     }
 
     private var indexMatches: [Place] {
@@ -485,12 +489,12 @@ struct SearchAddView: View {
         Task {
             defer { readingLink = false }
             let found = await MapsLink.read(text)
-            if let name = found.name, let coord = found.coord {
-                path.append(.place(Place(item: await apple.spot(named: name, at: coord))))
+            if let item = await apple.spot(found) {
+                path.append(.place(Place(item: item)))
+            } else if let name = found.name, !found.isAddress || found.coord == nil {
+                apple.query = [name, found.city].compactMap { $0 }.joined(separator: " ")
             } else if let coord = found.coord {
                 nearTitle = String(localized: "Around that link"); await apple.nearby(coord)
-            } else if let name = found.name {
-                apple.query = name
             } else {
                 note = String(localized: "Couldn't read a place from that link. Type the name instead.")
             }

@@ -11,6 +11,15 @@ enum MapsLink {
         var name: String?
         var address: String?
         var coord: CLLocationCoordinate2D?
+        /// The spot came from looking the address up, not from a pin in the link. `street`: right to the street, not just the city.
+        var lookedUp = false, street = false
+        var city: String?
+        /// A plus code in front of the name ("R9Q4+PR"): where in its square degree the spot is, right to a few metres.
+        var plus: (lat: Double, lng: Double)?
+        /// The whole line an iPhone link carries, to look for the names of real spots in.
+        var line: String?
+        /// Only a street address: the page of a spot is never called that.
+        var isAddress: Bool { name?.prefixMatch(of: /(?i)((blk|block)\s+)?\d+[A-Z]?(-\w+)?\s.*\b(st|street|rd|road|ave|avenue|dr|drive|ln|lane|cres|cl|close|walk|way|blvd|pl|place|quay|sq|link|loop|ter|hwy)\b\.?(\s\d+)?$/) != nil }
         var isEmpty: Bool { (name ?? "").isEmpty && coord == nil }
     }
 
@@ -21,14 +30,20 @@ enum MapsLink {
         var found = parse(url)
         if found.name == nil || found.coord == nil, isMaps(url), let opened = await open(url) {
             let more = parse(opened.url)
-            found = Found(name: found.name ?? more.name, address: found.address ?? more.address, coord: found.coord ?? more.coord)
+            found = Found(name: found.name ?? more.name, address: found.address ?? more.address, coord: found.coord ?? more.coord, plus: found.plus ?? more.plus, line: found.line ?? more.line)
             if found.name == nil, let title = opened.title { (found.name, found.address) = split(title, at: " · ") }
         }
         // The words that came with the link are the last resort: often the name, on the line above.
         if found.isEmpty, isMaps(url), let line = text.components(separatedBy: .newlines).map({ $0.trimmingCharacters(in: .whitespaces) })
             .first(where: { !$0.isEmpty && $0.count < 80 && !$0.lowercased().contains("http") }) { found.name = line }
         if found.coord == nil, let a = found.address, !a.isEmpty {
-            found.coord = try? await CLGeocoder().geocodeAddressString(a).first?.location?.coordinate
+            var at = try? await CLGeocoder().geocodeAddressString(a).first
+            if at == nil, let l = found.line { at = try? await CLGeocoder().geocodeAddressString(l).first }
+            found.coord = at?.location?.coordinate
+            found.lookedUp = found.coord != nil
+            found.street = at?.thoroughfare != nil
+            found.city = at?.locality ?? at?.administrativeArea
+            if let p = found.plus, let c = found.coord { (found.coord, found.lookedUp) = (near(c, p), false) }
         }
         return found
     }
@@ -78,11 +93,57 @@ enum MapsLink {
         if out.coord == nil, let at = parts.first(where: { $0.hasPrefix("@") }) { out.coord = pair(String(at.dropFirst())) }
 
         if out.name == nil, let n = q["name"] ?? q["q"] ?? q["query"], !n.isEmpty {
-            if let c = pair(n) { out.coord = out.coord ?? c } else { (out.name, out.address) = split(n, at: ", ") }
+            if let c = pair(n) { out.coord = out.coord ?? c } else { (out.name, out.address) = nameAndAddress(n); out.line = n; out.plus = plusCode(n) }
         }
         if out.address == nil { out.address = q["address"] }
         return out
     }
+
+    /// The one line of text an iPhone's Google Maps puts in a shared link: a name, then an address. Written differently in
+    /// some countries: Singapore can start with the street ("88 Market St, #17-01 Sol & Luna, CapitaSpring, Singapore 048948"),
+    /// the Emirates use dashes ("Saravanaa Bhavan - Al Fahidi - Dubai"), and some start with a plus code ("R9Q4 PR The Uncommon").
+    static func nameAndAddress(_ line: String) -> (String?, String?) {
+        // Google leaves invisible direction marks after Arabic names.
+        var t = String(String.UnicodeScalarView(line.unicodeScalars.filter { $0.properties.generalCategory != .format }))
+            .replacingOccurrences(of: "، ", with: ", ").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let m = t.prefixMatch(of: /[2-9CFGHJMPQRVWX]{4}[+ ][2-9CFGHJMPQRVWX]{2,3}[ ,]+/), m.0.contains(where: \.isNumber), m.range.upperBound < t.endIndex {
+            t = String(t[m.range.upperBound...])
+        }
+        let dashes = t.components(separatedBy: " - ")
+        let emirates: Set<String> = ["dubai", "abu dhabi", "sharjah", "ajman", "al ain", "ras al khaimah", "fujairah", "umm al quwain", "united arab emirates"]
+        if dashes.count > 1, emirates.contains(dashes[dashes.count - 1].lowercased()) {
+            let parts = dashes.flatMap { $0.components(separatedBy: ", ") }
+            return (parts[0], parts.dropFirst().joined(separator: ", "))
+        }
+        let parts = t.components(separatedBy: ", ")
+        if parts.count > 2, let last = parts.last, last.hasPrefix("Singapore"), startsWithNumber(parts[0]), !startsWithNumber(parts[1]) {
+            let rest = parts.dropFirst().dropLast()
+            let address = parts[0] + ", " + last
+            guard let i = rest.firstIndex(where: { $0.hasPrefix("#") }) else { return (parts[1], address) }
+            let named = rest[i].replacing(/^#\s*[A-Za-z]?\d+[A-Za-z]?(\s*[-–\/]\s*[A-Za-z]?\d+[A-Za-z]?)*\s*/, with: "")
+            if named.contains(where: \.isLetter) { return (named, address) }
+            return (i + 1 < rest.endIndex ? rest[i + 1] : i > rest.startIndex ? rest[i - 1] : parts[0], address)
+        }
+        return split(t, at: ", ")
+    }
+
+    /// A short plus code (six or seven characters) as an offset inside a one-degree square.
+    private static func plusCode(_ line: String) -> (lat: Double, lng: Double)? {
+        guard let m = line.prefixMatch(of: /([2-9CFGHJMPQRVWX]{4})[+ ]([2-9CFGHJMPQRVWX]{2})[2-9CFGHJMPQRVWX]?[ ,]/), m.0.contains(where: \.isNumber) else { return nil }
+        let d = (m.1 + m.2).compactMap { c in Array("23456789CFGHJMPQRVWX").firstIndex(of: c).map(Double.init) }
+        guard d.count == 6 else { return nil }
+        func offset(_ i: Int) -> Double { d[i] / 20 + d[i + 2] / 400 + (d[i + 4] + 0.5) / 8000 }
+        return (offset(0), offset(1))
+    }
+
+    /// The spot with that offset closest to a point we know roughly.
+    private static func near(_ c: CLLocationCoordinate2D, _ p: (lat: Double, lng: Double)) -> CLLocationCoordinate2D {
+        func pick(_ at: Double, _ off: Double) -> Double { ((at - off).rounded() + off) }
+        return CLLocationCoordinate2D(latitude: pick(c.latitude, p.lat), longitude: pick(c.longitude, p.lng))
+    }
+
+    /// "88 Market St", "Blk 410 Ang Mo Kio Ave 10".
+    private static func startsWithNumber(_ s: String) -> Bool { s.prefixMatch(of: /(?i)((blk|block)\s+)?\d/) != nil }
 
     /// "Burnt Ends, 7 Dempsey Rd, Singapore" is a name, then an address.
     private static func split(_ s: String, at sep: String) -> (String?, String?) {
@@ -136,6 +197,34 @@ enum MapsLink {
 extension PlaceSearch {
     /// The spot a link points to: Apple's entry for it, else Google's, else the link's own name on the link's own pin,
     /// so a link that says where a place is always opens it.
+    /// A link with no pin: the address gives a rough point (often just the city in Dubai), then the names of real spots
+    /// around it are looked for in the link's line. Nothing comes back when no spot fits: better a search than a wrong page.
+    func spot(_ found: MapsLink.Found) async -> MKMapItem? {
+        guard let name = found.name, let c = found.coord else { return nil }
+        guard found.lookedUp else { return await spot(named: name, at: c) }
+        let pin = CLLocation(latitude: c.latitude, longitude: c.longitude), reach: Double = found.street ? 3000 : 40_000
+        func metres(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: pin) ?? .infinity }
+        let line = Self.fold(found.line ?? name)
+        // With the address: it tells a chain's branches apart.
+        async let full = search([name, found.address].compactMap { $0 }.joined(separator: ", "), near: c)
+        async let short = search(name, near: c)
+        async let close = found.street ? foodAround(c) : []
+        let pool = await (full + short + close).filter { metres($0) < reach }
+        if let hit = pool.filter({ Self.sameName($0.name, name) }).min(by: { metres($0) < metres($1) }) { return hit }
+        // "Sol & Luna" anywhere in the line; the longest name wins, then the nearest.
+        let inLine = pool.filter { let n = Self.fold($0.name); return n.count > 3 && line.contains(n) }
+        if let hit = inLine.min(by: { (-Self.fold($0.name).count, metres($0)) < (-Self.fold($1.name).count, metres($1)) }) { return hit }
+        if !found.isAddress, let hit = pool.filter({ SearchWords.nameMatches($0.name ?? "", name) }).min(by: { metres($0) < metres($1) }) { return hit }
+        if !found.isAddress, let hit = await Self.google(String((found.line ?? name).prefix(120)), near: c).first(where: { metres($0) < reach }) { return hit }
+        return found.street && !found.isAddress ? await spot(named: name, at: c) : nil
+    }
+
+    private func foodAround(_ c: CLLocationCoordinate2D) async -> [MKMapItem] {
+        let r = MKLocalPointsOfInterestRequest(center: c, radius: 300)
+        r.pointOfInterestFilter = Self.nearFilter
+        return (try? await MKLocalSearch(request: r).start().mapItems) ?? []
+    }
+
     func spot(named name: String, at c: CLLocationCoordinate2D) async -> MKMapItem {
         let pin = CLLocation(latitude: c.latitude, longitude: c.longitude)
         func metres(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: pin) ?? .infinity }

@@ -237,6 +237,36 @@ final class SharedVisitUITests: XCTestCase {
         shot("changed the bill")
     }
 
+    /// Signing out clears this phone, and the next person sees only their own. Then the first one comes back to everything.
+    func testSigningOutAndBackIn() {
+        log(ana, Self.cafe, with: [], tag: [])
+        log(ben, Self.bar, verdict: 5, with: [], tag: [])
+        open(as: ana, "-profile")
+        XCTAssertTrue(app.staticTexts["1 spot across 1 city"].waitForExistence(timeout: 12))
+        let account = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch
+        find(account); account.tapWhenReady()
+        app.buttons["Sign out"].firstMatch.tapWhenReady()
+        let sure = app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.last!
+        sure.tapWhenReady(); sleep(3); shot("signed out")
+        XCTAssertFalse(app.staticTexts["Tanjong Beans"].exists)
+        // Opened again with nobody signed in: still nothing of hers.
+        app.terminate()
+        app.launchArguments = ["-onboarded", "YES", "-visits"]; app.launch(); sleep(4); shot("nobody signed in")
+        XCTAssertFalse(app.staticTexts["Tanjong Beans"].exists, "Ana's visit is still here after signing out")
+        open(as: ben, "-visits")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Duxton Cellar'")).firstMatch.waitForExistence(timeout: 12)
+                      || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Duxton Cellar'")).firstMatch.exists)
+        shot("Ben, his own only")
+        XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).count, 0, "Ben sees Ana's visit")
+        // Signing out ended her old sign-in for good, so she signs in again: same account, new sign-in.
+        let again = signIn(ana.name)
+        XCTAssertEqual(again.id, ana.id)
+        open(as: again, "-visits")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.waitForExistence(timeout: 12))
+        shot("Ana, back to hers")
+        XCTAssertEqual(visits(again).count, 1); XCTAssertEqual(visits(ben).count, 1)
+    }
+
     /// The same place again, days later, found by searching: still a café, one spot with two visits.
     func testLoggingItAgainKeepsTheKind() {
         var place = Self.bar; place["experience"] = "coffee"; place["cuisine"] = "Café"        // a bar on the map she keeps as a café
@@ -273,6 +303,33 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual(visits(ben).count, 1, "Ben lost his")
         openVisit(as: ben, "Tanjong Beans")
         shot("Ben still has his")
+    }
+
+    /// A photo from the library, on a visit with a bill and a friend: saved, still there after a restart, and the bill is kept.
+    func testAPhotoStaysOnTheVisit() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "percent", "parts": [["userId": ana.id, "value": 30], ["userId": ben.id, "value": 70]]]])
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add photos or videos'")).firstMatch).tapWhenReady()
+        let picture = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 20), "No photo library"); sleep(1)
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1); shot("picked")
+        // The picker's tick is named differently from one iOS to the next: it sits level with Photos | Collections, at the right.
+        let level = app.buttons["Collections"].firstMatch
+        XCTAssertTrue(level.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.9, dy: level.frame.midY)).tap()
+        sleep(3); shot("photo on the form")
+        app.buttons["Save changes"].firstMatch.tapWhenReady()
+        sleep(5)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-freshStart" }; app.launch()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+        sleep(4); shot("after a restart")
+        XCTAssertEqual(visits(ana).count, 1)
+        let bill = outings(ana).first?["bill"] as? [String: Any]
+        XCTAssertEqual(bill?["total"] as? Double, 80, "The photo lost the bill")
     }
 
     /// Just me: nothing of it reaches Ben.
@@ -391,6 +448,10 @@ final class SharedVisitUITests: XCTestCase {
 
     private func person(_ first: String) -> Someone {
         let name = first + " " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }).capitalized
+        return signIn(name)
+    }
+
+    private func signIn(_ name: String) -> Someone {
         let d = raw("POST", "/auth/dev", nil, ["name": name]).1 as? [String: Any]
         return Someone(id: (d?["user"] as? [String: Any])?["id"] as? String ?? "", name: name, token: d?["token"] as? String ?? "")
     }

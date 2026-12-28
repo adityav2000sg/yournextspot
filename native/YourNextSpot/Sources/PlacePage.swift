@@ -674,7 +674,10 @@ struct PlacePage: View {
             request.region = MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500)
             request.resultTypes = .pointOfInterest
             let here = CLLocation(latitude: place.lat, longitude: place.lng)
+            // Only a match right there: the region is a hint, and the nearest one Apple finds can be in another country,
+            // which would lend this page its phone number, hours and street.
             item = (try? await MKLocalSearch(request: request).start().mapItems)?
+                .filter { $0.placemark.location.map { $0.distance(from: here) < 300 } ?? false }
                 .min { CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude).distance(from: here)
                      < CLLocation(latitude: $1.placemark.coordinate.latitude, longitude: $1.placemark.coordinate.longitude).distance(from: here) }
         }

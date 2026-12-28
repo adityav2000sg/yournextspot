@@ -372,8 +372,8 @@ struct WaitingRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
                 Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    // The question stays on one line beside its buttons, so every row is the same height.
-                    .lineLimit(stage == .ask && !typeSize.isAccessibilitySize ? 1 : 2).minimumScaleFactor(0.85)
+                    // Two lines at most: a question is never cut off beside its buttons.
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
             .contentTransition(.opacity)

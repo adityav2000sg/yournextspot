@@ -234,8 +234,8 @@ struct PlacePage: View {
             .clipped()
             .overlay {
                 if !showStreet {
-                    // Darker under the status bar; fading into char where the name sits.
-                    LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.22),
+                    // A veil under the status bar; fading into char where the name sits.
+                    LinearGradient(stops: [.init(color: Ember.clockVeil, location: 0), .init(color: Ember.clockVeil.opacity(0), location: 0.24),
                                            .init(color: .clear, location: 0.45), .init(color: Theme.ground.opacity(0.8), location: 0.82),
                                            .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
                         .allowsHitTesting(false)
@@ -908,7 +908,7 @@ struct VisitPoster<Actions: View>: View {
                     Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()
                 }
                 if !visit.vibes.isEmpty {
-                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor)
+                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
             .padding(16)

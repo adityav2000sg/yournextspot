@@ -588,7 +588,7 @@ struct VisitCard: View {
                 Text([visit.date, loc(visit.moment), visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 ScoreBadge(rating: visit.rating)
                 if let v = visit.vibes.first {
-                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor).lineLimit(1)
+                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         .accessibilityLabel("Vibe: \(loc(v))")
                 }
             }

@@ -266,7 +266,7 @@ struct PassportData {
         // Cravings: cuisines for restaurants, your order for coffee and bars
         func top(_ items: [String]) -> [(String, Int)] {
             Dictionary(grouping: items.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, by: { $0.lowercased() })
-                .map { ($0.value[0], $0.value.count) }.sorted { $0.1 > $1.1 }
+                .map { ($0.value[0], $0.value.count) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
         }
         var crave: [(String, String)] = []
         var craveTitle = "Can't stop ordering"
@@ -324,17 +324,24 @@ struct PassportData {
 
         // Personal bests
         var bests: [(String, String, String)] = []
+        /// Level on count: the one you went to last wins, so the answer doesn't change from one launch to the next.
+        func behind(_ a: [Visit], _ b: [Visit], _ n: ([Visit]) -> Int) -> Bool {
+            let (x, y) = (n(a), n(b))
+            if x != y { return x < y }
+            let (p, q) = (a.map(\.visitDate).max() ?? .distantPast, b.map(\.visitDate).max() ?? .distantPast)
+            return p != q ? p < q : a[0].place.id < b[0].place.id
+        }
         let byMonth = Dictionary(grouping: vs, by: { cal.dateComponents([.year, .month], from: $0.visitDate) })
-        if let m = byMonth.max(by: { $0.value.count < $1.value.count }), m.value.count > 1, let d = cal.date(from: m.key) {
+        if let m = byMonth.max(by: { behind($0.value, $1.value) { $0.count } }), m.value.count > 1, let d = cal.date(from: m.key) {
             bests.append((String(localized: "Busiest month"), d.formatted(.dateTime.month(.wide)), e == .coffee ? String(localized: "\(m.value.count) cups. Legend.")
                           : e == .bar ? String(localized: "\(m.value.count) rounds. Legend.") : String(localized: "\(m.value.count) visits. Legend.")))
         }
         let byPlace = Dictionary(grouping: vs, by: \.place.id)
-        if let r = byPlace.max(by: { $0.value.count < $1.value.count }), r.value.count > 1 {
+        if let r = byPlace.max(by: { behind($0.value, $1.value) { $0.count } }), r.value.count > 1 {
             bests.append((String(localized: "Your regular"), r.value[0].place.name, String(localized: "\(r.value.count) visits")))
         }
         if let o = byPlace.filter({ $0.value.contains { $0.rating == .obsessed } }).max(by: { a, b in
-            a.value.filter { $0.rating == .obsessed }.count < b.value.filter { $0.rating == .obsessed }.count }) {
+            behind(a.value, b.value) { $0.filter { $0.rating == .obsessed }.count } }) {
             let n = o.value.filter { $0.rating == .obsessed }.count
             bests.append((String(localized: "Most obsessed with"), o.value[0].place.name, n > 1 ? String(localized: "Obsessed \(n) times running") : String(localized: "Straight to Obsessed")))
         }
@@ -908,11 +915,11 @@ enum Dishes {
             out[k]?.topPlace = places.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
         }
         for (k, sp) in spellings {
-            if let best = sp.max(by: { $0.value < $1.value })?.key {
+            if let best = sp.max(by: { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key })?.key {
                 out[k]?.name = best.prefix(1).uppercased() + best.dropFirst()
             }
         }
-        return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last > $1.last }
+        return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last != $1.last ? $0.last > $1.last : $0.id < $1.id }
     }
 }
 

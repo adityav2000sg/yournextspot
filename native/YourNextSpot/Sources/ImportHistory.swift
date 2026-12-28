@@ -1196,10 +1196,7 @@ private struct SourceRow: View {
     var busy = false
     var body: some View {
         HStack(spacing: 12) {
-            Group {
-                if busy { ProgressView().tint(.white) } else { Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35) }
-            }
-            .foregroundStyle(Theme.onPrimary).frame(width: 36, height: 36).emberFill(Circle())
+            if busy { ProgressView().frame(width: 38, height: 38) } else { IconTile(icon) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

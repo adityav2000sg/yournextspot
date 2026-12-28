@@ -277,7 +277,7 @@ struct EmberCritic: View {
                     let c = d.critic[r.rawValue - 1]
                     VStack(spacing: 8) {
                         Text("\(c)").font(Typo.display(20)).foregroundStyle(r == top ? Ember.ink : Ember.ink2).monospacedDigit()
-                        VerdictBar(rating: r).opacity(c == 0 ? 0.25 : 1)
+                        VerdictBar(rating: r).opacity(c == 0 ? 0.4 : 1)
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 110 + 14 : 14)
                             .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
                         Text(r.short).scaledFont(12.5, r == top ? .semibold : .regular, cap: 1.3)
@@ -542,12 +542,12 @@ struct EmberBests: View {
                             if i < cells.count {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                                    Text(cells[i].1).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.75)
+                                    Text(cells[i].1).font(Typo.display(22)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
                                     Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityElement(children: .combine)
-                                .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0)
+                                .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0).padding(.trailing, col == 0 ? 14 : 0)
                                 .overlay(alignment: .leading) { if col == 1 { Rectangle().fill(Ember.line).frame(width: 1) } }
                             } else {
                                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)

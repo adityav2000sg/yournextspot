@@ -13,7 +13,7 @@ struct Monogram: View {
     /// Light, mid and deep stops for each finish. Reds, honey, lime, emerald, wine, terracotta, champagne, graphite:
     /// all from the card finishes and kind colours, never blue or purple.
     private static let finishes: [(UInt32, UInt32, UInt32)] = [
-        (0xFF8A5C, 0xE5303F, 0x7A0E1A),   // Chili
+        (0xE8606A, 0xB3202F, 0x5E0A16),   // Chili
         (0xFFD27A, 0xE09A2A, 0x8A5410),   // Honey
         (0xD9F57A, 0x7FB81A, 0x355A08),   // Volt
         (0x7FD9A0, 0x2F8F5B, 0x10432A),   // Emerald

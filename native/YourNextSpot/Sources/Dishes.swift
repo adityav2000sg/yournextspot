@@ -114,7 +114,7 @@ struct DishListEditor: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
         }
-        .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+        .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         .animation(Weight.fade, value: items.count)
     }
 

@@ -238,10 +238,11 @@ struct RequestRow: View {
     private var first: String { TasteMatch.first(friend.name) }
 
     /// "3 friends in common · 42 spots"
-    static func line(_ f: Friend) -> String {
+    static func line(_ f: Friend) -> String { facts(f).joined(separator: " · ").ifEmpty(String(localized: "Wants to be friends")) }
+    private static func facts(_ f: Friend) -> [String] {
         let shared = f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil }
         let spots = f.spots.flatMap { $0 > 0 ? String(localized: "\($0) spots") : nil }
-        return [shared, spots].compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "Wants to be friends"))
+        return [shared, spots].compactMap { $0 }
     }
 
     var body: some View {
@@ -250,7 +251,12 @@ struct RequestRow: View {
                 Avatar(friend: friend, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text(Self.line(friend)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    // On one line with a dot between when it fits, else a line each: never a dot left hanging.
+                    ViewThatFits(in: .horizontal) {
+                        Text(Self.line(friend)).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 1) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
+                    }
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
             }

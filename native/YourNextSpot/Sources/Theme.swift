@@ -6,7 +6,7 @@ import MapKit
 enum Theme {
     // Colour roles
     // Brand: Chilli
-    static let primary = dynamic(light: 0x8E0F1E, dark: 0xF0433A)   // Ember: the chili in the heat spectrum      // burgundy chilli: buttons, links, the brand
+    static let primary = dynamic(light: 0x8E0F1E, dark: 0xD0303D)   // Ember: the chili in the heat spectrum      // burgundy chilli: buttons, links, the brand
     /// Chilli red for text, icons and links. The burgundy fill is too dark to read on charred black
     /// (about 2.5:1), so dark mode lifts text to a brighter red that clears 4.5:1 on the ground and on cards.
     static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xFF8E7E)   // Ember link

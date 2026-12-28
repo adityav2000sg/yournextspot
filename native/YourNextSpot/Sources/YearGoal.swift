@@ -303,6 +303,7 @@ struct YearGoalView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()
         .toolbar {
             if goal != nil { ToolbarItem(placement: .topBarTrailing) { Button("Change") { changing = true }.tint(Ember.link) } }
@@ -422,6 +423,7 @@ struct YearGoalSheet: View {
             .navigationTitle("New places in \(String(year))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {

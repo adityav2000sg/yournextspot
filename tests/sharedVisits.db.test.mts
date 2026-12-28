@@ -101,6 +101,33 @@ test("two people, one visit: yes first, rating second, each person once", { skip
   } finally { await t.done(); }
 });
 
+test("a first tag isn't a change; what changes after it is", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao"), c = await t.join("Priya Shah");
+    await t.befriend(a, b); await t.befriend(a, c);
+    await a.log("a1");
+    const bill = (mine: number) => ({ currency: "AED", total: 100, mode: "percent", parts: [{ userId: a.id, value: mine }, { userId: b.id, value: 100 - mine }] });
+    const { outing } = await a.tag("a1", { friendIds: [b.id], guests: ["Sam"], bill: bill(50) });
+    assert.equal(outing.edited, null);
+    assert.equal((await b.waiting()).invites[0].edited, null);
+    await b.log("b1", { outingId: outing.id });
+    await a.tag("a1", { friendIds: [b.id], guests: ["Sam"], bill: bill(30) });
+    const edited = (await b.waiting()).outings[0].edited;
+    assert.deepEqual([edited.by.id, edited.what], [a.id, ["bill"]]);
+    // Someone tagged later is told nothing about the change that tagged them; the others hear who came.
+    await a.tag("a1", { friendIds: [b.id, c.id], guests: ["Sam"], bill: bill(30) });
+    assert.deepEqual((await b.waiting()).outings[0].edited.what, ["who"]);
+    assert.equal((await c.waiting()).invites[0].edited, null);
+    // The day moved before a tag isn't news either.
+    await a.log("a2", { place: { ...cafe, key: "k2", applePlaceId: "k2" } });
+    await a.tag("a2", { bill: { currency: "AED", total: 10, mode: "even", parts: [{ userId: a.id }] } });
+    await a.log("a2", { place: { ...cafe, key: "k2", applePlaceId: "k2" }, visitDate: nextDay });
+    await a.tag("a2", { friendIds: [b.id] });
+    assert.equal((await b.waiting()).invites[0].edited, null);
+  } finally { await t.done(); }
+});
+
 test("already logged it yourself: yes links the two, nothing is logged twice", { skip }, async () => {
   const t = await table();
   try {

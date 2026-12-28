@@ -56,8 +56,8 @@ final class Whereabouts: ObservableObject {
 
     /// The city the phone is in now. Looked up again only once you've moved a couple of kilometres.
     @discardableResult
-    func current() async -> HereCity? {
-        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return city }
+    func current(ask: Bool = true) async -> HereCity? {
+        guard !AppConfig.demo, let c = await Here.shared.coordinate(ask: ask) else { return city }
         here = c
         let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
         if city != nil, let namedAt, namedAt.distance(from: me) < 2000 { return city }
@@ -72,7 +72,7 @@ final class Whereabouts: ObservableObject {
     /// Switch Home to the city of yours you're in: the one whose spot is nearest you, within 50 km.
     /// Nothing that close: Home shows the nearest city you have spots in, and says so.
     func update(store: Store) async {
-        guard !AppConfig.demo, let c = await Here.shared.coordinate() else { return }
+        guard !AppConfig.demo, let c = await Here.shared.coordinate(ask: false) else { return }
         here = c
         let me = CLLocation(latitude: c.latitude, longitude: c.longitude)
         var best: (id: String, d: Double)?
@@ -84,7 +84,7 @@ final class Whereabouts: ObservableObject {
             nearby = best.d < 50_000
             if best.id != store.cityID { store.cityID = best.id }
         } else { nearby = nil }
-        await current()
+        await current(ask: false)
     }
 }
 

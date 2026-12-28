@@ -10,6 +10,18 @@ struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
     init() {
+        #if DEBUG
+        // UI tests: `-freshStart` opens like a new install. Runs before anything has read what's saved.
+        if Launch.has("-freshStart") {
+            if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+            Keychain.set(nil, for: "token")
+            for f in (try? FileManager.default.contentsOfDirectory(at: .applicationSupportDirectory, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+        }
+        // UI tests: signed in as nobody. There's no token, so nothing it does reaches the server.
+        if Launch.has("-standInUser"), API.token == nil {
+            Session.shared.user = try? JSONDecoder().decode(MeUser.self, from: Data(#"{"id":"stand-in","displayName":"Sam","shareVisits":false}"#.utf8))
+        }
+        #endif
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
@@ -116,7 +128,7 @@ struct RootView: View {
             OnboardingView {
                 onboarded = true
                 withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
-                // Now that you're in, Home may ask where you are (the first time it asks), and a waiting invite shows.
+                // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
                 Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
                 // Joined a crew on the way in: that's where you land.
                 if router.openCrew != nil { tab = "friends" }

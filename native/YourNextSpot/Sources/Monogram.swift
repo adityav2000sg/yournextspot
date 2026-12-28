@@ -90,11 +90,12 @@ struct PlaceTile: View {
         default: (0xFF8A5C, 0xE5303F, 0x5E0A14)
         }
     }
-    /// The first letter that isn't "The".
-    private var letter: String {
-        let words = place.name.split(separator: " ")
-        let w = words.count > 1 && words[0].lowercased() == "the" ? words[1] : words.first ?? ""
-        return w.first.map { String($0).uppercased() } ?? "·"
+    /// The first letter or number of the first word that isn't "The". A sign on its own says nothing: "% Arabica" is an
+    /// A, not a huge "%". Nil for a name with neither, which shows the kind's mark instead.
+    static func letter(_ name: String) -> String? {
+        let words = name.split(separator: " ").compactMap { w in w.first { $0.isLetter || $0.isNumber }.map { (String(w), $0) } }
+        let w = words.count > 1 && words[0].0.lowercased() == "the" ? words[1] : words.first
+        return w.map { String($0.1).uppercased() }
     }
 
     var body: some View {
@@ -104,13 +105,20 @@ struct PlaceTile: View {
             ZStack(alignment: .bottomTrailing) {
                 RadialGradient(stops: [.init(color: Ember.c(c.0), location: 0), .init(color: Ember.c(c.1), location: 0.45), .init(color: Ember.c(c.2), location: 1)],
                                center: UnitPoint(x: 0.2, y: 0.05), startRadius: 0, endRadius: s * 1.25)
-                Text(letter)
-                    .font(.custom("BricolageDisplay-SemiBold", fixedSize: s * 0.78))
-                    .foregroundStyle(LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0.55)], startPoint: .top, endPoint: .bottom))
-                    .blendMode(.overlay)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .offset(x: s * 0.06, y: s * 0.04)
-                if s >= 44 {
+                let letter = Self.letter(place.name)
+                Group {
+                    if let letter {
+                        Text(letter)
+                            .font(.custom("BricolageDisplay-SemiBold", fixedSize: s * 0.78))
+                            .offset(x: s * 0.06, y: s * 0.04)
+                    } else {
+                        Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit().frame(width: s * 0.44, height: s * 0.44)
+                    }
+                }
+                .foregroundStyle(LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0.55)], startPoint: .top, endPoint: .bottom))
+                .blendMode(.overlay)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if s >= 44, letter != nil {
                     Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit()
                         .foregroundStyle(.white.opacity(0.85))
                         .frame(width: s * 0.2, height: s * 0.2)

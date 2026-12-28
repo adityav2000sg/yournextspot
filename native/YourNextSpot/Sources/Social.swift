@@ -154,7 +154,7 @@ struct SocialHooks: ViewModifier {
                 await social.refresh()
                 FriendWatch.announce(store: store)
                 FriendWatch.markSeen(store: store, social: social)
-                await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                await social.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 KindRepair.run(store)
                 await AreaRepair.run(store)
             }
@@ -175,7 +175,7 @@ struct SocialHooks: ViewModifier {
                     await social.refresh()
                     FriendWatch.announce(store: store)
                     FriendWatch.markSeen(store: store, social: social)
-                    await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                    await social.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 }
             }
             .sheet(isPresented: Binding(get: { social.showTrip && social.trip != nil }, set: { social.showTrip = $0 })) {

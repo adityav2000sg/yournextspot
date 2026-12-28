@@ -16,6 +16,8 @@ struct MetalCard: View {
     var number: String
     /// The finish picker's preview: this finish, whatever the card is really wearing.
     var wearing: String? = nil
+    /// How much of its glow it throws on the page: the first open brings it up from nothing.
+    var glow: Double = 1
     @ObservedObject private var pro = Pro.shared
     /// The invite ladder: the Founding stamp (one friend brought) and the Scoville finish (ten, when picked).
     @ObservedObject private var session = Session.shared
@@ -54,7 +56,7 @@ struct MetalCard: View {
         .aspectRatio(1.586, contentMode: .fit)
         .clipShape(shape)
         .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        .shadow(color: f.sub.opacity(0.35), radius: 30, y: 16)
+        .shadow(color: f.sub.opacity(0.35 * glow), radius: 30, y: 16)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(InviteLadder.hasFounding ? "Your eating type: \(a.title), Founding stamp" : "Your eating type: \(a.title)")
     }

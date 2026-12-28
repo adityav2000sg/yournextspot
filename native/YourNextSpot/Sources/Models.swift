@@ -777,6 +777,9 @@ final class Store: ObservableObject {
         return out
     }
     var city: City { cities.first { $0.id == cityID } ?? cities[0] }
+    /// The first handful of spots: Home stays down to the map, the four actions and one next step until there's more to
+    /// say. A ranking of three, a tally of days or a goal for the year means nothing yet.
+    var justStarted: Bool { visits.count < 5 && wantToGo.count < 5 }
     var cityVisits: [Visit] { visits.filter { $0.place.cityKey == city.id } }
     var cityWants: [Place] { wantToGo.filter { $0.cityKey == city.id || city.id.isEmpty } }
     func city(for p: Place) -> City { cities.first { $0.id == p.cityKey } ?? City(id: p.cityKey, name: p.cityKey, flag: City.flag(p.country), lat: p.lat, lng: p.lng, span: 0.1) }

@@ -42,7 +42,7 @@ enum TotalSurprise {
 
     /// Where to start from: you, when you're in the city Home is showing, else its centre.
     static func here(_ store: Store) async -> CLLocation {
-        let c = await CityClock.focus(store.city)
+        let c = await CityClock.focus(store.city, ask: true)
         return CLLocation(latitude: c.latitude, longitude: c.longitude)
     }
 

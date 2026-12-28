@@ -1,0 +1,138 @@
+import XCTest
+
+/// The first open from a new install to tapping round Home: what somebody does in their first minute.
+/// Needs the network (places come from Apple Maps) and a simulator on Dubai time or any city with well-known spots.
+final class FirstOpenUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        // TEST_RUNNER_CHILI_ARGS="-appearance 1" runs the same thing in light mode.
+        app.launchArguments = ["-freshStart"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+    }
+
+    /// Three places, a verdict each, the card, Later: Home answers the first tap on a pin, a tab and Log it, and no system
+    /// question is in the way.
+    func testHomeAnswersEveryTapAfterSetup() {
+        app.launch()
+        finishSetup(["% Arabica", "Arabian Tea House", "Zuma"])
+        homeAnswers()
+    }
+
+    /// The same, signed in by the last screen. A stand-in account: no real sign-in, nothing reaches the server.
+    func testHomeAnswersEveryTapSignedIn() {
+        app.launchArguments.append("-standInUser")
+        app.launch()
+        finishSetup(["% Arabica", "Arabian Tea House", "Zuma"], signedIn: true)
+        homeAnswers()
+    }
+
+    /// On the full map a tap shows the spot's card. Only a hold asks how it was.
+    func testFullMapTapShowsTheSpot() {
+        app.launch()
+        finishSetup(["% Arabica", "Arabian Tea House", "Zuma"])
+        XCTAssertTrue(app.buttons.matching(identifier: "pin").firstMatch.waitForExistence(timeout: 15))
+        // Open water, away from the pins and the search bar.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.41)).tap()
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 20), "The map didn't open")
+        sleep(2)
+        let zuma = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Zuma'")).firstMatch
+        if zuma.waitForExistence(timeout: 4), zuma.isHittable { zuma.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.513, dy: 0.6575)).tap() }
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 8), "No card for the pin")
+        XCTAssertFalse(app.staticTexts["How was it?"].exists, "A tap asked for a verdict")
+    }
+
+    private func homeAnswers() {
+
+        let log = app.buttons["Log it"]
+        XCTAssertTrue(log.waitForExistence(timeout: 10), "Home never came")
+        noSystemQuestion()
+        XCTAssertFalse(app.staticTexts["%"].exists, "A bare % is on Home")
+
+        let pins = app.buttons.matching(identifier: "pin")
+        XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 10), "No pins on Home's map")
+        XCTAssertEqual(pins.count, 3, "All three spots should be on the map")
+        for i in 0..<3 { XCTAssertTrue(pins.element(boundBy: i).isHittable, "\(pins.element(boundBy: i).label) can't be tapped") }
+
+        // A pin opens that spot, not a map of the city.
+        let name = pins.element(boundBy: 0).label.components(separatedBy: ", ")[0]
+        pins.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 8), "The pin didn't open \(name)")
+        XCTAssertTrue(gone(log), "The pin didn't open a page")
+        goBack()
+
+        XCTAssertTrue(log.waitForExistence(timeout: 8))
+        app.tabBars.buttons["Passport"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected)
+        app.tabBars.buttons["Home"].tap()
+
+        XCTAssertTrue(log.waitForExistence(timeout: 8))
+        log.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8), "Log it didn't open")
+        noSystemQuestion()
+    }
+
+    /// Search: a pick empties the field and leaves the keyboard up for the next one.
+    func testSearchStaysReadyForTheNextName() {
+        app.launch()
+        app.buttons["Start my list"].waitThenTap()
+        let field = app.textFields["name"]
+        field.waitThenTap()
+        for (typed, wanted) in [("Zuma", "Zuma"), ("Dishoom Shoreditch", "Dishoom")] {
+            field.typeText(typed)
+            let hit = app.buttons.matching(identifier: "result").containing(NSPredicate(format: "label CONTAINS[c] %@", wanted)).firstMatch
+            let row = hit.exists ? hit : app.buttons.matching(NSPredicate(format: "identifier == 'result' AND label CONTAINS[c] %@", wanted)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 15), "\(typed) wasn't found")
+            XCTAssertTrue(row.label.contains(","), "A result says where it is: \(row.label)")
+            row.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay")
+            XCTAssertFalse((field.value as? String ?? "").contains(typed), "The field should empty")
+        }
+        XCTAssertTrue(app.buttons["rate"].isHittable, "The way on is there with the keyboard up")
+    }
+
+    // MARK: Steps
+
+    private func finishSetup(_ names: [String], signedIn: Bool = false) {
+        app.buttons["Start my list"].waitThenTap()
+        for n in names {
+            let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
+            XCTAssertTrue(tile.waitForExistence(timeout: 25), "\(n) isn't among the spots to tap")
+            for _ in 0..<5 where !tile.isHittable { app.swipeUp(velocity: .slow) }
+            tile.tap()
+        }
+        app.buttons["rate"].waitThenTap()
+        for i in 1...names.count {
+            XCTAssertTrue(app.staticTexts["\(i) of \(names.count)"].waitForExistence(timeout: 8))
+            // Far left is Never again, far right is Obsessed.
+            let y = 0.86
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        app.buttons["seeMap"].waitThenTap(15)
+        app.buttons[signedIn ? "Show me my map" : "later"].waitThenTap()
+    }
+
+    private func noSystemQuestion() {
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.waitForExistence(timeout: 2.5), "A system question is over Home")
+    }
+
+    private func gone(_ e: XCUIElement) -> Bool {
+        let x = expectation(for: NSPredicate(format: "isHittable == false"), evaluatedWith: e)
+        return XCTWaiter().wait(for: [x], timeout: 8) == .completed
+    }
+
+    private func goBack() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+    }
+}
+
+private extension XCUIElement {
+    func waitThenTap(_ t: TimeInterval = 12) {
+        XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
+        let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
+        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: t), .completed, "\(self) can't be tapped")
+        tap()
+    }
+}

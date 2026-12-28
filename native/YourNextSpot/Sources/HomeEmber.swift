@@ -67,11 +67,23 @@ struct EmberPin: View {
 }
 
 /// The best few spots on the map: their photo in an ember ring, with a small point.
+/// Only a real photo goes in: with none, the kind's mark, never a street view or a tiny map on top of the map.
 struct PhotoBubble: View {
     let place: Place
+    private static let size = CGSize(width: 120, height: 120)
+    @State private var photo: UIImage?
     var body: some View {
         VStack(spacing: -4) {
-            PlaceThumb(place: place, size: CGSize(width: 120, height: 120), corner: 30)
+            ZStack {
+                Circle().fill(place.experience.pinGradient)
+                Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit().foregroundStyle(place.experience.onColor).frame(width: 24, height: 24)
+                if let photo { Image(uiImage: photo).resizable().scaledToFill().transition(.opacity) }
+            }
+                .task(id: place.id) {
+                    let img = await PlaceImages.shared.image(for: place, size: Self.size)
+                    guard PlaceImages.isReal(PlaceImages.shared.source(place, size: Self.size)) else { return }
+                    withAnimation(.easeOut(duration: 0.3)) { photo = img }
+                }
                 .frame(width: 50, height: 50)
                 .clipShape(Circle())
                 .padding(3)

@@ -892,13 +892,15 @@ final class Here: NSObject, CLLocationManagerDelegate {
     /// The last fix the phone has, without asking for a new one or prompting for permission.
     var last: CLLocationCoordinate2D? { AppConfig.demo ? nil : manager.location?.coordinate }
 
-    func coordinate() async -> CLLocationCoordinate2D? {
+    /// `ask` false: use where the phone already lets us look, and never put the system's question up. Anything that runs
+    /// by itself passes that, so the question only comes from something you tapped (Recommend, Surprise, near me).
+    func coordinate(ask: Bool = true) async -> CLLocationCoordinate2D? {
         if AppConfig.demo { return nil }
         if let l = manager.location, l.timestamp.timeIntervalSinceNow > -600 { return l.coordinate }
         switch manager.authorizationStatus {
         case .denied, .restricted: return nil
-        // Never ask before or during onboarding: the first ask comes on Home, once you're in.
-        case .notDetermined where !UserDefaults.standard.bool(forKey: "onboarded"): return nil
+        // Never ask during the first open, nor on landing on Home: a system question there blocks the very first tap.
+        case .notDetermined where !ask || !UserDefaults.standard.bool(forKey: "onboarded"): return nil
         default: break
         }
         manager.delegate = self

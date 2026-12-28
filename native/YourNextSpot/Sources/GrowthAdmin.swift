@@ -43,6 +43,15 @@ struct GrowthReport: Decodable {
         var id: String { kind + signature }
     }
 
+    /// How many phones reached each screen of a setup flow in the last 30 days. Missing on older servers.
+    struct Setup: Decodable, Identifiable {
+        struct Step: Decodable, Identifiable { let step: String; let count: Int; var id: String { step } }
+        let flow: String
+        let steps: [Step]
+        var id: String { flow }
+    }
+
+    var setup30d: [Setup] = []
     var generatedAt: String?
     var days: [Day]
     var cohorts: [Cohort]
@@ -50,7 +59,7 @@ struct GrowthReport: Decodable {
     var sources30d: [String: Int]
     var diagnostics: [Diagnostic]
 
-    enum K: String, CodingKey { case generatedAt, days, cohorts, kFactor30d, sources30d, diagnostics }
+    enum K: String, CodingKey { case generatedAt, days, cohorts, kFactor30d, sources30d, diagnostics, setup30d }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         generatedAt = try? c.decodeIfPresent(String.self, forKey: .generatedAt)
@@ -59,6 +68,7 @@ struct GrowthReport: Decodable {
         kFactor30d = (try? c.decodeIfPresent(Double.self, forKey: .kFactor30d)) ?? 0
         sources30d = (try? c.decodeIfPresent([String: Int].self, forKey: .sources30d)) ?? [:]
         diagnostics = (try? c.decodeIfPresent([Diagnostic].self, forKey: .diagnostics)) ?? []
+        setup30d = (try? c.decodeIfPresent([Setup].self, forKey: .setup30d)) ?? []
     }
     init(days: [Day], cohorts: [Cohort], kFactor30d: Double, sources30d: [String: Int], diagnostics: [Diagnostic]) {
         self.days = days; self.cohorts = cohorts; self.kFactor30d = kFactor30d; self.sources30d = sources30d; self.diagnostics = diagnostics
@@ -118,13 +128,15 @@ struct GrowthReport: Decodable {
             return Cohort(week: f.string(from: d), size: 40 + w * 11, d1: old >= 1 ? 0.62 - Double(w) * 0.01 : nil,
                           d7: old >= 2 ? 0.41 + Double(w) * 0.01 : nil, d30: old >= 5 ? 0.24 + Double(w) * 0.01 : nil)
         }
-        return GrowthReport(days: days, cohorts: cohorts, kFactor30d: 0.38,
+        var out = GrowthReport(days: days, cohorts: cohorts, kFactor30d: 0.38,
                             sources30d: ["invite": 141, "appstore": 96, "list": 38, "hottakes": 27, "guest": 19, "clip": 8, "unknown": 22],
                             diagnostics: [
                                 Diagnostic(signature: "EXC_BREAKPOINT · Store.flush() + 412", kind: "crash", count: 14, lastSeen: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-7200)), appVersion: "1.3.2"),
                                 Diagnostic(signature: "Main thread hang · PassportView.body", kind: "hang", count: 9, lastSeen: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-86_400)), appVersion: "1.3.2"),
                                 Diagnostic(signature: "Slow launch · 4.1 s", kind: "launch", count: 5, lastSeen: ISO8601DateFormatter().string(from: .now.addingTimeInterval(-3 * 86_400)), appVersion: "1.3.1"),
                             ])
+        out.setup30d = [Setup(flow: "first-open", steps: zip(["opening", "places", "verdicts", "reveal", "keep", "done"], [400, 372, 341, 336, 330, 322]).map { .init(step: $0, count: $1) })]
+        return out
     }
 }
 
@@ -226,6 +238,7 @@ struct GrowthAdminView: View {
                     usersChart
                     activeChart
                     sources(r)
+                    firstOpen(r)
                     retention(r)
                     viral(r)
                     crashes(r)
@@ -431,6 +444,50 @@ struct GrowthAdminView: View {
         } else {
             Text("–").font(.system(.subheadline)).foregroundStyle(Ember.ink3).frame(minWidth: 52, minHeight: 32)
                 .accessibilityLabel("Not yet")
+        }
+    }
+
+    /// Each screen of the first open, how many phones reached it, and the share lost since the one before.
+    @ViewBuilder private func firstOpen(_ r: GrowthReport) -> some View {
+        if let steps = r.setup30d.first(where: { $0.flow == "first-open" })?.steps, let top = steps.map(\.count).max(), top > 0 {
+            chartCard("First open", footer: "Phones that reached each screen in 30 days, counted once each and never tied to a person. Someone who skips naming places, or already has an account, jumps ahead.") {
+                VStack(spacing: 14) {
+                    ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
+                        let before = i > 0 ? steps[i - 1].count : 0
+                        let lost = before > 0 ? max(0, 1 - Double(s.count) / Double(before)) : 0
+                        VStack(spacing: 6) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(Self.screenName(s.step)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                Spacer(minLength: 8)
+                                if i > 0, before > 0 {
+                                    Text(lost > 0 ? "\(lost.formatted(.percent.precision(.fractionLength(0)))) lost" : "None lost")
+                                        .font(.system(.footnote)).foregroundStyle(lost >= 0.1 ? Ember.ember : Ember.ink2)
+                                }
+                                Text(s.count.formatted()).font(.system(.body, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink)
+                            }
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Ember.ink.opacity(0.08))
+                                    Capsule().fill(Ember.ember).frame(width: g.size.width * Double(s.count) / Double(top))
+                                }
+                            }
+                            .frame(height: 6)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+    private static func screenName(_ s: String) -> String {
+        switch s {
+        case "opening": "Opening"
+        case "places": "Name three places"
+        case "verdicts": "Verdicts"
+        case "reveal": "Eating type"
+        case "keep": "Keep it"
+        case "done": "Reached Home"
+        default: s
         }
     }
 

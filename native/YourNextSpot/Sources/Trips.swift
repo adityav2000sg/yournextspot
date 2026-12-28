@@ -71,7 +71,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         if kind == "trip" || kind == "arrival" {
             let city = info["city"] as? String
             Task { @MainActor in
-                await Social.shared.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                await Social.shared.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 let store = Store.shared
                 if Social.shared.trip != nil {
                     Social.shared.showTrip = true

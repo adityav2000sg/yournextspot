@@ -8,7 +8,8 @@ extension View {
         // inside an annotation never fired).
         simultaneousGesture(
             LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0))
-                .onChanged { if case .first(true) = $0 { hold(place) } }
+                // `.first(true)` arrives as the finger lands, so a plain tap used to ask for a verdict. Held is `.second`.
+                .onChanged { if case .second(true, nil) = $0 { hold(place) } }
         )
     }
 }

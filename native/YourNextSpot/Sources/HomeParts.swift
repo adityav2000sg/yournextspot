@@ -17,6 +17,9 @@ struct HomeHero: View {
     @Binding var showProfile: Bool
     /// The filter chips: they filter the pins on the map.
     @State private var kind: Experience? = nil
+    /// Where each pin landed on the map, so a tap on one opens that spot (anywhere else opens the full map).
+    @State private var spots: [String: CGPoint] = [:]
+    @State private var camera: MapCameraPosition = .automatic
     static let height: CGFloat = 560
 
     private func locate() async { await Whereabouts.shared.update(store: store) }
@@ -35,11 +38,15 @@ struct HomeHero: View {
         let kinds = Experience.allCases.filter { e in pins.visited.contains { $0.experience == e } }
         // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
         let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
+        // A few spots: the map frames exactly those, clear of the search bar, and re-frames as you add more.
+        let few = (pins.visited + pins.wants).filter { $0.cityKey == city.id }
+        let fitted = few.count <= 12 && !few.isEmpty
+        GeometryReader { g in
+        MapReader { proxy in
         ZStack(alignment: .top) {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(initialPosition: .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
-                                                                span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span)))) {
+                Map(position: $camera) {
                     ForEach(wants) { p in
                         Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
                             .annotationTitles(.hidden)
@@ -57,7 +64,14 @@ struct HomeHero: View {
                 }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .allowsHitTesting(false)
-                .id("\(city.id)|\(where_.nearby == true)")
+                .onMapCameraChange(frequency: .onEnd) { _ in place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+                // The size is part of it: the first pass can come before there is one.
+                .onChange(of: "\(fitted ? few.map(\.id).joined(separator: "|") : "\(city.id)|\(where_.nearby == true)")|\(Int(g.size.width))|\(Int(top))", initial: true) {
+                    guard g.size.width > 0 else { return }
+                    camera = fitted ? .rect(PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top)))
+                        : .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
+                                                     span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span)))
+                }
                 // Night only: a little darkness under the status bar. By day the map runs clean to the top.
                 .overlay(alignment: .top) {
                     LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
@@ -70,6 +84,19 @@ struct HomeHero: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Your map")
             .accessibilityHint("Opens the full map")
+
+            // The pins themselves: the map underneath takes no touches, so each spot gets its own.
+            ForEach(stars + (visited + wants).filter { !starIDs.contains($0.id) }) { p in
+                if let at = spots[p.id] {
+                    ZoomLink(value: Route.place(p)) {
+                        Color.clear.frame(width: starIDs.contains(p.id) ? 62 : 48, height: starIDs.contains(p.id) ? 68 : 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel([p.name, best[p.id]?.word].compactMap { $0 }.joined(separator: ", "))
+                    .accessibilityIdentifier("pin")
+                    .position(x: at.x, y: at.y - (starIDs.contains(p.id) ? 30 : 0))
+                }
+            }
 
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
@@ -116,14 +143,56 @@ struct HomeHero: View {
             .padding(.top, top + 6)
             .padding(.horizontal, 14)
 
-            TonightCard(glass: true)
-                .padding(.horizontal, 14)
-                .frame(height: Self.height, alignment: .bottom)
+            // Not yet when it could only hand back one of the few you've just named.
+            if !store.justStarted {
+                TonightCard(glass: true)
+                    .padding(.horizontal, 14)
+                    .frame(height: Self.height, alignment: .bottom)
+            }
+        }
+        .coordinateSpace(.named(Self.space))
+        .onChange(of: kind) { place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+        .onChange(of: visited.count + wants.count) { place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+        }
         }
         .frame(height: Self.height)
         .task { await locate() }
         .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
         .onChange(of: store.city.id) { kind = nil }
+    }
+}
+
+extension HomeHero {
+    private static let space = "homeHero"
+
+    /// Finds the pins on screen. In a crowd, one that would sit under another's finger is left to the full map.
+    private func place(few: [Place], visited: [Place], wants: [Place], stars: [Place], _ proxy: MapProxy, _ size: CGSize) {
+        var out: [String: CGPoint] = [:]
+        let crowded = visited.count + wants.count > 12
+        let bounds = CGRect(origin: .zero, size: size)
+        for p in stars + visited + wants where out[p.id] == nil {
+            guard out.count < 40, let at = proxy.convert(p.coordinate, to: .named(Self.space)), bounds.contains(at) else { continue }
+            if crowded, out.values.contains(where: { hypot($0.x - at.x, $0.y - at.y) < 44 }) { continue }
+            out[p.id] = at
+        }
+        spots = out
+    }
+}
+
+/// Frames a handful of spots so every one sits in a given part of the screen, clear of whatever lies over the map.
+enum PinFrame {
+    /// The part of Home's map with nothing over it.
+    static func home(_ size: CGSize, top: CGFloat) -> CGRect {
+        CGRect(x: 48, y: top + 236, width: max(80, size.width - 96), height: max(80, HomeHero.height - top - 236 - 56))
+    }
+
+    static func rect(_ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {
+        guard let first = spots.first, size.width > 0, size.height > 0 else { return .world }
+        let box = spots.map { MKMapRect(origin: MKMapPoint($0), size: MKMapSize(width: 0, height: 0)) }.reduce(MKMapRect.null) { $0.union($1) }
+        // Never closer than a neighbourhood: one spot alone still shows where it is.
+        let closest = 2_400 * MKMapPointsPerMeterAtLatitude(first.latitude) / clear.width
+        let scale = max(box.width / clear.width, box.height / clear.height, closest)
+        return MKMapRect(x: box.midX - clear.midX * scale, y: box.midY - clear.midY * scale, width: size.width * scale, height: size.height * scale)
     }
 }
 
@@ -187,9 +256,9 @@ enum CityClock {
     private static var zones: [String: TimeZone] = [:]
 
     /// You, if you're in or near the city; otherwise its centre (picks near you are no use for a city you're browsing).
-    static func focus(_ c: City) async -> CLLocationCoordinate2D {
-        guard !c.id.isEmpty else { return await Here.shared.coordinate() ?? c.center }
-        if let me = await Here.shared.coordinate(),
+    static func focus(_ c: City, ask: Bool = false) async -> CLLocationCoordinate2D {
+        guard !c.id.isEmpty else { return await Here.shared.coordinate(ask: ask) ?? c.center }
+        if let me = await Here.shared.coordinate(ask: ask),
            CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: c.lat, longitude: c.lng)) < 60_000 {
             return me
         }

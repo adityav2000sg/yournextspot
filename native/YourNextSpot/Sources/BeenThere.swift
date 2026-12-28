@@ -33,7 +33,7 @@ final class BeenThere: ObservableObject {
             }
             return
         }
-        guard API.token != nil, !store.friends.isEmpty, let c = await Here.shared.coordinate() else { return }
+        guard API.token != nil, !store.friends.isEmpty, let c = await Here.shared.coordinate(ask: false) else { return }
         if let a = askedAt, Date.now.timeIntervalSince(asked) < 3600,
            CLLocation(latitude: a.latitude, longitude: a.longitude).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) < 400 { return }
         struct R: Decodable { let places: [Spot] }

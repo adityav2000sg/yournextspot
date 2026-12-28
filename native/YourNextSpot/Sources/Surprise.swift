@@ -941,7 +941,7 @@ struct PickCard: View {
     private func load() async {
         if let id = MKMapItem.Identifier(rawValue: place.id) { item = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem }
         info = await PlaceInfoStore.shared.info(for: place)
-        if let c = await Here.shared.coordinate() {
+        if let c = await Here.shared.coordinate(ask: false) {
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let metres = here.distance(from: CLLocation(latitude: place.lat, longitude: place.lng))
             let dist = metres >= 1000 ? String(format: "%.1f km", metres / 1000) : "\(Int(metres / 10) * 10) m"

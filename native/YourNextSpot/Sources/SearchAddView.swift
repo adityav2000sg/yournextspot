@@ -495,6 +495,8 @@ struct SearchAddView: View {
                 apple.query = [name, found.city].compactMap { $0 }.joined(separator: " ")
             } else if let coord = found.coord {
                 nearTitle = String(localized: "Around that link"); await apple.nearby(coord)
+                // A pin with nothing to eat or drink around it: say so instead of showing an empty page.
+                if apple.nearbyItems.isEmpty { note = String(localized: "Couldn't read a place from that link. Type the name instead.") }
             } else {
                 note = String(localized: "Couldn't read a place from that link. Type the name instead.")
             }

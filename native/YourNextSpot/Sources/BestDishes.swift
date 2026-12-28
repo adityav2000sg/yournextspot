@@ -162,7 +162,7 @@ struct BestDishRow: View {
                     }
                     Text(dish.name).font(.system(.title3, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 }
-                Text(dish.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(dish.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let best = dish.spots.first {
@@ -241,7 +241,7 @@ struct BestDishPlacesView: View {
                 .frame(width: 56, height: 56)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                 HStack(spacing: 6) {
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)

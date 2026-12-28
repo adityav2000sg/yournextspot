@@ -70,7 +70,7 @@ struct OnboardingView: View {
         }
         // On its way out it takes no touches, so a tap during the fade reaches Home underneath.
         .allowsHitTesting(!leaving)
-        .animation(.easeInOut(duration: 0.35), value: step)
+        .animation(Weight.fade, value: step)
         .sensoryFeedback(.selection, trigger: step)
         .onChange(of: session.user) { _, u in
             guard u != nil else { return }
@@ -121,7 +121,7 @@ struct OnboardingView: View {
     // MARK: Moving around
 
     private func go(_ next: OnboardStep) {
-        withAnimation(.easeInOut(duration: 0.35)) {
+        withAnimation(Weight.fade) {
             history.append(step)
             step = next
         }
@@ -130,7 +130,7 @@ struct OnboardingView: View {
     private func back() {
         // Past the reveal your spots are logged: going back would log them twice.
         guard step == .name || step == .rate, let prev = history.popLast() else { return }
-        withAnimation(.easeInOut(duration: 0.35)) { step = prev }
+        withAnimation(Weight.fade) { step = prev }
     }
 
     /// Puts what you named on your map with the verdicts you gave: best first, and in the order you said them where two
@@ -209,6 +209,7 @@ private struct HookStep: View {
     @State private var mayPaste = false
 
     @AppStorage(FilmBeat.seenKey) private var seen = false
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var began = Date.now
     /// On its last frame: seen before, skipped, or Reduce Motion.
@@ -229,7 +230,7 @@ private struct HookStep: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FirstOpenFilm(still: still, started: began)
+            FirstOpenFilm(still: still, started: began, done: way, markY: size >= .xxLarge ? 0.24 : 0.33)
             VStack(alignment: .leading, spacing: 16) {
                 if let invite {
                     // Someone sent you: their face first.
@@ -249,8 +250,7 @@ private struct HookStep: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: -6) {
                         Text("Never forget").foregroundStyle(Ember.ink)
-                        Text("a good spot.").foregroundStyle(Ember.hotNight)
-                            .shadow(color: Ember.glow.opacity(0.5), radius: 22)
+                        Text("a good spot.").foregroundStyle(Ember.ember)
                     }
                     .font(Typo.display(56)).tracking(-2)
                     .minimumScaleFactor(0.6).lineLimit(1)
@@ -435,6 +435,7 @@ private struct NameStep: View {
         return across {
             ForEach(0..<Self.goal, id: \.self) { i in slot(places.indices.contains(i) ? places[i] : nil) }
         }
+        .fixedSize(horizontal: false, vertical: true)   // all three as tall as the tallest name needs
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(places.count) of \(Self.goal)")
     }
@@ -447,12 +448,12 @@ private struct NameStep: View {
                 Button { toggle(p) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .top) {
-                            Image(systemName: p.experience.icon).font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                            ExperienceIcon(experience: p.experience, color: .white).frame(width: 15, height: 15)
                             Spacer(minLength: 0)
                             Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.75))
                         }
                         Spacer(minLength: 2)
-                        Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+                        FullName(p.name, size: 15).foregroundStyle(.white)
                     }
                     .padding(11)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -466,8 +467,7 @@ private struct NameStep: View {
                 .transition(.scale(scale: 0.86).combined(with: .opacity))
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 88)
+        .frame(maxWidth: .infinity, minHeight: 88, maxHeight: .infinity)
         .accessibilityHidden(p == nil)
     }
 
@@ -528,10 +528,10 @@ private struct NameStep: View {
 
     private func row(_ p: Place, on: Bool) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: p.experience.icon).font(.subheadline.weight(.semibold)).foregroundStyle(p.experience.textColor)
+            ExperienceIcon(experience: p.experience, color: Ember.ink).frame(width: 18, height: 18)
                 .frame(width: 36, height: 36).background(p.experience.color.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                FullName(p.name, size: 17).foregroundStyle(Ember.ink)
                 Text(whereabouts(p)).font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -606,8 +606,9 @@ private struct RateStep: View {
         if pool.indices.contains(i) {
             let p = pool[i]
             VStack(alignment: .leading, spacing: 0) {
-                PlaceThumb(place: p, size: CGSize(width: 700, height: 900), corner: 28, hero: true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                PlaceThumb(place: p, size: CGSize(width: 700, height: 900), corner: 28, photosOnly: true)
+                    // The picture gives way first, so the name and the slider always have their room.
+                    .frame(minHeight: 60, maxHeight: .infinity).frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                     .overlay(alignment: .topTrailing) {
                         if pool.count > 1 {
@@ -616,10 +617,10 @@ private struct RateStep: View {
                         }
                     }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.7)
+                    FullName(p.name, size: 34, display: true).foregroundStyle(Ember.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text([loc(p.experience.single), p.areaName ?? p.area, p.city].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }.joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
+                        .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 14)
                 RatingSlider(rating: Binding(get: { ratings[p.id] ?? .goBack }, set: { ratings[p.id] = $0 }),
@@ -631,6 +632,7 @@ private struct RateStep: View {
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 14).padding(.bottom, 14)
+            .dynamicTypeSize(...(UIScreen.main.bounds.height < 700 ? DynamicTypeSize.xxxLarge : .accessibility2))
             .id(p.id)
             .transition(.opacity)
         }
@@ -644,7 +646,7 @@ private struct RateStep: View {
             try? await Task.sleep(for: .milliseconds(650))
             guard !Task.isCancelled else { return }
             Haptics.verdictSaved()
-            if i + 1 < pool.count { withAnimation(.easeInOut(duration: 0.35)) { i += 1 } } else { next() }
+            if i + 1 < pool.count { withAnimation(Weight.fade) { i += 1 } } else { next() }
         }
     }
 }
@@ -742,6 +744,7 @@ private struct RevealStep: View {
             }
             // Laid out for a wide card, then drawn to fit.
             .frame(width: 340, height: 340 / 1.586)
+            .dynamicTypeSize(.large)   // drawn, like a real card: its lettering never outgrows it
             .scaleEffect(w / 340)
             .frame(width: w, height: w / 1.586)
             .anchorPreference(key: CardFrame.self, value: .bounds) { $0 }
@@ -943,7 +946,7 @@ struct NudgeAsk: View {
                 }
                 .foregroundStyle(Ember.ink)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .transition(.opacity)
             }
         }

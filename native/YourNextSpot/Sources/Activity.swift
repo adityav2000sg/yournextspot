@@ -117,7 +117,7 @@ struct ActivityButton: View {
                 }
         }
         .buttonStyle(.circle)
-        .animation(.easeOut(duration: 0.2), value: n)
+        .animation(Weight.fade, value: n)
         .accessibilityLabel("Activity")
         .accessibilityValue(n > 0 ? String(localized: "\(n) new") : "")
     }

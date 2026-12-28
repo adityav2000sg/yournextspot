@@ -28,7 +28,7 @@ struct PassportView: View {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
     private var recapReady: Bool {
-        store.visits.filter { Calendar.current.component(.year, from: $0.visitDate) == WrappedData.wrappedYear }.count >= 3
+        store.visits.filter { Calendar.current.component(.year, from: $0.visitDate) == WrappedData.wrappedYear }.count >= 5
     }
 
     private var accent: Color { filter?.color ?? Theme.primary }
@@ -71,7 +71,8 @@ struct PassportView: View {
                         }
                         if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         Group {
-                            EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            // Three spots don't make anyone a kind of person yet.
+                            if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
@@ -96,14 +97,14 @@ struct PassportView: View {
                 }
                 .padding(.bottom, 40)
                 // No red aura behind the top: it read as a stray dot and stopped in a hard line under the status bar (gone from Friends too).
-                .animation(.snappy, value: filter)
+                .animation(Weight.settle, value: filter)
                 .readableColumn()
             }
             .ignoresSafeArea(edges: .top)
             // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.
             .refreshable { await store.refresh(); await types.load() }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
-                withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+                withAnimation(Weight.fade) { pastHero = past }
             }
             .overlay(alignment: .top) {
                 Theme.ground.frame(height: topInset).ignoresSafeArea(edges: .top).opacity(pastHero ? 1 : 0).allowsHitTesting(false)
@@ -197,12 +198,11 @@ struct Block<Content: View>: View {
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                // No box on char: a card-coloured block is a surface, any other colour keeps its fill.
-                if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Ember.ink.opacity(0.045)) }
-                else if fill == Ember.ember { EmberFill(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
-                else { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(fill) }
+                // A card-coloured block is a plate; any other colour keeps its fill.
+                if fill == Theme.card { PlateFill(shape: Corner.shape(Corner.hero), low: true) }
+                else if fill == Ember.ember { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)) }
+                else { RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).fill(fill) }
             }
-            .overlay { if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
     }
 }
 
@@ -267,7 +267,7 @@ struct PassportData {
         // Cravings: cuisines for restaurants, your order for coffee and bars
         func top(_ items: [String]) -> [(String, Int)] {
             Dictionary(grouping: items.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, by: { $0.lowercased() })
-                .map { ($0.value[0], $0.value.count) }.sorted { $0.1 > $1.1 }
+                .map { ($0.value[0], $0.value.count) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
         }
         var crave: [(String, String)] = []
         var craveTitle = "Can't stop ordering"
@@ -325,17 +325,24 @@ struct PassportData {
 
         // Personal bests
         var bests: [(String, String, String)] = []
+        /// Level on count: the one you went to last wins, so the answer doesn't change from one launch to the next.
+        func behind(_ a: [Visit], _ b: [Visit], _ n: ([Visit]) -> Int) -> Bool {
+            let (x, y) = (n(a), n(b))
+            if x != y { return x < y }
+            let (p, q) = (a.map(\.visitDate).max() ?? .distantPast, b.map(\.visitDate).max() ?? .distantPast)
+            return p != q ? p < q : a[0].place.id < b[0].place.id
+        }
         let byMonth = Dictionary(grouping: vs, by: { cal.dateComponents([.year, .month], from: $0.visitDate) })
-        if let m = byMonth.max(by: { $0.value.count < $1.value.count }), m.value.count > 1, let d = cal.date(from: m.key) {
+        if let m = byMonth.max(by: { behind($0.value, $1.value) { $0.count } }), m.value.count > 1, let d = cal.date(from: m.key) {
             bests.append((String(localized: "Busiest month"), d.formatted(.dateTime.month(.wide)), e == .coffee ? String(localized: "\(m.value.count) cups. Legend.")
                           : e == .bar ? String(localized: "\(m.value.count) rounds. Legend.") : String(localized: "\(m.value.count) visits. Legend.")))
         }
         let byPlace = Dictionary(grouping: vs, by: \.place.id)
-        if let r = byPlace.max(by: { $0.value.count < $1.value.count }), r.value.count > 1 {
+        if let r = byPlace.max(by: { behind($0.value, $1.value) { $0.count } }), r.value.count > 1 {
             bests.append((String(localized: "Your regular"), r.value[0].place.name, String(localized: "\(r.value.count) visits")))
         }
         if let o = byPlace.filter({ $0.value.contains { $0.rating == .obsessed } }).max(by: { a, b in
-            a.value.filter { $0.rating == .obsessed }.count < b.value.filter { $0.rating == .obsessed }.count }) {
+            behind(a.value, b.value) { $0.filter { $0.rating == .obsessed }.count } }) {
             let n = o.value.filter { $0.rating == .obsessed }.count
             bests.append((String(localized: "Most obsessed with"), o.value[0].place.name, n > 1 ? String(localized: "Obsessed \(n) times running") : String(localized: "Straight to Obsessed")))
         }
@@ -466,7 +473,7 @@ struct HeroBlock: View {
                 HeroFact(value: "\(d.areas)", label: "new areas")
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
     }
 }
 
@@ -692,7 +699,7 @@ struct StampsBlock: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     .foregroundStyle(Theme.ink)
                     }
                     .buttonStyle(.pressable)
@@ -717,7 +724,7 @@ struct BestsBlock: View {
             Kicker(text: "Personal bests")
             VStack(spacing: 0) {
                 ForEach(Array(d.bests.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Divider().padding(.vertical, 10) }
+                    if i > 0 { Hairline().padding(.vertical, 10) }
                     HStack(alignment: .firstTextBaseline) {
                         Text(r.0).font(.body).opacity(0.75)
                         Spacer()
@@ -776,12 +783,12 @@ struct EmptyPassport: View {
                 Poster(kicker: line(String(localized: "Your Passport"), String(localized: "Your restaurants"), String(localized: "Your cafés"), String(localized: "Your bars")),
                        line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."), size: 40)
                 Text(line(String(localized: "Every spot you log unlocks a page. Here's what's waiting."), String(localized: "Every restaurant you log unlocks a page. Here's what's waiting."), String(localized: "Every café you log unlocks a page. Here's what's waiting."), String(localized: "Every bar you log unlocks a page. Here's what's waiting.")))
-                    .font(.system(.body)).foregroundStyle(Ember.ink2)
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 6)
             }
             .padding(.bottom, 10)
 
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: String(localized: "Critic type"), unlock: firstUnlock) {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
                 Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
@@ -909,11 +916,11 @@ enum Dishes {
             out[k]?.topPlace = places.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
         }
         for (k, sp) in spellings {
-            if let best = sp.max(by: { $0.value < $1.value })?.key {
+            if let best = sp.max(by: { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key })?.key {
                 out[k]?.name = best.prefix(1).uppercased() + best.dropFirst()
             }
         }
-        return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last > $1.last }
+        return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last != $1.last ? $0.last > $1.last : $0.id < $1.id }
     }
 }
 

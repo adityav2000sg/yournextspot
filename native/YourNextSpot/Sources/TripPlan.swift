@@ -80,7 +80,7 @@ final class TripPlans: ObservableObject {
     }
     private func put(_ id: String, _ change: (inout TripPlan) -> Void) {
         guard let i = plans.firstIndex(where: { $0.id == id }) else { return }
-        withAnimation(.easeOut(duration: 0.25)) { change(&plans[i]) }
+        withAnimation(Weight.fade) { change(&plans[i]) }
         save()
     }
 }
@@ -247,7 +247,7 @@ struct TripPlanView: View {
                 HStack(spacing: 14) {
                     PlaceThumb(place: p, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                         extra()
                     }
@@ -300,7 +300,7 @@ struct TripPlanView: View {
         else { store.banner = String(localized: "Couldn't find \(g.name) on the map. Try again with a connection.") }
     }
     private func more(_ t: String, _ tap: @escaping () -> Void) -> some View {
-        Button { withAnimation(.easeOut(duration: 0.2)) { tap() } } label: {
+        Button { withAnimation(Weight.fade) { tap() } } label: {
             Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.kicker).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

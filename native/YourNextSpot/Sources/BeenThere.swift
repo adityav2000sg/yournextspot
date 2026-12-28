@@ -48,7 +48,7 @@ final class BeenThere: ObservableObject {
                  distanceM: Int(here.distance(from: CLLocation(latitude: s.place.lat ?? 0, longitude: s.place.lng ?? 0))))
         }
         .filter { $0.distanceM <= 1600 }.sorted { $0.distanceM < $1.distanceM }
-        withAnimation(.easeOut(duration: 0.25)) { spots = near }
+        withAnimation(Weight.fade) { spots = near }
     }
 
     /// What's left to ask about: not logged since, not skipped, not shut for good.
@@ -76,7 +76,7 @@ final class BeenThere: ObservableObject {
 struct BeenThereCard: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var been = BeenThere.shared
-    @State private var taps = 0
+    @State private var picked: Rating?
 
     var body: some View {
         let open = been.open(store)
@@ -84,53 +84,36 @@ struct BeenThereCard: View {
             if let s = open.first {
                 VStack(alignment: .leading, spacing: 14) {
                     EmberTitle(title: String(localized: "Been there?"), count: open.count > 1 ? String(localized: "\(open.count) near you") : nil)
-                    VStack(alignment: .leading, spacing: 14) {
-                        NavigationLink(value: Route.place(s.place.place)) {
-                            HStack(spacing: 14) {
-                                PlaceThumb(place: s.place.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 64, height: 64)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                                    Text([loc(s.place.place.realCuisine ?? s.place.experience.single), Self.distance(s.distanceM)].joined(separator: " · "))
-                                        .font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
-                                    HStack(spacing: 6) {
-                                        FaceStack(people: s.friends.map(\.friend), size: 22)
-                                        Text(Self.who(s)).font(Typo.caption).foregroundStyle(Ember.kicker).lineLimit(1)
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        HStack(alignment: .top, spacing: 4) {
-                            ForEach(Rating.allCases.reversed()) { r in
-                                Button { taps += 1; log(s, r) } label: {
-                                    VStack(spacing: 6) {
-                                        RatingMark(rating: r, size: 40)
-                                        Text(r.short).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
-                                    }
-                                    .frame(maxWidth: .infinity, minHeight: 60).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.pressable)
-                                .accessibilityLabel("\(s.place.name): \(r.word)")
-                                .accessibilityHint("Logs it today")
-                            }
-                        }
-                        Button { withAnimation(.easeOut(duration: 0.25)) { been.skip(s) } } label: { Text("Not yet") }
-                            .buttonStyle(GlassButtonStyle(height: 40, wide: true))
+                    QuestionCard(place: s.place.place, title: s.place.name,
+                                 subtitle: [loc(s.place.place.realCuisine ?? s.place.experience.single), Self.distance(s.distanceM), Self.who(s)].joined(separator: " · "),
+                                 behind: open.count - 1) {
+                        FaceStack(people: s.friends.map(\.friend), size: 34)
+                    } answer: {
+                        QuestionLine(decline: String(localized: "Not yet"), hidden: picked != nil) { withAnimation(Weight.settle) { been.skip(s) } }
+                        VerdictButtons(picked: picked) { r in answer(s, r) }
+                            .accessibilityHint("Logs it today")
                     }
-                    .padding(16)
-                    .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .id(s.id)
-                    .transition(.opacity)
+                    .transition(.nextCard)
                 }
-                .sensoryFeedback(.success, trigger: taps)
             }
         }
     }
 
+    /// The pick shows for a moment, lands with a thud, and the next spot comes up.
+    private func answer(_ s: BeenThere.Spot, _ r: Rating) {
+        guard picked == nil else { return }
+        picked = r
+        Haptics.verdictSaved()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            log(s, r)
+            picked = nil
+        }
+    }
+
     private func log(_ s: BeenThere.Spot, _ r: Rating) {
-        withAnimation(.easeOut(duration: 0.25)) {
+        withAnimation(Weight.settle) {
             store.undoable(String(localized: "\(s.place.name) logged: \(r.word)")) { Trips.quickRate(s.place.place, r, on: .now, notify: false) }
         }
     }

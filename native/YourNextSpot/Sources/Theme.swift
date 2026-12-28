@@ -6,10 +6,10 @@ import MapKit
 enum Theme {
     // Colour roles
     // Brand: Chilli
-    static let primary = dynamic(light: 0x8E0F1E, dark: 0xF0433A)   // Ember: the chili in the heat spectrum      // burgundy chilli: buttons, links, the brand
+    static let primary = dynamic(light: 0x8E0F1E, dark: 0xD0303D)   // Ember: the chili in the heat spectrum      // burgundy chilli: buttons, links, the brand
     /// Chilli red for text, icons and links. The burgundy fill is too dark to read on charred black
     /// (about 2.5:1), so dark mode lifts text to a brighter red that clears 4.5:1 on the ground and on cards.
-    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xFF8E7E)   // Ember link
+    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xFF8A8A)   // Ember link
     /// Red text on a surface that stays white in both modes.
     static let primaryOnWhite = Color(uiColor: UIColor(hex: 0x8E0F1E))
     static let green = dynamic(light: 0x2F7D32, dark: 0x35803D)        // chilli stem green, the partner colour
@@ -50,7 +50,7 @@ enum Theme {
     static let homeSection: CGFloat = 26
     static let inside: CGFloat = 12
     static let cardPad: CGFloat = 16
-    static let radius: CGFloat = 20
+    static let radius = Corner.card
 }
 
 /// Type scale. Nothing smaller than 13pt; no letter-spaced capitals.
@@ -67,6 +67,8 @@ enum Typo {
     static let stat = display(28)
     // The same sizes as before at the default setting, now following Dynamic Type.
     static let headline = Font.headline
+    /// The title over a group on a form or a sheet: Bricolage, like every other title.
+    static let section = display(20)
     static let body = Font.body
     static let secondary = Font.subheadline
     static let caption = Font.footnote
@@ -172,9 +174,8 @@ struct PhotoTile: View {
     var corner: CGFloat = 14
     var body: some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(LinearGradient(colors: [experience.color.opacity(0.85), experience.color.opacity(0.55 + Double(seed % 3) * 0.1)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(experience.glyph(color: experience.onColor.opacity(0.92), paper: .clear).frame(width: 28, height: 28))
+            .fill(Ember.wash)
+            .overlay(experience.glyph(color: Ember.ink2).frame(width: 20, height: 20))
     }
 }
 
@@ -307,7 +308,7 @@ struct CountUp: View {
         Text("\(shown)").font(font)
             .contentTransition(.numericText(value: Double(shown)))
             .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.1)) { shown = value } }
-            .onChange(of: value) { _, v in withAnimation(.snappy) { shown = v } }
+            .onChange(of: value) { _, v in withAnimation(Weight.settle) { shown = v } }
     }
 }
 

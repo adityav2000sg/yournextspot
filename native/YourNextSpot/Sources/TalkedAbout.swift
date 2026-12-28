@@ -120,7 +120,7 @@ struct TalkedAboutShelf: View {
                         Text(f.item.top?.title ?? f.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
                             .lineLimit(3).multilineTextAlignment(.leading)
                         if f.item.top != nil {
-                            Text(f.place.name).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(f.place.name).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,7 +168,7 @@ struct WordOnTheStreet: View {
                 .buttonStyle(.row)
             case .loading:
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     ForEach([1.0, 0.8, 0.6], id: \.self) { w in
                         Shimmer().frame(height: 12).frame(maxWidth: .infinity, alignment: .leading)
                             .scaleEffect(x: w, anchor: .leading).clipShape(Capsule())
@@ -177,16 +177,16 @@ struct WordOnTheStreet: View {
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             case .failed(let msg):
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(msg).font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(msg).font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Spacer(minLength: 0)
                     Button("Try again") { Task { await fetch() } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                 }
             case .done(let w):
                 if !w.found {
-                    Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
-                    Text("What people are saying").font(Typo.headline)
+                    Text("What people are saying").font(Typo.section).tracking(-0.4)
                     line(String(localized: "Loved for"), w.love); line(String(localized: "Order"), w.order); line(String(localized: "Heads-up"), w.headsUp); line(String(localized: "Vibe"), w.vibe)
                     if !w.sources.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
@@ -214,7 +214,7 @@ struct WordOnTheStreet: View {
     @ViewBuilder private func line(_ label: String, _ text: String) -> some View {
         if !text.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(label).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                 Text(text).font(Typo.body).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -226,7 +226,7 @@ struct WordOnTheStreet: View {
         do {
             // A live search and a read of what it finds can take a while, so this one waits longer than most.
             let w: Word = try await API.call("POST", "/recs/word", body: Req(name: place.name, area: place.area, city: place.city, kind: place.experience.rawValue), timeout: 50)
-            withAnimation(.snappy) { state = .done(w) }
+            withAnimation(Weight.settle) { state = .done(w) }
         } catch let e as APIError {
             // A timeout reads as "offline" elsewhere; here it just means the search took too long.
             if case .server(let m) = e { state = .failed(m) } else if case .offline = e { state = .failed(String(localized: "That took too long. Try again in a moment.")) } else { state = .failed(e.errorDescription ?? String(localized: "Couldn't check right now.")) }

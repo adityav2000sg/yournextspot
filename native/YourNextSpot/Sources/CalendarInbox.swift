@@ -37,14 +37,14 @@ struct CalendarInboxView: View {
                         Section {
                             ForEach(m.bookings) { b in
                                 BookingCard(booking: b, log: { logging = b },
-                                            hide: { withAnimation(.snappy) { watch.hide(b) } })
+                                            hide: { withAnimation(Weight.settle) { watch.hide(b) } })
                                     .transition(.opacity)
                             }
                         } header: {
                             HStack {
                                 Text(m.title).font(Typo.headline)
                                 Spacer()
-                                Text("\(m.bookings.count)").font(Typo.secondary).foregroundStyle(.secondary)
+                                Text("\(m.bookings.count)").font(Typo.secondary).foregroundStyle(Ember.ink2)
                             }
                             .padding(.vertical, 8)
                             .background(Theme.ground)
@@ -107,8 +107,8 @@ private struct BookingCard: View {
                         .frame(maxWidth: .infinity).frame(height: 130).clipped()
                         .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(10) }
                     HStack(spacing: 6) {
-                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                        Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                        Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                     }
                     .padding([.horizontal, .top], 14)
                 }
@@ -119,9 +119,9 @@ private struct BookingCard: View {
             .simultaneousGesture(TapGesture().onEnded { CalendarWatch.shared.checking = booking })
             .accessibilityHint("Opens the place page")
             VStack(alignment: .leading, spacing: 4) {
-                Text(when).font(Typo.secondary).foregroundStyle(.secondary)
+                Text(when).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty, t.lowercased() != booking.place.name.lowercased() {
-                    Label(t, systemImage: "calendar").font(Typo.caption).foregroundStyle(.tertiary).lineLimit(1)
+                    Label(t, systemImage: "calendar").font(Typo.caption).foregroundStyle(Ember.ink3).lineLimit(1)
                 }
                 HStack(spacing: 10) {
                     Button(action: log) {

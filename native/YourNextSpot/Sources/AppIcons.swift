@@ -94,7 +94,7 @@ struct CurrentIcon: View {
             .shadow(color: Ember.glow.opacity(0.45), radius: 34, y: 10)
             .accessibilityHidden(true)
             .onReceive(NotificationCenter.default.publisher(for: AppIconPicker.changed)) { _ in
-                withAnimation(.easeOut(duration: 0.25)) { name = UIApplication.shared.alternateIconName }
+                withAnimation(Weight.fade) { name = UIApplication.shared.alternateIconName }
             }
     }
 }

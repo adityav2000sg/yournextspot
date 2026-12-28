@@ -110,7 +110,7 @@ private struct SwipeRowModifier: ViewModifier {
             }
         }
         .frame(width: shown)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         .padding(.vertical, 6)
         .opacity(shown > 1 ? 1 : 0)
         .accessibilityHidden(true)

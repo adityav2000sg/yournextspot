@@ -84,10 +84,10 @@ struct WantNowBar: View {
     @Binding var nearest: Bool
     var body: some View {
         HStack(spacing: 8) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { openNow.toggle() } } label: { Chip(text: String(localized: "Open now"), selected: openNow) }
+            Button { withAnimation(Weight.fade) { openNow.toggle() } } label: { Chip(text: String(localized: "Open now"), selected: openNow) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(openNow ? .isSelected : [])
-            Button { withAnimation(.easeOut(duration: 0.2)) { nearest.toggle() } } label: { Chip(text: String(localized: "Nearest first"), selected: nearest) }
+            Button { withAnimation(Weight.fade) { nearest.toggle() } } label: { Chip(text: String(localized: "Nearest first"), selected: nearest) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(nearest ? .isSelected : [])
             Spacer(minLength: 0)

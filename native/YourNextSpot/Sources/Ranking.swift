@@ -128,7 +128,7 @@ struct RankCompare: View {
         let line = (t.list.isEmpty ? e.yourFirst : e.ofYours(t.list.count + 1)).inCountry(t.country)
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: "#\(rank + 1)").font(Typo.display(44)).foregroundStyle(Theme.primaryText)
-            Text(line).font(Typo.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         if !t.pool.isEmpty {
@@ -143,7 +143,7 @@ struct RankCompare: View {
         let rival = t.list[t.pool[i]]
         VStack(alignment: .leading, spacing: 4) {
             Text("Which one wins?").font(Typo.display(24)).foregroundStyle(Theme.ink)
-            Text(t.verdict.word.inCountry(t.country)).font(Typo.secondary).foregroundStyle(.secondary)
+            Text(t.verdict.word.inCountry(t.country)).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .accessibilityElement(children: .combine)
         HStack(alignment: .top, spacing: 12) {
@@ -182,11 +182,11 @@ struct RankContender: View {
             VStack(alignment: .leading, spacing: 8) {
                 PlaceThumb(place: place, size: CGSize(width: 340, height: 280), corner: 18, hero: true)
                     .frame(maxWidth: .infinity).frame(height: 132)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(Typo.display(18)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(place.name).font(Typo.display(18)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)

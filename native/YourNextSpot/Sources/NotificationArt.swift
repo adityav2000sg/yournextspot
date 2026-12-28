@@ -246,7 +246,7 @@ struct WalkPastCard: View {
                     Pill(text: badge)
                     if let minutes { Pill(text: String(localized: "\(minutes) min walk"), fill: .white.opacity(0.22)) }
                 }
-                Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6)
+                Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.6)
                 Text(detail).font(.system(size: 14, weight: .medium)).foregroundStyle(cream.opacity(0.85)).lineLimit(1)
             }
             .padding(20)
@@ -272,7 +272,7 @@ struct HowWasItCard: View {
             CardBackdrop(experience: place.experience, photo: photo)
             VStack(alignment: .leading, spacing: 8) {
                 Pill(text: String(localized: "How was it?"))
-                Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6)
+                Text(place.name).font(Typo.display(34)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.6)
                 HStack(spacing: 0) {
                     ForEach(Rating.allCases, id: \.self) { r in
                         Capsule().fill(r.color).frame(height: 6).padding(.horizontal, 2)

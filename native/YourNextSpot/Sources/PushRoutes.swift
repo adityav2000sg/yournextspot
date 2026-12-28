@@ -157,7 +157,7 @@ struct JoinedSheet: View {
                 switch state {
                 case "requested":
                     VStack(alignment: .leading, spacing: 8) {
-                        RequestedButton(friend: person) { withAnimation(.easeOut(duration: 0.2)) { state = nil } }
+                        RequestedButton(friend: person) { withAnimation(Weight.fade) { state = nil } }
                         Text("They get your request and say yes.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                 case "friends":
@@ -174,7 +174,7 @@ struct JoinedSheet: View {
         .padding(.horizontal, Theme.margin).padding(.top, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.ground)
-        .animation(.easeOut(duration: 0.2), value: state)
+        .animation(Weight.fade, value: state)
     }
 
     private func add() async {
@@ -185,7 +185,7 @@ struct JoinedSheet: View {
         let id = ref.id
         await store.saving(String(localized: "Couldn't send the request.")) {
             let r: R = try await API.call("POST", "/friends/\(id)/request", body: [String: String]())
-            withAnimation(.easeOut(duration: 0.2)) { state = r.status == "friends" ? "friends" : "requested" }
+            withAnimation(Weight.fade) { state = r.status == "friends" ? "friends" : "requested" }
             if r.status != "friends" { Push.askForFriends() }
             await Store.shared.pullFriends()
         }

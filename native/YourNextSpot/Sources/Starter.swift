@@ -121,6 +121,7 @@ final class StarterModel: ObservableObject {
             for (_, m, kind, why) in found {
                 guard let m else { continue }
                 var p = Place(item: m)
+                p.name = LongNames.stretch(p.name, p.id)
                 if let k = kind.flatMap(Experience.init(rawValue:)) { p.experience = k }
                 if !tiles.contains(where: { $0.id == p.id }) { tiles.append(Tile(place: p, why: why)) }
             }
@@ -150,25 +151,23 @@ struct StarterTile: View {
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Image(systemName: p.experience.icon).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(on ? .white : p.experience.textColor)
+                    ExperienceIcon(experience: p.experience, color: on ? .white : Ember.ink2).frame(width: 18, height: 18)
                     Spacer()
                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
                         .foregroundStyle(on ? .white : Ember.ink3)
                 }
                 Spacer(minLength: 4)
-                Text(p.name).font(.headline).foregroundStyle(on ? .white : Ember.ink).lineLimit(2)
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.caption).lineLimit(1)
+                FullName(p.name, size: 17).foregroundStyle(on ? .white : Ember.ink)
+                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(on ? .white.opacity(0.85) : Ember.ink2)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
             .background {
-                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
                 if on { EmberFill(shape: shape, glow: false) } else { shape.fill(Ember.ink.opacity(0.045)).overlay(shape.strokeBorder(Ember.line, lineWidth: 1)) }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(HeavyPressStyle())
         .accessibilityLabel("\(p.name), \(loc(p.experience.single))")

@@ -158,9 +158,8 @@ private struct GoalBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Ember.wash)
                 if count > 0 {
-                    Capsule().fill(Ember.fill)
+                    Capsule().fill(Ember.yes)
                         .frame(width: max(height, g.size.width * min(1, Double(count) / Double(max(goal, 1)))))
-                        .shadow(color: Ember.glowShadow, radius: 6)
                 }
             }
         }
@@ -229,7 +228,7 @@ struct YearGoalCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button { withAnimation(.easeOut(duration: 0.25)) { goals.dismiss(year) } } label: {
+                Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
                     Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
@@ -249,8 +248,7 @@ struct YearGoalCard: View {
 private extension View {
     func goalSurface() -> some View {
         padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
             .contentShape(Rectangle())
     }
 }
@@ -279,6 +277,8 @@ struct YearGoalView: View {
                         GoalBar(count: spots.count, goal: goal, height: 10)
                         Text(goalNext(spots.count, goal, year)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     } else {
+                        Text(verbatim: "\(YearGoal.number(year))").font(Typo.display(168)).tracking(-8).monospacedDigit().hotText()
+                            .lineLimit(1).minimumScaleFactor(0.5).padding(.top, 24).accessibilityHidden(true)
                         Text("How many new places in \(String(year))?").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         EmberButton(title: String(localized: "Pick a number")) { changing = true }
@@ -303,6 +303,7 @@ struct YearGoalView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(Theme.ground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()
         .toolbar {
             if goal != nil { ToolbarItem(placement: .topBarTrailing) { Button("Change") { changing = true }.tint(Ember.link) } }
@@ -335,12 +336,12 @@ struct YearGoalView: View {
                             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").font(Typo.display(20)).monospacedDigit()
-                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(2)
+                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)
                             }
                             .foregroundStyle(.white).padding(10)
                         }
                         .frame(height: 140)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         .sameInBothModes()
                     }
                     .buttonStyle(.pressable)
@@ -402,7 +403,7 @@ struct YearGoalSheet: View {
                         TextField("Your own number", text: $typed)
                             .keyboardType(.numberPad).font(.system(.body, weight: .semibold)).focused($typing)
                             .padding(.horizontal, 16).frame(minHeight: 52)
-                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                             .onChange(of: typed) { _, t in
                                 let digits = String(t.filter(\.isNumber).prefix(3))
                                 if digits != t { typed = digits }
@@ -422,6 +423,7 @@ struct YearGoalSheet: View {
             .navigationTitle("New places in \(String(year))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
@@ -446,7 +448,7 @@ struct YearGoalSheet: View {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(20, cap: 1.3).foregroundStyle(on ? Ember.ember : Ember.ink3)
             }
             .padding(.horizontal, 16).frame(minHeight: 56)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -509,8 +511,8 @@ struct YearGoalMoment: View {
         }
         .foregroundStyle(Ember.cream)
         .padding(20).frame(maxWidth: .infinity)
-        .background(Ember.band, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .cardSheen(corner: 22)
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
     }
 }

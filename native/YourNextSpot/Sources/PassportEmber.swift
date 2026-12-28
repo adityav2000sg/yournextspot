@@ -25,7 +25,7 @@ struct MetalCard: View {
     var body: some View {
         let worn = wearing ?? CardWear.worn(finishKey, own: a.key)
         let f = CardWear.finish(worn, own: a.key, card: a.card)
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
         ZStack(alignment: .topLeading) {
             if worn != "scoville", let art = UIImage(named: "Card-\(worn)") {
                 f.base
@@ -127,7 +127,7 @@ struct PassportCardHero: View {
                 } else {
                     // Apple's own button, as Apple requires, in the black style.
                     AddPassToWalletButton([pass]) { ok in
-                        if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                        if ok { withAnimation(Weight.fade) { added = true }; card.added() }
                     }
                     .addPassToWalletButtonStyle(.black)
                     .frame(width: 220, height: 44)
@@ -136,7 +136,7 @@ struct PassportCardHero: View {
             Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
         }
         .frame(maxWidth: .infinity)
-        .animation(.easeOut(duration: 0.3), value: types.current)
+        .animation(Weight.fade, value: types.current)
         .task(id: store.spotCount) { await types.load() }
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
     }
@@ -180,7 +180,6 @@ struct EmberHeroNumbers: View {
                     CountUp(value: d.spots, font: Typo.display(132))
                         .tracking(-5)
                         .hotText()
-                        .shadow(color: Ember.glow.opacity(0.45), radius: 24)
                         .lineLimit(1).minimumScaleFactor(0.5)
                     Text(d.spots == 1 ? "spot,\nand an\nopinion." : "spots,\nand a lot\nof opinions.")
                         .font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink)
@@ -245,8 +244,8 @@ struct HotTakesBand: View {
                     .fixedSize().offset(x: 60).accessibilityHidden(true)
             }
             .background {
-                // The ember fill itself, the same as every main button.
-                Rectangle().fill(Ember.fill)
+                // The ember band, the same as Clink and Showdown.
+                Rectangle().fill(Ember.band)
             }
             .clipped()
             .sameInBothModes()
@@ -257,7 +256,7 @@ struct HotTakesBand: View {
     }
 }
 
-/// Critic type: a poster with the word hot, then five capsule bars by verdict. The top one glows.
+/// Critic type: a poster with the word hot, then five capsule bars by verdict.
 struct EmberCritic: View {
     let d: PassportData
     var filter: Experience? = nil
@@ -279,12 +278,12 @@ struct EmberCritic: View {
                 ForEach(Rating.allCases) { r in
                     let c = d.critic[r.rawValue - 1]
                     VStack(spacing: 8) {
-                        Text("\(c)").font(Typo.display(20)).foregroundStyle(r == top ? Ember.link : Ember.ink2).monospacedDigit()
-                        VerdictBar(rating: r, glow: r == top)
+                        Text("\(c)").font(Typo.display(20)).foregroundStyle(r == top ? Ember.ink : Ember.ink2).monospacedDigit()
+                        VerdictBar(rating: r).opacity(c == 0 ? 0.4 : 1)
                             .frame(height: grown ? CGFloat(c) / CGFloat(maxC) * 110 + 14 : 14)
                             .animation(Weight.settle.delay(0.15 + Double(r.rawValue) * 0.06), value: grown)
                         Text(r.short).scaledFont(12.5, r == top ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(r == top ? Ember.link : Ember.ink3).lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(r == top ? Ember.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -306,26 +305,13 @@ struct EmberCritic: View {
     }
 }
 
-/// A verdict's bar, in its heat.
+/// A verdict's bar, flat, in the verdict's own colour: the same one its mark and the Verdicts page use.
 struct VerdictBar: View {
     let rating: Rating
-    var glow = false
-    var body: some View {
-        let shape = Capsule()
-        Group {
-            switch rating {
-            case .never: shape.strokeBorder(Ember.ink.opacity(0.16), lineWidth: 1.5)
-            case .meh: shape.fill(Ember.d(UIColor(hex: 0x4A3D38), UIColor(hex: 0xD9C8BE)))
-            case .solid: shape.fill(LinearGradient(colors: [Ember.c(0xFFD28A), Ember.c(0xFFB25A)], startPoint: .top, endPoint: .bottom))
-            case .goBack: shape.fill(LinearGradient(colors: [Ember.c(0xFF8E5E), Ember.c(0xF0603A)], startPoint: .top, endPoint: .bottom))
-            case .obsessed: shape.fill(Ember.fill)
-            }
-        }
-        .shadow(color: Ember.glow.opacity(glow ? 0.6 : 0), radius: 14, y: 4)
-    }
+    var body: some View { Capsule().fill(rating.color) }
 }
 
-/// Peak hunger: a poster line, then seven orbs, sized and heated by visits. The peak day glows.
+/// Peak hunger: a poster line, then seven orbs, sized by visits. The busiest day is solid, the rest step back.
 struct EmberHunger: View {
     let d: PassportData
     @State private var lit = false
@@ -366,9 +352,9 @@ struct EmberHunger: View {
         if empty {
             Circle().strokeBorder(Ember.ink.opacity(0.2), lineWidth: 1.2)
         } else if peak {
-            Circle().fill(Ember.fill).shadow(color: Ember.glow.opacity(0.7), radius: 16)
+            Circle().fill(Ember.yes)
         } else {
-            Circle().fill(share > 0.6 ? Ember.c(0xFF6A3D) : share > 0.3 ? Ember.c(0xFF9A5E) : Ember.d(UIColor(hex: 0x5A4640), UIColor(hex: 0xD9C8BE)))
+            Circle().fill(Ember.yes.opacity(0.25 + 0.35 * share))
         }
     }
 }
@@ -393,7 +379,7 @@ struct EmberCrave: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(x.name).font(Typo.display(27)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
                             if !x.topPlace.isEmpty {
-                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                                Text(x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(3)
                             }
                         }
                         Spacer(minLength: 8)
@@ -428,28 +414,22 @@ struct EmberCities: View {
                    line: [String(localized: "\(rows.count) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".", size: 32)
             WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
-                    let share = min(1, Double(r.row.spots) / Double(max(r.row.index, 1)))
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: r.row.id))) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text([r.city.flag, r.city.name].filter { !$0.isEmpty }.joined(separator: " ")).font(Typo.display(25)).tracking(-0.7).foregroundStyle(Ember.ink)
                                 Spacer()
-                                if r.row.index > 0 {
-                                    Text("\(Text(share, format: .percent.precision(.fractionLength(share < 0.01 ? 2 : 1))).fontWeight(.semibold)) explored")
-                                        .scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
-                                } else {
-                                    Text("\(r.row.spots) spots").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
-                                }
+                                // The bar is spots against your busiest city, so the number beside it is spots too.
+                                Text("\(r.row.spots) spots").scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2)
                             }
                             GeometryReader { g in
                                 Capsule().fill(Ember.ink.opacity(0.1))
                                     .overlay(alignment: .leading) {
-                                        Capsule().fill(LinearGradient(colors: [Ember.c(0xFFC46B), Ember.ember], startPoint: .leading, endPoint: .trailing))
+                                        Capsule().fill(Ember.yes)
                                             .frame(width: g.size.width * Double(r.row.spots) / Double(most))
-                                            .shadow(color: Ember.glow.opacity(0.5), radius: 6)
                                             .opacity(r.row.spots > 0 ? 1 : 0)
                                     }
                             }
@@ -481,7 +461,7 @@ struct WorldGlobe: View {
             ForEach(cities, id: \.0.id) { c, n in
                 Annotation(c.name, coordinate: c.center, anchor: .center) {
                     ZStack {
-                        Circle().fill(Ember.ember).frame(width: 10, height: 10).shadow(color: Ember.glow, radius: 10)
+                        Circle().fill(Ember.yes).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                         Text("\(c.name)  \(n)").scaledFont(12, .semibold, cap: 1.4).foregroundStyle(Ember.ink)
                             .padding(.horizontal, 10).frame(height: 26)
                             .glass(Capsule(), dark: true, shadow: false)
@@ -499,7 +479,7 @@ struct WorldGlobe: View {
     }
 }
 
-/// Areas: a poster, then a cloud of area chips. The top area is ember, the next two orange glass, the rest glass.
+/// Areas: a poster, then a cloud of area chips. The top area is solid, the rest glass.
 struct EmberAreas: View {
     @EnvironmentObject var store: Store
     let filter: Experience?
@@ -518,11 +498,10 @@ struct EmberAreas: View {
                             if a.n > 1 { Text("\(a.n)").opacity(0.75) }
                         }
                         .scaledFont(14.5, .semibold, cap: 1.8)
-                        .foregroundStyle(Ember.ink)
+                        .foregroundStyle(i == 0 ? .white : Ember.ink)
                         .padding(.horizontal, 14).frame(minHeight: 34)
                         .background {
                             if i == 0 { EmberFill(shape: Capsule()) }
-                            else if i < 3 { Capsule().fill(Ember.c(0xFF6A3D).opacity(0.22)).overlay(Capsule().strokeBorder(Ember.c(0xFF8E5E).opacity(0.55), lineWidth: 1)) }
                             else { GlassFill(shape: Capsule(), shadow: false) }
                         }
                     }
@@ -559,18 +538,19 @@ struct EmberBests: View {
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(0..<((cells.count + 1) / 2), id: \.self) { row in
                     if row > 0 { Hairline().gridCellColumns(2) }
-                    GridRow {
+                    GridRow(alignment: .firstTextBaseline) {
                         ForEach(0..<2, id: \.self) { col in
                             let i = row * 2 + col
                             if i < cells.count {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                                    Text(cells[i].1).font(Typo.display(28)).tracking(-0.8).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
+                                    // One size for all four, small enough for a two-word name; a longer one takes a second line.
+                                    Text(cells[i].1).font(Typo.display(19)).tracking(-0.5).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.85)
                                     Text(cells[i].2).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityElement(children: .combine)
-                                .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0)
+                                .padding(.vertical, 14).padding(.leading, col == 1 ? 14 : 0).padding(.trailing, col == 0 ? 14 : 0)
                                 .overlay(alignment: .leading) { if col == 1 { Rectangle().fill(Ember.line).frame(width: 1) } }
                             } else {
                                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
@@ -583,7 +563,7 @@ struct EmberBests: View {
     }
 }
 
-/// Partner in crime: a big face in an ember ring, the name big, and the lines under it.
+/// Partner in crime: a big face in a chili ring, the name big, and the lines under it.
 struct EmberCrew: View {
     @EnvironmentObject var session: Session
     let d: PassportData
@@ -598,8 +578,7 @@ struct EmberCrew: View {
                 }
                 .frame(width: 92, height: 92)
                 .padding(6)
-                .overlay(Circle().strokeBorder(AngularGradient(colors: [Ember.emberHi, Ember.ember, Ember.emberLo, Ember.c(0xFFC46B), Ember.emberHi], center: .center), lineWidth: 3.5))
-                .shadow(color: Ember.glow.opacity(0.5), radius: 18)
+                .overlay(Circle().strokeBorder(Ember.yes, lineWidth: 2.5))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.crewName).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
                     Text(d.crewDetail).scaledFont(14.5, cap: 1.8).foregroundStyle(Ember.ink2)

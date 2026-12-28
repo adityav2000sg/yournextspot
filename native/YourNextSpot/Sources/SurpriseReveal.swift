@@ -528,7 +528,7 @@ struct SurpriseReveal: View {
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
-                    .background(Color.white.opacity(0.1), in: Circle())
+                    .background(Color.white.opacity(0.1), in: Circle()).contentShape(Rectangle())
             }
             .buttonStyle(HeavyPressStyle())
             .accessibilityLabel("Close")
@@ -736,7 +736,7 @@ private struct ResultCard: View {
                         PlaceThumb(place: place, size: CGSize(width: 900, height: 700), corner: 22, hero: true, googleMark: true)
                             .frame(height: 300)
                             .frame(maxWidth: .infinity)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                         VStack(alignment: .leading, spacing: 8) {
                             Text(place.name)
                                 .font(Typo.display(40)).foregroundStyle(Self.cream)
@@ -748,6 +748,7 @@ private struct ResultCard: View {
                         }
                         .padding(.horizontal, 6)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(HeavyPressStyle(shrink: false))
                 .accessibilityHint("Opens the full page")
@@ -762,8 +763,8 @@ private struct ResultCard: View {
             }
             .padding(14)
             .padding(.bottom, 6)
-            .background(Self.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.ember.opacity(0.22), lineWidth: 1))
+            .background(Self.card, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.ember.opacity(0.22), lineWidth: 1))
             .shadow(color: Ember.glow.opacity(0.22), radius: 40, y: 10)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 64)

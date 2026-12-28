@@ -347,24 +347,24 @@ struct LogVisitView: View {
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
-                                    .frame(width: 36, height: 36).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .frame(width: 36, height: 36).quiet(Corner.shape(10))
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(dayWord).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
                                     Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                                     .rotationEffect(.degrees(pickingDate ? 180 : 0))
                             }
                             .padding(12)
-                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         }
                         .buttonStyle(.pressable)
                         if pickingDate {
                             DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
                                 .datePickerStyle(.graphical).tint(tint)
                                 .padding(8)
-                                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                                 .transition(.opacity)
                                 .onChange(of: visitDate) { _, _ in withAnimation(Weight.settle) { pickingDate = false } }
                         }
@@ -413,7 +413,7 @@ struct LogVisitView: View {
                                 Text("Split between \(people) people").font(Typo.body)
                             }
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         }
                         ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
                             withAnimation(Weight.settle) {
@@ -427,7 +427,7 @@ struct LogVisitView: View {
                         }
                         // What it cost sits with the bill and the receipt, not further down the page.
                         if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
-                            Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                            Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
                             CostField(text: $answers[i], country: spot.country, tint: tint)
                             if costIsTable {
                                 // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
@@ -456,7 +456,7 @@ struct LogVisitView: View {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
                                     .padding(14)
-                                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             }
                         }
                     }
@@ -466,7 +466,7 @@ struct LogVisitView: View {
                             .lineLimit(3...6)
                             .font(Typo.body)
                             .padding(14)
-                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     }
                     // Only worth asking when friends could see it at all (or it's already yours alone).
                     // Not while adding your rating to a friend's shared visit: that one is for the people who came.
@@ -479,7 +479,7 @@ struct LogVisitView: View {
                             if justMe == true {
                                 Text(isShared ? "Your side comes off the shared visit and friends stop seeing it. Everyone else who came keeps theirs."
                                               : "It's on your map and in your Passport, and nowhere your friends can see. Nobody who came is told.")
-                                    .font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                     .transition(.opacity)
                             }
                         }
@@ -533,7 +533,7 @@ struct LogVisitView: View {
                     }
                 }
                 .animation(Weight.settle, value: splitProblem)
-                .animation(.easeOut(duration: 0.25), value: sameDay?.id)
+                .animation(Weight.fade, value: sameDay?.id)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
             }
@@ -857,7 +857,7 @@ struct LogVisitView: View {
             PlaceThumb(place: spot, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
                 Text(spot.name).font(Typo.title)
-                Text(spot.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                Text(spot.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Button { choosingKind = true } label: {
                     Text("\(loc(spot.experience.single).capitalized) · change").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         .frame(minHeight: 30)
@@ -951,10 +951,10 @@ struct LogVisitView: View {
                     }
                     Button { picking = true } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(tint)
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
-                                .background(tint.opacity(0.12), in: Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(.secondary)
+                                .quiet(Circle())
+                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                         .frame(width: 62)
                     }
@@ -966,7 +966,7 @@ struct LogVisitView: View {
             // Friends newly tagged hear about it, and can add their own rating.
             if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {
                 Text(withIds.count == 1 ? "They'll get a notification to add their own rating." : "They'll each get a notification to add their own rating.")
-                    .font(Typo.caption).foregroundStyle(.secondary)
+                    .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             // Only people who really aren't on Chili: a friend's first name is that friend, not a stranger to invite.
             // Someone on the shared visit is on Chili too, even when they're a friend's friend and not yours.
@@ -1027,8 +1027,8 @@ struct LogVisitView: View {
             }
             .foregroundStyle(on ? Ember.selectedText : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(on ? Ember.selectedFill : Ember.solidGlass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
+            .background(on ? Ember.selectedFill : Ember.solidGlass, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(on ? .clear : Theme.ink.opacity(0.1)))
         }
         .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: on)
@@ -1043,12 +1043,11 @@ struct LogVisitView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "photo.badge.plus").scaledFont(28, .medium, cap: 1.35)
                         Text("Add photos or videos").font(Typo.headline)
-                        Text("The food, the table, the view").font(Typo.caption).foregroundStyle(.secondary)
+                        Text("The food, the table, the view").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
-                    .foregroundStyle(tint)
+                    .foregroundStyle(Ember.ink)
                     .frame(maxWidth: .infinity, minHeight: 150)
-                    .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(tint.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                    .quiet(Corner.shape(Corner.card))
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1057,7 +1056,7 @@ struct LogVisitView: View {
                             if let img = PhotoCache.thumb(f) {
                                 Image(uiImage: img).resizable().scaledToFill()
                                     .frame(width: 130, height: 150)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
                                         Button { withAnimation(Weight.settle) { keptPhotos.removeAll { $0 == f } } } label: {
                                             Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
@@ -1072,7 +1071,7 @@ struct LogVisitView: View {
                         ForEach(Array(photos.enumerated()), id: \.offset) { i, img in
                             Image(uiImage: img).resizable().scaledToFill()
                                 .frame(width: 130, height: 150)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
                                     Button { withAnimation(Weight.settle) { if photos.indices.contains(i) { photos.remove(at: i) } } } label: {
                                         Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.white)
@@ -1086,7 +1085,7 @@ struct LogVisitView: View {
                         ForEach(keptVideos + videos, id: \.self) { f in
                             VideoThumb(name: f)
                                 .frame(width: 130, height: 150)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                                 .overlay(alignment: .topTrailing) {
                                     Button {
                                         withAnimation(Weight.settle) {
@@ -1103,9 +1102,9 @@ struct LogVisitView: View {
                                 .transition(.opacity)
                         }
                         ForEach(0..<(loadingPhotos + loadingVideos), id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(tint.opacity(0.08))
+                            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).fill(tint.opacity(0.08))
                                 .frame(width: 130, height: 150)
-                                .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+                                .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)))
                                 .transition(.opacity)
                         }
                         if photoRoom + videoRoom > 0 {
@@ -1115,9 +1114,9 @@ struct LogVisitView: View {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)
                                 }
-                                .foregroundStyle(tint)
+                                .foregroundStyle(Ember.ink)
                                 .frame(width: 100, height: 150)
-                                .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .quiet(Corner.shape(Corner.tile))
                             }
                         }
                     }
@@ -1125,7 +1124,7 @@ struct LogVisitView: View {
                 CoverChoice(placeID: spot.id, tint: tint)
                 if photos.count + keptPhotos.count > 1, !CoverPrefs.shared.usesVenue(spot.id) {
                     Text("The first photo is the cover. Swipe the photo after you save to pick another.")
-                        .font(Typo.caption).foregroundStyle(.secondary)
+                        .font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
             Label {
@@ -1134,7 +1133,7 @@ struct LogVisitView: View {
                      ? "Friends can see the photos and videos on your visits (you turned that on in Privacy). We store them securely so they're backed up, never sell them or use them for ads, and you can delete them at any time."
                      : "Your photos are private to your account. We store them securely so they're backed up, and we never show them to anyone else, friends included, unless you turn that on in Privacy. We don't sell them or use them for ads, and you can delete them at any time.")
             } icon: { Image(systemName: "lock.fill") }
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .font(Typo.caption).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1148,7 +1147,7 @@ struct LogVisitView: View {
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.headline)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -1299,14 +1298,14 @@ struct MomentView: View {
                     }
                     .foregroundStyle(bg)
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(.white, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 }
                 .buttonStyle(.pressable) }
                 NudgeAsk(tint: bg)
                 Button(action: onDone) {
                     Text("Done").font(Typo.headline).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 }
                 .buttonStyle(.pressable)
             }
@@ -1358,7 +1357,7 @@ struct MomentView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                 .overlay(alignment: .top) {
                     HStack(spacing: 5) {
                         ForEach(visit.photoFiles, id: \.self) { f in
@@ -1387,7 +1386,7 @@ struct MomentView: View {
                     .background(.white, in: Capsule())
                     // Always dark text on the white pill: Theme.ink turns white in dark mode.
                     .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                    Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(place.name).font(Typo.display(30)).lineLimit(4).minimumScaleFactor(0.7)
                     Text([place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
                         .scaledFont(15).opacity(0.85).lineLimit(1)
@@ -1515,7 +1514,7 @@ struct MomentTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
 
@@ -1550,7 +1549,7 @@ struct MomentLine: View {
             Spacer()
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
     }
 }
 

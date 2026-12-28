@@ -119,7 +119,7 @@ struct SignInMethodsPage: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
-        .animation(.easeOut(duration: 0.2), value: failure?.text)
+        .animation(Weight.fade, value: failure?.text)
     }
 
     @ViewBuilder private func emailRow(_ have: [String]) -> some View {

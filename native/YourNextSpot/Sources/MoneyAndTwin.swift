@@ -133,7 +133,6 @@ struct MoneyEntryCard: View {
                 Text("Money").kicker()
                 HStack(alignment: .center, spacing: 14) {
                     Text((approx ? "≈ " : "") + Money.format(sym, total)).font(Typo.display(76)).tracking(-2.5).hotText()
-                        .shadow(color: Ember.glow.opacity(0.4), radius: 20)
                         .lineLimit(1).minimumScaleFactor(0.4)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year")
@@ -145,9 +144,8 @@ struct MoneyEntryCard: View {
                     ForEach(0..<12, id: \.self) { m in
                         VStack(spacing: 6) {
                             Capsule()
-                                .fill(m == peak && months[m] > 0 ? AnyShapeStyle(Ember.fill) : months[m] > 0 ? AnyShapeStyle(Ember.c(0xFF8E5E).opacity(0.35 + 0.5 * months[m] / maxM)) : AnyShapeStyle(Ember.ink.opacity(0.12)))
+                                .fill(m == peak && months[m] > 0 ? Ember.yes : months[m] > 0 ? Ember.yes.opacity(0.4) : Ember.ink.opacity(0.12))
                                 .frame(height: 6 + 84 * months[m] / maxM)
-                                .shadow(color: Ember.glow.opacity(m == peak && months[m] > 0 ? 0.6 : 0), radius: 10)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, m == peak ? .semibold : .regular, cap: 1.3)
                                 .foregroundStyle(m == peak ? Ember.link : Ember.ink3)
                         }
@@ -198,18 +196,18 @@ struct MoneyView: View {
                         Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 50)
-                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 if d.pots.count > 1 || all != nil {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             if all != nil {
-                                Button { withAnimation(.snappy(duration: 0.5)) { picked = nil } } label: { TagChip(text: String(localized: "All (\(Currency.symbol(d.home)))"), selected: showAll) }
+                                Button { withAnimation(Weight.settle) { picked = nil } } label: { TagChip(text: String(localized: "All (\(Currency.symbol(d.home)))"), selected: showAll) }
                                     .buttonStyle(.plain)
                             }
                             ForEach(d.pots) { c in
-                                Button { withAnimation(.snappy(duration: 0.5)) { picked = c.code } } label: {
+                                Button { withAnimation(Weight.settle) { picked = c.code } } label: {
                                     TagChip(text: c.code.isEmpty ? String(localized: "No currency") : c.code, selected: !showAll && c.code == cur?.code)
                                 }
                                 .buttonStyle(.plain)
@@ -269,7 +267,7 @@ struct MoneyView: View {
                 VStack(spacing: 0) {
                     let shown = allCountries ? rows : Array(rows.prefix(5))
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
-                        if i > 0 { Divider().padding(.vertical, 8) }
+                        if i > 0 { Hairline().padding(.vertical, 8) }
                         HStack(spacing: 10) {
                             let flag = City.flag(r.country)
                             Text(flag.isEmpty ? "·" : flag).font(.title3)
@@ -288,7 +286,7 @@ struct MoneyView: View {
                     }
                 }
                 if rows.count > 5 {
-                    Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(.snappy) { allCountries.toggle() } }
+                    Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(Weight.settle) { allCountries.toggle() } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
                 }
             }
@@ -312,7 +310,7 @@ struct MoneyView: View {
             Text("\(thisYear.count) costed visits, \(pre + Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
                 .scaledFont(15).opacity(0.85).contentTransition(.numericText(value: total))
         }
-        .animation(.snappy(duration: 0.5), value: total)
+        .animation(Weight.settle, value: total)
 
         // Average a visit, by kind.
         Block(fill: Theme.card) {
@@ -346,7 +344,7 @@ struct MoneyView: View {
                         let picked = month == i + 1
                         let fill: Double = month != nil ? (picked ? 1 : 0.18) : (i + 1 == now ? 1 : i + 1 > now ? 0.1 : 0.45)
                         Button {
-                            withAnimation(.snappy(duration: 0.4)) { month = picked || months[i] == 0 ? nil : i + 1 }
+                            withAnimation(Weight.settle) { month = picked || months[i] == 0 ? nil : i + 1 }
                         } label: {
                             VStack(spacing: 4) {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -394,12 +392,12 @@ struct MoneyView: View {
             Kicker(text: title)
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Divider().padding(.vertical, 8) }
+                    if i > 0 { Hairline().padding(.vertical, 8) }
                     // A plain link: the zoom source clipped this short row to a rounded card, cutting the
                     // first and last letters ("ampania", "S$12(").
                     NavigationLink(value: Route.place(r.place)) {
                         HStack(spacing: 12) {
-                            Text(r.place.name).font(Typo.headline).lineLimit(1).truncationMode(.tail)
+                            Text(r.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
                             Spacer(minLength: 8)
                             Text(Money.format(sym, r.avg)).font(Typo.headline).monospacedDigit().lineLimit(1).fixedSize()
                                 .contentTransition(.numericText(value: r.avg))
@@ -489,7 +487,6 @@ struct TasteTwinCard: View {
                                 Avatar(friend: t.friend, size: 52).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
                             }
                             Text("\(t.agreement)%").font(Typo.display(76)).tracking(-2.5).hotText()
-                                .shadow(color: Ember.glow.opacity(0.4), radius: 20)
                                 .lineLimit(1).minimumScaleFactor(0.5)
                         }
                     }

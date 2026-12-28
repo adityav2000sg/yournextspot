@@ -200,7 +200,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// Google's listings for a name, near a point, as map items the rest of search already knows how to show.
     /// Signed out, offline or over the day's cap, this is just empty.
-    private static func google(_ text: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
+    static func google(_ text: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
         guard API.token != nil else { return [] }
         let q = ["q": text, "lat": String(format: "%.2f", c.latitude), "lng": String(format: "%.2f", c.longitude)]
         guard let found: GoogleFound = try? await API.call("GET", "/places/find", query: q, timeout: 8) else { return [] }

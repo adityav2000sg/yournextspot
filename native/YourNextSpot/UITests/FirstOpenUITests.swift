@@ -43,6 +43,20 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["How was it?"].exists, "A tap asked for a verdict")
     }
 
+    /// The "…" on a visit card opens its menu.
+    func testVisitMenuOpens() {
+        app.launchArguments = ["-demo", "-place"]
+        app.launch()
+        let more = app.buttons["Visit options"].firstMatch
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 12))
+        for _ in 0..<8 where !(more.exists && more.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        let shown = app.buttons.count
+        more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(1)
+        XCTAssertNotEqual(app.buttons.count, shown, "The menu didn't open: \(more.frame)")
+    }
+
     private func homeAnswers() {
 
         let log = app.buttons["Log it"]
@@ -98,7 +112,9 @@ final class FirstOpenUITests: XCTestCase {
         app.buttons["Start my list"].waitThenTap()
         for n in names {
             let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
-            XCTAssertTrue(tile.waitForExistence(timeout: 25), "\(n) isn't among the spots to tap")
+            // On a small phone the later ones aren't there until you scroll.
+            for i in 0..<8 where !tile.waitForExistence(timeout: i == 0 ? 12 : 2) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(tile.exists, "\(n) isn't among the spots to tap")
             for _ in 0..<5 where !tile.isHittable { app.swipeUp(velocity: .slow) }
             tile.tap()
         }

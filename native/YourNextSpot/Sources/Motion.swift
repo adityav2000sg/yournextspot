@@ -40,7 +40,7 @@ struct CountText: View {
             Text("\(pre)\(shown ?? (still ? n : 0))\(post)").font(font)
                 .contentTransition(.numericText(value: Double(shown ?? 0)))
                 .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.15)) { shown = n } }
-                .onChange(of: n) { _, v in withAnimation(.snappy) { shown = v } }
+                .onChange(of: n) { _, v in withAnimation(Weight.settle) { shown = v } }
         } else {
             Text(text).font(font)
         }

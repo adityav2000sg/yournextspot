@@ -299,8 +299,7 @@ struct CrewsSection: View {
                     .buttonStyle(.row)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 2)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .plate(Corner.shape(Corner.card))
             }
         }
         .task { await crews.load() }
@@ -369,7 +368,7 @@ struct CrewPeopleGrid: View {
             ForEach(friends) { f in
                 FriendPickFace(friend: f, on: chosen.contains(f.id)) {
                     taps += 1
-                    withAnimation(.easeOut(duration: 0.18)) {
+                    withAnimation(Weight.fade) {
                         if chosen.contains(f.id) { chosen.remove(f.id) } else if chosen.count < limit { chosen.insert(f.id) }
                     }
                 }
@@ -409,7 +408,7 @@ struct CrewCreateSheet: View {
                             .submitLabel(.done)
                             .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                             .padding(.horizontal, 16).frame(minHeight: 52)
-                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Who's in"), count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
@@ -527,8 +526,8 @@ struct CrewView: View {
             if !pins(c).isEmpty { theMap(c).padding(.top, 40) }
         }
         .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
-        .animation(.easeOut(duration: 0.2), value: confirmingLeave)
-        .onChange(of: confirmingLeave) { _, on in if on { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("leave", anchor: .top) } } }
+        .animation(Weight.fade, value: confirmingLeave)
+        .onChange(of: confirmingLeave) { _, on in if on { withAnimation(Weight.fade) { proxy.scrollTo("leave", anchor: .top) } } }
     }
 
     // MARK: Header: name, faces, group taste match (the taste match band, for the whole crew)
@@ -593,9 +592,8 @@ struct CrewView: View {
                     .accessibilityHint("Passes the turn to the next person")
                 }
                 .padding(14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
-                .animation(.easeOut(duration: 0.2), value: p.id)
+                .plate(Corner.shape(Corner.card))
+                .animation(Weight.fade, value: p.id)
             }
         }
     }
@@ -619,8 +617,7 @@ struct CrewView: View {
                 .buttonStyle(.row)
             }
             .padding(.horizontal, 14).padding(.vertical, 2)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
         }
     }
 
@@ -630,7 +627,7 @@ struct CrewView: View {
                 HStack(spacing: 12) {
                     PlaceThumb(place: item.place, size: CGSize(width: 96, height: 96), corner: 11).frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                        Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text(rowLine(item, c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -748,8 +745,8 @@ struct CrewView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.ember.opacity(0.5), lineWidth: 1))
+        .plate(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.ember.opacity(0.5), lineWidth: 1))
     }
 }
 
@@ -807,7 +804,7 @@ struct CrewAddPlaceSheet: View {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 Spacer()
@@ -843,7 +840,7 @@ struct CrewRenameSheet: View {
                     .onSubmit { if ready { save() } }
                     .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                     .padding(.horizontal, 16).frame(minHeight: 52)
-                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 EmberButton(title: String(localized: "Save")) { save() }
                     .disabled(!ready).opacity(ready ? 1 : 0.5)
                 Spacer()

@@ -242,7 +242,7 @@ struct ToggleChip: View {
     let title: String
     @Binding var on: Bool
     var body: some View {
-        Button { withAnimation(.snappy) { on.toggle() } } label: {
+        Button { withAnimation(Weight.settle) { on.toggle() } } label: {
             HStack(spacing: 6) {
                 Image(systemName: on ? "checkmark" : "plus").scaledFont(12, .bold, cap: 1.35).accessibilityHidden(true)
                 Text(title).scaledFont(14, .semibold, cap: 1.8)
@@ -337,7 +337,7 @@ struct ShareComposer: View {
                     // Colour and what's on it, as one quiet row of controls.
                     HStack(spacing: 8) {
                         ForEach(swatches) { p in
-                            Button { withAnimation(.snappy) { custom = nil; paint = p } } label: {
+                            Button { withAnimation(Weight.settle) { custom = nil; paint = p } } label: {
                                 Circle().fill(p.fill(for: content.rating))
                                     .frame(width: 26, height: 26)
                                     .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
@@ -350,7 +350,7 @@ struct ShareComposer: View {
                         if !photoColours.isEmpty {
                             Rectangle().fill(Theme.ink.opacity(0.15)).frame(width: 1, height: 22)
                             ForEach(Array(photoColours.enumerated()), id: \.offset) { i, c in
-                                Button { withAnimation(.snappy) { custom = c } } label: {
+                                Button { withAnimation(Weight.settle) { custom = c } } label: {
                                     Circle().fill(Color(uiColor: c))
                                         .frame(width: 26, height: 26)
                                         .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
@@ -369,7 +369,7 @@ struct ShareComposer: View {
                     Text(custom != nil ? String(localized: "From your photo") : (paint == .rating ? "\(paint.name)\(content.rating.map { ": \($0.word)" } ?? "")" : paint.name))
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                         .contentTransition(.opacity)
-                        .animation(.snappy, value: paint)
+                        .animation(Weight.settle, value: paint)
 
                     HStack(spacing: 8) {
                         if content.photo != nil || streetPhoto != nil { ToggleChip(title: String(localized: "Photo"), on: $usePhoto) }
@@ -386,8 +386,8 @@ struct ShareComposer: View {
                         .shadow(color: .black.opacity(0.15), radius: 22, y: 12)
                         .scaleEffect(appear ? 1 : 0.9)
                         .opacity(appear ? 1 : 0)
-                        .animation(.spring(duration: 0.45, bounce: 0.3), value: paint)
-                        .animation(.easeOut(duration: 0.3), value: custom)
+                        .animation(Weight.settle, value: paint)
+                        .animation(Weight.fade, value: custom)
 
                 }
                 .frame(maxWidth: .infinity)
@@ -412,11 +412,11 @@ struct ShareComposer: View {
                         HStack(spacing: 10) {
                             QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? String(localized: "Saved") : String(localized: "Save image")) {
                                 UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
-                                withAnimation(.snappy) { saved = true }
+                                withAnimation(Weight.settle) { saved = true }
                             }
                             QuickAction(icon: copied ? "checkmark" : "link", title: copied ? String(localized: "Copied") : String(localized: "Copy link")) {
                                 UIPasteboard.general.string = message
-                                withAnimation(.snappy) { copied = true }
+                                withAnimation(Weight.settle) { copied = true }
                             }
                         }
                         .sensoryFeedback(.success, trigger: saved || copied)

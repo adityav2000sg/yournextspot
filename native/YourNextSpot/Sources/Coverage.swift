@@ -108,7 +108,7 @@ struct CityLabel: View {
             }
             .padding(.leading, 8).padding(.trailing, 18).frame(minHeight: 44)
             .glass(Capsule(), dark: false)
-            .animation(.easeOut(duration: 0.25), value: name)
+            .animation(Weight.fade, value: name)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live == nil ? "Showing \(name)" : "You're in \(name)")
             .accessibilityAddTraits(.isHeader)
@@ -128,7 +128,7 @@ struct AwayCard: View {
                     .frame(width: 38, height: 38).glass(Circle(), shadow: false)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(where_.hereName.map { "Nothing logged in \($0) yet" } ?? "Nothing logged around here yet").font(Typo.headline)
-                    Text("Showing \(store.city.name), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(.secondary)
+                    Text("Showing \(store.city.name), your nearest. Found somewhere good? Add it.").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
                 Button(action: onSearch) {
@@ -138,7 +138,7 @@ struct AwayCard: View {
                 .accessibilityLabel("Add a spot here")
             }
             .padding(12)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
     }
 }

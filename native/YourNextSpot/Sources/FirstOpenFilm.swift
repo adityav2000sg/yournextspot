@@ -221,6 +221,8 @@ struct FirstOpenFilm: View {
     /// Skipped, already seen, or Reduce Motion: the last frame, faded in.
     let still: Bool
     let started: Date
+    /// Everything has settled: nothing moves any more, so nothing is redrawn.
+    var done = false
     /// The launch screen's own colour, light or dark: the film opens by turning its lights down.
     private static let lobby: Color = Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
     /// Where the mark sits, down the screen.
@@ -230,20 +232,23 @@ struct FirstOpenFilm: View {
         GeometryReader { g in
             let side = min(g.size.width * 0.46, g.size.height * 0.27, 300)
             let box = CGRect(x: (g.size.width - side) / 2, y: g.size.height * markY - side / 2, width: side, height: side)
-            TimelineView(.animation(paused: false)) { tl in
+            TimelineView(.animation(paused: done)) { tl in
                 let t = still ? FilmBeat.end + max(0, tl.date.timeIntervalSince(started)) : max(0, tl.date.timeIntervalSince(started))
                 let landed = min(1, max(0, (t - FilmBeat.land + 0.08) / 0.16))
                 let since = t - FilmBeat.land
+                let settled = { let q = min(1, max(0, since / 0.45)); return q * q * (3 - 2 * q) }()
                 ZStack {
                     Color.black
-                    // The heat left behind the mark: a flash as it lands, then a slow, barely moving glow.
+                    // The mark's own ground: one flat colour, the app's night, reached as the flash dies away.
+                    Ember.char.opacity(still ? 1 : settled)
+                    // The flash as it lands. It goes out completely: behind the mark there's no glow.
                     RadialGradient(colors: [Ember.glow.opacity(0.55), Ember.emberLo.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: side * 1.7)
                         .frame(width: side * 3.4, height: side * 3.4)
                         .position(x: box.midX, y: box.midY)
-                        .opacity(landed * (0.62 + 0.38 * exp(-max(0, since) * 3) + 0.05 * sin(t * 1.3)))
-                    if !still, since > 0, since < 0.9 {
+                        .opacity(still ? 0 : landed * (1 - settled))
+                    if !still, since > 0, since < 0.45 {
                         // One ring of heat off the thump.
-                        let q = since / 0.9
+                        let q = since / 0.45
                         Circle().strokeBorder(Ember.emberHi.opacity(0.5 * pow(1 - q, 2)), lineWidth: 2 + 10 * (1 - q)).blur(radius: 3 + 5 * q)
                             .frame(width: side * (0.9 + 2.6 * q), height: side * (0.9 + 2.6 * q))
                             .position(x: box.midX, y: box.midY)
@@ -254,7 +259,7 @@ struct FirstOpenFilm: View {
                     Image("ChiliMark").renderingMode(.template).resizable().scaledToFit()
                         .frame(width: side, height: side)
                         .foregroundStyle(Ember.hotNight)
-                        .shadow(color: Ember.glow.opacity(0.6), radius: 26)
+                        .shadow(color: Ember.glow.opacity(still ? 0 : 0.6 * (1 - settled)), radius: 26)
                         .position(x: box.midX, y: box.midY)
                         .opacity(landed)
                     if !still, t < 0.3 {

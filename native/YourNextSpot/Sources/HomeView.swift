@@ -202,7 +202,7 @@ struct HomeView: View {
                 pull = min(1, max(0, -y / 90))
                 if -y > 90, !refreshing { Task { await refresh() } }
                 let under = y > HomeHero.height - top - 60
-                if under != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = under } }
+                if under != scrolled { withAnimation(Weight.fade) { scrolled = under } }
             }
             .overlay(alignment: .top) {
                 ChiliRefresh(pull: pull, refreshing: refreshing).offset(y: refreshing ? 6 : max(0, pull * 90 - 44) / 2)
@@ -289,7 +289,7 @@ struct MiniMap: View {
             .background(.regularMaterial)
         }
         .frame(height: 300)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
 
@@ -299,10 +299,10 @@ struct Pin: View {
     var hollow = false
     var body: some View {
         ExperienceIcon(experience: experience, color: hollow ? experience.color : experience.onColor)
-            .frame(width: 14, height: 14)
-            .frame(width: 30, height: 30)
+            .frame(width: 13, height: 13)
+            .frame(width: 26, height: 26)
             .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
-            .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
+            .overlay(Circle().strokeBorder(hollow ? experience.color : .white.opacity(0.9), lineWidth: 1.25))
             .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
     }
 }
@@ -318,7 +318,7 @@ struct MonthLine: View {
         let firsts = Set(month.map(\.place.id)).subtracting(before)
         let stamps = store.stamps.filter { cal.isDate($0.earned, equalTo: .now, toGranularity: .month) }.count
         VStack(alignment: .leading, spacing: 8) {
-            Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(.secondary)
+            Text("This \(Date.now.formatted(.dateTime.month(.wide)))").font(Typo.caption).foregroundStyle(Ember.ink2)
             HStack(spacing: 0) {
                 MonthStat(value: month.count, label: countWord(month.count, String(localized: "\(month.count) visits")))
                 MonthStat(value: firsts.count, label: countWord(firsts.count, String(localized: "\(firsts.count) first-timers")))
@@ -395,7 +395,7 @@ struct MonthStat: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             CountUp(value: value, font: Typo.stat)
-            Text(label).font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -412,16 +412,16 @@ struct UpNextCard: View {
                 }
                 .foregroundStyle(Theme.primaryText)
                 Text(place.name).font(Typo.title)
-                Text(place.subtitle).font(Typo.secondary).foregroundStyle(.secondary)
+                Text(place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             Spacer(minLength: 0)
         }
         .padding(18)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            place.experience.glyph(color: place.experience.onColor, paper: place.experience.color)
-                .frame(width: 22, height: 22)
-                .frame(width: 38, height: 38).background(place.experience.color, in: Circle())
+            place.experience.glyph(color: Ember.ink)
+                .frame(width: 17, height: 17)
+                .frame(width: 34, height: 34).quiet(Circle())
                 .padding(16)
         }
     }
@@ -437,7 +437,7 @@ struct HomeEmpty: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Your map's looking hungry.").font(Typo.display(32)).fixedSize(horizontal: false, vertical: true)
                 Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
-                    .font(Typo.body).foregroundStyle(.secondary)
+                    .font(Typo.body).foregroundStyle(Ember.ink2)
             }
             .staggerIn(1)
             HStack(spacing: 10) {
@@ -456,7 +456,7 @@ struct HomeEmpty: View {
             .staggerIn(4)
         }
         .padding(18)
-        .emberSurface(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
     }
 }
 
@@ -469,19 +469,18 @@ struct QuickStart: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                experience.glyph(color: experience.onColor).frame(width: 18, height: 18)
-                    .frame(width: 40, height: 40).background(experience.color, in: Circle())
+                experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
+                    .frame(width: 38, height: 38).quiet(Circle())
                 Spacer(minLength: 14)
                 // One fixed size for all three so their baselines line up (no per-tile shrinking).
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
                     .lineLimit(1).fixedSize()
-                Text(sub).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.65)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .frame(minHeight: 118)
-            .padding(14)
-            .background(experience.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(experience.color.opacity(0.15), lineWidth: 1))
+            .padding(.vertical, 14).padding(.horizontal, 11)
+            .quiet(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
     }
@@ -534,7 +533,7 @@ struct GlobeHero: View {
         .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .allowsHitTesting(false)
         .task {
             let target = await here()
@@ -583,11 +582,11 @@ struct VisitCard: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 4) {
-                Text(visit.place.name).font(Typo.headline).lineLimit(1)
-                Text([visit.date, loc(visit.moment), visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(visit.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
+                Text([visit.date, loc(visit.moment), visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 ScoreBadge(rating: visit.rating)
                 if let v = visit.vibes.first {
-                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(visit.place.experience.textColor).lineLimit(1)
+                    Text(visit.vibes.map(loc).joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         .accessibilityLabel("Vibe: \(loc(v))")
                 }
             }
@@ -603,8 +602,8 @@ struct WantCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
-            Text(place.name).font(Typo.headline).lineLimit(1)
-            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
+            Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
         }
         // Every card the same size, top-aligned, whatever the name or area.
         .frame(width: 150, alignment: .topLeading)
@@ -668,13 +667,13 @@ struct FullMapView: View {
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom) {
             if let p = rating {
-                PinVerdictBar(place: p) { withAnimation(.easeOut(duration: 0.25)) { rating = nil } }
+                PinVerdictBar(place: p) { withAnimation(Weight.fade) { rating = nil } }
                     .id(p.id)
                     .transition(.opacity)
             } else if let p = selected { card(p).transition(.opacity) }
         }
-        .animation(.easeOut(duration: 0.25), value: rating?.id)
-        .animation(.easeOut(duration: 0.3), value: selected?.id)
+        .animation(Weight.fade, value: rating?.id)
+        .animation(Weight.fade, value: selected?.id)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(isPresented: $searching) { SearchAddView() }
@@ -807,23 +806,22 @@ struct FullMapView: View {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     if let last {
                         HStack(spacing: 5) {
                             RatingMark(rating: last.rating, size: 15)
-                            Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(.secondary)
+                            Text("\(last.rating.word) · \(last.date)").font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                     } else if store.wantToGo.contains(p) {
-                        Text("On your hit list").font(Typo.caption).foregroundStyle(.secondary)
+                        Text("On your hit list").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
             }
             .padding(12).padding(.trailing, 24)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
             .shadow(color: Ember.shadow.opacity(0.18), radius: 16, y: 6)
           }
           .buttonStyle(.plain)

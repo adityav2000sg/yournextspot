@@ -312,7 +312,7 @@ final class PlaceImages {
 
     /// Maps are drawn to match the app: dark unless you picked Light (or System while your phone is in light mode).
     static var darkUI: Bool {
-        switch UserDefaults.standard.object(forKey: "appearance") as? Int ?? 2 {
+        switch UserDefaults.standard.object(forKey: "appearance") == nil ? 2 : UserDefaults.standard.integer(forKey: "appearance") {
         case 1: false
         case 2: true
         default: UIScreen.main.traitCollection.userInterfaceStyle == .dark
@@ -727,13 +727,13 @@ final class PlaceImages {
         let color = UIColor(hex: p.experience.hex)
         return UIGraphicsImageRenderer(size: size).image { _ in
             shot.image.draw(at: .zero)
-            let r: CGFloat = 13
-            let ring = UIBezierPath(ovalIn: CGRect(x: pt.x - r - 3, y: pt.y - r - 3, width: (r + 3) * 2, height: (r + 3) * 2))
+            let r: CGFloat = 9
+            let ring = UIBezierPath(ovalIn: CGRect(x: pt.x - r - 1.5, y: pt.y - r - 1.5, width: (r + 1.5) * 2, height: (r + 1.5) * 2))
             UIColor.white.setFill(); ring.fill()
             let dot = UIBezierPath(ovalIn: CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2))
             color.setFill(); dot.fill()
             if let icon = UIImage(named: "exp-\(p.experience.rawValue)")?.withTintColor(.white, renderingMode: .alwaysOriginal) {
-                icon.draw(in: CGRect(x: pt.x - 7, y: pt.y - 7, width: 14, height: 14))
+                icon.draw(in: CGRect(x: pt.x - 5, y: pt.y - 5, width: 10, height: 10))
             }
         }
     }
@@ -762,6 +762,11 @@ struct PlaceThumb: View {
     var googleMark = false
     /// Room kept clear above a hero's drawing, for controls that sit over it. A photo still fills the frame.
     var artTop: CGFloat = 0
+    var artBottom: CGFloat = 0
+    /// Only a real photo: no street view or little map where it would say nothing.
+    var photosOnly = false
+    /// The kind in a small badge on the corner of a photo. Without a photo the picture already says it.
+    var badge = false
     @State private var image: UIImage?
     @State private var fromGoogle = false
     /// After a moment, stop shimmering (it reads as "still loading") and show the calm category tile instead.
@@ -776,20 +781,20 @@ struct PlaceThumb: View {
             if hero, let image, street {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill())
                     .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
-                    .overlay(alignment: .bottomLeading) {
+                    // On the right: names and dates sit bottom left on these photos.
+                    .overlay(alignment: .bottomTrailing) {
                         Text("Apple Maps").scaledFont(9, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.75))
-                            .padding(.leading, 10).padding(.bottom, 7)
+                            .padding(.trailing, 12).padding(.bottom, 7)
                     }
                     .transition(.opacity)
             } else if hero, image == nil || !real {
                 // A hero waits on its own art, so nothing moves when the picture lands: a photo fades in over it.
-                HeroArt(experience: place.experience, topInset: artTop)
-            } else if let image {
+                HeroArt(experience: place.experience, topInset: artTop, bottomInset: artBottom)
+            } else if let image, real || !photosOnly {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill()).transition(.opacity)
             } else {
-                // No picture (yet). Big: the place's kind at work. Small (rows, decks): the place's own lettered tile,
-                // so a list of spots doesn't repeat one drawing. A photo fades in over either when one arrives.
-                if size.width >= 240 { PlaceholderScene(kind: place.experience) } else { PlaceTile(place: place, corner: corner) }
+                // No picture (yet): the kind's small mark. A photo fades in over it when one arrives.
+                PlaceTile(place: place, corner: corner)
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -799,9 +804,18 @@ struct PlaceThumb: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        // Clipping hides the part of a photo that hangs over the edge, but it would still take taps meant for what's beside it.
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottomTrailing) {
+            if badge, image != nil {
+                ExperienceIcon(experience: place.experience, color: Ember.ink, solid: true).frame(width: 10, height: 10)
+                    .frame(width: 20, height: 20).background(Theme.ground, in: Circle())
+                    .offset(x: 5, y: 5)
+            }
+        }
         .task(id: place.id) {
             try? await Task.sleep(for: .seconds(1.5))
-            withAnimation(.easeOut(duration: 0.3)) { settled = true }
+            withAnimation(Weight.fade) { settled = true }
         }
         .task(id: place.id) {
             @MainActor func isReal() -> Bool {
@@ -810,17 +824,17 @@ struct PlaceThumb: View {
                 street = s == .street
                 // A picture from an older build that never noted where it came from: a hero assumes the worst (it
                 // may be a street view) and asks for the Google photo.
-                return s.map(PlaceImages.isReal) ?? !hero
+                return s.map(PlaceImages.isReal) ?? !(hero || photosOnly)
             }
             if let c = PlaceImages.shared.cached(place, size: size) {
                 real = isReal(); image = c
                 // A hero still on an old street view gets one go at a real photo.
-                guard hero, !real else { return }
+                guard hero || photosOnly, !real else { return }
             }
-            let img = await PlaceImages.shared.image(for: place, item: item, size: size, real: hero)
+            let img = await PlaceImages.shared.image(for: place, item: item, size: size, real: hero || photosOnly)
             guard img != nil || image == nil else { return }
             real = isReal()
-            withAnimation(.easeOut(duration: 0.35)) { image = img }
+            withAnimation(Weight.fade) { image = img }
         }
     }
 }
@@ -832,7 +846,20 @@ struct HeroArt: View {
     /// Pictures rendered once (share cards, notifications) pass false: a still frame.
     var animates = true
     var topInset: CGFloat = 0
-    var body: some View { PlaceholderScene(kind: experience, animates: animates, topInset: topInset) }
+    var bottomInset: CGFloat = 0
+    var body: some View {
+        GeometryReader { g in
+            if animates, g.size.height < 260 {
+                // A card has a name to carry: the kind's small mark, up out of its way, not a drawing behind the words.
+                ZStack {
+                    PlaceTile(experience: experience, corner: 0, icon: false)
+                    ExperienceIcon(experience: experience, color: Ember.ink2).frame(width: 30, height: 30).position(x: g.size.width / 2, y: g.size.height * 0.34)
+                }
+            } else {
+                PlaceholderScene(kind: experience, animates: animates, topInset: topInset, bottomInset: bottomInset)
+            }
+        }
+    }
 }
 
 /// A gentle moving highlight, for anything still loading.

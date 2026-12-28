@@ -263,7 +263,7 @@ struct TasteSharePreview: View {
     var body: some View {
         VStack(spacing: 20) {
             card
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
             EmberButton(title: String(localized: "Share your match"), icon: "square.and.arrow.up") { onShare() }
                 .padding(.horizontal, Theme.margin)

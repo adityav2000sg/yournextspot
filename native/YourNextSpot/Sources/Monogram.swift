@@ -13,7 +13,7 @@ struct Monogram: View {
     /// Light, mid and deep stops for each finish. Reds, honey, lime, emerald, wine, terracotta, champagne, graphite:
     /// all from the card finishes and kind colours, never blue or purple.
     private static let finishes: [(UInt32, UInt32, UInt32)] = [
-        (0xFF8A5C, 0xE5303F, 0x7A0E1A),   // Chili
+        (0xE8606A, 0xB3202F, 0x5E0A16),   // Chili
         (0xFFD27A, 0xE09A2A, 0x8A5410),   // Honey
         (0xD9F57A, 0x7FB81A, 0x355A08),   // Volt
         (0x7FD9A0, 0x2F8F5B, 0x10432A),   // Emerald
@@ -38,9 +38,6 @@ struct Monogram: View {
         ZStack {
             Circle().fill(RadialGradient(stops: [.init(color: s.0, location: 0), .init(color: s.1, location: 0.5), .init(color: s.2, location: 1)],
                                          center: UnitPoint(x: 0.28, y: 0.15), startRadius: 0, endRadius: size * 1.05))
-            // A soft sheen across the top, like the card's lacquer.
-            Circle().fill(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55)))
-                .padding(size * 0.06).blur(radius: size * 0.04)
             Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.0), .black.opacity(0.18)],
                                                  startPoint: .top, endPoint: .bottom), lineWidth: max(0.75, size / 48))
             Text(initial.isEmpty ? "+" : initial)
@@ -51,9 +48,9 @@ struct Monogram: View {
         }
         .frame(width: size, height: size)
         .overlay {
-            if ring { Circle().strokeBorder(Ember.fill, lineWidth: max(2, size / 22)).padding(-size * 0.09) }
+            if ring { Circle().strokeBorder(Ember.yes, lineWidth: max(2, size / 22)).padding(-size * 0.09) }
         }
-        .shadow(color: s.1.opacity(size >= 56 ? 0.35 : 0.18), radius: size * 0.16, y: size * 0.06)
+        .shadow(color: Ember.shadow.opacity(size >= 56 ? 0.2 : 0.12), radius: size * 0.1, y: size * 0.05)
         .accessibilityHidden(true)
     }
 }
@@ -76,58 +73,61 @@ extension Monogram {
 }
 #endif
 
-/// A small place picture with no photo yet: the place's first letter, big, on its kind's lit finish (chili for
-/// restaurants, honey for cafés, lime for bars) with the kind's mark. Every row looks different, unlike the cook
-/// still that used to repeat down a whole search list. Big heroes keep the animated scene.
+/// Any place picture with no photo: the kind's mark, small and fine, in quiet ink on a breath of ink. No letters and no
+/// blocks of colour, so a list of spots stays calm. Every such picture in the app is this one.
 struct PlaceTile: View {
-    let place: Place
+    let experience: Experience
     var corner: CGFloat = 14
+    var icon = true
 
-    private var stops: (UInt32, UInt32, UInt32) {
-        switch place.experience {
-        case .coffee: (0xFFD27A, 0xE09A2A, 0x6E3F0A)
-        case .bar: (0xD9F57A, 0x6FA80F, 0x1F3A06)
-        default: (0xFF8A5C, 0xE5303F, 0x5E0A14)
-        }
-    }
-    /// The first letter or number of the first word that isn't "The". A sign on its own says nothing: "% Arabica" is an
-    /// A, not a huge "%". Nil for a name with neither, which shows the kind's mark instead.
-    static func letter(_ name: String) -> String? {
-        let words = name.split(separator: " ").compactMap { w in w.first { $0.isLetter || $0.isNumber }.map { (String(w), $0) } }
-        let w = words.count > 1 && words[0].0.lowercased() == "the" ? words[1] : words.first
-        return w.map { String($0.1).uppercased() }
-    }
+    init(place: Place, corner: CGFloat = 14) { self.init(experience: place.experience, corner: corner) }
+    init(experience: Experience, corner: CGFloat = 14, icon: Bool = true) { self.experience = experience; self.corner = corner; self.icon = icon }
 
     var body: some View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height)
-            let c = stops
-            ZStack(alignment: .bottomTrailing) {
-                RadialGradient(stops: [.init(color: Ember.c(c.0), location: 0), .init(color: Ember.c(c.1), location: 0.45), .init(color: Ember.c(c.2), location: 1)],
-                               center: UnitPoint(x: 0.2, y: 0.05), startRadius: 0, endRadius: s * 1.25)
-                let letter = Self.letter(place.name)
-                Group {
-                    if let letter {
-                        Text(letter)
-                            .font(.custom("BricolageDisplay-SemiBold", fixedSize: s * 0.78))
-                            .offset(x: s * 0.06, y: s * 0.04)
-                    } else {
-                        Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit().frame(width: s * 0.44, height: s * 0.44)
-                    }
-                }
-                .foregroundStyle(LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0.55)], startPoint: .top, endPoint: .bottom))
-                .blendMode(.overlay)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if s >= 44, letter != nil {
-                    Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(.white.opacity(0.85))
-                        .frame(width: s * 0.2, height: s * 0.2)
-                        .padding(s * 0.09)
-                }
+            let side = min(40, max(13, s * 0.32))
+            ZStack {
+                Theme.ground
+                Ember.wash
+                if icon { ExperienceIcon(experience: experience, color: Ember.ink2).frame(width: side, height: side) }
             }
             .frame(width: g.size.width, height: g.size.height)
         }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .clipShape(Corner.shape(corner))
         .accessibilityHidden(true)
+    }
+}
+
+/// A place's whole name, never cut short: it wraps, steps its type down until its longest word fits on a line, and whatever
+/// holds it grows.
+struct FullName: View {
+    let name: String
+    let size: CGFloat
+    var weight: Font.Weight = .semibold
+    var display = false
+    init(_ name: String, size: CGFloat, weight: Font.Weight = .semibold, display: Bool = false) {
+        self.name = name; self.size = size; self.weight = weight; self.display = display
+    }
+    private var longest: String {
+        let words = name.components(separatedBy: .whitespaces)
+        return words.max { $0.count < $1.count } ?? name
+    }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line(1); line(0.88); line(0.78); line(0.68); line(0.6)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+    }
+    private func line(_ k: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            styled(longest, k).fixedSize().hidden().frame(height: 0)
+            styled(name, k).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    @ViewBuilder private func styled(_ t: String, _ k: CGFloat) -> some View {
+        if display { Text(t).font(Typo.display(size * k)).tracking(-size * k * 0.03) } else { Text(t).scaledFont(size * k, weight, cap: 1.8) }
     }
 }

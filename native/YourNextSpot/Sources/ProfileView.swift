@@ -96,28 +96,21 @@ struct ProfileView: View {
                             }
                         }
                     }
-                    #if !APPCLIP
-                    EmberSection(title: String(localized: "Make it yours")) { ProProfileRow() }
-                    #endif
-                    if card.pass != nil || WalletCard.demoPreview, card.canAdd {
-                        EmberSection(title: String(localized: "Your Chili card"), footer: String(localized: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.")) {
-                            WalletRow()
-                        }
-                    }
-                    EmberSection(title: String(localized: "Your taste")) {
+                    // Three groups, not a title over every row.
+                    EmberSection(title: String(localized: "Make it yours")) {
+                        #if !APPCLIP
+                        ProProfileRow()
+                        #endif
+                        if card.pass != nil || WalletCard.demoPreview, card.canAdd { WalletRow() }
                         page("fork.knife", String(localized: "What you eat"), diet.summary) { DietarySettingsView() }
+                        page("circle.lefthalf.filled", String(localized: "Appearance"), [String(localized: "System"), String(localized: "Light"), String(localized: "Dark")][min(max(appearance, 0), 2)]) { AppearancePage() }
                     }
                     EmberSection(title: String(localized: "Notifications and privacy")) {
                         page("bell.fill", String(localized: "Notifications"), String(localized: "What Chili tells you, and when")) { NotificationsPage() }
                         page("hand.raised.fill", String(localized: "Privacy"), privacyNote) { PrivacyPage() }
                     }
-                    EmberSection(title: String(localized: "Appearance")) {
-                        page("circle.lefthalf.filled", String(localized: "Appearance"), [String(localized: "System"), String(localized: "Light"), String(localized: "Dark")][min(max(appearance, 0), 2)]) { AppearancePage() }
-                    }
                     EmberSection(title: String(localized: "Your data")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
-                    }
-                    EmberSection(title: String(localized: "About")) {
                         page("info.circle.fill", String(localized: "About Chili"), nil) { AboutPage() }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
@@ -213,7 +206,7 @@ struct WalletRow: View {
                         .scaleEffect(0.2, anchor: .topLeading)
                         .frame(width: 60, height: 38, alignment: .topLeading)
                 } else {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.fill)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.yes)
                 }
             }
             .frame(width: 60, height: 38)
@@ -229,7 +222,7 @@ struct WalletRow: View {
             } else if let pass = card.pass {
                 // Apple's own button, as Apple asks.
                 AddPassToWalletButton([pass]) { ok in
-                    if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                    if ok { withAnimation(Weight.fade) { added = true }; card.added() }
                 }
                 .addPassToWalletButtonStyle(.black)
                 .frame(width: 120, height: 38)
@@ -306,9 +299,7 @@ struct SettingsIcon: View {
     let name: String
     init(_ name: String) { self.name = name }
     var body: some View {
-        Image(systemName: name).scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-            .frame(width: 30, height: 30).emberFill(RoundedRectangle(cornerRadius: 8, style: .continuous), glow: false)
-            .accessibilityHidden(true)
+        IconTile(icon: name, side: 30, glyph: 14)
     }
 }
 
@@ -428,9 +419,9 @@ struct PrivacyPage: View {
                 Label(session.user?.photosShown == true
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
             } header: { Text("Good to know") }
             if !store.blocked.isEmpty {
                 Section { NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() } }
@@ -510,7 +501,7 @@ struct DataPage: View {
             } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
             Section {
                 Text(String(localized: "\(store.spotCount) spots") + " · " + String(localized: "\(store.visits.count) visits"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ember.ink2)
             } footer: { Text("Backed up to your account when you're signed in.") }
         }
         .sheet(isPresented: $importing) { ImportHistoryView() }
@@ -532,7 +523,7 @@ struct AboutPage: View {
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City counts, opening hours and spot details © OpenStreetMap contributors.")
                 }
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
         }
     }
@@ -571,7 +562,7 @@ struct SignInButtons: View {
             }
             .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
             .frame(height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
@@ -580,8 +571,8 @@ struct SignInButtons: View {
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
                 }
                 .buttonStyle(.plain)
             }
@@ -613,7 +604,7 @@ struct SyncLine: View {
         }
         .scaledFont(13, .medium, cap: 1.8)
         .foregroundStyle(Ember.ink3)
-        .animation(.easeOut(duration: 0.2), value: n)
+        .animation(Weight.fade, value: n)
         .accessibilityElement(children: .combine)
     }
 }

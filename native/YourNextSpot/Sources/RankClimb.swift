@@ -53,8 +53,8 @@ struct RankClimb: View {
             }
         }
         .padding(14)
-        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
+        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
         .onAppear { setUp() }
         .onChange(of: go) { _, now in if now { Task { await climb() } } }
         .task { if go { await climb() } }
@@ -71,7 +71,7 @@ struct RankClimb: View {
                 .contentTransition(.numericText(value: Double(number)))
             PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 10)
                 .frame(width: 38, height: 38)
-            Text(p.name).font(.system(.body, weight: isNew ? .bold : .medium)).lineLimit(1)
+            Text(p.name).font(.system(.body, weight: isNew ? .bold : .medium)).lineLimit(4).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
             if isNew {
                 Text(landed ? String(localized: "New") : String(localized: "Climbing"))
@@ -84,8 +84,8 @@ struct RankClimb: View {
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background {
             if isNew {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.22))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1))
+                RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(.white.opacity(0.22))
+                    .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1))
                     .shadow(color: .white.opacity(landed ? 0.35 : 0.15), radius: landed ? 16 : 8)
             }
         }

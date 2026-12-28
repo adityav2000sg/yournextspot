@@ -13,21 +13,20 @@ struct PhoneFindCard: View {
     var body: some View {
         if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "person.crop.circle.badge.checkmark").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 44, height: 44).emberFill(RoundedRectangle(cornerRadius: 13, style: .continuous), glow: false)
+                IconTile(icon: "person.crop.circle.badge.checkmark", side: 44, glyph: 20)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Let friends find you").font(Typo.headline)
                     Text("Friends who have your number can add you in one tap. We never keep the number itself.")
-                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         Button("Add my number") { verifying = true }
                             .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                             .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
                         Button("Not now") {
                             // A saved setting changes outside the animation, so the card used to blink out.
-                            withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true }
+                            withAnimation(Weight.settle) { leaving = true } completion: { hidden = true }
                         }
-                        .scaledFont(15, .medium).foregroundStyle(.secondary)
+                        .scaledFont(15, .medium).foregroundStyle(Ember.ink2)
                     }
                     .padding(.top, 4)
                 }
@@ -36,8 +35,8 @@ struct PhoneFindCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .overlay(alignment: .topTrailing) {
-                Button { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true } } label: {
-                    Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
+                Button { withAnimation(Weight.settle) { leaving = true } completion: { hidden = true } } label: {
+                    Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Close")
@@ -106,11 +105,10 @@ struct SetupSection: View {
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 32, height: 32).emberFill(RoundedRectangle(cornerRadius: 9, style: .continuous), glow: false)
+                IconTile(icon: icon, side: 32, glyph: 15)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).foregroundStyle(Theme.ink)
-                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
             }

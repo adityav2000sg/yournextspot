@@ -133,6 +133,8 @@ final class AppRouter: ObservableObject {
     @Published var openCalendar = false
     /// A friend logged somewhere with you: open their invite.
     @Published var openOuting: OutingRef?
+    /// The full card from a Waiting on you row: a friend's visit you're adding yours to, or one you rated with a tap.
+    @Published var fullCard: FullCard?
     /// One of your lists, from iPhone search.
     @Published var openList: ListRef?
     /// "Show my best bars" (Siri, Shortcuts, Spotlight): the ranking of one kind or cuisine.

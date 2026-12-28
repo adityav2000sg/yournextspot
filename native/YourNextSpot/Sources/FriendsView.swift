@@ -30,10 +30,16 @@ struct FriendsView: View {
             ScrollView {
                 TidyStack(spacing: 0) {
                     HStack(alignment: .center, spacing: 10) {
-                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if session.signedIn { ActivityButton() }
-                        if session.signedIn { EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true } }
+                        if session.signedIn {
+                            // Words when they fit beside the title; otherwise the sign alone, never a title in two halves.
+                            ViewThatFits(in: .horizontal) {
+                                EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true }
+                                EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true }.labelStyle(.iconOnly)
+                            }
+                        }
                     }
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 8)
@@ -286,7 +292,7 @@ struct FriendsView: View {
                     summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, thisWeek: !week.isEmpty)
                 }
                 if order.count > 3, !allNews {
-                    TextLink(title: String(localized: "\(order.count - 3) more")) { withAnimation(.snappy) { allNews = true } }
+                    TextLink(title: String(localized: "\(order.count - 3) more")) { withAnimation(Weight.settle) { allNews = true } }
                         .frame(minHeight: 44)
                 }
             }
@@ -302,7 +308,7 @@ struct FriendsView: View {
         let isOpen = open.contains(f.id)
         return VStack(spacing: 0) {
             Button {
-                withAnimation(.snappy) { if isOpen { open.remove(f.id) } else { open.insert(f.id) } }
+                withAnimation(Weight.settle) { if isOpen { open.remove(f.id) } else { open.insert(f.id) } }
             } label: {
                 HStack(alignment: .center, spacing: 12) {
                     Avatar(friend: f, size: 44)
@@ -310,7 +316,7 @@ struct FriendsView: View {
                         (thisWeek ? Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this week")
                                   : Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this month"))
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink)
-                        Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4)
                     }
                     Spacer(minLength: 0)
                     PlaceThumb(place: vs[0].place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
@@ -376,7 +382,7 @@ struct FriendSpotCard: View {
                 if visit?.withYou == true {
                     Text("With you").scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))
                 }
-                Text(visit?.place.name ?? String(localized: "Nothing yet")).font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                FullName(visit?.place.name ?? String(localized: "Nothing yet"), size: 22, display: true).foregroundStyle(.white)
                 if let visit {
                     Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
                         .padding(.horizontal, 10).frame(height: 24)
@@ -398,8 +404,8 @@ struct FriendSpotCard: View {
             }
             .padding(10)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
@@ -433,7 +439,6 @@ struct FriendCodeCard: View {
                     Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     Text(code).font(Typo.display(50)).tracking(-1.5).hotText()
                         .lineLimit(1).minimumScaleFactor(0.5)
-                        .shadow(color: Ember.glow.opacity(0.35), radius: 18)
                         .textSelection(.enabled)
                 }
                 HStack(spacing: 10) {
@@ -533,11 +538,11 @@ struct FriendVisitCard: View {
                 HStack(spacing: 10) {
                     Avatar(friend: visit.friend, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(visit.withYou == true ? "\(visit.friend.name) went with you to" : "\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text(visit.withYou == true ? "\(visit.friend.name) went with you to" : "\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         Text(visit.place.name).font(Typo.headline)
                     }
                     Spacer()
-                    Text(visit.when).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(visit.when).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 HStack(spacing: 12) {
                     PlaceThumb(place: visit.place, size: CGSize(width: 150, height: 150), corner: 12)
@@ -549,7 +554,7 @@ struct FriendVisitCard: View {
                 }
                 HStack(spacing: 6) {
                     Circle().fill(visit.place.experience.color).frame(width: 8, height: 8)
-                    Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
         }
@@ -569,7 +574,7 @@ private struct TakeSource: ViewModifier {
     @Environment(\.zoomSpace) private var space
     func body(content: Content) -> some View {
         if let space {
-            content.matchedTransitionSource(id: "take-" + id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) }
+            content.matchedTransitionSource(id: "take-" + id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)) }
         } else {
             content
         }
@@ -604,8 +609,8 @@ struct ClinkEntry: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(Ember.band, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: Ember.glowShadow, radius: 16, y: 8)
+            .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .shadow(color: Ember.shadow.opacity(0.18), radius: 10, y: 5)
         }
         .buttonStyle(.pressable)
         .accessibilityHint(Text("Becomes friends with someone whose phone is next to yours"))

@@ -15,7 +15,7 @@ extension Rating {
         case .never: Ember.ink3
         case .meh: Ember.d(UIColor(hex: 0xA89892), UIColor(hex: 0x7A6A62))
         case .solid: Ember.d(UIColor(hex: 0xFFC46B), UIColor(hex: 0x9A5B0E))
-        case .goBack: Ember.d(UIColor(hex: 0xFF9A6E), UIColor(hex: 0xC2412A))
+        case .goBack: Ember.d(UIColor(hex: 0xFF9A9A), UIColor(hex: 0xC2412A))
         case .obsessed: Ember.d(UIColor(hex: 0xFF6A5A), UIColor(hex: 0xA3172B))
         }
     }
@@ -66,31 +66,26 @@ struct EmberPin: View {
     }
 }
 
-/// The best few spots on the map: their photo in an ember ring, with a small point.
-/// Only a real photo goes in: with none, the kind's mark, never a street view or a tiny map on top of the map.
+/// The best few spots on the map: their photo, small, in a thin ring.
+/// Only a real photo goes in: with none, the kind's pin, never a street view or a tiny map on top of the map.
 struct PhotoBubble: View {
     let place: Place
     private static let size = CGSize(width: 120, height: 120)
     @State private var photo: UIImage?
     var body: some View {
-        VStack(spacing: -4) {
-            ZStack {
-                Circle().fill(place.experience.pinGradient)
-                Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit().foregroundStyle(place.experience.onColor).frame(width: 24, height: 24)
-                if let photo { Image(uiImage: photo).resizable().scaledToFill().transition(.opacity) }
+        ZStack {
+            Pin(experience: place.experience)
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                    .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
+                    .transition(.opacity)
             }
-                .task(id: place.id) {
-                    let img = await PlaceImages.shared.image(for: place, size: Self.size)
-                    guard PlaceImages.isReal(PlaceImages.shared.source(place, size: Self.size)) else { return }
-                    withAnimation(.easeOut(duration: 0.3)) { photo = img }
-                }
-                .frame(width: 50, height: 50)
-                .clipShape(Circle())
-                .padding(3)
-                .background(Circle().fill(Ember.fill))
-                .shadow(color: Ember.glow.opacity(0.55), radius: 12, y: 4)
-            Rectangle().fill(Ember.ember).frame(width: 10, height: 10).rotationEffect(.degrees(45))
-                .zIndex(-1)
+        }
+        .task(id: place.id) {
+            let img = await PlaceImages.shared.image(for: place, size: Self.size)
+            guard PlaceImages.isReal(PlaceImages.shared.source(place, size: Self.size)) else { return }
+            withAnimation(Weight.fade) { photo = img }
         }
     }
 }
@@ -131,7 +126,7 @@ struct LatelyTile: View {
             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
                 if let elsewhere { Text(elsewhere).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
-                Text(visit.place.name).font(Typo.display(17)).tracking(-0.4).foregroundStyle(.white).lineLimit(2)
+                FullName(visit.place.name, size: 17, display: true).foregroundStyle(.white)
                 Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(visit.rating.emberText).accessibilityLabel(visit.rating.word)
             }
             .padding(12)
@@ -140,7 +135,7 @@ struct LatelyTile: View {
         .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(10) }
         // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
@@ -179,9 +174,8 @@ struct VisitStrip: View {
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(Array(counts.enumerated()), id: \.offset) { _, n in
                         Capsule()
-                            .fill(n == 0 ? AnyShapeStyle(Ember.ink.opacity(0.16)) : n == 1 ? AnyShapeStyle(Ember.c(0xFF6A3D)) : AnyShapeStyle(Ember.fill))
+                            .fill(n == 0 ? Ember.ink.opacity(0.16) : Ember.yes)
                             .frame(width: 6, height: n == 0 ? 8 : n == 1 ? 28 : 48)
-                            .shadow(color: Ember.glow.opacity(n >= 2 ? 0.6 : 0), radius: 6)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -220,19 +214,19 @@ struct ListDeck: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
                     } else {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.fill)
+                        RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
                     }
                 }
                 .frame(width: 136, height: 150)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                 .shadow(color: Ember.shadow.opacity(0.16), radius: 12, y: 6)
             }
             .padding(.top, 12)
@@ -330,7 +324,7 @@ struct MakeItYoursPills: View {
                 if wallet, let pass = card.pass {
                     EmberRowLabel(icon: "wallet.pass", title: String(localized: "Chili card in Wallet"), subtitle: String(localized: "Your eating type and spots, always on you")) {
                         AddPassToWalletButton([pass]) { ok in
-                            if ok { withAnimation(.easeOut(duration: 0.3)) { walletAdded = true }; card.added() }
+                            if ok { withAnimation(Weight.fade) { walletAdded = true }; card.added() }
                         }
                         .addPassToWalletButtonStyle(.black)
                         .frame(width: 120, height: 38)

@@ -98,7 +98,7 @@ struct DishListEditor: View {
                 }
                 .frame(minHeight: 44)
                 .padding(.horizontal, 14).padding(.vertical, 6)
-                Divider().padding(.leading, 14)
+                Hairline().padding(.leading, 14)
             }
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
@@ -114,15 +114,15 @@ struct DishListEditor: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
         }
-        .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .animation(.easeOut(duration: 0.2), value: items.count)
+        .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+        .animation(Weight.fade, value: items.count)
     }
 
     /// Marks a dish as a standout: an outline star when off, filled ember when on.
     private func starToggle(_ item: Binding<OrderItem>) -> some View {
         let on = item.wrappedValue.star
         return Button {
-            withAnimation(.easeOut(duration: 0.2)) { item.wrappedValue.star.toggle() }
+            withAnimation(Weight.fade) { item.wrappedValue.star.toggle() }
         } label: {
             ZStack {
                 Image(systemName: "star").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).opacity(on ? 0 : 1)
@@ -141,7 +141,7 @@ struct DishListEditor: View {
         HStack(spacing: 2) {
             Button {
                 if item.wrappedValue.qty > 1 { item.wrappedValue.qty -= 1 }
-                else { let id = item.wrappedValue.id; withAnimation(.easeOut(duration: 0.2)) { items.removeAll { $0.id == id } } }
+                else { let id = item.wrappedValue.id; withAnimation(Weight.fade) { items.removeAll { $0.id == id } } }
             } label: {
                 Image(systemName: item.wrappedValue.qty > 1 ? "minus" : "xmark").scaledFont(12, .bold, cap: 1.35)
                     .frame(width: 30, height: 30).contentShape(Rectangle()).tapTarget()
@@ -186,15 +186,15 @@ struct AddOwnChip: View {
                     .onSubmit(commit)
                     .frame(minWidth: 120)
                     .padding(.horizontal, 14).frame(minHeight: 34)
-                    .background(Capsule().strokeBorder(Ember.ember, lineWidth: 1.5))
+                    .background(Capsule().strokeBorder(Ember.ink, lineWidth: 1.5))
                     .onAppear { focused = true }
                     .onChange(of: focused) { _, f in if !f { commit() } }
             } else {
-                Button { withAnimation(.easeOut(duration: 0.2)) { open = true } } label: {
+                Button { withAnimation(Weight.fade) { open = true } } label: {
                     Label("Add your own", systemImage: "plus")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ember)
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 14).frame(minHeight: 34)
-                        .background(Capsule().strokeBorder(Ember.ember.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
+                        .quiet(Capsule())
                 }
                 .buttonStyle(.pressable)
                 .sensoryFeedback(.selection, trigger: open)
@@ -206,7 +206,7 @@ struct AddOwnChip: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { onAdd(String(t.prefix(40))) }
         text = ""
-        withAnimation(.easeOut(duration: 0.2)) { open = false }
+        withAnimation(Weight.fade) { open = false }
     }
 }
 

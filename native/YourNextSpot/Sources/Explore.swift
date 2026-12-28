@@ -810,14 +810,14 @@ struct ExploreView: View {
                 resultsPanel(list: list, top: top, full: h).readableColumn()
                 if typing { suggestions.readableColumn().transition(.opacity) }
             }
-            .animation(.easeOut(duration: 0.2), value: moved)
-            .animation(.easeOut(duration: 0.2), value: typing)
+            .animation(Weight.fade, value: moved)
+            .animation(Weight.fade, value: typing)
         }
         .safeAreaInset(edge: .top, spacing: 0) { bar.readableColumn() }
         .background(Theme.ground)
         .opacity(shown ? 1 : 0)
         .sensoryFeedback(.selection, trigger: taps)
-        .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
+        .onAppear { withAnimation(Weight.fade) { shown = true } }
         .task { await m.start() }
         .onChange(of: m.framing) { _, _ in frame() }
         .onChange(of: m.query) { _, _ in if !finder.query.isEmpty { finder.query = "" } }
@@ -846,7 +846,7 @@ struct ExploreView: View {
 
     /// Fades out, then goes.
     private func leave() {
-        withAnimation(.easeOut(duration: 0.2)) { shown = false }
+        withAnimation(Weight.fade) { shown = false }
         Task { try? await Task.sleep(for: .milliseconds(200)); close() }
     }
 
@@ -888,7 +888,7 @@ struct ExploreView: View {
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .emberSurface(Capsule())
+                .quiet(Capsule())
                 if typing {
                     Button("Cancel") { taps += 1; m.query = ""; typing = false }.buttonStyle(.textLink)
                 } else {
@@ -1086,9 +1086,9 @@ struct ExploreView: View {
                     Button {
                         taps += 1
                         selected = s.id
-                        if detent == .low { withAnimation(.easeOut(duration: 0.25)) { detent = .mid } }
+                        if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
                     } label: {
-                        pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(.easeOut(duration: 0.2), value: selected)
+                        pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(s.place.name)
@@ -1178,7 +1178,7 @@ struct ExploreView: View {
                         }
                         if !m.loading && list.isEmpty { empty }
                         if !vouched.isEmpty {
-                            Text(top == nil ? "With a vote" : "More with a vote").font(Typo.headline).foregroundStyle(Ember.ink)
+                            Text(top == nil ? "With a vote" : "More with a vote").font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink)
                                 .padding(.top, 24).padding(.bottom, 4)
                             ForEach(vouched) { s in row(s) }
                         }
@@ -1194,7 +1194,7 @@ struct ExploreView: View {
                 .scrollIndicators(.hidden)
                 .onChange(of: selected) { _, id in
                     guard let id else { return }
-                    withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .top) }
+                    withAnimation(Weight.fade) { proxy.scrollTo(id, anchor: .top) }
                 }
             }
         }
@@ -1205,7 +1205,7 @@ struct ExploreView: View {
         let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
         return VStack(alignment: .leading, spacing: 8) {
             if !sharing.isEmpty {
-                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(sharing) { f in
@@ -1295,7 +1295,7 @@ struct ExploreTopPick: View {
                     PlaceThumb(place: place, item: spot.item, size: CGSize(width: 900, height: 560), corner: 18, hero: true, googleMark: true)
                         .frame(height: 170)
                         .frame(maxWidth: .infinity)
-                    Text(place.name).font(Typo.display(26)).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(place.name).font(Typo.display(26)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1328,7 +1328,7 @@ struct ExploreTopPick: View {
             }
         }
         .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .sensoryFeedback(.selection, trigger: taps)
         .transition(.opacity)
         .id(spot.id)
@@ -1401,7 +1401,7 @@ struct ExploreRow: View {
                     PlaceThumb(place: spot.place, item: spot.item, size: CGSize(width: 140, height: 140), corner: 12)
                         .frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                         Text(Self.meta(spot, origin: origin)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                         if closedPlaces.isClosed(spot.place) {
                             ClosedForGoodLabel()
@@ -1468,11 +1468,11 @@ struct ExploreFade<Content: View>: View {
     var body: some View {
         content(fadeOut)
             .opacity(shown ? 1 : 0)
-            .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
+            .onAppear { withAnimation(Weight.fade) { shown = true } }
             .presentationBackground(.clear)
     }
     private func fadeOut() {
-        withAnimation(.easeOut(duration: 0.2)) { shown = false }
+        withAnimation(Weight.fade) { shown = false }
         Task { try? await Task.sleep(for: .milliseconds(200)); close() }
     }
 }
@@ -1481,7 +1481,7 @@ struct ExploreFade<Content: View>: View {
 /// Steady stand-ins while Apple and the server answer: the same size as what replaces them, so nothing jumps.
 enum ExplorePlaceholder {
     static var card: some View {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
+        RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
             .fill(Ember.wash)
             .frame(height: 210)
             .frame(maxWidth: .infinity)

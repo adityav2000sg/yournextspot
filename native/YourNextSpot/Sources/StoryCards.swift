@@ -321,7 +321,7 @@ struct StoryCard: View {
         HStack(spacing: 0) {
             Text("\(n)").font(S.bric(16)).opacity(0.6).frame(width: 28, alignment: .center)
             VStack(alignment: .leading, spacing: 2) {
-                Text(s.name).font(S.sans(13, .semibold)).lineLimit(1)
+                Text(s.name).font(S.sans(13, .semibold)).lineLimit(4).minimumScaleFactor(0.75)
                 HStack(spacing: 4) {
                     Circle().fill(dot(s.kind)).frame(width: 4, height: 4)
                     Text(loc(s.kind.single)).font(S.sans(8.5)).opacity(0.62)

@@ -17,6 +17,8 @@ struct SearchAddView: View {
     /// Surprise me: the full-screen reveal.
     @State private var surprise = false
     @State private var note: String?
+    /// A copied link is being opened.
+    @State private var readingLink = false
     @State private var nearTitle = String(localized: "Near you")
     @State private var expanded: Set<String> = []
     /// "Your visits" shows five until you ask for the rest; a new search starts at five again.
@@ -39,12 +41,12 @@ struct SearchAddView: View {
                     field
                     filters
                     if let note {
-                        Label(note, systemImage: "info.circle").font(Typo.secondary).foregroundStyle(.secondary)
+                        Label(note, systemImage: "info.circle").font(Typo.secondary).foregroundStyle(Ember.ink2)
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
                         emptyState
-                        if apple.loading && apple.nearbyItems.isEmpty { SearchingPulse(city: nil) }
+                        if readingLink || (apple.loading && apple.nearbyItems.isEmpty) { SearchingPulse(city: nil) }
                         let near = apple.nearbyItems.filter { filter == nil || Place(item: $0).experience == filter }
                         if !near.isEmpty {
                             ResultGroup(title: nearTitle) {
@@ -67,17 +69,17 @@ struct SearchAddView: View {
                         }
                         if apple.locationDenied {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
-                                .font(Typo.secondary).foregroundStyle(.secondary)
+                                .font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                     } else {
                         results
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 32)
-                .animation(.snappy, value: apple.loading)
-                .animation(.snappy, value: filter)
+                .animation(Weight.settle, value: apple.loading)
+                .animation(Weight.settle, value: filter)
                 .readableColumn()
             }
             .scrollDismissesKeyboard(.interactively)
@@ -104,6 +106,8 @@ struct SearchAddView: View {
                 if filter == nil { filter = startFilter }
                 apple.setRegion(center: store.city.center, span: store.city.span)
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
+                // Checks on a simulator: -pasteLink <link> does what Paste a link does, without the clipboard.
+                if Launch.once("-pasteLink"), let l = Launch.value("-pasteLink") { open(link: l) }
             }
         }
         .sessionErrors()
@@ -116,32 +120,35 @@ struct SearchAddView: View {
     private var field: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
-                .foregroundStyle(focused ? Ember.ember : .secondary)
+                .foregroundStyle(focused ? Ember.ink : Ember.ink2)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
             TextField("A spot, a city, or a dish you had", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
-                Button { withAnimation(.snappy) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                Button { withAnimation(Weight.settle) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ember.ink3) }
                     .accessibilityLabel("Clear search")
                     .transition(.opacity)
             }
         }
         .padding(.horizontal, 16)
         .frame(height: 54)
-        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Ember.ember : .clear, lineWidth: 1.5))
-        .shadow(color: Ember.glow.opacity(focused ? 0.25 : 0), radius: 14, y: 4)
-        .animation(.easeOut(duration: 0.25), value: focused)
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(focused ? Ember.ink : .clear, lineWidth: 1.5))
+        .animation(Weight.fade, value: focused)
         .padding(.top, 8)
     }
 
-    /// Everything fits on one line, nothing cut off at the edge. "Near me" is the pin at the end.
+    /// "Near me" is the pin at the end. Every word is written out in full: when they don't all fit (a small phone, big
+    /// text, a longer language) the row wraps instead of cutting one short.
     private var filters: some View {
-        HStack(spacing: 8) {
-            Button { filter = nil } label: { TagChip(text: String(localized: "All"), selected: filter == nil) }
-            ForEach(Experience.allCases) { e in
-                Button { filter = e } label: { TagChip(text: e.name, color: e.color, selected: filter == e) }
+        HStack(alignment: .top, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                kinds(spacing: 8, inset: 14)
+                kinds(spacing: 6, inset: 11)
+                kinds(spacing: 4, inset: 9)
+                FlowLayout(spacing: 8) { kindButtons(inset: 14) }
             }
+            .padding(.vertical, 5)   // level with the pin, whose touch area is taller
             Spacer(minLength: 0)
             Button { note = nil; nearTitle = String(localized: "Near you"); apple.query = ""; apple.findNearby() } label: {
                 Image(systemName: "location.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
@@ -152,6 +159,19 @@ struct SearchAddView: View {
         }
         .buttonStyle(.pressable)
         .lineLimit(1)
+    }
+
+    private func kinds(spacing: CGFloat, inset: CGFloat) -> some View {
+        HStack(spacing: spacing) { kindButtons(inset: inset) }.fixedSize()
+    }
+
+    private func kindButtons(inset: CGFloat) -> some View {
+        Group {
+            Button { filter = nil } label: { Chip(text: String(localized: "All"), selected: filter == nil, inset: inset) }
+            ForEach(Experience.allCases) { e in
+                Button { filter = e } label: { Chip(text: e.name, selected: filter == e, inset: inset) }
+            }
+        }
     }
 
     private var indexMatches: [Place] {
@@ -279,7 +299,7 @@ struct SearchAddView: View {
                         .staggerIn(i)
                 }
                 if history.count > 5 && !allVisits {
-                    Button { withAnimation(.easeOut(duration: 0.2)) { allVisits = true } } label: {
+                    Button { withAnimation(Weight.fade) { allVisits = true } } label: {
                         Text("Show all \(history.count)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
@@ -305,7 +325,7 @@ struct SearchAddView: View {
                         .staggerIn(i)
                     } else {
                         OutletGroupRow(group: g, here: apple.here, open: expanded.contains(g.id)) {
-                            withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                            withAnimation(Weight.settle) {
                                 if expanded.contains(g.id) { expanded.remove(g.id) } else { expanded.insert(g.id) }
                             }
                         }
@@ -326,16 +346,16 @@ struct SearchAddView: View {
             }
           }
             Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .font(Typo.caption).foregroundStyle(Ember.ink2)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 if !Connectivity.shared.online {
                     // Offline, Apple Maps can't search: don't pretend the place doesn't exist.
                     Text("You're offline").font(Typo.title)
-                    Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
                     Text("Nothing called that. Yet.").font(Typo.title)
-                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
             .padding(.top, 8)
@@ -393,9 +413,9 @@ struct SearchAddView: View {
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.inside) {
                     HStack {
-                        Text("You were after").font(Typo.headline)
+                        Text("You were after").font(Typo.section).tracking(-0.4)
                         Spacer()
-                        Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(.secondary)
+                        Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     FlowLayout(spacing: 8) {
                         ForEach(recent, id: \.self) { r in
@@ -434,7 +454,7 @@ struct SearchAddView: View {
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
                 }
                 .padding(16)
-                .emberFill(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .emberFill(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
             .staggerIn(0)
             HStack(spacing: 10) {
@@ -456,19 +476,31 @@ struct SearchAddView: View {
 
     private func pasteLink() {
         note = nil
-        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+        let board = UIPasteboard.general
+        guard let text = (board.string ?? board.url?.absoluteString)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             note = String(localized: "Copy a link first, then tap Paste a link."); return
         }
-        let found = LinkParser.parse(text)
-        if let coord = found.coord {
-            Task {
-                if let name = found.name, let hit = await apple.search(name, near: coord).first { path.append(.place(Place(item: hit))) }
-                else { nearTitle = String(localized: "Around that link"); await apple.nearby(coord) }
+        open(link: text)
+    }
+
+    private func open(link text: String) {
+        guard !readingLink else { return }
+        focused = false
+        readingLink = true
+        Task {
+            defer { readingLink = false }
+            let found = await MapsLink.read(text)
+            if let item = await apple.spot(found) {
+                path.append(.place(Place(item: item)))
+            } else if let name = found.name, !found.isAddress || found.coord == nil {
+                apple.query = [name, found.city].compactMap { $0 }.joined(separator: " ")
+            } else if let coord = found.coord {
+                nearTitle = String(localized: "Around that link"); await apple.nearby(coord)
+                // A pin with nothing to eat or drink around it: say so instead of showing an empty page.
+                if apple.nearbyItems.isEmpty { note = String(localized: "Couldn't read a place from that link. Type the name instead.") }
+            } else {
+                note = String(localized: "Couldn't read a place from that link. Type the name instead.")
             }
-        } else if let name = found.name {
-            apple.query = name
-        } else {
-            note = String(localized: "Couldn't read a place from that link. Type the name instead.")
         }
     }
 
@@ -494,32 +526,6 @@ struct SearchAddView: View {
         nearTitle = String(localized: "Where that photo was taken")
         await apple.nearby(CLLocationCoordinate2D(latitude: lat, longitude: lng))
         if apple.nearbyItems.isEmpty { note = String(localized: "Nothing to eat or drink right where that was taken.") }
-    }
-}
-
-/// Pulls a place name and/or coordinates out of a shared Apple Maps or Google Maps link.
-enum LinkParser {
-    static func parse(_ text: String) -> (name: String?, coord: CLLocationCoordinate2D?) {
-        guard let url = URL(string: text), url.scheme?.hasPrefix("http") == true,
-              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return (text.count < 80 ? text : nil, nil)
-        }
-        let q = Dictionary((comps.queryItems ?? []).compactMap { i in i.value.map { (i.name, $0) } }, uniquingKeysWith: { a, _ in a })
-        var name = q["q"] ?? q["query"] ?? q["name"]
-        var coord: CLLocationCoordinate2D?
-        func pair(_ s: String) -> CLLocationCoordinate2D? {
-            let n = s.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
-            return n.count >= 2 ? CLLocationCoordinate2D(latitude: n[0], longitude: n[1]) : nil
-        }
-        if let ll = q["ll"] ?? q["sll"] ?? q["coordinate"] { coord = pair(ll) }
-        // Google: /maps/place/Name+Here/@1.28,103.84,17z
-        let parts = url.path.split(separator: "/").map(String.init)
-        if let i = parts.firstIndex(of: "place"), i + 1 < parts.count {
-            name = name ?? parts[i + 1].replacingOccurrences(of: "+", with: " ").removingPercentEncoding
-        }
-        if let at = parts.first(where: { $0.hasPrefix("@") }) { coord = coord ?? pair(String(at.dropFirst())) }
-        if let n = name, let c = pair(n) { coord = coord ?? c; name = nil }
-        return (name, coord)
     }
 }
 
@@ -587,11 +593,11 @@ struct ResultGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            Text(title).font(Typo.headline)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { content }
                 .padding(.bottom, -1)   // hide the last row's divider under the card's edge
-                .background(Ember.ink.opacity(0.045))
-                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .clipShape(Corner.shape(Corner.card))
+                .emberSurface(Corner.shape(Corner.card))
         }
     }
 }
@@ -608,20 +614,20 @@ struct ResultRow: View {
                     if neutral {
                         Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Color.secondary)
                     } else {
-                        experience.glyph().frame(width: 18, height: 18)
+                        experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
                     }
                 }
                 .frame(width: 38, height: 38)
-                .background((neutral ? Color.gray : experience.color).opacity(0.12), in: Circle())
+                .quiet(Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
+                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
-            Divider().padding(.leading, 66)
+            Hairline().padding(.leading, 66)
         }
         .contentShape(Rectangle())
     }
@@ -689,24 +695,18 @@ struct PlaceResultRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12)
+                PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12, badge: true)
                     .frame(width: 56, height: 56)
-                    .overlay(alignment: .bottomTrailing) {
-                        place.experience.glyph(color: place.experience.onColor).frame(width: 11, height: 11)
-                            .frame(width: 22, height: 22).background(place.experience.color, in: Circle())
-                            .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
-                            .offset(x: 5, y: 5)
-                    }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
             }
             .padding(.leading, outlet ? 28 : 14).padding(.trailing, 14).padding(.vertical, 10)
-            Divider().padding(.leading, outlet ? 98 : 84)
+            Hairline().padding(.leading, outlet ? 98 : 84)
         }
         .contentShape(Rectangle())
     }
@@ -728,16 +728,16 @@ struct OutletGroupRow: View {
                         }
                         PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
                             .frame(width: 56, height: 56)
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
+                            .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
                     }
                     .frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4)
+                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -774,16 +774,16 @@ struct SearchingPulse: View {
             .frame(height: 150)
             TimelineView(.periodic(from: .now, by: 1.5)) { t in
                 let i = Int(t.date.timeIntervalSinceReferenceDate / 1.5) % lines.count
-                Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
+                Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
                     .id(i).transition(still ? .opacity : .push(from: .bottom))
-                    .animation(.snappy, value: i)
+                    .animation(Weight.settle, value: i)
             }
             .frame(height: 22)
             .clipped()
             VStack(spacing: 10) {
                 ForEach(0..<3, id: \.self) { i in
                     HStack(spacing: 14) {
-                        Shimmer().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Shimmer().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         VStack(alignment: .leading, spacing: 8) {
                             Shimmer().frame(width: 150 - CGFloat(i) * 20, height: 12).clipShape(Capsule())
                             Shimmer().frame(width: 100, height: 10).clipShape(Capsule())
@@ -808,9 +808,9 @@ struct WayTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
-                .foregroundStyle(hero ? Ember.ember : .white)
+                .foregroundStyle(hero ? Ember.yes : Ember.ink)
                 .frame(width: 34, height: 34)
-                .background { if hero { Circle().fill(.white) } else { EmberFill(shape: Circle(), glow: false) } }
+                .background { if hero { Circle().fill(.white) } else { Circle().fill(Ember.wash) } }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)
@@ -818,6 +818,6 @@ struct WayTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) } else { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Ember.solidGlass) } }
+        .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) } else { RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.solidGlass) } }
     }
 }

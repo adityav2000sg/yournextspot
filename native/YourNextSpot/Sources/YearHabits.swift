@@ -224,16 +224,16 @@ struct YearHabitsView: View {
             HStack(alignment: .firstTextBaseline) {
                 EmberTitle(title: month.map { cal.standaloneMonthSymbols[$0 - 1] } ?? String(localized: "Month by month"))
                 Spacer(minLength: 8)
-                if month != nil { TextLink(title: String(localized: "Whole year"), chevron: false) { withAnimation(.easeOut(duration: 0.2)) { month = nil } } }
+                if month != nil { TextLink(title: String(localized: "Whole year"), chevron: false) { withAnimation(Weight.fade) { month = nil } } }
             }
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(0..<12, id: \.self) { m in
                     let on = month == nil || month == m + 1
-                    Button { withAnimation(.easeOut(duration: 0.2)) { month = month == m + 1 ? nil : m + 1 } } label: {
+                    Button { withAnimation(Weight.fade) { month = month == m + 1 ? nil : m + 1 } } label: {
                         VStack(spacing: 6) {
                             HStack(alignment: .bottom, spacing: 2) {
                                 Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)
-                                Capsule().fill(d.months[m].now > 0 ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Ember.ink.opacity(0.12))).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
+                                Capsule().fill(d.months[m].now > 0 ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.ink.opacity(0.12))).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
                             }
                             .frame(height: 92, alignment: .bottom)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, month == m + 1 ? .bold : .regular, cap: 1.3)
@@ -292,7 +292,7 @@ struct YearHabitsView: View {
                 HStack(spacing: 14) {
                     PlaceThumb(place: f.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 52, height: 52)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                        Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text([f.rating.word, String(localized: "\(f.visits) visits")].joined(separator: " · ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 0)

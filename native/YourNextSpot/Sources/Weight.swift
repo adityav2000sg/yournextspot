@@ -13,6 +13,8 @@ enum Weight {
     static let settle = Animation.spring(response: 0.45, dampingFraction: 0.82)
     /// Going down: quick and firm.
     static let give = Animation.spring(response: 0.2, dampingFraction: 0.9)
+    /// Things appearing, disappearing and changing colour in place.
+    static let fade = Animation.easeOut(duration: 0.22)
     static let pressScale: CGFloat = 0.97
     static let pressDarken: Double = -0.05
 }

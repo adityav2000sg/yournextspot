@@ -40,7 +40,7 @@ struct VerdictsView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
-        .onAppear { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
+        .onAppear { withAnimation(Weight.fade) { shown = true } }
     }
 
     /// The poster line: what kind of critic these verdicts make you.
@@ -56,9 +56,9 @@ struct VerdictsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { kind = nil; locked = nil } } label: { Chip(text: String(localized: "Overall"), selected: kind == nil) }
+                Button { withAnimation(Weight.settle) { kind = nil; locked = nil } } label: { Chip(text: String(localized: "Overall"), selected: kind == nil) }
                 ForEach(kinds) { e in
-                    Button { withAnimation(.snappy) { kind = e; locked = nil } } label: { Chip(text: e.name, selected: kind == e) }
+                    Button { withAnimation(Weight.settle) { kind = e; locked = nil } } label: { Chip(text: e.name, selected: kind == e) }
                 }
             }
         }
@@ -92,7 +92,7 @@ struct VerdictsView: View {
                     }
                 }
             }
-            .animation(.snappy(duration: 0.2), value: focus)
+            .animation(Weight.fade, value: focus)
 
             Chart {
                 ForEach(Rating.allCases) { r in
@@ -124,7 +124,7 @@ struct VerdictsView: View {
                             SpatialTapGesture().onEnded { t in
                                 let x = t.location.x - (proxy.plotFrame.map { g[$0].origin.x } ?? 0)
                                 if let s: String = proxy.value(atX: x), let r = Rating.allCases.first(where: { $0.short == s }) {
-                                    withAnimation(.snappy) { locked = locked == r ? nil : r }
+                                    withAnimation(Weight.settle) { locked = locked == r ? nil : r }
                                 }
                             }
                         )
@@ -164,7 +164,7 @@ struct VerdictsView: View {
                                 HStack(spacing: 12) {
                                     PlaceThumb(place: s.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
+                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                                         Text([loc(s.place.experience.single), (s.place.areaName ?? s.place.area).ifEmpty(s.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                                             .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                         Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: " · "))
@@ -209,10 +209,11 @@ struct VerdictsView: View {
                         Text("\(c.reduce(0, +)) visits").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                     GeometryReader { g in
+                        let gaps = CGFloat(max(0, c.filter { $0 > 0 }.count - 1)) * 2
                         HStack(spacing: 2) {
                             ForEach(Rating.allCases) { r in
                                 let n = c[r.rawValue - 1]
-                                if n > 0 { Rectangle().fill(r.color).frame(width: max(3, (g.size.width - 8) * CGFloat(n) / CGFloat(total))) }
+                                if n > 0 { Rectangle().fill(r.color).frame(width: max(3, (g.size.width - gaps) * CGFloat(n) / CGFloat(total))) }
                             }
                         }
                     }

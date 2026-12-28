@@ -83,7 +83,7 @@ extension Crews {
             if (200..<300).contains(status) {
                 guard let r = try? JSONDecoder.api.decode(Out.self, from: data) else { throw APIError.decoding }
                 InviteWaiting.clear(code: ask.code)
-                if r.joined != false { store.banner = String(localized: "You're in \(r.name).") }
+                if r.joined != false { store.banner = String(localized: "You're in the \(r.name) crew.") }
                 await load()
                 await loadDetail(r.crewId)
                 await store.pullFriends()

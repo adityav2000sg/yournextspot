@@ -1206,7 +1206,7 @@ private struct FriendsStep: View {
     @State private var joined = false
 
     private var invitedTitle: String {
-        if let c = crew?.crew { return joined ? String(localized: "You're in \(c.name).") : String(localized: "Join \(c.name)") }
+        if let c = crew?.crew { return joined ? String(localized: "You're in the \(c.name) crew.") : String(localized: "Join \(c.name)") }
         return inviter.map { String(localized: "\($0)'s already here.") } ?? String(localized: "Your friend's already here.")
     }
     private var invitedText: String {

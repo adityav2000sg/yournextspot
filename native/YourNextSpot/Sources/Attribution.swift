@@ -13,6 +13,12 @@ enum Attribution {
         UserDefaults.standard.set([source, ref ?? ""], forKey: firstKey)
     }
 
+    /// An invite pasted on the first screen counts like the link it came from.
+    static func noteInvite(_ code: String) {
+        guard UserDefaults.standard.stringArray(forKey: firstKey) == nil else { return }
+        UserDefaults.standard.set(["invite", String(code.prefix(120))], forKey: firstKey)
+    }
+
     /// yournextspot://invite/CODE or https://…/invite/CODE (and /u/CODE), /o/TOKEN, /l/TOKEN, /best/CITY, /h/TOKEN,
     /// /loved/ID or /spots/SLUG, /showdown/CODE. Anything else isn't a source.
     static func parse(_ url: URL) -> (String, String?)? {

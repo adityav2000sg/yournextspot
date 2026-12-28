@@ -96,6 +96,8 @@ final class Crews: ObservableObject {
     @Published private(set) var detailFailed: Set<String> = []
 
     static let maxMembers = 20
+    /// A crew just started with nobody picked: its page opens the share sheet with its link, once.
+    var shareOnOpen: String?
 
     /// You, as a crew member.
     var me: Friend {
@@ -145,11 +147,11 @@ final class Crews: ObservableObject {
             all.insert(CrewSummary(id: id, name: name, members: members, places: 0, nextPicker: me), at: 0)
             return id
         }
-        struct Body: Encodable { let name: String; let memberIds: [String] }
+        struct Body: Encodable { let name: String; let memberIds: [String]; let link: Bool? }
         struct Out: Decodable { let id: String }
         var made: String?
         let ok = await Store.shared.saving(String(localized: "Couldn't start the crew.")) { [weak self] in
-            let r: Out = try await API.call("POST", "/crews", body: Body(name: name, memberIds: memberIds))
+            let r: Out = try await API.call("POST", "/crews", body: Body(name: name, memberIds: memberIds, link: memberIds.isEmpty ? true : nil))
             made = r.id
             await self?.load()
         }
@@ -272,8 +274,14 @@ final class Crews: ObservableObject {
 
 struct CrewsSection: View {
     @ObservedObject private var crews = Crews.shared
-    @State private var creating = false
+    @EnvironmentObject var store: Store
+    /// The page's own state: this section moves when your first friend turns up, and an open sheet mustn't close with it.
+    @Binding var creating: Bool
     var onOpen: (String) -> Void
+    private var pitch: String {
+        store.friends.isEmpty ? String(localized: "Name it, drop one link in the group chat, and everyone's in. No friends needed yet.")
+                              : String(localized: "The people you always eat with: a shared list, a group taste match and whose turn it is to pick")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -286,7 +294,7 @@ struct CrewsSection: View {
                     ForEach(crews.all) { c in row(c) }
                     Button { creating = true } label: {
                         EmberRowLabel(icon: "person.3.fill", title: crews.all.isEmpty ? String(localized: "Start a crew") : String(localized: "Start another crew"),
-                                      subtitle: crews.all.isEmpty ? String(localized: "The people you always eat with: a shared list, a group taste match and whose turn it is to pick") : nil)
+                                      subtitle: crews.all.isEmpty ? pitch : nil)
                     }
                     .buttonStyle(.row)
                 }
@@ -296,9 +304,6 @@ struct CrewsSection: View {
             }
         }
         .task { await crews.load() }
-        .sheet(isPresented: $creating) {
-            CrewCreateSheet { id in onOpen(id) }
-        }
     }
 
     private func row(_ c: CrewSummary) -> some View {
@@ -386,7 +391,8 @@ struct CrewCreateSheet: View {
     @State private var saving = false
     @FocusState private var naming: Bool
 
-    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !chosen.isEmpty && !saving }
+    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !saving }
+    private var friends: [Friend] { Launch.has("-noFriends") && AppConfig.demo ? [] : store.friends }
 
     var body: some View {
         NavigationStack {
@@ -407,11 +413,13 @@ struct CrewCreateSheet: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Who's in"), count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
-                        if store.friends.isEmpty {
-                            Text("Add friends first. A crew is made of people who've said yes to you.")
+                        if friends.isEmpty {
+                            Text("Name it, then drop the link in your group chat.")
                                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         } else {
-                            CrewPeopleGrid(friends: store.friends, chosen: $chosen, limit: Crews.maxMembers - 1)
+                            Text("Pick friends now, or skip it and drop the link in your group chat.")
+                                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            CrewPeopleGrid(friends: friends, chosen: $chosen, limit: Crews.maxMembers - 1)
                         }
                     }
                 }
@@ -443,6 +451,7 @@ struct CrewCreateSheet: View {
         saving = true
         defer { saving = false }
         guard let id = await crews.create(name: name, memberIds: Array(chosen)) else { return }
+        if chosen.isEmpty { crews.shareOnOpen = id }
         dismiss()
         onCreated(id)
     }
@@ -459,6 +468,7 @@ struct CrewView: View {
     @State private var renaming = false
     @State private var addingPeople = false
     @State private var confirmingLeave = false
+    @State private var confirmingLinkOff = false
     @State private var leaving = false
     @State private var passing = false
     @State private var turns = 0
@@ -490,6 +500,13 @@ struct CrewView: View {
             }
         }
         .task { await crews.loadDetail(crewId) }
+        .task {
+            guard crews.shareOnOpen == crewId else { return }
+            crews.shareOnOpen = nil
+            // Once the Start a crew sheet has gone: a share sheet can't open over one that's closing.
+            try? await Task.sleep(for: .milliseconds(700))
+            await crews.share(crewId)
+        }
         .refreshable { await crews.loadDetail(crewId) }
         .sheet(isPresented: $adding) { CrewAddPlaceSheet(crewId: crewId).environmentObject(store) }
         .sheet(isPresented: $renaming) { CrewRenameSheet(crewId: crewId, name: crew?.name ?? "") }
@@ -503,6 +520,8 @@ struct CrewView: View {
                 leaveConfirm(c).padding(.bottom, 20).transition(.opacity).id("leave")
             }
             header(c)
+            // A crew that's still filling up: the link is the next thing to do.
+            if c.members.count < 4 { CrewLinkButton(crewId: crewId).padding(.top, 20) }
             whoseTurn(c).padding(.top, 36)
             theList(c).padding(.top, 40)
             if !pins(c).isEmpty { theMap(c).padding(.top, 40) }
@@ -688,16 +707,23 @@ struct CrewView: View {
 
     private func menu(_ c: CrewDetail) -> some View {
         Menu {
+            Button { Task { await crews.share(crewId) } } label: { Label("Send the link to the group chat", systemImage: "square.and.arrow.up") }
+                .disabled(c.members.count >= Crews.maxMembers)
             Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
             Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }
                 .disabled(c.members.count >= Crews.maxMembers)
             Divider()
+            Button { confirmingLinkOff = true } label: { Label("Turn off the link", systemImage: "link.badge.minus") }
             Button(role: .destructive) { confirmingLeave = true } label: { Label("Leave crew", systemImage: "rectangle.portrait.and.arrow.right") }
         } label: {
             Image(systemName: "ellipsis").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("Crew options")
+        .confirmationDialog("Turn off the crew's link?", isPresented: $confirmingLinkOff, titleVisibility: .visible) {
+            Button("Turn off the link", role: .destructive) { Task { await crews.turnOffLink(crewId) } }
+            Button("Keep it on", role: .cancel) {}
+        } message: { Text("Links already sent stop working. Everyone in the crew stays in, and you can send a new link any time.") }
     }
 
     private func leaveConfirm(_ c: CrewDetail) -> some View {
@@ -856,11 +882,12 @@ struct CrewAddPeopleSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if room > 0 { CrewLinkButton(crewId: crewId) }
                     if free.isEmpty {
-                        Text("Every friend you've got is in already. Add more friends, then bring them in.")
+                        Text("Anyone who opens the link is in, friend or not. Every friend you've got is in already.")
                             .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("Only your friends can go in. They get a notification that they're in.")
+                        Text("Anyone who opens the link is in. Or add friends yourself: they get a notification that they're in.")
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         CrewPeopleGrid(friends: free, chosen: $chosen, limit: room)
                     }

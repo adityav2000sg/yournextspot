@@ -229,13 +229,19 @@ struct OnboardingView: View {
 private struct HookStep: View {
     var start: () -> Void
     var signIn: () -> Void
-    @State private var invite: (code: String, key: String?)? = HookStep.waiting
+    @State private var invite: InviteAsk? = HookStep.waiting
     @State private var inviter: String?
+    /// The crew the link leads into, once the server has said.
+    @State private var crew: CrewLinkInfo?
     @State private var mayPaste = false
 
-    static var waiting: (code: String, key: String?)? {
-        guard let s = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let c = s.first, !c.isEmpty else { return nil }
-        return (c, s.count > 1 && !s[1].isEmpty ? s[1] : nil)
+    private static var waiting: InviteAsk? {
+        AppConfig.demo && Launch.has("-crewInvite") ? InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") : InviteWaiting.ask
+    }
+    private var startTitle: String {
+        if let c = crew?.crew { return String(localized: "Join \(c.name)") }
+        guard invite != nil else { return String(localized: "Start my list") }
+        return inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")
     }
 
     /// The spot the verdict card is showing; its pin glows on the map.
@@ -280,7 +286,10 @@ private struct HookStep: View {
                         .padding(.leading, 6).padding(.trailing, 18).frame(height: 56)
                         .glass(Capsule())
                         .transition(.opacity)
-                        .task(id: invite.code) { inviter = await InviterFace.name(invite.code) }
+                        .task(id: invite) {
+                            crew = nil
+                            if let t = invite.crew, let c = await CrewLinkInfo.load(t) { inviter = c.first; crew = c } else { inviter = await InviterFace.name(invite.code) }
+                        }
                     }
                     VStack(alignment: .leading, spacing: -6) {
                         Text("Never forget").foregroundStyle(Ember.ink)
@@ -293,13 +302,13 @@ private struct HookStep: View {
                     Text("The restaurants, cafés and bars you loved, ranked by you, in every city you've been.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 6) {
-                        EmberButton(title: invite == nil ? String(localized: "Start my list") : (inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")), height: 58) { start() }
+                        EmberButton(title: startTitle, height: 58) { start() }
                         if invite == nil && mayPaste {
                             // A link copied from Messages before the install: one tap to bring it in.
                             PasteButton(payloadType: String.self) { strings in
-                                guard let found = strings.lazy.compactMap(HookStep.parse).first else { return }
+                                guard let found = strings.lazy.compactMap({ InviteAsk(text: $0) }).first else { return }
                                 Task { @MainActor in
-                                    UserDefaults.standard.set([found.code, found.key ?? ""], forKey: "invite.waiting")
+                                    InviteWaiting.save(found)
                                     buzz(.medium)
                                     withAnimation(.easeOut(duration: 0.4)) { invite = found }
                                 }
@@ -323,6 +332,10 @@ private struct HookStep: View {
         // The hook is a poster: night in both modes, like the share cards (and the status bar with it).
         .sameInBothModes()
         .preferredColorScheme(.dark)
+        // The link that opened Chili can land just after this screen does.
+        .onReceive(NotificationCenter.default.publisher(for: InviteWaiting.changed).receive(on: RunLoop.main)) { _ in
+            if invite != InviteWaiting.ask { withAnimation(.easeOut(duration: 0.4)) { invite = InviteWaiting.ask } }
+        }
         .task {
             guard !AppConfig.demo, !still else { return }
             // The pins light first, then the verdicts start.
@@ -339,17 +352,6 @@ private struct HookStep: View {
                 withAnimation(.easeOut(duration: 0.4)) { mayPaste = true }
             }
         }
-    }
-
-    /// An invite link (chili's web link or the app's own) to its code and key.
-    static func parse(_ s: String) -> (code: String, key: String?)? {
-        guard let r = s.range(of: #"(https?://\S+/invite/[A-Za-z0-9]+\S*|yournextspot://invite/[A-Za-z0-9]+\S*)"#, options: .regularExpression),
-              let url = URL(string: String(s[r])) else { return nil }
-        let parts = url.pathComponents.filter { $0 != "/" }
-        let code = url.host() == "invite" ? parts.first : parts.firstIndex(of: "invite").flatMap { parts.indices.contains($0 + 1) ? parts[$0 + 1] : nil }
-        guard let code, !code.isEmpty else { return nil }
-        let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "k" }?.value
-        return (code.uppercased(), key)
     }
 }
 
@@ -1196,20 +1198,32 @@ private struct FriendsStep: View {
     @State private var codeNote: String?
     @FocusState private var typing: Bool
 
-    /// The invite that brought you here, if one did: (code, key).
-    private var invite: (code: String, key: String?)? {
-        guard let s = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let c = s.first, !c.isEmpty else { return nil }
-        return (c, s.count > 1 && !s[1].isEmpty ? s[1] : nil)
-    }
+    /// The invite that brought you here, if one did. Read once: accepting it clears it, and this page stays put.
+    @State private var invite: InviteAsk? = AppConfig.demo && Launch.has("-crewInvite") ? InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") : InviteWaiting.ask
     @State private var inviter: String?
+    @State private var crew: CrewLinkInfo?
     @State private var befriended = false
+    @State private var joined = false
+
+    private var invitedTitle: String {
+        if let c = crew?.crew { return joined ? String(localized: "You're in \(c.name).") : String(localized: "Join \(c.name)") }
+        return inviter.map { String(localized: "\($0)'s already here.") } ?? String(localized: "Your friend's already here.")
+    }
+    private var invitedText: String {
+        if let c = crew?.crew, !befriended {
+            let who = crew?.first ?? String(localized: "Your friend")
+            return session.user == nil ? String(localized: "You'll be in the moment you're signed in: friends with \(who), with a shared list, a map and whose turn it is to pick.")
+                                       : String(localized: "Getting you into \(c.name)…")
+        }
+        if joined { return String(localized: "A shared list, a map of where you've all been, and whose turn it is to pick.") }
+        return session.user == nil ? String(localized: "You'll be friends the moment you're signed in. Their spots, verdicts and the where-should-we-go debate, all here.")
+                                   : befriended ? String(localized: "You're friends now. Their spots are on your map.") : String(localized: "Making you friends…")
+    }
 
     var body: some View {
         if let invite {
             // Invited: you're friends with whoever sent it, no code to type.
-            StepScaffold(kicker: String(localized: "Your people"), title: inviter.map { String(localized: "\($0)'s already here.") } ?? String(localized: "Your friend's already here."),
-                         text: session.user == nil ? String(localized: "You'll be friends the moment you're signed in. Their spots, verdicts and the where-should-we-go debate, all here.")
-                                                   : befriended ? String(localized: "You're friends now. Their spots are on your map.") : String(localized: "Making you friends…")) {
+            StepScaffold(kicker: String(localized: "Your people"), title: invitedTitle, text: invitedText) {
                 HStack(spacing: -16) {
                     InviterFace(name: inviter, size: 84)
                     MyFace(size: 84).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 4))
@@ -1217,15 +1231,19 @@ private struct FriendsStep: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
                 .aura(0.6, size: 300)
-                codeCard
+                // One invite waits at a time: a typed code would push the crew's out.
+                if invite.crew == nil { codeCard }
             } footer: {
                 PrimaryButton(title: String(localized: "Continue")) { next() }
             }
             .task {
-                inviter = await InviterFace.name(invite.code)
-                if session.user != nil, !befriended {
-                    UserDefaults.standard.removeObject(forKey: "invite.waiting")
-                    await store.acceptInvite(invite.code, key: invite.key)
+                if let t = invite.crew, let c = await CrewLinkInfo.load(t) { inviter = c.first; crew = c } else { inviter = await InviterFace.name(invite.code) }
+                guard session.user != nil, !befriended else { return }
+                if invite.crew != nil {
+                    // In: its page is where onboarding ends.
+                    if let id = await Crews.shared.join(invite) { AppRouter.shared.show(crew: id); withAnimation { joined = true; befriended = true } }
+                    else if InviteWaiting.ask == nil { withAnimation { crew = nil; befriended = true } }   // full or run out: friends all the same
+                } else if await store.acceptInvite(invite.code, key: invite.key) {
                     withAnimation { befriended = true }
                 }
             }
@@ -1335,7 +1353,7 @@ private struct FriendsStep: View {
             withAnimation { codeNote = String(localized: "Request sent to \(c).") }
         } else {
             // The same place an invite link opened before sign-in waits: it lands once you're in.
-            UserDefaults.standard.set([c, ""], forKey: "invite.waiting")
+            InviteWaiting.save(InviteAsk(code: c, key: nil))
             withAnimation { codeNote = String(localized: "Saved. It goes through the moment you sign in.") }
         }
     }

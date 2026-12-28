@@ -512,6 +512,7 @@ struct OutingInviteSheet: View {
     }
 
     private func yes(_ o: Outing) {
+        WaitingAnswers.shared.keep("invite|" + o.id)
         switch outings.accept(o) {
         // Joined up with the visit you'd logged yourself: nothing left to do here.
         case .linked: dismiss()

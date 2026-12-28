@@ -137,8 +137,9 @@ enum WaitingInbox {
             return a.item.date! > b.item.date!
         }
 
-        // The ones you've said yes to and put off rating wait below the questions. A row you've just ticked stays put.
-        func putOff(_ i: WaitingItem) -> Bool { i.confirmed && !WaitingAnswers.shared.rating.contains(i.id) }
+        // The ones you said yes to on another day and never rated wait below the questions. Nothing moves while you're
+        // looking: a row ticked since the app opened keeps its place, and one further down opens where it is.
+        func putOff(_ i: WaitingItem) -> Bool { i.confirmed && !WaitingAnswers.shared.kept.contains(i.id) }
         let all = dated.map(\.item)
         var out = all.filter { !putOff($0) }
         out += store.incoming.map { WaitingItem(id: "friend|" + $0.id, kind: .friend($0), date: nil) }
@@ -215,6 +216,8 @@ final class WaitingAnswers: ObservableObject {
     static let shared = WaitingAnswers()
     /// Just ticked: the verdicts are showing under the row.
     @Published private(set) var rating: Set<String> = []
+    /// Ticked since the app opened: these keep their place in the list, rated or put off.
+    @Published private(set) var kept: Set<String> = []
     /// Just crossed out: a few seconds to take it back before it's final.
     @Published private(set) var leaving: Set<String> = []
     /// Calendar meals and stays you said yes to and haven't rated. A friend's visit keeps this on the server.
@@ -232,6 +235,7 @@ final class WaitingAnswers: ObservableObject {
 
     /// Going on to the next one: nothing waits on the row you've just finished.
     func openRating(_ item: WaitingItem) { clearSaved(); rating.insert(item.id) }
+    func keep(_ id: String) { kept.insert(id) }
     func closeRating(_ item: WaitingItem) { rating.remove(item.id) }
 
     func confirm(_ item: WaitingItem) {
@@ -279,7 +283,7 @@ final class WaitingAnswers: ObservableObject {
     func reset() {
         timers.values.forEach { $0.cancel() }
         clearSaved()
-        timers = [:]; rating = []; leaving = []; confirmed = []
+        timers = [:]; rating = []; kept = []; leaving = []; confirmed = []
         UserDefaults.standard.removeObject(forKey: Self.key)
     }
 }
@@ -460,6 +464,7 @@ struct WaitingRow: View {
     private var noLabel: String { isFriend ? String(localized: "Not now") : String(localized: "I wasn't there") }
 
     private func yes() {
+        answers.keep(item.id)
         switch item.kind {
         case .friend(let f): Task { await store.acceptRequest(f) }
         case .rate:
@@ -533,7 +538,7 @@ struct WaitingRow: View {
         case .invite(let o): present { AppRouter.shared.fullCard = .joining(o) }
         default: return
         }
-        // Closed without saving, it's back to "Rate", below the questions.
+        // Closed without saving, it's back to "Rate", in the same place.
         answers.closeRating(item)
     }
 

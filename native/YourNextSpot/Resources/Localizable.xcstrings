@@ -104930,6 +104930,34 @@
           }
         }
       }
+    },
+    "One is enough to start.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con uno basta para empezar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um já basta para começar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um chega para começar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na początek wystarczy jedno."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

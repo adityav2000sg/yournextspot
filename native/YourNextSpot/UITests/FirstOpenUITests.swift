@@ -109,7 +109,74 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rate"].isHittable, "The way on is there with the keyboard up")
     }
 
+    /// Killed on every screen of setup: it comes back to that screen with the places and verdicts kept, and each spot is
+    /// logged once.
+    func testKilledHalfwayComesBackToTheSameScreen() {
+        app.launch()
+        app.buttons["Start my list"].waitThenTap()
+        XCTAssertTrue(app.staticTexts["One is enough to start."].waitForExistence(timeout: 8))
+        for n in ["% Arabica", "Arabian Tea House"] { tapTile(n) }
+        look("named two")
+        comeBack()
+        XCTAssertTrue(app.buttons["rate"].waitForExistence(timeout: 12), "Not back on the places")
+        XCTAssertTrue(app.buttons["Rate these 2"].exists, "The two places are gone")
+        look("back on the places")
+        tapTile("Zuma")
+        app.buttons["rate"].waitThenTap()
+
+        XCTAssertTrue(app.staticTexts["1 of 3"].waitForExistence(timeout: 8))
+        slide()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 8))
+        comeBack()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 12), "Not back on the second verdict")
+        look("back on the second verdict")
+        slide()
+        XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 8))
+        slide()
+
+        app.buttons["seeMap"].waitForIt(15)
+        comeBack()
+        app.buttons["seeMap"].waitThenTap(20)
+        app.buttons["later"].waitForIt()
+        comeBack()
+        XCTAssertTrue(app.staticTexts["Keep your 3 spots."].waitForExistence(timeout: 12), "Not back on the last screen")
+        app.buttons["later"].waitThenTap()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Home never came")
+        XCTAssertTrue(app.buttons.matching(identifier: "pin").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "pin").count, 3)
+        // Finished: the next open is Home, not setup.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        comeBack()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Setup came back after it was finished")
+    }
+
     // MARK: Steps
+
+    /// Killed, then opened again the ordinary way.
+    private func comeBack() {
+        sleep(1)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-freshStart" }
+        app.launch()
+    }
+
+    private func look(_ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    private func tapTile(_ n: String) {
+        let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
+        for i in 0..<8 where !tile.waitForExistence(timeout: i == 0 ? 12 : 2) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(tile.exists, "\(n) isn't among the spots to tap")
+        for _ in 0..<5 where !tile.isHittable { app.swipeUp(velocity: .slow) }
+        tile.tap()
+    }
+
+    private func slide() {
+        let y = 0.86
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y)))
+    }
 
     private func finishSetup(_ names: [String], signedIn: Bool = false) {
         app.buttons["Start my list"].waitThenTap()
@@ -148,6 +215,7 @@ final class FirstOpenUITests: XCTestCase {
 }
 
 private extension XCUIElement {
+    func waitForIt(_ t: TimeInterval = 12) { XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came") }
     func waitThenTap(_ t: TimeInterval = 12) {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)

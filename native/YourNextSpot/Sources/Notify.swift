@@ -327,12 +327,12 @@ enum FriendWatch {
         await OutingStore.shared.load()
         let weekAgo = Date.now.addingTimeInterval(-7 * 86400)
         if !Push.live, let o = OutingStore.shared.invites.first(where: {
-            !(s.invites ?? []).contains($0.id) && !OutingInviteNudge.wasOpened($0.id) && $0.visitDate > weekAgo
+            !(s.invites ?? []).contains($0.id) && !OutingInviteNudge.wasOpened($0.id) && !$0.accepted && $0.visitDate > weekAgo
         }) {
             let when: Date? = Notify.quiet() ? Notify.nextMorning() : nil
             if Notify.mayPost(.friends, at: when ?? .now, request: true) {
                 c.title = String(localized: "\(o.inviterName) logged \(o.place.name) with you")
-                c.body = String(localized: "Add your take and it's in your Passport too.")
+                c.body = String(localized: "Were you there? Say yes, then rate it if you like.")
                 c.threadIdentifier = "outings"
                 c.userInfo = ["kind": "outing", "outingId": o.id]
                 let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }

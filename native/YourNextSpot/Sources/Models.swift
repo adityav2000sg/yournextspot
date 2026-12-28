@@ -467,6 +467,17 @@ extension Place {
     }
 }
 
+extension Place {
+    /// The same place under another kind. A cuisine that only repeated the old kind changes with it.
+    func filed(as e: Experience) -> Place {
+        guard e != experience else { return self }
+        var p = self
+        if p.cuisine == p.experience.single { p.cuisine = e.single }
+        p.experience = e
+        return p
+    }
+}
+
 extension Visit {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -950,6 +961,9 @@ final class Store: ObservableObject {
         let wanted = old == nil ? wantToGo.filter(isIt) : []
         let onLists = old == nil && firstTime ? lists.filter { $0.places.contains(where: isIt) } : []
         var visit = visit
+        // Been here before: it stays the kind you have it as. Search only knows what Apple calls it, which is
+        // "restaurant" for plenty of cafés.
+        if old == nil, let known = visits.first(where: { $0.place.id == visit.place.id }) { visit.place = visit.place.filed(as: known.place.experience) }
         // Editing a visit keeps what it ticked off.
         visit.fromHitList = wanted.isEmpty ? old?.fromHitList : true
         visits.removeAll { $0.id == visit.id }
@@ -1005,6 +1019,15 @@ final class Store: ObservableObject {
         enqueue(.putVisit(visitID))
     }
 
+    /// The same, taking the shared day and time of day with it (the server does too): otherwise the next thing saved
+    /// here, before the server's copy came down, would move everyone else's visit to this one's day.
+    func link(_ visitID: String, to o: Outing) {
+        guard let i = visits.firstIndex(where: { $0.id == visitID }) else { return }
+        visits[i].visitDate = o.visitDate
+        visits[i].moment = o.moment ?? ""
+        link(visitID, toOuting: o.id)
+    }
+
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
     /// name comes off the visit so nobody shows twice, as a name and as a face. If one of them already tagged you on
     /// the same visit, yours joins theirs rather than starting a second one. False when the visit isn't on this phone.
@@ -1014,6 +1037,7 @@ final class Store: ObservableObject {
         var v = visits[i]
         if let o = invite, v.outingId == nil {
             v.outingId = o.id
+            v.visitDate = o.visitDate; v.moment = o.moment ?? ""   // as in link(_:to:)
             let me = Session.shared.user?.id
             for p in o.people where p.id != me && !v.withIds.contains(p.id) { v.withIds.append(p.id) }
             for g in o.guestNames where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }

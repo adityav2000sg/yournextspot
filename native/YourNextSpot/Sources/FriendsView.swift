@@ -19,6 +19,7 @@ struct FriendsView: View {
     @State private var allNews = false
 
     @State private var clinking = Launch.has("-clink")
+    @State private var startingCrew = Launch.has("-crewNew")
     @State private var codingShowdown = false
     @State private var showdownCode = ""
     @EnvironmentObject var sd: Showdown
@@ -43,6 +44,11 @@ struct FriendsView: View {
                             .padding(.horizontal, Theme.margin).gapAbove(28)
                     } else {
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(20)
+                        // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
+                        if store.friends.isEmpty && !store.friendsLoadFailed {
+                            CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
+                                .padding(.horizontal, Theme.margin).gapAbove(24)
+                        }
                         ClinkEntry { clinking = true }
                             .zoomTile("clink", corner: 22)
                             .padding(.horizontal, Theme.margin).gapAbove(20)
@@ -63,7 +69,7 @@ struct FriendsView: View {
                                 .friendActionDialogs(blocking: $blocking, removing: $removing, reporting: $reportingFriend)
                                 .padding(.horizontal, Theme.margin).gapAbove(28)
                             FriendsLeaderboard().padding(.horizontal, Theme.margin).gapAbove(44).id("board")
-                            CrewsSection { id in path.append(Route.crew(id)) }
+                            CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(44)
                             VStack(alignment: .leading, spacing: 16) {
                                 EmberTitle(title: String(localized: "Latest from friends")).padding(.horizontal, Theme.margin)
@@ -175,6 +181,7 @@ struct FriendsView: View {
             // With a page open, that page decides: forcing it here kept the bar over pages that hide it.
             .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
             .sheet(isPresented: $showProfile) { ProfileView() }
+            .sheet(isPresented: $startingCrew) { CrewCreateSheet { id in path.append(Route.crew(id)) }.environmentObject(store) }
             .sheet(isPresented: $adding, onDismiss: { Task { await store.pullFriends() } }) { AddFriendsSheet() }
             .alert("Join a Showdown", isPresented: $codingShowdown) {
                 TextField("Game code", text: $showdownCode).textInputAutocapitalization(.characters).autocorrectionDisabled()

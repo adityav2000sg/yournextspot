@@ -12,6 +12,8 @@ struct PassportView: View {
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var card = WalletCard.shared
     @ObservedObject private var types = ArchetypeStore.shared
+    @ObservedObject private var pro = Pro.shared
+    @AppStorage(InviteLadder.finishKey) private var finishKey = ""
     /// The status bar's height: the page runs up under it, so the type's art reaches the top edge.
     @State private var topInset: CGFloat = 59
     /// Scrolled past the art: the status bar gets the page colour behind it again.
@@ -43,7 +45,9 @@ struct PassportView: View {
                     if let a = types.current, !store.visits.isEmpty {
                         // Creds ride along in the type's description, one quiet line; the hero grows to keep it clear of the button.
                         let also = a.alsoLine
-                        TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, also: also,
+                        // In the finish you're wearing. Scoville has no art up here, so the type keeps its own.
+                        let worn = finishKey == "scoville" ? a.key : CardWear.worn(finishKey, own: a.key)
+                        TypeHero(key: worn, title: a.title, line: a.line, card: a.card?.wearing(worn, own: a.key), also: also,
                                  height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4) {
                             WhatMakesYouButton()
                         }
@@ -81,6 +85,9 @@ struct PassportView: View {
                             if YearVideo.available(store: store) { YearVideoRow().padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            #if !APPCLIP
+                            YearHabitsRow().padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            #endif
                         }
                     }
                 }
@@ -107,7 +114,11 @@ struct PassportView: View {
                 dishes = (dataKey, BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store))
             }
             .task(id: store.spotCount) { await types.load() }
-            .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)") { renderShare() }
+            #if DEBUG
+            // -demo -tab passport -habits: Year on year (add -pro for all of it).
+            .task { if Launch.once("-habits") { path.append(Route.yearHabits) } }
+            #endif
+            .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
                 if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }
             }

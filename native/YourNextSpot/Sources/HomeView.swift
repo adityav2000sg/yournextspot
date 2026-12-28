@@ -104,6 +104,8 @@ struct HomeView: View {
         if Launch.has("-hitlist") { return [.list(Store.hitListKey)] }
         if let id = Launch.value("-listOpen") { return [.list(id)] }
         if Launch.has("-whereNow") { return [.whereNow] }
+        // -demo -goal 27 -goalPage (add -goalSet for the number picker, -goalShare for the story card).
+        if Launch.has("-goalPage") { return [.yearGoal(YearGoal.shared.showing ?? YearGoal.firstYear)] }
         #endif
         return []
     }
@@ -137,6 +139,9 @@ struct HomeView: View {
 
                     HomeActions(onLog: { showSearch = true }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
+
+                    // "27 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
+                    YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(28)
 
                     // Spots near you that friends have logged and you haven't: one tap on a verdict.
                     BeenThereCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)

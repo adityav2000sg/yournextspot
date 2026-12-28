@@ -1,0 +1,351 @@
+import SwiftUI
+import StoreKit
+import UserNotifications
+
+// MARK: - Chili Pro: who has it, buying it, and what the card wears
+//
+// Pro adds: every card finish, the six app icons, habits year on year, and more than one planned trip. Everything else
+// in Chili is free for good. The App Store is what says you have it, on this phone and offline; the account's copy
+// (`pro` on /me) covers a phone signed in to a different Apple Account. App Clips can't sell anything: never Pro there.
+
+@MainActor
+final class Pro: ObservableObject {
+    static let shared = Pro()
+
+    nonisolated static let yearlyID = "com.adityavaidya.chili.pro.yearly", monthlyID = "com.adityavaidya.chili.pro.monthly"
+    static let ids = [yearlyID, monthlyID]
+
+    @Published private(set) var active: Bool
+
+    /// What the App Store said last, so the card doesn't flash back to the type's finish at launch.
+    private var fromStore: Bool {
+        get { UserDefaults.standard.bool(forKey: "pro.store") }
+        set { UserDefaults.standard.set(newValue, forKey: "pro.store") }
+    }
+    /// The card's finish changed here and the account hasn't heard yet.
+    private var finishWaiting: Bool {
+        get { UserDefaults.standard.bool(forKey: "pro.finishWaiting") }
+        set { UserDefaults.standard.set(newValue, forKey: "pro.finishWaiting") }
+    }
+    private var iconToReset: Bool {
+        get { UserDefaults.standard.bool(forKey: "pro.iconToReset") }
+        set { UserDefaults.standard.set(newValue, forKey: "pro.iconToReset") }
+    }
+
+    private init() {
+        active = UserDefaults.standard.bool(forKey: "pro.active")
+        #if DEBUG
+        if Launch.has("-pro") || Launch.has("-proWelcome") { active = true }
+        #endif
+        #if APPCLIP
+        active = false
+        #endif
+    }
+
+    /// Pro on or off, from the App Store and the account together. Turning off puts the finish and the icon back;
+    /// nothing you've logged, and no trip, is touched.
+    private func settle() {
+        #if !APPCLIP
+        var now = fromStore || Session.shared.user?.pro == true
+        #if DEBUG
+        if Launch.has("-pro") || Launch.has("-proWelcome") || demoBought { now = true }
+        #endif
+        let was = active
+        guard now != was else { return }
+        active = now
+        UserDefaults.standard.set(now, forKey: "pro.active")
+        if was {
+            if CardFinish.palette[CardWear.choice] != nil { wear("") }
+            if UIApplication.shared.alternateIconName != nil { iconToReset = true }
+        } else {
+            iconToReset = false
+        }
+        #endif
+    }
+
+    // MARK: The card's finish
+
+    /// Puts a finish on the card: a type's key (Pro), "scoville" (earned by inviting), or "" for your type's own.
+    func wear(_ key: String) {
+        guard key != CardWear.choice else { return }
+        UserDefaults.standard.set(key, forKey: InviteLadder.finishKey)
+        finishWaiting = true
+        Task { await sendFinish() }
+    }
+
+    /// Tells the account, so the Wallet card matches. Kept and tried again later when it doesn't land.
+    private func sendFinish() async {
+        guard finishWaiting, !AppConfig.demo, API.token != nil, let me = Session.shared.user?.id else { return }
+        /// null has to be sent as null: a missing key would mean "leave it".
+        struct Body: Encodable {
+            let cardFinish: String?
+            enum K: CodingKey { case cardFinish }
+            func encode(to e: Encoder) throws { var c = e.container(keyedBy: K.self); try c.encode(cardFinish, forKey: .cardFinish) }
+        }
+        struct R: Decodable { let user: MeUser }
+        let choice = CardWear.choice
+        let key = active && CardFinish.palette[choice] != nil ? choice : nil
+        guard let (status, data) = try? await API.sendReading("PATCH", "/me", body: Body(cardFinish: key)),
+              (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data),
+              r.user.pro != nil,   // a server from before Pro says yes and forgets it
+              Session.shared.user?.id == me else { return }
+        // Changed again while that was on its way: the newer one goes next.
+        guard CardWear.choice == choice else { await sendFinish(); return }
+        finishWaiting = false
+        Session.shared.save(r.user)
+        await WalletCard.shared.refreshIfNeeded(spots: Store.shared.spotCount)
+    }
+
+    /// The account changed (sign-in, sign-out, a fresh /me): its Pro, and the finish picked on another phone.
+    func accountSaid(_ u: MeUser?) {
+        if let u, u.pro != nil, !finishWaiting {
+            let theirs = u.cardFinish.flatMap { CardFinish.palette[$0] == nil ? nil : $0 }
+            // Scoville lives on the phone: only another finish replaces it.
+            if theirs != nil || CardFinish.palette[CardWear.choice] != nil {
+                UserDefaults.standard.set(theirs ?? "", forKey: InviteLadder.finishKey)
+            }
+        }
+        settle()
+    }
+
+    /// Sign-out: the finish belonged to that account. A subscription belongs to the Apple Account, so it stays.
+    func forgetAccount() {
+        finishWaiting = false
+        UserDefaults.standard.removeObject(forKey: "pro.sent")
+        if CardFinish.palette[CardWear.choice] != nil { UserDefaults.standard.set("", forKey: InviteLadder.finishKey) }
+        settle()
+    }
+
+    #if APPCLIP
+    func start() {}
+    func refresh() async {}
+    #else
+
+    // MARK: Plans
+
+    /// One way to pay. The price is always the App Store's own words.
+    struct Plan: Identifiable {
+        let id: String
+        let price: String
+        /// The yearly price spread over twelve months.
+        var aMonth: String? = nil
+        /// Free first, for someone who hasn't had a trial.
+        var trial = false
+        var product: Product? = nil
+        var yearly: Bool { id == Pro.yearlyID }
+    }
+    /// What you have now, for the Chili Pro page.
+    struct Current: Equatable { var expires: Date?; var renews: Bool; var trial: Bool; var productID: String }
+    enum Outcome { case bought, waiting, cancelled, failed(String) }
+
+    @Published private(set) var plans: [Plan] = []
+    @Published private(set) var loading = false
+    @Published private(set) var current: Current?
+    @Published private(set) var groupID: String?
+    private var updates: Task<Void, Never>?
+    #if DEBUG
+    /// -demo without the StoreKit test file: sample prices, and buying just works.
+    private var demoBought = false
+    #endif
+
+    /// From launch, before any screen: renewals, refunds, an Ask to Buy yes, and purchases made on another device.
+    func start() {
+        guard updates == nil else { return }
+        updates = Task {
+            for await r in StoreKit.Transaction.updates {
+                guard case .verified(let t) = r else { continue }
+                let was = active
+                await refresh()
+                await t.finish()
+                if !was, active, UserDefaults.standard.bool(forKey: "pro.asked") { Store.shared.banner = String(localized: "You're Pro.") }
+                if active { UserDefaults.standard.removeObject(forKey: "pro.asked") }
+            }
+        }
+        Task { await refresh() }
+    }
+
+    func loadPlans() async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        let products = Launch.has("-proFail") ? [] : (try? await Product.products(for: Self.ids)) ?? []
+        var out: [Plan] = []
+        for id in Self.ids {
+            guard let p = products.first(where: { $0.id == id }), let sub = p.subscription else { continue }
+            let free = sub.introductoryOffer?.paymentMode == .freeTrial
+            let eligible = free ? await sub.isEligibleForIntroOffer : false
+            out.append(Plan(id: id, price: p.displayPrice, aMonth: id == Self.yearlyID ? (p.price / 12).formatted(p.priceFormatStyle) : nil,
+                            trial: eligible, product: p))
+            groupID = sub.subscriptionGroupID
+        }
+        #if DEBUG
+        if out.isEmpty, AppConfig.demo, !Launch.has("-proFail") {
+            out = [Plan(id: Self.yearlyID, price: "US$29.99", aMonth: "US$2.50", trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$3.99")]
+        }
+        #endif
+        plans = out
+    }
+
+    /// Your account's id goes with the purchase, so the server can tell whose it is.
+    var purchaseOptions: Set<Product.PurchaseOption> {
+        Session.shared.user.flatMap { UUID(uuidString: $0.id) }.map { [.appAccountToken($0)] } ?? []
+    }
+
+    func finish(_ result: Product.PurchaseResult) async -> Outcome {
+        switch result {
+        case .success(.verified(let t)):
+            fromStore = true
+            settle()
+            await t.finish()
+            await refresh()
+            return .bought
+        case .success(.unverified):
+            return .failed(String(localized: "The App Store couldn't confirm that purchase. Try Restore."))
+        case .pending:
+            UserDefaults.standard.set(true, forKey: "pro.asked")
+            return .waiting
+        case .userCancelled: return .cancelled
+        @unknown default: return .cancelled
+        }
+    }
+
+    #if DEBUG
+    func buyDemo() { demoBought = true; settle() }
+    #endif
+
+    /// nil when it worked or you backed out, else what to say.
+    func restore() async -> String? {
+        do { try await AppStore.sync() } catch StoreKitError.userCancelled { return nil } catch {
+            return String(localized: "Couldn't reach the App Store. Try again in a moment.")
+        }
+        await refresh()
+        return active ? nil : String(localized: "There's no Chili Pro on this Apple Account.")
+    }
+
+    // MARK: What the App Store says
+
+    private var checking = false, again = false
+    /// Asked for while one is running (you bought it mid-check): that one starts over, so an answer from before the
+    /// purchase never switches Pro off.
+    func refresh() async {
+        guard !checking else { again = true; return }
+        checking = true
+        defer { checking = false }
+        repeat { again = false; await check() } while again
+    }
+
+    private func check() async {
+        var best: VerificationResult<StoreKit.Transaction>?
+        func consider(_ r: VerificationResult<StoreKit.Transaction>) {
+            guard case .verified(let t) = r, Self.ids.contains(t.productID), t.revocationDate == nil, !t.isUpgraded else { return }
+            if case .verified(let b)? = best, (b.expirationDate ?? .distantFuture) >= (t.expirationDate ?? .distantFuture) { return }
+            best = r
+        }
+        // Includes a billing grace period, when the expiry date has already passed.
+        for await r in StoreKit.Transaction.currentEntitlements { consider(r) }
+        // Nothing there can also be the App Store having a moment: a paid-up latest purchase still counts, unless Apple
+        // says that subscription is over.
+        if best == nil {
+            for id in Self.ids {
+                guard let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r, (t.expirationDate ?? .distantPast) > .now else { continue }
+                if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
+                consider(r)
+            }
+        }
+        if let best, case .verified(let t) = best {
+            var renews = true
+            if let s = await t.subscriptionStatus, case .verified(let info) = s.renewalInfo { renews = info.willAutoRenew }
+            guard !again else { return }
+            let trial = t.offer?.type == .introductory
+            current = Current(expires: t.expirationDate, renews: renews, trial: trial, productID: t.productID)
+            groupID = t.subscriptionGroupID ?? groupID
+            fromStore = true
+        } else {
+            guard !again else { return }
+            current = nil
+            fromStore = false
+        }
+        settle()
+        await remind()
+        if let best { await sendPurchase(best) }
+        await sendFinish()
+        resetIcon()
+    }
+
+    /// The signed purchase, to the account once per renewal, so Wallet and other phones know. Not there yet: next time.
+    private func sendPurchase(_ r: VerificationResult<StoreKit.Transaction>) async {
+        guard !AppConfig.demo, API.token != nil, let me = Session.shared.user?.id, case .verified(let t) = r else { return }
+        let mark = "\(t.id)|\(me)"
+        guard UserDefaults.standard.string(forKey: "pro.sent") != mark else { return }
+        struct Body: Encodable { let transaction: String }
+        struct R: Decodable { let pro: Bool }
+        guard let (status, data) = try? await API.sendReading("POST", "/me/pro", body: Body(transaction: r.jwsRepresentation)),
+              (200..<300).contains(status), let answer = try? JSONDecoder.api.decode(R.self, from: data),
+              var u = Session.shared.user, u.id == me else { return }
+        UserDefaults.standard.set(mark, forKey: "pro.sent")
+        u.pro = answer.pro
+        Session.shared.save(u)
+    }
+
+    /// iOS shows its own alert when an icon changes, so only while Chili is open.
+    private func resetIcon() {
+        guard iconToReset, !active, UIApplication.shared.applicationState == .active else { return }
+        iconToReset = false
+        if UIApplication.shared.alternateIconName != nil { UIApplication.shared.setAlternateIconName(nil) }
+    }
+
+    // MARK: Two days before a trial ends
+
+    private static let reminderID = "pro.trial"
+    static func canRemind() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+    }
+    /// Set again on every check, so it follows a cancelled trial and survives signing out.
+    private func remind() async {
+        let center = UNUserNotificationCenter.current()
+        guard let c = current, c.trial, c.renews, let ends = c.expires, let at = Calendar.current.date(byAdding: .day, value: -2, to: ends),
+              at > .now, await Self.canRemind() else {
+            // Already shown is fine to leave; one still waiting is for a trial that's over or cancelled.
+            center.removePendingNotificationRequests(withIdentifiers: [Self.reminderID])
+            return
+        }
+        let n = UNMutableNotificationContent()
+        n.title = String(localized: "Your free week ends in two days")
+        n.body = String(localized: "Chili Pro carries on after that. If it isn't for you, cancel in Settings before then.")
+        n.sound = .default
+        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        try? await center.add(UNNotificationRequest(identifier: Self.reminderID, content: n,
+                                                    trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+    }
+    #endif
+}
+
+// MARK: - What the card is wearing
+
+@MainActor
+enum CardWear {
+    /// "" is your type's own finish; "scoville" is the invite reward; anything else is another type's key, with Pro.
+    static var choice: String { UserDefaults.standard.string(forKey: InviteLadder.finishKey) ?? "" }
+
+    /// The key that shows: the choice when you may wear it, else your type's own.
+    static func worn(_ choice: String, own: String) -> String {
+        if choice == "scoville" { return InviteLadder.hasScoville ? choice : own }
+        return Pro.shared.active && CardFinish.palette[choice] != nil ? choice : own
+    }
+    static func finish(_ key: String, own: String?, card: Archetype.Card?) -> CardFinish {
+        if key == "scoville" { return .scoville }
+        return CardFinish.of(key, card: key == own ? card : nil)
+    }
+    static func name(_ key: String) -> String {
+        key == "scoville" ? String(localized: "Scoville") : CardFinish.types[key]?.finish ?? ""
+    }
+}
+
+extension ArchetypeStore.Archetype.Card {
+    /// The same art in another type's finish. The server names every type's the same way.
+    @MainActor func wearing(_ key: String, own: String) -> Self {
+        guard key != own, CardFinish.palette[key] != nil else { return self }
+        func swap(_ s: String?) -> String? { s?.replacingOccurrences(of: "/\(own)-hero", with: "/\(key)-hero") }
+        return .init(name: CardWear.name(key), background: nil, foreground: nil, label: nil, hero: swap(hero), heroLight: swap(heroLight))
+    }
+}

@@ -14,10 +14,14 @@ struct AppIconPicker: View {
         Choice(id: "AppIcon-Emerald", name: String(localized: "Emerald"), preview: "AppIcon-Emerald"),
         Choice(id: "AppIcon-Titanium", name: String(localized: "Titanium"), preview: "AppIcon-Titanium"),
     ]
+    static let changed = Notification.Name("chili.icon.changed")
     @State private var current: String? = UIApplication.shared.alternateIconName
+    @ObservedObject private var pro = Pro.shared
+    /// A locked one, up close.
+    @State private var looking: Choice?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 14)], spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 14, alignment: .top)], spacing: 16) {
             ForEach(Self.choices) { c in
                 Button { pick(c) } label: {
                     VStack(spacing: 6) {
@@ -29,28 +33,76 @@ struct AppIconPicker: View {
                             }
                         Text(c.name).font(.system(.caption, weight: current == c.id ? .semibold : .regular))
                             .foregroundStyle(current == c.id ? Ember.ink : Ember.ink2)
+                        if locked(c) { ProPill() }
                     }
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(c.name)
+                .accessibilityLabel(locked(c) ? "\(c.name), Chili Pro" : c.name)
                 .accessibilityAddTraits(current == c.id ? .isSelected : [])
             }
         }
         .padding(.vertical, 8)
         .sensoryFeedback(.selection, trigger: current)
+        .sheet(item: $looking) { c in IconLook(choice: c) { pick(c) } }
     }
 
+    /// The default is free. One you already had on before Pro stays yours for as long as you keep it.
+    private func locked(_ c: Choice) -> Bool { c.id != nil && !pro.active && c.id != current }
+
     private func pick(_ c: Choice) {
+        if locked(c) { looking = c; return }
         guard UIApplication.shared.supportsAlternateIcons, current != c.id else { return }
         UIApplication.shared.setAlternateIconName(c.id) { error in
-            if error == nil { Task { @MainActor in current = c.id } }
+            if error == nil { Task { @MainActor in current = c.id; NotificationCenter.default.post(name: Self.changed, object: nil) } }
         }
+    }
+}
+
+/// A locked icon, big, before anyone's asked to pay for it.
+private struct IconLook: View {
+    let choice: AppIconPicker.Choice
+    var onBought: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var offering = false
+    @State private var bought = false
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack { Spacer(); CloseButton { dismiss() } }
+            IconPreview(name: choice.preview, corner: 32).frame(width: 136, height: 136).accessibilityHidden(true)
+            HStack(spacing: 10) {
+                Text(choice.name).font(Typo.display(26)).tracking(-0.6).foregroundStyle(Ember.ink)
+                ProPill()
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            EmberButton(title: String(localized: "Use it with Pro")) { offering = true }
+        }
+        .padding(Theme.margin)
+        .background(Theme.ground)
+        .presentationDetents([.medium, .large])
+        .fullScreenCover(isPresented: $offering, onDismiss: { if bought { dismiss() } }) {
+            ChiliProView(onBought: { bought = true; onBought() })
+        }
+    }
+}
+
+/// The icon you're using now, big, on the welcome screen.
+struct CurrentIcon: View {
+    @State private var name = UIApplication.shared.alternateIconName
+    var body: some View {
+        IconPreview(name: name ?? "AppIcon", corner: 32).frame(width: 136, height: 136)
+            .shadow(color: Ember.glow.opacity(0.45), radius: 34, y: 10)
+            .accessibilityHidden(true)
+            .onReceive(NotificationCenter.default.publisher(for: AppIconPicker.changed)) { _ in
+                withAnimation(.easeOut(duration: 0.25)) { name = UIApplication.shared.alternateIconName }
+            }
     }
 }
 
 /// App icon sets aren't loadable as images, so previews are drawn from the same finish the icon uses.
 private struct IconPreview: View {
     let name: String
+    var corner: CGFloat = 15
     private var stops: [UInt32] {
         switch name {
         case "AppIcon-Night": [0x4A0F08, 0x1A0807, 0x0B0807]
@@ -70,7 +122,7 @@ private struct IconPreview: View {
                     .foregroundStyle(Ember.cream).padding(g.size.width * 0.24)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .shadow(color: Ember.shadow.opacity(0.2), radius: 6, y: 3)
     }
 }

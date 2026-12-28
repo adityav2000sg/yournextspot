@@ -542,7 +542,8 @@ final class Store: ObservableObject {
         var placeByID: [String: Place]?
         var ranked: [Experience: [Place]] = [:]
         var stamps: [AreaStamp]?
-        func visitsChanged() { byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        var firsts: [Visit]?
+        func visitsChanged() { firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
         func placesChanged() { cities = nil; places = nil; placeByID = nil }
     }
     private let memo = Memo()
@@ -771,6 +772,13 @@ final class Store: ObservableObject {
         let now = Set(visits.prefix { $0.visitDate >= start }.map { Outlet.key($0.place) })
         guard !now.isEmpty else { return 0 }
         return now.subtracting(visits.drop { $0.visitDate >= start }.map { Outlet.key($0.place) }).count
+    }
+    /// Your first ever visit to each place, oldest first (the yearly goal counts these).
+    var firstVisits: [Visit] {
+        if let f = memo.firsts { return f }
+        let out = YearGoal.firsts(visits)
+        memo.firsts = out
+        return out
     }
     /// The cities Home isn't framed on, busiest first: what the strip under the map offers.
     var otherCities: [City] { cities.filter { $0.id != city.id } }
@@ -1117,17 +1125,27 @@ final class Store: ObservableObject {
 
     /// Sends a friend request by code (or says yes, if they'd already asked you) and says how it went in the banner.
     /// `key` comes with someone's own invite link: with it, saying yes makes you friends at once.
-    func acceptInvite(_ code: String, key: String? = nil) async {
+    /// Returns whether it went through; with no connection, an invite that was waiting keeps waiting.
+    @discardableResult
+    func acceptInvite(_ code: String, key: String? = nil) async -> Bool {
         struct Body: Encodable { let code: String; let key: String? }
         struct R: Decodable { let friend: Friend; let status: String? }
-        await saving {
-            let r: R = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key))
+        let ok = await saving {
+            let r: R
+            do { r = try await API.call("POST", "/friends/invite", body: Body(code: code, key: key)) }
+            catch let e as APIError {
+                // Refused with a reason: asking again won't change it.
+                if case .server = e, !e.retryable { InviteWaiting.clear(code: code) }
+                throw e
+            }
+            InviteWaiting.clear(code: code)
             await self.pullFriends()
             let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
             if r.status == "requested" { Push.askForFriends() }
             self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
                                                   : String(localized: "You and \(name) are now friends.")
         }
+        return ok
     }
 
     /// Asks someone to be friends. "requested", "friends" (they'd already asked you), or nil when it didn't go through.

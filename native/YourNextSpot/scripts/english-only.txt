@@ -25,3 +25,4 @@ Chili stats
 Chili
 Showdown
 VS
+Chili Pro

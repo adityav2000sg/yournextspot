@@ -90,6 +90,10 @@ struct TripsView: View {
     @ObservedObject private var trips = TripPlans.shared
     @State private var picking = false
     @State private var opened: String?
+    @ObservedObject private var pro = Pro.shared
+    @State private var offering = false
+    /// One trip is free. Every trip you already have stays and opens; only adding another asks for Pro.
+    private var full: Bool { !pro.active && !trips.plans.isEmpty }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -98,7 +102,13 @@ struct TripsView: View {
                     Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
-                EmberButton(title: String(localized: "Pick a city"), icon: "airplane") { picking = true }
+                EmberButton(title: String(localized: "Pick a city"), icon: "airplane") {
+                    #if APPCLIP
+                    picking = true
+                    #else
+                    if full { offering = true } else { picking = true }
+                    #endif
+                }
                 if !trips.plans.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: String(localized: "Your trips"))
@@ -131,6 +141,9 @@ struct TripsView: View {
         .navigationTitle("Trips")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { TripPlanView(id: $0) }
+        #if !APPCLIP
+        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { picking = true } }) { ChiliProView() }
+        #endif
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in opened = trips.add(c) } }
     }
     static func line(_ p: TripPlan) -> String {

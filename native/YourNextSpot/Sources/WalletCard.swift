@@ -31,6 +31,7 @@ final class WalletCard: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "walletCard.inWallet")
         UserDefaults.standard.removeObject(forKey: "walletCard.spots")
         UserDefaults.standard.removeObject(forKey: "walletCard.type")
+        UserDefaults.standard.removeObject(forKey: "walletCard.finish")
     }
 
     /// Already in Wallet? (Needs the pass type in the app's entitlements to see it; otherwise we just offer it.)
@@ -56,18 +57,26 @@ final class WalletCard: ObservableObject {
         set { UserDefaults.standard.set(newValue, forKey: "walletCard.type") }
     }
 
+    private var lastFinish: String {
+        get { UserDefaults.standard.string(forKey: "walletCard.finish") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "walletCard.finish") }
+    }
+
     /// On app open: if your numbers or your eating type moved since the card was made, swap in a fresh one (same serial, no prompt).
     func refreshIfNeeded(spots: Int) async {
         guard canAdd, Session.shared.user != nil else { return }
         // Your eating type shows on the pass, so a new type means a fresh one, as do new numbers.
         let type = await ArchetypeStore.shared.load()?.key ?? lastType
-        guard spots != lastSpots || type != lastType else { return }
+        // So does the finish you picked, once the account has it.
+        let finish = Session.shared.user?.cardFinish ?? ""
+        guard spots != lastSpots || type != lastType || finish != lastFinish else { return }
         await load()
         guard let pass else { return }
         let lib = PKPassLibrary()
         if lib.containsPass(pass) { _ = lib.replacePass(with: pass) }
         lastSpots = spots
         lastType = type
+        lastFinish = finish
     }
 
     func added() {
@@ -75,6 +84,7 @@ final class WalletCard: ObservableObject {
         objectWillChange.send()
         lastSpots = Store.shared.spotCount
         if let k = ArchetypeStore.shared.current?.key { lastType = k }
+        lastFinish = Session.shared.user?.cardFinish ?? ""
     }
 }
 
@@ -123,8 +133,14 @@ struct ChiliCardPreview: View {
     /// "No. 0142", your founding number, under the name of the card.
     var number: String? = nil
     @ObservedObject private var types = ArchetypeStore.shared
-    /// Your eating type's finish (the house burgundy until we know it).
-    private var f: CardFinish { CardFinish.of(types.current?.key, card: types.current?.card) }
+    @ObservedObject private var pro = Pro.shared
+    @AppStorage(InviteLadder.finishKey) private var finishKey = ""
+    /// The finish you picked with Pro, else your eating type's (the house burgundy until we know it). Scoville is on
+    /// the Passport card only, never the pass.
+    private var f: CardFinish {
+        guard let a = types.current else { return CardFinish.of(nil) }
+        return CardWear.finish(finishKey == "scoville" ? a.key : CardWear.worn(finishKey, own: a.key), own: a.key, card: a.card)
+    }
     private var burgundy: Color { f.base }
     private var cream: Color { f.ink }
     private var blush: Color { f.sub }

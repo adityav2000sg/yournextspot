@@ -161,41 +161,76 @@ struct ChiliStatsView: View {
 struct InviteAsk: Identifiable, Hashable {
     let code: String
     let key: String?
-    var id: String { code }
+    /// The crew this link leads into, if it's a crew link.
+    var crew: String? = nil
+    var id: String { code + (crew ?? "") }
 }
 
 /// "Maya wants to be friends on Chili": a request card, not a bare alert. The name comes from the invite page.
+/// A crew link says which crew: "Aditya wants you in Thursday dinner lot".
 struct InviteAskCard: View {
     let ask: InviteAsk
     var done: (Bool) -> Void
     @State private var name: String?
+    @State private var crew: CrewLinkInfo?
+    /// A crew link shows nothing until it's known which crew, so the words don't change under you.
+    @State private var looking: Bool
 
-    private var who: String { name ?? String(localized: "Someone") }
+    init(ask: InviteAsk, done: @escaping (Bool) -> Void) {
+        self.ask = ask
+        self.done = done
+        _looking = State(initialValue: ask.crew != nil)
+    }
+
+    private var who: String { crew?.first ?? name ?? String(localized: "Someone") }
 
     var body: some View {
+        // Scrolls when the text is large, so the buttons are never cut off.
+        ScrollView {
         VStack(spacing: 16) {
-            Avatar(friend: Friend(id: ask.code, name: name ?? "?"), size: 64)
+            Avatar(friend: Friend(id: ask.code, name: crew?.first ?? name ?? "?"), size: 64)
             VStack(spacing: 6) {
-                Text("\(who) wants to be friends on Chili").font(Typo.display(24)).foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                Text("Say yes and you'll see each other's spots. You can remove a friend any time.")
-                    .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if let c = crew?.crew {
+                    Text("\(who) wants you in \(c.name)").font(Typo.display(24)).foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                    Text(String(localized: "\(c.count) of you so far.") + " " + String(localized: "You'll be friends with \(who) and share a list, a map and whose turn it is to pick."))
+                        .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                } else {
+                    Text("\(who) wants to be friends on Chili").font(Typo.display(24)).foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                    Text("Say yes and you'll see each other's spots. You can remove a friend any time.")
+                        .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .opacity(looking ? 0 : 1)
+            .overlay { if looking { ProgressView().tint(Ember.ink3) } }
             VStack(spacing: 8) {
                 Button { done(true) } label: {
-                    Text("Accept").font(Typo.headline).foregroundStyle(Theme.onPrimary)
+                    Text(crew == nil ? "Accept" : "Join the crew").font(Typo.headline).foregroundStyle(Theme.onPrimary)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .emberFill(Capsule())
                 }
                 .buttonStyle(.pressable)
+                .disabled(looking)
                 Button("Not now") { done(false) }
                     .font(Typo.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .padding(24)
-        .presentationDetents([.height(360)]).presentationBackground(Theme.ground)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents(ask.crew == nil ? [.height(360), .large] : [.height(400), .large])
         .presentationBackground(Theme.ground)
-        .task { name = await Self.inviter(ask.code) }
+        .task {
+            if let t = ask.crew {
+                crew = await CrewLinkInfo.load(t)
+                if crew == nil { name = await Self.inviter(ask.code) }
+                withAnimation(.easeOut(duration: 0.2)) { looking = false }
+            } else {
+                name = await Self.inviter(ask.code)
+            }
+        }
     }
 
     /// The invite page's title reads "<Name> invited you to Chili".
@@ -229,11 +264,15 @@ final class AppNews: ObservableObject {
 
     private let d = UserDefaults.standard
     /// Had Chili before this launch (finished onboarding): a fresh install isn't told what's "new".
-    private let hadChili = UserDefaults.standard.bool(forKey: "onboarded")
+    let hadChili = UserDefaults.standard.bool(forKey: "onboarded")
 
     /// The best two or three changes in each version, written for people who'll skim them.
     /// By version: "1.4": [String(localized: "…")]. Translate each line; a version with none shows no card.
-    private static let notes: [String: [String]] = [:]
+    private static let notes: [String: [String]] = [
+        "1.3.6": [String(localized: "Crew links: drop one link in the group chat and everyone's in."),
+                  String(localized: "27 in 2027: pick how many new places you'll try, and watch it fill."),
+                  String(localized: "Clink: hold two phones together and you're friends.")],
+    ]
 
     init() {
         if d.object(forKey: "install.firstSeen") == nil { d.set(Date.now, forKey: "install.firstSeen") }

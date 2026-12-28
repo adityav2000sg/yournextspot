@@ -219,6 +219,7 @@ struct TypePageView: View {
     @ObservedObject private var card = WalletCard.shared
     @Environment(\.colorScheme) private var scheme
     @State private var added = false
+    @State private var pickingFinish = false
     @State private var pastHero = false
     /// Room for the words on the art, more of it with larger text.
     @ScaledMetric(relativeTo: .body) private var heroText: CGFloat = 200
@@ -440,6 +441,10 @@ struct TypePageView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
+            #if !APPCLIP
+            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
+                .sheet(isPresented: $pickingFinish) { FinishPicker() }
+            #endif
             if let pass = card.pass, card.canAdd {
                 Group {
                     if added || card.inWallet {

@@ -78,6 +78,10 @@ enum Route: Hashable {
     /// Trip mode: your trips, and one of them.
     case trips
     case trip(String)
+    /// "27 in 2027": the year's goal and the places so far.
+    case yearGoal(Int)
+    /// Your habits, year on year (Chili Pro).
+    case yearHabits
 }
 
 struct RootView: View {
@@ -114,13 +118,15 @@ struct RootView: View {
                 withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
                 // Now that you're in, Home may ask where you are (the first time it asks), and a waiting invite shows.
                 Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
+                // Joined a crew on the way in: that's where you land.
+                if router.openCrew != nil { tab = "friends" }
             }
             .tint(Theme.primary)
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
             // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
-            .onOpenURL { Attribution.note($0); PublicList.wait($0) }
-            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { Attribution.note(u); PublicList.wait(u) } }
+            .onOpenURL { waitForLater($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { waitForLater(u) } }
             .transition(.opacity)
         } else {
             tabs
@@ -181,6 +187,8 @@ struct RootView: View {
         .onChange(of: phase) { _, p in
             if p == .active {
                 trips.endStale()
+                // Cancelled, refunded or renewed while it was away.
+                Task { await Pro.shared.refresh() }
                 #if !APPCLIP
                 OutNow.tidy()
                 #endif
@@ -274,10 +282,13 @@ struct RootView: View {
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.
+            if Launch.once("-goalCheck") { YearGoal.selfCheck() }
             if Launch.has("-lottieBounds") { KindLottie.logBounds() }
             // Screenshots: -tabLater <tab> switches tabs once the window is up, the way a push does. On iPad, -tab alone
             // doesn't show (the sidebar-adaptable TabView keeps Home on screen for a starting selection).
             if let t = Launch.value("-tabLater") { try? await Task.sleep(for: .seconds(1.5)); router.tab = t }
+            // -demo -crewAsk: a crew link just opened. -demo -crewNew: Start a crew (with -noFriends, nobody to pick).
+            if Launch.once("-crewAsk") { try? await Task.sleep(for: .seconds(1)); pendingInvite = InviteAsk(code: "DEMO", key: nil, crew: "demodemodemodemo") }
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
             if Launch.once("-pushList") { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "list", info: ["listId": "demo-l5"], title: "") }
@@ -288,7 +299,7 @@ struct RootView: View {
             // story-match.png, story-list.png).
             if Launch.has("-storyCard") {
                 try? await Task.sleep(for: .seconds(2))
-                let d = StoryData.current(session)
+                let d = StoryData.current(session).with(goalYear: YearGoal.shared.showing ?? YearGoal.firstYear)
                 for k in StoryKind.allCases {
                     if let png = d.render(k)?.pngData() { try? png.write(to: FileManager.default.temporaryDirectory.appending(path: "story-\(k.rawValue).png")) }
                 }
@@ -325,12 +336,33 @@ struct RootView: View {
                 if yes { Task { await session.update(publicProfile: true) } }
             }
         }
-        .sheet(item: $pendingInvite) { ask in
+        // Swiped away is the same as Not now. Until there's an answer, a waiting invite stays saved.
+        .sheet(item: Binding(get: { pendingInvite }, set: { new in
+            if new == nil, let a = pendingInvite { InviteWaiting.clear(code: a.code) }
+            pendingInvite = new
+        })) { ask in
             InviteAskCard(ask: ask) { yes in
                 pendingInvite = nil
-                if yes { Task { await store.acceptInvite(ask.code, key: ask.key) } }
+                guard yes else { InviteWaiting.clear(code: ask.code); return }
+                if ask.crew == nil { Task { await store.acceptInvite(ask.code, key: ask.key) } } else { joinCrew(ask) }
             }
         }
+    }
+
+    /// Into the crew, then onto its page.
+    private func joinCrew(_ ask: InviteAsk, mine: Bool = false) {
+        Task { if let id = await Crews.shared.join(ask, mine: mine) { router.show(crew: id) } }
+    }
+
+    /// A link opened during the first run: remembered for "where did you hear about us", and kept until you're in.
+    private func waitForLater(_ url: URL) {
+        Attribution.note(url)
+        PublicList.wait(url)
+        if let ask = InviteAsk(url: url) { InviteWaiting.save(ask) }
+    }
+
+    private func isMine(_ ask: InviteAsk) -> Bool {
+        ask.code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame
     }
 
     /// yournextspot://invite/CODE or https://…/invite/CODE; yournextspot://showdown/CODE or https://…/showdown/CODE
@@ -384,19 +416,22 @@ struct RootView: View {
             if store.lists.contains(where: { $0.id == id }) { router.openList = ListRef(id: id) }
             return
         }
-        let code: String? = url.host() == "invite" ? parts.first : (parts.first == "invite" ? parts.dropFirst().first : nil)
-        guard let code else { return }
+        // The owner's own link carries a key (?k=): with it, Accept makes you friends straight away. A crew link
+        // carries a token too (&c=): Join puts you in the crew.
+        guard let ask = InviteAsk(url: url) else { return }
         tab = "friends"
-        // The owner's own link carries a key (?k=): with it, Accept makes you friends straight away.
-        let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "k" }?.value
         // Not signed in yet, or still in onboarding: the request waits and shows the moment you're in.
         if API.token == nil || onboarding {
-            UserDefaults.standard.set([code, key ?? ""], forKey: "invite.waiting")
+            InviteWaiting.save(ask)
             if API.token == nil, !onboarding { store.banner = String(localized: "Sign in from your profile and their request will be waiting.") }
             return
         }
-        if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { store.banner = String(localized: "That's your own invite. Send it to a friend."); return }
-        pendingInvite = InviteAsk(code: code, key: key)
+        if isMine(ask) {
+            // Your own crew link just opens the crew.
+            if ask.crew == nil { store.banner = String(localized: "That's your own invite. Send it to a friend.") } else { joinCrew(ask, mine: true) }
+            return
+        }
+        pendingInvite = ask
     }
 
     /// A link opened before you were signed in: show its friend request now.
@@ -452,11 +487,13 @@ struct RootView: View {
             claimGuest(guest)
         }
         guard API.token != nil, !onboarding, pendingInvite == nil,
-              let saved = UserDefaults.standard.stringArray(forKey: "invite.waiting"), let code = saved.first else { return }
-        UserDefaults.standard.removeObject(forKey: "invite.waiting")
-        if code.caseInsensitiveCompare(session.user?.inviteCode ?? "") == .orderedSame { return }
+              let ask = InviteWaiting.ask else { return }
+        if isMine(ask) {
+            if ask.crew == nil { InviteWaiting.clear() } else { joinCrew(ask, mine: true) }
+            return
+        }
         tab = "friends"
-        pendingInvite = InviteAsk(code: code, key: saved.count > 1 && !saved[1].isEmpty ? saved[1] : nil)
+        pendingInvite = ask
     }
 }
 
@@ -594,6 +631,13 @@ extension View {
                 case .trips: TripsView()
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
+                case .yearGoal(let y): YearGoalView(year: y)
+                case .yearHabits:
+                    #if APPCLIP
+                    EmptyView()
+                    #else
+                    YearHabitsView()
+                    #endif
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)

@@ -96,6 +96,9 @@ struct ProfileView: View {
                             }
                         }
                     }
+                    #if !APPCLIP
+                    EmberSection(title: String(localized: "Make it yours")) { ProProfileRow() }
+                    #endif
                     if card.pass != nil || WalletCard.demoPreview, card.canAdd {
                         EmberSection(title: String(localized: "Your Chili card"), footer: String(localized: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.")) {
                             WalletRow()
@@ -474,6 +477,7 @@ struct NotificationsPage: View {
 }
 
 struct AppearancePage: View {
+    @State private var picking = false
     @AppStorage("appearance") private var appearance = 2
     var body: some View {
         SettingsPage(String(localized: "Appearance")) {
@@ -483,6 +487,8 @@ struct AppearancePage: View {
             .pickerStyle(.inline)
             .labelsHidden()
             #if !APPCLIP
+            Section { Button("Card finish") { picking = true } }
+                .sheet(isPresented: $picking) { FinishPicker() }
             Section("App icon") { AppIconPicker() }
             #endif
         }

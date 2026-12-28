@@ -17,6 +17,10 @@ struct YourNextSpotApp: App {
             Keychain.set(nil, for: "token")
             for f in (try? FileManager.default.contentsOfDirectory(at: .applicationSupportDirectory, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
         }
+        // Two-person tests: signed in to a server on this Mac, never the real one. The token comes from its /auth/dev.
+        if let t = Launch.value("-localToken"), ["localhost", "127.0.0.1"].contains(AppConfig.apiBase.host() ?? ""), API.token != t {
+            Keychain.set(t, for: "token")
+        }
         // UI tests: signed in as nobody. There's no token, so nothing it does reaches the server.
         if Launch.has("-standInUser"), API.token == nil {
             Session.shared.user = try? JSONDecoder().decode(MeUser.self, from: Data(#"{"id":"stand-in","displayName":"Sam","shareVisits":false}"#.utf8))

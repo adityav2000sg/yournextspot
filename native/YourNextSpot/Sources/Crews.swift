@@ -311,7 +311,7 @@ struct CrewsSection: View {
                 CrewFaces(people: c.members, size: 30, ring: Theme.card)
                     .frame(minWidth: 38, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                     Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -628,7 +628,7 @@ struct CrewView: View {
                     PlaceThumb(place: item.place, size: CGSize(width: 96, height: 96), corner: 11).frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(rowLine(item, c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(rowLine(item, c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -805,7 +805,7 @@ struct CrewAddPlaceSheet: View {
                 PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                    Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").scaledFont(22, cap: 1.3)

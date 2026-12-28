@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Archives Chili for the App Store, then checks the result. Nothing is uploaded.
 #   native/YourNextSpot/scripts/archive.sh
+# First the main paths are tapped through on a simulator (ui-check.sh). Skip with CHILI_UI_CHECKED=1 when they have just passed.
 # The archive lands in Xcode's Organizer (listed as YourNextSpot). Exits non-zero if the build or any check fails.
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -13,6 +14,7 @@ derived=$(mktemp -d "${TMPDIR:-/tmp}/chili-archive.XXXXXX")
 trap 'rm -rf "$derived"' EXIT
 [[ -z "$(git status --porcelain -- .)" ]] || echo "note: there are uncommitted changes, so this archive isn't exactly $commit"
 
+if [[ "${CHILI_UI_CHECKED:-}" == 1 ]]; then echo "note: skipping the simulator check, as asked"; else scripts/ui-check.sh; fi
 xcodegen -q
 echo "Archiving Chili $version ($build)…"
 if ! xcodebuild archive -project YourNextSpot.xcodeproj -scheme YourNextSpot -configuration Release \

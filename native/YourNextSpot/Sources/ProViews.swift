@@ -62,6 +62,8 @@ struct ChiliProView: View {
     @State private var canRemind = false
     @State private var problem: String?
 
+    /// An iPhone SE: the cards bunch up so all four perks fit above the price.
+    private var short: Bool { UIScreen.main.bounds.height < 700 }
     private var plan: Pro.Plan? { pro.plans.first { $0.id == picked } ?? pro.plans.first }
 
     var body: some View {
@@ -130,8 +132,8 @@ struct ChiliProView: View {
 
     /// Four finishes, one behind the other as in Wallet, the last fading into the page.
     private var stack: some View {
-        let keys = ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 34
-        return Color.clear.frame(height: 196)
+        let keys = short ? ["gem", "cocktail"] : ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 34
+        return Color.clear.frame(height: short ? 84 : 196)
             .overlay(alignment: .top) {
                 ZStack(alignment: .top) {
                     ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
@@ -143,8 +145,8 @@ struct ChiliProView: View {
             }
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
-        .padding(.top, 52)
-        .padding(.bottom, -10)
+        .padding(.top, short ? 44 : 52)
+        .padding(.bottom, short ? -4 : -10)
         .accessibilityHidden(true)
     }
 
@@ -156,7 +158,7 @@ struct ChiliProView: View {
                 Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 9)
+            .padding(.vertical, short ? 6 : 9)
             if last { Hairline() }
         }
     }

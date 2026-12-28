@@ -51,6 +51,11 @@ enum Sample {
             if v.id == "demo-kiln-52" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Glass noodles", star: true), OrderItem(name: "Sour curry")]) }
             if v.id == "demo-jigger-8" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: sg ? "Negroni" : "Penicillin", qty: 2)]) }
             #if DEBUG
+            // -costs: every sample visit has a cost, in three currencies, for the Money screen.
+            if Launch.has("-costs"), v.answers["cost"] == nil {
+                let n = v.id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+                v.answers["cost"] = [d.money, "£", "€"][n % 3] + ["18.50", "124", "1,240", "42.10"][n % 4]
+            }
             // -demoPhotos: the photos already on this simulator go on the first demo visit, to try the photo viewer.
             if ProcessInfo.processInfo.arguments.contains("-demoPhotos"), v.id == "demo-cicheti-2" {
                 let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Photos")

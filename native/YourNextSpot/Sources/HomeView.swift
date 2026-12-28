@@ -15,6 +15,7 @@ struct HomeView: View {
     /// Explore: spots around you or any area (Recommend opens it). `-explore` opens it on launch (screenshots).
     @State private var showNow = ExploreView.launchOpen
     @State private var showImport = Launch.has("-import")
+    @State private var showWaiting = false
     @State private var showRate = false
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
@@ -126,8 +127,10 @@ struct HomeView: View {
                             .padding(.top, top + 8)
                         // A newer Chili on the App Store, or what's new in this one.
                         AppNewsCards().padding(.horizontal, Theme.margin)
+                        // A friend tagged you before you'd logged anything: it waits here too, above the invitation to start.
+                        OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(28)
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
-                        NextUpCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, Theme.margin)
+                        NextUpCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, listsAsked: true).padding(.horizontal, Theme.margin)
                         listsShelf
                     } else {
                     // Home, top to bottom (Ember): the map with search, filters and tonight's pick on glass; four
@@ -173,7 +176,7 @@ struct HomeView: View {
                     }
 
                     // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
-                    OnYourPlate(onRate: { showRate = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                    OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
 
                     // Your best here: number one full-bleed, then two and three.
                     if !store.visits.isEmpty, !store.justStarted {
@@ -223,6 +226,8 @@ struct HomeView: View {
             .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch, onDismiss: { searchFilter = nil }) { SearchAddView(startFilter: searchFilter) }
             .sheet(isPresented: $showProfile) { ProfileView() }
+            // Here, not on the section: rating your first one swaps Home's layout, and the list must stay open through it.
+            .sheet(isPresented: $showWaiting) { WaitingAllView(onRate: { showRate = true }) }
             .task { await CalendarWatch.shared.scan(store: store) }
             // Here, not on the card: a card with nothing to show isn't there to load anything.
             .task(id: store.friends.count) { await BeenThere.shared.load(store) }
@@ -501,7 +506,10 @@ struct GlobeHero: View {
 
     /// Where you are now; if location is off, the city your phone's time zone points at, else your phone's country.
     private func here() async -> CLLocationCoordinate2D {
+        // A phone that hasn't placed itself yet is asked for a fix first (never the question itself): the map once flew to the
+        // time zone's city while the title above it said where you really are.
         if let l = Here.shared.last { return l }
+        if let l = await Here.shared.coordinate(ask: false) { return l }
         if let z = Self.zoneCentres[TimeZone.current.identifier] { return z }
         if let region = Locale.current.region?.identifier, let name = Locale.current.localizedString(forRegionCode: region),
            let c = try? await CLGeocoder().geocodeAddressString(name).first?.location?.coordinate { return c }

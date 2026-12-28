@@ -59,6 +59,12 @@ enum Currency {
     }
 }
 
+/// A number pad is up for the bill. The form's button steps aside for one Done, in its own strip so it never covers a number.
+struct NumberPadUp: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct CostField: View {
     @Binding var text: String
     /// The spot's country, so the currency starts right.
@@ -90,6 +96,7 @@ struct CostField: View {
             .accessibilityLabel("Currency, \(Currency.name(code))")
 
             TextField("0.00", text: $amount)
+                .accessibilityIdentifier("cost")
                 .keyboardType(.decimalPad)
                 .focused($focused)
                 .scaledFont(26, .semibold, design: .rounded)
@@ -101,11 +108,7 @@ struct CostField: View {
                     if clean != new { amount = clean }
                 }
         }
-        .toolbar {
-            if focused {
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focused = false }.fontWeight(.semibold) }
-            }
-        }
+        .preference(key: NumberPadUp.self, value: focused)
         .onAppear(perform: load)
         .onChange(of: amount) { _, _ in push() }
         .onChange(of: code) { _, _ in push() }

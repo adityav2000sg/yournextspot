@@ -37,6 +37,8 @@ struct LogVisitView: View {
     @State private var justMe: Bool?
     /// Who was tagged and the bill when the form opened, so saving only re-sends them when they changed.
     @State private var initialTag = ""
+    /// The visit being edited had a split, ours or somebody else's.
+    @State private var hadBill = false
     /// How a whole-table bill is split, and each person's % or amount as typed.
     @State private var splitMode: OutingBill.Mode = .even
     @State private var splitValues: [String: String] = [:]
@@ -63,6 +65,7 @@ struct LogVisitView: View {
     @State private var sameDay: Visit?
     @State private var separate = false
     @State private var saving = false
+    @State private var numberPad = false
     @State private var loaded = false
     @State private var confirmDelete = false
     @State private var costIsTable = false
@@ -517,7 +520,9 @@ struct LogVisitView: View {
                         }
                 }
             }
+            .onPreferenceChange(NumberPadUp.self) { up in Task { @MainActor in numberPad = up } }
             .safeAreaInset(edge: .bottom) {
+                if !numberPad {
                 VStack(spacing: 8) {
                     // Says why Save waits: a split that doesn't add up.
                     if let splitProblem {
@@ -536,6 +541,15 @@ struct LogVisitView: View {
                 .animation(Weight.fade, value: sameDay?.id)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
+                } else {
+                    HStack {
+                        Spacer()
+                        Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                            .font(Typo.headline).buttonStyle(.textLink).frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .padding(.horizontal, Theme.margin)
+                    .background(Theme.ground)
+                }
             }
             .onChange(of: with) { _, names in
                 // A friend taken off "who came" is untagged too.
@@ -589,6 +603,7 @@ struct LogVisitView: View {
             }
             // Cancelled: the clips written for this log go too (saved ones belong to the visit).
             .onDisappear { if !clipsSaved { Videos.discard(videos) } }
+            .task { await refreshShared() }
             .onAppear {
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
@@ -620,8 +635,7 @@ struct LogVisitView: View {
             with = v.with
             withIds = v.withIds
             justMe = v.justMe
-            normalizeWho()
-            if let b = v.bill { loadSplit(b) }
+            takeShared(v)
             keptPhotos = v.photoFiles
             keptVideos = v.videoFiles
         } else if let o = joining {
@@ -651,6 +665,34 @@ struct LogVisitView: View {
         }
         firstInRow = Set(withIds)
         initialTag = tagFingerprint
+    }
+
+    /// Who came and the bill on a visit being edited. Shared, they're everyone's: what the others see is where the edit
+    /// starts, not what this phone last had. A split somebody else typed, or one from before a reinstall, used to open as
+    /// "Just mine", and an old one could be saved over a newer one. Your own change still on its way up stands.
+    private func takeShared(_ v: Visit) {
+        var bill = v.bill
+        if let id = v.outingId, let o = OutingStore.shared.byId[id], !store.sharedPartWaiting(v.id) {
+            bill = o.bill
+            for m in o.people where !withIds.contains(m.id) { withIds.append(m.id); if !with.contains(where: { PastVisits.sameName($0, m.name) }) { with.append(m.name) } }
+            for g in o.guestNames where !with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { with.append(g) }
+        }
+        normalizeWho()
+        hadBill = bill != nil
+        if let bill { loadSplit(bill) }
+    }
+
+    /// The shared copy, fetched as the form opens: taken only while nothing on the form has been touched.
+    private func refreshShared() async {
+        guard let v = editing, let id = v.outingId, !AppConfig.demo else { return }
+        let had = OutingStore.shared.byId[id].map { "\($0.updatedAt ?? .distantPast)" }
+        guard let o = await OutingStore.shared.get(id), had != "\(o.updatedAt ?? .distantPast)", !changed, !numberPad else { return }
+        costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even
+        with = v.with; withIds = v.withIds
+        takeShared(v)
+        initialTag = tagFingerprint
+        await Task.yield()
+        baseline = fingerprint
     }
 
     /// A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list.
@@ -744,7 +786,7 @@ struct LogVisitView: View {
             for n in names where !store.companyNames(merged).contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { merged.with.append(n) }
             if !merged.isJustMe { for id in ids where !merged.withIds.contains(id) { merged.withIds.append(id) } }
             // A whole-table bill already on that visit stays, unless this log has one of its own.
-            if !cost.isEmpty, bill != nil || (merged.bill == nil && merged.answers["costTable"] == nil) {
+            if !cost.isEmpty, bill != nil || (merged.bill == nil && merged.answers["costTable"] == nil && merged.outingId.flatMap({ OutingStore.shared.byId[$0]?.bill }) == nil) {
                 merged.answers["cost"] = cost["cost"]
                 merged.answers["costTable"] = cost["costTable"]
             }
@@ -824,7 +866,7 @@ struct LogVisitView: View {
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
                           videoFiles: keptVideos + videos, outingId: alone ? nil : joining?.id ?? editing?.outingId, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
-                          clearBill: !alone && bill == nil && editing?.outingId != nil && (editing?.bill != nil || editing?.clearBill == true) ? true : nil)
+                          clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
@@ -1195,12 +1237,13 @@ struct MomentView: View {
                         }
                     }
                     .scaledFont(15, .semibold)
+                    .lineLimit(1).fixedSize()   // the date beside it gives way, never "Logged"
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .background(.white.opacity(0.18), in: Capsule())
                     Spacer(minLength: 8)
                     Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + loc(visit.moment))
                         .scaledFont(15, .medium).opacity(0.85)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .opacity(stage >= 1 ? 1 : 0)
 

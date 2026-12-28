@@ -711,17 +711,18 @@ struct SDSwipeCard: View {
                         Label(had, systemImage: "fork.knife").font(Typo.secondary).lineLimit(2)
                     }
                     HStack(spacing: 8) {
-                        Text(card.line).font(Typo.secondary.weight(.medium)).lineLimit(1)
+                        Text(card.line).font(Typo.secondary.weight(.medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         if let r = card.verdict {
                             HStack(spacing: 5) {
                                 RatingMark(rating: r, size: 16)
-                                Text(r.word).font(.system(.subheadline, weight: .semibold))
+                                Text(r.word).font(.system(.subheadline, weight: .semibold)).lineLimit(1).fixedSize()
                             }
                             .padding(.horizontal, 9).padding(.vertical, 4).background(.white.opacity(0.18), in: Capsule())
                         }
                     }
                 }
                 .foregroundStyle(.white)
+                .sameInBothModes()   // white words on the picture need the dark glass, in light mode too
                 .padding(20)
                 .opacity(top ? 1 : 0)
             }
@@ -869,7 +870,7 @@ struct SDLeaderboard: View {
                         PlaceThumb(place: c.place, size: CGSize(width: 56, height: 56), corner: 14).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.name).font(Typo.headline).lineLimit(3)
-                            Text(c.line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(c.line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                         }
                         Spacer()
                         let n = room.tally[id] ?? 0
@@ -951,7 +952,7 @@ struct SDFaceOff: View {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(c.name).font(Typo.display(26)).lineLimit(2).minimumScaleFactor(0.7)
-                        Text(c.line).font(Typo.secondary).lineLimit(1).opacity(0.85)
+                        Text(c.line).font(Typo.secondary).lineLimit(2).opacity(0.85)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 6) {
@@ -1001,6 +1002,8 @@ struct SDWinnerScreen: View {
     @State private var fire = false
     @State private var sharing: ShareCardContent?
     @State private var shown = false
+    /// An iPhone SE: the photo gives up room so the words never do.
+    private var short: Bool { UIScreen.main.bounds.height < 700 }
 
     var body: some View {
         if let room = sd.room, let w = room.card(room.winner) {
@@ -1014,7 +1017,7 @@ struct SDWinnerScreen: View {
                     Text(Self.when()).kicker()
                         .opacity(shown ? 1 : 0)
                     PlaceThumb(place: place, size: CGSize(width: 520, height: 600), corner: 30, hero: true)
-                        .frame(width: 250, height: 290)
+                        .frame(width: short ? 190 : 250, height: short ? 200 : 290)
                         .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xF0707C), lineWidth: 3))
                         .shadow(color: Ember.glow.opacity(0.7), radius: 30)
                         .opacity(shown ? 1 : 0)
@@ -1025,7 +1028,8 @@ struct SDWinnerScreen: View {
                         .lineLimit(3).minimumScaleFactor(0.6)
                         .padding(.horizontal, 20).opacity(shown ? 1 : 0)
                     Text(subline(room, w)).font(Typo.body).foregroundStyle(Ember.ink2)
-                        .multilineTextAlignment(.center).padding(.horizontal, 30).padding(.top, 6).opacity(shown ? 1 : 0)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 30).padding(.top, 6).opacity(shown ? 1 : 0)
                     Spacer(minLength: 20)
                     actions(place, w)
                         .opacity(shown ? 1 : 0)

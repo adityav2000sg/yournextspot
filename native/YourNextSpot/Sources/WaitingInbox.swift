@@ -612,12 +612,12 @@ struct OnYourPlate: View {
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
     var onRate: () -> Void
-    @State private var showAll = false
+    /// "See all": Home opens the full list.
+    var onAll: () -> Void
     private static let most = 3
 
     var body: some View {
         let items = WaitingInbox.items()
-        // Always a stack, even an empty one: the full list hangs on it and must outlive the last answer.
         VStack(alignment: .leading, spacing: 0) {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -625,7 +625,7 @@ struct OnYourPlate: View {
                         EmberTitle(title: String(localized: "Waiting on you"))
                         Spacer(minLength: 8)
                         if items.count > Self.most {
-                            TextLink(title: String(localized: "See all \(items.count)")) { showAll = true }
+                            TextLink(title: String(localized: "See all \(items.count)")) { onAll() }
                                 .monospacedDigit()
                         }
                     }
@@ -635,7 +635,6 @@ struct OnYourPlate: View {
             }
         }
         .animation(Weight.fade, value: items.isEmpty)
-        .sheet(isPresented: $showAll) { WaitingAllView(onRate: onRate).environmentObject(store) }
         .task { await outings.load() }
     }
 }

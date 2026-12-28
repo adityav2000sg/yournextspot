@@ -404,7 +404,8 @@ final class PlaceImages {
         // A row that scrolled away (or a search that moved on) gives its turn straight back.
         if Task.isCancelled { return nil }
         if let c = cached(p, size: size) { return c }
-        var mapItem = item
+        // Never a picture of somewhere else: an Apple place that isn't where this one is, is another place.
+        var mapItem = item.flatMap { i in i.placemark.location.map { $0.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 300 } == true ? i : nil }
         if mapItem == nil, let id = MKMapItem.Identifier(rawValue: p.id) {
             mapItem = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem
         }

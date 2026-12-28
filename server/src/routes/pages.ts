@@ -85,6 +85,25 @@ export function brandPage(title: string, body: string, meta = "") {
 </main></body></html>`;
 }
 
+/**
+ * The App Store forgets which link sent someone, so Get Chili also copies the invite. The app's first screen sees a
+ * link on the clipboard and offers Paste, which brings the invite in: friends at once, and the sender gets the credit.
+ * The old copy command goes first because it finishes before the page leaves for the App Store.
+ */
+export function copyOnGet(link: string): string {
+  return `<script>
+(function(){var link=${JSON.stringify(link).replace(/</g, "\\u003c")},get=document.getElementById("get");if(!get)return;
+get.addEventListener("click",function(){
+  var ok=false,t=document.createElement("textarea");
+  t.value=link;t.readOnly=true;t.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  document.body.appendChild(t);
+  try{t.focus({preventScroll:true});t.select();t.setSelectionRange(0,link.length);ok=document.execCommand("copy")}catch(e){}
+  t.remove();
+  if(!ok&&navigator.clipboard)navigator.clipboard.writeText(link).catch(function(){});
+})})()
+</script>`;
+}
+
 const assetDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../assets");
 const brandAsset = (file: string) => (_req: unknown, res: import("express").Response) => {
   const f = path.join(assetDir, file);
@@ -227,13 +246,13 @@ pagesRouter.get("/invite/:code", async (req, res) => {
 <h1>${crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
 <p>${desc}</p>
 ${!crew && spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span></div><div><b>Free</b><span>on the App Store</span></div></div>` : ""}
-<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn ember" id="get" href="${APP_STORE_URL}">Get Chili on the App Store</a>
 <a class="btn glass" href="${appLink}">I have Chili, open it</a>
 <ol class="how">
-<li><span>Get Chili from the App Store. It's free.</span></li>
-<li><span>Come back and tap this link again.</span></li>
-<li><span>${crew ? `You're in the crew, and friends with ${them}` : `You're friends with ${them}`}. Or type <span class="code">${code}</span> in Friends.</span></li>
-</ol>`, meta));
+<li><span>Get Chili from the App Store. It's free, and the button copies your invite.</span></li>
+<li><span>Open Chili and tap Paste on the first screen.</span></li>
+<li><span>${crew ? `You're in the crew, and friends with ${them}` : `You're friends with ${them}`}. No Paste button? Tap this link again, or type <span class="code">${code}</span> in Friends.</span></li>
+</ol>${inviter ? copyOnGet(`${base}/invite/${code}${query ? `?${query}` : ""}`) : ""}`, meta));
 });
 
 /**

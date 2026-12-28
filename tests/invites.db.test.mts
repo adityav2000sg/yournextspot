@@ -5,7 +5,7 @@ import test from "node:test";
 // Skipped without a database; CI has one.
 test("invite count: links and quick friends count, late friends don't", { skip: !process.env.DATABASE_URL }, async () => {
   const { prisma } = await import("../server/src/prisma.ts");
-  const { invitedCountOf } = await import("../server/src/lib/invites.ts");
+  const { invitedCountOf, invitedPeopleOf, creditInvite } = await import("../server/src/lib/invites.ts");
   const tag = `invites-${Date.now()}`;
   const day = 86_400_000;
   const t0 = Date.now() - 100 * day;
@@ -22,6 +22,19 @@ test("invite count: links and quick friends count, late friends don't", { skip: 
     await friends(quick.id, 5);
     await friends(late.id, 40);
     assert.equal(await invitedCountOf(me.id), 2);
+    // Came through someone else's link, then became your friend: theirs, not yours.
+    const theirs = await add("theirs", 4, late.id);
+    await friends(theirs.id, 5);
+    assert.equal(await invitedCountOf(me.id), 2);
+    assert.equal(await invitedCountOf(late.id), 1);
+    const people = await invitedPeopleOf(me.id);
+    assert.deepEqual(people.map((p) => [p.id === quick.id, p.isFriend]), [[true, true], [false, false]]);
+    // Installed from the App Store, then used your invite: yours, once, and nobody can take it over.
+    const now = await prisma.user.create({ data: { email: `${tag}-now@example.com`, source: "appstore" } });
+    assert.equal(await creditInvite(now.id, me.id), true);
+    assert.equal(await creditInvite(now.id, late.id), false);
+    assert.equal(await creditInvite(quick.id, me.id), false);   // too long after signing up to be new
+    assert.equal(await invitedCountOf(me.id), 3);
   } finally {
     await prisma.user.deleteMany({ where: { email: { startsWith: tag } } });
     await prisma.$disconnect();

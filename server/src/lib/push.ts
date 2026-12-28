@@ -198,9 +198,10 @@ export function alertGroup(kind: string): AlertGroup | null {
 
 /**
  * Tells `toUserId`'s phones that `fromUserId` asked to be friends, said yes, or added them through their invite
- * link. Only phones with the Friends switch on.
+ * link. Only phones with the Friends switch on. `invited`: they're new and came through your invite, which makes this
+ * many people you've brought.
  */
-export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: FriendEvent): Promise<void> {
+export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: FriendEvent, invited = 0): Promise<void> {
   // Activity keeps "said yes" and "added you" (a request is its own record until it's answered).
   if (ev === "yes" || ev === "added") await prisma.activityNote.create({ data: { userId: toUserId, kind: ev, byId: fromUserId } }).catch(() => {});
   if (!hasPush) return;
@@ -209,7 +210,10 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
     if (!from) return;
     // Requests still waiting for them: the icon's red number while the app is closed.
     const waiting = await prisma.friendship.count({ where: { addresseeId: toUserId, status: "pending" } });
-    await pushToUser(toUserId, (l) => localFriendAlert(ev, firstOf(from.displayName, l, someoneFor(l)), l), {
+    await pushToUser(toUserId, (l) => {
+      const who = firstOf(from.displayName, l, someoneFor(l));
+      return ev === "added" && invited > 0 ? pushText.friendJoined(who, invited, l) : localFriendAlert(ev, who, l);
+    }, {
       thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}`,
       // 1.3.5 opens the right screen from these, not from the (now translated) title.
       data: { event: ev, userId: fromUserId },

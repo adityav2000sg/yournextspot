@@ -37,7 +37,7 @@ import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
-import { invitedCountOf, creditInvite } from "../lib/invites.js";
+import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
 
 /**
@@ -1131,6 +1131,26 @@ nativeRouter.get("/invite/:code", async (req, res) => {
   res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName) });
 });
 
+/**
+ * Who joined Chili through you, for the perks card: how many, and the ones you're friends with by name. Anyone you
+ * aren't friends with is only in the count.
+ */
+nativeRouter.get("/me/invited", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const all = await invitedPeopleOf(userId);
+  const blocked = await blockedIds(userId);
+  const friends = all.filter((p) => p.isFriend && !blocked.has(p.id));
+  const users = await prisma.user.findMany({ where: { id: { in: friends.map((p) => p.id) } } });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  res.set("Cache-Control", "private, no-store").json({
+    count: all.length,
+    people: friends.flatMap((p) => {
+      const u = byId.get(p.id);
+      return u ? [{ ...person(u), joinedAt: p.joinedAt }] : [];
+    }),
+  });
+});
+
 nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!codeMisses.allowed(userId) || !inviteTries.take(userId)) return res.status(429).json(TOO_MANY);
@@ -1146,8 +1166,11 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
   if ((await blockedIds(userId)).has(inviter.id)) return noOne();
   if (inviter.friendCode === DEMO_FRIEND_CODE || validInviteKey(inviter.id, req.body?.key)) {
     // Their own link: no yes needed from them, so they hear "<Name> added you on Chili" instead.
-    if ((await befriend(inviter.id, userId)) && inviter.friendCode !== DEMO_FRIEND_CODE) void pushFriendEvent(inviter.id, userId, "added");
-    if (inviter.friendCode !== DEMO_FRIEND_CODE) await creditInvite(userId, inviter.id);
+    const added = await befriend(inviter.id, userId);
+    if (inviter.friendCode !== DEMO_FRIEND_CODE) {
+      const joined = await creditInvite(userId, inviter.id);
+      if (added) void pushFriendEvent(inviter.id, userId, "added", joined ? await invitedCountOf(inviter.id).catch(() => 0) : 0);
+    }
     return res.json({ friend: person(inviter), status: "friends" });
   }
   const status = await requestOrAccept(userId, inviter.id);

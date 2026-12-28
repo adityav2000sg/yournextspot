@@ -9,6 +9,7 @@ import { downloadUrl } from "../lib/r2.js";
 import { befriend, blockedIds } from "../lib/social.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
+import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
@@ -428,7 +429,9 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
       const now = await prisma.outingGuest.findUnique({ where: { token: link.token }, select: { claimedById: true } });
       if (now?.claimedById !== userId) return res.status(410).json({ error: "Someone's already used this invite. Ask for a new link." });
     } else {
-      if (await befriend(inviter.id, userId)) void pushFriendEvent(inviter.id, userId, "added");
+      const added = await befriend(inviter.id, userId);
+      const isNew = await creditInvite(userId, inviter.id);
+      if (added) void pushFriendEvent(inviter.id, userId, "added", isNew ? await invitedCountOf(inviter.id).catch(() => 0) : 0);
       const member = await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } } });
       if (!member) {
         await prisma.outingMember.create({ data: { outingId, userId, invitedById: inviter.id } }).catch((e) => {

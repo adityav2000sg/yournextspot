@@ -12,7 +12,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -171,7 +171,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   if (!clientKey.success || !body.success) return res.status(400).json({ error: "Check who was there and the bill." });
   const { friendIds } = body.data;
   let guests = body.data.guests;
-  const bill = body.data.clearBill ? null : body.data.bill;
+  let bill = body.data.clearBill ? null : body.data.bill;
   if (bill) {
     const why = checkBill(bill);
     if (why) return res.status(400).json({ error: why });
@@ -201,6 +201,8 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
   // the name back.
   const claimed = new Set(links.filter((l) => l.claimedById).map((l) => lower(l.name)));
   if (guests) guests = guests.filter((g) => !claimed.has(lower(g)));
+  // Same for their share of the bill: it stays theirs instead of going back to the typed name.
+  if (bill) bill = claimShares(bill, links);
   const inIt = new Set(members.map((m) => m.userId));
   const allowed = friendIds.filter((id) => inIt.has(id) || (friends.has(id) && !blocked.has(id)));
   const { add, remove } = reconcileTags(members, allowed, userId);
@@ -442,11 +444,9 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
         await prisma.outingMember.update({ where: { outingId_userId: { outingId, userId } }, data: { status: "invited", invitedById: inviter.id, acceptedAt: new Date() } });
       }
       // The name at the table is them now.
-      const same = (n?: string) => Boolean(n) && lower(n!) === lower(link.name);
+      const same = (n: string) => lower(n) === lower(link.name);
       const bill = link.outing.bill as unknown as Bill | null;
-      const theirs = bill && !bill.parts.some((p) => p.userId === userId)
-        ? { ...bill, parts: bill.parts.map((p) => (!p.userId && same(p.name) ? { userId, value: p.value } : p)) }
-        : null;
+      const theirs = bill ? claimShares(bill, [{ name: link.name, claimedById: userId }]) : null;
       await prisma.outing.update({
         where: { id: outingId },
         data: {

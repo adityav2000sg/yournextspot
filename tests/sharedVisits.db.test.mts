@@ -1,0 +1,239 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+// Shared visits the way two people use them, over the real routes: everything Boss found broken on 28 December 2026.
+// Skipped without a database; CI has one.
+const skip = !process.env.DATABASE_URL;
+
+type Json = Record<string, any>;
+
+async function table() {
+  const { prisma } = await import("../server/src/prisma.ts");
+  const { nativeRouter } = await import("../server/src/routes/native.ts");
+  const { outingsRouter } = await import("../server/src/routes/outings.ts");
+  const { signToken } = await import("../server/src/lib/auth.ts");
+  const { default: express } = await import("express");
+  const app = express();
+  app.use(express.json());
+  app.use("/native", nativeRouter);
+  app.use("/native", outingsRouter);
+  const server = app.listen(0);
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/native`;
+  const tag = `shared-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const join = async (name: string) => {
+    const user = await prisma.user.create({ data: { email: `${tag}-${name.replace(/\W/g, "")}@example.com`, displayName: name } });
+    const token = signToken({ userId: user.id, email: user.email! });
+    const call = async (method: string, path: string, body?: unknown, expected = 200): Promise<Json> => {
+      const res = await fetch(base + path, {
+        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const text = await res.text();
+      assert.equal(res.status, expected, `${method} ${path}: ${res.status} ${text}`);
+      return text ? JSON.parse(text) : {};
+    };
+    const key = (n: string) => `${tag}-${n}`;
+    return {
+      id: user.id, key,
+      log: (n: string, over: Json = {}, expected = 200) => call("PUT", `/visits/${key(n)}`, { place: cafe, visitDate: day, verdict: 4, ...over }, expected),
+      tag: (n: string, body: Json, expected = 200) => call("PUT", `/outings/by-visit/${key(n)}`, body, expected),
+      visits: async () => (await call("GET", "/visits")).visits as Json[],
+      waiting: async () => (await call("GET", "/outings")) as { invites: Json[]; outings: Json[] },
+      call,
+    };
+  };
+  const befriend = (a: { id: string }, b: { id: string }) => prisma.friendship.create({ data: { requesterId: a.id, addresseeId: b.id, status: "accepted" } });
+  const done = async () => {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+    const ids = (await prisma.user.findMany({ where: { email: { startsWith: tag } }, select: { id: true } })).map((u) => u.id);
+    await prisma.outing.deleteMany({ where: { creatorId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  };
+  return { prisma, join, befriend, done };
+}
+
+const day = "2026-12-28T09:00:00.000Z";
+const nextDay = "2026-12-29T09:00:00.000Z";
+const cafe = { key: "I1", name: "Orto", experience: "coffee", cuisine: "Brunch", city: "Dubai", country: "AE", lat: 25.2, lng: 55.25, applePlaceId: "I1" };
+
+test.after(async () => {
+  if (!skip) await (await import("../server/src/prisma.ts")).prisma.$disconnect();
+});
+
+test("two people, one visit: yes first, rating second, each person once", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
+    await t.befriend(a, b);
+    await a.log("a1", { withNames: ["Anousha"] });
+    // The app also sends the friend's first name as a guest: still one Anousha.
+    const { outing } = await a.tag("a1", { friendIds: [b.id], guests: ["Anousha", "anousha rao", "Aditya"] });
+    assert.deepEqual(outing.people.map((p: Json) => p.name), ["Anousha Rao"]);
+    assert.deepEqual(outing.guests, []);
+    // Already linked, so it isn't suggested again.
+    assert.deepEqual((await a.call("GET", "/outings/suggestions")).suggestions, []);
+
+    const [invite] = (await b.waiting()).invites;
+    assert.equal(invite.invitedBy.name, "Aditya Vaidya");
+    assert.deepEqual(invite.people.map((p: Json) => p.id), [a.id]);
+    assert.equal(invite.place.experience, "coffee");
+    assert.equal(invite.you.accepted, false);
+    // Yes: remembered, sent twice is fine, and it isn't in the Passport until it's rated.
+    for (let i = 0; i < 2; i++) assert.equal((await b.call("POST", `/outings/${outing.id}/accept`)).outing.you.accepted, true);
+    assert.equal((await b.visits()).length, 0);
+    // Then the rating.
+    await b.log("b1", { verdict: 5, outingId: outing.id });
+    const after = await b.waiting();
+    assert.equal(after.invites.length, 0);
+    assert.equal(after.outings.length, 1);
+    assert.deepEqual(after.outings[0].people.map((p: Json) => [p.id, p.verdict]), [[a.id, 4]]);
+    // Each still has one visit, with their own rating.
+    const [av, bv] = [await a.visits(), await b.visits()];
+    assert.deepEqual([av.length, av[0].verdict, bv.length, bv[0].verdict], [1, 4, 1, 5]);
+    // Saving again (the app replays after being offline) changes nothing.
+    await b.log("b1", { verdict: 5, outingId: outing.id });
+    await a.tag("a1", { friendIds: [b.id], guests: ["Anousha"] });
+    assert.equal((await b.visits()).length, 1);
+    assert.equal((await a.waiting()).outings[0].people.length, 1);
+  } finally { await t.done(); }
+});
+
+test("already logged it yourself: yes links the two, nothing is logged twice", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
+    await t.befriend(a, b);
+    await b.log("b1", { verdict: 5, place: { ...cafe, key: "other", applePlaceId: null, experience: "restaurant" } });
+    await a.log("a1");
+    const { outing } = await a.tag("a1", { friendIds: [b.id] });
+    const [invite] = (await b.waiting()).invites;
+    assert.equal(invite.yourMatch, b.key("b1"));
+    await b.log("b1", { verdict: 5, place: { ...cafe, key: "other", applePlaceId: null, experience: "restaurant" }, outingId: outing.id });
+    const mine = await b.visits();
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].verdict, 5);
+    assert.equal((await b.waiting()).invites.length, 0);
+    assert.equal((await a.visits())[0].place.experience, "coffee");
+  } finally { await t.done(); }
+});
+
+test("a café stays a café whoever changes the day or the time, and so does a bar", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
+    await t.befriend(a, b);
+    for (const kind of ["coffee", "bar"]) {
+      const n = (x: string) => `${x}-${kind}`;
+      const place = { ...cafe, key: kind, applePlaceId: kind, experience: kind };
+      const theirs = { ...place, experience: "restaurant" };
+      await a.log(n("a"), { place });
+      const { outing } = await a.tag(n("a"), { friendIds: [b.id] });
+      await b.log(n("b"), { place: theirs, verdict: 2, outingId: outing.id });
+      const kinds = async () => [
+        (await a.visits()).find((v) => v.clientKey === a.key(n("a")))!, (await b.visits()).find((v) => v.clientKey === b.key(n("b")))!,
+      ].map((v) => [v.place.experience, v.verdict, new Date(v.visitDate).toISOString(), v.moment ?? null]);
+      assert.deepEqual(await kinds(), [[kind, 4, day, null], ["restaurant", 2, day, null]]);
+      await b.log(n("b"), { place: theirs, verdict: 2, visitDate: nextDay });
+      assert.deepEqual(await kinds(), [[kind, 4, nextDay, null], ["restaurant", 2, nextDay, null]]);
+      await a.log(n("a"), { place, visitDate: nextDay, moment: "dinner" });
+      assert.deepEqual(await kinds(), [[kind, 4, nextDay, "dinner"], ["restaurant", 2, nextDay, "dinner"]]);
+    }
+  } finally { await t.done(); }
+});
+
+test("the bill: 30% leaves 70%, it stays saved for both, and it has to add up", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
+    await t.befriend(a, b);
+    await a.log("a1");
+    const bill = (mode: string, parts: Json[], total: number | undefined = 200) => ({ currency: "AED", total, mode, parts });
+    const thirty = bill("percent", [{ userId: a.id, value: 30 }, { userId: b.id, value: 70 }]);
+    const { outing } = await a.tag("a1", { friendIds: [b.id], bill: thirty });
+    assert.equal(outing.yourShare, 60);
+    // The bill is only for people who said they were there.
+    assert.equal((await b.waiting()).invites[0].bill, undefined);
+    await b.log("b1", { outingId: outing.id });
+    assert.equal((await b.waiting()).outings[0].yourShare, 140);
+    // Saving the visit again, and tagging with no bill in the message, both keep the split.
+    await a.log("a1", { verdict: 5 });
+    await a.tag("a1", { friendIds: [b.id] });
+    assert.deepEqual((await a.waiting()).outings[0].bill, thirty);
+    // By amount, changed by the friend.
+    await b.tag("b1", { friendIds: [a.id], bill: bill("amount", [{ userId: a.id, value: 45.5 }, { userId: b.id, value: 154.5 }]) });
+    assert.equal((await a.waiting()).outings[0].yourShare, 45.5);
+    // Wrong sums, no total and the same person twice are refused, and the saved one stands.
+    await a.tag("a1", { friendIds: [b.id], bill: bill("percent", [{ userId: a.id, value: 30 }, { userId: b.id, value: 50 }]) }, 400);
+    await a.tag("a1", { friendIds: [b.id], bill: { ...thirty, total: undefined } }, 400);
+    await a.tag("a1", { friendIds: [b.id], bill: bill("percent", [{ userId: a.id, value: 30 }, { userId: a.id, value: 70 }]) }, 400);
+    assert.equal((await a.waiting()).outings[0].yourShare, 45.5);
+    await a.tag("a1", { friendIds: [b.id], clearBill: true });
+    assert.equal((await b.waiting()).outings[0].bill, null);
+  } finally { await t.done(); }
+});
+
+test("someone not on Chili: a name in the split, a link, then a person, once", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao");
+    await t.befriend(a, b);
+    await a.log("a1");
+    const parts = [{ userId: a.id, value: 30 }, { userId: b.id, value: 30 }, { name: "Sam", value: 40 }];
+    const bill = { currency: "AED", total: 100, mode: "percent", parts };
+    const { outing } = await a.tag("a1", { friendIds: [b.id], guests: ["Sam"], bill });
+    assert.deepEqual(outing.guests, ["Sam"]);
+    const link = await a.call("POST", `/outings/by-visit/${a.key("a1")}/guest-link`, { name: "Sam" });
+    assert.equal((await a.call("POST", `/outings/by-visit/${a.key("a1")}/guest-link`, { name: "sam" })).url, link.url);
+    const sam = await t.join("Samuel Okoro");
+    const token = link.url.split("/").pop();
+    const claimed = await sam.call("POST", `/outings/claim/${token}`);
+    assert.equal(claimed.outing.you.accepted, true);
+    await sam.log("s1", { outingId: outing.id });
+    assert.equal((await sam.waiting()).outings[0].yourShare, 40);
+    // The sender's phone replays what it had before Sam joined: Sam stays one person, with the same share.
+    const again = (await a.tag("a1", { friendIds: [b.id], guests: ["Sam"], bill })).outing;
+    assert.deepEqual(again.guests, []);
+    assert.deepEqual(again.people.map((p: Json) => p.name).sort(), ["Anousha Rao", "Samuel Okoro"]);
+    assert.equal((await sam.waiting()).outings[0].yourShare, 40);
+    const late = await t.join("Someone Else");
+    await late.call("POST", `/outings/claim/${token}`, undefined, 410);
+  } finally { await t.done(); }
+});
+
+test("deleting takes off only your own, a no is final, and Just me is never shared", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Anousha Rao"), stranger = await t.join("Not AFriend");
+    await t.befriend(a, b);
+    await a.log("a1");
+    const one = (await a.tag("a1", { friendIds: [b.id, stranger.id] })).outing;
+    assert.deepEqual(one.people.map((p: Json) => p.id), [b.id]);
+    assert.equal((await stranger.waiting()).invites.length, 0);
+    await b.log("b1", { outingId: one.id });
+    await a.call("DELETE", `/visits/${a.key("a1")}`, undefined, 204);
+    assert.equal((await a.visits()).length, 0);
+    assert.equal((await b.visits()).length, 1);
+    assert.deepEqual((await b.waiting()).outings[0].people, []);
+
+    await a.log("a2", { visitDate: nextDay });
+    const two = (await a.tag("a2", { friendIds: [b.id] })).outing;
+    await b.call("POST", `/outings/${two.id}/decline`, undefined, 204);
+    await a.tag("a2", { friendIds: [b.id] });
+    assert.equal((await b.waiting()).invites.length, 0);
+
+    await a.log("a3", { justMe: true, place: { ...cafe, key: "secret", name: "Quiet Bar", applePlaceId: "secret" } });
+    await a.tag("a3", { friendIds: [b.id] }, 409);
+    const feed = (await b.call("GET", "/feed")).items as Json[];
+    assert.ok(feed.some((x) => x.friend.id === a.id));
+    assert.ok(!feed.some((x) => x.place.name === "Quiet Bar"));
+    // Turning Just me on later takes a shared visit off the table.
+    await a.log("a4", { place: { ...cafe, key: "k4", applePlaceId: "k4", name: "Later Bar" } });
+    await a.tag("a4", { friendIds: [b.id] });
+    assert.equal((await b.waiting()).invites.length, 1);
+    await a.log("a4", { justMe: true, place: { ...cafe, key: "k4", applePlaceId: "k4", name: "Later Bar" } });
+    assert.equal((await b.waiting()).invites.length, 0);
+  } finally { await t.done(); }
+});

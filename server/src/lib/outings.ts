@@ -64,6 +64,24 @@ export function shares(b: Bill): Share[] {
   return b.parts.map((p, i) => ({ ...who(p), amount: each[i] }));
 }
 
+/**
+ * A typed-in name on the bill that has since joined through its guest link is that person, so the share is theirs.
+ * Left alone when they already have a share of their own.
+ */
+export function claimShares(b: Bill, links: { name: string; claimedById: string | null }[]): Bill {
+  const low = (x: string) => x.trim().toLowerCase();
+  const taken = new Set(b.parts.map((p) => p.userId).filter(Boolean));
+  return {
+    ...b,
+    parts: b.parts.map((p) => {
+      const by = !p.userId && p.name ? links.find((l) => l.claimedById && low(l.name) === low(p.name!))?.claimedById : null;
+      if (!by || taken.has(by)) return p;
+      taken.add(by);
+      return { userId: by, ...(p.value !== undefined ? { value: p.value } : {}) };
+    }),
+  };
+}
+
 /** The one push a tagged friend gets. Works for restaurants, cafés and bars alike. */
 export function outingAlert(fromName: string | null | undefined, placeName: string): { title: string; body: string } {
   const who = (fromName ?? "").trim().split(/\s+/)[0] || "A friend";

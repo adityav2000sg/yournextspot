@@ -88,11 +88,11 @@ export const pushText = {
   outing: (who: string, place: string, l: Lang) => {
     const p = short(place, l);
     return pick({
-      en: { title: `${who} logged ${p} with you`, body: "Add your rating and it's in your Passport too." },
-      es: { title: `${who} ha apuntado ${p} contigo`, body: "Pon tu nota y también irá a tu Pasaporte." },
-      "pt-BR": { title: `${who} registrou ${p} com você`, body: "Dê sua nota e ele entra no seu Passaporte também." },
-      "pt-PT": { title: `${who} registou ${p} contigo`, body: "Dá a tua nota e entra também no teu Passaporte." },
-      pl: { title: `${who} zapisał(a) ${p} z tobą`, body: "Dodaj swoją ocenę, a trafi też do twojego Paszportu." },
+      en: { title: `${who} logged ${p} with you`, body: "Were you there? Say yes, then rate it if you like." },
+      es: { title: `${who} ha apuntado ${p} contigo`, body: "¿Estuviste? Di que sí y ponle nota si quieres." },
+      "pt-BR": { title: `${who} registrou ${p} com você`, body: "Você estava lá? Diga que sim e avalie se quiser." },
+      "pt-PT": { title: `${who} registou ${p} contigo`, body: "Estiveste lá? Diz que sim e avalia, se quiseres." },
+      pl: { title: `${who} zapisał(a) ${p} z tobą`, body: "To byłeś(-aś) ty? Potwierdź, a potem oceń, jeśli chcesz." },
     }, l);
   },
   outingPast: (who: string, l: Lang) => pick({

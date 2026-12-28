@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, type Bill } from "../server/src/lib/outings.ts";
+import { checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanged, sharedChanges, shares, spreadPatch, type Bill } from "../server/src/lib/outings.ts";
 
 const bill = (b: Partial<Bill>): Bill => ({ currency: "SGD", total: 100, mode: "even", parts: [{ userId: "a" }, { userId: "b" }, { name: "Mei" }], ...b });
 
@@ -37,7 +37,7 @@ test("a share needs a person, nobody twice, and a number unless it's even", () =
 });
 
 test("the push names the friend and the spot, and fits", () => {
-  assert.deepEqual(outingAlert("Priya Sharma", "Bar Cicheti"), { title: "Priya logged Bar Cicheti with you", body: "Add your rating and it's in your Passport too." });
+  assert.deepEqual(outingAlert("Priya Sharma", "Bar Cicheti"), { title: "Priya logged Bar Cicheti with you", body: "Were you there? Say yes, then rate it if you like." });
   assert.match(outingAlert(null, "x".repeat(80)).title, /^A friend logged x{39}… with you$/);
 });
 
@@ -76,6 +76,30 @@ test("the app is told what changed, so it can say \"Priya changed the date\"", (
   assert.deepEqual(sharedChanges(o, { key: "I2", name: "Bar Cicheti", visitDate: new Date("2026-12-11T12:00:00Z"), moment: "dinner" }), ["place", "date"]);
   assert.deepEqual(editedParts("date,bill,nonsense"), ["date", "bill"]);
   assert.deepEqual(editedParts(null), []);
+});
+
+const cafe = {
+  customName: "Orto", customCategory: "restaurant" as const, customCuisine: "Italian", customArea: "Jumeirah", city: "Dubai", country: "AE",
+  lat: 25.2, lng: 55.25, applePlaceId: "I1", visitDate: new Date("2026-12-28T09:00:00Z"), moment: "lunch",
+};
+
+test("changing the day leaves everyone's place, and the kind they filed it under, alone", () => {
+  assert.deepEqual(spreadPatch(["date"], "I1", cafe), { visitDate: cafe.visitDate });
+  assert.deepEqual(spreadPatch(["time"], "I1", cafe), { moment: "lunch" });
+  assert.deepEqual(spreadPatch(["place"], "I1", cafe), { customName: "Orto" });
+});
+
+test("a different place comes with its kind", () => {
+  const p = spreadPatch(["place"], "I0", cafe);
+  assert.equal(p.customCategory, "restaurant");
+  assert.equal(p.applePlaceId, "I1");
+  assert.equal("visitDate" in p, false);
+});
+
+test("the same spot under another id isn't a change of place", () => {
+  const o = { place: { key: "I1", name: "Orto Cafe", lat: 25.2, lng: 55.25 }, visitDate: cafe.visitDate, moment: null };
+  assert.deepEqual(sharedChanges(o, { key: "I9", name: "Orto Cafe", lat: 25.2003, lng: 55.2502, visitDate: cafe.visitDate, moment: null }), []);
+  assert.deepEqual(sharedChanges(o, { key: "I9", name: "Orto Cafe", lat: 25.1, lng: 55.2, visitDate: cafe.visitDate, moment: null }), ["place"]);
 });
 
 test("a bill read back with its keys reordered still counts as unchanged", () => {

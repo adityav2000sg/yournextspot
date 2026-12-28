@@ -35,7 +35,7 @@ import { ALERT_GROUPS, hasPush, pushFriendEvent, pushToUser, type AlertGroup } f
 import { firstOf, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
-import { joinOuting, leaveOuting, spreadShared } from "./outings.js";
+import { joinOuting, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
@@ -611,11 +611,12 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
     if (await joinOuting(userId, wants, visit)) visit = await prisma.visitEntry.findUniqueOrThrow({ where: { id: visit.id } });
   } else if (wants && wants === was) {
     // Already in it: a change to the place, the day or the time of day reaches everyone's record.
-    const o = await prisma.outing.findUnique({ where: { id: wants }, select: { place: true, visitDate: true, moment: true } });
+    const o = await prisma.outing.findUnique({ where: { id: wants }, select: { creatorId: true, place: true, visitDate: true, moment: true } });
     const p = serializeVisit(visit).place;
-    const what = o ? sharedChanges({ place: (o.place ?? {}) as { key?: string; name?: string }, visitDate: o.visitDate, moment: o.moment },
-                                   { key: p.key, name: p.name ?? "", visitDate: visit.visitDate, moment: visit.moment }) : [];
+    const what = o ? sharedChanges({ place: (o.place ?? {}) as { key?: string; name?: string; lat?: number | null; lng?: number | null }, visitDate: o.visitDate, moment: o.moment },
+                                   { key: p.key, name: p.name ?? "", lat: p.lat, lng: p.lng, visitDate: visit.visitDate, moment: visit.moment }) : [];
     if (what.length) await spreadShared(userId, visit, what);
+    if (o && !what.includes("place")) await correctKind(visit, o);
   }
   if (!wants && was) visit = await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: null } });
   res.json({ visit: serializeVisit(visit) });

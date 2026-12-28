@@ -12,7 +12,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
-import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, type Bill, type SharedPart } from "../lib/outings.js";
+import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, editedParts, friendForName, guestsBesides, isPastVisit, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
@@ -114,7 +114,7 @@ async function outingView(outingId: string, viewerId: string) {
     moment: o.moment,
     // Anyone at the table by account isn't listed again as a typed-in name (you included).
     guests: guestsBesides(o.guests, o.members.map((m) => m.user)),
-    you: { status: mine.status, clientKey: mine.visitClientKey },
+    you: { status: mine.status, clientKey: mine.visitClientKey, accepted: mine.status === "joined" || mine.acceptedAt !== null },
     invitedBy: inviter && !blocked.has(inviter.id) ? person(inviter) : null,
     people: shown.filter((m) => m.userId !== viewerId).map((m) => {
       const v = visits.find((x) => x.userId === m.userId);
@@ -434,11 +434,12 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
       if (added) void pushFriendEvent(inviter.id, userId, "added", isNew ? await invitedCountOf(inviter.id).catch(() => 0) : 0);
       const member = await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } } });
       if (!member) {
-        await prisma.outingMember.create({ data: { outingId, userId, invitedById: inviter.id } }).catch((e) => {
+        // Opening the link they were sent is a yes: only the rating is left.
+        await prisma.outingMember.create({ data: { outingId, userId, invitedById: inviter.id, acceptedAt: new Date() } }).catch((e) => {
           if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
         });
       } else if (member.status === "declined" || member.status === "left") {
-        await prisma.outingMember.update({ where: { outingId_userId: { outingId, userId } }, data: { status: "invited", invitedById: inviter.id } });
+        await prisma.outingMember.update({ where: { outingId_userId: { outingId, userId } }, data: { status: "invited", invitedById: inviter.id, acceptedAt: new Date() } });
       }
       // The name at the table is them now.
       const same = (n?: string) => Boolean(n) && lower(n!) === lower(link.name);
@@ -458,6 +459,16 @@ outingsRouter.post("/outings/claim/:token", requireAuth, async (req, res) => {
   const view = await outingView(outingId, userId);
   if (!view) return gone();
   res.json({ outing: view, friend: person(inviter) });
+});
+
+/** "Yes, I was there": answered, with your rating still to come if you want to add one. Safe to send twice. */
+outingsRouter.post("/outings/:id/accept", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const outingId = String(req.params.id);
+  await prisma.outingMember.updateMany({ where: { outingId, userId, status: "invited", acceptedAt: null }, data: { acceptedAt: new Date() } });
+  const outing = await outingView(outingId, userId);
+  if (!outing) return res.status(404).json({ error: "That shared visit isn't there any more." });
+  res.json({ outing });
 });
 
 /** "Wasn't me" or "not now": the tag goes, and nobody tags them on this one again. */
@@ -480,7 +491,6 @@ export async function joinOuting(userId: string, outingId: string, visit: { id: 
   const p = (outing.place ?? {}) as Record<string, unknown>;
   const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : null);
   const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : null);
-  const kind = str("experience");
   await prisma.$transaction([
     prisma.outingMember.update({ where: { outingId_userId: { outingId, userId } }, data: { status: "joined", visitClientKey: visit.clientKey } }),
     prisma.visitEntry.update({
@@ -490,8 +500,7 @@ export async function joinOuting(userId: string, outingId: string, visit: { id: 
         visitDate: outing.visitDate,
         moment: outing.moment,
         ...(str("name") ? { customName: str("name") } : {}),
-        ...(kind === "restaurant" || kind === "coffee" || kind === "bar" ? { customCategory: kind } : {}),
-        customCuisine: str("cuisine"),
+        // The kind and the cuisine stay as they sent them: they're about how this person files and ranks it.
         customArea: str("area"),
         city: str("city"),
         country: str("country"),
@@ -517,35 +526,40 @@ export async function dropIfEmpty(outingIds: string[]) {
 }
 
 /**
+ * Whoever logged it first corrected what kind of place it is (Apple files plenty of cafés as restaurants): friends who
+ * haven't answered yet get the corrected one. Nobody's saved visit changes, and it isn't announced as an edit.
+ */
+export async function correctKind(visit: Prisma.VisitEntryGetPayload<object>, outing: { creatorId: string | null; place: Prisma.JsonValue }) {
+  const now = (outing.place ?? {}) as Record<string, unknown>;
+  const mine = visitPlace(visit);
+  if (!visit.outingId || outing.creatorId !== visit.userId || now.key !== mine.key) return;
+  if (now.experience === mine.experience && (now.cuisine ?? null) === (mine.cuisine ?? null)) return;
+  await prisma.outing.update({
+    where: { id: visit.outingId },
+    data: { place: { ...now, experience: mine.experience, cuisine: mine.cuisine } as Prisma.InputJsonValue },
+  });
+}
+
+/**
  * Someone in it changed a shared part on their own visit (the place, the day, the time of day): everyone's record
  * follows, last edit wins, and the app says who changed it. No push.
  */
 export async function spreadShared(userId: string, visit: Prisma.VisitEntryGetPayload<object>, what: SharedPart[] = []) {
   if (!visit.outingId) return;
   const place = visitPlace(visit);
+  const before = await prisma.outing.findUnique({ where: { id: visit.outingId }, select: { place: true } });
+  const patch = spreadPatch(what, before ? placeOf(before).key : undefined, visit);
   await prisma.$transaction([
     prisma.outing.update({
       where: { id: visit.outingId },
       data: {
-        place: place as Prisma.InputJsonValue, visitDate: visit.visitDate, moment: visit.moment,
+        ...(what.includes("place") ? { place: place as Prisma.InputJsonValue } : {}), visitDate: visit.visitDate, moment: visit.moment,
         editedById: userId, editedAt: new Date(), editedWhat: what.join(",") || null,
       },
     }),
     prisma.visitEntry.updateMany({
       where: { outingId: visit.outingId, id: { not: visit.id } },
-      data: {
-        visitDate: visit.visitDate,
-        moment: visit.moment,
-        customName: visit.customName,
-        customCategory: visit.customCategory,
-        customCuisine: visit.customCuisine,
-        customArea: visit.customArea,
-        city: visit.city,
-        country: visit.country,
-        lat: visit.lat,
-        lng: visit.lng,
-        applePlaceId: visit.applePlaceId,
-      },
+      data: patch,
     }),
   ]);
 }

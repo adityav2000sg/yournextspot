@@ -637,6 +637,8 @@ model OutingMember {
   userId         String
   status         OutingStatus @default(invited)
   invitedById    String?
+  // Said yes, they were there. Still `invited` until their own rating is in (older apps only know that one).
+  acceptedAt     DateTime?
   // Their own visit, once they've joined.
   visitClientKey String?
   createdAt      DateTime     @default(now())

@@ -681,7 +681,7 @@ private struct RevealStep: View {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Your type so far").kicker()
-                        Text(type.0).font(Typo.display(52)).tracking(-1.8).hotText().lineLimit(2).minimumScaleFactor(0.6)
+                        Text(type.0).font(Typo.display(52)).tracking(-1.8).hotText().lineLimit(type.0.contains("-") ? 1 : 2).minimumScaleFactor(0.6)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                         Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)

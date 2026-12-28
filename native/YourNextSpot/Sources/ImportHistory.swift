@@ -115,9 +115,9 @@ enum HistoryImport {
     /// "@1.2834,103.8607" or "!3d1.2834!4d103.8607" in a Google Maps link.
     static func coordinate(inMapsURL s: String) -> CLLocationCoordinate2D? {
         for pattern in [#"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)"#, #"@(-?\d+\.\d+),(-?\d+\.\d+)"#] {
-            guard let r = s.range(of: pattern, options: .regularExpression) else { continue }
-            let nums = String(s[r]).components(separatedBy: CharacterSet(charactersIn: "!@,d34").union(.letters)).compactMap(Double.init)
-            if nums.count >= 2 { return .init(latitude: nums[0], longitude: nums[1]) }
+            guard let m = try? NSRegularExpression(pattern: pattern).firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+                  let a = Range(m.range(at: 1), in: s).flatMap({ Double(s[$0]) }), let b = Range(m.range(at: 2), in: s).flatMap({ Double(s[$0]) }) else { continue }
+            return .init(latitude: a, longitude: b)
         }
         return nil
     }

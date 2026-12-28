@@ -20,9 +20,11 @@ struct MomentHeadline: Equatable {
         var city: String
         var spotsInCity: Int
         var experience: Experience
-        /// 0-based place among your ranked spots of this kind, and how many there are.
+        /// 0-based place among your ranked spots of this kind in this country, and how many there are.
         var rankPos: Int?
         var rankedCount: Int
+        /// The country, once you've ranked this kind in more than one.
+        var rankedIn: String?
         /// Visits at this place, this one included.
         var here: Int
         var moment: String
@@ -36,7 +38,8 @@ struct MomentHeadline: Equatable {
 
         if f.firstTime, let m = milestone(f.spotNumber) { return .init(kind: .milestone, title: m.0, sub: m.1) }
 
-        if f.firstTime, f.rankPos == 0, f.rankedCount > 1 {
+        // Your favourite only if that's everywhere you've ranked; the best of one country is a straight-in No. 1 (below).
+        if f.firstTime, f.rankPos == 0, f.rankedCount > 1, f.rankedIn == nil {
             return .init(kind: .favourite, title: favourite(f.experience), sub: top(f.rankedCount, f.experience))
         }
         if f.firstTime, !f.newOutlet, f.spotsInCity == 1, !f.city.isEmpty {
@@ -45,8 +48,8 @@ struct MomentHeadline: Equatable {
         if f.newArea, !f.area.isEmpty {
             return .init(kind: .area, title: String(localized: "\(f.area), unlocked."), sub: String(localized: "Your first spot in the area."))
         }
-        if f.firstTime, let p = f.rankPos, p > 0, p < 3, f.rankedCount >= 4 {
-            return .init(kind: .topThree, title: String(localized: "Straight in at #\(p + 1)."), sub: outOf(f.rankedCount, f.experience))
+        if f.firstTime, let p = f.rankPos, p > 0 || f.rankedIn != nil, p < 3, f.rankedCount >= 4 {
+            return .init(kind: .topThree, title: String(localized: "Straight in at #\(p + 1)."), sub: outOf(f.rankedCount, f.experience).sentenceInCountry(f.rankedIn))
         }
         if f.here >= 3 {
             return .init(kind: .regular, title: round(f.here), sub: String(localized: "Officially a regular."))

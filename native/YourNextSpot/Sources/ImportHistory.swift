@@ -1070,14 +1070,15 @@ struct ImportHistoryView: View {
         for p in want.reversed() where !store.visited(p) { store.setHitList(p, on: true) }
         // Beli scores are verdicts already: straight onto the map, ranked in Beli's order after anything ranked before.
         var scored = Set<String>()
-        var next: [Experience: Int] = [:]
+        var next: [String: Int] = [:]   // each kind in each country has its own ranking
         for r in rows.filter({ $0.on && $0.kind == .been && $0.candidate.verdict != nil }).sorted(by: { ($0.candidate.order ?? 0) < ($1.candidate.order ?? 0) }) {
             guard let p = r.place, let verdict = r.candidate.verdict, !store.visited(p) else { continue }
-            let at = next[p.experience] ?? store.ranked(p.experience).count
+            let country = store.countryKey(p), shelf = p.experience.rawValue + country
+            let at = next[shelf] ?? store.ranked(p.experience, country: country).count
             let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
                           rating: verdict, rank: nil, vibes: [], answers: [:], note: "", with: [])
             _ = store.log(v, rankPosition: at)
-            next[p.experience] = at + 1
+            next[shelf] = at + 1
             scored.insert(p.id)
         }
         let newBeen = been.filter { !store.visited($0) && !scored.contains($0.id) }

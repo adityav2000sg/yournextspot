@@ -158,18 +158,4 @@ export const pushText = {
       pl: { title: `${who} dodał(a) ${what}`, body: `do „${list}”` },
     }, l);
   },
-  planAnswered: (who: string, l: Lang) => pick({
-    en: { title: `${who} answered your plan`, body: "See what they're up for." },
-    es: { title: `${who} ha respondido a tu plan`, body: "Mira qué le apetece." },
-    "pt-BR": { title: `${who} respondeu ao seu plano`, body: "Veja o que essa pessoa quer." },
-    "pt-PT": { title: `${who} respondeu ao teu plano`, body: "Vê o que lhe apetece." },
-    pl: { title: `${who} odpowiedział(a) na twój plan`, body: "Zobacz, na co ma ochotę." },
-  }, l),
-  planChosen: (who: string, place: string, l: Lang) => pick({
-    en: { title: `It's ${place}`, body: `${who} picked the place. The time's in the plan.` },
-    es: { title: `Vamos a ${place}`, body: `${who} ha elegido el sitio. La hora está en el plan.` },
-    "pt-BR": { title: `Vai ser ${place}`, body: `${who} escolheu o lugar. O horário está no plano.` },
-    "pt-PT": { title: `Vai ser ${place}`, body: `${who} escolheu o sítio. A hora está no plano.` },
-    pl: { title: `Idziemy: ${place}`, body: `${who} wybrał(a) miejsce. Godzina jest w planie.` },
-  }, l),
 };

@@ -133,7 +133,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
       details: [
         {
           appIDs: [...new Set([...env.appleBundleIds, "com.adityavaidya.chili"])].map((b) => `${env.appleTeamId}.${b}`),
-          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }, { "/": "/plan/*" }, { "/": "/l/*" }, { "/": "/h/*" }],
+          components: [{ "/": "/invite/*" }, { "/": "/showdown/*" }, { "/": "/o/*" }, { "/": "/l/*" }, { "/": "/h/*" }],
         },
       ],
     },
@@ -144,7 +144,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 29 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 28 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
@@ -168,8 +168,6 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>A visit marked "Just me" is never shown to anyone else or counted anywhere they can see: not on your Passport for friends, the friends feed, leaderboards, picks, shared visits or public pages. If you pick a username (once you confirm it, it cannot be changed), people signed in to Chili can find you by it or by your name and send you a friend request. They see your name and username, nothing else until you accept. Without a username you don't appear in search. Muting a friend hides their visits from your feed and stops their alerts; they aren't told.</p>
 <h2>Likes, comments, crews and shared lists</h2>
 <p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
-<h2>Plans</h2>
-<p>When someone makes a plan and sends you its link, you can answer in the app or on the web without an account. We keep the first name you type, what you don't eat or drink, what you're up for or would rather skip, your budget and your votes. Only the person who made the plan sees your answers; everyone with the link sees the names, the places and the votes. On the web, one cookie remembers that it was you, for that plan only. A plan and everything in it is deleted about a month after its day, or as soon as its maker deletes it.</p>
 <h2>Pages you choose to share</h2>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>

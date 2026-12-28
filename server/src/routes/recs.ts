@@ -16,7 +16,6 @@ import {
 import { blockedIds } from "../lib/social.js";
 import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
 import { slidingWindow } from "../lib/rateLimit.js";
-import { tableFit, tableQuery } from "../lib/plans.js";
 
 /**
  * Smart picks for Recommend me and Surprise me. The phone sends nearby candidates (Apple Maps, free) and a summary
@@ -107,13 +106,6 @@ const body = z.object({
   strict: z.boolean().default(false),
   // Surprise me: somewhere new to you (never one you've logged), and any of the best few can win.
   surprise: z.boolean().default(false),
-  // A plan's table (lib/plans.ts): what everyone going said, so the places suit all of them and not only you.
-  table: z.object({
-    diet: z.array(z.string().max(20)).max(7).default([]),
-    up: z.array(z.string().max(40)).max(12).default([]),
-    skip: z.array(z.string().max(40)).max(24).default([]),
-    budget: z.number().int().min(0).max(4).default(0),
-  }).optional(),
 });
 
 const TAG_VERSION = 2;
@@ -362,9 +354,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   const draft = profileNow();
   // One area search per ask: twenty rated places for one call. The free allowance is about 30 a day for everyone, so
   // a second search (and one-by-one lookups) would leave most asks with no ratings at all.
-  // For a plan, the area search asks for what most of the table is up for.
-  const wanted = b.table?.up[0] ? tableQuery(b.table.up[0], b.want) : null;
-  const queries = wanted ? [wanted] : areaQueries(b.want, "", draft, b.hour).slice(0, 1);
+  const queries = areaQueries(b.want, "", draft, b.hour).slice(0, 1);
 
   // Google's live ratings for the area (two searches at most), at the same time as tagging new places.
   const areaJob = Promise.all(queries.map((q) => googleArea(userId, q, mid, mid.radius, b.openNow, 3500)));
@@ -579,14 +569,6 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
   if (diet.length) {
     for (const s of scored) s.score += dietFit(diet, s.c.kind, s.c.cuisine, s.c.name);
     scored.sort((a, b2) => b2.score - a.score);
-  }
-
-  if (b.table) {
-    for (const s of scored) {
-      s.score += tableFit(b.table, { kind: s.c.kind, cuisine: s.t?.cuisine || s.c.cuisine, name: s.c.name, price: s.t?.priceTier, googlePrice: s.g?.priceLevel },
-        dietFit(b.table.diet, s.c.kind, s.c.cuisine, s.c.name));
-    }
-    scored = scored.filter((s) => s.score > -Infinity).sort((a, b2) => b2.score - a.score);
   }
 
   // Not the same place pick after pick: anything put in front of this person in the last three days (any outlet of it)

@@ -542,7 +542,8 @@ final class Store: ObservableObject {
         var placeByID: [String: Place]?
         var ranked: [Experience: [Place]] = [:]
         var stamps: [AreaStamp]?
-        func visitsChanged() { byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        var firsts: [Visit]?
+        func visitsChanged() { firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
         func placesChanged() { cities = nil; places = nil; placeByID = nil }
     }
     private let memo = Memo()
@@ -771,6 +772,13 @@ final class Store: ObservableObject {
         let now = Set(visits.prefix { $0.visitDate >= start }.map { Outlet.key($0.place) })
         guard !now.isEmpty else { return 0 }
         return now.subtracting(visits.drop { $0.visitDate >= start }.map { Outlet.key($0.place) }).count
+    }
+    /// Your first ever visit to each place, oldest first (the yearly goal counts these).
+    var firstVisits: [Visit] {
+        if let f = memo.firsts { return f }
+        let out = YearGoal.firsts(visits)
+        memo.firsts = out
+        return out
     }
     /// The cities Home isn't framed on, busiest first: what the strip under the map offers.
     var otherCities: [City] { cities.filter { $0.id != city.id } }

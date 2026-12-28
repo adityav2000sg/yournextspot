@@ -78,6 +78,8 @@ enum Route: Hashable {
     /// Trip mode: your trips, and one of them.
     case trips
     case trip(String)
+    /// "27 in 2027": the year's goal and the places so far.
+    case yearGoal(Int)
 }
 
 struct RootView: View {
@@ -276,6 +278,7 @@ struct RootView: View {
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.
+            if Launch.once("-goalCheck") { YearGoal.selfCheck() }
             if Launch.has("-lottieBounds") { KindLottie.logBounds() }
             // Screenshots: -tabLater <tab> switches tabs once the window is up, the way a push does. On iPad, -tab alone
             // doesn't show (the sidebar-adaptable TabView keeps Home on screen for a starting selection).
@@ -292,7 +295,7 @@ struct RootView: View {
             // story-match.png, story-list.png).
             if Launch.has("-storyCard") {
                 try? await Task.sleep(for: .seconds(2))
-                let d = StoryData.current(session)
+                let d = StoryData.current(session).with(goalYear: YearGoal.shared.showing ?? YearGoal.firstYear)
                 for k in StoryKind.allCases {
                     if let png = d.render(k)?.pngData() { try? png.write(to: FileManager.default.temporaryDirectory.appending(path: "story-\(k.rawValue).png")) }
                 }
@@ -624,6 +627,7 @@ extension View {
                 case .trips: TripsView()
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
+                case .yearGoal(let y): YearGoalView(year: y)
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)

@@ -7,10 +7,10 @@ import SwiftUI
 // The look: a deep plate, three big soft blobs of colour, a faint grain, frosted glass for the pills and the list.
 
 enum StoryKind: String, CaseIterable, Identifiable {
-    case type, match, list
+    case type, match, list, year
     var id: String { rawValue }
     var name: String {
-        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "Steal my list") }
+        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "Steal my list"); case .year: String(localized: "Your year") }
     }
 }
 
@@ -27,8 +27,12 @@ struct StoryData {
     var avatar: UIImage?
     var top: [Spot]          // best first, up to 5
     var rated: Int           // spots with a verdict
+    /// Set when the card is a year's goal (YearGoal).
+    var goal: Goal? = nil
+    struct Goal { let year: Int; let target: Int; let count: Int; let latest: [Spot] }
 
     var kinds: [StoryKind] {
+        if goal != nil { return [.year] }
         var k: [StoryKind] = []
         if archetype != nil { k.append(.type) }
         k.append(.match)
@@ -61,6 +65,15 @@ struct StoryData {
                          cities: Set(open.map(\.place.cityKey)).count,
                          countries: Set(open.map(\.place.country).filter { !$0.isEmpty }).count,
                          archetype: ArchetypeStore.shared.current, avatar: avatar, top: Array(top), rated: best.count)
+    }
+
+    /// The same person, with a year's goal. Just me visits count for you, never on a card: they're left out here.
+    @MainActor func with(goalYear year: Int) -> StoryData {
+        var d = self
+        let open = Store.shared.newSpots(in: year).filter { !$0.isJustMe }
+        d.goal = Goal(year: year, target: YearGoal.shared.goal(year) ?? YearGoal.number(year), count: open.count,
+                      latest: open.suffix(3).reversed().map { Spot(name: $0.place.name, kind: $0.place.experience, verdict: $0.rating) })
+        return d
     }
 
     @MainActor func render(_ kind: StoryKind) -> UIImage? {
@@ -102,7 +115,7 @@ struct StoryCard: View {
     }
 
     private var hook: String {
-        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili") }
+        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili"); case .year: String(localized: "Set yours on Chili") }
     }
 
     // MARK: Backdrops
@@ -143,6 +156,12 @@ struct StoryCard: View {
                 Blob(color: S.c(0xFFAA3C), at: CGPoint(x: 300, y: 360), size: CGSize(width: 380, height: 380), alpha: 0.42),
                 Blob(color: S.c(0x8E0F1E), at: CGPoint(x: 160, y: 600), size: CGSize(width: 460, height: 380), alpha: 0.8),
             ])
+        case .year:
+            return (S.c(0x150503), [
+                Blob(color: S.c(0xF0433A), at: CGPoint(x: 180, y: 250), size: CGSize(width: 480, height: 480), alpha: 0.6),
+                Blob(color: S.c(0xFFAA3C), at: CGPoint(x: 320, y: 110), size: CGSize(width: 340, height: 340), alpha: 0.36),
+                Blob(color: S.c(0x5A0A12), at: CGPoint(x: 120, y: 600), size: CGSize(width: 480, height: 400), alpha: 0.85),
+            ])
         case .list:
             return (S.c(0x140803), [
                 Blob(color: S.c(0xFFAA3C), at: CGPoint(x: 280, y: 170), size: CGSize(width: 420, height: 420), alpha: 0.5),
@@ -159,6 +178,7 @@ struct StoryCard: View {
         case .type: yourType
         case .match: tasteMatch
         case .list: stealList
+        case .year: yearGoal
         }
     }
 
@@ -258,6 +278,42 @@ struct StoryCard: View {
             .padding(.vertical, 4)
             .glass(radius: 16)
             .padding(.top, 20)
+        }
+    }
+
+    @ViewBuilder private var yearGoal: some View {
+        if let g = d.goal {
+            VStack(spacing: 0) {
+                Who(first: d.first)
+                Spacer(minLength: 10)
+                if g.count == 0 {
+                    // Before the first one: the dare.
+                    Text("\(g.target)").font(S.bric(150)).tracking(-7).goalInk().lineLimit(1).minimumScaleFactor(0.6)
+                    Text("in \(String(g.year))").font(S.bric(50)).tracking(-2).lineLimit(1).minimumScaleFactor(0.6).padding(.top, -14)
+                    Text("\(g.target) new restaurants, cafés and bars. Who's in?").font(S.sans(14)).lineSpacing(3).opacity(0.8)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230).padding(.top, 16)
+                    Spacer(minLength: 10)
+                } else {
+                    Text("\(g.count)").font(S.bric(124)).tracking(-6).goalInk().lineLimit(1).minimumScaleFactor(0.6)
+                    Text("of \(g.target)").font(S.bric(38)).tracking(-1.4).padding(.top, -12)
+                    Text("new restaurants, cafés and bars in \(String(g.year))").font(S.sans(12)).opacity(0.76)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230).padding(.top, 10)
+                    GeometryReader { r in
+                        Capsule().fill(.white.opacity(0.16))
+                        Capsule().fill(LinearGradient(colors: [S.c(0xFFB347), S.c(0xF0433A)], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(6, r.size.width * min(1, Double(g.count) / Double(max(g.target, 1)))))
+                    }
+                    .frame(width: 230, height: 6).padding(.top, 16)
+                    Spacer(minLength: 10)
+                    VStack(spacing: 0) {
+                        ForEach(Array(g.latest.enumerated()), id: \.offset) { i, s in
+                            if i > 0 { Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 40) }
+                            row(g.count - i, s)
+                        }
+                    }
+                    .padding(.vertical, 4).glass(radius: 16)
+                }
+            }
         }
     }
 
@@ -362,6 +418,11 @@ private struct CTA: View {
 }
 
 private extension View {
+    /// The big number: honey into ember.
+    func goalInk() -> some View {
+        foregroundStyle(LinearGradient(colors: [S.c(0xFFD08A), S.c(0xFF6A3D), S.c(0xF0433A)], startPoint: .top, endPoint: .bottom))
+            .shadow(color: S.c(0xF0433A).opacity(0.35), radius: 20, y: 6)
+    }
     /// Frosted glass that survives ImageRenderer (no live blur): a white wash, a hairline and a top highlight.
     func glass(radius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -392,6 +453,8 @@ struct StoryShareSheet: View {
     let url: URL?
     let text: String
     let title: String
+    /// Shares a year's goal instead of the invite cards.
+    var goalYear: Int? = nil
     @EnvironmentObject var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var data: StoryData?
@@ -454,7 +517,8 @@ struct StoryShareSheet: View {
         .task {
             if let u = session.user { await AvatarStore.shared.load(u.id, version: u.avatarVersion) }
             if ArchetypeStore.shared.current == nil { _ = await ArchetypeStore.shared.load() }
-            let d = StoryData.current(session)
+            var d = StoryData.current(session)
+            if let goalYear { d = d.with(goalYear: goalYear) }
             data = d
             page = d.kinds.first ?? .match
             for k in d.kinds { images[k] = d.render(k) }

@@ -481,7 +481,7 @@ final class Session: NSObject, ObservableObject {
     func deleteAccount() async -> Bool {
         do {
             let _: API.Empty = try await API.call("DELETE", "/me")
-            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id) }
+            if let id = user?.id ?? Store.shared.owner { Store.shared.discardParked(for: id); YearGoal.forget(id) }
             Photos.deleteAll()
             Videos.deleteAll()
             PhotoSync.shared.reset()

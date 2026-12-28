@@ -1059,6 +1059,11 @@ struct MomentView: View {
                 .padding(.top, 14)
                 .opacity(stage >= 2 ? 1 : 0)
 
+                // A new place this year, with a goal set: "Spot 9 of 27".
+                if result.firstTime {
+                    YearGoalMoment(visit: visit, go: stage >= 3).padding(.top, 12).opacity(stage >= 2 ? 1 : 0)
+                }
+
                 // The Drop: a new place climbs your ranking to where it landed.
                 if climbs {
                     RankClimb(place: place, ranked: store.ranked(place.experience), go: stage >= 2)

@@ -372,7 +372,7 @@ struct WaitingRow: View {
         HStack(spacing: 16) {
             thumb
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4)
                 Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     // Two lines at most: a question is never cut off beside its buttons.
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)

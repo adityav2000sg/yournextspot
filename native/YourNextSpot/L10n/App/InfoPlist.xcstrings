@@ -287,31 +287,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick photos to keep with your visits, and find spots you have been to from where your photos were taken. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
+            "value": "Pick photos to keep with your visits. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige fotos para guardar con tus visitas y encuentra sitios donde has estado según dónde hiciste tus fotos. Las fotos que añades a una visita se guardan en tu cuenta si has iniciado sesión; el resto de tu fototeca se queda en este teléfono."
+            "value": "Elige fotos para guardar con tus visitas. Las fotos que añades a una visita se guardan en tu cuenta si has iniciado sesión; el resto de tu fototeca se queda en este teléfono."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wybieraj zdjęcia do swoich wizyt i znajduj odwiedzone miejsca po tym, gdzie je zrobiono. Zdjęcia dodane do wizyty zapisują się po zalogowaniu na Twoim koncie; reszta biblioteki zostaje na tym telefonie."
+            "value": "Wybieraj zdjęcia do swoich wizyt. Zdjęcia dodane do wizyty zapisują się po zalogowaniu na Twoim koncie; reszta biblioteki zostaje na tym telefonie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolha fotos para guardar com suas visitas e encontre lugares onde você esteve pelo local das fotos. As fotos que você adiciona a uma visita são salvas na sua conta se você tiver entrado; o resto da fototeca fica neste telefone."
+            "value": "Escolha fotos para guardar com suas visitas. As fotos que você adiciona a uma visita são salvas na sua conta se você tiver entrado; o resto da fototeca fica neste telefone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolhe fotos para guardar com as tuas visitas e encontra sítios onde estiveste pelo local das fotos. As fotos que juntas a uma visita são guardadas na tua conta se tiveres sessão iniciada; o resto da fototeca fica neste telefone."
+            "value": "Escolhe fotos para guardar com as tuas visitas. As fotos que juntas a uma visita são guardadas na tua conta se tiveres sessão iniciada; o resto da fototeca fica neste telefone."
           }
         }
       }

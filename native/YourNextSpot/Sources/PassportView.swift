@@ -28,7 +28,7 @@ struct PassportView: View {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
     private var recapReady: Bool {
-        store.visits.filter { Calendar.current.component(.year, from: $0.visitDate) == WrappedData.wrappedYear }.count >= 3
+        store.visits.filter { Calendar.current.component(.year, from: $0.visitDate) == WrappedData.wrappedYear }.count >= 5
     }
 
     private var accent: Color { filter?.color ?? Theme.primary }
@@ -71,7 +71,8 @@ struct PassportView: View {
                         }
                         if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         Group {
-                            EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                            // Three spots don't make anyone a kind of person yet.
+                            if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
@@ -782,12 +783,12 @@ struct EmptyPassport: View {
                 Poster(kicker: line(String(localized: "Your Passport"), String(localized: "Your restaurants"), String(localized: "Your cafés"), String(localized: "Your bars")),
                        line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."), size: 40)
                 Text(line(String(localized: "Every spot you log unlocks a page. Here's what's waiting."), String(localized: "Every restaurant you log unlocks a page. Here's what's waiting."), String(localized: "Every café you log unlocks a page. Here's what's waiting."), String(localized: "Every bar you log unlocks a page. Here's what's waiting.")))
-                    .font(.system(.body)).foregroundStyle(Ember.ink2)
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 6)
             }
             .padding(.bottom, 10)
 
-            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: String(localized: "Critic type"), unlock: firstUnlock) {
+            LockedBlock(fill: Ember.d(UIColor(hex: 0x1A1311), UIColor(hex: 0xFFFFFF)), ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
                 Text("You're a \u{201C}would go back\u{201D} kind of person").font(Typo.display(26))
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }

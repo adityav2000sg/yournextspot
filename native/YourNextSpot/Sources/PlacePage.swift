@@ -108,7 +108,7 @@ struct PlacePage: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(place.name).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).opacity(pastHero ? 1 : 0)
+                Text(place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -227,7 +227,7 @@ struct PlacePage: View {
             Group {
                 if showStreet, let scene { LookAroundPreview(initialScene: scene).transition(.opacity) }
                 else if let mine = ownPhoto { Color.clear.overlay(Image(uiImage: mine).resizable().scaledToFill()) }
-                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 1000), corner: 0, hero: true).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
+                else { PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 1000), corner: 0, hero: true, artBottom: 130).id("\(item?.identifier?.rawValue ?? place.id)|\(coverVersion)") }
             }
             .frame(height: Self.heroHeight)
             .parallax(height: Self.heroHeight)
@@ -250,7 +250,7 @@ struct PlacePage: View {
             }
             if !showStreet {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(place.name).font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
+                    Text(place.name).font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.6)
                     Text([loc(place.experience.single), loc(enriched.realCuisine ?? ""), place.area.ifEmpty(place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.

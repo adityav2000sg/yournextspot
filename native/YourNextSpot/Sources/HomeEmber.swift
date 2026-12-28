@@ -66,19 +66,26 @@ struct EmberPin: View {
     }
 }
 
-/// The best few spots on the map: their photo in an ember ring, with a small point.
+/// The best few spots on the map: their photo, small, in a thin ring.
+/// Only a real photo goes in: with none, the kind's pin, never a street view or a tiny map on top of the map.
 struct PhotoBubble: View {
     let place: Place
+    private static let size = CGSize(width: 120, height: 120)
+    @State private var photo: UIImage?
     var body: some View {
-        VStack(spacing: -4) {
-            PlaceThumb(place: place, size: CGSize(width: 120, height: 120), corner: 30)
-                .frame(width: 50, height: 50)
-                .clipShape(Circle())
-                .padding(3)
-                .background(Circle().fill(Ember.yes))
-                .shadow(color: .black.opacity(0.16), radius: 5, y: 3)
-            Rectangle().fill(Ember.ember).frame(width: 10, height: 10).rotationEffect(.degrees(45))
-                .zIndex(-1)
+        ZStack {
+            Pin(experience: place.experience)
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                    .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
+                    .transition(.opacity)
+            }
+        }
+        .task(id: place.id) {
+            let img = await PlaceImages.shared.image(for: place, size: Self.size)
+            guard PlaceImages.isReal(PlaceImages.shared.source(place, size: Self.size)) else { return }
+            withAnimation(Weight.fade) { photo = img }
         }
     }
 }
@@ -119,7 +126,7 @@ struct LatelyTile: View {
             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
                 if let elsewhere { Text(elsewhere).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
-                Text(visit.place.name).font(Typo.display(17)).tracking(-0.4).foregroundStyle(.white).lineLimit(2)
+                FullName(visit.place.name, size: 17, display: true).foregroundStyle(.white)
                 Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(visit.rating.emberText).accessibilityLabel(visit.rating.word)
             }
             .padding(12)

@@ -1386,7 +1386,7 @@ struct MomentView: View {
                     .background(.white, in: Capsule())
                     // Always dark text on the white pill: Theme.ink turns white in dark mode.
                     .foregroundStyle(Color(uiColor: UIColor(hex: 0x1E1A16)))
-                    Text(place.name).font(Typo.display(30)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(place.name).font(Typo.display(30)).lineLimit(4).minimumScaleFactor(0.7)
                     Text([place.realCuisine.map(loc), place.area.isEmpty ? nil : place.area, place.city.isEmpty ? nil : place.city]
                         .compactMap { $0 }.joined(separator: " · "))
                         .scaledFont(15).opacity(0.85).lineLimit(1)

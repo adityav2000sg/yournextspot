@@ -601,7 +601,7 @@ struct CalendarBookingRow: View {
         HStack(spacing: 12) {
             PlaceThumb(place: booking.place, size: CGSize(width: 120, height: 120), corner: 12).frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(booking.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                 Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer()
@@ -656,7 +656,7 @@ struct CalendarFindsView: View {
                             HStack(spacing: 10) {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
@@ -673,7 +673,7 @@ struct CalendarFindsView: View {
                         ForEach(matching(watch.hidden)) { b in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                                     Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()

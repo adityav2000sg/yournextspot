@@ -336,7 +336,7 @@ struct YearGoalView: View {
                             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").font(Typo.display(20)).monospacedDigit()
-                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(2)
+                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)
                             }
                             .foregroundStyle(.white).padding(10)
                         }

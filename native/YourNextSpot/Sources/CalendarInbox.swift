@@ -107,7 +107,7 @@ private struct BookingCard: View {
                         .frame(maxWidth: .infinity).frame(height: 130).clipped()
                         .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(10) }
                     HStack(spacing: 6) {
-                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(booking.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                     }
                     .padding([.horizontal, .top], 14)

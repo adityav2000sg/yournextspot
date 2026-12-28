@@ -221,10 +221,9 @@ struct SDFaceOffArt: View {
         VStack(alignment: .leading, spacing: 0) {
             if let p {
                 PlaceThumb(place: p, size: CGSize(width: 300, height: 260), corner: 0, hero: true).frame(height: 130).clipped()
-                Text(p.name).font(.system(.subheadline, weight: .semibold)).lineLimit(1).padding(10)
+                Text(p.name).font(.system(.subheadline, weight: .semibold)).lineLimit(4).minimumScaleFactor(0.75).padding(10)
             } else {
-                fallback.color.opacity(0.85).frame(height: 130)
-                    .overlay(fallback.glyph(color: .white, paper: .clear).frame(width: 40, height: 40))
+                PlaceTile(experience: fallback, corner: 0).frame(height: 130)
                 Text(fallback.single).font(.system(.subheadline, weight: .semibold)).padding(10)
             }
         }
@@ -511,7 +510,7 @@ struct SDLobbyScreen: View {
                             HStack(spacing: 12) {
                                 PlaceThumb(place: p, size: CGSize(width: 48, height: 48), corner: 12).frame(width: 48, height: 48)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                                     Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 Spacer()
@@ -869,7 +868,7 @@ struct SDLeaderboard: View {
                         Text("\(i + 1)").font(Typo.display(24)).tracking(-0.5).foregroundStyle(Theme.primaryText).frame(width: 26)
                         PlaceThumb(place: c.place, size: CGSize(width: 56, height: 56), corner: 14).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(c.name).font(Typo.headline).lineLimit(1)
+                            Text(c.name).font(Typo.headline).lineLimit(3)
                             Text(c.line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer()

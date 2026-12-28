@@ -88,7 +88,7 @@ struct HotRightNowShelf: View {
                 PlaceThumb(place: p, size: CGSize(width: 160, height: 160), corner: 14).frame(width: 64, height: 64)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(2)
+                    Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         .multilineTextAlignment(.leading)
                     Text([loc(p.realCuisine ?? p.experience.single), (p.areaName ?? p.area)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)

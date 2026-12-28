@@ -30,7 +30,7 @@ struct SaveToListSheet: View {
                             IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
-                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
+                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
                             }
                             Spacer()
                         }
@@ -46,6 +46,7 @@ struct SaveToListSheet: View {
             }
             .background(Theme.ground)
             .navigationTitle("Save \(place.name) to…")
+            .toolbar { ToolbarItem(placement: .principal) { Text("Save \(place.name) to…").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
@@ -481,7 +482,7 @@ struct ListSpotRow: View {
                 .frame(width: Self.thumb, height: Self.thumb)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                Text(place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                 Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 if let reason {
                     Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
@@ -582,7 +583,7 @@ struct AddSpotsSheet: View {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                             Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer()

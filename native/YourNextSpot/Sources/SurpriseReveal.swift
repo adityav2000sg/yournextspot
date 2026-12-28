@@ -42,7 +42,7 @@ enum TotalSurprise {
 
     /// Where to start from: you, when you're in the city Home is showing, else its centre.
     static func here(_ store: Store) async -> CLLocation {
-        let c = await CityClock.focus(store.city)
+        let c = await CityClock.focus(store.city, ask: true)
         return CLLocation(latitude: c.latitude, longitude: c.longitude)
     }
 
@@ -528,7 +528,7 @@ struct SurpriseReveal: View {
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
-                    .background(Color.white.opacity(0.1), in: Circle())
+                    .background(Color.white.opacity(0.1), in: Circle()).contentShape(Rectangle())
             }
             .buttonStyle(HeavyPressStyle())
             .accessibilityLabel("Close")
@@ -748,6 +748,7 @@ private struct ResultCard: View {
                         }
                         .padding(.horizontal, 6)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(HeavyPressStyle(shrink: false))
                 .accessibilityHint("Opens the full page")

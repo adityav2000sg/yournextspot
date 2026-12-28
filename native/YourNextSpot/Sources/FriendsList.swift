@@ -99,7 +99,7 @@ struct FriendListRow: View {
             Avatar(friend: row.friend, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if s.sharing {

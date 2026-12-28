@@ -397,7 +397,7 @@ struct MoneyView: View {
                     // first and last letters ("ampania", "S$12(").
                     NavigationLink(value: Route.place(r.place)) {
                         HStack(spacing: 12) {
-                            Text(r.place.name).font(Typo.headline).lineLimit(1).truncationMode(.tail)
+                            Text(r.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
                             Spacer(minLength: 8)
                             Text(Money.format(sym, r.avg)).font(Typo.headline).monospacedDigit().lineLimit(1).fixedSize()
                                 .contentTransition(.numericText(value: r.avg))

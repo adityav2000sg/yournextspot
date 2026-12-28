@@ -145,6 +145,7 @@ struct SearchAddView: View {
             ViewThatFits(in: .horizontal) {
                 kinds(spacing: 8, inset: 14)
                 kinds(spacing: 6, inset: 11)
+                kinds(spacing: 4, inset: 9)
                 FlowLayout(spacing: 8) { kindButtons(inset: 14) }
             }
             .padding(.vertical, 5)   // level with the pin, whose touch area is taller
@@ -613,13 +614,13 @@ struct ResultRow: View {
                     if neutral {
                         Image(systemName: "magnifyingglass").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Color.secondary)
                     } else {
-                        experience.glyph().frame(width: 18, height: 18)
+                        experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
                     }
                 }
                 .frame(width: 38, height: 38)
-                .background((neutral ? Color.gray : experience.color).opacity(0.12), in: Circle())
+                .quiet(Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                    Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(3)
                     Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -694,17 +695,11 @@ struct PlaceResultRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12)
+                PlaceThumb(place: place, item: item, size: CGSize(width: 120, height: 120), corner: 12, badge: true)
                     .frame(width: 56, height: 56)
-                    .overlay(alignment: .bottomTrailing) {
-                        place.experience.glyph(color: place.experience.onColor).frame(width: 11, height: 11)
-                            .frame(width: 22, height: 22).background(place.experience.color, in: Circle())
-                            .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
-                            .offset(x: 5, y: 5)
-                    }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                    Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
@@ -737,7 +732,7 @@ struct OutletGroupRow: View {
                     }
                     .frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                        Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4)
                         Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }

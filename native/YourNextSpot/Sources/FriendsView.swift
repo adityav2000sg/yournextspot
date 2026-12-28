@@ -30,10 +30,16 @@ struct FriendsView: View {
             ScrollView {
                 TidyStack(spacing: 0) {
                     HStack(alignment: .center, spacing: 10) {
-                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                        Text("Friends").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
                         Spacer()
                         if session.signedIn { ActivityButton() }
-                        if session.signedIn { EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true } }
+                        if session.signedIn {
+                            // Words when they fit beside the title; otherwise the sign alone, never a title in two halves.
+                            ViewThatFits(in: .horizontal) {
+                                EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true }
+                                EmberButton(title: String(localized: "Add friends"), icon: "person.badge.plus", height: 40, wide: false) { adding = true }.labelStyle(.iconOnly)
+                            }
+                        }
                     }
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 8)
@@ -310,7 +316,7 @@ struct FriendsView: View {
                         (thisWeek ? Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this week")
                                   : Text("\(Text(first(f.name)).fontWeight(.bold)) logged \(spots) spots this month"))
                             .font(.system(.subheadline)).foregroundStyle(Ember.ink)
-                        Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(listed).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4)
                     }
                     Spacer(minLength: 0)
                     PlaceThumb(place: vs[0].place, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
@@ -376,7 +382,7 @@ struct FriendSpotCard: View {
                 if visit?.withYou == true {
                     Text("With you").scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white.opacity(0.9))
                 }
-                Text(visit?.place.name ?? String(localized: "Nothing yet")).font(Typo.display(22)).tracking(-0.6).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.8)
+                FullName(visit?.place.name ?? String(localized: "Nothing yet"), size: 22, display: true).foregroundStyle(.white)
                 if let visit {
                     Text(visit.rating.short).scaledFont(12.5, .semibold, cap: 1.3).foregroundStyle(.white).accessibilityLabel(visit.rating.word)
                         .padding(.horizontal, 10).frame(height: 24)

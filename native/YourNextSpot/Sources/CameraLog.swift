@@ -102,7 +102,7 @@ struct CameraLogView: View {
         Button(action: tap) {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                    Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text([loc(p.experience.single), (p.areaName ?? p.area).ifEmpty(p.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
                 }

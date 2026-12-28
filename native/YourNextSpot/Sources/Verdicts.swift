@@ -164,7 +164,7 @@ struct VerdictsView: View {
                                 HStack(spacing: 12) {
                                     PlaceThumb(place: s.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(1)
+                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                                         Text([loc(s.place.experience.single), (s.place.areaName ?? s.place.area).ifEmpty(s.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                                             .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                         Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: " · "))

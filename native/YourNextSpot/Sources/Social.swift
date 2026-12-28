@@ -154,7 +154,7 @@ struct SocialHooks: ViewModifier {
                 await social.refresh()
                 FriendWatch.announce(store: store)
                 FriendWatch.markSeen(store: store, social: social)
-                await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                await social.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 KindRepair.run(store)
                 await AreaRepair.run(store)
             }
@@ -175,7 +175,7 @@ struct SocialHooks: ViewModifier {
                     await social.refresh()
                     FriendWatch.announce(store: store)
                     FriendWatch.markSeen(store: store, social: social)
-                    await social.checkCity(await Here.shared.coordinate().map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                    await social.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
                 }
             }
             .sheet(isPresented: Binding(get: { social.showTrip && social.trip != nil }, set: { social.showTrip = $0 })) {
@@ -242,7 +242,7 @@ struct BothWantBand: View {
                 }
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(match.place.name).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6)
+                        Text(match.place.name).font(Typo.display(42)).tracking(-1.3).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.6)
                         Text(match.place.place.subtitle).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     Spacer(minLength: 8)
@@ -276,7 +276,7 @@ struct BothWantCard: View {
                         .overlay(alignment: .bottomLeading) { FaceStack(people: match.friends.map(\.friend)).padding(10) }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(who) both want to try").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
-                        Text(match.place.name).font(Typo.display(20)).foregroundStyle(.primary).lineLimit(1)
+                        Text(match.place.name).font(Typo.display(20)).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
                         Text(match.place.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     .padding(.horizontal, 14).padding(.top, 12)
@@ -319,7 +319,7 @@ struct BothBeenSection: View {
         HStack(spacing: 12) {
             PlaceThumb(place: m.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text(m.place.name).font(Typo.headline).lineLimit(1)
+                Text(m.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
                 Text(verdicts(m)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -361,7 +361,7 @@ struct MatchBanner: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(match.friends.first.map { String(localized: "You and \($0.first) both want to try") } ?? String(localized: "You and a friend both want to try")).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
-                    Text(match.place.name).font(Typo.display(19)).lineLimit(1)
+                    Text(match.place.name).font(Typo.display(19)).lineLimit(4).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
                 ShareLink(item: Social.planMessage(match)) {
@@ -439,7 +439,7 @@ struct TripListView: View {
             PlaceThumb(place: p.place.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
                     Spacer(minLength: 4)
                     if store.visited(p.place.place) {
                         Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)

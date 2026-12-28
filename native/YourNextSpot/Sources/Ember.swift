@@ -203,6 +203,8 @@ struct EmberButtonStyle: ButtonStyle {
             .scaledFont(height >= 46 ? 17 : 15, .semibold, cap: 1.6)
             .foregroundStyle(.white)
             .padding(.horizontal, height >= 46 ? 22 : 16)
+            .lineLimit(wide ? nil : 1)   // a small button never breaks in two
+            .fixedSize(horizontal: !wide, vertical: false)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
             .emberFill(Capsule())
             .contentShape(Capsule())
@@ -460,7 +462,7 @@ struct Segment<T: Hashable>: View {
             ForEach(options, id: \.0) { value, title in
                 Button { withAnimation(Weight.settle) { selection = value } } label: {
                     Text(title)
-                        .font(.system(.footnote, weight: .semibold))
+                        .font(.system(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
                         .foregroundStyle(selection == value ? Ember.thumbText : Ember.ink2)
                         .padding(.horizontal, 14).frame(minHeight: 30)
                         .background {

@@ -17,6 +17,8 @@ struct PlaceholderScene: View {
     var animates = true
     /// Room kept clear above the drawing (the backdrop still fills it).
     var topInset: CGFloat = 0
+    /// And below it, for a name that sits over the bottom.
+    var bottomInset: CGFloat = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
@@ -35,14 +37,14 @@ struct PlaceholderScene: View {
                             .playbackMode(.playing(.fromProgress(0, toProgress: 1, loopMode: .loop)))
                             .resizable()
                     }
-                    .padding(.top, topInset)
+                    .padding(.top, topInset).padding(.bottom, bottomInset)
                     .transition(.opacity)
                 } else if let still = KindLottie.still(kind) {
                     // Thumbnails fill their square with the action; heroes show the whole scene.
                     ContentFrame(canvas: still.size, box: spec.content, fill: !big, pad: big ? 0.05 : 0) {
                         Image(uiImage: still).resizable()
                     }
-                    .padding(.top, topInset)
+                    .padding(.top, topInset).padding(.bottom, bottomInset)
                 }
             }
             .frame(width: g.size.width, height: g.size.height)

@@ -134,7 +134,7 @@ struct BookSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Book \(place.name)").font(Typo.display(24)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+            Text("Book \(place.name)").font(Typo.display(24)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.7)
             Text(link == nil ? "They don't list an online booking page we can find." : "Chili never charges for this.")
                 .font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.bottom, 4)
             if let link { row("calendar.badge.plus", link.platform == "their website" ? String(localized: "Book on their website") : String(localized: "Book on \(link.platform)"), link.url.host() ?? "") { dismiss(); openWeb(link.url) } }

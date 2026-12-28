@@ -17,9 +17,33 @@ struct HomeHero: View {
     @Binding var showProfile: Bool
     /// The filter chips: they filter the pins on the map.
     @State private var kind: Experience? = nil
-    static let height: CGFloat = 560
+    /// Where each pin landed on the map, so a tap on one opens that spot (anywhere else opens the full map).
+    @State private var spots: [String: CGPoint] = [:]
+    @State private var camera: MapCameraPosition = .automatic
+    /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) }
 
     private func locate() async { await Whereabouts.shared.update(store: store) }
+
+    private func kindChips(_ kinds: [Experience], spacing: CGFloat, inset: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            Button { withAnimation(Weight.settle) { kind = nil } } label: {
+                Chip(text: String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true, inset: inset)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityAddTraits(kind == nil ? .isSelected : [])
+            if kinds.count > 1 {
+                ForEach(kinds) { e in
+                    Button { withAnimation(Weight.settle) { kind = kind == e ? nil : e } } label: {
+                        Chip(text: e.name, selected: kind == e, overImagery: true, inset: inset)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(kind == e ? .isSelected : [])
+                }
+            }
+        }
+        .fixedSize()
+    }
 
     var body: some View {
         let city = store.city
@@ -35,11 +59,15 @@ struct HomeHero: View {
         let kinds = Experience.allCases.filter { e in pins.visited.contains { $0.experience == e } }
         // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
         let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
+        // A few spots: the map frames exactly those, clear of the search bar, and re-frames as you add more.
+        let few = (pins.visited + pins.wants).filter { $0.cityKey == city.id }
+        let fitted = few.count <= 12 && !few.isEmpty
+        GeometryReader { g in
+        MapReader { proxy in
         ZStack(alignment: .top) {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(initialPosition: .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
-                                                                span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span)))) {
+                Map(position: $camera) {
                     ForEach(wants) { p in
                         Annotation(p.name, coordinate: p.coordinate, anchor: .center) { EmberPin(experience: p.experience, hollow: true) }
                             .annotationTitles(.hidden)
@@ -51,13 +79,20 @@ struct HomeHero: View {
                         .annotationTitles(.hidden)
                     }
                     ForEach(stars) { p in
-                        Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { PhotoBubble(place: p) }
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .center) { PhotoBubble(place: p) }
                             .annotationTitles(.hidden)
                     }
                 }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .allowsHitTesting(false)
-                .id("\(city.id)|\(where_.nearby == true)")
+                .onMapCameraChange(frequency: .onEnd) { _ in place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+                // The size is part of it: the first pass can come before there is one.
+                .onChange(of: "\(fitted ? few.map(\.id).joined(separator: "|") : "\(city.id)|\(where_.nearby == true)")|\(Int(g.size.width))|\(Int(top))", initial: true) {
+                    guard g.size.width > 0 else { return }
+                    camera = fitted ? .rect(PinFrame.rect(few.map(\.coordinate), in: g.size, clear: PinFrame.home(g.size, top: top)))
+                        : .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
+                                                     span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span)))
+                }
                 // Night only: a little darkness under the status bar. By day the map runs clean to the top.
                 .overlay(alignment: .top) {
                     LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
@@ -70,6 +105,19 @@ struct HomeHero: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Your map")
             .accessibilityHint("Opens the full map")
+
+            // The pins themselves: the map underneath takes no touches, so each spot gets its own.
+            ForEach(stars + (visited + wants).filter { !starIDs.contains($0.id) }) { p in
+                if let at = spots[p.id] {
+                    ZoomLink(value: Route.place(p)) {
+                        Color.clear.frame(width: 46, height: 46).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel([p.name, best[p.id]?.word].compactMap { $0 }.joined(separator: ", "))
+                    .accessibilityIdentifier("pin")
+                    .position(at)
+                }
+            }
 
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
@@ -93,37 +141,68 @@ struct HomeHero: View {
                     .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
                     .accessibilityLabel("Search and add")
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        Button { withAnimation(Weight.settle) { kind = nil } } label: {
-                            Chip(text: String(localized: "All \(store.spotCount)"), selected: kind == nil, overImagery: true)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityAddTraits(kind == nil ? .isSelected : [])
-                        if kinds.count > 1 {
-                            ForEach(kinds) { e in
-                                Button { withAnimation(Weight.settle) { kind = kind == e ? nil : e } } label: {
-                                    Chip(text: e.name, selected: kind == e, overImagery: true)
-                                }
-                                .buttonStyle(.pressable)
-                                .accessibilityAddTraits(kind == e ? .isSelected : [])
-                            }
-                        }
-                    }
+                // All of them in view if there's any way to: tighter first, and only then something to swipe.
+                ViewThatFits(in: .horizontal) {
+                    kindChips(kinds, spacing: 8, inset: 14)
+                    kindChips(kinds, spacing: 5, inset: 10)
+                    kindChips(kinds, spacing: 3, inset: 7)
+                    ScrollView(.horizontal, showsIndicators: false) { kindChips(kinds, spacing: 8, inset: 14) }.scrollClipDisabled()
                 }
-                .scrollClipDisabled()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, top + 6)
             .padding(.horizontal, 14)
 
-            TonightCard(glass: true)
-                .padding(.horizontal, 14)
-                .frame(height: Self.height, alignment: .bottom)
+            // Not yet when it could only hand back one of the few you've just named.
+            if !store.justStarted {
+                TonightCard(glass: true)
+                    .padding(.horizontal, 14)
+                    .frame(height: Self.height, alignment: .bottom)
+            }
+        }
+        .coordinateSpace(.named(Self.space))
+        .onChange(of: kind) { place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+        .onChange(of: visited.count + wants.count) { place(few: few, visited: visited, wants: wants, stars: stars, proxy, g.size) }
+        }
         }
         .frame(height: Self.height)
         .task { await locate() }
         .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
         .onChange(of: store.city.id) { kind = nil }
+    }
+}
+
+extension HomeHero {
+    private static let space = "homeHero"
+
+    /// Finds the pins on screen. In a crowd, one that would sit under another's finger is left to the full map.
+    private func place(few: [Place], visited: [Place], wants: [Place], stars: [Place], _ proxy: MapProxy, _ size: CGSize) {
+        var out: [String: CGPoint] = [:]
+        let crowded = visited.count + wants.count > 12
+        let bounds = CGRect(origin: .zero, size: size)
+        for p in stars + visited + wants where out[p.id] == nil {
+            guard out.count < 40, let at = proxy.convert(p.coordinate, to: .named(Self.space)), bounds.contains(at) else { continue }
+            if crowded, out.values.contains(where: { hypot($0.x - at.x, $0.y - at.y) < 44 }) { continue }
+            out[p.id] = at
+        }
+        spots = out
+    }
+}
+
+/// Frames a handful of spots so every one sits in a given part of the screen, clear of whatever lies over the map.
+enum PinFrame {
+    /// The part of Home's map with nothing over it.
+    static func home(_ size: CGSize, top: CGFloat) -> CGRect {
+        CGRect(x: 48, y: top + 236, width: max(80, size.width - 96), height: max(80, HomeHero.height - top - 236 - 56))
+    }
+
+    static func rect(_ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {
+        guard let first = spots.first, size.width > 0, size.height > 0 else { return .world }
+        let box = spots.map { MKMapRect(origin: MKMapPoint($0), size: MKMapSize(width: 0, height: 0)) }.reduce(MKMapRect.null) { $0.union($1) }
+        // Never closer than a neighbourhood: one spot alone still shows where it is.
+        let closest = 2_400 * MKMapPointsPerMeterAtLatitude(first.latitude) / clear.width
+        let scale = max(box.width / clear.width, box.height / clear.height, closest)
+        return MKMapRect(x: box.midX - clear.midX * scale, y: box.midY - clear.midY * scale, width: size.width * scale, height: size.height * scale)
     }
 }
 
@@ -187,9 +266,9 @@ enum CityClock {
     private static var zones: [String: TimeZone] = [:]
 
     /// You, if you're in or near the city; otherwise its centre (picks near you are no use for a city you're browsing).
-    static func focus(_ c: City) async -> CLLocationCoordinate2D {
-        guard !c.id.isEmpty else { return await Here.shared.coordinate() ?? c.center }
-        if let me = await Here.shared.coordinate(),
+    static func focus(_ c: City, ask: Bool = false) async -> CLLocationCoordinate2D {
+        guard !c.id.isEmpty else { return await Here.shared.coordinate(ask: ask) ?? c.center }
+        if let me = await Here.shared.coordinate(ask: ask),
            CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: c.lat, longitude: c.lng)) < 60_000 {
             return me
         }
@@ -488,7 +567,7 @@ struct TonightCard: View {
                         Label(swapped?.place == place ? "Something new" : (RightNow.hour >= 17 || RightNow.hour < 3 ? "Tonight's pick" : "Today's pick"), systemImage: "flame.fill")
                             .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.kicker)
                             .labelStyle(TightLabel())
-                        Text(place.name).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.75)
+                        Text(place.name).font(Typo.display(24)).tracking(-0.7).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text(line).scaledFont(13.5, cap: 1.8).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
                     Spacer(minLength: 4)
@@ -550,7 +629,7 @@ struct TonightCard: View {
                                                .init(color: .black.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(line).font(Typo.secondary.weight(.medium)).foregroundStyle(.white.opacity(0.9))
-                            Text(place.name).font(Typo.display(28)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(place.name).font(Typo.display(28)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.8)
                             Text(swapped?.place == place && !store.visited(place) ? "New to you · \(place.area.ifEmpty(place.city))" : store.visited(place) ? "One of your favourites · \(place.area.ifEmpty(place.city))" : "On your hit list · \(place.area.ifEmpty(place.city))")
                                 .font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
                         }
@@ -684,7 +763,7 @@ struct PosterCard: View {
             Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, poster: true)).frame(width: 168, height: 220).clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 3) {
-                Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(.white).lineLimit(2)
+                Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.75)
                 Text(subline).font(Typo.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2)
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 18)
@@ -791,7 +870,7 @@ struct BestOfCard: View {
                                 Text("\(i + 2)").accessibilityLabel("Number \(i + 2)").font(Typo.display(40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3)).lineLimit(1).fixedSize().frame(minWidth: 30)
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                                    Text(p.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                                     Text(caption(p)).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 Spacer(minLength: 0)

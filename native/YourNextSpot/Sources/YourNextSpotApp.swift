@@ -10,6 +10,18 @@ struct YourNextSpotApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @AppStorage("appearance") private var appearance = 2   // Ember Night first; Light and System from Profile
     init() {
+        #if DEBUG
+        // UI tests: `-freshStart` opens like a new install. Runs before anything has read what's saved.
+        if Launch.has("-freshStart") {
+            if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+            Keychain.set(nil, for: "token")
+            for f in (try? FileManager.default.contentsOfDirectory(at: .applicationSupportDirectory, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+        }
+        // UI tests: signed in as nobody. There's no token, so nothing it does reaches the server.
+        if Launch.has("-standInUser"), API.token == nil {
+            Session.shared.user = try? JSONDecoder().decode(MeUser.self, from: Data(#"{"id":"stand-in","displayName":"Sam","shareVisits":false}"#.utf8))
+        }
+        #endif
         OpenLogItIntent.handler = { AppRouter.shared.logNearest() }; BrandFonts.register(); ReviewAsk.noteSignedIn(); _ = AppNews.shared; SpotlightIndex.refresh(Store.shared)
         #if !APPCLIP
         WatchBridge.shared.start()
@@ -112,29 +124,37 @@ struct RootView: View {
     var body: some View {
         if Launch.has("-logos") {
             LogoBoardView()
-        } else if firstRun {
-            OnboardingView {
-                onboarded = true
-                withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
-                // Now that you're in, Home may ask where you are (the first time it asks), and a waiting invite shows.
-                Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
-                // Joined a crew on the way in: that's where you land.
-                if router.openCrew != nil { tab = "friends" }
-            }
-            .tint(Theme.primary)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
-            // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
-            .onOpenURL { waitForLater($0) }
-            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { waitForLater(u) } }
-            .transition(.opacity)
         } else {
-            tabs
-                // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
-                // tiles built around a photo or a map can't hold it.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .transition(.opacity)
+            // Home comes in whole underneath and only the setup fades, off the top. Fading Home in as well left a moment
+            // where it showed but took no taps.
+            ZStack {
+                if !firstRun {
+                    tabs
+                        // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
+                        // tiles built around a photo or a map can't hold it.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .transition(.identity)
+                }
+                if firstRun { setup.transition(.opacity).zIndex(1) }
+            }
         }
+    }
+
+    private var setup: some View {
+        OnboardingView {
+            onboarded = true
+            withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
+            // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
+            Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
+            // Joined a crew on the way in: that's where you land.
+            if router.openCrew != nil { tab = "friends" }
+        }
+        .tint(Theme.primary)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+        // The link that brought them here, remembered for "where did you hear about us" (sent after sign-in).
+        .onOpenURL { waitForLater($0) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { waitForLater(u) } }
     }
 
     private var tabs: some View {

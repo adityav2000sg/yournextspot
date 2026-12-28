@@ -184,7 +184,7 @@ struct RankContender: View {
                     .frame(maxWidth: .infinity).frame(height: 132)
                     .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(place.name).font(Typo.display(18)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(place.name).font(Typo.display(18)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1) }
                 }

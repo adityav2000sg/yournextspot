@@ -86,6 +86,18 @@ enum Sample {
 
 /// The spots demo mode shows, wherever it shows them: Sample, shared visits, onboarding.
 /// The ids are the same in both sets, so the demo's links between them (a shared visit, a friend's post) hold.
+/// `-longNames` (test builds): every demo spot and suggestion gets a long real-world name, to see that none is cut short.
+enum LongNames {
+    private static let names = ["The Restaurant at Meadowood", "Arabian Tea House Restaurant & Cafe Al Fahidi", "Restaurant Gordon Ramsay at The Savoy",
+                                "Konditorei Schwarzwaldstube", "Confeitaria Nacional da Praça da Figueira"]
+    static func stretch(_ name: String, _ id: String) -> String {
+        #if DEBUG
+        if Launch.has("-longNames") { return names[id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % names.count] }
+        #endif
+        return name
+    }
+}
+
 enum DemoSpots {
     /// Singapore's demo: the phone's region is Singapore, or `-city singapore` asked for it.
     static let singapore: Bool = {
@@ -112,7 +124,7 @@ enum DemoSpots {
     private static let all: [String: Place] = {
         func p(_ id: String, _ name: String, _ e: Experience, _ cuisine: String, _ area: String, _ lat: Double, _ lng: Double,
                _ city: String, _ country: String) -> (String, Place) {
-            (id, Place(id: id, name: name, experience: e, cuisine: cuisine, area: area, lat: lat, lng: lng, city: city, country: country))
+            (id, Place(id: id, name: LongNames.stretch(name, id), experience: e, cuisine: cuisine, area: area, lat: lat, lng: lng, city: city, country: country))
         }
         let london = [
             p("dishoom", "Dishoom Shoreditch", .restaurant, "Indian", "Shoreditch", 51.5245, -0.0768, "London", "GB"),

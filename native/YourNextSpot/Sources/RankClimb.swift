@@ -71,7 +71,7 @@ struct RankClimb: View {
                 .contentTransition(.numericText(value: Double(number)))
             PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 10)
                 .frame(width: 38, height: 38)
-            Text(p.name).font(.system(.body, weight: isNew ? .bold : .medium)).lineLimit(1)
+            Text(p.name).font(.system(.body, weight: isNew ? .bold : .medium)).lineLimit(4).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
             if isNew {
                 Text(landed ? String(localized: "New") : String(localized: "Climbing"))

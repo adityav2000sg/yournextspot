@@ -120,7 +120,7 @@ struct TalkedAboutShelf: View {
                         Text(f.item.top?.title ?? f.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink)
                             .lineLimit(3).multilineTextAlignment(.leading)
                         if f.item.top != nil {
-                            Text(f.place.name).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(f.place.name).scaledFont(13.5, cap: 1.5).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -15,6 +15,16 @@ final class StarterModel: ObservableObject {
     @Published private(set) var tiles: [Tile] = []
     @Published private(set) var loading = true
     @Published private(set) var city = ""
+    /// The middle of that city: said and typed names look round here first.
+    @Published private(set) var centre: CLLocationCoordinate2D?
+
+    /// Names only: each one is still looked up on Apple Maps, and any that has closed or isn't found is left out.
+    private static let wellKnown: [String: String] = [
+        "Dubai": "r:Arabian Tea House|c:% Arabica|b:Barasti|r:Ravi Restaurant|c:Nightjar Coffee|b:Lock Stock & Barrel|r:Zuma|c:RAW Coffee Company|r:Operation Falafel|c:Common Grounds|r:Orfali Bros|b:Mimi Kakushi|r:Bu Qtair|r:Pierchic|r:Al Ustad Special Kabab",
+        "Singapore": "r:Burnt Ends|c:Tiong Bahru Bakery|b:Atlas|r:Jumbo Seafood|c:Common Man Coffee Roasters|b:Jigger & Pony|r:Candlenut|c:Chye Seng Huat Hardware|b:Smoke & Mirrors|c:PS.Cafe|r:Keng Eng Kee Seafood|b:28 HongKong Street|r:Lau Pa Sat|c:Ya Kun Kaya Toast|r:Maxwell Food Centre",
+        "London": "r:Dishoom|c:Monmouth Coffee|b:Gordon's Wine Bar|r:Padella|c:Prufrock Coffee|b:Bar Termini|r:Flat Iron|c:The Breakfast Club|b:Nightjar|r:Kiln|c:E Pellicci|b:Swift|r:St. John|r:Bao|c:Ottolenghi",
+        "New York": "r:Katz's Delicatessen|c:Devoción|b:Attaboy|r:Joe's Pizza|c:Levain Bakery|b:Please Don't Tell|r:Balthazar|c:Russ & Daughters|b:Westlight|r:Via Carota|c:Abraço|b:Death & Co|r:Los Tacos No. 1|r:Lucali",
+    ]
 
     private struct Out: Decodable {
         struct Item: Decodable { let name: String; let kind: String?; let area: String?; let why: String? }
@@ -44,6 +54,7 @@ final class StarterModel: ObservableObject {
             var seen = Set<String>()
             let mine = store.visits.map(\.place).filter { seen.insert($0.id).inserted }
             city = mine.first?.city ?? "Singapore"
+            centre = mine.first?.coordinate
             // Only the demo city's spots: the demo data has a London trip too.
             tiles = mine.filter { $0.city == city }.prefix(12).map { Tile(place: $0, why: nil) }
             return
@@ -54,6 +65,7 @@ final class StarterModel: ObservableObject {
         guard !name.isEmpty else { return }
         var centre = centre0
         if centre == nil { centre = try? await CLGeocoder().geocodeAddressString(name).first?.location?.coordinate }
+        self.centre = centre
         let region = centre.map { MKCoordinateRegion(center: $0, latitudinalMeters: 25_000, longitudinalMeters: 25_000) }
 
         // 1. The server's starter grid.
@@ -61,6 +73,13 @@ final class StarterModel: ObservableObject {
         if let c = centre { query["lat"] = String(format: "%.2f", c.latitude); query["lng"] = String(format: "%.2f", c.longitude) }
         if API.token != nil, let out: Out = try? await API.call("GET", "/starter", query: query, timeout: 12), !out.places.isEmpty {
             await resolve(out.places.map { ($0.name, $0.kind, $0.why) }, in: region)
+        }
+        // Signed out, as everyone is on the first open: ones most people there have been to, where we know the city.
+        if tiles.isEmpty, let known = Self.wellKnown[name] {
+            await resolve(known.split(separator: "|").map { row in
+                let kind: Experience = row.hasPrefix("c:") ? .coffee : row.hasPrefix("b:") ? .bar : .restaurant
+                return (String(row.dropFirst(2)), kind.rawValue, nil)
+            }, in: region)
         }
         // 2. The guide lists Recommend me already loads.
         if tiles.count < 8, !store.city.id.isEmpty, API.token != nil {
@@ -102,6 +121,7 @@ final class StarterModel: ObservableObject {
             for (_, m, kind, why) in found {
                 guard let m else { continue }
                 var p = Place(item: m)
+                p.name = LongNames.stretch(p.name, p.id)
                 if let k = kind.flatMap(Experience.init(rawValue:)) { p.experience = k }
                 if !tiles.contains(where: { $0.id == p.id }) { tiles.append(Tile(place: p, why: why)) }
             }
@@ -121,96 +141,24 @@ final class StarterModel: ObservableObject {
     }
 }
 
-/// The grid, then the quick verdict pass. `done` gets the spots you've been to with any verdicts you gave; an empty
-/// answer means skipped.
-struct StarterFlow: View {
-    var done: (_ been: [Place], _ verdicts: [String: Rating]) -> Void
-    @EnvironmentObject var store: Store
-    @StateObject private var model = StarterModel()
-    @State private var picked: [Place] = []
-    @State private var rating = false
-    @State private var at = 0
-    @State private var verdicts: [String: Rating] = [:]
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    /// Two tiles across on a phone, three in the wider iPad column.
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 10), count: Pad.isPad && sizeClass == .regular ? 3 : 2)
-    }
-
+/// One well-known spot to tap: its kind, its name, its area.
+struct StarterTile: View {
+    let place: Place
+    let on: Bool
+    var tap: () -> Void
     var body: some View {
-        Group {
-            if rating, picked.indices.contains(at) { pass(picked[at]).id(at).transition(.opacity) } else { grid.transition(.opacity) }
-        }
-        .animation(Weight.fade, value: rating)
-        .animation(Weight.fade, value: at)
-        .task { await model.load(store) }
-    }
-
-    // MARK: The grid
-
-    private var grid: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("A head start").kicker()
-                        Text(model.city.isEmpty ? "Been to any of these?" : "Been to any of these in \(model.city)?")
-                            .font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                        Text("Tap the ones you've been to. A minute here and your map has something on it.")
-                            .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, 4)
-                    if model.tiles.isEmpty {
-                        if model.loading {
-                            ProgressView().tint(Ember.ink).frame(maxWidth: .infinity, minHeight: 160)
-                        } else {
-                            Text("Couldn't find this city's spots just now. Skip ahead and add your own.")
-                                .font(Typo.body).foregroundStyle(Ember.ink2).padding(.horizontal, 4)
-                        }
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(model.tiles) { t in tile(t).transition(.opacity) }
-                        }
-                        .animation(Weight.fade, value: model.tiles)
-                        .sensoryFeedback(.selection, trigger: picked.count)
-                    }
-                }
-                .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 16)
-            }
-            .scrollIndicators(.hidden)
-            VStack(spacing: 4) {
-                if picked.isEmpty {
-                    Text("Pick one to start").font(Typo.headline).frame(maxWidth: .infinity, minHeight: 52)
-                        .foregroundStyle(Ember.ink3).glass(Capsule(), shadow: false)
-                        .accessibilityAddTraits(.isButton).accessibilityHint("Tap a spot you've been to first")
-                } else {
-                    EmberButton(title: String(localized: "I've been to \(picked.count)")) { at = 0; rating = true }
-                }
-                TextLink(title: String(localized: "Skip for now")) { done([], [:]) }.frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .padding(.horizontal, Theme.margin).padding(.bottom, 8)
-        }
-    }
-
-    private func tile(_ t: StarterModel.Tile) -> some View {
-        let on = picked.contains(t.place)
-        let p = t.place
-        return Button {
-            if on { picked.removeAll { $0 == p } } else { picked.append(p) }
-        } label: {
+        let p = place
+        Button(action: tap) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Image(systemName: p.experience.icon).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(on ? .white : p.experience.textColor)
+                    ExperienceIcon(experience: p.experience, color: on ? .white : Ember.ink2).frame(width: 18, height: 18)
                     Spacer()
                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
                         .foregroundStyle(on ? .white : Ember.ink3)
                 }
                 Spacer(minLength: 4)
-                Text(p.name).font(.headline).foregroundStyle(on ? .white : Ember.ink).lineLimit(2)
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.caption).lineLimit(1)
+                FullName(p.name, size: 17).foregroundStyle(on ? .white : Ember.ink)
+                Text((p.areaName ?? p.area).ifEmpty(loc(p.experience.single))).font(.caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(on ? .white.opacity(0.85) : Ember.ink2)
             }
             .padding(14)
@@ -224,35 +172,5 @@ struct StarterFlow: View {
         .buttonStyle(HeavyPressStyle())
         .accessibilityLabel("\(p.name), \(loc(p.experience.single))")
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    // MARK: The quick pass: one spot a screen, the five verdicts
-
-    private func pass(_ p: Place) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("\(at + 1) of \(picked.count)").kicker()
-                Text(p.name).font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink).lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("How was it?").font(Typo.body).foregroundStyle(Ember.ink2)
-            }
-            .padding(.horizontal, 4)
-            .padding(.top, 20)
-            Spacer(minLength: 24)
-            VerdictButtons(picked: verdicts[p.id]) { r in
-                verdicts[p.id] = r
-                Task { try? await Task.sleep(for: .milliseconds(350)); advance() }
-            }
-            .sensoryFeedback(.impact(weight: .medium), trigger: verdicts[p.id])
-            Spacer(minLength: 24)
-            TextLink(title: at == picked.count - 1 ? String(localized: "Skip and finish") : String(localized: "Skip this one")) { advance() }
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.bottom, 8)
-        }
-        .padding(.horizontal, Theme.margin)
-    }
-
-    private func advance() {
-        if at < picked.count - 1 { at += 1 } else { done(picked, verdicts) }
     }
 }

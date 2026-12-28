@@ -1138,7 +1138,7 @@ struct ImportHistoryView: View {
                             HStack(spacing: 12) {
                                 PlaceThumb(place: l.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(l.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Text(l.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                                     Text([l.place.area, l.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
@@ -1256,7 +1256,7 @@ private struct ImportRowView: View {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                             Text([p.area, p.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                             if already {
                                 Text("Already on your map").font(Typo.caption).foregroundStyle(Ember.ink3)

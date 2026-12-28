@@ -247,7 +247,7 @@ struct TripPlanView: View {
                 HStack(spacing: 14) {
                     PlaceThumb(place: p, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                         extra()
                     }

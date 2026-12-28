@@ -528,7 +528,7 @@ struct SurpriseSheet: View {
                         Button { pick = Surprise.Pick(place: r.place, reason: r.reason) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 PlaceThumb(place: r.place, size: CGSize(width: 260, height: 180), corner: 12, hero: true).frame(width: 130, height: 90)
-                                Text(r.place.name).font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text(r.place.name).font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                                 Text(r.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                             }
                             .frame(width: 130, alignment: .leading)
@@ -835,7 +835,7 @@ struct PickCard: View {
             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .allowsHitTesting(false)
-            Text(place.name).font(Typo.display(30)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
+            Text(place.name).font(Typo.display(30)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.7)
                 .padding(18).padding(.bottom, 4)
         }
         .frame(height: 230)
@@ -941,7 +941,7 @@ struct PickCard: View {
     private func load() async {
         if let id = MKMapItem.Identifier(rawValue: place.id) { item = try? await MKMapItemRequest(mapItemIdentifier: id).mapItem }
         info = await PlaceInfoStore.shared.info(for: place)
-        if let c = await Here.shared.coordinate() {
+        if let c = await Here.shared.coordinate(ask: false) {
             let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let metres = here.distance(from: CLLocation(latitude: place.lat, longitude: place.lng))
             let dist = metres >= 1000 ? String(format: "%.1f km", metres / 1000) : "\(Int(metres / 10) * 10) m"

@@ -1295,7 +1295,7 @@ struct ExploreTopPick: View {
                     PlaceThumb(place: place, item: spot.item, size: CGSize(width: 900, height: 560), corner: 18, hero: true, googleMark: true)
                         .frame(height: 170)
                         .frame(maxWidth: .infinity)
-                    Text(place.name).font(Typo.display(26)).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(place.name).font(Typo.display(26)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1401,7 +1401,7 @@ struct ExploreRow: View {
                     PlaceThumb(place: spot.place, item: spot.item, size: CGSize(width: 140, height: 140), corner: 12)
                         .frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                         Text(Self.meta(spot, origin: origin)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                         if closedPlaces.isClosed(spot.place) {
                             ClosedForGoodLabel()

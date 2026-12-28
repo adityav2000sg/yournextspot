@@ -8,7 +8,8 @@ extension View {
         // inside an annotation never fired).
         simultaneousGesture(
             LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0))
-                .onChanged { if case .first(true) = $0 { hold(place) } }
+                // `.first(true)` arrives as the finger lands, so a plain tap used to ask for a verdict. Held is `.second`.
+                .onChanged { if case .second(true, nil) = $0 { hold(place) } }
         )
     }
 }
@@ -25,7 +26,7 @@ struct PinVerdictBar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(logged.map { "Logged: \($0.word)" } ?? "How was it?").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker)
                         .contentTransition(.opacity)
-                    Text(place.name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(place.name).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                 }
                 Spacer()
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 34, action: close)

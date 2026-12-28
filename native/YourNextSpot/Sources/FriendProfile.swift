@@ -565,16 +565,17 @@ struct CompactVisitRow: View {
             PlaceThumb(place: visit.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(showName ? "\(visit.friend.name.split(separator: " ").first.map(String.init) ?? visit.friend.name) · \(visit.place.name)" : visit.place.name)
-                    .font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                HStack(spacing: 5) {
-                    RatingMark(rating: visit.rating, size: 14)
-                    Text(visit.rating.word).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.ink)
-                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    .font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4)
+                // The rest goes onto a second line when there isn't room, rather than pushing the row off the screen.
+                FlowLayout(spacing: 5) {
+                    HStack(spacing: 5) {
+                        RatingMark(rating: visit.rating, size: 14)
+                        Text(visit.rating.word).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    }
                     if visit.withYou == true {
-                        Text("· With you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
-                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        Text("With you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
                     } else {
-                        Text("· \(visit.place.city.ifEmpty(visit.place.area))").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                        Text(visit.place.city.ifEmpty(visit.place.area)).font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                 }
             }
@@ -603,7 +604,7 @@ struct BothBeenRow: View {
         HStack(spacing: 12) {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                 Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)

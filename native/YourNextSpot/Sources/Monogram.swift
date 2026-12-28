@@ -73,47 +73,61 @@ extension Monogram {
 }
 #endif
 
-/// A small place picture with no photo yet: the place's first letter, big, on its kind's lit finish (chili for
-/// restaurants, honey for cafés, lime for bars) with the kind's mark. Every row looks different, unlike the cook
-/// still that used to repeat down a whole search list. Big heroes keep the animated scene.
+/// Any place picture with no photo: the kind's mark, small and fine, in quiet ink on a breath of ink. No letters and no
+/// blocks of colour, so a list of spots stays calm. Every such picture in the app is this one.
 struct PlaceTile: View {
-    let place: Place
+    let experience: Experience
     var corner: CGFloat = 14
+    var icon = true
 
-    /// The kind's colour, deep enough for a cream letter.
-    private var fill: UInt32 {
-        switch place.experience {
-        case .coffee: 0x9A6418
-        case .bar: 0x4B6F14
-        default: 0x8E1B2A
-        }
-    }
-    /// The first letter that isn't "The".
-    private var letter: String {
-        let words = place.name.split(separator: " ")
-        let w = words.count > 1 && words[0].lowercased() == "the" ? words[1] : words.first ?? ""
-        return w.first.map { String($0).uppercased() } ?? "·"
-    }
+    init(place: Place, corner: CGFloat = 14) { self.init(experience: place.experience, corner: corner) }
+    init(experience: Experience, corner: CGFloat = 14, icon: Bool = true) { self.experience = experience; self.corner = corner; self.icon = icon }
 
     var body: some View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height)
-            ZStack(alignment: .bottomTrailing) {
-                Ember.c(fill)
-                Text(letter)
-                    .font(.custom("BricolageDisplay-SemiBold", fixedSize: s * 0.52))
-                    .foregroundStyle(Ember.cream)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if s >= 44 {
-                    Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(Ember.cream.opacity(0.7))
-                        .frame(width: s * 0.2, height: s * 0.2)
-                        .padding(s * 0.09)
-                }
+            let side = min(40, max(13, s * 0.32))
+            ZStack {
+                Theme.ground
+                Ember.wash
+                if icon { ExperienceIcon(experience: experience, color: Ember.ink2).frame(width: side, height: side) }
             }
             .frame(width: g.size.width, height: g.size.height)
         }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .clipShape(Corner.shape(corner))
         .accessibilityHidden(true)
+    }
+}
+
+/// A place's whole name, never cut short: it wraps, steps its type down until its longest word fits on a line, and whatever
+/// holds it grows.
+struct FullName: View {
+    let name: String
+    let size: CGFloat
+    var weight: Font.Weight = .semibold
+    var display = false
+    init(_ name: String, size: CGFloat, weight: Font.Weight = .semibold, display: Bool = false) {
+        self.name = name; self.size = size; self.weight = weight; self.display = display
+    }
+    private var longest: String {
+        let words = name.components(separatedBy: .whitespaces)
+        return words.max { $0.count < $1.count } ?? name
+    }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line(1); line(0.88); line(0.78); line(0.68); line(0.6)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+    }
+    private func line(_ k: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            styled(longest, k).fixedSize().hidden().frame(height: 0)
+            styled(name, k).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    @ViewBuilder private func styled(_ t: String, _ k: CGFloat) -> some View {
+        if display { Text(t).font(Typo.display(size * k)).tracking(-size * k * 0.03) } else { Text(t).scaledFont(size * k, weight, cap: 1.8) }
     }
 }

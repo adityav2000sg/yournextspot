@@ -186,6 +186,9 @@ extension Rating {
 /// Drag anywhere on the card. Snaps to five steps with a haptic tick each.
 struct RatingSlider: View {
     @Binding var rating: Rating
+    /// The first screen's one-at-a-time verdicts: a finger down, then the let-go that settles it.
+    var onTouch: (() -> Void)? = nil
+    var onSettle: (() -> Void)? = nil
     @State private var drag: CGFloat? = nil
     @State private var pulse = 0
     @Environment(\.accessibilityReduceMotion) private var still
@@ -266,12 +269,13 @@ struct RatingSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
+                        if drag == nil { onTouch?() }
                         let nx = min(max(v.location.x - 20 - thumb / 2, 0), w - thumb)
                         withAnimation(.interactiveSpring) { drag = nx }
                         let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
                         if r != rating { withAnimation(.easeInOut(duration: 0.35)) { rating = r }; pulse += 1 }
                     }
-                    .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil } }
+                    .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?() }
             )
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
             .sensoryFeedback(trigger: rating) { _, r in Self.thump(r) }

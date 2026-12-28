@@ -490,22 +490,25 @@ struct MySpotsView: View {
         return order.map { Section_(title: $0, rows: by[$0]!) }
     }
 
+    /// Every kind in full: tighter first, then onto a second line, never off the edge.
     private var pills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { withAnimation(Weight.settle) { kind = nil } } label: { Chip(text: String(localized: "All"), selected: kind == nil) }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(kind == nil ? .isSelected : [])
-                ForEach(kinds) { e in
-                    Button { withAnimation(Weight.settle) { kind = kind == e ? nil : e } } label: { Chip(text: e.name, selected: kind == e) }
-                        .buttonStyle(.pressable)
-                        .accessibilityAddTraits(kind == e ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, Theme.margin)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { pillButtons(inset: 14) }.fixedSize()
+            HStack(spacing: 6) { pillButtons(inset: 11) }.fixedSize()
+            FlowLayout(spacing: 8) { pillButtons(inset: 14) }
         }
-        .scrollClipDisabled()
-        .padding(.horizontal, -Theme.margin)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func pillButtons(inset: CGFloat) -> some View {
+        Button { withAnimation(Weight.settle) { kind = nil } } label: { Chip(text: String(localized: "All"), selected: kind == nil, inset: inset) }
+            .buttonStyle(.pressable)
+            .accessibilityAddTraits(kind == nil ? .isSelected : [])
+        ForEach(kinds) { e in
+            Button { withAnimation(Weight.settle) { kind = kind == e ? nil : e } } label: { Chip(text: e.name, selected: kind == e, inset: inset) }
+                .buttonStyle(.pressable)
+                .accessibilityAddTraits(kind == e ? .isSelected : [])
+        }
     }
 
     /// One country's ranking at a time, or everywhere.
@@ -662,7 +665,7 @@ struct MySpotsView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
-                    Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                     VisitFaces(visit: v, size: 24, ring: Theme.ground)
                 }
@@ -700,13 +703,13 @@ struct MySpotsView: View {
                 PlaceThumb(place: r.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(r.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(r.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text([loc(r.place.realCuisine ?? r.place.experience.single), r.place.area.ifEmpty(r.place.city)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     HStack(spacing: 6) {
                         RatingMark(rating: r.rating, size: 15)
                         Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, Self.lastLine(r.last)].compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(1)
+                            .font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

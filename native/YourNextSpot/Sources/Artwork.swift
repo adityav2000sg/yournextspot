@@ -76,12 +76,14 @@ struct GlassGlyph: View {
     }
 }
 
-/// The category mark: a clean, filled icon (Phosphor, MIT licence) tinted in the experience colour.
+/// The category mark: cutlery, a cup or a martini, drawn in one fine line. The filled drawing (Phosphor, MIT licence) is only
+/// for the smallest badges, where a fine line would vanish.
 struct ExperienceIcon: View {
     let experience: Experience
     var color: Color
+    var solid = false
     var body: some View {
-        Image("exp-\(experience.rawValue)")
+        Image("\(solid ? "exp" : "kind")-\(experience.rawValue)")
             .renderingMode(.template)
             .resizable()
             .scaledToFit()

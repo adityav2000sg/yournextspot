@@ -411,7 +411,7 @@ struct WrappedView: View {
                     Text("1").font(Typo.display(180)).tracking(-6).foregroundStyle(Ember.hotNight)
                         .shadow(color: Ember.ember.opacity(0.55), radius: 26)
                         .padding(.bottom, -18)
-                    Text(n1.place.name).font(Typo.display(44)).tracking(-1.4).lineLimit(2).minimumScaleFactor(0.6)
+                    Text(n1.place.name).font(Typo.display(44)).tracking(-1.4).lineLimit(4).minimumScaleFactor(0.6)
                     Text(n1.visits > 1 ? "\(n1.visits) visits and still \(n1.rating.word.lowercased()). Loyal." : "Rated \(n1.rating.word.lowercased()). Go back soon.")
                         .font(Typo.body).foregroundStyle(HT.cream2)
                     Spacer().frame(height: 90)

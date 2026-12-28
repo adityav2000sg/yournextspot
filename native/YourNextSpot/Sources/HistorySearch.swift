@@ -88,7 +88,7 @@ struct HistoryHitRow: View {
             HStack(spacing: 14) {
                 VisitPhoto(visit: v, corner: 12).frame(width: 56, height: 56).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
+                    Text(v.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
                     Text([v.date, loc(v.place.cityKey)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     Text(hit.why).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)

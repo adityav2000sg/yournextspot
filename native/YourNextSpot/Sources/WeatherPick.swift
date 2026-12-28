@@ -116,7 +116,7 @@ struct WeatherPickCard: View {
                             PlaceThumb(place: place, size: CGSize(width: 64, height: 64), corner: 14).frame(width: 64, height: 64)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2)
-                                Text(place.name).font(Typo.title).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text(place.name).font(Typo.title).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                                 Text(store.visited(place) ? "One of your favourites" : "From your hit list").font(Typo.caption).foregroundStyle(Theme.primaryText)
                             }
                             Spacer(minLength: 0)

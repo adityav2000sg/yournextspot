@@ -127,7 +127,7 @@ struct HomeView: View {
                         // A newer Chili on the App Store, or what's new in this one.
                         AppNewsCards().padding(.horizontal, Theme.margin)
                         HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
-                        SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, Theme.margin)
+                        NextUpCard(onImport: { showImport = true }, onSignIn: { showProfile = true }).padding(.horizontal, Theme.margin)
                         listsShelf
                     } else {
                     // Home, top to bottom (Ember): the map with search, filters and tonight's pick on glass; four
@@ -143,32 +143,31 @@ struct HomeView: View {
                         .padding(.horizontal, 12).staggerIn(1).gapAbove(22)
 
                     // "27 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
-                    YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(28)
+                    if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(28) }
 
                     // Spots near you that friends have logged and you haven't: one tap on a verdict.
                     BeenThereCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
 
-                    // A new account's first restaurant, café and bar.
-                    FirstThreeCard(onSearch: { e in searchFilter = e; showSearch = true })
-                        .padding(.horizontal, Theme.margin).gapAbove(Self.section)
-
-                    // New accounts only: its own section, gone for good once done or closed (it stays in Profile).
-                    SetupCard(onImport: { showImport = true }, onSignIn: { showProfile = true }, titled: true)
-                        .padding(.horizontal, Theme.margin).gapAbove(Self.section)
+                    // One thing at a time after the first open (your list, a friend, what you don't eat); once those are
+                    // answered or waved away, a new account's first restaurant, café and bar.
+                    NextOrFirstThree(onImport: { showImport = true }, onSignIn: { showProfile = true }, onSearch: { e in searchFilter = e; showSearch = true })
+                        .padding(.horizontal, Theme.margin).gapAbove(28)
 
                     // Where you've been lately, as photos, then every visit as a strip of days.
                     if !store.visits.isEmpty {
                         VStack(alignment: .leading, spacing: 16) {
                             NavigationLink(value: Route.visits) {
+                                if store.justStarted { EmberTitle(title: String(localized: "Your spots")).frame(maxWidth: .infinity, alignment: .leading) } else {
                                 EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(store.city.name)"),
                                            // The number goes with the title: this city's visits beside "Lately in Dubai", all of them beside "Lately".
                                            count: String(localized: "\((store.cityVisits.isEmpty ? store.visits : store.cityVisits).count) visits"))
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                }
                             }
                             .buttonStyle(.plain)
                             .padding(.horizontal, Theme.margin)
                             LatelyCarousel()
-                            VisitStrip().padding(.horizontal, Theme.margin).padding(.top, 14)
+                            if !store.justStarted { VisitStrip().padding(.horizontal, Theme.margin).padding(.top, 14) }
                         }
                         .gapAbove(Self.section)
                     }
@@ -177,13 +176,13 @@ struct HomeView: View {
                     OnYourPlate(onRate: { showRate = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
 
                     // Your best here: number one full-bleed, then two and three.
-                    if !store.visits.isEmpty {
+                    if !store.visits.isEmpty, !store.justStarted {
                         BestOfCard()
                             .scrollReveal()
                             .gapAbove(Self.section)
                     }
 
-                    listsShelf
+                    if !store.justStarted || !store.lists.isEmpty || !store.wantToGo.isEmpty { listsShelf }
 
                     // What people on Chili have logged most here in the last two weeks (hides itself when there's nothing).
                     HotRightNowShelf().scrollReveal().gapAbove(Self.section)
@@ -192,7 +191,7 @@ struct HomeView: View {
                     TalkedAboutShelf().scrollReveal().gapAbove(Self.section)
 
                     // Suggestions last: bring your history in, find bookings, get walk-past nudges.
-                    MakeItYoursPills(onImport: { showImport = true }).padding(.horizontal, Theme.margin).scrollReveal().gapAbove(Self.section)
+                    if !store.justStarted { MakeItYoursPills(onImport: { showImport = true }).padding(.horizontal, Theme.margin).scrollReveal().gapAbove(Self.section) }
                     }
                 }
                 .padding(.bottom, 32)   // the tab view already lifts content above the tab bar
@@ -300,10 +299,10 @@ struct Pin: View {
     var hollow = false
     var body: some View {
         ExperienceIcon(experience: experience, color: hollow ? experience.color : experience.onColor)
-            .frame(width: 14, height: 14)
-            .frame(width: 30, height: 30)
+            .frame(width: 13, height: 13)
+            .frame(width: 26, height: 26)
             .background(hollow ? Ember.solidGlass : experience.color, in: Circle())
-            .overlay(Circle().strokeBorder(hollow ? experience.color : .white, lineWidth: 2))
+            .overlay(Circle().strokeBorder(hollow ? experience.color : .white.opacity(0.9), lineWidth: 1.25))
             .shadow(color: Ember.shadow.opacity(0.22), radius: 4, y: 2)
     }
 }
@@ -420,9 +419,9 @@ struct UpNextCard: View {
         .padding(18)
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            place.experience.glyph(color: place.experience.onColor, paper: place.experience.color)
-                .frame(width: 22, height: 22)
-                .frame(width: 38, height: 38).background(place.experience.color, in: Circle())
+            place.experience.glyph(color: Ember.ink)
+                .frame(width: 17, height: 17)
+                .frame(width: 34, height: 34).quiet(Circle())
                 .padding(16)
         }
     }
@@ -470,19 +469,18 @@ struct QuickStart: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                experience.glyph(color: experience.onColor).frame(width: 18, height: 18)
-                    .frame(width: 40, height: 40).background(experience.color, in: Circle())
+                experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
+                    .frame(width: 38, height: 38).quiet(Circle())
                 Spacer(minLength: 14)
                 // One fixed size for all three so their baselines line up (no per-tile shrinking).
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
                     .lineLimit(1).fixedSize()
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.65)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .frame(minHeight: 118)
-            .padding(14)
-            .background(experience.color.opacity(0.10), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(experience.color.opacity(0.15), lineWidth: 1))
+            .padding(.vertical, 14).padding(.horizontal, 11)
+            .quiet(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
     }
@@ -584,7 +582,7 @@ struct VisitCard: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 4) {
-                Text(visit.place.name).font(Typo.headline).lineLimit(1)
+                Text(visit.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
                 Text([visit.date, loc(visit.moment), visit.place.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 ScoreBadge(rating: visit.rating)
                 if let v = visit.vibes.first {
@@ -604,7 +602,7 @@ struct WantCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             PlaceThumb(place: place, size: CGSize(width: 300, height: 200), corner: 14).frame(width: 150, height: 100)
-            Text(place.name).font(Typo.headline).lineLimit(1)
+            Text(place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
             Text(place.area.ifEmpty(place.city)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
         }
         // Every card the same size, top-aligned, whatever the name or area.
@@ -808,7 +806,7 @@ struct FullMapView: View {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
                     Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     if let last {
                         HStack(spacing: 5) {

@@ -174,9 +174,8 @@ struct PhotoTile: View {
     var corner: CGFloat = 14
     var body: some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(LinearGradient(colors: [experience.color.opacity(0.85), experience.color.opacity(0.55 + Double(seed % 3) * 0.1)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(experience.glyph(color: experience.onColor.opacity(0.92), paper: .clear).frame(width: 28, height: 28))
+            .fill(Ember.wash)
+            .overlay(experience.glyph(color: Ember.ink2).frame(width: 20, height: 20))
     }
 }
 

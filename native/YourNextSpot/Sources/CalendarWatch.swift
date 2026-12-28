@@ -583,7 +583,7 @@ struct FromCalendarCard: View {
                         }
                     }
                 }
-                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
             .sheet(item: $logging, onDismiss: nil) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
@@ -642,7 +642,7 @@ struct CalendarFindsView: View {
                     let toLog = matching(watch.unlogged)
                     if toLog.isEmpty {
                         Text(!query.isEmpty ? "No match to log." : watch.scanning ? "Looking through your calendar…" : "Nothing left to log.")
-                            .font(Typo.secondary).foregroundStyle(.secondary)
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     ForEach(toLog) { b in
                         CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(Weight.settle) { watch.hide(b) } })
@@ -657,7 +657,7 @@ struct CalendarFindsView: View {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                             }
@@ -674,7 +674,7 @@ struct CalendarFindsView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                                 Button("Restore") { withAnimation(Weight.settle) { watch.restore(b) } }
@@ -692,9 +692,9 @@ struct CalendarFindsView: View {
                     .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
                         VStack(alignment: .leading, spacing: 6) {
-                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xFF8E5E))
+                            ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xF0707C))
                             Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? " · " + String(localized: "about \(watch.minutesLeft) min left") : ""))
-                                .font(Typo.caption).foregroundStyle(.secondary)
+                                .font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                         .padding(.vertical, 4)
                     }
@@ -726,7 +726,7 @@ struct CalendarFindsRow: View {
                 HStack {
                     Label("From your calendar", systemImage: "calendar").foregroundStyle(Theme.ink)
                     Spacer()
-                    Text("\(watch.unlogged.count) to log").foregroundStyle(.secondary)
+                    Text("\(watch.unlogged.count) to log").foregroundStyle(Ember.ink2)
                 }
             }
             .sheet(isPresented: $open) { CalendarFindsView() }
@@ -741,26 +741,3 @@ extension CalendarWatch {
     }
 }
 
-/// The five verdicts in one row, one tap each: equal widths, the word under its mark.
-struct VerdictButtons: View {
-    var picked: Rating?
-    var pick: (Rating) -> Void
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Rating.allCases.reversed()) { r in
-                Button { pick(r) } label: {
-                    VStack(spacing: 5) {
-                        RatingMark(rating: r, size: 26)
-                        Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Ember.ink).accessibilityLabel(r.word)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                    .background(picked == r ? r.color.opacity(0.18) : Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(r.word)
-                .disabled(picked != nil)
-            }
-        }
-    }
-}

@@ -248,7 +248,7 @@ struct GrowthAdminView: View {
                         }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 2)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .plate(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 } else {
                     HStack { Spacer(); ProgressView(); Spacer() }.padding(.top, 80)
                 }
@@ -258,7 +258,7 @@ struct GrowthAdminView: View {
             .padding(.bottom, 32)
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
-            .animation(.easeOut(duration: 0.25), value: report == nil)
+            .animation(Weight.fade, value: report == nil)
         }
         .background(Theme.ground)
         .navigationTitle("Growth")
@@ -305,8 +305,7 @@ struct GrowthAdminView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        .plate(Corner.shape(Corner.card))
         .accessibilityElement(children: .combine)
     }
 
@@ -325,8 +324,7 @@ struct GrowthAdminView: View {
             Text(title).font(Typo.display(20)).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             chart()
                 .padding(14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .plate(Corner.shape(Corner.card))
             if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
         }
     }
@@ -413,8 +411,7 @@ struct GrowthAdminView: View {
                     }
                 }
                 .padding(14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .plate(Corner.shape(Corner.card))
                 Text("Share of each week's sign-ups seen again after 1, 7 and 30 days. Blank until the whole week has had the time.")
                     .font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4)
             }
@@ -448,8 +445,7 @@ struct GrowthAdminView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
             .accessibilityElement(children: .combine)
         }
     }
@@ -574,6 +570,6 @@ struct ChiliInNumbersCard: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(card, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
     }
 }

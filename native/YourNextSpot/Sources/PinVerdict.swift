@@ -18,7 +18,6 @@ struct PinVerdictBar: View {
     var close: () -> Void
     @EnvironmentObject var store: Store
     @State private var logged: Rating?
-    private static let order: [Rating] = [.never, .meh, .solid, .goBack, .obsessed]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -31,31 +30,11 @@ struct PinVerdictBar: View {
                 Spacer()
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 34, action: close)
             }
-            HStack(spacing: 8) {
-                ForEach(Self.order) { r in
-                    Button { log(r) } label: {
-                        VStack(spacing: 6) {
-                            Circle()
-                                .fill(r == .obsessed ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(r.emberText))
-                                .frame(width: 22, height: 22)
-                                .shadow(color: Ember.glow.opacity(r == .obsessed ? 0.5 : 0), radius: 8)
-                            Text(r.short).scaledFont(12, .semibold, cap: 1.5).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(r.word)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 58)
-                        .background(Ember.wash.opacity(logged == r ? 3 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.circle)
-                    .accessibilityLabel(r.word)
-                    .disabled(logged != nil)
-                }
-            }
+            VerdictButtons(picked: logged) { log($0) }
         }
-        .padding(16)
+        .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
         // Solid, so the map never shows through and the name always reads.
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
-        .shadow(color: Ember.shadow.opacity(0.18), radius: 16, y: 6)
+        .plate(Corner.shape(Corner.hero))
         .padding(.horizontal, 12).padding(.bottom, 8)
         .sensoryFeedback(.impact(weight: .medium), trigger: place.id)
     }
@@ -64,7 +43,7 @@ struct PinVerdictBar: View {
         let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: .now, moment: place.experience.moment(at: .now),
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
         store.undoable(String(localized: "Logged \(place.name): \(r.word)")) { _ = store.log(v, rankPosition: nil) }
-        withAnimation(.easeOut(duration: 0.2)) { logged = r }
+        withAnimation(Weight.fade) { logged = r }
         Haptics.verdictSaved()
         Task { try? await Task.sleep(for: .seconds(0.9)); close() }
     }

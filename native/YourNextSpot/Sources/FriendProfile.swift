@@ -264,7 +264,7 @@ struct FriendProfileView: View {
                     typeHero(s)
                 }
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 32)
             .readableColumn()
         }
         .background(Theme.ground)
@@ -343,7 +343,7 @@ struct FriendProfileView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(friend.name).font(Typo.display(28)).lineLimit(2).minimumScaleFactor(0.7)
                     if let since = s.since, !s.partial {
-                        Text("On Chili since \(since.formatted(.dateTime.month(.wide).year()))").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text("On Chili since \(since.formatted(.dateTime.month(.wide).year()))").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     if let n = s.friendCount, store.friends.contains(where: { $0.id == friend.id }) { friendsStat(n, open: s.publicProfile) }
                 }
@@ -383,7 +383,7 @@ struct FriendProfileView: View {
             TypeHero(key: t.key, title: t.name, card: t.card,
                      eyebrow: String(localized: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type"),
                      also: also, height: also == nil ? 300 : 330, textTop: 120)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
     }
 
@@ -399,14 +399,14 @@ struct FriendProfileView: View {
         .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .padding(.bottom, s.partial ? 22 : 0)
         .overlay(alignment: .bottomLeading) {
-            if s.partial { Text("From their latest posts").font(.caption).foregroundStyle(.secondary).padding(.leading, 14) }
+            if s.partial { Text("From their latest posts").font(.caption).foregroundStyle(Ember.ink2).padding(.leading, 14) }
         }
     }
 
     private func stat(_ n: Int, _ label: String) -> some View {
         VStack(spacing: 2) {
             Text(n.formatted()).font(Typo.display(26)).foregroundStyle(Theme.ink)
-            Text(label).font(Typo.caption).foregroundStyle(.secondary)
+            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
@@ -470,7 +470,7 @@ struct FriendProfileView: View {
                     ForEach(s.cityRows, id: \.self) { c in
                         let on = city == c.name
                         Button {
-                            withAnimation(.snappy) { city = on ? nil : c.name; showAll = false }
+                            withAnimation(Weight.settle) { city = on ? nil : c.name; showAll = false }
                         } label: {
                             HStack(spacing: 5) {
                                 let flag = City.flag(c.country ?? "")
@@ -508,7 +508,7 @@ struct FriendProfileView: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(s.bothBeen.prefix(3).enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Divider().padding(.leading, 70) }
+                    if i > 0 { Hairline().padding(.leading, 70) }
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
@@ -521,19 +521,19 @@ struct FriendProfileView: View {
             let visits = s.visits.filter { inCity($0.place) }
             SectionHeader(title: city.map { String(localized: "Recent in \($0)") } ?? String(localized: "Recent spots"))
             if visits.isEmpty {
-                Text(city == nil ? "Nothing logged yet." : "Nothing in \(city ?? "") yet.").font(Typo.secondary).foregroundStyle(.secondary)
+                Text(city == nil ? "Nothing logged yet." : "Nothing in \(city ?? "") yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             } else {
                 VStack(spacing: 0) {
                     let shown = showAll ? visits : Array(visits.prefix(8))
                     ForEach(Array(shown.enumerated()), id: \.element.id) { i, v in
-                        if i > 0 { Divider().padding(.leading, 60) }
+                        if i > 0 { Hairline().padding(.leading, 60) }
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v) }.buttonStyle(.plain)
                             .swipeRow("profile-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                     }
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 if visits.count > 8 && !showAll {
-                    Button("Show all \(visits.count)") { withAnimation(.snappy) { showAll = true } }
+                    Button("Show all \(visits.count)") { withAnimation(Weight.settle) { showAll = true } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
                 }
             }
@@ -541,7 +541,7 @@ struct FriendProfileView: View {
     }
 
     private func note(_ t: String) -> some View {
-        Text(t).font(Typo.body).foregroundStyle(.secondary)
+        Text(t).font(Typo.body).foregroundStyle(Ember.ink2)
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
@@ -574,13 +574,13 @@ struct CompactVisitRow: View {
                         Text("· With you").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ember)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                     } else {
-                        Text("· \(visit.place.city.ifEmpty(visit.place.area))").font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("· \(visit.place.city.ifEmpty(visit.place.area))").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                 }
             }
             .layoutPriority(1)
             Spacer(minLength: 6)
-            Text(shortWhen).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            Text(shortWhen).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -604,10 +604,10 @@ struct BothBeenRow: View {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                Text(line).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(Rectangle())
@@ -628,13 +628,13 @@ struct BothBeenList: View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(shown.enumerated()), id: \.offset) { i, b in
-                    if i > 0 { Divider().padding(.leading, 70) }
+                    if i > 0 { Hairline().padding(.leading, 70) }
                     ZoomLink(value: Route.place(b.place.place)) { BothBeenRow(friend: friend, both: b) }.buttonStyle(.plain)
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .padding(16)
-            if shown.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(.secondary).padding() }
+            if shown.isEmpty { Text("No matches.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding() }
         }
         .background(Theme.ground)
         .searchable(text: $query, prompt: "Search places")

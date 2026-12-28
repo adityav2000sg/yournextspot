@@ -15,7 +15,7 @@ extension Rating {
         case .never: Ember.ink3
         case .meh: Ember.d(UIColor(hex: 0xA89892), UIColor(hex: 0x7A6A62))
         case .solid: Ember.d(UIColor(hex: 0xFFC46B), UIColor(hex: 0x9A5B0E))
-        case .goBack: Ember.d(UIColor(hex: 0xFF9A6E), UIColor(hex: 0xC2412A))
+        case .goBack: Ember.d(UIColor(hex: 0xFF9A9A), UIColor(hex: 0xC2412A))
         case .obsessed: Ember.d(UIColor(hex: 0xFF6A5A), UIColor(hex: 0xA3172B))
         }
     }
@@ -75,8 +75,8 @@ struct PhotoBubble: View {
                 .frame(width: 50, height: 50)
                 .clipShape(Circle())
                 .padding(3)
-                .background(Circle().fill(Ember.fill))
-                .shadow(color: Ember.glow.opacity(0.55), radius: 12, y: 4)
+                .background(Circle().fill(Ember.yes))
+                .shadow(color: .black.opacity(0.16), radius: 5, y: 3)
             Rectangle().fill(Ember.ember).frame(width: 10, height: 10).rotationEffect(.degrees(45))
                 .zIndex(-1)
         }
@@ -128,7 +128,7 @@ struct LatelyTile: View {
         .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(10) }
         // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
@@ -167,9 +167,8 @@ struct VisitStrip: View {
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(Array(counts.enumerated()), id: \.offset) { _, n in
                         Capsule()
-                            .fill(n == 0 ? AnyShapeStyle(Ember.ink.opacity(0.16)) : n == 1 ? AnyShapeStyle(Ember.c(0xFF6A3D)) : AnyShapeStyle(Ember.fill))
+                            .fill(n == 0 ? Ember.ink.opacity(0.16) : Ember.yes)
                             .frame(width: 6, height: n == 0 ? 8 : n == 1 ? 28 : 48)
-                            .shadow(color: Ember.glow.opacity(n >= 2 ? 0.6 : 0), radius: 6)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -208,19 +207,19 @@ struct ListDeck: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
                     } else {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.fill)
+                        RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
                     }
                 }
                 .frame(width: 136, height: 150)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                 .shadow(color: Ember.shadow.opacity(0.16), radius: 12, y: 6)
             }
             .padding(.top, 12)
@@ -318,7 +317,7 @@ struct MakeItYoursPills: View {
                 if wallet, let pass = card.pass {
                     EmberRowLabel(icon: "wallet.pass", title: String(localized: "Chili card in Wallet"), subtitle: String(localized: "Your eating type and spots, always on you")) {
                         AddPassToWalletButton([pass]) { ok in
-                            if ok { withAnimation(.easeOut(duration: 0.3)) { walletAdded = true }; card.added() }
+                            if ok { withAnimation(Weight.fade) { walletAdded = true }; card.added() }
                         }
                         .addPassToWalletButtonStyle(.black)
                         .frame(width: 120, height: 38)

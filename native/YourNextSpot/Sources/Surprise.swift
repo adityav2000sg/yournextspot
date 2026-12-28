@@ -372,7 +372,7 @@ struct SurpriseSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     Text(instant ? "Choose how far and what you're after, then press Pick for me." : "Three quick taps and we'll pick for you.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     group(String(localized: "How far will you go?")) { distance }
                     group(String(localized: "What are you after?")) {
                         HStack(spacing: 8) {
@@ -408,19 +408,19 @@ struct SurpriseSheet: View {
                             Toggle(isOn: $taste.newcomer) {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("New in town").font(Typo.headline)
-                                    Text("Places worth travelling for first").font(Typo.caption).foregroundStyle(.secondary)
+                                    Text("Places worth travelling for first").font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                             }
                             .tint(Ember.ember)
-                            .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(12).emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                             Toggle(isOn: $taste.looks) {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("Good-looking places matter").font(Typo.headline)
-                                    Text("Lean towards spots with a look, not just the food").font(Typo.caption).foregroundStyle(.secondary)
+                                    Text("Lean towards spots with a look, not just the food").font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                             }
                             .tint(Ember.ember)
-                            .padding(12).emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .padding(12).emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         }
                     }
                     if !recent.isEmpty { recentRow }
@@ -508,20 +508,20 @@ struct SurpriseSheet: View {
             if !anywhere {
                 let walk = Int((metres / 80).rounded()), car = Int((metres / 350).rounded()) + 3
                 Text(walk <= 60 ? "About \(walk) min on foot · \(car) min by car" : "About \(car) min by car")
-                    .font(Typo.caption).foregroundStyle(.secondary)
+                    .font(Typo.caption).foregroundStyle(Ember.ink2)
             } else {
-                Text("Wherever the best pick is, across town if need be.").font(Typo.caption).foregroundStyle(.secondary)
+                Text("Wherever the best pick is, across town if need be.").font(Typo.caption).foregroundStyle(Ember.ink2)
             }
         }
         .padding(14)
-        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .sensoryFeedback(.selection, trigger: stop)
     }
 
     /// The last few picks, so closing the card never loses a spot.
     private var recentRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Recent picks").font(Typo.headline)
+            Text("Recent picks").font(Typo.section).tracking(-0.4)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(recent) { r in
@@ -529,7 +529,7 @@ struct SurpriseSheet: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 PlaceThumb(place: r.place, size: CGSize(width: 260, height: 180), corner: 12, hero: true).frame(width: 130, height: 90)
                                 Text(r.place.name).font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                                Text(r.place.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(r.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                             }
                             .frame(width: 130, alignment: .leading)
                         }
@@ -642,24 +642,24 @@ struct SurpriseSheet: View {
     }
 
     private func group<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) { Text(title).font(Typo.headline); c() }
+        VStack(alignment: .leading, spacing: 10) { Text(title).font(Typo.section).tracking(-0.4); c() }
     }
     private func option(_ t: String, _ sub: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? .white : Ember.ember)
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? .white : Ember.ink)
                     .frame(width: 38, height: 38)
-                    .background { if on { EmberFill(shape: Circle(), glow: false) } else { Circle().fill(Ember.ember.opacity(0.12)) } }
+                    .background { if on { EmberFill(shape: Circle(), glow: false) } else { Circle().fill(Ember.wash) } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t).font(Typo.headline).foregroundStyle(Theme.ink)
-                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 if on { Image(systemName: "checkmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ember) }
             }
             .padding(12)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2))
         }
         .buttonStyle(.pressable)
     }
@@ -669,7 +669,7 @@ struct SurpriseSheet: View {
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(on ? Ember.selectedText : Ember.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(on ? AnyShapeStyle(Ember.selectedFill) : AnyShapeStyle(Ember.solidGlass), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(on ? AnyShapeStyle(Ember.selectedFill) : AnyShapeStyle(Ember.solidGlass), in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -753,7 +753,7 @@ struct PickCard: View {
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Who vouched").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Who vouched").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                 Text(v.line).font(Typo.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 if let u = v.url.flatMap(URL.init(string:)) {
                     Button { article = WebPage(url: u) } label: {
@@ -766,7 +766,7 @@ struct PickCard: View {
                     .buttonStyle(.plain)
                     .sensoryFeedback(.selection, trigger: article?.url)
                 } else if let src = v.source {
-                    Text(src).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(src).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
         }
@@ -788,7 +788,7 @@ struct PickCard: View {
                             Label(b.source, systemImage: "newspaper").font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText)
                         }
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .glass(RoundedRectangle(cornerRadius: 14, style: .continuous), shadow: false)
+                        .glass(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), shadow: false)
                     }
                     .buttonStyle(.pressable)
                 }
@@ -833,7 +833,7 @@ struct PickCard: View {
             PlaceThumb(place: place, item: item, size: CGSize(width: 900, height: 600), corner: 24, hero: true, googleMark: true)
                 .frame(height: 230)
             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .allowsHitTesting(false)
             Text(place.name).font(Typo.display(30)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
                 .padding(18).padding(.bottom, 4)
@@ -881,9 +881,9 @@ struct PickCard: View {
             let open = info?.hours.flatMap(OpeningHours.init)?.status(in: item?.timeZone)?.text
             let line = [away, open].compactMap { $0 }.joined(separator: " · ")
             if let address = item?.placemark.title ?? (place.area.isEmpty ? nil : place.area) {
-                Label(address, systemImage: "mappin.and.ellipse").font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
+                Label(address, systemImage: "mappin.and.ellipse").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
             }
-            if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(.secondary) }
+            if !line.isEmpty { Text(line).font(Typo.caption).foregroundStyle(Ember.ink2) }
         }
     }
 
@@ -926,13 +926,13 @@ struct PickCard: View {
                 Label(saved ? "On your hit list" : "Save for later", systemImage: saved ? "bookmark.fill" : "bookmark")
                     .font(Typo.secondary.weight(.semibold)).foregroundStyle(saved ? Theme.primaryText : Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .emberSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             }
             .buttonStyle(.pressable)
             Button { listing = true } label: {
                 Label("Add to a list", systemImage: "list.bullet").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .emberSurface(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             }
             .buttonStyle(.pressable)
         }

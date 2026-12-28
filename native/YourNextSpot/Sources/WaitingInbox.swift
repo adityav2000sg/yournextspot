@@ -2,13 +2,14 @@ import SwiftUI
 
 // MARK: - Waiting on you: one inbox on Home
 //
-// Everything that wants an answer from you, as rows in one card, newest first:
-// - meals to rate: a calendar booking, a "How was it?" stay and last night's dinner at the same place on the same day
-//   are one row, and its subtitle says where it came from,
-// - shared visits a friend logged with you,
-// - friend requests, imported spots still to rate, a trip and a spot you and a friend both want.
-// The top row is open with its answer right there (five verdicts for a meal); the rest are slim until tapped.
-// Three rows at most; "See all" opens the whole list.
+// Everything that wants an answer from you, as a list of questions, newest first. Each is a yes or a no: a cross or a tick.
+// - a friend added you to a visit: were you there?
+// - a calendar booking or a "How was it?" stay (one row when it's the same place on the same day): were you there?
+// - a friend request.
+// Rating comes second. It opens under the row after a tick, takes one tap, and can wait. The place, the day and who came
+// are already known, so they're stated and never asked.
+// Two speeds, and no setting: tap a verdict and that's it, on to the next; or open the full card (photos, dishes, the bill)
+// from the same row, before you rate or just after. Imported spots to rate and a trip aren't questions: they open.
 
 /// The places you stayed long enough for "How was it?", kept in the app as well as the notification,
 /// so Home can ask too. Taken back when you leave quickly, log the place, or say it wasn't a visit.
@@ -66,11 +67,38 @@ struct WaitingItem: Identifiable {
         case friend(Friend)
         case imports(Int)
         case trip(Social.Trip)
-        case match(Social.Want)
     }
     let id: String
     let kind: Kind
     let date: Date?
+
+    /// What it's about, by name.
+    var name: String {
+        switch kind {
+        case .rate(let p, _, _, _): p.name
+        case .invite(let o): o.place.name
+        case .friend(let f): f.name.split(separator: " ").first.map(String.init) ?? f.name
+        case .imports(let n): String(localized: "\(n) imported spots to rate")
+        case .trip(let t): t.city
+        }
+    }
+
+    /// Answered with a cross or a tick.
+    var isQuestion: Bool {
+        switch kind {
+        case .rate, .invite, .friend: true
+        case .imports, .trip: false
+        }
+    }
+
+    /// You said yes, and the rating is still to come.
+    @MainActor var confirmed: Bool {
+        switch kind {
+        case .rate: WaitingAnswers.shared.confirmed.contains(id)
+        case .invite(let o): o.accepted
+        default: false
+        }
+    }
 }
 
 @MainActor
@@ -109,12 +137,18 @@ enum WaitingInbox {
             return a.item.date! > b.item.date!
         }
 
-        var out = dated.map(\.item)
+        // The ones you said yes to on another day and never rated wait below the questions. Nothing moves while you're
+        // looking: a row ticked since the app opened keeps its place, and one further down opens where it is.
+        func putOff(_ i: WaitingItem) -> Bool { i.confirmed && !WaitingAnswers.shared.kept.contains(i.id) }
+        let all = dated.map(\.item)
+        var out = all.filter { !putOff($0) }
         out += store.incoming.map { WaitingItem(id: "friend|" + $0.id, kind: .friend($0), date: nil) }
+        out += all.filter(putOff)
         let queued = RateQueue.shared.places.count
         if queued > 0 { out.append(WaitingItem(id: "imports", kind: .imports(queued), date: nil)) }
         if let t = Social.shared.trip { out.append(WaitingItem(id: "trip|" + t.city, kind: .trip(t), date: nil)) }
-        if let m = Social.shared.bothWant.first { out.append(WaitingItem(id: "match|" + m.id, kind: .match(m), date: nil)) }
+        // Just rated: still in its place for a few seconds.
+        if let s = WaitingAnswers.shared.saved, !out.contains(where: { $0.id == s.item.id }) { out.insert(s.item, at: min(s.index, out.count)) }
         return out
     }
 
@@ -176,97 +210,182 @@ enum WaitingInbox {
     #endif
 }
 
-// MARK: - The card
+/// Where each question stands between the tick and the rating.
+@MainActor
+final class WaitingAnswers: ObservableObject {
+    static let shared = WaitingAnswers()
+    /// Just ticked: the verdicts are showing under the row.
+    @Published private(set) var rating: Set<String> = []
+    /// Ticked since the app opened: these keep their place in the list, rated or put off.
+    @Published private(set) var kept: Set<String> = []
+    /// Just crossed out: a few seconds to take it back before it's final.
+    @Published private(set) var leaving: Set<String> = []
+    /// Calendar meals and stays you said yes to and haven't rated. A friend's visit keeps this on the server.
+    @Published private(set) var confirmed: [String]
+    /// Rated a moment ago: the row stays where it was a little longer, with a way into the full card.
+    @Published private(set) var saved: Saved?
+    struct Saved { let item: WaitingItem; let index: Int; let rating: Rating; let visitID: String }
+    private var savedTimer: Task<Void, Never>?
+    private var timers: [String: Task<Void, Never>] = [:]
+    private static let key = "waiting-confirmed.v1"
+    private static let undoFor: Duration = .seconds(4)
+    private static let holdFor: Duration = .seconds(6)
 
-/// The inbox's rows in one card: the open row first (or the one you tapped), slim rows under it.
-struct WaitingCard: View {
+    private init() { confirmed = UserDefaults.standard.stringArray(forKey: Self.key) ?? [] }
+
+    /// Going on to the next one: nothing waits on the row you've just finished.
+    func openRating(_ item: WaitingItem) { clearSaved(); rating.insert(item.id) }
+    func keep(_ id: String) { kept.insert(id) }
+    func closeRating(_ item: WaitingItem) { rating.remove(item.id) }
+
+    func confirm(_ item: WaitingItem) {
+        guard !confirmed.contains(item.id) else { return }
+        confirmed.append(item.id)
+        if confirmed.count > 200 { confirmed.removeFirst(confirmed.count - 200) }
+        UserDefaults.standard.set(confirmed, forKey: Self.key)
+    }
+
+    func hold(_ s: Saved) {
+        savedTimer?.cancel()
+        saved = s
+        savedTimer = Task { @MainActor in
+            try? await Task.sleep(for: Self.holdFor)
+            guard !Task.isCancelled else { return }
+            withAnimation(Weight.settle) { saved = nil }
+        }
+    }
+
+    func clearSaved() {
+        savedTimer?.cancel()
+        saved = nil
+    }
+
+    /// Crossed out: the row stays with Undo on it, then `final` runs.
+    func cross(_ item: WaitingItem, final: @escaping @MainActor () -> Void) {
+        clearSaved()
+        leaving.insert(item.id)
+        timers[item.id]?.cancel()
+        timers[item.id] = Task { @MainActor in
+            try? await Task.sleep(for: Self.undoFor)
+            guard !Task.isCancelled else { return }
+            withAnimation(Weight.settle) { final(); leaving.remove(item.id) }
+            timers[item.id] = nil
+        }
+    }
+
+    func undo(_ item: WaitingItem) {
+        timers[item.id]?.cancel()
+        timers[item.id] = nil
+        leaving.remove(item.id)
+    }
+
+    /// Sign-out: these were the last person's answers, and nothing of theirs may still be on its way.
+    func reset() {
+        timers.values.forEach { $0.cancel() }
+        clearSaved()
+        timers = [:]; rating = []; kept = []; leaving = []; confirmed = []
+        UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+}
+
+// MARK: - The list
+
+/// Every item as a row straight on the page, a hairline between them.
+struct WaitingList: View {
     let items: [WaitingItem]
-    /// Rows to show before "See all"; nil shows them all.
-    var limit: Int? = 3
-    var onSeeAll: () -> Void = {}
+    /// Home's rows open the spot's page from their photo; the full list is a sheet of its own, so there they don't.
+    var opensSpots = true
     /// Runs something that opens another screen; the full list closes itself first.
     var present: (@escaping () -> Void) -> Void = { $0() }
     var onRate: () -> Void
-    @State private var open: String?
-
-    private var shown: [WaitingItem] { limit.map { Array(items.prefix($0)) } ?? items }
-    private var current: String? { shown.contains { $0.id == open } ? open : shown.first?.id }
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(Array(shown.enumerated()), id: \.element.id) { i, item in
-                if i > 0 { Hairline().padding(.leading, 70).transition(.opacity) }
-                WaitingRow(item: item, expanded: item.id == current, expand: { open = item.id }, present: present, onRate: onRate)
-                    .transition(.opacity)
-            }
-            if let limit, items.count > limit {
-                Hairline()
-                Button(action: onSeeAll) {
-                    HStack(spacing: 6) {
-                        Text("See all \(items.count)")
-                        Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35)
-                    }
-                    .font(Typo.headline).foregroundStyle(Ember.link)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(Rectangle())
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                VStack(spacing: 0) {
+                    if i > 0 { Hairline() }
+                    WaitingRow(item: item, opensSpots: opensSpots, present: present, onRate: onRate)
                 }
-                .buttonStyle(.row)
                 .transition(.opacity)
             }
         }
-        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .animation(Weight.settle, value: current)
         .animation(Weight.settle, value: items.map(\.id))
     }
 }
 
-/// One row. Open: its answer underneath (five verdicts for a meal). Slim: a small capsule on the right.
+/// One question: what it's about, then a cross and a tick. A tick on a visit opens the five verdicts under it.
 struct WaitingRow: View {
     let item: WaitingItem
-    let expanded: Bool
-    var expand: () -> Void
+    var opensSpots = true
     var present: (@escaping () -> Void) -> Void
     var onRate: () -> Void
     @EnvironmentObject var store: Store
+    @ObservedObject private var answers = WaitingAnswers.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picked: Rating?
-    @State private var taps = 0
+    /// Put off once already: the way out is now Skip, so nothing can wait here for ever.
+    @State private var reopened = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                Button { taps += 1; tapRow() } label: {
-                    HStack(spacing: 12) {
-                        thumb.frame(width: 44, height: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
-                            Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2).multilineTextAlignment(.leading)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(expanded ? "" : (isInvite ? "Opens the shared visit" : "Shows the answers"))
-                trailing
-            }
-            if expanded {
-                actions.transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, expanded ? 14 : 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sensoryFeedback(.selection, trigger: taps)
+    private enum Stage { case ask, rate, rateLater, saved, leaving }
+    private var stage: Stage {
+        if answers.saved?.item.id == item.id { return .saved }
+        if answers.leaving.contains(item.id) { return .leaving }
+        if answers.rating.contains(item.id) { return .rate }
+        return item.confirmed ? .rateLater : .ask
     }
 
-    // MARK: What it says
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+            layout {
+                about
+                trailing
+            }
+            // Room for a two-line question on every row, so they're all the same height.
+            .frame(minHeight: 66)
+            if stage == .rate { verdicts.transition(.opacity) }
+        }
+        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Weight.settle, value: stage)
+    }
 
-    private var isInvite: Bool { if case .invite = item.kind { return true } else { return false } }
+    // MARK: What it's about
 
+    @ViewBuilder private var about: some View {
+        switch item.kind {
+        case .invite(let o):
+            Button { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } } label: { summary }
+                .buttonStyle(HeavyPressStyle(shrink: false))
+                .accessibilityHint("Opens the shared visit")
+        case .rate(let p, _, _, _) where opensSpots:
+            ZoomLink(value: Route.place(p)) { summary }.buttonStyle(HeavyPressStyle(shrink: false))
+        case .imports:
+            Button { present(onRate) } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
+        case .trip:
+            Button { present { Social.shared.showTrip = true } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
+        default: summary
+        }
+    }
+
+    private var summary: some View {
+        HStack(spacing: 16) {
+            thumb
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    // Two lines at most: a question is never cut off beside its buttons.
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .contentTransition(.opacity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The name never changes as you answer, so the row holds still: only the line under it does.
     private var title: String {
         switch item.kind {
         case .rate(let p, _, _, _): p.name
@@ -274,183 +393,216 @@ struct WaitingRow: View {
         case .friend(let f): f.name
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): String(localized: "In \(t.city)?")
-        case .match(let m): m.place.name
         }
     }
 
     private var subtitle: String {
+        if stage == .leaving {
+            if case .friend = item.kind { return String(localized: "Request removed") }
+            return String(localized: "You weren't there")
+        }
+        if stage == .saved, let r = answers.saved?.rating { return String(localized: "\(r.word), saved") }
         switch item.kind {
         case .rate(_, let d, let bookings, _):
-            bookings.isEmpty ? String(localized: "\(WaitingInbox.whenStart(d)), you were there")
-                : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
-        case .invite(let o): String(localized: "\(o.inviterName) logged it with you \(WaitingInbox.when(o.visitDate))")
-        case .friend: String(localized: "Wants to be friends. Say yes and you see each other's spots.")
-        case .imports: String(localized: "One tap each and they're on your map")
-        case .trip(let t): String(localized: "\(t.places.count) spots your friends love here")
-        case .match(let m): m.friends.first.map { String(localized: "You and \($0.first) both want to try it") } ?? String(localized: "You and a friend both want to try it")
+            if stage == .ask { return String(localized: "Were you there \(WaitingInbox.when(d))?") }
+            return bookings.isEmpty ? WaitingInbox.whenStart(d) : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
+        case .invite(let o):
+            if stage == .ask { return String(localized: "\(o.inviterName) added you") + ", " + WaitingInbox.when(o.visitDate) }
+            // Who came is settled the moment you say yes, so it's stated and never asked.
+            return o.names.isEmpty ? WaitingInbox.whenStart(o.visitDate) : String(localized: "With \(Outing.list(o.names))")
+        case .friend(let f):
+            return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Wants to be friends")
+        case .imports: return String(localized: "One tap each and they're on your map")
+        case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
         }
     }
 
     @ViewBuilder private var thumb: some View {
         switch item.kind {
-        case .rate(let p, _, _, _):
-            PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 12)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        case .rate(let p, _, _, _): photo(p)
         case .invite(let o):
-            if let f = o.invitedBy { Avatar(friend: f, size: 44) }
-            else { PlaceThumb(place: o.place.place, size: CGSize(width: 120, height: 120), corner: 12).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
-        case .friend(let f): Avatar(friend: f, size: 44)
-        case .imports: tile("hand.thumbsup.fill")
-        case .trip: tile("airplane.arrival")
-        case .match(let m):
-            PlaceThumb(place: m.place.place, size: CGSize(width: 120, height: 120), corner: 12)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            photo(o.place.place).overlay(alignment: .bottomTrailing) {
+                if let f = o.invitedBy {
+                    Avatar(friend: f, size: 27).padding(2.5).background(Theme.ground, in: Circle()).offset(x: 8, y: 8)
+                }
+            }
+        case .friend(let f): Avatar(friend: f, size: 56)
+        case .imports: RateQueue.shared.places.first.map { photo($0) }
+        case .trip(let t): t.places.first.map { photo($0.place.place) }
         }
     }
 
-    private func tile(_ icon: String) -> some View {
-        Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.kicker)
-            .frame(width: 44, height: 44)
-            .background(Ember.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .accessibilityHidden(true)
+    private func photo(_ p: Place) -> some View {
+        PlaceThumb(place: p, size: CGSize(width: 168, height: 168), corner: Corner.small)
+            .frame(width: 56, height: 56).clipShape(Corner.shape(Corner.small))
     }
 
-    // MARK: Trailing: a capsule when slim, "Not a visit" when a meal is open
+    // MARK: Yes or no
 
     @ViewBuilder private var trailing: some View {
-        if expanded {
-            if case .rate = item.kind {
-                Button { notAVisit() } label: {
-                    Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
-                        .frame(width: 36, height: 36).background(Ember.wash, in: Circle())
-                        .contentShape(Circle()).tapTarget()
+        switch stage {
+        case .leaving:
+            Button("Undo") { withAnimation(Weight.settle) { answers.undo(item) } }.buttonStyle(.textLink).tapTarget()
+        case .rateLater:
+            Button("Rate") { reopened = true; answers.openRating(item) }.buttonStyle(.textLink).tapTarget()
+        case .saved:
+            TextLink(title: String(localized: "Add more")) { openSaved() }.tapTarget()
+                .accessibilityLabel("Add photos, dishes and the bill")
+        case .rate: EmptyView()
+        case .ask:
+            if item.isQuestion {
+                HStack(spacing: 9) {
+                    YesNoButton(yes: false, label: noLabel, action: no)
+                    YesNoButton(yes: true, label: yesLabel, action: yes)
                 }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Not a visit")
-                .transition(.opacity)
+            } else {
+                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
             }
-        } else {
-            capsule.transition(.opacity)
         }
     }
 
-    @ViewBuilder private var capsule: some View {
+    private var isFriend: Bool { if case .friend = item.kind { true } else { false } }
+    private var yesLabel: String { isFriend ? String(localized: "Say yes") : String(localized: "I was there") }
+    private var noLabel: String { isFriend ? String(localized: "Not now") : String(localized: "I wasn't there") }
+
+    private func yes() {
+        answers.keep(item.id)
         switch item.kind {
-        case .match(let m):
-            ShareLink(item: Social.planMessage(m)) { pill(String(localized: "Plan it")) }
-                .simultaneousGesture(TapGesture().onEnded { taps += 1 })
-        default:
-            Button { capsuleTap() } label: { pill(capsuleTitle) }
-                .buttonStyle(.pressable)
-        }
-    }
-
-    private var capsuleTitle: String {
-        switch item.kind {
-        case .rate, .imports: String(localized: "Rate")
-        case .invite: String(localized: "Add yours")
-        case .friend: String(localized: "Say yes")
-        case .trip: String(localized: "See it")
-        case .match: String(localized: "Plan it")
-        }
-    }
-
-    private func pill(_ t: String) -> some View {
-        Text(t).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-            .lineLimit(1).fixedSize()
-            .padding(.horizontal, 14).frame(minHeight: 34)
-            .background(Ember.ink.opacity(0.08), in: Capsule())
-    }
-
-    // MARK: Open: the answer
-
-    @ViewBuilder private var actions: some View {
-        switch item.kind {
-        case .rate:
-            VerdictButtons(picked: picked) { r in rate(r) }
-        case .invite(let o):
-            // Logged it yourself already: linking is one tap in the sheet, not a second rating.
-            primary(o.yourMatch != nil ? String(localized: "Link my visit") : String(localized: "Add your rating")) { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } }
-        case .friend(let f):
-            HStack(spacing: 10) {
-                primary(String(localized: "Say yes")) { Task { await store.acceptRequest(f) } }
-                secondary(String(localized: "Not now")) { withAnimation(.easeOut(duration: 0.3)) { store.dropRequest(f) } }
-            }
-        case .imports:
-            primary(String(localized: "Rate them")) { present(onRate) }
-        case .trip:
-            primary(String(localized: "See your friends' picks")) { present { Social.shared.showTrip = true } }
-        case .match(let m):
-            ShareLink(item: Social.planMessage(m)) { primaryLabel(m.friends.first.map { String(localized: "Plan it with \($0.first)") } ?? String(localized: "Plan it with them")) }
-                .simultaneousGesture(TapGesture().onEnded { taps += 1 })
-        }
-    }
-
-    private func primary(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { primaryLabel(t) }.buttonStyle(.pressable(PressFeel.primary))
-    }
-
-    private func primaryLabel(_ t: String) -> some View {
-        Text(t).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.onPrimary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 12)
-            .emberFill(Capsule(), glow: false)
-    }
-
-    private func secondary(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(t).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Ember.ink.opacity(0.08), in: Capsule())
-        }
-        .buttonStyle(.pressable)
-    }
-
-    // MARK: Doing it
-
-    private func tapRow() {
-        if case .invite(let o) = item.kind { present { AppRouter.shared.openOuting = OutingRef(id: o.id) } } else if !expanded { expand() }
-    }
-
-    private func capsuleTap() {
-        switch item.kind {
-        case .rate: expand()
-        case .invite(let o): present { AppRouter.shared.openOuting = OutingRef(id: o.id) }
         case .friend(let f): Task { await store.acceptRequest(f) }
-        case .imports: present(onRate)
-        case .trip: present { Social.shared.showTrip = true }
-        case .match: break
+        case .rate:
+            answers.confirm(item)
+            answers.openRating(item)
+        case .invite(let o):
+            // Logged it yourself already: the tick joins the two up, and there's nothing left to rate.
+            if case .rate = OutingStore.shared.accept(o) { answers.openRating(item) }
+        case .imports, .trip: break
         }
     }
 
-    /// One tap: logged with just the verdict. The pick shows for a moment, then the row fades and the next moves up.
+    private func no() {
+        withAnimation(Weight.settle) {
+            answers.cross(item) {
+                switch item.kind {
+                case .friend(let f): store.dropRequest(f)
+                case .rate: drop()
+                case .invite(let o):
+                    // Your calendar may have the same booking: you've answered it, so it doesn't come up next.
+                    for b in CalendarWatch.shared.unlogged where b.place.id == o.place.place.id && Calendar.current.isDate(b.date, inSameDayAs: o.visitDate) {
+                        CalendarWatch.shared.hide(b)
+                    }
+                    Task { await OutingStore.shared.decline(o.id) }
+                case .imports, .trip: break
+                }
+            }
+        }
+    }
+
+    /// You were there and don't want to rate it: your yes stands, and it stops waiting.
+    private func skip() {
+        if case .invite(let o) = item.kind { OutingStore.shared.skip(o.id) } else { drop() }
+    }
+
+    /// A calendar meal or a stay: never asked about again.
+    private func drop() {
+        guard case .rate(let place, _, let bookings, _) = item.kind else { return }
+        for b in bookings { CalendarWatch.shared.hide(b) }
+        DwellLog.shared.remove(place.id)
+    }
+
+    // MARK: The rating, once it's a yes
+
+    private var verdicts: some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("How was it?").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                Spacer(minLength: 12)
+                Button(reopened ? "Skip" : "Later") {
+                    if reopened { withAnimation(Weight.settle) { skip() } }
+                    answers.closeRating(item)
+                }
+                    .font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+                    .tapTarget().buttonStyle(.pressable)
+                    .opacity(picked == nil ? 1 : 0).disabled(picked != nil)
+            }
+            VerdictButtons(picked: picked) { rate($0) }
+            TextLink(title: String(localized: "Add photos, dishes and the bill")) { openFull() }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .opacity(picked == nil ? 1 : 0).disabled(picked != nil)
+        }
+        .padding(.top, 10)
+    }
+
+    /// The whole card instead of a tap: photos, dishes, the bill, and the moment after.
+    private func openFull() {
+        switch item.kind {
+        case .rate(let place, let date, _, _):
+            present { Trips.shared.logDate = date; Trips.shared.logPlace = place }
+        case .invite(let o): present { AppRouter.shared.fullCard = .joining(o) }
+        default: return
+        }
+        // Closed without saving, it's back to "Rate", in the same place.
+        answers.closeRating(item)
+    }
+
+    /// Rated with a tap, then wanted the rest: the same card, with the verdict already on it.
+    private func openSaved() {
+        guard let s = answers.saved, let v = store.visits.first(where: { $0.id == s.visitID }) else { return }
+        answers.clearSaved()
+        present { AppRouter.shared.fullCard = .editing(v) }
+    }
+
+    /// One tap: logged with just the verdict. The pick shows for a moment, then the row goes.
     private func rate(_ r: Rating) {
-        guard picked == nil, case .rate(let place, let date, let bookings, _) = item.kind else { return }
-        withAnimation(.easeOut(duration: 0.2)) { picked = r }
+        guard picked == nil else { return }
+        picked = r
         Haptics.verdictSaved()
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(320))
+            try? await Task.sleep(for: .milliseconds(420))
+            let index = WaitingInbox.items().firstIndex { $0.id == item.id } ?? 0
             withAnimation(Weight.settle) {
-                Trips.quickRate(place, r, on: date, notify: false)
-                for b in bookings { CalendarWatch.shared.finished(b, store: store) }
-                DwellLog.shared.remove(place.id)
+                var visitID: String?
+                switch item.kind {
+                case .rate(let place, let date, let bookings, _):
+                    visitID = Trips.quickRate(place, r, on: date, notify: false).id
+                    for b in bookings { CalendarWatch.shared.finished(b, store: store) }
+                    DwellLog.shared.remove(place.id)
+                case .invite(let o):
+                    OutingStore.shared.rate(o, r)
+                    visitID = store.visits.first { $0.outingId == o.id }?.id
+                default: break
+                }
+                answers.closeRating(item)
+                if let visitID { answers.hold(.init(item: item, index: index, rating: r, visitID: visitID)) }
             }
-            store.banner = String(localized: "\(place.name): \(r.word). Add photos and dishes any time.")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "\(r.word), saved"))
         }
     }
+}
 
-    private func notAVisit() {
-        guard case .rate(let place, _, let bookings, _) = item.kind else { return }
-        withAnimation(.easeOut(duration: 0.3)) {
-            for b in bookings { CalendarWatch.shared.hide(b) }
-            DwellLog.shared.remove(place.id)
+/// The two answers, side by side: a fine ring for no, solid chili for yes. Flat, with no glow.
+struct YesNoButton: View {
+    let yes: Bool
+    let label: String
+    var action: () -> Void
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 42
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: yes ? "checkmark" : "xmark").scaledFont(16, .semibold, cap: 1.35)
+                .foregroundStyle(yes ? Color.white : Ember.ink)
+                .frame(width: min(side, 58), height: min(side, 58))
+                .background {
+                    if yes { Circle().fill(Ember.yes) } else { Circle().strokeBorder(Ember.ring, lineWidth: 1.2) }
+                }
+                .contentShape(Circle()).tapTarget()
         }
+        .buttonStyle(.circle(yes ? .medium : .light))
+        .accessibilityLabel(label)
     }
 }
 
 // MARK: - Home's section and the full list
 
-/// Home: things waiting on you, under one title, in one card. The section isn't there at all when nothing is.
+/// Home: the first few things waiting on you. The section isn't there at all when nothing is.
 struct OnYourPlate: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @ObservedObject private var dwell = DwellLog.shared
@@ -458,37 +610,37 @@ struct OnYourPlate: View {
     @ObservedObject private var social = Social.shared
     @ObservedObject private var store = Store.shared
     @ObservedObject private var outings = OutingStore.shared
+    @ObservedObject private var answers = WaitingAnswers.shared
     var onRate: () -> Void
     @State private var showAll = false
+    private static let most = 3
 
     var body: some View {
         let items = WaitingInbox.items()
         // Always a stack, even an empty one: the full list hangs on it and must outlive the last answer.
         VStack(alignment: .leading, spacing: 0) {
             if !items.isEmpty {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         EmberTitle(title: String(localized: "Waiting on you"))
                         Spacer(minLength: 8)
-                        Text("\(items.count)").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
-                            .monospacedDigit()
-                            .contentTransition(.opacity)
-                            .accessibilityLabel("\(items.count) waiting")
+                        if items.count > Self.most {
+                            TextLink(title: String(localized: "See all \(items.count)")) { showAll = true }
+                                .monospacedDigit()
+                        }
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    WaitingCard(items: items, limit: 3, onSeeAll: { showAll = true }, onRate: onRate)
+                    WaitingList(items: Array(items.prefix(Self.most)), onRate: onRate)
                 }
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: items.isEmpty)
+        .animation(Weight.fade, value: items.isEmpty)
         .sheet(isPresented: $showAll) { WaitingAllView(onRate: onRate).environmentObject(store) }
         .task { await outings.load() }
     }
 }
 
-/// "See all": every row, the same as on Home.
+/// "See all": everything waiting, as rows.
 struct WaitingAllView: View {
     var onRate: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -498,6 +650,7 @@ struct WaitingAllView: View {
     @ObservedObject private var social = Social.shared
     @ObservedObject private var store = Store.shared
     @ObservedObject private var outings = OutingStore.shared
+    @ObservedObject private var answers = WaitingAnswers.shared
 
     var body: some View {
         let items = WaitingInbox.items()
@@ -512,7 +665,7 @@ struct WaitingAllView: View {
                         .frame(maxWidth: .infinity).padding(.top, 80)
                         .transition(.opacity)
                     } else {
-                        WaitingCard(items: items, limit: nil, present: { action in
+                        WaitingList(items: items, opensSpots: false, present: { action in
                             // The other screen opens from the app's root, so this one gets out of the way first.
                             dismiss()
                             Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); action() }
@@ -520,7 +673,7 @@ struct WaitingAllView: View {
                         .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.3), value: items.isEmpty)
+                .animation(Weight.fade, value: items.isEmpty)
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 16)
             }

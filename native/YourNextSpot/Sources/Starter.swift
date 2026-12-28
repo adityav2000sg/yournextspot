@@ -142,8 +142,8 @@ struct StarterFlow: View {
         Group {
             if rating, picked.indices.contains(at) { pass(picked[at]).id(at).transition(.opacity) } else { grid.transition(.opacity) }
         }
-        .animation(.easeInOut(duration: 0.3), value: rating)
-        .animation(.easeInOut(duration: 0.3), value: at)
+        .animation(Weight.fade, value: rating)
+        .animation(Weight.fade, value: at)
         .task { await model.load(store) }
     }
 
@@ -172,7 +172,7 @@ struct StarterFlow: View {
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(model.tiles) { t in tile(t).transition(.opacity) }
                         }
-                        .animation(.easeOut(duration: 0.25), value: model.tiles)
+                        .animation(Weight.fade, value: model.tiles)
                         .sensoryFeedback(.selection, trigger: picked.count)
                     }
                 }
@@ -216,10 +216,10 @@ struct StarterFlow: View {
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
             .background {
-                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
                 if on { EmberFill(shape: shape, glow: false) } else { shape.fill(Ember.ink.opacity(0.045)).overlay(shape.strokeBorder(Ember.line, lineWidth: 1)) }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(HeavyPressStyle())
         .accessibilityLabel("\(p.name), \(loc(p.experience.single))")

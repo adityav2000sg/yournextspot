@@ -80,7 +80,7 @@ final class TripPlans: ObservableObject {
     }
     private func put(_ id: String, _ change: (inout TripPlan) -> Void) {
         guard let i = plans.firstIndex(where: { $0.id == id }) else { return }
-        withAnimation(.easeOut(duration: 0.25)) { change(&plans[i]) }
+        withAnimation(Weight.fade) { change(&plans[i]) }
         save()
     }
 }
@@ -300,7 +300,7 @@ struct TripPlanView: View {
         else { store.banner = String(localized: "Couldn't find \(g.name) on the map. Try again with a connection.") }
     }
     private func more(_ t: String, _ tap: @escaping () -> Void) -> some View {
-        Button { withAnimation(.easeOut(duration: 0.2)) { tap() } } label: {
+        Button { withAnimation(Weight.fade) { tap() } } label: {
             Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.kicker).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

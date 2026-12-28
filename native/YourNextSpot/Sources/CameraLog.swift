@@ -41,9 +41,9 @@ struct CameraLogView: View {
             panel
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.ground, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .background(Theme.ground, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                 .padding(.horizontal, 10).padding(.bottom, 10)
-                .animation(.easeOut(duration: 0.25), value: phase)
+                .animation(Weight.fade, value: phase)
         }
         .background(.black)
         .onChange(of: tapped) { _, t in if let t { Task { await look([t]) } } }

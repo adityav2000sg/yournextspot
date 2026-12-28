@@ -147,18 +147,19 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     }
 
     /// Logs a visit with only its verdict, then says so with a way back in to add photos and dishes.
-    @MainActor static func quickRate(_ place: Place, _ r: Rating, on date: Date, notify: Bool = true) {
+    @MainActor @discardableResult static func quickRate(_ place: Place, _ r: Rating, on date: Date, notify: Bool = true) -> Visit {
         let store = Store.shared
         let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: date, moment: place.experience.moment(at: date),
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
         _ = store.log(v, rankPosition: nil)
-        guard notify else { return }
+        guard notify else { return v }
         let c = UNMutableNotificationContent()
         c.title = "\(place.name): \(r.word)"
         c.body = String(localized: "It's on your map. Tap to add photos, dishes and who came.")
         c.threadIdentifier = "nudges"
         if let json = try? JSONEncoder().encode(place) { c.userInfo = ["kind": "logged", "place": json.base64EncodedString()] }
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "logged-\(v.id)", content: c, trigger: nil))
+        return v
     }
 
     /// "Take me there" from a walk-past nudge: walking directions in Maps, and the trip on the Lock Screen.

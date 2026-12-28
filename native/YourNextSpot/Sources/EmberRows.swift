@@ -11,10 +11,7 @@ struct EmberRowLabel<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .emberFill(RoundedRectangle(cornerRadius: 11, style: .continuous), glow: false)
-                .accessibilityHidden(true)
+            IconTile(icon: icon)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 if let subtitle, !subtitle.isEmpty {
@@ -77,8 +74,8 @@ struct EmberSection<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
             EmberRowGroup(content: content)
                 .padding(.horizontal, 14).padding(.vertical, 2)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
+                .plate(Corner.shape(Corner.card))
             if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
         }
     }
@@ -102,8 +99,7 @@ struct LoadFailedRow: View {
                 else { Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
             }
             .padding(.horizontal, 14).padding(.vertical, 2)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("\(title) Retry")

@@ -13,7 +13,7 @@ struct Monogram: View {
     /// Light, mid and deep stops for each finish. Reds, honey, lime, emerald, wine, terracotta, champagne, graphite:
     /// all from the card finishes and kind colours, never blue or purple.
     private static let finishes: [(UInt32, UInt32, UInt32)] = [
-        (0xFF8A5C, 0xE5303F, 0x7A0E1A),   // Chili
+        (0xE8606A, 0xB3202F, 0x5E0A16),   // Chili
         (0xFFD27A, 0xE09A2A, 0x8A5410),   // Honey
         (0xD9F57A, 0x7FB81A, 0x355A08),   // Volt
         (0x7FD9A0, 0x2F8F5B, 0x10432A),   // Emerald
@@ -38,9 +38,6 @@ struct Monogram: View {
         ZStack {
             Circle().fill(RadialGradient(stops: [.init(color: s.0, location: 0), .init(color: s.1, location: 0.5), .init(color: s.2, location: 1)],
                                          center: UnitPoint(x: 0.28, y: 0.15), startRadius: 0, endRadius: size * 1.05))
-            // A soft sheen across the top, like the card's lacquer.
-            Circle().fill(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55)))
-                .padding(size * 0.06).blur(radius: size * 0.04)
             Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.0), .black.opacity(0.18)],
                                                  startPoint: .top, endPoint: .bottom), lineWidth: max(0.75, size / 48))
             Text(initial.isEmpty ? "+" : initial)
@@ -51,9 +48,9 @@ struct Monogram: View {
         }
         .frame(width: size, height: size)
         .overlay {
-            if ring { Circle().strokeBorder(Ember.fill, lineWidth: max(2, size / 22)).padding(-size * 0.09) }
+            if ring { Circle().strokeBorder(Ember.yes, lineWidth: max(2, size / 22)).padding(-size * 0.09) }
         }
-        .shadow(color: s.1.opacity(size >= 56 ? 0.35 : 0.18), radius: size * 0.16, y: size * 0.06)
+        .shadow(color: Ember.shadow.opacity(size >= 56 ? 0.2 : 0.12), radius: size * 0.1, y: size * 0.05)
         .accessibilityHidden(true)
     }
 }
@@ -83,11 +80,12 @@ struct PlaceTile: View {
     let place: Place
     var corner: CGFloat = 14
 
-    private var stops: (UInt32, UInt32, UInt32) {
+    /// The kind's colour, deep enough for a cream letter.
+    private var fill: UInt32 {
         switch place.experience {
-        case .coffee: (0xFFD27A, 0xE09A2A, 0x6E3F0A)
-        case .bar: (0xD9F57A, 0x6FA80F, 0x1F3A06)
-        default: (0xFF8A5C, 0xE5303F, 0x5E0A14)
+        case .coffee: 0x9A6418
+        case .bar: 0x4B6F14
+        default: 0x8E1B2A
         }
     }
     /// The first letter that isn't "The".
@@ -100,19 +98,15 @@ struct PlaceTile: View {
     var body: some View {
         GeometryReader { g in
             let s = min(g.size.width, g.size.height)
-            let c = stops
             ZStack(alignment: .bottomTrailing) {
-                RadialGradient(stops: [.init(color: Ember.c(c.0), location: 0), .init(color: Ember.c(c.1), location: 0.45), .init(color: Ember.c(c.2), location: 1)],
-                               center: UnitPoint(x: 0.2, y: 0.05), startRadius: 0, endRadius: s * 1.25)
+                Ember.c(fill)
                 Text(letter)
-                    .font(.custom("BricolageDisplay-SemiBold", fixedSize: s * 0.78))
-                    .foregroundStyle(LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0.55)], startPoint: .top, endPoint: .bottom))
-                    .blendMode(.overlay)
+                    .font(.custom("BricolageDisplay-SemiBold", fixedSize: s * 0.52))
+                    .foregroundStyle(Ember.cream)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .offset(x: s * 0.06, y: s * 0.04)
                 if s >= 44 {
                     Image("exp-\(place.experience.rawValue)").renderingMode(.template).resizable().scaledToFit()
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Ember.cream.opacity(0.7))
                         .frame(width: s * 0.2, height: s * 0.2)
                         .padding(s * 0.09)
                 }

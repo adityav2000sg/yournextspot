@@ -29,15 +29,16 @@ enum Ember {
     static let line = d(u(0xFFECDC, 0.10), u(inkL, 0.10), hcDark: u(0xFFECDC, 0.18), hcLight: u(inkL, 0.18))
     /// A breath of ink, for tracks, empty bars and quiet fills.
     static let wash = d(u(inkD, 0.06), u(inkL, 0.06))
-    static let kicker = d(u(0xFF9A6E), u(0xC2412A))
-    static let link = d(u(0xFF8E7E), u(0xA3172B))
-    static let saffronText = d(u(0xFFC49A), u(0xC2412A))
-    static let emberHi = c(0xFF8A5C)
-    static let ember = c(0xF0433A)
+    static let kicker = d(u(0xFF9A9A), u(0xA3172B))
+    static let link = d(u(0xFF8A8A), u(0xA3172B))
+    static let saffronText = d(u(0xFFC6C4), u(0xA3172B))
+    static let emberHi = c(0xF0707C)
+    /// The accent for small marks, ticks and switches: the same chili as `yes`, lifted at night so it reads on char.
+    static let ember = d(u(0xE04A55), u(0xA3172B))
     static let emberLo = c(0xA3172B)
-    static let glow = c(0xF0433A)
+    static let glow = c(0xC81E33)
     static let wine = c(0x8E0F1E)
-    static let bandA = c(0x4A0F08), bandB = c(0xB02A1A), bandC = c(0xF0563A)
+    static let bandA = c(0x3D0A10), bandB = c(0x86142A), bandC = c(0xB3202F)
     static let cream = c(0xFFF3E8)
     /// Selected chips: white with wine text at night, ink with cream text by day.
     static let selectedFill = d(u(0xFFFFFF), u(inkL))
@@ -53,32 +54,30 @@ enum Ember {
     static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
     /// The pressed highlight across a row.
     static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
-    /// The ember glow under a fill: a touch softer on cream.
-    static let glowShadow = d(u(0xF0433A, 0.45), u(0xF0433A, 0.32))
     /// Under the status bar on the Home map: dark at night, a cream veil by day.
     static let mapTop = d(u(0x000000, 0.5), u(0xFFF5EA, 0))
-    /// The top of a photo band: clear at night, fading in from cream by day.
-    static let dayFade = d(u(0x0B0807, 0), u(0xFFF5EA))
+    /// Behind the clock on a spot's photo: dark at night, a cream veil by day, so the clock reads on any photo.
+    static let clockVeil = d(u(0x000000, 0.45), u(0xFFF5EA, 0.78))
     static let spectrum: [Color] = [0xFFF1E2, 0xFFC46B, 0xFF6A3D, 0xE5303F, 0x8E0F1E, 0x3A0710].map(c)
 
     /// The ember fill: a radial light from the top-left.
     static var fill: RadialGradient {
-        RadialGradient(stops: [.init(color: emberHi, location: 0), .init(color: ember, location: 0.42), .init(color: emberLo, location: 1)],
+        RadialGradient(stops: [.init(color: c(0xD23645), location: 0), .init(color: c(0xB3202F), location: 0.42), .init(color: c(0x7E0F20), location: 1)],
                        center: UnitPoint(x: 0.3, y: 0), startRadius: 0, endRadius: 260)
     }
     /// Hot text: big numbers and poster accents. Deeper at the foot by day, so it reads on cream.
     static var hot: LinearGradient {
-        LinearGradient(stops: [.init(color: d(u(0xFFE6CF), u(0xFF7A45)), location: 0), .init(color: d(u(0xFFB37A), u(0xF55A3E)), location: 0.38),
-                               .init(color: d(u(0xFF6A3D), u(0xF0433A)), location: 0.62), .init(color: d(u(0xE5303F), u(0xA3172B)), location: 1)],
+        LinearGradient(stops: [.init(color: d(u(0xFFE3DA), u(0xC4283C)), location: 0), .init(color: d(u(0xFFB0A4), u(0xB3202F)), location: 0.38),
+                               .init(color: d(u(0xFF7A74), u(0xA3172B)), location: 0.70), .init(color: d(u(0xF05560), u(0x8E0F1E)), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
     /// Hot text that stays the night version, for bands, posters and photos that look the same in both modes.
     static var hotNight: LinearGradient {
-        LinearGradient(stops: [.init(color: c(0xFFE6CF), location: 0), .init(color: c(0xFFB37A), location: 0.38),
-                               .init(color: c(0xFF6A3D), location: 0.70), .init(color: c(0xE5303F), location: 1)],
+        LinearGradient(stops: [.init(color: c(0xFFE3DA), location: 0), .init(color: c(0xFFB0A4), location: 0.38),
+                               .init(color: c(0xFF7A74), location: 0.70), .init(color: c(0xF05560), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
-    /// Full-bleed ember bands, at 118°: deep coal to hot ember.
+    /// Full-bleed ember bands, at 118°: deep wine to chili, the same red the buttons use.
     static var band: LinearGradient {
         LinearGradient(colors: [bandA, bandB, bandC], startPoint: UnitPoint(x: 0.03, y: 0.24), endPoint: UnitPoint(x: 0.97, y: 0.76))
     }
@@ -100,17 +99,16 @@ extension EnvironmentValues {
 
 // MARK: - Fills
 
-/// The ember fill in a shape, with its top highlight and glow. Halves its glow while pressed.
+/// The main action's fill in a shape: one flat chili and a tight, neutral shadow where it sits. No sheen and no red glow.
 struct EmberFill<S: InsettableShape>: View {
     let shape: S
     var glow = true
     @Environment(\.emberPressed) private var pressed
     @Environment(\.isEnabled) private var enabled
     var body: some View {
-        shape.fill(Ember.fill)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.38), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+        shape.fill(Ember.yes)
             .brightness(pressed ? -0.05 : 0)
-            .shadow(color: glow && enabled ? Ember.glowShadow : .clear, radius: pressed ? 6.5 : 13, y: pressed ? 4 : 8)
+            .shadow(color: glow && enabled ? .black.opacity(pressed ? 0.1 : 0.16) : .clear, radius: pressed ? 2 : 5, y: pressed ? 1 : 3)
     }
 }
 
@@ -429,10 +427,11 @@ struct Chip: View {
     let text: String
     var selected = false
     var overImagery = false
+    var inset: CGFloat = 14
     var body: some View {
         Text(text)
             .font(.system(.subheadline, weight: .semibold))
-            .padding(.horizontal, 14)
+            .padding(.horizontal, inset)
             .frame(minHeight: 34)
             .foregroundStyle(selected ? Ember.selectedText : Ember.ink)
             .background {
@@ -445,7 +444,7 @@ struct Chip: View {
             .contentShape(Capsule())
             .tapTarget()
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .animation(.snappy(duration: 0.2), value: selected)
+            .animation(Weight.fade, value: selected)
             .sensoryFeedback(.selection, trigger: selected) { _, new in new }
     }
 }
@@ -459,7 +458,7 @@ struct Segment<T: Hashable>: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { value, title in
-                Button { withAnimation(.spring(duration: 0.3, bounce: 0.3)) { selection = value } } label: {
+                Button { withAnimation(Weight.settle) { selection = value } } label: {
                     Text(title)
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(selection == value ? Ember.thumbText : Ember.ink2)
@@ -508,12 +507,9 @@ struct Hairline: View {
 // MARK: - The sweep: surfaces, sheet close, list rows
 
 extension View {
-    /// A quiet surface for a control or a small group inside a sheet: a breath of warmth on char and a fine line,
-    /// never a white box. Sections themselves sit straight on char.
-    func emberSurface<S: InsettableShape>(_ shape: S) -> some View {
-        background(shape.fill(Ember.ink.opacity(0.045)))
-            .overlay(shape.strokeBorder(Ember.line, lineWidth: 1).allowsHitTesting(false))
-    }
+    /// A group of rows, or a small card, inside a screen: a plate that sits close to the page. Fields and controls
+    /// you set are wells instead (see Plate).
+    func emberSurface<S: InsettableShape>(_ shape: S) -> some View { background(PlateFill(shape: shape, low: true)) }
 }
 
 /// A sheet's close: a glass circle with a cross (Liquid Glass's own close on iOS 26).

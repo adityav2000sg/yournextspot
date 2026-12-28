@@ -15,8 +15,8 @@ enum WEmber {
     static let char = d(0x0B0807, 0xFFF5EA)
     static let ink = d(0xF7EEE6, 0x1E1A16)
     static let ink2 = d(0xF7EEE6, 0x1E1A16, 0.68)
-    static let kicker = d(0xFF9A6E, 0xC2412A)
-    static let ember = LinearGradient(colors: [Color(red: 1, green: 0.416, blue: 0.239), Color(red: 0.941, green: 0.263, blue: 0.227), Color(red: 0.722, green: 0.118, blue: 0.165)],
+    static let kicker = d(0xFF9A9A, 0xA3172B)
+    static let ember = LinearGradient(colors: [Color(red: 0.824, green: 0.212, blue: 0.271), Color(red: 0.702, green: 0.125, blue: 0.184), Color(red: 0.494, green: 0.059, blue: 0.125)],
                                       startPoint: .topLeading, endPoint: .bottomTrailing)
     private static let registered: Void = {
         if let u = Bundle.main.url(forResource: "BricolageDisplay-SemiBold", withExtension: "ttf") { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }

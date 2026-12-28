@@ -152,7 +152,7 @@ struct ArchetypeCard: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: types.current)
+        .animation(Weight.fade, value: types.current)
         .task(id: store.spotCount) { await types.load() }
     }
 }
@@ -185,7 +185,7 @@ struct ArchetypeFace: View {
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { f.background() }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
         .cardSheen(corner: 30)
     }
 

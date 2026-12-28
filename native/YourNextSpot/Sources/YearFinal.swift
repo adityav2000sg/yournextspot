@@ -42,8 +42,7 @@ struct YearFinalRow: View {
             .buttonStyle(.row)
         }
         .padding(.horizontal, 14).padding(.vertical, 2)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        .plate(Corner.shape(Corner.card))
         .fullScreenCover(isPresented: $on) { YearFinalView().environmentObject(Store.shared) }
         #if DEBUG
         .task { if Launch.once("-finalOpen") { on = true } }
@@ -72,8 +71,8 @@ struct YearFinalView: View {
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
                 .readableColumn()
-                .animation(.easeInOut(duration: 0.3), value: run)
-                .animation(.easeInOut(duration: 0.3), value: at)
+                .animation(Weight.fade, value: run)
+                .animation(Weight.fade, value: at)
             }
             .background(Theme.ground)
             .toolbar {

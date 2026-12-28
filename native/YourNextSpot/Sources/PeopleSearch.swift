@@ -85,13 +85,13 @@ struct UsernamePage: View {
                     HStack {
                         Text(verbatim: "@" + mine).fontWeight(.semibold)
                         Spacer()
-                        Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                        Image(systemName: "lock.fill").foregroundStyle(Ember.ink2).accessibilityHidden(true)
                     }
                 } footer: { Text("Yours for good. It can't be changed.") }
             } else {
                 Section {
                     HStack(spacing: 4) {
-                        Text(verbatim: "@").foregroundStyle(.secondary)
+                        Text(verbatim: "@").foregroundStyle(Ember.ink2)
                         TextField("yourname", text: $text)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
                             .submitLabel(.continue).focused($typing)
@@ -221,14 +221,14 @@ struct UsernameCard: View {
                         EmberButton(title: u.username == nil ? String(localized: "Pick yours") : String(localized: "Keep or change"), icon: "at", height: 44, wide: false) { picking = true }
                         Button("Not now") {
                             // A saved setting changes outside the animation, so it's written once the card has gone.
-                            withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { later = Date.now.timeIntervalSince1970; leaving = false }
+                            withAnimation(Weight.settle) { leaving = true } completion: { later = Date.now.timeIntervalSince1970; leaving = false }
                         }
                         .buttonStyle(.glass(height: 44))
                     }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .transition(.opacity)
             }
         }
@@ -266,7 +266,7 @@ struct PeopleSearch: View {
             }
             .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2)
             .frame(minHeight: 48)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             if !query.isEmpty { results }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -89,10 +89,7 @@ struct LovedOnChiliRow: View {
                               title: String(localized: "\(place.name) is loved on Chili"))
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "heart.fill").scaledFont(15, .semibold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
-                    .emberFill(RoundedRectangle(cornerRadius: 9, style: .continuous), glow: false)
-                    .accessibilityHidden(true)
+                IconTile(icon: "heart.fill", side: 32, glyph: 15)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Tell them they're loved on Chili").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     Text("\(loved.obsessed) people called it Obsessed. Send the venue their sticker.")

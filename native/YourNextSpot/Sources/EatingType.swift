@@ -30,7 +30,7 @@ struct EatingTypeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .task {
-            withAnimation(.easeOut(duration: 0.3)) { shown = true }
+            withAnimation(Weight.fade) { shown = true }
             await types.load()
             await profiles.loadAll(store.friends)
         }

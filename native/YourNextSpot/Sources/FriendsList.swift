@@ -221,7 +221,7 @@ struct RequestedButton: View {
             .accessibilityHint("Cancels your request")
             .confirmationDialog("Cancel your request to \(TasteMatch.first(friend.name))?", isPresented: $asking, titleVisibility: .visible) {
                 Button("Cancel request", role: .destructive) {
-                    withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) }
+                    withAnimation(Weight.fade) { store.dropRequest(friend) }
                     onCancelled()
                 }
                 Button("Keep it", role: .cancel) {}
@@ -229,7 +229,7 @@ struct RequestedButton: View {
     }
 }
 
-/// One person asking: face, name, what you share, then Accept or Not now.
+/// One person asking: face, name, what you share, then a cross or a tick, the same as Waiting on you.
 struct RequestRow: View {
     let friend: Friend
     var onAccepted: (Friend) -> Void
@@ -238,32 +238,35 @@ struct RequestRow: View {
     private var first: String { TasteMatch.first(friend.name) }
 
     /// "3 friends in common · 42 spots"
-    static func line(_ f: Friend) -> String {
+    static func line(_ f: Friend) -> String { facts(f).joined(separator: " · ").ifEmpty(String(localized: "Wants to be friends")) }
+    private static func facts(_ f: Friend) -> [String] {
         let shared = f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil }
         let spots = f.spots.flatMap { $0 > 0 ? String(localized: "\($0) spots") : nil }
-        return [shared, spots].compactMap { $0 }.joined(separator: " · ").ifEmpty(String(localized: "Wants to be friends"))
+        return [shared, spots].compactMap { $0 }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 12) {
             HStack(spacing: 12) {
                 Avatar(friend: friend, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
-                    Text(Self.line(friend)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                    // On one line with a dot between when it fits, else a line each: never a dot left hanging.
+                    ViewThatFits(in: .horizontal) {
+                        Text(Self.line(friend)).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 1) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
+                    }
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
             HStack(spacing: 10) {
-                EmberButton(title: working ? String(localized: "Adding…") : String(localized: "Accept"), height: 40) { accept() }
-                    .disabled(working)
-                    .accessibilityLabel("Accept \(friend.name)")
-                Button("Not now") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) } }
-                    .buttonStyle(GlassButtonStyle(height: 40, wide: true))
-                    .accessibilityLabel("Not now, \(friend.name)")
+                YesNoButton(yes: false, label: String(localized: "Not now, \(friend.name)")) { withAnimation(Weight.fade) { store.dropRequest(friend) } }
                     .accessibilityHint("Hides the request. They aren't told.")
+                YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { accept() }
             }
+            .disabled(working)
         }
         .padding(.vertical, 14)
         .transition(.opacity)
@@ -314,7 +317,7 @@ struct RequestsCard: View {
         }
         .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
 
@@ -391,7 +394,7 @@ struct RequestsView: View {
                                     Text("Waiting for a yes").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer(minLength: 8)
-                                Button("Cancel") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                                Button("Cancel") { withAnimation(Weight.fade) { store.dropRequest(f) } }
                                     .buttonStyle(.glass(height: 38))
                                     .accessibilityLabel("Cancel your request to \(f.name)")
                             }

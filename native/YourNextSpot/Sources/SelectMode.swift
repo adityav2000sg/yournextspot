@@ -48,7 +48,7 @@ struct SelectBar: View {
             Text(count == 0 ? "Tick the ones you want" : noun.many == "visits" ? "\(count) visits ticked" : "\(count) spots ticked")
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .contentTransition(.numericText())
-                .animation(.easeOut(duration: 0.2), value: count)
+                .animation(Weight.fade, value: count)
             HStack(spacing: 10) {
                 Button(action: onMove) {
                     Label(moveTitle, systemImage: "folder.badge.plus").labelStyle(TightLabel()).frame(maxWidth: .infinity)
@@ -99,7 +99,7 @@ struct ListPickerSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                EmberRowGroup {
                     if excluding != Store.hitListKey {
                         ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, progress: store.progress(Store.hitListKey), on: false) { pick(Store.hitListKey, String(localized: "Hit list")) }
                     }
@@ -108,18 +108,19 @@ struct ListPickerSheet: View {
                     }
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                                .frame(width: 48, height: 48)
-                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), shadow: false)
+                            IconTile(icon: "plus", side: 40)
                             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
                             Spacer()
                         }
-                        .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.row)
                 }
-                .padding(16)
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
+                .plate(Corner.shape(Corner.card))
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)
             .navigationTitle(title)

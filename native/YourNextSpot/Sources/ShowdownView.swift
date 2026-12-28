@@ -29,7 +29,7 @@ struct ShowdownView: View {
         .overlay(alignment: .topTrailing) {
             if sd.room?.phase != .done {
                 Button { sd.close() } label: {
-                    Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.secondary)
+                    Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .frame(width: 36, height: 36).glass(Circle(), shadow: false)
                         .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2).tapTarget()
                 }
@@ -58,7 +58,7 @@ struct SDStartScreen: View {
                     Text("Showdown").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text("Can't decide where to go?").font(Typo.display(40)).fixedSize(horizontal: false, vertical: true)
                     Text("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.")
-                        .font(Typo.body).foregroundStyle(.secondary)
+                        .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .staggerIn(0)
 
@@ -78,7 +78,7 @@ struct SDStartScreen: View {
                         Text("What should we call you?").font(Typo.headline)
                         TextField("Your first name", text: $name)
                             .font(Typo.body).textContentType(.givenName)
-                            .padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(14).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             .onChange(of: name) { _, n in sd.savedName = n.trimmingCharacters(in: .whitespaces) }
                     }
                     .staggerIn(3)
@@ -114,7 +114,7 @@ struct SDCodeEntry: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Got a code?").font(Typo.display(24)).tracking(-0.5)
-                Text("Type a friend's code to join their game, from anywhere.").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("Type a friend's code to join their game, from anywhere.").font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             ZStack {
                 HStack(spacing: 8) {
@@ -123,9 +123,9 @@ struct SDCodeEntry: View {
                         Text(i < chars.count ? String(chars[i]) : "")
                             .font(Typo.display(30)).foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity).frame(height: 58)
-                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Ember.c(0xFF8E5E) : .clear, lineWidth: 2))
+                            .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous)
+                                .strokeBorder(codeFocus && i == min(chars.count, Showdown.codeLength - 1) ? Ember.c(0xF0707C) : .clear, lineWidth: 2))
                     }
                 }
                 TextField("", text: $code)
@@ -164,13 +164,13 @@ struct SDNearbyGames: View {
                             SDFace(name: g.host, size: 42)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(g.host)'s game").font(Typo.headline).foregroundStyle(Theme.ink)
-                                Text("Code \(g.code)").font(Typo.secondary).foregroundStyle(.secondary)
+                                Text("Code \(g.code)").font(Typo.secondary).foregroundStyle(Ember.ink2)
                             }
                             Spacer()
                             Text("Join").font(Typo.headline).foregroundStyle(Theme.onPrimary)
                                 .padding(.horizontal, 18).padding(.vertical, 10).emberFill(Capsule())
                         }
-                        .padding(14).emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(14).emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     .buttonStyle(.pressable)
                 }
@@ -188,7 +188,7 @@ struct SDStep: View {
                 .frame(width: 34, height: 34).glass(Circle(), shadow: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline)
-                Text(text).font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(text).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -206,8 +206,8 @@ struct SDFaceOffArt: View {
         HStack(spacing: -14) {
             card(picks.first, fallback: .restaurant).offset(y: bob ? -6 : 6)
             Image(systemName: "bolt.fill").scaledFont(26, .black, cap: 1.35).foregroundStyle(.white)
-                .frame(width: 60, height: 60).emberFill(RoundedRectangle(cornerRadius: 18, style: .continuous), glow: false)
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
+                .frame(width: 60, height: 60).emberFill(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous), glow: false)
+                .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
                 .accessibilityLabel("versus")
                 .zIndex(2)
                 .scaleEffect(bob ? 1.06 : 0.96)
@@ -230,7 +230,7 @@ struct SDFaceOffArt: View {
         }
         .frame(width: 150)
         .background(Ember.ink.opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .shadow(color: Ember.shadow.opacity(0.12), radius: 14, y: 8)
     }
 }
@@ -273,7 +273,7 @@ struct SDLobbyScreen: View {
                     vibes(room)
                     picks
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
                 .padding(.top, 48)
                 .padding(.bottom, 130)
             }
@@ -298,7 +298,7 @@ struct SDLobbyScreen: View {
                 .font(Typo.display(38)).tracking(-1).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             if room.players.count == 1 {
                 Text("Give friends your code, or type theirs. Everyone swipes, the top four face off, and Chili names a winner. About two minutes.")
-                    .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -358,7 +358,7 @@ struct SDLobbyScreen: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         } else if sd.isHost {
             // No location: the host can still say where.
             GlassButton(title: String(localized: "Pick the city"), icon: "mappin.and.ellipse") { pickingCity = true }
@@ -371,11 +371,11 @@ struct SDLobbyScreen: View {
                 if sd.onMyCode {
                     Text("My code").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text("Friends type this under Got a code and land in your game, wherever they are. It never changes.")
-                        .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
                     Text(sd.host.map { "\($0.name)'s game" } ?? "This game").font(Typo.headline).foregroundStyle(Theme.primaryText)
                     Text(sd.isHost ? "Friends type this under Got a code to join, wherever they are." : "Pass this code on to bring more people in.")
-                        .font(Typo.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 }
             }
             HStack(spacing: 6) {
@@ -384,7 +384,7 @@ struct SDLobbyScreen: View {
                     Text(String(ch)).font(Typo.display(44)).hotText()
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity).frame(height: 64)
-                        .glass(RoundedRectangle(cornerRadius: 16, style: .continuous), shadow: false)
+                        .glass(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous), shadow: false)
                         .staggerIn(i, step: 0.07)
                 }
             }
@@ -392,10 +392,10 @@ struct SDLobbyScreen: View {
                 HStack(alignment: .center, spacing: 16) {
                     QRCode(text: url.absoluteString)
                         .frame(width: 92, height: 92)
-                        .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(8).background(.white, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Friends in the room see this game on their Chili. Anyone else can scan, type the code or tap your link.")
-                            .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 // Invite friends gets the full width, so it never breaks onto two lines beside the others.
@@ -419,7 +419,7 @@ struct SDLobbyScreen: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity)
-        .emberSurface(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 
     private func players(_ room: SDRoom) -> some View {
@@ -427,24 +427,24 @@ struct SDLobbyScreen: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(room.players.count == 1 ? "Just you so far" : "\(room.players.count) in the game").font(Typo.display(24)).tracking(-0.5)
                 Spacer()
-                Text(deckLine(room)).font(Typo.secondary).foregroundStyle(.secondary)
+                Text(deckLine(room)).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(room.players) { p in
                         VStack(spacing: 6) {
-                            SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.c(0xFF8E5E) : nil)
+                            SDFace(name: p.name, size: 56, ring: p.id == room.hostId ? Ember.c(0xF0707C) : nil)
                             Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium)).lineLimit(1)
-                            Text(p.away == true ? (p.city ?? String(localized: "Away")) : p.offered == 0 ? String(localized: "Picking…") : String(localized: "\(p.offered) in")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(p.away == true ? (p.city ?? String(localized: "Away")) : p.offered == 0 ? String(localized: "Picking…") : String(localized: "\(p.offered) in")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         .frame(width: 68)
                         .transition(.opacity)
                     }
                     VStack(spacing: 6) {
-                        Circle().strokeBorder(Ember.ink.opacity(0.25), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+                        Circle().fill(Ember.wash)
                             .frame(width: 56, height: 56)
-                            .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
-                        Text("Waiting").font(Typo.caption).foregroundStyle(.secondary)
+                            .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink2))
+                        Text("Waiting").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                     .frame(width: 68)
                 }
@@ -475,11 +475,11 @@ struct SDLobbyScreen: View {
                     }
                 }
                 Text(room.city.map { "We'll add up to ten places in \($0.name) that fit, on top of everyone's hit lists." } ?? "We'll add up to ten places near you that fit, on top of everyone's hit lists.")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
             } else {
                 HStack(spacing: 8) {
                     TagChip(text: loc(room.vibe), selected: true)
-                    Text(sd.host.map { "\($0.name) picks the mood" } ?? "The host picks the mood").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(sd.host.map { "\($0.name) picks the mood" } ?? "The host picks the mood").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
         }
@@ -491,18 +491,18 @@ struct SDLobbyScreen: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Stack the deck").font(Typo.display(24)).tracking(-0.5)
                     Spacer()
-                    if !sd.pickable.isEmpty { Text("\(sd.myPicks.count) of 8 in").font(Typo.secondary).foregroundStyle(.secondary) }
+                    if !sd.pickable.isEmpty { Text("\(sd.myPicks.count) of 8 in").font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
                 if !sd.pickable.isEmpty {
                     Text("Tick spots from your list to sneak them into the game. Everyone still swipes, so no promises.")
-                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if sd.pickable.isEmpty {
                 Text("Nothing on your list to sneak in yet. Save spots you want to try and you can stack the deck next time.")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             } else {
                 VStack(spacing: 0) {
                     ForEach(sd.pickable) { p in
@@ -512,7 +512,7 @@ struct SDLobbyScreen: View {
                                 PlaceThumb(place: p, size: CGSize(width: 48, height: 48), corner: 12).frame(width: 48, height: 48)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
@@ -529,7 +529,7 @@ struct SDLobbyScreen: View {
                         .sensoryFeedback(.selection, trigger: on)
                     }
                 }
-                .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             }
         }
     }
@@ -544,7 +544,7 @@ struct SDLobbyScreen: View {
                         Button("Change city") { pickingCity = true }
                     }
                 if room.players.count == 1 {
-                    Text("Works solo too, but it's better with company.").font(Typo.caption).foregroundStyle(.secondary)
+                    Text("Works solo too, but it's better with company.").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             } else {
                 HStack(spacing: 10) {
@@ -636,7 +636,7 @@ struct SDSwipeScreen: View {
                 .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Would you go?").font(Typo.display(26))
-                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count) · \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count) · \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
             }
@@ -740,8 +740,8 @@ struct SDSwipeCard: View {
             }
             .overlay(alignment: .topLeading) { stamp("YES", Theme.primary).opacity(Double(max(0, hint))) }
             .overlay(alignment: .topTrailing) { stamp("NAH", Color(uiColor: UIColor(hex: 0x5E554D))).opacity(Double(max(0, -hint))) }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.c(0xFF8E5E), lineWidth: 3).opacity(Double(max(0, hint))))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xF0707C), lineWidth: 3).opacity(Double(max(0, hint))))
             .shadow(color: Ember.glow.opacity(0.7 * Double(max(0, hint))), radius: 24)
             .shadow(color: Ember.shadow.opacity(0.18), radius: 18, y: 10)
         }
@@ -771,7 +771,7 @@ struct SDWaitingScreen: View {
             VStack(spacing: 26) {
                 Spacer()
                 Text("Votes are in.").font(Typo.display(36))
-                Text(room.players.count <= 1 ? "Tallying your picks." : "Waiting on the slowpokes.").font(Typo.body).foregroundStyle(.secondary)
+                Text(room.players.count <= 1 ? "Tallying your picks." : "Waiting on the slowpokes.").font(Typo.body).foregroundStyle(Ember.ink2)
                 // Scrolls sideways when the group is big, so six faces never push past a small phone's edge.
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 18) {
@@ -796,7 +796,7 @@ struct SDWaitingScreen: View {
                 .sensoryFeedback(.success, trigger: room.players.filter(\.swiped).count)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let s = Int(ceil(max(0, (room.swipeEndsAt ?? sd.now) - sd.now) / 1000))
-                    Text(s > 0 ? "Round closes in \(s)s" : "Counting…").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(s > 0 ? "Round closes in \(s)s" : "Counting…").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         .contentTransition(.numericText(countsDown: true))
                 }
                 Spacer()
@@ -849,7 +849,7 @@ struct SDFinalsScreen: View {
         return VStack(spacing: 4) {
             Text(waiting && i == 0 ? String(localized: "The top four") : name).font(Typo.display(30)).accessibilityAddTraits(.isHeader)
             Text(waiting ? "Get ready…" : "Tap the one you want. Everyone's voting live.")
-                .font(Typo.secondary).foregroundStyle(.secondary)
+                .font(Typo.secondary).foregroundStyle(Ember.ink2)
             if !waiting {
                 FirstUseHint("showdown", String(localized: "Pick the one you'd go back to.")).fixedSize().padding(.top, 2)
             }
@@ -870,20 +870,20 @@ struct SDLeaderboard: View {
                         PlaceThumb(place: c.place, size: CGSize(width: 56, height: 56), corner: 14).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.name).font(Typo.headline).lineLimit(1)
-                            Text(c.line).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(c.line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer()
                         let n = room.tally[id] ?? 0
                         Text("\(n) yeses").font(Typo.secondary.weight(.semibold))
                     }
                     .padding(12)
-                    .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     .staggerIn(i, step: 0.12)
                 }
             }
             let cut = room.deck.count - room.finalists.count
             if cut > 0 {
-                Text("\(cut) spots didn't make it. Brutal.").font(Typo.secondary).foregroundStyle(.secondary).padding(.top, 6)
+                Text("\(cut) spots didn't make it. Brutal.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 6)
             }
             Spacer()
         }
@@ -903,7 +903,7 @@ struct SDMatchResult: View {
                     .shadow(color: Ember.shadow.opacity(0.15), radius: 18, y: 10)
                 Text(w.name).font(Typo.display(30)).multilineTextAlignment(.center)
                 Text(match.coinFlip ? "Dead heat. The coin flip says this one goes through." : "Goes through, \(max(match.votesA, match.votesB)) to \(min(match.votesA, match.votesB)).")
-                    .font(Typo.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             }
             Spacer(); Spacer()
         }
@@ -930,8 +930,8 @@ struct SDFaceOff: View {
                         GeometryReader { g in Capsule().fill(Ember.fill).frame(width: g.size.width * left / total).shadow(color: Ember.glow.opacity(0.6), radius: 6) }
                     }
                 Image(systemName: "bolt.fill").scaledFont(22, .black, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 54, height: 54).emberFill(RoundedRectangle(cornerRadius: 16, style: .continuous), glow: false)
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
+                    .frame(width: 54, height: 54).emberFill(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous), glow: false)
+                    .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(Theme.ground, lineWidth: 5))
                     .accessibilityLabel("versus")
             }
             .padding(.vertical, -10)
@@ -970,8 +970,8 @@ struct SDFaceOff: View {
                 .padding(18)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(mine ? Ember.c(0xFF8E5E) : .clear, lineWidth: 5).shadow(color: Ember.glow.opacity(mine ? 0.8 : 0), radius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(mine ? Ember.c(0xF0707C) : .clear, lineWidth: 5).shadow(color: Ember.glow.opacity(mine ? 0.8 : 0), radius: 14))
             .overlay(alignment: .topTrailing) {
                 if mine {
                     Label("Your vote", systemImage: "checkmark").scaledFont(14, .semibold).foregroundStyle(.white)
@@ -1016,7 +1016,7 @@ struct SDWinnerScreen: View {
                         .opacity(shown ? 1 : 0)
                     PlaceThumb(place: place, size: CGSize(width: 520, height: 600), corner: 30, hero: true)
                         .frame(width: 250, height: 290)
-                        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.c(0xFF8E5E), lineWidth: 3))
+                        .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.c(0xF0707C), lineWidth: 3))
                         .shadow(color: Ember.glow.opacity(0.7), radius: 30)
                         .opacity(shown ? 1 : 0)
                         // Fireworks behind the photo, never part of the layout or in the way of a tap.
@@ -1270,10 +1270,10 @@ struct SDLoading: View {
     var body: some View {
         VStack(spacing: 18) {
             Image(systemName: "bolt.fill").scaledFont(34, .black, cap: 1.35).foregroundStyle(.white)
-                .frame(width: 84, height: 84).emberFill(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .frame(width: 84, height: 84).emberFill(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .scaleEffect(on ? 1.06 : 0.94)
                 .animation(.easeInOut(duration: 0.9).repeatForever(), value: on)
-            Text(text).font(Typo.headline).foregroundStyle(.secondary)
+            Text(text).font(Typo.headline).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { on = !still }

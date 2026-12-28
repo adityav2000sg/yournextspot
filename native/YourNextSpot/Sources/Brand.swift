@@ -172,11 +172,12 @@ extension Rating {
     var color: Color {
         switch self {
         // Rising heat: no spice, a green chilli, a golden one, a hot red, a scorching deep red.
-        case .never: Color(uiColor: UIColor(hex: 0x6B645C))     // no heat at all
+        case .never: Theme.dynamic(light: 0x6B645C, dark: 0x7B736B)     // no heat at all
         case .meh: Color(uiColor: UIColor(hex: 0x557D27))       // mild green chilli
         case .solid: Color(uiColor: UIColor(hex: 0x9A7412))     // medium, golden chilli
-        case .goBack: Color(uiColor: UIColor(hex: 0xC8332A))    // hot red chilli
-        case .obsessed: Color(uiColor: UIColor(hex: 0x8E0F1E))  // the hottest, deep scorching red
+        case .goBack: Theme.dynamic(light: 0xC8332A, dark: 0xCC4039)    // hot red chilli
+        // Deeper than Go back by day; at night the deep red sinks into black, so it lifts to the button's.
+        case .obsessed: Theme.dynamic(light: 0x8E0F1E, dark: 0xB0142E)  // the hottest, deep scorching red
         }
     }
 }
@@ -257,9 +258,9 @@ struct RatingSlider: View {
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)
                     .fill(LinearGradient(colors: [rating.color, rating.color.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(HeatShimmer(level: rating.rawValue - 1, still: still).clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous)))
+                    .overlay(HeatShimmer(level: rating.rawValue - 1, still: still).clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)))
             )
             .contentShape(Rectangle())
             .gesture(

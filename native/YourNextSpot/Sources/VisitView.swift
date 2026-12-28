@@ -66,7 +66,7 @@ struct PageDots: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(.black.opacity(0.25), in: Capsule())
-        .animation(.snappy(duration: 0.2), value: page)
+        .animation(Weight.fade, value: page)
         .accessibilityElement()
         .accessibilityLabel("Photo \(page + 1) of \(count)")
     }
@@ -352,7 +352,7 @@ struct VisitDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 260 : 420) - 80 } action: { _, s in
-            withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
+            withAnimation(Weight.fade) { scrolled = s }
         }
         .solidTopEdge()
         .background(Theme.ground)
@@ -410,7 +410,7 @@ struct VisitDetailView: View {
                     Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                 }
                 .padding(.horizontal, 11).padding(.vertical, 6)
-                .background(visit.rating.color.opacity(0.14), in: Capsule())
+                .quiet(Capsule())
                 Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
             if visit.isJustMe {
@@ -422,12 +422,12 @@ struct VisitDetailView: View {
 
     private func chips(_ title: String, _ words: [String]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             FlowLayout(spacing: 8) {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
-                        .emberSurface(Capsule())
+                        .quiet(Capsule())
                 }
             }
         }
@@ -448,10 +448,10 @@ struct VisitDetailView: View {
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < rows.count - 1 { Divider().padding(.leading, 48) }
+                    if i < rows.count - 1 { Hairline().padding(.leading, 48) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
     }
 }
@@ -462,7 +462,7 @@ struct VisitDishes: View {
     var title: String
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, d in
                     HStack(spacing: 12) {
@@ -471,10 +471,10 @@ struct VisitDishes: View {
                         Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < items.count - 1 { Divider().padding(.leading, 14) }
+                    if i < items.count - 1 { Hairline().padding(.leading, 14) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
     }
 }

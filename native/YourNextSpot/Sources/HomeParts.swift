@@ -159,7 +159,7 @@ private struct HeroText: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value).font(Typo.display(26)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
     }
@@ -172,7 +172,7 @@ private struct HeroStat: View {
         VStack(spacing: 2) {
             Text(percent ? value.formatted(.number.precision(.fractionLength(value < 1 ? 2 : (value < 10 ? 1 : 0)))) + "%" : Int(value).formatted())
                 .font(Typo.display(26)).foregroundStyle(Theme.ink).contentTransition(.numericText())
-            Text(label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
@@ -442,10 +442,10 @@ struct TonightCard: View {
             if case .opensAt(let m) = RightNow.today(p) { return (p, m) } else { return nil }
         }.min { $0.1 < $1.1 }
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Right now").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Right now").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
             Text(next == nil ? "Nothing on your list fits right now" : "Nothing on your list is open right now").font(Typo.headline)
             if let next {
-                Text("\(next.0.name) opens at \(OpeningHours.clock(next.1))").font(Typo.secondary).foregroundStyle(.secondary)
+                Text("\(next.0.name) opens at \(OpeningHours.clock(next.1))").font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             Button { Task { await shuffle() } } label: {
                 HStack(spacing: 6) {
@@ -457,11 +457,11 @@ struct TonightCard: View {
             }
             .buttonStyle(.pressable).disabled(shuffling)
             if outOfIdeas {
-                Text("Couldn't find anywhere open nearby.").font(Typo.caption).foregroundStyle(.secondary)
+                Text("Couldn't find anywhere open nearby.").font(Typo.caption).foregroundStyle(Ember.ink2)
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 
     private func warmHours(_ ps: [Place]) async {
@@ -483,7 +483,7 @@ struct TonightCard: View {
                 HStack(spacing: 14) {
                     PlaceThumb(place: place, size: CGSize(width: 200, height: 200), corner: 18)
                         .frame(width: 76, height: 76)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Label(swapped?.place == place ? "Something new" : (RightNow.hour >= 17 || RightNow.hour < 3 ? "Tonight's pick" : "Today's pick"), systemImage: "flame.fill")
                             .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.kicker)
@@ -495,8 +495,8 @@ struct TonightCard: View {
                     IconCircleLabel(icon: "arrow.right", size: 48, ember: true)
                 }
                 .padding(12)
-                .glass(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             }
             .buttonStyle(.pressable)
             .id(place.id)
@@ -528,7 +528,7 @@ struct TonightCard: View {
         }
         .animation(Weight.settle, value: shown)
         .onChange(of: store.city.id) { swapped = nil }
-        .animation(.spring(duration: 0.45), value: swapped)
+        .animation(Weight.settle, value: swapped)
         .sensoryFeedback(.impact(weight: .light), trigger: swaps)
         .sensoryFeedback(.warning, trigger: stuck)
     }
@@ -574,7 +574,7 @@ struct TonightCard: View {
                         .glass(Capsule(), shadow: false)
                         .padding(14)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 }
                 .buttonStyle(.pressable)
                 .id(place.id)
@@ -597,7 +597,7 @@ struct TonightCard: View {
                 }
                 if outOfIdeas {
                     Text("That's everywhere new nearby for now. Tap again to go round once more.")
-                        .font(Typo.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                         .transition(.opacity)
                 }
                 if let w = weather.now, let legal = w.legal {
@@ -606,7 +606,7 @@ struct TonightCard: View {
                         AsyncImage(url: scheme == .dark ? w.markDark : w.markLight) { $0.resizable().scaledToFit() } placeholder: { Text(" Weather").font(Typo.caption) }
                             .frame(height: 11)
                     }
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 6)
+                    .foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 6)
                 }
             } else if !pool.isEmpty {
                 closedCard
@@ -619,11 +619,11 @@ struct TonightCard: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Find somewhere for right now").font(Typo.headline).foregroundStyle(Theme.ink)
                             Text(outOfIdeas ? "That's everywhere new nearby for now." : "Open now, near you, picked for your taste")
-                                .font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                         if shuffling { ProgressView().controlSize(.small) }
-                        else { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
+                        else { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3) }
                     }
                     .padding(12)
                     .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -700,7 +700,7 @@ struct PosterCard: View {
             .glass(Capsule(), shadow: false)
             .padding(10)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
 
@@ -768,7 +768,6 @@ struct BestOfCard: View {
                                                    .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
                             HStack(alignment: .bottom, spacing: 10) {
                                 Text("1").font(Typo.display(96)).tracking(-3).hotText().accessibilityLabel("Number 1")
-                                    .shadow(color: Ember.glow.opacity(0.6), radius: 16)
                                     .padding(.bottom, -14)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(first.name).font(Typo.display(34)).tracking(-1.1).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)
@@ -779,8 +778,8 @@ struct BestOfCard: View {
                             .padding(.horizontal, 20).padding(.bottom, 14)
                         }
                         .frame(height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                         .padding(.horizontal, Theme.margin)
                     }
                     .buttonStyle(.pressable)
@@ -856,7 +855,7 @@ struct ShowdownCard: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.green, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Theme.green, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Start a Showdown")

@@ -37,7 +37,7 @@ struct OtherOutlets: View {
         let others = store.otherOutlets(of: place)
         if !others.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Also at").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Also at").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                 ForEach(others) { o in
                     ZoomLink(value: Route.place(o)) {
                         HStack(spacing: 10) {
@@ -45,13 +45,13 @@ struct OtherOutlets: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(o.area.ifEmpty(o.name)).font(Typo.headline).foregroundStyle(Theme.ink)
                                 let n = store.visits(at: o).count
-                                Text(n == 0 ? "On your list" : n == 1 ? "You've been once" : "You've been \(n)×").font(Typo.caption).foregroundStyle(.secondary)
+                                Text(n == 0 ? "On your list" : n == 1 ? "You've been once" : "You've been \(n)×").font(Typo.caption).foregroundStyle(Ember.ink2)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                         }
                         .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     .buttonStyle(.pressable)
                 }

@@ -248,6 +248,15 @@ struct RootView: View {
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
+        .sheet(item: $router.fullCard) { c in
+            Group {
+                switch c {
+                case .joining(let o): LogVisitView(place: o.place.place, joining: o)
+                case .editing(let v): LogVisitView(place: v.place, editing: v)
+                }
+            }
+            .environmentObject(store).environmentObject(session)
+        }
         #if DEBUG
         .overlay { if Launch.has("-kindScenes") { KindScenesPreview() } }
         .overlay { if Launch.has("-storyShare") { StoryShareSheet(url: URL(string: "https://chili.app"), text: "", title: "") } }
@@ -554,7 +563,7 @@ struct Toast: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
         // Fades in and out; nothing drops from the top.
         .transition(.opacity)
@@ -578,7 +587,7 @@ struct TopBar: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
+                    if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.
@@ -675,10 +684,10 @@ struct BannerStack: View {
             }
         }
         .padding(.horizontal, 16)
-        .animation(.snappy, value: net.online)
-        .animation(.snappy, value: store.banner)
-        .animation(.snappy, value: store.undoOffer)
-        .animation(.snappy, value: store.retryOffer)
+        .animation(Weight.settle, value: net.online)
+        .animation(Weight.settle, value: store.banner)
+        .animation(Weight.settle, value: store.undoOffer)
+        .animation(Weight.settle, value: store.retryOffer)
         #if DEBUG
         // -retryToast: shows "Couldn't save. Retry" a second after launch, for screenshots.
         .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }

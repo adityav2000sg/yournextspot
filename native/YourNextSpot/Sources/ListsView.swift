@@ -11,37 +11,38 @@ struct SaveToListSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                EmberRowGroup {
                     ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, progress: store.progress(Store.hitListKey), on: store.wantToGo.contains(place)) {
-                        withAnimation(.snappy) {
+                        withAnimation(Weight.settle) {
                             let on = !store.wantToGo.contains(place)
                             store.undoable(on ? String(localized: "Added \(place.name) to your Hit list") : String(localized: "Took \(place.name) off your Hit list")) { store.setHitList(place, on: on) }
                         }
                     }
                     ForEach(store.lists) { l in
                         ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, progress: store.progress(l.id), on: l.placeIDs.contains(place.id)) {
-                            withAnimation(.snappy) {
+                            withAnimation(Weight.settle) {
                                 store.undoable(l.placeIDs.contains(place.id) ? String(localized: "Took \(place.name) off \(l.name)") : String(localized: "Added \(place.name) to \(l.name)")) { store.toggle(place, in: l) }
                             }
                         }
                     }
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                                .frame(width: 48, height: 48)
-                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), shadow: false)
+                            IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
-                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                             }
                             Spacer()
                         }
-                        .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.row)
                 }
-                .padding(16)
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
+                .plate(Corner.shape(Corner.card))
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)
             .navigationTitle("Save \(place.name) to…")
@@ -49,7 +50,7 @@ struct SaveToListSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
-                    withAnimation(.snappy) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
+                    withAnimation(Weight.settle) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
                 }
             }
         }
@@ -73,9 +74,9 @@ struct ListNameSheet: View {
                 TextField("Name your list", text: $name)
                     .font(Typo.display(26)).focused($focused).submitLabel(.done).onSubmit(done)
                     .padding(16)
-                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 if initial.isEmpty {
-                    Text("Or start with one of these").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Or start with one of these").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     FlowLayout(spacing: 8) {
                         ForEach(ideas, id: \.self) { i in
                             Button { name = i } label: { TagChip(text: i, color: Theme.primary, selected: name == i) }
@@ -120,23 +121,21 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 48, height: 48)
-                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                IconTile(icon: icon, side: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(Typo.headline)
-                    Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(24, cap: 1.35).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                    .scaledFont(24, cap: 1.35).foregroundStyle(on ? Ember.yes : Ember.ring)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
-            .padding(12)
-            .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -173,13 +172,13 @@ struct ListCard: View {
                 }
             }
             .frame(width: 150, height: 107)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             HStack(spacing: 5) {
                 Image(systemName: icon).scaledFont(11, .bold, cap: 1.35).foregroundStyle(tint)
                 Text(name).font(Typo.headline).lineLimit(1)
             }
             let n = count ?? places.count
-            Text("\(n) spots").font(Typo.secondary).foregroundStyle(.secondary)
+            Text("\(n) spots").font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(width: 150, alignment: .leading)
         .foregroundStyle(Theme.ink)
@@ -190,12 +189,11 @@ struct ListCard: View {
 struct NewListCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            Corner.shape(Corner.tile).fill(Ember.wash)
                 .overlay(Image(systemName: "plus").scaledFont(26, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
                 .frame(width: 150, height: 107)
             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
-            Text("Date night, laptop cafés…").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+            Text("Date night, laptop cafés…").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
         }
         .frame(width: 150, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -246,18 +244,18 @@ struct ListDetailView: View {
     }
 
     private func toggle(_ id: String) {
-        withAnimation(.easeOut(duration: 0.15)) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
+        withAnimation(Weight.fade) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
     }
 
     private func endSelecting() {
-        withAnimation(.easeOut(duration: 0.2)) { selecting = false; picked = [] }
+        withAnimation(Weight.fade) { selecting = false; picked = [] }
     }
 
     /// Ticked spots onto another list and off this one, as one change Undo takes back.
     private func move(to id: String, named target: String) {
         let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
         guard !chosen.isEmpty else { return }
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             store.undoable(String(localized: "Moved \(chosen.count) spots to \(target)")) {
                 for p in chosen { store.set(p, inList: id, on: true); store.set(p, inList: listID, on: false) }
             }
@@ -268,14 +266,14 @@ struct ListDetailView: View {
     private func removePicked(from name: String) {
         let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
         guard !chosen.isEmpty else { return }
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             store.undoable(String(localized: "Took \(chosen.count) spots off \(name)")) { for p in chosen { store.set(p, inList: listID, on: false) } }
         }
         endSelecting()
     }
 
     private func remove(_ p: Place, from name: String) {
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             store.undoable(String(localized: "Took \(p.name) off \(name)")) {
                 // Ticked off the Hit list already: it's the tick that goes, your visits stay.
                 if isHitList, !store.wantToGo.contains(p) { store.forgetTicked(p) } else { store.set(p, inList: listID, on: false) }
@@ -397,7 +395,7 @@ struct ListDetailView: View {
             if !places.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(selecting ? "Done" : "Select") {
-                        if selecting { endSelecting() } else { withAnimation(.easeOut(duration: 0.2)) { selecting = true } }
+                        if selecting { endSelecting() } else { withAnimation(Weight.fade) { selecting = true } }
                     }
                     .fontWeight(selecting ? .semibold : .regular)
                 }
@@ -580,16 +578,16 @@ struct AddSpotsSheet: View {
         NavigationStack {
             List(shown) { p in
                 let on = inList.contains(p.id)
-                Button { withAnimation(.snappy) { store.undoable(on ? String(localized: "Took \(p.name) off") : String(localized: "Added \(p.name)")) { store.set(p, inList: listID, on: !on) } } } label: {
+                Button { withAnimation(Weight.settle) { store.undoable(on ? String(localized: "Took \(p.name) off") : String(localized: "Added \(p.name)")) { store.set(p, inList: listID, on: !on) } } } label: {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                            Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer()
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)
-                            .foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                            .foregroundStyle(on ? Ember.yes : Ember.ring)
                             .contentTransition(.symbolEffect(.replace))
                             .accessibilityHidden(true)
                     }
@@ -600,7 +598,7 @@ struct AddSpotsSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .searchable(text: $query, prompt: "Search your spots")
-            .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(.secondary) } }
+            .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(Ember.ink2) } }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }

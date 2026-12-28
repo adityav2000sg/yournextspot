@@ -92,8 +92,8 @@ struct SharedListView: View {
                     }
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
-                .animation(.easeOut(duration: 0.2), value: savedTo)
-                .animation(.easeOut(duration: 0.2), value: choosing)
+                .animation(Weight.fade, value: savedTo)
+                .animation(Weight.fade, value: choosing)
             }
             .background(Theme.ground)
             .navigationTitle(state == .ready ? "\(first)'s list" : "")
@@ -197,7 +197,7 @@ struct SharedListView: View {
             .buttonStyle(.row)
             Button {
                 taps += 1
-                withAnimation(.snappy) { store.setHitList(p, on: !store.wantToGo.contains(p)) }
+                withAnimation(Weight.settle) { store.setHitList(p, on: !store.wantToGo.contains(p)) }
             } label: {
                 Image(systemName: store.wantToGo.contains(p) ? "bookmark.fill" : (store.visited(p) ? "checkmark" : "plus"))
                     .scaledFont(16, .semibold, cap: 1.35)
@@ -216,12 +216,12 @@ struct SharedListView: View {
     private func saveAsList() {
         let mine = store.lists.first { $0.name == name && Set($0.placeIDs) == Set(places.map(\.id)) }
         let id = mine?.id ?? store.newList(name, places: places)
-        withAnimation(.easeOut(duration: 0.2)) { savedTo = id }
+        withAnimation(Weight.fade) { savedTo = id }
     }
 
     private func saveToHitList() {
         store.addToHitList(places.filter { !store.visited($0) })
-        withAnimation(.easeOut(duration: 0.2)) { savedTo = Store.hitListKey }
+        withAnimation(Weight.fade) { savedTo = Store.hitListKey }
     }
 
     private func load() async {

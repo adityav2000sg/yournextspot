@@ -312,7 +312,7 @@ final class PlaceImages {
 
     /// Maps are drawn to match the app: dark unless you picked Light (or System while your phone is in light mode).
     static var darkUI: Bool {
-        switch UserDefaults.standard.object(forKey: "appearance") as? Int ?? 2 {
+        switch UserDefaults.standard.object(forKey: "appearance") == nil ? 2 : UserDefaults.standard.integer(forKey: "appearance") {
         case 1: false
         case 2: true
         default: UIScreen.main.traitCollection.userInterfaceStyle == .dark
@@ -776,9 +776,10 @@ struct PlaceThumb: View {
             if hero, let image, street {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill())
                     .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
-                    .overlay(alignment: .bottomLeading) {
+                    // On the right: names and dates sit bottom left on these photos.
+                    .overlay(alignment: .bottomTrailing) {
                         Text("Apple Maps").scaledFont(9, .medium, cap: 1.5).foregroundStyle(.white.opacity(0.75))
-                            .padding(.leading, 10).padding(.bottom, 7)
+                            .padding(.trailing, 12).padding(.bottom, 7)
                     }
                     .transition(.opacity)
             } else if hero, image == nil || !real {
@@ -801,7 +802,7 @@ struct PlaceThumb: View {
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .task(id: place.id) {
             try? await Task.sleep(for: .seconds(1.5))
-            withAnimation(.easeOut(duration: 0.3)) { settled = true }
+            withAnimation(Weight.fade) { settled = true }
         }
         .task(id: place.id) {
             @MainActor func isReal() -> Bool {
@@ -820,7 +821,7 @@ struct PlaceThumb: View {
             let img = await PlaceImages.shared.image(for: place, item: item, size: size, real: hero)
             guard img != nil || image == nil else { return }
             real = isReal()
-            withAnimation(.easeOut(duration: 0.35)) { image = img }
+            withAnimation(Weight.fade) { image = img }
         }
     }
 }

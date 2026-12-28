@@ -69,7 +69,7 @@ struct HotRightNowShelf: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.25), value: spots.map(\.id))
+        .animation(Weight.fade, value: spots.map(\.id))
         .task(id: store.city.id) { await hot.load(store.city) }
     }
 

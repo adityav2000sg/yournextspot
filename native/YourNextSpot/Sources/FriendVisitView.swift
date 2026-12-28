@@ -243,7 +243,7 @@ struct FriendVisitView: View {
             ForEach(words, id: \.self) { w in
                 Text(loc(w)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                     .padding(.horizontal, 13).padding(.vertical, 8)
-                    .well(Capsule())
+                    .quiet(Capsule())
             }
         }
     }
@@ -398,7 +398,7 @@ struct FriendVisitView: View {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
-                        .well(Capsule())
+                        .quiet(Capsule())
                 }
             }
         }

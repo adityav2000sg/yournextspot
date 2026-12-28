@@ -408,7 +408,7 @@ struct CrewCreateSheet: View {
                             .submitLabel(.done)
                             .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                             .padding(.horizontal, 16).frame(minHeight: 52)
-                            .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                            .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Who's in"), count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
@@ -840,7 +840,7 @@ struct CrewRenameSheet: View {
                     .onSubmit { if ready { save() } }
                     .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                     .padding(.horizontal, 16).frame(minHeight: 52)
-                    .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                    .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 EmberButton(title: String(localized: "Save")) { save() }
                     .disabled(!ready).opacity(ready ? 1 : 0.5)
                 Spacer()

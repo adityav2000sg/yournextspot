@@ -2,11 +2,11 @@ import SwiftUI
 
 // MARK: - Plate: what things are made of.
 //
-// Two materials and nothing between them, lit from above:
+// Two materials, lit from above, and nothing between them:
 // - a plate stands proud of the page: a fine highlight along its top edge, a tight shadow where it sits and a wide one under it.
 //   For things you act on or pick up (a question, a card, a group you can tap).
-// - a well is pressed into whatever holds it: a shadow inside its top edge, a hair of light along its foot.
-//   For controls you set and fields you fill.
+// - quiet is flat: a breath of ink on whatever it's on, no edge and no shadow. For fields you fill and second-choice buttons.
+//   Nothing is ever pressed in: an inner shadow on cream reads as a dent, not as depth.
 // Corners come in four sizes, so everything on a screen nests.
 
 enum Corner {
@@ -33,9 +33,12 @@ extension Ember {
                              hcDark: UIColor(white: 1, alpha: 0.22), hcLight: UIColor(hex: 0x501E14).withAlphaComponent(0.34))
     static let plateContact = d(UIColor(white: 0, alpha: 0.8), UIColor(hex: 0x501E14).withAlphaComponent(0.12))
     static let plateCast = d(UIColor(white: 0, alpha: 0.7), UIColor(hex: 0x501E14).withAlphaComponent(0.17))
-    static let well = d(UIColor(hex: 0x0F0A09), UIColor(hex: 0xF4E8DC))
-    static let wellShade = d(UIColor(white: 0, alpha: 0.75), UIColor(hex: 0x501E14).withAlphaComponent(0.20))
-    static let wellFoot = d(UIColor(white: 1, alpha: 0.09), UIColor(white: 1, alpha: 1))
+
+    /// A tick: flat chili, so four in a list stay calm.
+    static let yes = d(UIColor(hex: 0xB3202F), UIColor(hex: 0xA3172B))
+    /// The ring around a cross.
+    static let ring = d(UIColor(hex: 0xFFECDC).withAlphaComponent(0.24), UIColor(hex: 0x1E1A16).withAlphaComponent(0.2),
+                        hcDark: UIColor(hex: 0xFFECDC).withAlphaComponent(0.6), hcLight: UIColor(hex: 0x1E1A16).withAlphaComponent(0.6))
 
     /// The main action's red: solid, lit from above. Deep enough at the foot to feel cast rather than painted.
     static var solid: LinearGradient {
@@ -62,26 +65,15 @@ struct PlateFill<S: InsettableShape>: View {
     }
 }
 
-/// A well: pressed into the plate or the page.
-struct WellFill<S: InsettableShape>: View {
-    let shape: S
-    var body: some View {
-        shape
-            .fill(Ember.well.shadow(.inner(color: Ember.wellShade, radius: 2.5, y: 1.5)))
-            .overlay(shape.strokeBorder(LinearGradient(colors: [Ember.wellFoot.opacity(0), Ember.wellFoot], startPoint: UnitPoint(x: 0.5, y: 0.8), endPoint: .bottom), lineWidth: 1))
-            .accessibilityHidden(true)
-    }
-}
-
 extension View {
     /// Stands proud of the page.
     func plate<S: InsettableShape>(_ shape: S) -> some View { background(PlateFill(shape: shape)) }
-    /// Pressed into it.
-    func well<S: InsettableShape>(_ shape: S) -> some View { background(WellFill(shape: shape)) }
+    /// Flat, a breath of ink.
+    func quiet<S: InsettableShape>(_ shape: S) -> some View { background(shape.fill(Ember.wash).accessibilityHidden(true)) }
 }
 
-/// The quieter of two answers on a plate: a capsule pressed into it, the same height as the main one.
-struct WellButtonStyle: ButtonStyle {
+/// The quieter of two answers: a flat capsule, the same height as the main one.
+struct QuietButtonStyle: ButtonStyle {
     var height: CGFloat = 52
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -91,19 +83,19 @@ struct WellButtonStyle: ButtonStyle {
             .lineLimit(2).minimumScaleFactor(0.8)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: height)
-            .well(Capsule())
+            .quiet(Capsule())
             .contentShape(Capsule())
             .opacity(enabled ? 1 : 0.45)
             .weightedPress(configuration.isPressed, feel: PressFeel.secondary)
     }
 }
 
-extension ButtonStyle where Self == WellButtonStyle { static var well: WellButtonStyle { WellButtonStyle() } }
+extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { QuietButtonStyle() } }
 
 // MARK: - The verdict control
 
-/// The five verdicts, Obsessed first: one control pressed into its card. The marks are quiet until you pick,
-/// then the one you chose rises in its colour.
+/// The five verdicts in the order the logging card slides: Never on the left, Obsessed on the right. They sit straight on
+/// whatever holds them, with no tray and no blocks of colour. Pick one and its mark fills in while the others step back.
 struct VerdictButtons: View {
     var picked: Rating?
     var pick: (Rating) -> Void
@@ -114,46 +106,35 @@ struct VerdictButtons: View {
         let tall = typeSize.isAccessibilitySize
         let layout = tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
-            ForEach(Rating.allCases.reversed()) { r in
+            ForEach(Rating.allCases) { r in
                 Button { pick(r) } label: { face(r, tall: tall) }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(r.word)
                     .accessibilityAddTraits(picked == r ? .isSelected : [])
             }
         }
-        .padding(5)
-        .well(Corner.shape(20))
         // The control as a whole, not each button: a disabled button fades, and the one you picked shouldn't.
         .allowsHitTesting(picked == nil)
-        .animation(Weight.settle, value: picked)
+        .animation(Weight.fade, value: picked)
     }
 
     private func face(_ r: Rating, tall: Bool) -> some View {
         let on = picked == r
-        let layout = tall ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 7))
+        let layout = tall ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
             Image(systemName: on ? r.symbol : r.symbol.replacingOccurrences(of: ".fill", with: ""))
-                .scaledFont(20, .semibold, cap: 1.35)
-                .foregroundStyle(on ? Color.white : Ember.ink)
-                .frame(height: 24)
-            Text(r.short).scaledFont(tall ? 15 : 12, .semibold, cap: 1.4)
-                .foregroundStyle(on ? Color.white : Ember.ink2)
+                .scaledFont(22, on ? .semibold : .regular, cap: 1.35)
+                .foregroundStyle(Ember.ink)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 34, height: 28)
+            // Bold keeps its room, so the row never shifts when you pick.
+            Text(r.short).scaledFont(tall ? 17 : 13, .bold, cap: 1.4).opacity(0)
+                .overlay { Text(r.short).scaledFont(tall ? 17 : 13, on ? .bold : .medium, cap: 1.4).foregroundStyle(Ember.ink) }
                 .lineLimit(1).minimumScaleFactor(0.7)
+            if tall { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, 3)
-        .frame(maxWidth: .infinity, minHeight: tall ? 48 : 66)
-        .background {
-            if on {
-                let shape = Corner.shape(15)
-                shape.fill(r.color.gradient)
-                    .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.4), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
-                    .shadow(color: r.color.opacity(0.5), radius: 8, y: 5)
-                    .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .leading) {
-            if !tall, r != .obsessed { Rectangle().fill(Ember.line).frame(width: 1).padding(.vertical, 14) }
-        }
+        .frame(maxWidth: .infinity, minHeight: tall ? 48 : 62)
+        .opacity(picked == nil || on ? 1 : 0.28)
         .contentShape(Rectangle())
     }
 }
@@ -189,7 +170,17 @@ struct QuestionCard<Lead: View, Answer: View>: View {
         .questionPlate(behind: behind)
     }
 
-    private var photo: some View {
+    private var photo: some View { PlaceHero(place: place, title: title, subtitle: subtitle, height: photoHeight) { lead } }
+}
+
+/// A spot's photo with its name on the shade.
+struct PlaceHero<Lead: View>: View {
+    let place: Place
+    let title: String
+    let subtitle: String
+    var height: CGFloat = 216
+    @ViewBuilder var lead: Lead
+    var body: some View {
         Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true))
             .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.28), .init(color: .black.opacity(0.55), location: 0.7),
                                             .init(color: .black.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom))
@@ -203,57 +194,10 @@ struct QuestionCard<Lead: View, Answer: View>: View {
                 }
                 .padding(.horizontal, 20).padding(.bottom, 17)
             }
-            .frame(height: photoHeight)
+            .frame(height: height)
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()
     }
 }
 
-/// "How was it?" on the left, a way out ("I wasn't there") on the right.
-struct QuestionLine: View {
-    var question = String(localized: "How was it?")
-    let decline: String
-    var hidden = false
-    var action: () -> Void
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(question).font(Typo.headline).foregroundStyle(Ember.ink)
-            Spacer(minLength: 0)
-            Button(action: action) {
-                Text(decline).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2).tapTarget()
-            }
-            .buttonStyle(.pressable)
-            .opacity(hidden ? 0 : 1)
-            .disabled(hidden)
-        }
-        .padding(.horizontal, 6)
-    }
-}
-
-extension View {
-    /// The plate a question sits on, with the edges of up to two more behind it.
-    func questionPlate(behind: Int) -> some View {
-        let shape = Corner.shape(Corner.hero)
-        let backs = min(2, max(0, behind))
-        return clipShape(shape)
-            // The photo's own top edge catches the light, as the plate's does.
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.1)), lineWidth: 1).allowsHitTesting(false))
-            .background {
-                ZStack(alignment: .bottom) {
-                    if backs > 1 { PlateFill(shape: shape, depth: 2).frame(height: 90).padding(.horizontal, 26).offset(y: 20) }
-                    if backs > 0 { PlateFill(shape: shape, depth: 1).frame(height: 90).padding(.horizontal, 12).offset(y: 10) }
-                    PlateFill(shape: shape)
-                }
-            }
-            .padding(.bottom, CGFloat(backs) * 10)
-    }
-}
-
-extension AnyTransition {
-    /// The next card comes up from behind the one you answered.
-    @MainActor static var nextCard: AnyTransition {
-        guard !UIAccessibility.isReduceMotionEnabled else { return .opacity }
-        return .asymmetric(insertion: .scale(scale: 0.94, anchor: .bottom).combined(with: .opacity), removal: .opacity)
-    }
-}

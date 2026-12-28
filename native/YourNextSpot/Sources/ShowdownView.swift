@@ -78,7 +78,7 @@ struct SDStartScreen: View {
                         Text("What should we call you?").font(Typo.headline)
                         TextField("Your first name", text: $name)
                             .font(Typo.body).textContentType(.givenName)
-                            .padding(14).well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                            .padding(14).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             .onChange(of: name) { _, n in sd.savedName = n.trimmingCharacters(in: .whitespaces) }
                     }
                     .staggerIn(3)

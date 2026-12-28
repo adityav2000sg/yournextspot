@@ -548,6 +548,7 @@ enum LocalData {
         ActivityStore.shared.reset()
         TotalSurprise.reset()
         BeenThere.shared.reset()
+        WaitingAnswers.shared.reset()
         TripPlans.shared.reset()
         Pro.shared.forgetAccount()
         #if !APPCLIP

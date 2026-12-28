@@ -866,7 +866,7 @@ struct ExploreView: View {
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .well(Capsule())
+                .quiet(Capsule())
                 if typing {
                     Button("Cancel") { taps += 1; m.query = ""; typing = false }.buttonStyle(.textLink)
                 } else {

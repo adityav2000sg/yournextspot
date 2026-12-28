@@ -730,12 +730,12 @@ struct AddReceiptItem: View {
                 }
             }
             TextField(charge ? "Service charge 10%" : "What was it?", text: $name).focused($focus)
-                .font(Typo.body).padding(14).well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                .font(Typo.body).padding(14).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             HStack {
                 Text(currency.isEmpty ? String(localized: "Price") : currency).foregroundStyle(Ember.ink2)
                 TextField("0.00", text: $price).keyboardType(.decimalPad)
             }
-            .font(Typo.body).padding(14).well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+            .font(Typo.body).padding(14).quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if charge {
                 Toggle("Takes money off (a discount)", isOn: $discount).tint(tint).font(Typo.secondary)
             }

@@ -323,7 +323,8 @@ final class OutingStore: ObservableObject {
 
 // MARK: - The invite
 
-/// "Priya logged Bar Cicheti with you": add your own rating, link the visit you logged yourself, or say it wasn't you.
+/// "Priya added you at Bar Cicheti": were you there? Yes or no first. After a yes the five verdicts, and the full form for
+/// photos, dishes and notes. If you'd logged it yourself already, a yes joins the two and that's it.
 struct OutingInviteSheet: View {
     let outingId: String
     @EnvironmentObject var store: Store
@@ -331,13 +332,19 @@ struct OutingInviteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var outing: Outing?
     @State private var loaded = false
-    @State private var rating = false
-    @State private var taps = 0
+    @State private var saidYes = false
+    @State private var working = false
+    @State private var picked: Rating?
+    /// The shared visit whose full form is open. Held here, so the form always saves to the visit it was opened for.
+    @State private var form: OutingRef?
+
+    /// Never the one before it: the sheet can be handed another visit while it's open.
+    private var current: Outing? { outings.byId[outingId] ?? (outing?.id == outingId ? outing : nil) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                if let o = outing ?? outings.byId[outingId] {
+                if let o = current {
                     content(o)
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
@@ -346,7 +353,7 @@ struct OutingInviteSheet: View {
                 } else {
                     // A steady stand-in while the shared visit loads: no spinner.
                     VStack(alignment: .leading, spacing: 18) {
-                        RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Ember.wash).frame(height: 220)
+                        Corner.shape(Corner.hero).fill(Ember.wash).frame(height: 260)
                         PlaceholderLines(lines: 3)
                     }
                     .padding(Theme.margin)
@@ -355,132 +362,111 @@ struct OutingInviteSheet: View {
                 }
             }
             .background(Theme.ground)
-            .navigationTitle("Logged with you")
+            .navigationTitle("Added by a friend")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .solidTopEdge()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-            .sheet(isPresented: $rating, onDismiss: {
-                // Saved your rating: it's in your Passport now, so this is done too.
-                if store.visits.contains(where: { $0.outingId == outingId }) { outings.joined(outingId); dismiss() }
-            }) {
-                if let o = outing ?? outings.byId[outingId] {
+            .sheet(item: $form) { ref in
+                if let o = outings.byId[ref.id] ?? outing {
                     LogVisitView(place: o.place.place, joining: o).environmentObject(store)
+                        // Saved your rating: it's in your Passport now, so this is done too.
+                        .onDisappear {
+                            if store.visits.contains(where: { $0.outingId == ref.id }) { outings.joined(ref.id); dismiss() }
+                        }
                 }
             }
-            .sensoryFeedback(.selection, trigger: taps)
         }
         .presentationBackground(Theme.ground)
-        .task {
-            outing = await outings.get(outingId)
+        .task(id: outingId) {
+            outing = nil; loaded = false; saidYes = false; working = false; picked = nil
+            let o = await outings.get(outingId)
+            guard !Task.isCancelled else { return }
+            outing = o
             loaded = true
         }
     }
 
     @ViewBuilder private func content(_ o: Outing) -> some View {
-        let place = o.place.place
         VStack(alignment: .leading, spacing: 24) {
-            HStack(spacing: 14) {
-                PlaceThumb(place: place, size: CGSize(width: 180, height: 180), corner: 16).frame(width: 64, height: 64)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(place.name).font(Typo.title).foregroundStyle(Ember.ink)
-                    Text(place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2)
-                }
+            PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: 260) {
+                if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("\(o.inviterName) logged \(place.name) with you")
-                    .font(Typo.display(28)).tracking(-0.6).foregroundStyle(Ember.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(when(o)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
-            }
-            if !o.names.isEmpty { whoCame(o) }
-            if o.invited {
-                // Logged it yourself already (often a past visit a friend has just linked): link yours rather than
-                // logging it twice. Your rating, rank and notes stay as they are; only the shared details join up.
-                let mine = o.yourMatch.flatMap { m in store.visits.first { $0.id == m && $0.outingId == nil } }
-                VStack(spacing: 10) {
-                    if let mine {
-                        Text("You logged \(place.name) that day too. Link it and your rating stays yours.")
-                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        PrimaryButton(title: String(localized: "Link my visit")) {
-                            taps += 1
-                            Haptics.verdictSaved()
-                            store.link(mine.id, toOuting: o.id)
-                            outings.joined(o.id)
-                            store.banner = String(localized: "Linked with \(o.inviterName)'s visit.")
-                            dismiss()
-                        }
-                    } else {
-                        PrimaryButton(title: String(localized: "Add your rating")) { taps += 1; rating = true }
-                    }
-                    Button("Wasn't me") {
-                        taps += 1
-                        Task { await outings.decline(o.id); dismiss() }
-                    }
-                    .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
-                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            } else {
+            .clipShape(Corner.shape(Corner.hero))
+            if !o.invited {
                 Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
+            } else if saidYes || o.accepted {
+                rate(o).transition(.opacity)
+            } else {
+                ask(o).transition(.opacity)
             }
         }
+        .animation(Weight.settle, value: saidYes || o.accepted)
         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
     }
+
+    @ViewBuilder private func ask(_ o: Outing) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Were you there?").font(Typo.display(28)).tracking(-0.6).foregroundStyle(Ember.ink)
+            Text(o.names.count > 1 ? String(localized: "\(o.inviterName) added you, with \(others(o)).") : String(localized: "\(o.inviterName) added you."))
+                .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+        HStack(spacing: 10) {
+            Button("Wasn't me") {
+                Task { await outings.decline(o.id); dismiss() }
+            }
+            .buttonStyle(.quiet)
+            Button("I was there") { yes(o) }.buttonStyle(.ember)
+        }
+        .disabled(working)
+    }
+
+    @ViewBuilder private func rate(_ o: Outing) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("How was it?").font(Typo.display(28)).tracking(-0.6).foregroundStyle(Ember.ink)
+            VerdictButtons(picked: picked) { r in
+                picked = r
+                Haptics.verdictSaved()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(420))
+                    outings.rate(o, r)
+                    store.banner = String(localized: "\(o.place.name): \(r.word). Add photos and dishes any time.")
+                    dismiss()
+                }
+            }
+        }
+        VStack(spacing: 4) {
+            Button("Add photos, dishes and notes too") { form = OutingRef(id: o.id) }.buttonStyle(.quiet)
+            Button("Later") { dismiss() }
+                .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
+        }
+        .disabled(picked != nil)
+        Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
+            .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func yes(_ o: Outing) {
+        working = true
+        Task {
+            let r = await outings.accept(o)
+            working = false
+            switch r {
+            case .linked:
+                Haptics.verdictSaved()
+                store.banner = String(localized: "Linked with \(o.inviterName)'s visit.")
+                dismiss()
+            case .rate: saidYes = true
+            }
+        }
+    }
+
+    /// Everyone on it besides whoever added you.
+    private func others(_ o: Outing) -> String { Outing.list(o.names.filter { $0 != o.inviterName }) }
 
     private func when(_ o: Outing) -> String {
         let d = o.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
         return [d, o.moment.map(loc)].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
-    }
-
-    private func whoCame(_ o: Outing) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Who came").font(.system(.headline)).foregroundStyle(Ember.ink)
-            FlowLayout(spacing: 10) {
-                ForEach(o.people) { m in
-                    HStack(spacing: 8) {
-                        Avatar(friend: m.friend, size: 28)
-                        Text(m.first).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
-                    }
-                    .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
-                    .well(Capsule())
-                }
-                ForEach(o.guestNames, id: \.self) { g in
-                    Text(g).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .well(Capsule())
-                }
-            }
-        }
-    }
-}
-
-/// Home, under Waiting on you: friends who logged somewhere with you, until you answer.
-struct OutingInviteRows: View {
-    @ObservedObject private var outings = OutingStore.shared
-    var body: some View {
-        ForEach(outings.invites) { o in
-            Button { AppRouter.shared.openOuting = OutingRef(id: o.id) } label: {
-                HStack(spacing: 12) {
-                    if let f = o.invitedBy { Avatar(friend: f, size: 42) }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(o.inviterName) logged \(o.place.name) with you").font(Typo.headline).foregroundStyle(Theme.ink)
-                            .lineLimit(2).multilineTextAlignment(.leading)
-                        Text(o.yourMatch.map { m in Store.shared.visits.contains { $0.id == m && $0.outingId == nil } } == true
-                             ? "You logged it too. Link yours, your rating stays" : "Add your rating and it's in your Passport too")
-                            .font(Typo.caption).foregroundStyle(Ember.ink2)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                }
-                .padding(12)
-                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            }
-            .buttonStyle(.pressable)
-        }
     }
 }
 

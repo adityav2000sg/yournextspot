@@ -369,7 +369,7 @@ struct ShareInSheet: View {
             TextField("Restaurant, café or bar", text: $typed)
                 .focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .padding(.horizontal, 16).frame(minHeight: 48)
-                .well(Capsule())
+                .quiet(Capsule())
                 .onSubmit { Task { await model.search(typed) } }
             GlassButton(title: String(localized: "Search"), height: 48) { Task { await model.search(typed) } }
                 .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)

@@ -401,7 +401,7 @@ struct YearGoalSheet: View {
                         TextField("Your own number", text: $typed)
                             .keyboardType(.numberPad).font(.system(.body, weight: .semibold)).focused($typing)
                             .padding(.horizontal, 16).frame(minHeight: 52)
-                            .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                            .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                             .onChange(of: typed) { _, t in
                                 let digits = String(t.filter(\.isNumber).prefix(3))
                                 if digits != t { typed = digits }

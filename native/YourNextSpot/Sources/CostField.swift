@@ -95,7 +95,7 @@ struct CostField: View {
                 .scaledFont(26, .semibold, design: .rounded)
                 .monospacedDigit()
                 .padding(.horizontal, 14).frame(minHeight: 52)
-                .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 .onChange(of: amount) { _, new in
                     let clean = Self.clean(new)
                     if clean != new { amount = clean }

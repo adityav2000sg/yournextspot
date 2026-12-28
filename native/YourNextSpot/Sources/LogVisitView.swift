@@ -458,7 +458,7 @@ struct LogVisitView: View {
                                 TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
                                     .font(Typo.body)
                                     .padding(14)
-                                    .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                                    .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                             }
                         }
                     }
@@ -468,7 +468,7 @@ struct LogVisitView: View {
                             .lineLimit(3...6)
                             .font(Typo.body)
                             .padding(14)
-                            .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                            .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     }
                     // Only worth asking when friends could see it at all (or it's already yours alone).
                     // Not while adding your rating to a friend's shared visit: that one is for the people who came.

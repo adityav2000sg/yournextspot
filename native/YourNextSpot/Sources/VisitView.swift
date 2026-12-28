@@ -427,7 +427,7 @@ struct VisitDetailView: View {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
-                        .well(Capsule())
+                        .quiet(Capsule())
                 }
             }
         }

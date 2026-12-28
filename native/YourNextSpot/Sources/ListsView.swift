@@ -73,7 +73,7 @@ struct ListNameSheet: View {
                 TextField("Name your list", text: $name)
                     .font(Typo.display(26)).focused($focused).submitLabel(.done).onSubmit(done)
                     .padding(16)
-                    .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                    .quiet(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 if initial.isEmpty {
                     Text("Or start with one of these").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     FlowLayout(spacing: 8) {

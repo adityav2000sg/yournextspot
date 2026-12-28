@@ -868,3 +868,13 @@ model ActivityNote {
 
   @@index([userId, createdAt])
 }
+
+// How many people reach each screen of the first open, per Singapore day. Counts only: nothing says who.
+model SetupStepDay {
+  day   String
+  flow  String
+  step  String
+  count Int    @default(0)
+
+  @@id([day, flow, step])
+}

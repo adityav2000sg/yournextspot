@@ -6,6 +6,7 @@ import { readToken, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { PERSON_SOURCES, SOURCES, cohorts, kFactor, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
 import { findByCode, normaliseCode } from "./native.js";
+import { SETUP_FLOWS, SETUP_STEPS, countSetupStep, setupFunnel } from "../lib/setupSteps.js";
 import { proNumbers } from "../lib/pro.js";
 import { backupDays, backupNow } from "../lib/backup.js";
 import { drillAndRecord, lastDrill } from "../lib/restoreDrill.js";
@@ -14,6 +15,7 @@ import { drillAndRecord, lastDrill } from "../lib/restoreDrill.js";
  * Growth and health plumbing, mounted under /native:
  * - POST /diagnostics: crash, hang and slow-launch reports from MetricKit on people's phones.
  * - POST /me/source: where a new person came from, sent once by the app.
+ * - POST /setup-step: one more phone reached this screen of the first open (a count, never who).
  * - GET /admin/growth: the founder-story numbers for Chili's editors (ADMIN_EMAILS).
  */
 export const growthRouter = Router();
@@ -21,6 +23,9 @@ export const growthRouter = Router();
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 const isAdmin = (req: Request) => env.adminEmails.includes((me(req)?.email ?? "").toLowerCase());
 const diagTries = slidingWindow(50, 24 * 3_600_000, "growth.diagTries");
+
+// Counted in memory only, so no address is stored.
+const setupTries = slidingWindow(60, 3_600_000);
 
 const Diagnostic = z.object({
   kind: z.enum(["crash", "hang", "launch", "disk", "cpu"]),
@@ -45,6 +50,14 @@ growthRouter.post("/diagnostics", async (req, res) => {
   await prisma.appDiagnostic.create({
     data: { ...body.data, payload: payload as object, userId: who },
   });
+  res.status(204).end();
+});
+
+growthRouter.post("/setup-step", async (req, res) => {
+  if (!setupTries.take(`ip:${req.ip}`)) return res.status(429).json(TOO_MANY);
+  const body = z.object({ flow: z.enum(SETUP_FLOWS), step: z.enum(SETUP_STEPS) }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Unknown step." });
+  await countSetupStep(body.data.flow, body.data.step);
   res.status(204).end();
 });
 
@@ -78,7 +91,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
   await snapshotGrowth().catch(() => 0);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [days, weekly, sources, broughtIn, mauRow, diags, pro] = await Promise.all([
+  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d] = await Promise.all([
     prisma.growthDay.findMany({ orderBy: { day: "asc" } }),
     cohorts(12),
     prisma.user.groupBy({ by: ["source"], where: { createdAt: { gte: since30 } }, _count: { _all: true } }),
@@ -93,6 +106,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
       take: 20,
     }),
     proNumbers(),
+    setupFunnel(30),
   ]);
   const mau = (mauRow?.data as { mau?: number } | null)?.mau ?? 0;
   const sources30d: Record<string, number> = {};
@@ -105,6 +119,8 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     sources30d,
     // Chili Pro now: free trials, paying, and what they pay a month before Apple's share.
     pro,
+    // The first open, screen by screen: how many reached each one.
+    setup30d,
     diagnostics: diags.map((d) => ({ signature: d.signature, kind: d.kind, count: d._count._all, lastSeen: d._max.createdAt, appVersion: d._max.appVersion })),
     firstDay: days[0]?.day ?? null,
     weekAgo: addDays(sgDay(), -7),

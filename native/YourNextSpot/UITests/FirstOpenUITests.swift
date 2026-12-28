@@ -99,6 +99,9 @@ final class FirstOpenUITests: XCTestCase {
             let row = hit.exists ? hit : app.buttons.matching(NSPredicate(format: "identifier == 'result' AND label CONTAINS[c] %@", wanted)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 15), "\(typed) wasn't found")
             XCTAssertTrue(row.label.contains(","), "A result says where it is: \(row.label)")
+            // Seen, not just there: on a small iPhone the results once sat behind the button and the keyboard.
+            XCTAssertTrue(row.isHittable, "\(typed)'s result is hidden")
+            let look = XCTAttachment(screenshot: app.screenshot()); look.name = "found \(typed)"; look.lifetime = .keepAlways; add(look)
             row.tap()
             XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay")
             XCTAssertFalse((field.value as? String ?? "").contains(typed), "The field should empty")

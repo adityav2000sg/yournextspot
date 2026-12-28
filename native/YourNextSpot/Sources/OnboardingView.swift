@@ -362,15 +362,20 @@ private struct NameStep: View {
 
     static let goal = 3
     private var full: Bool { places.count >= Self.goal }
+    /// Looking for a place with the keyboard up on a small iPhone: the headline and the button step aside, or what's found is hidden.
+    private var tight: Bool { typing && searching && UIScreen.main.bounds.height < 700 }
     private var searching: Bool { !search.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Name three places you love.").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
-                    .lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
-                    .accessibilityAddTraits(.isHeader)
+                if !tight {
+                    Text("Name three places you love.").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
+                        .lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
+                        .accessibilityAddTraits(.isHeader)
+                        .transition(.opacity)
+                }
                 slots
                 if !full { field.transition(.opacity) }
             }
@@ -391,7 +396,7 @@ private struct NameStep: View {
             Group {
                 if places.isEmpty {
                     if !typing { TextLink(title: String(localized: "Skip for now")) { next() }.frame(maxWidth: .infinity, minHeight: 44) }
-                } else {
+                } else if !(typing && searching) {   // back as soon as one is picked or the field is empty
                     PrimaryButton(title: places.count == 1 ? String(localized: "Rate it") : String(localized: "Rate these \(places.count)")) { typing = false; next() }
                         .accessibilityIdentifier("rate")
                 }
@@ -407,6 +412,7 @@ private struct NameStep: View {
         }
         .animation(.easeInOut(duration: 0.3), value: places)
         .animation(.easeInOut(duration: 0.25), value: typing)
+        .animation(.easeInOut(duration: 0.25), value: searching)
         .sensoryFeedback(.impact(weight: .medium), trigger: places.count) { old, new in new > old }
         .onChange(of: starter.centre?.latitude, initial: true) { _, _ in
             // Typing "Atlas" looks round your city first, without asking where you are.

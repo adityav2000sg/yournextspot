@@ -47,6 +47,37 @@ struct OutingBill: Codable, Hashable {
         return each
     }
 
+    /// Keeps a split adding up while it's typed: the shares you've set stay, and whoever you haven't set splits what's
+    /// left, so 30% for you makes it 70% for the other person. `typed` is who has been set, oldest first; when
+    /// everyone has been, the one set longest ago gives way. `whole` is 100 for a percentage, or the bill's total.
+    static func settle(_ ids: [String], values: [String: String], typed: [String], editing: String?, whole: Double,
+                       mode: Mode) -> (values: [String: String], typed: [String]) {
+        var typed = typed.filter { ids.contains($0) && $0 != editing }
+        if let editing, ids.contains(editing) { typed.append(editing) }
+        var free = ids.filter { !typed.contains($0) }
+        if free.isEmpty, ids.count > 1, let oldest = typed.first(where: { $0 != editing }) {
+            typed.removeAll { $0 == oldest }
+            free = [oldest]
+        }
+        var out = values.filter { ids.contains($0.key) }
+        guard !free.isEmpty else { return (out, typed) }
+        let set = typed.reduce(0.0) { $0 + (share(out[$1]) ?? 0) }
+        let rest = max(0, whole - set)
+        let unit: Double = mode == .percent ? 10 : 100
+        let each = (rest / Double(free.count) * unit + 0.000_001).rounded(.down) / unit
+        for (i, id) in free.enumerated() {
+            // The last one takes the leftover cent.
+            let v = i == free.count - 1 ? rest - each * Double(free.count - 1) : each
+            out[id] = mode == .percent ? number((v * 10).rounded() / 10) : String(format: "%.2f", v)
+        }
+        return (out, typed)
+    }
+
+    /// A share as typed: "30", "12.5" or "12,5". Nil when it's blank.
+    static func share(_ s: String?) -> Double? {
+        Double((s ?? "").trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
     static func number(_ x: Double) -> String {
         x.rounded() == x ? String(Int(x)) : String(format: "%.1f", x)
     }
@@ -139,6 +170,8 @@ struct Outing: Decodable, Identifiable {
         }
         return out
     }
+    /// Everyone but you, as faces: people on Chili, then the names typed in.
+    @MainActor var faces: [Friend] { people.map(\.friend) + guestNames.map { Friend(id: "contact-" + $0, name: $0) } }
     var inviterName: String { invitedBy.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name } ?? String(localized: "A friend") }
 }
 
@@ -474,6 +507,65 @@ enum OutingInviteNudge {
     static func wasOpened(_ id: String) -> Bool { seen.contains(id) }
 }
 
+// MARK: - Who came, on a visit's card
+
+/// Overlapping faces: up to three, then "+2" for the rest.
+struct PeopleFaces: View {
+    let people: [Friend]
+    var size: CGFloat = 26
+    /// The gap between faces: the page's colour on a page, white over a photo.
+    var ring: Color = .white
+    private static let most = 3
+    var body: some View {
+        HStack(spacing: -size * 0.3) {
+            ForEach(people.prefix(Self.most), id: \.id) { f in
+                Avatar(friend: f, size: size).overlay(Circle().strokeBorder(ring, lineWidth: 1.5))
+            }
+            if people.count > Self.most {
+                // Solid, so the number reads over any photo.
+                Text("+\(people.count - Self.most)").font(.system(size: size * 0.4, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: size, height: size)
+                    .background(Color(uiColor: UIColor(hex: 0x1E1A16)), in: Circle())
+                    .overlay(Circle().strokeBorder(ring, lineWidth: 1.5))
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("With \(Outing.list(people.map(\.name)))")
+    }
+}
+
+/// The people you were with, in the corner of a visit's card. Nothing at all when it was just you.
+struct VisitFaces: View {
+    let visit: Visit
+    var size: CGFloat = 26
+    var ring: Color = .white
+    @ObservedObject private var store = Store.shared
+    @ObservedObject private var outings = OutingStore.shared
+    var body: some View {
+        let people = store.companyFaces(visit, on: visit.outingId.flatMap { outings.byId[$0] })
+        if !people.isEmpty { PeopleFaces(people: people, size: size, ring: ring) }
+    }
+}
+
+extension Store {
+    /// Everyone on a visit but you, once each, with their photo when we have it. A shared visit can have people your
+    /// own copy doesn't name yet (a friend tagged them later), so those come from the shared visit.
+    func companyFaces(_ v: Visit, on outing: Outing?) -> [Friend] {
+        let members = outing?.people ?? []
+        var out: [Friend] = []
+        func add(_ f: Friend) { if !out.contains(where: { $0.id == f.id }) { out.append(f) } }
+        for c in company(v) {
+            if c.key.hasPrefix("u:"), let f = friends.first(where: { "u:" + $0.id == c.key }) { add(f) }
+            else if let m = members.first(where: { PastVisits.sameName(c.name, $0.name) }) { add(m.friend) }
+            else { add(Friend(id: "contact-" + c.name, name: c.name)) }
+        }
+        for m in members { add(m.friend) }
+        return out
+    }
+}
+
 // MARK: - Together, on a shared visit
 
 /// On your visit to a shared one: who came and how they rated it, everyone's photos, and the split.
@@ -672,16 +764,28 @@ struct OutingBillCard: View {
 /// Under "Whole table": evenly, by percentage or by amount, a row per person, and whether it adds up.
 struct BillSplitEditor: View {
     struct Person: Identifiable, Hashable {
-        let id: String        // "me", "u:<friend id>" or "n:<name>"
+        let id: String        // "me", "u:<friend id>", "n:<name>" or "x:<n>" for someone not named
         let label: String
+        /// Named, but not on Chili: offered an invite.
+        var stranger = false
     }
     let people: [Person]
     let currency: String
     let total: Double?
-    @Binding var mode: OutingBill.Mode
-    @Binding var values: [String: String]
+    let mode: OutingBill.Mode
+    let values: [String: String]
     var problem: String?
+    /// What to send someone who isn't on Chili, and the link in it.
+    var invite: (text: String, url: URL)?
+    var onMode: (OutingBill.Mode) -> Void
+    var onEdit: (_ person: String, _ share: String) -> Void
+    /// A name for someone who didn't have one.
+    var onName: (_ person: String, _ name: String) -> Void
+    var onAdd: () -> Void
     @State private var taps = 0
+    /// Names being typed for people who don't have one yet. The form holds them, so saving mid-word still counts them.
+    @Binding var names: [String: String]
+    @FocusState private var naming: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -689,8 +793,7 @@ struct BillSplitEditor: View {
                 ForEach(OutingBill.Mode.allCases, id: \.self) { m in
                     Button {
                         taps += 1
-                        let changed = m != mode
-                        withAnimation(.snappy) { mode = m; if changed, m != .even { fill(m) } }
+                        if m != mode { withAnimation(.snappy) { onMode(m) } }
                     } label: {
                         Text(m.label).font(.system(.subheadline, weight: .semibold))
                             .foregroundStyle(mode == m ? Ember.selectedText : Ember.ink)
@@ -706,8 +809,7 @@ struct BillSplitEditor: View {
             VStack(spacing: 0) {
                 ForEach(Array(people.enumerated()), id: \.element.id) { i, p in
                     HStack(spacing: 10) {
-                        Text(p.label).font(.system(.body, weight: p.id == "me" ? .semibold : .regular)).foregroundStyle(Ember.ink)
-                            .lineLimit(1)
+                        who(p)
                         Spacer(minLength: 8)
                         if mode == .even {
                             Text(total.map { Money.format(currency, $0 / Double(max(1, people.count))) } ?? "1/\(people.count)")
@@ -715,7 +817,7 @@ struct BillSplitEditor: View {
                         } else {
                             HStack(spacing: 4) {
                                 if mode == .amount { Text(currency).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
-                                TextField("0", text: Binding(get: { values[p.id] ?? "" }, set: { values[p.id] = $0 }))
+                                TextField("0", text: Binding(get: { values[p.id] ?? "" }, set: { if $0 != values[p.id] ?? "" { onEdit(p.id, $0) } }))
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
@@ -730,7 +832,17 @@ struct BillSplitEditor: View {
                     .padding(.horizontal, 14).frame(minHeight: 52)
                     if i < people.count - 1 { Divider().padding(.leading, 14) }
                 }
+                if people.count < 20 {
+                    Divider().padding(.leading, 14)
+                    Button { taps += 1; withAnimation(.snappy) { onAdd() } } label: {
+                        Label("Add someone", systemImage: "plus")
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.textLink)
+                    .padding(.horizontal, 14)
+                }
             }
+            .onChange(of: naming) { old, _ in if let old { commit(old) } }
             .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
             if mode != .even {
                 HStack(spacing: 6) {
@@ -746,39 +858,64 @@ struct BillSplitEditor: View {
         .sensoryFeedback(.selection, trigger: taps)
     }
 
-    /// Switching to % or amounts starts from an even split, so it adds up before you change anything.
-    private func fill(_ m: OutingBill.Mode) {
-        let n = Double(max(1, people.count))
-        for (i, p) in people.enumerated() {
-            if m == .percent {
-                let each = (100 / n * 10).rounded(.down) / 10
-                values[p.id] = OutingBill.number(i == people.count - 1 ? 100 - each * (n - 1) : each)
-            } else if let total {
-                let each = (total / n * 100).rounded(.down) / 100
-                let v = i == people.count - 1 ? total - each * (n - 1) : each
-                values[p.id] = String(format: "%.2f", v)
+    /// The person's name. Someone not named yet is a field to type it in; someone who isn't on Chili can be invited.
+    @ViewBuilder private func who(_ p: Person) -> some View {
+        if p.id.hasPrefix("x:") {
+            TextField("Add their name", text: Binding(get: { names[p.id] ?? "" }, set: { names[p.id] = $0 }))
+                .font(.system(.body)).foregroundStyle(Ember.ink)
+                .textInputAutocapitalization(.words).autocorrectionDisabled()
+                .submitLabel(.done)
+                .focused($naming, equals: p.id)
+                .onSubmit { commit(p.id) }
+                .frame(minHeight: 44)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.label).font(.system(.body, weight: p.id == "me" ? .semibold : .regular)).foregroundStyle(Ember.ink)
+                    .lineLimit(1)
+                if p.stranger, let invite {
+                    Menu {
+                        Button("Copy link", systemImage: "doc.on.doc") {
+                            UIPasteboard.general.string = invite.text
+                            Store.shared.banner = String(localized: "Invite copied. Paste it in WhatsApp or a text.")
+                        }
+                        ShareLink(item: invite.text) { Label("Send link", systemImage: "paperplane") }
+                    } label: {
+                        (Text("Not on Chili yet").foregroundStyle(Ember.ink2) + Text(verbatim: " · ").foregroundStyle(Ember.ink2)
+                         + Text("Invite").fontWeight(.semibold).foregroundStyle(Ember.link))
+                            .font(.system(.footnote)).lineLimit(1)
+                            .frame(minHeight: 28).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Invite \(p.label)")
+                }
             }
+            .padding(.vertical, p.stranger ? 8 : 0)
         }
+    }
+
+    private func commit(_ id: String) {
+        guard let name = names[id] else { return }
+        withAnimation(.snappy) { onName(id, name) }
     }
 }
 
 // MARK: - Guest links: for whoever was there and isn't on Chili
 
-/// "Send link" next to a name: makes their link and opens the share sheet with a ready message.
+/// "Send link" next to a name: makes their link, to copy or to send from the share sheet with a ready message.
 struct GuestLinkButton: View {
     let visitID: String
     let name: String
     @State private var busy = false
 
     var body: some View {
-        Button {
-            guard !busy else { return }
-            busy = true
-            Task {
-                let r = await OutingStore.shared.guestLink(visitID: visitID, name: name)
-                busy = false
-                if let e = r.error { Store.shared.fail(e); return }
-                RichShare.present(image: nil, url: r.url, text: r.text ?? "", title: String(localized: "Add your rating on Chili"))
+        Menu {
+            Button("Copy link", systemImage: "doc.on.doc") {
+                make { text, _ in
+                    UIPasteboard.general.string = text
+                    Store.shared.banner = String(localized: "Invite copied. Paste it in WhatsApp or a text.")
+                }
+            }
+            Button("Send link", systemImage: "paperplane") {
+                make { text, url in RichShare.present(image: nil, url: url, text: text, title: String(localized: "Add your rating on Chili")) }
             }
         } label: {
             HStack(spacing: 6) {
@@ -786,8 +923,20 @@ struct GuestLinkButton: View {
                 Text("Send link")
             }
         }
+        .menuStyle(.button)
         .buttonStyle(CreamButtonStyle(height: 36))
         .accessibilityHint("Sends \(name) a link to add their own rating")
+    }
+
+    private func make(_ then: @escaping @MainActor (String, URL?) -> Void) {
+        guard !busy else { return }
+        busy = true
+        Task { @MainActor in
+            let r = await OutingStore.shared.guestLink(visitID: visitID, name: name)
+            busy = false
+            if let e = r.error { Store.shared.fail(e); return }
+            then(r.text ?? r.url?.absoluteString ?? "", r.url)
+        }
     }
 }
 

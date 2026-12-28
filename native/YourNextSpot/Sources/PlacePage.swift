@@ -894,10 +894,11 @@ struct VisitPoster<Actions: View>: View {
                         }
                     }
                 }
-                if cost != nil || !visit.with.isEmpty {
+                let company = Store.shared.companyNames(visit)
+                if cost != nil || !company.isEmpty {
                     HStack(spacing: 16) {
                         if let cost { Label(cost, systemImage: "creditcard.fill") }
-                        if !visit.with.isEmpty { Label("With \(visit.with.joined(separator: ", "))", systemImage: "person.2.fill").lineLimit(2) }
+                        if !company.isEmpty { Label("With \(company.joined(separator: ", "))", systemImage: "person.2.fill").lineLimit(2) }
                     }
                     .font(Typo.secondary).foregroundStyle(.secondary)
                 }
@@ -981,12 +982,15 @@ struct VisitPoster<Actions: View>: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            Menu { actions } label: {
-                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle()).tapTarget()
+            HStack(spacing: 8) {
+                VisitFaces(visit: visit, size: 30).allowsHitTesting(false)
+                Menu { actions } label: {
+                    Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(.white)
+                        .frame(width: 34, height: 34).background(.black.opacity(0.35), in: Circle()).tapTarget()
+                }
+                .accessibilityLabel("Visit options")
             }
             .padding(10)
-            .accessibilityLabel("Visit options")
         }
     }
 

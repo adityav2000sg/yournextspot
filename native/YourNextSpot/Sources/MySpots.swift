@@ -648,7 +648,11 @@ struct MySpotsView: View {
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(v.place.name).font(Typo.display(21)).tracking(-0.6).foregroundStyle(Ember.ink).lineLimit(1)
+                    Spacer(minLength: 0)
+                    VisitFaces(visit: v, size: 24, ring: Theme.ground)
+                }
                 Text([dated ? v.date : "", loc(v.moment), v.place.area].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 HStack(spacing: 6) {

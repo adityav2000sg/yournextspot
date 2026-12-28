@@ -1418,6 +1418,10 @@ final class Store: ObservableObject {
                 visits[i].outingId = o.id
                 OutingStore.shared.forget(o.id)
             }
+            // The faces on the visit's card follow who's on it now.
+            if (200..<300).contains(status), let shared = visits.first(where: { $0.id == id })?.outingId {
+                Task { _ = await OutingStore.shared.get(shared) }
+            }
             return status
         case .putRankings:
             return try await API.send("PUT", "/rankings", body: RankingsBody(rankings: rankings))

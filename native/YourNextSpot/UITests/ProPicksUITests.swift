@@ -35,8 +35,12 @@ final class ProPicksUITests: XCTestCase {
         a.name = n; a.lifetime = .keepAlways; add(a)
         if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(n.replacingOccurrences(of: " ", with: "-")).png")) }
     }
-    /// Where a finger goes: XCTest thinks the X is covered by the page it sits on.
-    private func close() { app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    /// The X you can see: the page underneath has one too, and XCTest finds that first.
+    private func close() {
+        let all = app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex
+        let x = all.first { $0.frame.width < 60 && $0.frame.minY >= 0 } ?? all[0]
+        x.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
     private func buy() {
         let b = app.buttons["Try a week free"].exists ? app.buttons["Try a week free"] : app.buttons["Get Chili Pro"]
         XCTAssertTrue(b.waitForExistence(timeout: 15), "No price, so no button")
@@ -62,6 +66,8 @@ final class ProPicksUITests: XCTestCase {
         look("the offer")
         close()
         XCTAssertTrue(last.waitForExistence(timeout: 8), "Closing the offer goes back to the pick")
+        sleep(2)
+        look("back on the last pick")
         close()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
         // Kept after the app is closed.

@@ -190,8 +190,8 @@ final class FirstOpenUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y)))
     }
 
-    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true) {
-        app.buttons["Start my list"].waitThenTap()
+    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true, start: String = "Start my list") {
+        app.buttons[start].waitThenTap()
         for n in names {
             let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
             // On a small phone the later ones aren't there until you scroll.
@@ -202,7 +202,8 @@ final class FirstOpenUITests: XCTestCase {
         }
         app.buttons["rate"].waitThenTap()
         for i in 1...names.count {
-            XCTAssertTrue(app.staticTexts["\(i) of \(names.count)"].waitForExistence(timeout: 8))
+            // Just the one has no count.
+            if names.count > 1 { XCTAssertTrue(app.staticTexts["\(i) of \(names.count)"].waitForExistence(timeout: 8)) } else { sleep(2) }
             // Far left is Never again, far right is Obsessed.
             let y = 0.86
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y))
@@ -239,8 +240,10 @@ final class FirstOpenUITests: XCTestCase {
         app.launch()
         app.buttons["Start my list"].waitForIt()
         app.open(URL(string: "yournextspot://invite/TESTCODE")!)
+        sleep(4)
+        look("opened by a link")
         // Opening a link launches it again, on the arguments it had: a new install that came in by a link.
-        finishSetup(["% Arabica"], offered: false)
+        finishSetup(["% Arabica"], offered: false, start: "Join them")
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10), "Home never came")
         XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "An offer, for somebody a friend invited")
     }

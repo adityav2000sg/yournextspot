@@ -540,6 +540,8 @@ struct SurpriseReveal: View {
         // Tap anywhere during the reveal to skip to the spot.
         .contentShape(Rectangle())
         .onTapGesture { if stage == .tunnel { skip() } }
+        // A group of its own: without this the Skip action went to the X, which then covered the whole screen for VoiceOver.
+        .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Skip") { if stage == .tunnel { skip() } }
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)

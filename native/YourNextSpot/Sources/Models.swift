@@ -1374,6 +1374,10 @@ final class Store: ObservableObject {
                 visits[i].outingId = o.id
                 OutingStore.shared.forget(o.id)
             }
+            // The faces on the visit's card follow who's on it now.
+            if (200..<300).contains(status), let shared = visits.first(where: { $0.id == id })?.outingId {
+                Task { _ = await OutingStore.shared.get(shared) }
+            }
             return status
         case .deleteVisit(let id):
             return try await API.send("DELETE", "/visits/\(id)")

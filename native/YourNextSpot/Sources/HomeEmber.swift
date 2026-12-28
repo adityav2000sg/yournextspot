@@ -125,6 +125,7 @@ struct LatelyTile: View {
             .padding(12)
         }
         .frame(width: 132, height: 168)
+        .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(10) }
         // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))

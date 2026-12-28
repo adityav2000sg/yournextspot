@@ -94,6 +94,7 @@ struct HistoryHitRow: View {
                     Text(hit.why).font(Typo.caption.weight(.medium)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                VisitFaces(visit: v, size: 22, ring: Theme.ground)
                 RatingMark(rating: v.rating, size: 16)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)

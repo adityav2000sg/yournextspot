@@ -1,12 +1,22 @@
 {
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
   "identifier": "3E5B7C90",
   "nonRenewingSubscriptions": [],
   "products": [],
   "settings": {
     "_failTransactionsEnabled": false,
     "_locale": "en_US",
-    "_storefront": "USA",
-    "_storeKitErrors": []
+    "_storeKitErrors": [],
+    "_storefront": "USA"
   },
   "subscriptionGroups": [
     {
@@ -22,7 +32,9 @@
           "groupNumber": 1,
           "internalID": "6C1F0A01",
           "introductoryOffer": {
+            "displayPrice": "",
             "internalID": "6C1F0A11",
+            "numberOfPeriods": 1,
             "paymentMode": "free",
             "subscriptionPeriod": "P1W"
           },

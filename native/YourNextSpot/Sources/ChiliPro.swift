@@ -12,7 +12,7 @@ import UserNotifications
 final class Pro: ObservableObject {
     static let shared = Pro()
 
-    static let yearlyID = "com.adityavaidya.chili.pro.yearly", monthlyID = "com.adityavaidya.chili.pro.monthly"
+    nonisolated static let yearlyID = "com.adityavaidya.chili.pro.yearly", monthlyID = "com.adityavaidya.chili.pro.monthly"
     static let ids = [yearlyID, monthlyID]
 
     @Published private(set) var active: Bool
@@ -35,7 +35,7 @@ final class Pro: ObservableObject {
     private init() {
         active = UserDefaults.standard.bool(forKey: "pro.active")
         #if DEBUG
-        if Launch.has("-pro") { active = true }
+        if Launch.has("-pro") || Launch.has("-proWelcome") { active = true }
         #endif
         #if APPCLIP
         active = false
@@ -48,7 +48,7 @@ final class Pro: ObservableObject {
         #if !APPCLIP
         var now = fromStore || Session.shared.user?.pro == true
         #if DEBUG
-        if Launch.has("-pro") || demoBought { now = true }
+        if Launch.has("-pro") || Launch.has("-proWelcome") || demoBought { now = true }
         #endif
         let was = active
         guard now != was else { return }
@@ -243,10 +243,13 @@ final class Pro: ObservableObject {
         }
         // Includes a billing grace period, when the expiry date has already passed.
         for await r in StoreKit.Transaction.currentEntitlements { consider(r) }
-        // Nothing there can also be the App Store having a moment: a paid-up latest purchase still counts.
+        // Nothing there can also be the App Store having a moment: a paid-up latest purchase still counts, unless Apple
+        // says that subscription is over.
         if best == nil {
             for id in Self.ids {
-                if let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r, (t.expirationDate ?? .distantPast) > .now { consider(r) }
+                guard let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r, (t.expirationDate ?? .distantPast) > .now else { continue }
+                if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
+                consider(r)
             }
         }
         if let best, case .verified(let t) = best {

@@ -21,7 +21,7 @@ struct AppIconPicker: View {
     @State private var looking: Choice?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 14)], spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 14, alignment: .top)], spacing: 16) {
             ForEach(Self.choices) { c in
                 Button { pick(c) } label: {
                     VStack(spacing: 6) {

@@ -232,8 +232,8 @@ struct YearHabitsView: View {
                     Button { withAnimation(.easeOut(duration: 0.2)) { month = month == m + 1 ? nil : m + 1 } } label: {
                         VStack(spacing: 6) {
                             HStack(alignment: .bottom, spacing: 2) {
-                                Capsule().fill(Ember.ink.opacity(0.2)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)
-                                Capsule().fill(Ember.fill).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
+                                Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)
+                                Capsule().fill(d.months[m].now > 0 ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Ember.ink.opacity(0.12))).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
                             }
                             .frame(height: 92, alignment: .bottom)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, month == m + 1 ? .bold : .regular, cap: 1.3)
@@ -250,7 +250,7 @@ struct YearHabitsView: View {
                 }
             }
             HStack(spacing: 16) {
-                key(Ember.ember, String(year)); key(Ember.ink.opacity(0.2), last)
+                key(Ember.ember, String(year)); key(Ember.ink.opacity(0.3), last)
             }
             .accessibilityHidden(true)
         }
@@ -275,7 +275,7 @@ struct YearHabitsView: View {
                             Text(c.name).font(.system(.body)).foregroundStyle(Ember.ink)
                             Spacer(minLength: 8)
                             Text("\(d.now.count(c.name, in: path))").font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink)
-                            Text(verbatim: "\(last): \(d.before.count(c.name, in: path))").font(.system(.subheadline).monospacedDigit()).foregroundStyle(Ember.ink2)
+                            if d.before.visits > 0 { Text(verbatim: "\(last): \(d.before.count(c.name, in: path))").font(.system(.subheadline).monospacedDigit()).foregroundStyle(Ember.ink2) }
                         }
                         .padding(.vertical, 12)
                         Hairline()

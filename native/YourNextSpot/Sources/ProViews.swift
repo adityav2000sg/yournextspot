@@ -73,7 +73,11 @@ struct ChiliProView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            if step != .finishes { CloseButton { dismiss() }.padding(.trailing, Theme.margin).padding(.top, 12).disabled(busy) }
+            if step != .finishes {
+                // Not CloseButton: outside a toolbar iOS 26 draws that as the word.
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40) { dismiss() }
+                    .padding(.trailing, Theme.margin).padding(.top, 8).disabled(busy)
+            }
         }
         .background(Ember.char.ignoresSafeArea())
         .sameInBothModes()
@@ -109,40 +113,38 @@ struct ChiliProView: View {
                     perk("chart.bar", String(localized: "Your habits, year on year"))
                     perk("airplane", String(localized: "As many trips as you like"), last: true)
                 }
-                .padding(.top, 18)
-                tiles.padding(.top, 20)
-                if size.isAccessibilitySize { buy.padding(.top, 24) }
+                .padding(.top, 12)
+                if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 24)
             .readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
-        // Pinned under the page, except at the largest text sizes, where it would cover it.
+        // The prices and the button are always in view, pinned under the page, except at the largest text sizes, where it would cover it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !size.isAccessibilitySize {
-                buy.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
+                VStack(spacing: 14) { tiles; buy }.padding(.horizontal, Theme.margin).padding(.top, 12).readableColumn().background(Ember.char.ignoresSafeArea())
             }
         }
     }
 
     /// Four finishes, one behind the other as in Wallet, the last fading into the page.
     private var stack: some View {
-        let keys = ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 44
-        return VStack(spacing: 0) {
-            Color.clear.aspectRatio(1.586, contentMode: .fit)
-                .padding(.bottom, step * CGFloat(keys.count - 1))
-                .overlay(alignment: .top) {
-                    ZStack(alignment: .top) {
-                        ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
-                            FinishPlate(key: k).shadow(color: .black.opacity(0.45), radius: 10, y: -4).offset(y: step * CGFloat(i))
-                        }
+        let keys = ["critic", "cafe", "gem", "cocktail"], step: CGFloat = 34
+        return Color.clear.frame(height: 196)
+            .overlay(alignment: .top) {
+                ZStack(alignment: .top) {
+                    ForEach(Array(keys.enumerated()), id: \.offset) { i, k in
+                        FinishPlate(key: k).shadow(color: .black.opacity(0.45), radius: 10, y: -4).offset(y: step * CGFloat(i))
                     }
                 }
-        }
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
+                // As tall as its width asks, past the bottom of the frame, where the mask fades it out.
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
                              startPoint: .top, endPoint: .bottom))
-        .padding(.top, 64)
-        .padding(.bottom, -36)
+        .padding(.top, 52)
+        .padding(.bottom, -10)
         .accessibilityHidden(true)
     }
 
@@ -154,7 +156,7 @@ struct ChiliProView: View {
                 Text(text).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 9)
             if last { Hairline() }
         }
     }
@@ -291,6 +293,7 @@ struct FinishPicker: View {
     @ObservedObject private var session = Session.shared
     @AppStorage(InviteLadder.finishKey) private var choice = ""
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @State private var looking: String?
     @State private var offering = false
 
@@ -325,6 +328,7 @@ struct FinishPicker: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
                         ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
                     }
+                    if size.isAccessibilitySize { ownIsFree }
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
                 .readableColumn()
@@ -371,14 +375,18 @@ struct FinishPicker: View {
                     Haptics.unlocked()
                 }
             }
-            if let own, !pro.active {
-                Text("Your own finish, \(CardWear.name(own)), is always free.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            }
+            if !size.isAccessibilitySize { ownIsFree }
         }
         .padding(.horizontal, Theme.margin).padding(.vertical, 12)
         .readableColumn()
         .background(Theme.ground.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var ownIsFree: some View {
+        if let own, !pro.active {
+            Text("Your own finish, \(CardWear.name(own)), is always free.").font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -388,8 +396,8 @@ struct FinishPicker: View {
 struct ProProfileRow: View {
     @ObservedObject private var pro = Pro.shared
     /// DEBUG `-demo -profile` with `-paywall`, `-proWelcome` or `-finishPicker`: opens straight on that screen.
-    @State private var offering = Launch.once("-paywall") || Launch.once("-proWelcome")
-    @State private var picking = Launch.once("-finishPicker")
+    @State private var offering = false
+    @State private var picking = false
     var body: some View {
         Group {
             if pro.active {
@@ -401,6 +409,14 @@ struct ProProfileRow: View {
         .buttonStyle(.row)
         .fullScreenCover(isPresented: $offering) { ChiliProView() }
         .sheet(isPresented: $picking) { FinishPicker() }
+        #if DEBUG
+        .task {
+            // Once You has finished opening: a screen asked for while it's still sliding up never shows.
+            try? await Task.sleep(for: .seconds(1.5))
+            if Launch.once("-paywall") || Launch.once("-proWelcome") { offering = true }
+            if Launch.once("-finishPicker") { picking = true }
+        }
+        #endif
     }
 }
 

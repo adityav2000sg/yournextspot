@@ -101718,19 +101718,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu registro, tu mapa y tus amigos son siempre gratis."
+            "value": "Registro, mapa y amigos: siempre gratis."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seu registro, seu mapa e seus amigos são sempre grátis."
+            "value": "Registro, mapa e amigos: sempre grátis."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O teu registo, o teu mapa e os teus amigos são sempre grátis."
+            "value": "Registo, mapa e amigos: sempre grátis."
           }
         },
         "pl": {
@@ -101747,25 +101747,25 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos los acabados de tarjeta, aquí y en Wallet"
+            "value": "Todos los acabados, aquí y en Wallet"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos os acabamentos do cartão, aqui e na Wallet"
+            "value": "Todos os acabamentos, aqui e na Wallet"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todos os acabamentos do cartão, aqui e na Wallet"
+            "value": "Todos os acabamentos, aqui e na Wallet"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wszystkie wykończenia karty, tutaj i w Wallet"
+            "value": "Wszystkie wykończenia, tu i w Wallet"
           }
         }
       }

@@ -56,10 +56,16 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         .restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket,
     ])
 
-    /// For "near me" lists: no grocers or markets (those are what turn up mini marts).
-    static let nearFilter = MKPointOfInterestFilter(including: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife])
+    /// For "near me" lists. Food markets are asked for because Apple files some cafés there; `clean` drops the grocers.
+    static let nearFilter = foodFilter
 
-    private static func clean(_ items: [MKMapItem]) -> [MKMapItem] { items.filter { !Surprise.isJunk($0.name ?? "") } }
+    /// No mini marts: junk names out, and a food market only when its name says it serves food or drink.
+    static func clean(_ items: [MKMapItem]) -> [MKMapItem] {
+        items.filter { i in
+            let name = i.name ?? ""
+            return !Surprise.isJunk(name) && (i.pointOfInterestCategory != .foodMarket || KindHints.serves(name))
+        }
+    }
 
     func setRegion(center: CLLocationCoordinate2D, span: Double) {
         // "Anywhere" is a whole-world span; MapKit wants a real one (latitude under 180, longitude under 360).
@@ -149,14 +155,37 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         // "Nearby" is 50 km: a Beans N Brews in India doesn't count when you're searching in Dubai.
         let point = here?.coordinate ?? region.center
         let origin = CLLocation(latitude: point.latitude, longitude: point.longitude)
-        let namedNearby = all.contains {
-            SearchWords.nameMatches($0.name ?? "", expanded) && ($0.placemark.location?.distance(from: origin) ?? .infinity) < 50_000
+        func close(_ i: MKMapItem) -> Bool { (i.placemark.location?.distance(from: origin) ?? .infinity) < 50_000 }
+        var namedNearby = all.contains { SearchWords.nameMatches($0.name ?? "", expanded) && close($0) }
+        // Some spots are on Apple Maps only in Arabic, and Apple finds nothing for an English spelling of them. Ask it
+        // again with the likely Arabic ones, and keep what sounds like the name typed.
+        if text.count >= 4, !namedNearby, SpotNames.arabicSpoken(lat: point.latitude, lng: point.longitude) {
+            let around = MKCoordinateRegion(center: point, span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
+            let spellings = SpotNames.arabicSpellings(expanded)
+            let found = await withTaskGroup(of: (Int, [MKMapItem]).self) { group in
+                for (i, s) in spellings.enumerated() { group.addTask { (i, await self.run(s, region: around)) } }
+                var out: [Int: [MKMapItem]] = [:]
+                for await (i, items) in group { out[i] = items }
+                return spellings.indices.flatMap { out[$0] ?? [] }
+            }
+            guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+            let hits = found.filter { SpotNames.sounds($0.name ?? "", like: expanded) && close($0) }
+            if !hits.isEmpty {
+                all = Self.merged(hits + all)
+                namedNearby = true
+            }
         }
         if text.count >= 3, !namedNearby {
+            // Google's day is capped per person: wait until the typing stops, so half a name doesn't use it up.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, text == query.trimmingCharacters(in: .whitespaces) else { return }
             let extra = await Self.google(expanded, near: point)
             guard text == query.trimmingCharacters(in: .whitespaces) else { return }
             let named = extra.filter { SearchWords.nameMatches($0.name ?? "", expanded) }
-            all = Self.merged(named + all + extra)
+            // Google reads names across alphabets better than we can (kanji most of all): its top answers nearby in
+            // another alphabet go ahead of Apple's, which don't carry the name at all.
+            let other = extra.prefix(2).filter { SpotNames.otherScript($0.name ?? "", than: expanded) && close($0) }
+            all = Self.merged(named + other + all + extra)
         }
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }
         items = all

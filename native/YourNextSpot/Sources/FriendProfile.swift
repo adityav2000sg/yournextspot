@@ -622,7 +622,7 @@ struct BothBeenList: View {
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let shown = q.isEmpty ? rows : rows.filter {
-            $0.place.name.localizedCaseInsensitiveContains(q) || ($0.place.area ?? "").localizedCaseInsensitiveContains(q)
+            $0.place.name.localizedCaseInsensitiveContains(q) || SpotNames.sounds($0.place.name, like: q) || ($0.place.area ?? "").localizedCaseInsensitiveContains(q)
                 || ($0.place.city ?? "").localizedCaseInsensitiveContains(q) || ($0.place.cuisine ?? "").localizedCaseInsensitiveContains(q)
         }
         ScrollView {

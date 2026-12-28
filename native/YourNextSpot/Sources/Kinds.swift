@@ -7,7 +7,11 @@ enum KindHints {
     static let cafeWords = ["tea", "boba", "bubble", "matcha", "juice", "smoothie", "gelato", "ice cream", "dessert", "desserts",
                             "patisserie", "pâtisserie", "bakery", "boulangerie", "donut", "donuts", "doughnut", "waffle", "waffles",
                             "crêpe", "crepe", "crêpes", "crepes", "chocolate", "kopi", "teahouse", "cafe", "café", "coffee", "espresso", "roastery",
-                            "kombucha", "coconut", "teh", "chai", "karak"]
+                            "kombucha", "coconut", "teh", "chai", "karak",
+                            "شاي", "الشاي", "قهوة", "القهوة", "كافيه", "كافي", "كوفي", "مقهى", "كرك", "عصير", "عصائر", "حلويات", "مخبز", "مخابز", "محمصة"]
+    /// Places to eat, by name: what tells a kitchen from a grocer when Apple files both under "food market".
+    private static let eatWords = ["restaurant", "grill", "kitchen", "diner", "bistro", "eatery", "shawarma", "biryani", "pizza", "burger", "burgers",
+                                   "مطعم", "مطبخ", "مشاوي", "شاورما", "برياني", "بيتزا", "برجر", "فلافل"]
     static let teaChains = ["heytea", "hey tea", "chagee", "liho", "koi thé", "koi the", "koi café", "gong cha", "tiger sugar", "each a cup",
                             "playmade", "chicha san chen", "mr coconut", "machi machi", "yi fang", "sharetea", "xing fu tang"]
     /// Anything alcohol-based is a bar (izakayas included).
@@ -29,6 +33,8 @@ enum KindHints {
     static func looksLikeCafe(_ name: String) -> Bool {
         chain(name) || has(name, cafeWords) || name.lowercased().range(of: "tea(house|room|s)?\\b", options: .regularExpression) != nil && !has(name, ["steak"])
     }
+    /// Apple files some cafés as a "food market", next to the grocers: شاي مخمخة in Dubai is one. Its name says it serves.
+    static func serves(_ name: String) -> Bool { looksLikeCafe(name) || isBar(name) || has(name, eatWords) }
     static func looksLikeBar(_ name: String) -> Bool { has(name, barWords) }
     /// A bar by name, not a restaurant that happens to say "bar" (a sushi bar, a bar & grill).
     static func isBar(_ name: String) -> Bool {

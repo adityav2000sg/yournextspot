@@ -576,7 +576,7 @@ struct AddSpotsSheet: View {
         let inList = Set(store.places(inList: listID).map(\.id))
         var seen = Set<String>()
         let pool = (store.wantToGo + store.places).filter { seen.insert($0.id).inserted }
-        let shown = query.isEmpty ? pool : pool.filter { [$0.name, $0.area, $0.city].contains { $0.localizedCaseInsensitiveContains(query) } }
+        let shown = query.isEmpty ? pool : pool.filter { [$0.name, $0.area, $0.city].contains { $0.localizedCaseInsensitiveContains(query) } || SpotNames.sounds($0.name, like: query) }
         NavigationStack {
             List(shown) { p in
                 let on = inList.contains(p.id)

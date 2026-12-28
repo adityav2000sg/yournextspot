@@ -345,9 +345,9 @@ struct SearchAddView: View {
         if let filter, !apple.loading {
             let q = apple.query.lowercased().trimmingCharacters(in: .whitespaces)
             let hidden = apple.items.filter { Place(item: $0).experience != filter }
-            let strong = hidden.filter { ($0.name ?? "").lowercased().contains(q) }
+            let strong = hidden.filter { ($0.name ?? "").lowercased().contains(q) || SpotNames.sounds($0.name ?? "", like: q) }
             let show = groups.isEmpty ? hidden : strong
-            let mine = store.places.filter { $0.experience != filter && $0.name.lowercased().contains(q) }
+            let mine = store.places.filter { $0.experience != filter && ($0.name.lowercased().contains(q) || SpotNames.sounds($0.name, like: q)) }
             if !show.isEmpty || !mine.isEmpty {
                 ResultGroup(title: filter.notThese) {
                     ForEach(mine) { p in

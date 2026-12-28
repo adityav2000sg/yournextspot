@@ -214,7 +214,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: 60)
         req.pointOfInterestFilter = PlaceSearch.nearFilter
         guard let items = try? await MKLocalSearch(request: req).start().mapItems,
-              let item = items.compactMap({ i -> (MKMapItem, Double)? in
+              let item = PlaceSearch.clean(items).compactMap({ i -> (MKMapItem, Double)? in
                   guard let l = i.placemark.location else { return nil }
                   return (i, l.distance(from: here))
               }).filter({ $0.1 <= 50 }).min(by: { $0.1 < $1.1 })?.0 else { return }

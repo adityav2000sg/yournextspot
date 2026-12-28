@@ -220,6 +220,47 @@ final class SharedVisitUITests: XCTestCase {
 
     // MARK: 7: edits and deletes
 
+    /// A first tag isn't a change. A new split or another person is, and says who and what.
+    func testOnlyARealChangeSaysSo() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        let changed = NSPredicate(format: "label BEGINSWITH 'Ana changed'")
+        openVisit(as: ben, "Tanjong Beans")
+        find(app.staticTexts["Together"])
+        XCTAssertFalse(app.staticTexts.matching(changed).firstMatch.waitForExistence(timeout: 4), "A tag read as a change")
+        shot("first tag, no change line")
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": [String](),
+            "bill": ["currency": "S$", "total": 80, "mode": "percent", "parts": [["userId": ana.id, "value": 30], ["userId": ben.id, "value": 70]]]])
+        openVisit(as: ben, "Tanjong Beans")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ana changed the bill'")).firstMatch.waitForExistence(timeout: 8))
+        shot("changed the bill")
+    }
+
+    /// The same place again, days later, found by searching: still a café, one spot with two visits.
+    func testLoggingItAgainKeepsTheKind() {
+        var place = Self.bar; place["experience"] = "coffee"; place["cuisine"] = "Café"        // a bar on the map she keeps as a café
+        log(ana, place, with: [ben.name], tag: [ben], daysAgo: 3)
+        open(as: ana)
+        app.buttons["Search and add"].firstMatch.tapWhenReady()
+        let f = app.textFields.firstMatch
+        f.tapWhenReady(); sleep(1); f.typeText("Duxton Cellar")
+        let mine = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Duxton Cellar'"))
+        XCTAssertTrue(mine.firstMatch.waitForExistence(timeout: 15)); shot("search")
+        // The row, not the "add it yourself" lines that quote what was typed.
+        let rows = mine.allElementsBoundByIndex.map(\.label).filter { $0.contains("Been") }
+        XCTAssertEqual(rows.count, 1, "In search: \(mine.allElementsBoundByIndex.map(\.label))")
+        mine.firstMatch.tapWhenReady()
+        app.buttons["Log round 2"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Kind of place: Café. Change"].waitForExistence(timeout: 8))
+        app.buttons.matching(identifier: "Log it").allElementsBoundByIndex.first(where: \.isHittable)!.tapWhenReady()   // Home has one too, behind this
+        until("two visits") { self.visits(self.ana).count == 2 }
+        for v in visits(ana) { XCTAssertEqual((v["place"] as? [String: Any])?["experience"] as? String, "coffee") }
+        XCTAssertEqual(Set(visits(ana).compactMap { ($0["place"] as? [String: Any])?["key"] as? String }).count, 1)
+        open(as: ana, "-tab", "passport")
+        XCTAssertTrue(app.staticTexts["2"].firstMatch.waitForExistence(timeout: 10)); shot("passport, 1 spot 2 visits")
+    }
+
     func testDeletingMineLeavesTheirs() {
         log(ana, Self.cafe, with: [ben.name], tag: [ben])
         let id = invites(ben).compactMap { $0["id"] as? String }.first!

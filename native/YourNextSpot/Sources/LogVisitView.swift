@@ -1237,12 +1237,13 @@ struct MomentView: View {
                         }
                     }
                     .scaledFont(15, .semibold)
+                    .lineLimit(1).fixedSize()   // the date beside it gives way, never "Logged"
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .background(.white.opacity(0.18), in: Capsule())
                     Spacer(minLength: 8)
                     Text(visit.visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) + " · " + loc(visit.moment))
                         .scaledFont(15, .medium).opacity(0.85)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .opacity(stage >= 1 ? 1 : 0)
 

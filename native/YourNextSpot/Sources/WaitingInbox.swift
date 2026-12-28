@@ -366,8 +366,8 @@ struct WaitingRow: View {
         HStack(spacing: 16) {
             thumb
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(3)
-                Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                Text(title).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
             .contentTransition(.opacity)
@@ -377,11 +377,12 @@ struct WaitingRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The name never changes as you answer, so the row holds still: only the line under it does.
     private var title: String {
         switch item.kind {
-        case .rate(let p, _, _, _): stage == .ask ? String(localized: "Were you at \(p.name)?") : p.name
-        case .invite(let o): stage == .ask ? String(localized: "\(o.inviterName) added you at \(o.place.name)") : o.place.name
-        case .friend(let f): String(localized: "\(f.name) wants to be friends")
+        case .rate(let p, _, _, _): p.name
+        case .invite(let o): o.place.name
+        case .friend(let f): f.name
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): String(localized: "In \(t.city)?")
         }
@@ -395,13 +396,14 @@ struct WaitingRow: View {
         if stage == .saved, let r = answers.saved?.rating { return String(localized: "\(r.word), saved") }
         switch item.kind {
         case .rate(_, let d, let bookings, _):
+            if stage == .ask { return String(localized: "Were you there \(WaitingInbox.when(d))?") }
             return bookings.isEmpty ? WaitingInbox.whenStart(d) : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
         case .invite(let o):
-            let when = o.moment.flatMap { $0.isEmpty ? nil : "\(loc($0)) \(WaitingInbox.when(o.visitDate))" } ?? WaitingInbox.whenStart(o.visitDate)
+            if stage == .ask { return String(localized: "\(o.inviterName) added you") + " · " + WaitingInbox.whenStart(o.visitDate) }
             // Who came is settled the moment you say yes, so it's stated and never asked.
-            return stage == .ask || o.names.isEmpty ? when : String(localized: "With \(Outing.list(o.names))") + " · " + when
+            return o.names.isEmpty ? WaitingInbox.whenStart(o.visitDate) : String(localized: "With \(Outing.list(o.names))")
         case .friend(let f):
-            return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Friend request")
+            return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Wants to be friends")
         case .imports: return String(localized: "One tap each and they're on your map")
         case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
         }

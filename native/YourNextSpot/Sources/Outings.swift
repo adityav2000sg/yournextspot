@@ -397,6 +397,7 @@ struct OutingInviteSheet: View {
     @State private var outing: Outing?
     @State private var loaded = false
     @State private var saidYes = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picked: Rating?
     /// The shared visit whose full form is open. Held here, so the form always saves to the visit it was opened for.
     @State private var form: OutingRef?
@@ -442,6 +443,8 @@ struct OutingInviteSheet: View {
             }
         }
         .presentationBackground(Theme.ground)
+        // As tall as what it's asking, so the answer is never followed by an empty half screen.
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : .fraction(saidYes || current?.accepted == true ? 0.9 : 0.68)])
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)

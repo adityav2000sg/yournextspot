@@ -100,18 +100,16 @@ extension EnvironmentValues {
 
 // MARK: - Fills
 
-/// The main action's fill in a shape: solid red, a top highlight, a tight shadow where it sits and its glow. Halves its glow while pressed.
+/// The main action's fill in a shape: one flat chili and a tight, neutral shadow where it sits. No sheen and no red glow.
 struct EmberFill<S: InsettableShape>: View {
     let shape: S
     var glow = true
     @Environment(\.emberPressed) private var pressed
     @Environment(\.isEnabled) private var enabled
     var body: some View {
-        shape.fill(Ember.solid)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.38), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+        shape.fill(Ember.yes)
             .brightness(pressed ? -0.05 : 0)
-            .shadow(color: glow && enabled ? .black.opacity(0.22) : .clear, radius: 1.5, y: 1)
-            .shadow(color: glow && enabled ? Ember.glowShadow : .clear, radius: pressed ? 5 : 11, y: pressed ? 3 : 8)
+            .shadow(color: glow && enabled ? .black.opacity(pressed ? 0.1 : 0.16) : .clear, radius: pressed ? 2 : 5, y: pressed ? 1 : 3)
     }
 }
 

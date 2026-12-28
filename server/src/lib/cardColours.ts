@@ -25,6 +25,10 @@ export const CARD_COLOURS: Record<string, CardColour> = {
   enthusiast: { name: "Flare", bg: [200, 40, 12], fg: [255, 248, 236], label: [255, 214, 180] },
 };
 
+/** The finish a card wears: the one they picked while Pro runs, else their type's own. */
+export const finishFor = (u: { proUntil?: Date | null; cardFinish?: string | null } | null, typeKey: string, now = Date.now()): string =>
+  u?.cardFinish && Object.hasOwn(CARD_COLOURS, u.cardFinish) && u.proUntil && u.proUntil.getTime() > now ? u.cardFinish : typeKey;
+
 export const colourFor = (typeKey: string): CardColour => CARD_COLOURS[typeKey] ?? CARD_COLOURS.loyalist;
 export const rgb = (c: RGB) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 export const hex = (c: RGB) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();

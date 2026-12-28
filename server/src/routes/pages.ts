@@ -153,6 +153,8 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>
 <p>We count which days you open the app and where you first came from (for example a friend's invite link), to understand how Chili grows. If your phone sends Apple's crash and performance reports, we keep those for a few weeks to fix bugs; they contain app details, not your data. None of this is used for ads or shared with anyone.</p>
+<h2>Chili Pro</h2>
+<p>Apple takes the payment and handles refunds; we never see your card. We keep which plan you have, its price and when it runs until, so your card finish works in Apple Wallet and we know how many people have Pro.</p>
 <h2>Services we use</h2>
 <p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places, Google Places for photos of venues (we send Google the place name and location, never anything about you), and Google Gemini to read receipts the phone couldn't. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
 <h2>What we don't do</h2>

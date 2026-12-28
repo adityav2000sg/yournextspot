@@ -110,6 +110,10 @@ model User {
   username               String?         @unique
   // Set when they confirm it on the "yours for good" screen (1.3.6+). Until then (1.3.5 saves) it can still change.
   usernameLockedAt       DateTime?
+  // Chili Pro runs until then (lib/pro.ts), and the card finish they picked with it (a key of lib/cardColours.ts).
+  proUntil               DateTime?
+  cardFinish             String?
+  proSubscriptions       ProSubscription[]
   // Activity: items newer than this are "unseen".
   activitySeenAt         DateTime?
   // Where they came from, sent once by the app on first open: invite, guest, list, city, hottakes, venue, showdown,
@@ -771,6 +775,23 @@ model Crew {
   members    CrewMember[]
   places     CrewPlace[]
   links      CrewLink[]
+}
+
+/// A Chili Pro subscription, as the App Store last signed it (lib/pro.ts). priceMilli is thousandths of the currency.
+model ProSubscription {
+  originalId String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  productId  String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  signedAt   DateTime
+  trial      Boolean
+  priceMilli Int?
+  currency   String?
+  sandbox    Boolean
+
+  @@index([userId])
 }
 
 /// A member's link into a crew, for a group chat: anyone who opens it joins the crew and becomes the sender's friend.

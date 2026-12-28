@@ -121,7 +121,7 @@ enum MonthRecap {
     private static let legacyID = "chili-recap"
 
     /// Rescheduled every time you leave the app, so it always carries this month's final numbers.
-    static func schedule(visits: [Visit]) {
+    @MainActor static func schedule(visits: [Visit]) {
         guard !AppConfig.demo else { return }
         let center = UNUserNotificationCenter.current()
         let cal = Calendar.current
@@ -166,6 +166,11 @@ enum MonthRecap {
         if hotTakes {
             c.title = String(localized: "\(WrappedData.title(year)) are in.")
             c.body = String(localized: "\(yearSpots) spots, one year. Pull up a chair.")
+        }
+        // On 1 November it's the year's top five, when countries have bests to put head to head.
+        if cal.component(.month, from: month.start) == 10, Experience.allCases.contains(where: { !YearFinal.run($0, store: .shared).over }) {
+            c.title = String(localized: "Time to pick your \(String(year)) top five.")
+            c.body = String(localized: "Your best from each country, head to head.")
         }
         c.sound = .default
         c.threadIdentifier = "recap"

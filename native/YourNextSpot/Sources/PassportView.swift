@@ -22,6 +22,8 @@ struct PassportView: View {
     @State private var data: (key: String, d: PassportData)?
     /// Best dishes, worked out with the rest (reading every order on every scroll frame added up with thousands of visits).
     @State private var dishes: (key: String, list: [BestDish])?
+    /// November and December: countries' bests are level and waiting for a winner.
+    @State private var finalOpen = false
     private var dataKey: String {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
@@ -67,6 +69,7 @@ struct PassportView: View {
                         } else if WrappedData.teaser {
                             HotTakesBand(year: Calendar.current.component(.year, from: .now), ready: false) {}.gapAbove(32)
                         }
+                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         Group {
                             EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -111,6 +114,7 @@ struct PassportView: View {
             .background(Theme.ground)
             .task(id: dataKey) {
                 data = (dataKey, PassportData.make(filter, store: store))
+                finalOpen = !YearFinal.kinds(store: store).isEmpty
                 dishes = (dataKey, BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store))
             }
             .task(id: store.spotCount) { await types.load() }

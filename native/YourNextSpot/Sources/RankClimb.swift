@@ -6,8 +6,10 @@ import SwiftUI
 /// (a good verdict, at least three others of the kind); a Meh never climbs.
 struct RankClimb: View {
     let place: Place
-    /// Your ranking of this kind, with the new place in it.
+    /// Your ranking of this kind in this country, with the new place in it.
     let ranked: [Place]
+    /// The country it's ranked in, once there's more than one.
+    var country: String? = nil
     /// Start when this turns true.
     var go: Bool
     var tint: Color = .white
@@ -38,7 +40,7 @@ struct RankClimb: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(place.experience.rankingTitle).font(.system(.subheadline, weight: .semibold)).opacity(0.8)
+                Text(place.experience.rankingTitle.inCountry(country)).font(.system(.subheadline, weight: .semibold)).opacity(0.8)
                 Spacer()
                 Text(landed ? String(localized: "#\(target + 1) of \(ranked.count)") : " ")
                     .font(.system(.subheadline, weight: .semibold)).monospacedDigit()

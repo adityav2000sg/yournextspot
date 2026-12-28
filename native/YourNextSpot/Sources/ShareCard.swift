@@ -52,11 +52,9 @@ struct ShareCardContent: Identifiable {
     static func make(place: Place, visit: Visit?, store: Store) -> ShareCardContent {
         // The kind it's saved as (a tea house re-filed as a café), not whatever the map said.
         let kind = visit?.place.experience ?? store.places.first { $0.id == place.id }?.experience ?? place.experience
-        let ranked = store.ranked(kind)
-        let pos = ranked.firstIndex { Outlet.same($0, place) }
-        let rank = pos.map { kind.rankLine($0 + 1, of: ranked.count) }
+        let s = store.standing(of: place, kind)
         return ShareCardContent(place: place, rating: visit?.rating, order: visit?.order,
-                                rankLine: ranked.count > 1 ? rank : nil,
+                                rankLine: s.flatMap { $0.list.count > 1 ? kind.rankLine($0.pos + 1, of: $0.list.count).inCountry($0.country) : nil },
                                 dateLine: visit?.visitDate.formatted(.dateTime.day().month(.wide).year()),
                                 // Chose the venue's photo as this spot's cover: the poster uses it too.
                                 photo: CoverPrefs.shared.usesVenue(place.id) ? nil : visit?.photoFiles.first.flatMap(Photos.load),

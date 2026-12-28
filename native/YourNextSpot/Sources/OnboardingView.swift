@@ -141,7 +141,7 @@ struct OnboardingView: View {
         case .rate: RateStep(pool: Array(places.prefix(3)), ratings: $ratings, next: {
                 if places.count > 1 { go(.rank) } else { podium = Array(places.prefix(1)); commit(); go(.reveal) }
             })
-        case .rank: RankStep(pool: Array(places.prefix(3)), podium: $podium, next: { commit(); go(.reveal) })
+        case .rank: RankStep(pool: Array(places.prefix(3)), ratings: ratings, podium: $podium, next: { commit(); go(.reveal) })
         case .reveal: RevealStep(places: mapped, podium: podium, next: { go(.diet) })
         case .diet: DietStep(next: { go(.friends) })
         case .friends: FriendsStep(next: { if session.user == nil { go(.save) } else { go(.save) } }, signIn: { signIn = true })
@@ -170,9 +170,9 @@ struct OnboardingView: View {
     /// Puts what you brought in on your map. The three you rated get your verdicts; the rest Solid (you went, it
     /// was fine); any of them can change later. Calendar finds keep their booking's date, so the calendar marks them done.
     private func commit() {
-        var rankedNext: [Experience: Int] = [:]
+        var rankedNext: [String: Int] = [:]
         var placedRank = Set<String>()
-        // The podium goes in last, each at its place in its own list (restaurants, cafés and bars rank apart).
+        // The podium goes in last, each at its place in its own list (each kind ranks apart, country by country).
         let ordered = found.filter { f in !podium.contains { $0.id == f.place.id } } + found.filter { f in podium.contains { $0.id == f.place.id } }
             .sorted { a, b in (podium.firstIndex { $0.id == a.place.id } ?? 0) < (podium.firstIndex { $0.id == b.place.id } ?? 0) }
         for f in ordered where !f.logged && !committed.contains(f.id) {
@@ -181,8 +181,9 @@ struct OnboardingView: View {
             let r: Rating = ratings[f.place.id] ?? (onPodium ? .goBack : .solid)
             var position: Int?
             if onPodium, placedRank.insert(f.place.id).inserted {
-                position = rankedNext[f.place.experience, default: 0]
-                rankedNext[f.place.experience, default: 0] += 1
+                let shelf = RankStep.shelf(f.place)
+                position = rankedNext[shelf, default: 0]
+                rankedNext[shelf, default: 0] += 1
             }
             let v = Visit(id: UUID().uuidString.lowercased(), place: f.place, visitDate: f.date, moment: "",
                           rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
@@ -837,10 +838,12 @@ private struct RateStep: View {
 
 // MARK: - 3. Which one wins?
 
-/// Chili's Better or worse, taught by doing it: two of your spots, tap the better one. Three spots take up to
-/// three rounds. The verdicts were set on the step before.
+/// How Chili ranks, taught by doing it: two of your spots, tap the better one. Three spots take up to three rounds.
+/// The verdicts were set on the step before, so only spots of one kind, in one country, with the same verdict are asked
+/// about; the rest fall into place by verdict.
 private struct RankStep: View {
     let pool: [Place]
+    let ratings: [String: Rating]
     @Binding var podium: [Place]
     var next: () -> Void
 
@@ -853,13 +856,32 @@ private struct RankStep: View {
     @State private var round = 1
 
     private var challenger: Place? { waiting.first }
-    private var rival: Place? { sorted.indices.contains((lo + hi) / 2) && lo < hi ? sorted[(lo + hi) / 2] : nil }
+    /// The ones already in order that the challenger can fairly be compared with, best first.
+    private var rivals: [Place] { challenger.map { c in sorted.filter { alike($0, c) } } ?? [] }
+    private var rival: Place? { let r = rivals; return lo < hi && r.indices.contains((lo + hi) / 2) ? r[(lo + hi) / 2] : nil }
+    /// Kind and country: each has a ranking of its own.
+    static func shelf(_ p: Place) -> String { p.experience.rawValue + "|" + Store.shared.countryKey(p) }
+    private func verdict(_ p: Place) -> Int { (ratings[p.id] ?? .goBack).rawValue }
+    private func alike(_ a: Place, _ b: Place) -> Bool { verdict(a) == verdict(b) && Self.shelf(a) == Self.shelf(b) }
+    /// Three alike take up to three rounds, two take one.
+    private var rounds: Int {
+        Dictionary(grouping: pool) { "\(verdict($0))|" + Self.shelf($0) }.values.reduce(0) { $0 + ($1.count == 3 ? 3 : $1.count - 1) }
+    }
+    /// The next one up. Nobody to compare it with: straight in, under everything with as good a verdict.
+    private func deal() {
+        while let c = challenger {
+            lo = 0; hi = rivals.count
+            if hi > 0 { return }
+            sorted.insert(c, at: sorted.firstIndex { verdict($0) < verdict(c) } ?? sorted.count)
+            waiting.removeFirst()
+        }
+    }
     private var deciding: Bool { challenger != nil && rival != nil }
 
     var body: some View {
         Group {
             if deciding, let a = challenger, let b = rival {
-                StepScaffold(kicker: String(localized: "Round \(round) of \(max(round, pool.count == 3 ? 3 : pool.count - 1))"), title: String(localized: "Which one wins?"),
+                StepScaffold(kicker: String(localized: "Round \(round) of \(max(round, rounds))"), title: String(localized: "Which one wins?"),
                              text: String(localized: "Tap the one you'd go back to first. This is how Chili ranks your spots.")) {
                     HStack(spacing: 12) {
                         contender(b)
@@ -898,7 +920,7 @@ private struct RankStep: View {
             started = true
             sorted = Array(pool.prefix(1))
             waiting = Array(pool.dropFirst())
-            lo = 0; hi = sorted.count
+            deal()
         }
     }
 
@@ -936,10 +958,12 @@ private struct RankStep: View {
             let mid = (lo + hi) / 2
             if p.id == a.id { hi = mid } else { lo = mid + 1 }
             if lo >= hi {
-                sorted.insert(a, at: lo)
+                let r = rivals
+                let at = lo < r.count ? sorted.firstIndex { $0.id == r[lo].id } : r.last.flatMap { l in sorted.firstIndex { $0.id == l.id } }.map { $0 + 1 }
+                sorted.insert(a, at: at ?? sorted.count)
                 Haptics.ranked()
                 waiting.removeFirst()
-                lo = 0; hi = sorted.count
+                deal()
             }
             picked = nil
             if deciding { round += 1 }

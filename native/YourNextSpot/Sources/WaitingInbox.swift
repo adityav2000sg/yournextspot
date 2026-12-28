@@ -319,6 +319,8 @@ struct WaitingRow: View {
     @ObservedObject private var answers = WaitingAnswers.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picked: Rating?
+    /// Put off once already: the way out is now Skip, so nothing can wait here for ever.
+    @State private var reopened = false
 
     private enum Stage { case ask, rate, rateLater, saved, leaving }
     private var stage: Stage {
@@ -432,7 +434,7 @@ struct WaitingRow: View {
         case .leaving:
             Button("Undo") { withAnimation(Weight.settle) { answers.undo(item) } }.buttonStyle(.textLink).tapTarget()
         case .rateLater:
-            Button("Rate") { answers.openRating(item) }.buttonStyle(.textLink).tapTarget()
+            Button("Rate") { reopened = true; answers.openRating(item) }.buttonStyle(.textLink).tapTarget()
         case .saved:
             TextLink(title: String(localized: "Add more")) { openSaved() }.tapTarget()
                 .accessibilityLabel("Add photos, dishes and the bill")
@@ -484,6 +486,11 @@ struct WaitingRow: View {
         }
     }
 
+    /// You were there and don't want to rate it: your yes stands, and it stops waiting.
+    private func skip() {
+        if case .invite(let o) = item.kind { OutingStore.shared.skip(o.id) } else { drop() }
+    }
+
     /// A calendar meal or a stay: never asked about again.
     private func drop() {
         guard case .rate(let place, _, let bookings, _) = item.kind else { return }
@@ -498,7 +505,10 @@ struct WaitingRow: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("How was it?").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                 Spacer(minLength: 12)
-                Button("Later") { answers.closeRating(item) }
+                Button(reopened ? "Skip" : "Later") {
+                    if reopened { withAnimation(Weight.settle) { skip() } }
+                    answers.closeRating(item)
+                }
                     .font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
                     .tapTarget().buttonStyle(.pressable)
                     .opacity(picked == nil ? 1 : 0).disabled(picked != nil)

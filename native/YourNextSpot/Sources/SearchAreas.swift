@@ -95,10 +95,11 @@ enum SearchWords {
         return nil
     }
 
-    /// Every word of the query appears in the name (folded, "&" as "and").
+    /// Every word of the query appears in the name (folded, "&" as "and"), or it sounds the same in another alphabet:
+    /// "makhmakha" finds "شاي مخمخة".
     static func nameMatches(_ name: String, _ q: String) -> Bool {
         let n = PlaceSearch.fold(normalise(name))
         let words = normalise(q).split(separator: " ").map { PlaceSearch.fold(String($0)) }.filter { !$0.isEmpty && $0 != "and" }
-        return !words.isEmpty && words.allSatisfy { n.contains($0) }
+        return (!words.isEmpty && words.allSatisfy { n.contains($0) }) || SpotNames.sounds(name, like: q)
     }
 }

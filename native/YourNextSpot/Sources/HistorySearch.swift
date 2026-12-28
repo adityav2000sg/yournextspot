@@ -30,7 +30,7 @@ enum HistorySearch {
     static func matching(_ raw: String, _ visits: [Visit], names: [String: String]) -> [Visit] {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return visits }
-        let exact = visits.filter { $0.place.name.localizedCaseInsensitiveContains(q) || reason($0, q, names) != nil
+        let exact = visits.filter { $0.place.name.localizedCaseInsensitiveContains(q) || SpotNames.sounds($0.place.name, like: q) || reason($0, q, names) != nil
             || $0.place.cuisine.localizedCaseInsensitiveContains(q) }
         let plain = PlainQuery(q)
         // One plain word that already found something: that's the answer.

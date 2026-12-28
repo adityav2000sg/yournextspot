@@ -1,3 +1,4 @@
+import type { Category } from "@prisma/client";
 import { z } from "zod";
 import { normName, type MatchPlace } from "./placeMatch.js";
 
@@ -67,12 +68,15 @@ export function shares(b: Bill): Share[] {
 export function outingAlert(fromName: string | null | undefined, placeName: string): { title: string; body: string } {
   const who = (fromName ?? "").trim().split(/\s+/)[0] || "A friend";
   const place = placeName.trim().length > 40 ? `${placeName.trim().slice(0, 39)}…` : placeName.trim() || "a spot";
-  return { title: `${who} logged ${place} with you`, body: "Add your rating and it's in your Passport too." };
+  return { title: `${who} logged ${place} with you`, body: "Were you there? Say yes, then rate it if you like." };
 }
 
 type DatedPlace = Pick<MatchPlace, "key" | "name" | "lat" | "lng"> & { applePlaceId?: string | null; visitDate: Date };
 
-function metres(a: DatedPlace, b: DatedPlace) {
+/** Enough of a place to tell whether two records mean the same one. */
+type SpotRef = { key?: string; name?: string; lat?: number | null; lng?: number | null };
+
+function metres(a: SpotRef, b: SpotRef) {
   if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return Infinity;
   const r = Math.PI / 180;
   const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
@@ -120,11 +124,13 @@ export type SharedPart = "place" | "date" | "time" | "bill" | "who";
 
 /** Which shared parts a save changed (the place, the day, the time of day), for "Priya changed the date". */
 export function sharedChanges(
-  outing: { place: { key?: string; name?: string }; visitDate: Date; moment: string | null },
-  visit: { key: string; name: string; visitDate: Date; moment: string | null },
+  outing: { place: SpotRef; visitDate: Date; moment: string | null },
+  visit: SpotRef & { visitDate: Date; moment: string | null },
 ): SharedPart[] {
   const out: SharedPart[] = [];
-  if (outing.place.key !== visit.key || outing.place.name !== visit.name) out.push("place");
+  // The same spot under another id (someone linked a visit they'd logged from another search) isn't a new place.
+  const alias = outing.place.key !== visit.key && normName(outing.place.name ?? "") === normName(visit.name ?? "") && metres(outing.place, visit) < 200;
+  if (!alias && (outing.place.key !== visit.key || outing.place.name !== visit.name)) out.push("place");
   if (outing.visitDate.getTime() !== visit.visitDate.getTime()) out.push("date");
   if ((outing.moment ?? null) !== (visit.moment ?? null)) out.push("time");
   return out;
@@ -132,10 +138,33 @@ export function sharedChanges(
 
 /** Did a save change a part everyone shares? */
 export function sharedChanged(
-  outing: { place: { key?: string; name?: string }; visitDate: Date; moment: string | null },
-  visit: { key: string; name: string; visitDate: Date; moment: string | null },
+  outing: { place: SpotRef; visitDate: Date; moment: string | null },
+  visit: SpotRef & { visitDate: Date; moment: string | null },
 ): boolean {
   return sharedChanges(outing, visit).length > 0;
+}
+
+type PlaceFields = {
+  customName: string | null; customCategory: Category | null; customCuisine: string | null; customArea: string | null;
+  city: string | null; country: string | null; lat: number | null; lng: number | null; applePlaceId: string | null;
+};
+
+/**
+ * What the others' records take from an edit: only the parts that changed. Moving the day never touches the place, and
+ * what kind of place it is (café, restaurant, bar) decides whose ranking it's in, so it only comes along with a
+ * different place. Before, changing the day turned a friend's café into a restaurant if your copy said so.
+ */
+export function spreadPatch(
+  what: SharedPart[], oldKey: string | undefined, visit: PlaceFields & { visitDate: Date; moment: string | null },
+): Partial<PlaceFields> & { visitDate?: Date; moment?: string | null } {
+  return {
+    ...(what.includes("date") ? { visitDate: visit.visitDate } : {}),
+    ...(what.includes("time") ? { moment: visit.moment } : {}),
+    ...(!what.includes("place") ? {} : oldKey && oldKey === visit.applePlaceId ? { customName: visit.customName } : {
+      customName: visit.customName, customCategory: visit.customCategory, customCuisine: visit.customCuisine, customArea: visit.customArea,
+      city: visit.city, country: visit.country, lat: visit.lat, lng: visit.lng, applePlaceId: visit.applePlaceId,
+    }),
+  };
 }
 
 /** The stored "what changed" back as a list, known parts only. */

@@ -366,7 +366,8 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   const token = stale ? signToken({ userId: user.id, email: user.email }, "180d") : undefined;
   markActive(user.id);
   // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
-  const invitedCount = await invitedCountOf(user.id);
+  // Only a count, so if it fails the rest of the profile still loads (the app keeps the count it had).
+  const invitedCount = await invitedCountOf(user.id).catch((e) => { console.error("invitedCount failed", e); return undefined; });
   res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
 });
 

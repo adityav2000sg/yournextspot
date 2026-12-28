@@ -251,7 +251,8 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
             reload()
             return .done
         }
-        if Self.isFood(first) { return .spot(Place(item: first)) }
+        // You named it, so a food market opens too: some cafés are filed as one.
+        if Self.isFood(first) || first.pointOfInterestCategory == .foodMarket { return .spot(Place(item: first)) }
         query = ""
         setArea(c.title, item: first)
         return .done

@@ -266,17 +266,19 @@ struct RatingSlider: View {
                     .overlay(HeatShimmer(level: rating.rawValue - 1, still: still).clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)))
             )
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { v in
-                        if drag == nil { onTouch?() }
-                        let nx = min(max(v.location.x - 20 - thumb / 2, 0), w - thumb)
-                        withAnimation(.interactiveSpring) { drag = nx }
-                        let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
-                        if r != rating { withAnimation(.easeInOut(duration: 0.35)) { rating = r }; pulse += 1 }
-                    }
-                    .onEnded { _ in withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?() }
-            )
+            // Sideways moves the slider and a tap picks a spot on it. Up and down belongs to the page:
+            // scrolling past the card must never change a verdict.
+            .gesture(SlidePan { at in
+                if drag == nil { onTouch?() }
+                move(to: at, step: step, end: w - thumb)
+            } onEnd: {
+                withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?()
+            })
+            .onTapGesture(coordinateSpace: .local) { at in
+                onTouch?()
+                move(to: at.x, step: step, end: w - thumb)
+                withAnimation(.spring(duration: 0.35, bounce: 0.3)) { drag = nil }; onSettle?()
+            }
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
             .sensoryFeedback(trigger: rating) { _, r in Self.thump(r) }
         }
@@ -293,6 +295,42 @@ struct RatingSlider: View {
             @unknown default: nil
             }
             if let next { withAnimation(.easeInOut(duration: 0.35)) { rating = next }; pulse += 1 }
+        }
+    }
+
+    private func move(to at: CGFloat, step: CGFloat, end: CGFloat) {
+        let nx = min(max(at - 20 - 15, 0), end)
+        withAnimation(.interactiveSpring) { drag = nx }
+        let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
+        if r != rating { withAnimation(.easeInOut(duration: 0.35)) { rating = r }; pulse += 1 }
+    }
+}
+
+/// A pan that only begins when the finger moves sideways, so the page underneath keeps its scroll.
+private struct SlidePan: UIGestureRecognizerRepresentable {
+    var onMove: (CGFloat) -> Void
+    var onEnd: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let g = UIPanGestureRecognizer()
+        g.delegate = context.coordinator
+        g.maximumNumberOfTouches = 1
+        return g
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
+        switch g.state {
+        case .began, .changed: onMove(context.converter.localLocation.x)
+        case .ended, .cancelled: onEnd()
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let p = g as? UIPanGestureRecognizer else { return false }
+            let v = p.velocity(in: p.view)
+            return abs(v.x) > abs(v.y)
         }
     }
 }

@@ -129,6 +129,16 @@ struct TypeHero<Accessory: View>: View {
         ZStack(alignment: .topLeading) {
             TypeArt(key: key, card: card, onTone: { artDark = $0 })
                 .frame(height: height)
+                // On a narrow phone the ring runs behind the words, so it's quietened there and the words stay readable.
+                .overlay {
+                    if UIScreen.main.bounds.width < 390 {
+                        let shade = (artDark ?? (scheme == .dark)) ? Color.black : Color.white
+                        LinearGradient(stops: [.init(color: shade.opacity(0.72), location: 0), .init(color: shade.opacity(0.6), location: 0.45),
+                                               .init(color: shade.opacity(0), location: 0.72)], startPoint: .leading, endPoint: .trailing)
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0.12), .init(color: .black, location: 0.34)], startPoint: .top, endPoint: .bottom))
+                            .allowsHitTesting(false)
+                    }
+                }
                 // Fade the art itself away: the page shows through, no band drawn over it.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
                                              .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))

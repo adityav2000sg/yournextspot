@@ -620,7 +620,6 @@ struct LogVisitView: View {
             if let b = v.bill { loadSplit(b) }
             keptPhotos = v.photoFiles
             keptVideos = v.videoFiles
-            rank = store.ranked(spot.experience).firstIndex { Outlet.same($0, spot) }
         } else if let o = joining {
             // Their shared visit: the day, the time of day and who came are already set. The rating's yours.
             answers = spot.experience.questions.map { _ in "" }
@@ -652,6 +651,7 @@ struct LogVisitView: View {
 
     /// A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list.
     private func setKind(_ e: Experience) {
+        guard e != spot.experience else { return }
         let old = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
         withAnimation(Weight.settle) {
             kind = e
@@ -847,7 +847,7 @@ struct LogVisitView: View {
             }
             CardBox(padding: 18) {
                 VStack(alignment: .leading, spacing: 10) {
-                    RankCompare(place: spot, rank: $rank).id(spot.experience)
+                    RankCompare(place: spot, verdict: rating, editing: editing?.id, rank: $rank).id(spot.experience)
                     Button("Not the same kind of place?") { choosingKind = true }
                         .font(Typo.caption.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 32)
                 }
@@ -1205,7 +1205,7 @@ struct MomentView: View {
 
                 // The Drop: a new place climbs your ranking to where it landed.
                 if climbs {
-                    RankClimb(place: place, ranked: store.ranked(place.experience), go: stage >= 2)
+                    RankClimb(place: place, ranked: standing?.list ?? [], country: standing?.country, go: stage >= 2)
                         .padding(.top, 18)
                         .opacity(stage >= 2 ? 1 : 0)
                 }
@@ -1358,8 +1358,10 @@ struct MomentView: View {
 
     /// Worked out once, so the climb doesn't vanish if the ranking shifts while you look at it.
     @State private var climbFrozen: Bool?
+    /// Where it stands among your spots of its kind in its country.
+    private var standing: Standing? { store.standing(of: place, place.experience) }
     private var climbs: Bool {
-        climbFrozen ?? (result.firstTime && RankClimb.worthShowing(rating: visit.rating, place: place, ranked: store.ranked(place.experience)))
+        climbFrozen ?? (result.firstTime && RankClimb.worthShowing(rating: visit.rating, place: place, ranked: standing?.list ?? []))
     }
 
     /// The poster says exactly what the scoreboard says.
@@ -1383,12 +1385,12 @@ struct MomentView: View {
     /// The best news this log made (see MomentHeadline).
     private var headline: MomentHeadline {
         let e = place.experience
-        let ranked = store.ranked(e)
+        let s = standing
         let c = store.city(for: place)
         return MomentHeadline.make(.init(
             rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
             newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: e,
-            rankPos: ranked.firstIndex(where: { Outlet.same($0, place) }) ?? rank.map { $0 - 1 }, rankedCount: ranked.count,
+            rankPos: s?.pos ?? rank.map { $0 - 1 }, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
             here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
             moment: visit.moment, with: visit.with, vibes: visit.vibes))
     }
@@ -1396,11 +1398,11 @@ struct MomentView: View {
     /// Four facts about what this visit just did. Always four, so the grid never looks half-empty.
     private var tiles: [Tile] {
         let e = place.experience
-        let ranked = store.ranked(e)
         var out: [Tile] = []
-        if let pos = ranked.firstIndex(where: { Outlet.same($0, place) }) {
-            out.append(Tile(value: "#\(pos + 1)", label: ranked.count > 1 ? e.ofYours(ranked.count) : e.yourFirst, icon: "trophy.fill",
-                            poster: ranked.count > 1 ? e.rankLine(pos + 1, of: ranked.count) : "#\(pos + 1) " + e.yourFirst))
+        if let s = standing {
+            let n = s.list.count
+            out.append(Tile(value: "#\(s.pos + 1)", label: (n > 1 ? e.ofYours(n) : e.yourFirst).inCountry(s.country), icon: "trophy.fill",
+                            poster: (n > 1 ? e.rankLine(s.pos + 1, of: n) : "#\(s.pos + 1) " + e.yourFirst).inCountry(s.country)))
         } else if let rank {
             out.append(Tile(value: "#\(rank)", label: e.amongYours, icon: "trophy.fill", poster: "#\(rank) " + e.amongYours))
         }

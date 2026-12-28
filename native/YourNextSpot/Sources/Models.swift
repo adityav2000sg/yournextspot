@@ -543,7 +543,10 @@ final class Store: ObservableObject {
         var ranked: [Experience: [Place]] = [:]
         var stamps: [AreaStamp]?
         var firsts: [Visit]?
-        func visitsChanged() { firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
+        /// Each brand's best verdict, and the country each city is in (for spots saved without one).
+        var best: [String: Rating]?
+        var cityCountry: [String: String]?
+        func visitsChanged() { best = nil; cityCountry = nil; firsts = nil; byPlace = nil; cities = nil; places = nil; placeByID = nil; ranked = [:]; stamps = nil }
         func placesChanged() { cities = nil; places = nil; placeByID = nil }
     }
     private let memo = Memo()
@@ -660,7 +663,7 @@ final class Store: ObservableObject {
         lists = snapLists
         for id in nowL.keys where thenL[id] == nil { enqueue(.deleteList(id)) }
         for (id, l) in thenL where nowL[id] != l { enqueue(.putList(id)) }
-        rankings = snap.rankings
+        if rankings != snap.rankings { rankings = snap.rankings; enqueue(.putRankings) }
         save()
     }
 
@@ -828,7 +831,31 @@ final class Store: ObservableObject {
         .sorted { $0.earned > $1.earned }
     }
 
-    /// Your places of one kind, best first (Beli-style ranking, falling back to verdicts).
+    /// The best verdict you've given a place, at any of its outlets. Never again when you haven't been.
+    func bestVerdict(_ p: Place) -> Rating {
+        if memo.best == nil {
+            var b: [String: Rating] = [:]
+            for v in visits { let k = Outlet.key(v.place); if (b[k]?.rawValue ?? 0) < v.rating.rawValue { b[k] = v.rating } }
+            memo.best = b
+        }
+        return memo.best?[Outlet.key(p)] ?? .never
+    }
+
+    /// The country a spot ranks in, as a code ("GB"). A spot saved without one takes it from the map (Singapore, Hong
+    /// Kong) or from your other spots in its city; "" when there's no telling, and those rank among themselves.
+    func countryKey(_ p: Place) -> String {
+        let c = p.country.trimmingCharacters(in: .whitespaces).uppercased()
+        if !c.isEmpty { return c }
+        if let state = Place.cityState(country: "", lat: p.lat, lng: p.lng), let code = Place.cityStates.first(where: { $0.value == state })?.key { return code }
+        if memo.cityCountry == nil {
+            memo.cityCountry = Dictionary(visits.filter { !$0.place.country.isEmpty && !$0.place.cityName.isEmpty }
+                .map { ($0.place.cityName, $0.place.country.uppercased()) }, uniquingKeysWith: { a, _ in a })
+        }
+        return p.cityName.isEmpty ? "" : memo.cityCountry?[p.cityName] ?? ""
+    }
+
+    /// Your places of one kind, best first: by verdict, then in the order you gave them (see RankOrder). Across
+    /// countries this is only a merge; the numbers shown are per country (see `standing`).
     func ranked(_ e: Experience) -> [Place] {
         if let r = memo.ranked[e] { return r }
         let r = workOutRanked(e)
@@ -857,12 +884,19 @@ final class Store: ObservableObject {
         // Same verdict? Then by name, so the order is the same every time (a dictionary has no order of its own).
         let rest = best.filter { !placed.contains($0.key) }.values
             .sorted { $0.1.rawValue != $1.1.rawValue ? $0.1.rawValue > $1.1.rawValue : $0.0.name < $1.0.name }.map(\.0)
-        return ranked + rest
+        return RankOrder.byVerdict(ranked + rest) { best[Outlet.key($0)]?.1.rawValue ?? 0 }
+    }
+
+    /// The year's top five, answered: the picks take the order you chose, and each country keeps its own.
+    func settleTopFive(_ e: Experience, picks: [String]) {
+        rankings[e.rawValue] = RankOrder.settle(ranked(e).map { (id: $0.id, country: countryKey($0)) }, picks: picks)
+        enqueue(.putRankings)
     }
 
     // MARK: Writing (always local first, then queued for sync)
 
-    /// Saves a visit. Returns facts for the celebration screen.
+    /// Saves a visit. Returns facts for the celebration screen. `rankPosition` is its place, from 0, among your other
+    /// spots of its kind in its country.
     @discardableResult
     func log(_ visit: Visit, rankPosition: Int?) -> LogResult {
         let area = visit.place.areaName
@@ -874,13 +908,20 @@ final class Store: ObservableObject {
         visits.append(visit)
         visits.sort { $0.visitDate > $1.visitDate }
         if let rankPosition {
-            var order = ranked(visit.place.experience).filter { !Outlet.same($0, visit.place) }.map(\.id)
-            order.insert(visit.place.id, at: min(rankPosition, order.count))
-            rankings[visit.place.experience.rawValue] = order
+            let e = visit.place.experience, country = countryKey(visit.place)
+            let others = ranked(e).filter { !Outlet.same($0, visit.place) }
+            let home = others.indices.filter { countryKey(others[$0]) == country }
+            // Right before the spot it beat, or right after the last one in its country.
+            let at = rankPosition < home.count ? home[max(0, rankPosition)] : home.last.map { $0 + 1 } ?? others.count
+            var order = others.map(\.id)
+            order.insert(visit.place.id, at: at)
+            rankings[e.rawValue] = order
+            if let i = visits.firstIndex(where: { $0.id == visit.id }), let s = standing(of: visit.place, e) { visits[i].rank = s.pos + 1 }
         }
         if wantToGo.contains(visit.place) { setHitList(visit.place, on: false) }
         if cityID.isEmpty || !cities.contains(where: { $0.id == cityID }) { cityID = visit.place.cityKey }
         enqueue(.putVisit(visit.id))
+        if rankPosition != nil { enqueue(.putRankings) }
         Trips.shared.logged(visit.place)
         CheckIn.noteLog()
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
@@ -1002,7 +1043,7 @@ final class Store: ObservableObject {
         if let old {
             rankings[old.rawValue]?.removeAll { $0 == id }
             if rankings[e.rawValue] != nil, !(rankings[e.rawValue]!.contains(id)) { rankings[e.rawValue]!.append(id) }
-            save()
+            enqueue(.putRankings)
         }
     }
 
@@ -1272,10 +1313,13 @@ final class Store: ObservableObject {
         case block(String), unblock(String), unfriend(String)
         /// Who came along (friends tagged by id, other names) and the bill, for a visit: sent after the visit itself.
         case tagOuting(String)
+        /// Your ranking's order, whole.
+        case putRankings
         var target: String {
             switch self {
             case .putVisit(let id), .deleteVisit(let id): "v:" + id
             case .tagOuting(let id): "o:" + id
+            case .putRankings: "r:order"
             case .putList(let id), .deleteList(let id): "l:" + id
             case .block(let id), .unblock(let id), .unfriend(let id): "f:" + id
             }
@@ -1379,6 +1423,8 @@ final class Store: ObservableObject {
                 Task { _ = await OutingStore.shared.get(shared) }
             }
             return status
+        case .putRankings:
+            return try await API.send("PUT", "/rankings", body: RankingsBody(rankings: rankings))
         case .deleteVisit(let id):
             return try await API.send("DELETE", "/visits/\(id)")
         case .putList(let id):
@@ -1538,6 +1584,8 @@ final class Store: ObservableObject {
             struct LR: Decodable { let lists: Lossy<ListDTO.Out> }
             let vr: VR = try await API.call("GET", "/visits")
             let lr: LR = try await API.call("GET", "/lists")
+            // Not there on an older server: this phone's order stands.
+            let order: RankingsBody? = try? await API.call("GET", "/rankings")
             guard owner == who else { return }   // signed out or switched account while this was loading
             // What's still on its way up, worked out now, after the wait: something logged during it is kept.
             let waiting = Set(pending.map(\.target)).union(rejected)
@@ -1574,7 +1622,10 @@ final class Store: ObservableObject {
             lists = lr.lists.items.filter { !($0.clientKey == Self.hitListKey && !$0.isEditor) && !waiting.contains("l:" + $0.localID) }
                 .map(\.spotList) + local
             await pullFriends()
+            if let order, !waiting.contains(PendingOp.putRankings.target) { takeRankings(order.rankings ?? [:]) }
             rebuildRankings()
+            // The server has never had your order (or lost it): it gets this phone's.
+            if let order, order.rankings == nil, rankings.values.contains(where: { !$0.isEmpty }) { enqueue(.putRankings) }
             save()
             if waitForPhotos { await PhotoSync.shared.run(download: true) } else { Task { await PhotoSync.shared.run(download: true) } }
         } catch {}   // signed out on the server: already dealt with (API.raw)
@@ -1612,7 +1663,19 @@ final class Store: ObservableObject {
         save()
     }
 
-    /// Rankings come back as numbers on each visit; turn them into an order.
+    /// `rankings` is nil when the server has none yet.
+    private struct RankingsBody: Codable { var rankings: [String: [String]]? }
+
+    /// The order from the server, from whichever phone you ranked on last. Spots only this phone has placed go on the end.
+    private func takeRankings(_ theirs: [String: [String]]) {
+        for (k, order) in theirs where !order.isEmpty {
+            let known = Set(order)
+            let next = order + (rankings[k] ?? []).filter { !known.contains($0) }
+            if rankings[k] != next { rankings[k] = next }
+        }
+    }
+
+    /// An account from before the order was kept: ranks come back as numbers on each visit; turn them into an order.
     private func rebuildRankings() {
         for e in Experience.allCases where rankings[e.rawValue]?.isEmpty ?? true {
             let ranked = visits.filter { $0.place.experience == e && $0.rank != nil }.sorted { $0.rank! < $1.rank! }
@@ -1673,6 +1736,7 @@ final class Store: ObservableObject {
             visits.append(v)
         }
         visits.sort { $0.visitDate > $1.visitDate }
+        if targets.contains(PendingOp.putRankings.target) { rankings = s.rankings }
         if targets.contains("l:" + Self.hitListKey) { wantToGo = s.wantToGo + wantToGo.filter { !s.wantToGo.contains($0) } }
         for l in s.lists where targets.contains("l:" + l.id) {
             lists.removeAll { $0.id == l.id }
@@ -1842,12 +1906,14 @@ final class Store: ObservableObject {
                 lists.append(l); newLists += 1; ops.append(.putList(l.id))
             }
         }
+        let before = rankings
         for (k, order) in ranks {
             let mine = rankings[k] ?? []
             let known = Set(mine)
             let more = order.filter { !known.contains($0) }
             if !more.isEmpty { rankings[k] = mine + more }
         }
+        if rankings != before { ops.append(.putRankings) }
         let targets = Set(ops.map(\.target))
         pending.removeAll { targets.contains($0.target) }
         pending += ops

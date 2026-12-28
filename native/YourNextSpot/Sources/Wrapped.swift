@@ -19,7 +19,7 @@ struct WrappedData {
     let critic: String
     let crew: (name: String, visits: Int)?
     let split: [(Experience, Int)]
-    /// The year's best three: best verdict, then most visits, then the latest. For the share card.
+    /// The year's best three: best verdict, then your ranking, then most visits. For the share card.
     var top3: [(place: Place, visits: Int, rating: Rating)] = []
     /// The same order, five deep: for the Hot Takes page.
     var top5: [(place: Place, visits: Int, rating: Rating)] = []
@@ -68,12 +68,17 @@ struct WrappedData {
         let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
         let crew = top(vs.flatMap { store.companyNames($0) })
         let split = Experience.allCases.map { e in (e, vs.filter { $0.place.experience == e }.count) }
+        var place: [String: Int] = [:]
+        for e in Experience.allCases { for (i, p) in store.ranked(e).enumerated() { place[Outlet.key(p)] = i } }
         let ranked: [(place: Place, visits: Int, rating: Rating)] = byPlace.values.compactMap { g in
             guard let latest = g.max(by: { $0.visitDate < $1.visitDate }) else { return nil }
             return (place: latest.place, visits: g.count, rating: g.map(\.rating).max { $0.rawValue < $1.rawValue } ?? latest.rating)
         }
         .sorted { a, b in
             if a.rating != b.rating { return a.rating.rawValue > b.rating.rawValue }
+            // Level on verdict: the order you gave them (the November top five included), then the one you kept going to.
+            let x = place[Outlet.key(a.place)] ?? .max, y = place[Outlet.key(b.place)] ?? .max
+            if x != y { return x < y }
             if a.visits != b.visits { return a.visits > b.visits }
             return a.place.name < b.place.name
         }

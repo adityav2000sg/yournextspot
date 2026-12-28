@@ -19,6 +19,8 @@ struct MySpotsView: View {
     @State private var taps = 0
     /// The ranking cut to one occasion ("Date night"): only spots you tagged with it, still in your order.
     @State private var occasion: String?
+    /// The ranking's country: nil until you pick (it opens on the one you're in), "" for everywhere.
+    @State private var countryPick: String?
     /// Swiped: the spot going onto a list, or the card being shared.
     @State private var saving: Place?
     @State private var sharing: ShareCardContent?
@@ -187,6 +189,17 @@ struct MySpotsView: View {
         return occasionsHere.first { $0.word == occasion }
     }
 
+    /// The country the ranking shows. A ranking is per country, so with spots in several it opens on where you are.
+    /// Nil: everywhere (one country only, or a city or area is already picked).
+    private var country: String? {
+        guard mode == .spots, order == .ranked, filter.city == nil, filter.area == nil else { return nil }
+        let all = store.rankedCountries(kind)
+        guard all.count > 1, countryPick != "" else { return nil }
+        if let countryPick, all.contains(countryPick) { return countryPick }
+        let here = store.visits.first { $0.place.cityKey == store.city.id }.map { store.countryKey($0.place) }
+        return here.flatMap { all.contains($0) ? $0 : nil } ?? all[0]
+    }
+
     /// "Best for date night", "Best with friends", "Best solo".
     static func bestFor(_ word: String) -> String {
         // The words everyone has are whole phrases, so each can be translated as one.
@@ -217,11 +230,13 @@ struct MySpotsView: View {
                 if kinds.count > 1 { pills }
                 verdictBar
                 if !filter.isEmpty { activeChips }
+                if mode == .spots, order == .ranked, filter.city == nil, filter.area == nil, store.rankedCountries(kind).count > 1 { countryRow }
                 if mode == .spots, order == .ranked, !occasionsHere.isEmpty { occasionRow }
 
                 if mode == .spots {
                     let cut = picked
-                    let list = rows(visits).filter { cut?.spots.contains($0.id) ?? true }
+                    let country = self.country
+                    let list = rows(visits).filter { r in (cut?.spots.contains(r.id) ?? true) && (country == nil || store.countryKey(r.place) == country) }
                     header(summary(list.count))
                     if let cut {
                         Text(Self.bestFor(cut.word))
@@ -254,6 +269,7 @@ struct MySpotsView: View {
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
             .animation(.easeOut(duration: 0.2), value: mode)
             .animation(.easeOut(duration: 0.2), value: picked?.word)
+            .animation(.easeOut(duration: 0.2), value: country)
             .readableColumn()
         }
         .scrollDismissesKeyboard(.immediately)
@@ -477,6 +493,27 @@ struct MySpotsView: View {
         }
         .scrollClipDisabled()
         .padding(.horizontal, -Theme.margin)
+    }
+
+    /// One country's ranking at a time, or everywhere.
+    private var countryRow: some View {
+        let on = country
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(store.rankedCountries(kind), id: \.self) { c in
+                    Button { countryPick = c } label: { Chip(text: Store.countryName(c), selected: on == c) }
+                        .buttonStyle(.pressable)
+                        .accessibilityAddTraits(on == c ? .isSelected : [])
+                }
+                Button { countryPick = "" } label: { Chip(text: String(localized: "Everywhere"), selected: on == nil) }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(on == nil ? .isSelected : [])
+            }
+            .padding(.horizontal, Theme.margin)
+        }
+        .scrollClipDisabled()
+        .padding(.horizontal, -Theme.margin)
+        .transition(.opacity)
     }
 
     /// What you went for: tap one to see only the spots you tagged with it, in your ranking's order; tap it again for all.

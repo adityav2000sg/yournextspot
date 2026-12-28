@@ -103249,6 +103249,122 @@
         }
       }
     },
+    "You're only asked about spots with the same verdict, in the same country.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo te preguntamos por sitios con el mismo veredicto y en el mismo país."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só perguntamos sobre lugares com o mesmo veredito, no mesmo país."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só te perguntamos sobre sítios com o mesmo veredicto, no mesmo país."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pytamy tylko o miejsca z tym samym werdyktem, w tym samym kraju."
+          }
+        }
+      }
+    },
+    "Your %@ top five": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu top 5 de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu top 5 de %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu top 5 de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje top 5 roku %@"
+          }
+        }
+      }
+    },
+    "Your best from each country, head to head.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo mejor de cada país, frente a frente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os melhores de cada país, frente a frente."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os melhores de cada país, frente a frente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najlepsze z każdego kraju, jeden na jednego."
+          }
+        }
+      }
+    },
+    "Time to pick your %@ top five.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca elegir tu top 5 de %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora de escolher seu top 5 de %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na hora de escolheres o teu top 5 de %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czas wybrać swoje top 5 roku %@."
+          }
+        }
+      }
+    },
     "Add someone": {
       "extractionState": "manual",
       "localizations": {

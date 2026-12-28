@@ -6,6 +6,8 @@ import { prisma } from "../prisma.js";
 import { env } from "../env.js";
 import { bestPlaces } from "../lib/friendStats.js";
 import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
+import { crewLinkPeek } from "./crews.js";
+import { crewToken } from "../lib/crewLinks.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { guestLinkExpired } from "../lib/outings.js";
 
@@ -123,7 +125,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 17 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 28 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
@@ -146,7 +148,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>Just me visits, usernames and search</h2>
 <p>A visit marked "Just me" is never shown to anyone else or counted anywhere they can see: not on your Passport for friends, the friends feed, leaderboards, picks, shared visits or public pages. If you pick a username (once you confirm it, it cannot be changed), people signed in to Chili can find you by it or by your name and send you a friend request. They see your name and username, nothing else until you accept. Without a username you don't appear in search. Muting a friend hides their visits from your feed and stops their alerts; they aren't told.</p>
 <h2>Likes, comments, crews and shared lists</h2>
-<p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
+<p>Likes and comments you leave on a friend's visit are seen by that friend and their friends who can see the visit. Crews and lists you build with friends are seen by the people in them. A crew link lets anyone who has it see the crew's name, how many people are in it and the sender's first name, and join it as the sender's friend. It stops working after 30 days, or sooner if someone in the crew turns it off. Comments and names are checked for offensive words before they're saved, and anything reported is reviewed.</p>
 <h2>Pages you choose to share</h2>
 <p>If you share a list or your Hot Takes, anyone with that link can see what's on it: place names and areas, and for Hot Takes your first name and the counts on your card. Never your dates, notes, photos or who you went with. City pages and "Loved on Chili" venue pages only show places that at least three different people rated highly, never who they were.</p>
 <h2>Keeping Chili working</h2>
@@ -185,16 +187,24 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   const code = cleanInviteCode(req.params.code);
   // The owner's signature (see lib/inviteKey.ts), passed on to the app so Accept makes you friends at once.
   const k = typeof req.query.k === "string" && /^[A-Za-z0-9_-]{16}$/.test(req.query.k) ? req.query.k : "";
-  const appLink = `yournextspot://invite/${code}${k ? `?k=${k}` : ""}`;
   const ip = req.ip || "unknown";
   // Name the friend who sent it, and how much they've logged, so the link preview feels personal.
   // Wrong codes are counted per IP (lib/inviteLookup.ts).
   const inviter = await findInviter(code, ip);
   const first = firstNameOf(inviter?.displayName);
+  // A crew link is the sender's invite link with a crew on it (routes/crews.ts). Run out, it's a plain invite again.
+  const c = inviter ? crewToken(req.query.c) : null;
+  const peek = c ? await crewLinkPeek(c, ip).catch(() => null) : null;
+  const crew = peek && peek.inviterId === inviter!.id ? peek.crew : null;
+  const query = [k && `k=${k}`, crew && `c=${c}`].filter(Boolean).join("&");
+  const appLink = esc(`yournextspot://invite/${code}${query ? `?${query}` : ""}`);
   const spots = inviter ? await prisma.visitEntry.count({ where: { userId: inviter.id, justMe: false } }).catch(() => 0) : 0;
   const who = first ? esc(first) : "A friend";
-  const title = first ? `${who} invited you to Chili` : "You're invited to Chili";
-  const desc = spots > 1
+  const crewName = crew ? esc(crew.name) : "";
+  const title = crew ? `Join ${crewName} on Chili` : first ? `${who} invited you to Chili` : "You're invited to Chili";
+  const desc = crew
+    ? `${crew.count > 1 ? `${crew.count} people so far. ` : ""}One list, one map of everywhere you all eat and drink, and whose turn it is to pick.`
+    : spots > 1
     ? `${who} has logged ${spots} spots. Swap restaurants, cafés and bars, and see where they'd go back.`
     : "Log every restaurant, café and bar you love, and swap spots with friends.";
   const base = `${req.protocol === "http" && req.get("x-forwarded-proto") !== "https" ? "http" : "https"}://${req.get("host")}`;
@@ -212,15 +222,15 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   const them = first ? who : "them";
   res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `
 <p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>
-<h1>${first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+<h1>${crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
 <p>${desc}</p>
-${spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span></div><div><b>Free</b><span>on the App Store</span></div></div>` : ""}
+${!crew && spots > 1 ? `<div class="stats"><div><b>${spots}</b><span>spots logged</span></div><div><b>Free</b><span>on the App Store</span></div></div>` : ""}
 <a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>
 <a class="btn glass" href="${appLink}">I have Chili, open it</a>
 <ol class="how">
 <li><span>Get Chili from the App Store. It's free.</span></li>
 <li><span>Come back and tap this link again.</span></li>
-<li><span>You're friends with ${them}. Or type <span class="code">${code}</span> in Friends.</span></li>
+<li><span>${crew ? `You're in the crew, and friends with ${them}` : `You're friends with ${them}`}. Or type <span class="code">${code}</span> in Friends.</span></li>
 </ol>`, meta));
 });
 

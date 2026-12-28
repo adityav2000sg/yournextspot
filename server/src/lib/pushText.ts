@@ -124,6 +124,13 @@ export const pushText = {
     "pt-PT": { title: `${who} pôs-te em "${crew}"`, body: "A lista do grupo, o mapa e de quem é a vez de escolher, tudo junto." },
     pl: { title: `${who} dodał(a) cię do „${crew}”`, body: "Lista ekipy, mapa i czyja kolej wybierać, wszystko w jednym miejscu." },
   }, l),
+  crewJoined: (who: string, crew: string, l: Lang) => pick({
+    en: { title: `${who} joined "${crew}"`, body: "They came in through your link, and you're friends now." },
+    es: { title: `${who} ya está en "${crew}"`, body: "Ha entrado con tu enlace y ahora sois amigos." },
+    "pt-BR": { title: `${who} entrou em "${crew}"`, body: "Entrou pelo seu link, e agora vocês são amigos." },
+    "pt-PT": { title: `${who} entrou em "${crew}"`, body: "Entrou pelo teu link e agora são amigos." },
+    pl: { title: `${who} jest już w „${crew}”`, body: "Z twojego linku. Teraz jesteście znajomymi." },
+  }, l),
   listInvite: (who: string, list: string, l: Lang) => pick({
     en: { title: `${who} wants your help with "${list}"`, body: "Add the places you'd go. It's a list you both edit now." },
     es: { title: `${who} quiere tu ayuda con "${list}"`, body: "Añade los sitios a los que irías. Ahora la editáis los dos." },

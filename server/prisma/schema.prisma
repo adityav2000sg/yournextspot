@@ -126,6 +126,7 @@ model User {
   closedFlags            ClosedFlag[]
   hotTakesShares         HotTakesShare[]
   crews                  CrewMember[]
+  crewLinks     CrewLink[]
   listsShared            PlaceListMember[]
   reviews                Review[]
   saves                  SavedSpot[]
@@ -769,6 +770,20 @@ model Crew {
   updatedAt  DateTime     @updatedAt
   members    CrewMember[]
   places     CrewPlace[]
+  links      CrewLink[]
+}
+
+/// A member's link into a crew, for a group chat: anyone who opens it joins the crew and becomes the sender's friend.
+/// One live link per member per crew; it runs out after 30 days (lib/crewLinks.ts).
+model CrewLink {
+  token       String   @id
+  crew        Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId      String
+  invitedBy   User     @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+  invitedById String
+  createdAt   DateTime @default(now())
+
+  @@unique([crewId, invitedById])
 }
 
 model CrewMember {

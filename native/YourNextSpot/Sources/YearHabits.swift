@@ -224,12 +224,12 @@ struct YearHabitsView: View {
             HStack(alignment: .firstTextBaseline) {
                 EmberTitle(title: month.map { cal.standaloneMonthSymbols[$0 - 1] } ?? String(localized: "Month by month"))
                 Spacer(minLength: 8)
-                if month != nil { TextLink(title: String(localized: "Whole year"), chevron: false) { withAnimation(.easeOut(duration: 0.2)) { month = nil } } }
+                if month != nil { TextLink(title: String(localized: "Whole year"), chevron: false) { withAnimation(Weight.fade) { month = nil } } }
             }
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(0..<12, id: \.self) { m in
                     let on = month == nil || month == m + 1
-                    Button { withAnimation(.easeOut(duration: 0.2)) { month = month == m + 1 ? nil : m + 1 } } label: {
+                    Button { withAnimation(Weight.fade) { month = month == m + 1 ? nil : m + 1 } } label: {
                         VStack(spacing: 6) {
                             HStack(alignment: .bottom, spacing: 2) {
                                 Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)

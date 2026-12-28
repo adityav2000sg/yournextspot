@@ -675,10 +675,10 @@ struct BannerStack: View {
             }
         }
         .padding(.horizontal, 16)
-        .animation(.snappy, value: net.online)
-        .animation(.snappy, value: store.banner)
-        .animation(.snappy, value: store.undoOffer)
-        .animation(.snappy, value: store.retryOffer)
+        .animation(Weight.settle, value: net.online)
+        .animation(Weight.settle, value: store.banner)
+        .animation(Weight.settle, value: store.undoOffer)
+        .animation(Weight.settle, value: store.retryOffer)
         #if DEBUG
         // -retryToast: shows "Couldn't save. Retry" a second after launch, for screenshots.
         .task { if Launch.once("-retryToast") { try? await Task.sleep(for: .seconds(1)); store.couldntSave { true } } }

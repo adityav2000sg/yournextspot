@@ -470,7 +470,7 @@ struct FriendProfileView: View {
                     ForEach(s.cityRows, id: \.self) { c in
                         let on = city == c.name
                         Button {
-                            withAnimation(.snappy) { city = on ? nil : c.name; showAll = false }
+                            withAnimation(Weight.settle) { city = on ? nil : c.name; showAll = false }
                         } label: {
                             HStack(spacing: 5) {
                                 let flag = City.flag(c.country ?? "")
@@ -533,7 +533,7 @@ struct FriendProfileView: View {
                 }
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 if visits.count > 8 && !showAll {
-                    Button("Show all \(visits.count)") { withAnimation(.snappy) { showAll = true } }
+                    Button("Show all \(visits.count)") { withAnimation(Weight.settle) { showAll = true } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
                 }
             }

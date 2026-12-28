@@ -267,9 +267,9 @@ struct MySpotsView: View {
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
-            .animation(.easeOut(duration: 0.2), value: mode)
-            .animation(.easeOut(duration: 0.2), value: picked?.word)
-            .animation(.easeOut(duration: 0.2), value: country)
+            .animation(Weight.fade, value: mode)
+            .animation(Weight.fade, value: picked?.word)
+            .animation(Weight.fade, value: country)
             .readableColumn()
         }
         .scrollDismissesKeyboard(.immediately)
@@ -296,7 +296,7 @@ struct MySpotsView: View {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)
                 } else {
-                    Button("Select") { withAnimation(.easeOut(duration: 0.2)) { selecting = true } }
+                    Button("Select") { withAnimation(Weight.fade) { selecting = true } }
                         .disabled(store.visits.isEmpty)
                 }
             }
@@ -339,11 +339,11 @@ struct MySpotsView: View {
     // MARK: Select mode
 
     private func toggle(_ id: String) {
-        withAnimation(.easeOut(duration: 0.15)) { if ticked.contains(id) { ticked.remove(id) } else { ticked.insert(id) } }
+        withAnimation(Weight.fade) { if ticked.contains(id) { ticked.remove(id) } else { ticked.insert(id) } }
     }
 
     private func endSelecting() {
-        withAnimation(.easeOut(duration: 0.2)) { selecting = false; ticked = [] }
+        withAnimation(Weight.fade) { selecting = false; ticked = [] }
     }
 
     /// The visits ticked: themselves, or every visit to a ticked spot.
@@ -360,7 +360,7 @@ struct MySpotsView: View {
     private func addPicked(to id: String, named name: String) {
         let places = pickedPlaces()
         guard !places.isEmpty else { return }
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             store.undoable(places.count == 1 ? String(localized: "Added \(places[0].name) to \(name)") : String(localized: "Added \(places.count) spots to \(name)")) {
                 for p in places { store.set(p, inList: id, on: true) }
             }
@@ -383,7 +383,7 @@ struct MySpotsView: View {
             let deleted = String(localized: "Deleted \(spots) spots")
             text = gone.count > spots ? String(localized: "\(deleted) and their \(gone.count) visits") : deleted
         }
-        withAnimation(.snappy) { store.undoable(text) { for v in gone { store.deleteVisit(v) } } }
+        withAnimation(Weight.settle) { store.undoable(text) { for v in gone { store.deleteVisit(v) } } }
         endSelecting()
     }
 
@@ -396,7 +396,7 @@ struct MySpotsView: View {
                 .font(.system(.body)).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .focused($searching).submitLabel(.search).autocorrectionDisabled()
             if !query.isEmpty {
-                Button { withAnimation(.easeOut(duration: 0.2)) { query = "" } } label: {
+                Button { withAnimation(Weight.fade) { query = "" } } label: {
                     Image(systemName: "xmark.circle.fill").scaledFont(17, cap: 1.35).foregroundStyle(Ember.ink3)
                         .frame(width: 30, height: 30).contentShape(Circle()).tapTarget()
                 }
@@ -433,7 +433,7 @@ struct MySpotsView: View {
                     let on = filter.ratings.contains(r)
                     Button {
                         taps += 1
-                        withAnimation(.easeOut(duration: 0.2)) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
+                        withAnimation(Weight.fade) { if on { filter.ratings.remove(r) } else { filter.ratings.insert(r) } }
                     } label: { VerdictChip(rating: r, count: counts[r] ?? 0, selected: on) }
                     .buttonStyle(.pressable)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -480,11 +480,11 @@ struct MySpotsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { kind = nil } } label: { Chip(text: String(localized: "All"), selected: kind == nil) }
+                Button { withAnimation(Weight.settle) { kind = nil } } label: { Chip(text: String(localized: "All"), selected: kind == nil) }
                     .buttonStyle(.pressable)
                     .accessibilityAddTraits(kind == nil ? .isSelected : [])
                 ForEach(kinds) { e in
-                    Button { withAnimation(.snappy) { kind = kind == e ? nil : e } } label: { Chip(text: e.name, selected: kind == e) }
+                    Button { withAnimation(Weight.settle) { kind = kind == e ? nil : e } } label: { Chip(text: e.name, selected: kind == e) }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(kind == e ? .isSelected : [])
                 }
@@ -524,7 +524,7 @@ struct MySpotsView: View {
                 ForEach(occasionsHere) { o in
                     Button {
                         taps += 1
-                        withAnimation(.easeOut(duration: 0.2)) { occasion = on == o.word ? nil : o.word }
+                        withAnimation(Weight.fade) { occasion = on == o.word ? nil : o.word }
                     } label: { Chip(text: loc(o.word), selected: on == o.word) }
                     .buttonStyle(.pressable)
                     .accessibilityLabel("\(loc(o.word)), \(String(localized: "\(o.spots.count) spots"))")
@@ -544,7 +544,7 @@ struct MySpotsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(filter.chips) { c in
-                    Button { taps += 1; withAnimation(.easeOut(duration: 0.2)) { filter.remove(c.id) } } label: {
+                    Button { taps += 1; withAnimation(Weight.fade) { filter.remove(c.id) } } label: {
                         HStack(spacing: 6) {
                             Text(c.label)
                             Image(systemName: "xmark").scaledFont(10, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
@@ -557,7 +557,7 @@ struct MySpotsView: View {
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Remove filter: \(c.label)")
                 }
-                Button("Clear all") { taps += 1; withAnimation(.easeOut(duration: 0.2)) { filter = SpotFilter() } }
+                Button("Clear all") { taps += 1; withAnimation(Weight.fade) { filter = SpotFilter() } }
                     .buttonStyle(.textLink)
                     .padding(.horizontal, 6).frame(minHeight: 34)
             }
@@ -626,7 +626,7 @@ struct MySpotsView: View {
                         .swipeRow("visit-\(v.id)", [
                             .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
                             .addToList { saving = v.place },
-                            .delete { withAnimation(.snappy) { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } },
+                            .delete { withAnimation(Weight.settle) { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } },
                         ])
                     }
                     if i < day.visits.count - 1 { EmberHairline(inset: 64 + 16 + (selecting ? 42 : 0)) }
@@ -729,7 +729,7 @@ private struct VerdictChip: View {
             }
         }
         .contentShape(Capsule())
-        .animation(.snappy(duration: 0.2), value: selected)
+        .animation(Weight.fade, value: selected)
     }
 }
 

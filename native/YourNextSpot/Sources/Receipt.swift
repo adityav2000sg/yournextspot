@@ -537,11 +537,11 @@ struct ReceiptSheet: View {
                     }
                 } else {
                     Section {
-                        Button { withAnimation(.snappy) { pickMine = false } } label: {
+                        Button { withAnimation(Weight.settle) { pickMine = false } } label: {
                             choice(String(localized: "Split it evenly"), String(localized: "\(Money.format(cur, billTotal)) between \(people): \(Money.format(cur, billTotal / Double(max(1, people)))) each"), on: !pickMine)
                         }
                         .accessibilityAddTraits(!pickMine ? .isSelected : [])
-                        Button { withAnimation(.snappy) { pickMine = true } } label: {
+                        Button { withAnimation(Weight.settle) { pickMine = true } } label: {
                             choice(String(localized: "Pick what I had"), String(localized: "Service, tax and the rest shared out in proportion"), on: pickMine)
                         }
                         .accessibilityAddTraits(pickMine ? .isSelected : [])
@@ -569,7 +569,7 @@ struct ReceiptSheet: View {
                             Text("Your share").kicker()
                             Text(Money.format(cur, myShare)).font(Typo.display(48)).tracking(-1.4).monospacedDigit()
                                 .foregroundStyle(Ember.hot).contentTransition(.numericText())
-                                .animation(.snappy, value: myShare)
+                                .animation(Weight.settle, value: myShare)
                         }
                         .padding(.vertical, 6)
                         .accessibilityElement(children: .combine)

@@ -40,7 +40,7 @@ struct VerdictsView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
-        .onAppear { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
+        .onAppear { withAnimation(Weight.fade) { shown = true } }
     }
 
     /// The poster line: what kind of critic these verdicts make you.
@@ -56,9 +56,9 @@ struct VerdictsView: View {
     private var pills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { kind = nil; locked = nil } } label: { Chip(text: String(localized: "Overall"), selected: kind == nil) }
+                Button { withAnimation(Weight.settle) { kind = nil; locked = nil } } label: { Chip(text: String(localized: "Overall"), selected: kind == nil) }
                 ForEach(kinds) { e in
-                    Button { withAnimation(.snappy) { kind = e; locked = nil } } label: { Chip(text: e.name, selected: kind == e) }
+                    Button { withAnimation(Weight.settle) { kind = e; locked = nil } } label: { Chip(text: e.name, selected: kind == e) }
                 }
             }
         }
@@ -92,7 +92,7 @@ struct VerdictsView: View {
                     }
                 }
             }
-            .animation(.snappy(duration: 0.2), value: focus)
+            .animation(Weight.fade, value: focus)
 
             Chart {
                 ForEach(Rating.allCases) { r in
@@ -124,7 +124,7 @@ struct VerdictsView: View {
                             SpatialTapGesture().onEnded { t in
                                 let x = t.location.x - (proxy.plotFrame.map { g[$0].origin.x } ?? 0)
                                 if let s: String = proxy.value(atX: x), let r = Rating.allCases.first(where: { $0.short == s }) {
-                                    withAnimation(.snappy) { locked = locked == r ? nil : r }
+                                    withAnimation(Weight.settle) { locked = locked == r ? nil : r }
                                 }
                             }
                         )

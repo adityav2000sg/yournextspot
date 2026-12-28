@@ -158,7 +158,7 @@ final class Reactions: ObservableObject {
 
     func delete(_ c: VisitComment, on visitId: String) async {
         let before = comments[visitId] ?? []
-        withAnimation(.easeOut(duration: 0.2)) { comments[visitId]?.removeAll { $0.id == c.id } }
+        withAnimation(Weight.fade) { comments[visitId]?.removeAll { $0.id == c.id } }
         if var s = counts[visitId] { s.comments = max(0, s.comments - 1); counts[visitId] = s }
         guard !demo else { return }
         do {
@@ -181,7 +181,7 @@ final class Reactions: ObservableObject {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(commentId: c.id, reason: reason))
         }
         guard ok else { return }
-        withAnimation(.easeOut(duration: 0.2)) { comments[visitId]?.removeAll { $0.id == c.id } }
+        withAnimation(Weight.fade) { comments[visitId]?.removeAll { $0.id == c.id } }
         if var s = counts[visitId] { s.comments = max(0, s.comments - 1); counts[visitId] = s }
         Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 hours.")
     }
@@ -230,7 +230,7 @@ struct ChiliToggle: View {
                         .contentTransition(.numericText(value: Double(s.chilis)))
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: s)
+            .animation(Weight.fade, value: s)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -293,7 +293,7 @@ struct VisitConversation: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: list)
+        .animation(Weight.fade, value: list)
         .task(id: visitId) {
             if let f = fallback, reactions.counts[visitId] == nil { reactions.seed(visitId, f) }
             async let a: Void = reactions.loadComments(visitId)
@@ -394,7 +394,7 @@ struct VisitConversation: View {
                     .focused($typing)
                     .submitLabel(.send)
                     .onChange(of: draft) { _, new in
-                        if error != nil { withAnimation(.easeOut(duration: 0.2)) { error = nil } }
+                        if error != nil { withAnimation(Weight.fade) { error = nil } }
                         if new.count > 280 { draft = String(new.prefix(280)) }
                     }
                     .padding(.vertical, 12)
@@ -432,7 +432,7 @@ struct VisitConversation: View {
         sending = true
         let e = await reactions.post(draft, on: visitId)
         sending = false
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(Weight.fade) {
             error = e
             if e == nil { draft = "" }
         }

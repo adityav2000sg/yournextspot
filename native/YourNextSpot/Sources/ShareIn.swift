@@ -312,7 +312,7 @@ struct ShareInSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Theme.ground)
-        .animation(.easeOut(duration: 0.25), value: model.phase)
+        .animation(Weight.fade, value: model.phase)
         .presentationDetents([.medium, .large])
         .padSheet()   // iPad: a centred form, not a page-wide sheet
         .presentationBackground(Theme.ground)
@@ -344,7 +344,7 @@ struct ShareInSheet: View {
                 EmberButton(title: saved ? String(localized: "Already on your Hit list") : String(localized: "I want to go"), icon: saved ? "checkmark" : "plus") { add(p) }
                     .disabled(saved)
                     .padding(.top, 4)
-                Button("None of these") { withAnimation(.easeOut(duration: 0.2)) { searching = true }; typing = true }
+                Button("None of these") { withAnimation(Weight.fade) { searching = true }; typing = true }
                     .buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
                 if searching { searchField }
             }

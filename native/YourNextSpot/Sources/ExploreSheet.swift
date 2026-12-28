@@ -15,7 +15,7 @@ struct ExploreSheet<Header: View, Content: View>: View {
 
     /// How much of the screen the middle height takes.
     static var middle: CGFloat { 0.6 }
-    private let settle = Animation.spring(response: 0.36, dampingFraction: 0.88)
+    private let settle = AnimationWeight.settle
 
     init(detent: Binding<ExploreView.Detent>, full: CGFloat, onMove: @escaping () -> Void,
          @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {

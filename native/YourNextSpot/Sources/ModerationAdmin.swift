@@ -119,7 +119,7 @@ struct ModerationAdminView: View {
             defer { working = nil }
             do {
                 let _: Done = try await API.call(method, path)
-                withAnimation(.easeOut(duration: 0.25)) {
+                withAnimation(Weight.fade) {
                     if keep { for i in (reports ?? []).indices where reports?[i].reportedUser?.id == r.reportedUser?.id { reports?[i].reportedUser?.banned = false } }
                     else { reports?.removeAll { $0.id == r.id || (user != nil && $0.reportedUser?.id == user) } }
                 }

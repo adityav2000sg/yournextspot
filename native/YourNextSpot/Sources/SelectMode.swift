@@ -48,7 +48,7 @@ struct SelectBar: View {
             Text(count == 0 ? "Tick the ones you want" : noun.many == "visits" ? "\(count) visits ticked" : "\(count) spots ticked")
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .contentTransition(.numericText())
-                .animation(.easeOut(duration: 0.2), value: count)
+                .animation(Weight.fade, value: count)
             HStack(spacing: 10) {
                 Button(action: onMove) {
                     Label(moveTitle, systemImage: "folder.badge.plus").labelStyle(TightLabel()).frame(maxWidth: .infinity)

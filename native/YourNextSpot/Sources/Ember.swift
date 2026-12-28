@@ -100,17 +100,18 @@ extension EnvironmentValues {
 
 // MARK: - Fills
 
-/// The ember fill in a shape, with its top highlight and glow. Halves its glow while pressed.
+/// The main action's fill in a shape: solid red, a top highlight, a tight shadow where it sits and its glow. Halves its glow while pressed.
 struct EmberFill<S: InsettableShape>: View {
     let shape: S
     var glow = true
     @Environment(\.emberPressed) private var pressed
     @Environment(\.isEnabled) private var enabled
     var body: some View {
-        shape.fill(Ember.fill)
+        shape.fill(Ember.solid)
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.38), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
             .brightness(pressed ? -0.05 : 0)
-            .shadow(color: glow && enabled ? Ember.glowShadow : .clear, radius: pressed ? 6.5 : 13, y: pressed ? 4 : 8)
+            .shadow(color: glow && enabled ? .black.opacity(0.22) : .clear, radius: 1.5, y: 1)
+            .shadow(color: glow && enabled ? Ember.glowShadow : .clear, radius: pressed ? 5 : 11, y: pressed ? 3 : 8)
     }
 }
 
@@ -445,7 +446,7 @@ struct Chip: View {
             .contentShape(Capsule())
             .tapTarget()
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .animation(.snappy(duration: 0.2), value: selected)
+            .animation(Weight.fade, value: selected)
             .sensoryFeedback(.selection, trigger: selected) { _, new in new }
     }
 }
@@ -459,7 +460,7 @@ struct Segment<T: Hashable>: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { value, title in
-                Button { withAnimation(.spring(duration: 0.3, bounce: 0.3)) { selection = value } } label: {
+                Button { withAnimation(Weight.settle) { selection = value } } label: {
                     Text(title)
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(selection == value ? Ember.thumbText : Ember.ink2)

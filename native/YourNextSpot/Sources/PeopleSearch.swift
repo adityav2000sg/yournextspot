@@ -221,7 +221,7 @@ struct UsernameCard: View {
                         EmberButton(title: u.username == nil ? String(localized: "Pick yours") : String(localized: "Keep or change"), icon: "at", height: 44, wide: false) { picking = true }
                         Button("Not now") {
                             // A saved setting changes outside the animation, so it's written once the card has gone.
-                            withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { later = Date.now.timeIntervalSince1970; leaving = false }
+                            withAnimation(Weight.settle) { leaving = true } completion: { later = Date.now.timeIntervalSince1970; leaving = false }
                         }
                         .buttonStyle(.glass(height: 44))
                     }

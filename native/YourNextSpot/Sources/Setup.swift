@@ -27,7 +27,7 @@ struct SetupCard: View {
 
     private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
     private func close() {
-        withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { closed = true }
+        withAnimation(Weight.settle) { leaving = true } completion: { closed = true }
     }
 
     private var steps: [Step] {
@@ -131,7 +131,7 @@ struct PhoneFindCard: View {
                             .padding(.horizontal, 14).padding(.vertical, 8).emberFill(Capsule())
                         Button("Not now") {
                             // A saved setting changes outside the animation, so the card used to blink out.
-                            withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true }
+                            withAnimation(Weight.settle) { leaving = true } completion: { hidden = true }
                         }
                         .scaledFont(15, .medium).foregroundStyle(.secondary)
                     }
@@ -142,7 +142,7 @@ struct PhoneFindCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .overlay(alignment: .topTrailing) {
-                Button { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { hidden = true } } label: {
+                Button { withAnimation(Weight.settle) { leaving = true } completion: { hidden = true } } label: {
                     Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)
                 }

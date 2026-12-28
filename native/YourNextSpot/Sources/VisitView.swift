@@ -66,7 +66,7 @@ struct PageDots: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(.black.opacity(0.25), in: Capsule())
-        .animation(.snappy(duration: 0.2), value: page)
+        .animation(Weight.fade, value: page)
         .accessibilityElement()
         .accessibilityLabel("Photo \(page + 1) of \(count)")
     }
@@ -352,7 +352,7 @@ struct VisitDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 260 : 420) - 80 } action: { _, s in
-            withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
+            withAnimation(Weight.fade) { scrolled = s }
         }
         .solidTopEdge()
         .background(Theme.ground)

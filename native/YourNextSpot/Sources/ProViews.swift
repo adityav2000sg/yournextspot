@@ -68,7 +68,7 @@ struct ChiliProView: View {
         Group {
             switch step {
             case .offer: offer
-            case .welcome: ProWelcome { if fromPicker { dismiss() } else { withAnimation(.easeOut(duration: 0.25)) { step = .finishes } } }
+            case .welcome: ProWelcome { if fromPicker { dismiss() } else { withAnimation(Weight.fade) { step = .finishes } } }
             case .finishes: FinishPicker()
             }
         }
@@ -89,7 +89,7 @@ struct ChiliProView: View {
             guard on, step == .offer else { return }
             onBought()
             Haptics.unlocked()
-            withAnimation(.easeOut(duration: 0.3)) { step = .welcome }
+            withAnimation(Weight.fade) { step = .welcome }
         }
         .alert("Chili Pro", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
@@ -346,7 +346,7 @@ struct FinishPicker: View {
     }
 
     private func tile(_ k: String, on: Bool) -> some View {
-        Button { withAnimation(.easeOut(duration: 0.25)) { looking = k } } label: {
+        Button { withAnimation(Weight.fade) { looking = k } } label: {
             VStack(spacing: 6) {
                 FinishPlate(key: k, showsName: false, corner: 10)
                     .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
@@ -371,7 +371,7 @@ struct FinishPicker: View {
                     .frame(maxWidth: .infinity, minHeight: 52)
             } else {
                 EmberButton(title: String(localized: "Wear it")) {
-                    withAnimation(.easeOut(duration: 0.25)) { pro.wear(key == own ? "" : key) }
+                    withAnimation(Weight.fade) { pro.wear(key == own ? "" : key) }
                     Haptics.unlocked()
                 }
             }

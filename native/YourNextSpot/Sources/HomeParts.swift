@@ -528,7 +528,7 @@ struct TonightCard: View {
         }
         .animation(Weight.settle, value: shown)
         .onChange(of: store.city.id) { swapped = nil }
-        .animation(.spring(duration: 0.45), value: swapped)
+        .animation(Weight.settle, value: swapped)
         .sensoryFeedback(.impact(weight: .light), trigger: swaps)
         .sensoryFeedback(.warning, trigger: stuck)
     }

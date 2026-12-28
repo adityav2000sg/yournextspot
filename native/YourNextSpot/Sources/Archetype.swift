@@ -152,7 +152,7 @@ struct ArchetypeCard: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: types.current)
+        .animation(Weight.fade, value: types.current)
         .task(id: store.spotCount) { await types.load() }
     }
 }

@@ -142,8 +142,8 @@ struct StarterFlow: View {
         Group {
             if rating, picked.indices.contains(at) { pass(picked[at]).id(at).transition(.opacity) } else { grid.transition(.opacity) }
         }
-        .animation(.easeInOut(duration: 0.3), value: rating)
-        .animation(.easeInOut(duration: 0.3), value: at)
+        .animation(Weight.fade, value: rating)
+        .animation(Weight.fade, value: at)
         .task { await model.load(store) }
     }
 
@@ -172,7 +172,7 @@ struct StarterFlow: View {
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(model.tiles) { t in tile(t).transition(.opacity) }
                         }
-                        .animation(.easeOut(duration: 0.25), value: model.tiles)
+                        .animation(Weight.fade, value: model.tiles)
                         .sensoryFeedback(.selection, trigger: picked.count)
                     }
                 }

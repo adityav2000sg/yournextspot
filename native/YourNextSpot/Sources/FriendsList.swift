@@ -221,7 +221,7 @@ struct RequestedButton: View {
             .accessibilityHint("Cancels your request")
             .confirmationDialog("Cancel your request to \(TasteMatch.first(friend.name))?", isPresented: $asking, titleVisibility: .visible) {
                 Button("Cancel request", role: .destructive) {
-                    withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) }
+                    withAnimation(Weight.fade) { store.dropRequest(friend) }
                     onCancelled()
                 }
                 Button("Keep it", role: .cancel) {}
@@ -259,7 +259,7 @@ struct RequestRow: View {
                 EmberButton(title: working ? String(localized: "Adding…") : String(localized: "Accept"), height: 40) { accept() }
                     .disabled(working)
                     .accessibilityLabel("Accept \(friend.name)")
-                Button("Not now") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(friend) } }
+                Button("Not now") { withAnimation(Weight.fade) { store.dropRequest(friend) } }
                     .buttonStyle(GlassButtonStyle(height: 40, wide: true))
                     .accessibilityLabel("Not now, \(friend.name)")
                     .accessibilityHint("Hides the request. They aren't told.")
@@ -391,7 +391,7 @@ struct RequestsView: View {
                                     Text("Waiting for a yes").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer(minLength: 8)
-                                Button("Cancel") { withAnimation(.easeOut(duration: 0.25)) { store.dropRequest(f) } }
+                                Button("Cancel") { withAnimation(Weight.fade) { store.dropRequest(f) } }
                                     .buttonStyle(.glass(height: 38))
                                     .accessibilityLabel("Cancel your request to \(f.name)")
                             }

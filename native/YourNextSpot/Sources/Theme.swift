@@ -307,7 +307,7 @@ struct CountUp: View {
         Text("\(shown)").font(font)
             .contentTransition(.numericText(value: Double(shown)))
             .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.1)) { shown = value } }
-            .onChange(of: value) { _, v in withAnimation(.snappy) { shown = v } }
+            .onChange(of: value) { _, v in withAnimation(Weight.settle) { shown = v } }
     }
 }
 

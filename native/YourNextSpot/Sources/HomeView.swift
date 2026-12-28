@@ -201,7 +201,7 @@ struct HomeView: View {
                 pull = min(1, max(0, -y / 90))
                 if -y > 90, !refreshing { Task { await refresh() } }
                 let under = y > HomeHero.height - top - 60
-                if under != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = under } }
+                if under != scrolled { withAnimation(Weight.fade) { scrolled = under } }
             }
             .overlay(alignment: .top) {
                 ChiliRefresh(pull: pull, refreshing: refreshing).offset(y: refreshing ? 6 : max(0, pull * 90 - 44) / 2)
@@ -663,13 +663,13 @@ struct FullMapView: View {
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom) {
             if let p = rating {
-                PinVerdictBar(place: p) { withAnimation(.easeOut(duration: 0.25)) { rating = nil } }
+                PinVerdictBar(place: p) { withAnimation(Weight.fade) { rating = nil } }
                     .id(p.id)
                     .transition(.opacity)
             } else if let p = selected { card(p).transition(.opacity) }
         }
-        .animation(.easeOut(duration: 0.25), value: rating?.id)
-        .animation(.easeOut(duration: 0.3), value: selected?.id)
+        .animation(Weight.fade, value: rating?.id)
+        .animation(Weight.fade, value: selected?.id)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .sensoryFeedback(.selection, trigger: taps)

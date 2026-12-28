@@ -535,7 +535,7 @@ struct LogVisitView: View {
                     }
                 }
                 .animation(Weight.settle, value: splitProblem)
-                .animation(.easeOut(duration: 0.25), value: sameDay?.id)
+                .animation(Weight.fade, value: sameDay?.id)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 .background(Theme.ground)
             }

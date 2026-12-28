@@ -108,7 +108,7 @@ struct CityLabel: View {
             }
             .padding(.leading, 8).padding(.trailing, 18).frame(minHeight: 44)
             .glass(Capsule(), dark: false)
-            .animation(.easeOut(duration: 0.25), value: name)
+            .animation(Weight.fade, value: name)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live == nil ? "Showing \(name)" : "You're in \(name)")
             .accessibilityAddTraits(.isHeader)

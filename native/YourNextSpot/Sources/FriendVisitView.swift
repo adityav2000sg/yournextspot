@@ -158,12 +158,12 @@ struct FriendVisitView: View {
         }
         .onChange(of: jump) { _, j in
             guard j > 0 else { return }
-            withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("comments", anchor: .top) }
+            withAnimation(Weight.fade) { proxy.scrollTo("comments", anchor: .top) }
         }
         }
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? 200 : 240) } action: { _, s in
-            withAnimation(.easeOut(duration: 0.2)) { scrolled = s }
+            withAnimation(Weight.fade) { scrolled = s }
         }
         .background(Theme.ground)
         // At rest the photo runs to the top; once you scroll, a solid bar so the take isn't cut in half under the back button.
@@ -187,9 +187,9 @@ struct FriendVisitView: View {
         do {
             let d = try await API.call("GET", "/friends/\(visit.friend.id)/visits/\(visit.id)", as: FriendVisitDetail.self)
             if let s = d.visit.social { Reactions.shared.seed(visit.id, s) }
-            withAnimation(.easeOut(duration: 0.2)) { detail = d.visit; failed = false }
+            withAnimation(Weight.fade) { detail = d.visit; failed = false }
         } catch {
-            withAnimation(.easeOut(duration: 0.2)) { failed = true }
+            withAnimation(Weight.fade) { failed = true }
         }
     }
 

@@ -85,7 +85,7 @@ struct OnboardingView: View {
             // iPad: one centred column on the full-screen cover, not a stretched phone (the welcome map fills the screen).
             .readableColumn(step == .welcome ? .infinity : Pad.column)
         }
-        .animation(.easeInOut(duration: 0.35), value: step)
+        .animation(Weight.fade, value: step)
         .sensoryFeedback(.selection, trigger: step)
         .onChange(of: session.user) { _, u in
             guard u != nil else { return }
@@ -154,7 +154,7 @@ struct OnboardingView: View {
 
     private func go(_ next: OnboardStep?) {
         guard let next else { finish(); return }
-        withAnimation(.easeInOut(duration: 0.35)) {
+        withAnimation(Weight.fade) {
             history.append(step)
             step = next
         }
@@ -164,7 +164,7 @@ struct OnboardingView: View {
         guard step != .reveal else { return }
         let all = OnboardStep.allCases
         guard let prev = history.popLast() ?? all.firstIndex(of: step).flatMap({ $0 > 0 ? all[$0 - 1] : nil }) else { return }
-        withAnimation(.easeInOut(duration: 0.35)) { step = prev == .reveal ? .diet : prev }
+        withAnimation(Weight.fade) { step = prev == .reveal ? .diet : prev }
     }
 
     /// Puts what you brought in on your map. The three you rated get your verdicts; the rest Solid (you went, it
@@ -508,7 +508,7 @@ private struct IgnitingMap: View {
             if AppConfig.demo || still { lit = spots.count; return }
             try? await Task.sleep(for: .milliseconds(500))
             for i in 1...spots.count {
-                withAnimation(.spring(duration: 0.5, bounce: 0.35)) { lit = i }
+                withAnimation(Weight.settle) { lit = i }
                 try? await Task.sleep(for: .milliseconds(420))
             }
         }
@@ -567,7 +567,7 @@ private struct BringStep: View {
                                 importing = true
                             }
                             door(icon: "magnifyingglass", title: String(localized: "Name a few"), busy: false) {
-                                withAnimation(.easeInOut(duration: 0.3)) { mode = .search }
+                                withAnimation(Weight.fade) { mode = .search }
                                 focused = true
                             }
                         }
@@ -605,15 +605,15 @@ private struct BringStep: View {
             VStack(spacing: 4) {
                 StepButton(title: places.isEmpty ? String(localized: "Bring in at least one") : String(localized: "Put \(places.count) on my map"), enabled: !places.isEmpty) { next() }
                 TextLink(title: mode == .search ? String(localized: "Other ways to bring them in") : String(localized: "Skip for now")) {
-                    if mode == .search { withAnimation(.easeInOut(duration: 0.3)) { mode = .choose } } else { next() }
+                    if mode == .search { withAnimation(Weight.fade) { mode = .choose } } else { next() }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
-        .animation(.easeInOut(duration: 0.3), value: found.isEmpty)
+        .animation(Weight.fade, value: found.isEmpty)
         .onChange(of: places.count, initial: true) { _, n in
-            withAnimation(.snappy) { shownCount = n }
+            withAnimation(Weight.settle) { shownCount = n }
         }
         .onReceive(calendar.$unlogged) { bookings in
             guard usingCalendar else { return }
@@ -829,10 +829,10 @@ private struct RateStep: View {
                 PrimaryButton(title: i + 1 < pool.count ? String(localized: "Next") : pool.count > 1 ? String(localized: "Which one wins?") : String(localized: "Build my passport")) {
                     buzz(.medium)
                     if ratings[p.id] == nil { ratings[p.id] = .goBack }
-                    if i + 1 < pool.count { withAnimation(.easeInOut(duration: 0.3)) { i += 1 } } else { next() }
+                    if i + 1 < pool.count { withAnimation(Weight.fade) { i += 1 } } else { next() }
                 }
             }
-            .animation(.easeInOut(duration: 0.3), value: i)
+            .animation(Weight.fade, value: i)
         }
     }
 }
@@ -915,7 +915,7 @@ private struct RankStep: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: sorted.map(\.id))
+        .animation(Weight.fade, value: sorted.map(\.id))
         .onChange(of: pool.map(\.id), initial: true) { _, _ in
             guard !started, !pool.isEmpty else { return }
             started = true
@@ -953,7 +953,7 @@ private struct RankStep: View {
     /// One step of a binary insertion: the challenger beats the rival (moves up) or doesn't (moves down).
     private func choose(_ p: Place) {
         guard let a = challenger, rival != nil else { return }
-        withAnimation(.easeOut(duration: 0.2)) { picked = p.id }
+        withAnimation(Weight.fade) { picked = p.id }
         Task {
             try? await Task.sleep(for: .milliseconds(380))
             let mid = (lo + hi) / 2
@@ -1065,11 +1065,11 @@ private struct RevealStep: View {
             if AppConfig.demo { count = places.count; cityCount = cities; areaCount = areas; mixOn = true; typeOn = true; cardOn = true; return }
             let n = places.count
             for i in 0...n {
-                withAnimation(.snappy) { count = i }
+                withAnimation(Weight.settle) { count = i }
                 try? await Task.sleep(for: .milliseconds(n > 20 ? 35 : 80))
             }
-            for i in 0...cities { withAnimation(.snappy) { cityCount = i }; try? await Task.sleep(for: .milliseconds(120)) }
-            for i in 0...areas { withAnimation(.snappy) { areaCount = i }; try? await Task.sleep(for: .milliseconds(70)) }
+            for i in 0...cities { withAnimation(Weight.settle) { cityCount = i }; try? await Task.sleep(for: .milliseconds(120)) }
+            for i in 0...areas { withAnimation(Weight.settle) { areaCount = i }; try? await Task.sleep(for: .milliseconds(70)) }
             withAnimation(.easeOut(duration: 0.8)) { mixOn = true }
             try? await Task.sleep(for: .milliseconds(600))
             withAnimation(.easeOut(duration: 0.6)) { typeOn = true }

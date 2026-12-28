@@ -192,7 +192,7 @@ struct FriendsLeaderboard: View {
                     periodSwitch
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: periodRaw)
+            .animation(Weight.fade, value: periodRaw)
             metricTabs
             EmberRowGroup {
                 ForEach(rows) { r in row(r) }
@@ -209,7 +209,7 @@ struct FriendsLeaderboard: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.25), value: "\(periodRaw)-\(metricRaw)-\(youShow)-\(loading)")
+        .animation(Weight.fade, value: "\(periodRaw)-\(metricRaw)-\(youShow)-\(loading)")
     }
 
     private var periodSwitch: some View {
@@ -221,7 +221,7 @@ struct FriendsLeaderboard: View {
         let tabs = ForEach(BoardMetric.allCases, id: \.self) { m in
             Button {
                 metricTaps += 1
-                withAnimation(.easeOut(duration: 0.25)) { metricRaw = m.rawValue }
+                withAnimation(Weight.fade) { metricRaw = m.rawValue }
             } label: {
                 Text(m.label).font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(metric == m ? Ember.selectedText : Ember.ink)

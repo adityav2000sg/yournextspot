@@ -99,7 +99,7 @@ struct PlacePage: View {
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
         .noTopEdgeEffect(!pastHero)
         .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > Self.heroHeight - 140 } action: { _, past in
-            withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+            withAnimation(Weight.fade) { pastHero = past }
         }
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
@@ -122,7 +122,7 @@ struct PlacePage: View {
                     }
                     if scene != nil {
                         Button(showStreet ? "Back to the photo" : "See the street", systemImage: showStreet ? "photo" : "binoculars") {
-                            withAnimation(.snappy) { showStreet.toggle() }
+                            withAnimation(Weight.settle) { showStreet.toggle() }
                         }
                     }
                     if history.contains(where: { $0.photos > 0 }) {
@@ -385,7 +385,7 @@ struct PlacePage: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.25), value: bookLink)
+        .animation(Weight.fade, value: bookLink)
     }
 
     private var roundActions: some View {
@@ -584,7 +584,7 @@ struct PlacePage: View {
     @ViewBuilder private var hoursRow: some View {
         if let h = hours {
             VStack(spacing: 0) {
-                Button { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { showWeek.toggle() } } label: {
+                Button { withAnimation(Weight.settle) { showWeek.toggle() } } label: {
                     HStack(spacing: 8) {
                         Text("Hours").font(.system(.body)).foregroundStyle(Ember.ink2)
                         Spacer(minLength: 8)
@@ -659,9 +659,9 @@ struct PlacePage: View {
             let site = item?.url ?? found?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
             bookLink = await TableBooking.find(place, site: site)
         }
-        withAnimation(.snappy) { info = found; loadingInfo = false }
+        withAnimation(Weight.settle) { info = found; loadingInfo = false }
         let l = await LovedOnChili.check(place)
-        withAnimation(.easeOut(duration: 0.25)) { loved = l }
+        withAnimation(Weight.fade) { loved = l }
     }
 
     private func lookUp() async {

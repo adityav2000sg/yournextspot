@@ -286,7 +286,7 @@ struct FriendsView: View {
                     summaryLine(vs.sorted { $0.createdAt > $1.createdAt }, thisWeek: !week.isEmpty)
                 }
                 if order.count > 3, !allNews {
-                    TextLink(title: String(localized: "\(order.count - 3) more")) { withAnimation(.snappy) { allNews = true } }
+                    TextLink(title: String(localized: "\(order.count - 3) more")) { withAnimation(Weight.settle) { allNews = true } }
                         .frame(minHeight: 44)
                 }
             }
@@ -302,7 +302,7 @@ struct FriendsView: View {
         let isOpen = open.contains(f.id)
         return VStack(spacing: 0) {
             Button {
-                withAnimation(.snappy) { if isOpen { open.remove(f.id) } else { open.insert(f.id) } }
+                withAnimation(Weight.settle) { if isOpen { open.remove(f.id) } else { open.insert(f.id) } }
             } label: {
                 HStack(alignment: .center, spacing: 12) {
                     Avatar(friend: f, size: 44)

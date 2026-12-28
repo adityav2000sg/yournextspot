@@ -76,8 +76,8 @@ struct SearchAddView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
-                .animation(.snappy, value: apple.loading)
-                .animation(.snappy, value: filter)
+                .animation(Weight.settle, value: apple.loading)
+                .animation(Weight.settle, value: filter)
                 .readableColumn()
             }
             .scrollDismissesKeyboard(.interactively)
@@ -121,7 +121,7 @@ struct SearchAddView: View {
             TextField("A spot, a city, or a dish you had", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
-                Button { withAnimation(.snappy) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                Button { withAnimation(Weight.settle) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
                     .accessibilityLabel("Clear search")
                     .transition(.opacity)
             }
@@ -131,7 +131,7 @@ struct SearchAddView: View {
         .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Ember.ember : .clear, lineWidth: 1.5))
         .shadow(color: Ember.glow.opacity(focused ? 0.25 : 0), radius: 14, y: 4)
-        .animation(.easeOut(duration: 0.25), value: focused)
+        .animation(Weight.fade, value: focused)
         .padding(.top, 8)
     }
 
@@ -279,7 +279,7 @@ struct SearchAddView: View {
                         .staggerIn(i)
                 }
                 if history.count > 5 && !allVisits {
-                    Button { withAnimation(.easeOut(duration: 0.2)) { allVisits = true } } label: {
+                    Button { withAnimation(Weight.fade) { allVisits = true } } label: {
                         Text("Show all \(history.count)").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
@@ -305,7 +305,7 @@ struct SearchAddView: View {
                         .staggerIn(i)
                     } else {
                         OutletGroupRow(group: g, here: apple.here, open: expanded.contains(g.id)) {
-                            withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                            withAnimation(Weight.settle) {
                                 if expanded.contains(g.id) { expanded.remove(g.id) } else { expanded.insert(g.id) }
                             }
                         }
@@ -776,7 +776,7 @@ struct SearchingPulse: View {
                 let i = Int(t.date.timeIntervalSinceReferenceDate / 1.5) % lines.count
                 Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
                     .id(i).transition(still ? .opacity : .push(from: .bottom))
-                    .animation(.snappy, value: i)
+                    .animation(Weight.settle, value: i)
             }
             .frame(height: 22)
             .clipped()

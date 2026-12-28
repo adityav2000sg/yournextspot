@@ -798,14 +798,14 @@ struct ExploreView: View {
                 resultsPanel(list: list, top: top, full: h).readableColumn()
                 if typing { suggestions.readableColumn().transition(.opacity) }
             }
-            .animation(.easeOut(duration: 0.2), value: moved)
-            .animation(.easeOut(duration: 0.2), value: typing)
+            .animation(Weight.fade, value: moved)
+            .animation(Weight.fade, value: typing)
         }
         .safeAreaInset(edge: .top, spacing: 0) { bar.readableColumn() }
         .background(Theme.ground)
         .opacity(shown ? 1 : 0)
         .sensoryFeedback(.selection, trigger: taps)
-        .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
+        .onAppear { withAnimation(Weight.fade) { shown = true } }
         .task { await m.start() }
         .onChange(of: m.framing) { _, _ in frame() }
         .fullScreenCover(item: $opened) { p in
@@ -824,7 +824,7 @@ struct ExploreView: View {
 
     /// Fades out, then goes.
     private func leave() {
-        withAnimation(.easeOut(duration: 0.2)) { shown = false }
+        withAnimation(Weight.fade) { shown = false }
         Task { try? await Task.sleep(for: .milliseconds(200)); close() }
     }
 
@@ -1038,9 +1038,9 @@ struct ExploreView: View {
                     Button {
                         taps += 1
                         selected = s.id
-                        if detent == .low { withAnimation(.easeOut(duration: 0.25)) { detent = .mid } }
+                        if detent == .low { withAnimation(Weight.fade) { detent = .mid } }
                     } label: {
-                        pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(.easeOut(duration: 0.2), value: selected)
+                        pin(s).scaleEffect(selected == s.id ? 1.3 : 1).animation(Weight.fade, value: selected)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(s.place.name)
@@ -1144,7 +1144,7 @@ struct ExploreView: View {
                 .scrollIndicators(.hidden)
                 .onChange(of: selected) { _, id in
                     guard let id else { return }
-                    withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .top) }
+                    withAnimation(Weight.fade) { proxy.scrollTo(id, anchor: .top) }
                 }
             }
         }
@@ -1418,11 +1418,11 @@ struct ExploreFade<Content: View>: View {
     var body: some View {
         content(fadeOut)
             .opacity(shown ? 1 : 0)
-            .onAppear { withAnimation(.easeOut(duration: 0.25)) { shown = true } }
+            .onAppear { withAnimation(Weight.fade) { shown = true } }
             .presentationBackground(.clear)
     }
     private func fadeOut() {
-        withAnimation(.easeOut(duration: 0.2)) { shown = false }
+        withAnimation(Weight.fade) { shown = false }
         Task { try? await Task.sleep(for: .milliseconds(200)); close() }
     }
 }

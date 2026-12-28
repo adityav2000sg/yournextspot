@@ -130,7 +130,7 @@ struct WeatherPickCard: View {
             }
         }
         .task(id: store.city.id) { await weather.refresh(city: store.city) }
-        .animation(.snappy, value: weather.now)
+        .animation(Weight.settle, value: weather.now)
     }
 
     /// Apple requires its Weather mark and a link to the data sources wherever WeatherKit data shows.

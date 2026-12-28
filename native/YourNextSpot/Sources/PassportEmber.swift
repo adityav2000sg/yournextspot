@@ -125,7 +125,7 @@ struct PassportCardHero: View {
                 } else {
                     // Apple's own button, as Apple requires, in the black style.
                     AddPassToWalletButton([pass]) { ok in
-                        if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                        if ok { withAnimation(Weight.fade) { added = true }; card.added() }
                     }
                     .addPassToWalletButtonStyle(.black)
                     .frame(width: 220, height: 44)
@@ -134,7 +134,7 @@ struct PassportCardHero: View {
             Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
         }
         .frame(maxWidth: .infinity)
-        .animation(.easeOut(duration: 0.3), value: types.current)
+        .animation(Weight.fade, value: types.current)
         .task(id: store.spotCount) { await types.load() }
         .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
     }

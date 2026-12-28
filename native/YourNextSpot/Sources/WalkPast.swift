@@ -321,7 +321,7 @@ struct WalkPastPrimer: View {
                             Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                                 .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
                         }
-                        Button("Not now") { withAnimation(.smooth(duration: 0.35)) { leaving = true } completion: { dismissed = true } }
+                        Button("Not now") { withAnimation(Weight.settle) { leaving = true } completion: { dismissed = true } }
                             .font(Typo.secondary).foregroundStyle(.secondary)
                     }
                     .padding(.top, 4)

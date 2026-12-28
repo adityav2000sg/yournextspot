@@ -229,7 +229,7 @@ struct YearGoalCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button { withAnimation(.easeOut(duration: 0.25)) { goals.dismiss(year) } } label: {
+                Button { withAnimation(Weight.fade) { goals.dismiss(year) } } label: {
                     Image(systemName: "xmark").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }

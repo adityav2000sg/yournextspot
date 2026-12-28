@@ -157,7 +157,7 @@ struct RatingPlate: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
-        .animation(.snappy, value: value)
+        .animation(Weight.settle, value: value)
     }
 }
 

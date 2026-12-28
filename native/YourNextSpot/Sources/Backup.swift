@@ -275,7 +275,7 @@ struct BackupRestoreView: View {
                 if url.path.contains("/tmp/") || url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: result == nil)
+        .animation(Weight.fade, value: result == nil)
     }
 
     private func summary(_ b: ChiliBackup) -> some View {

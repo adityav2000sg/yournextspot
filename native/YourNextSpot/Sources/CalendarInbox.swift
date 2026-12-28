@@ -37,7 +37,7 @@ struct CalendarInboxView: View {
                         Section {
                             ForEach(m.bookings) { b in
                                 BookingCard(booking: b, log: { logging = b },
-                                            hide: { withAnimation(.snappy) { watch.hide(b) } })
+                                            hide: { withAnimation(Weight.settle) { watch.hide(b) } })
                                     .transition(.opacity)
                             }
                         } header: {

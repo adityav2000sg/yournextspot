@@ -793,7 +793,7 @@ struct BillSplitEditor: View {
                 ForEach(OutingBill.Mode.allCases, id: \.self) { m in
                     Button {
                         taps += 1
-                        if m != mode { withAnimation(.snappy) { onMode(m) } }
+                        if m != mode { withAnimation(Weight.settle) { onMode(m) } }
                     } label: {
                         Text(m.label).font(.system(.subheadline, weight: .semibold))
                             .foregroundStyle(mode == m ? Ember.selectedText : Ember.ink)
@@ -834,7 +834,7 @@ struct BillSplitEditor: View {
                 }
                 if people.count < 20 {
                     Divider().padding(.leading, 14)
-                    Button { taps += 1; withAnimation(.snappy) { onAdd() } } label: {
+                    Button { taps += 1; withAnimation(Weight.settle) { onAdd() } } label: {
                         Label("Add someone", systemImage: "plus")
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
                     }
@@ -852,7 +852,7 @@ struct BillSplitEditor: View {
                 }
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(problem == nil ? Color(red: 0.24, green: 0.55, blue: 0.3) : Ember.ember)
-                .animation(.snappy, value: problem)
+                .animation(Weight.settle, value: problem)
             }
         }
         .sensoryFeedback(.selection, trigger: taps)
@@ -894,7 +894,7 @@ struct BillSplitEditor: View {
 
     private func commit(_ id: String) {
         guard let name = names[id] else { return }
-        withAnimation(.snappy) { onName(id, name) }
+        withAnimation(Weight.settle) { onName(id, name) }
     }
 }
 

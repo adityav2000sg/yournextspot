@@ -226,7 +226,7 @@ struct InviteAskCard: View {
             if let t = ask.crew {
                 crew = await CrewLinkInfo.load(t)
                 if crew == nil { name = await Self.inviter(ask.code) }
-                withAnimation(.easeOut(duration: 0.2)) { looking = false }
+                withAnimation(Weight.fade) { looking = false }
             } else {
                 name = await Self.inviter(ask.code)
             }
@@ -351,8 +351,8 @@ struct AppNewsCards: View {
                 }
             }
         }
-        .animation(.easeOut(duration: 0.3), value: news.available)
-        .animation(.easeOut(duration: 0.3), value: news.whatsNew)
+        .animation(Weight.fade, value: news.available)
+        .animation(Weight.fade, value: news.whatsNew)
         .task { await news.check() }
     }
 

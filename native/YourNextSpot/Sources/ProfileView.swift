@@ -229,7 +229,7 @@ struct WalletRow: View {
             } else if let pass = card.pass {
                 // Apple's own button, as Apple asks.
                 AddPassToWalletButton([pass]) { ok in
-                    if ok { withAnimation(.easeOut(duration: 0.3)) { added = true }; card.added() }
+                    if ok { withAnimation(Weight.fade) { added = true }; card.added() }
                 }
                 .addPassToWalletButtonStyle(.black)
                 .frame(width: 120, height: 38)
@@ -613,7 +613,7 @@ struct SyncLine: View {
         }
         .scaledFont(13, .medium, cap: 1.8)
         .foregroundStyle(Ember.ink3)
-        .animation(.easeOut(duration: 0.2), value: n)
+        .animation(Weight.fade, value: n)
         .accessibilityElement(children: .combine)
     }
 }

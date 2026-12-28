@@ -96,14 +96,14 @@ struct PassportView: View {
                 }
                 .padding(.bottom, 40)
                 // No red aura behind the top: it read as a stray dot and stopped in a hard line under the status bar (gone from Friends too).
-                .animation(.snappy, value: filter)
+                .animation(Weight.settle, value: filter)
                 .readableColumn()
             }
             .ignoresSafeArea(edges: .top)
             // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.
             .refreshable { await store.refresh(); await types.load() }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
-                withAnimation(.easeOut(duration: 0.2)) { pastHero = past }
+                withAnimation(Weight.fade) { pastHero = past }
             }
             .overlay(alignment: .top) {
                 Theme.ground.frame(height: topInset).ignoresSafeArea(edges: .top).opacity(pastHero ? 1 : 0).allowsHitTesting(false)

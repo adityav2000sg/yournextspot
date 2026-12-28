@@ -93,7 +93,7 @@ final class Social: ObservableObject {
         lastCity = city
         let away = location.distance(from: CLLocation(latitude: home.lat, longitude: home.lng)) > 50_000
         guard away, city.caseInsensitiveCompare(home.id) != .orderedSame else {
-            if trip != nil { withAnimation(.snappy) { trip = nil } }
+            if trip != nil { withAnimation(Weight.settle) { trip = nil } }
             return
         }
         var found: Trip?
@@ -102,7 +102,7 @@ final class Social: ObservableObject {
             if let c = mark.isoCountryCode { q["country"] = c }
             if let t: Trip = try? await API.call("GET", "/friends/city", query: q), !t.places.isEmpty { found = t }
         }
-        withAnimation(.snappy) { trip = found }
+        withAnimation(Weight.settle) { trip = found }
 
         guard notify, await Notify.allowed else { return }
         let key = "trip-notified-" + city.lowercased()

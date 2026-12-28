@@ -741,26 +741,3 @@ extension CalendarWatch {
     }
 }
 
-/// The five verdicts in one row, one tap each: equal widths, the word under its mark.
-struct VerdictButtons: View {
-    var picked: Rating?
-    var pick: (Rating) -> Void
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Rating.allCases.reversed()) { r in
-                Button { pick(r) } label: {
-                    VStack(spacing: 5) {
-                        RatingMark(rating: r, size: 26)
-                        Text(r.short).font(.system(.caption2, weight: .semibold)).foregroundStyle(Ember.ink).accessibilityLabel(r.word)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 10)
-                    .background(picked == r ? r.color.opacity(0.18) : Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(r.word)
-                .disabled(picked != nil)
-            }
-        }
-    }
-}

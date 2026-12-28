@@ -72,8 +72,8 @@ struct YearFinalView: View {
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 32)
                 .readableColumn()
-                .animation(.easeInOut(duration: 0.3), value: run)
-                .animation(.easeInOut(duration: 0.3), value: at)
+                .animation(Weight.fade, value: run)
+                .animation(Weight.fade, value: at)
             }
             .background(Theme.ground)
             .toolbar {

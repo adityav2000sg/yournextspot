@@ -78528,6 +78528,35 @@
         }
       }
     },
+    "Then %@ and %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Luego, %1$@ y %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois, %1$@ e %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois, %1$@ e %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potem %1$@ i %2$@"
+          }
+        }
+      }
+    },
     "Then %@": {
       "extractionState": "manual",
       "localizations": {
@@ -82419,6 +82448,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Czekamy na maruderów."
+          }
+        }
+      }
+    },
+    "I wasn't there": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No estuve"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não fui"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não estive lá"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie było mnie tam"
           }
         }
       }

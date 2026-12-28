@@ -205,11 +205,11 @@ struct MoneyView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             if all != nil {
-                                Button { withAnimation(.snappy(duration: 0.5)) { picked = nil } } label: { TagChip(text: String(localized: "All (\(Currency.symbol(d.home)))"), selected: showAll) }
+                                Button { withAnimation(Weight.settle) { picked = nil } } label: { TagChip(text: String(localized: "All (\(Currency.symbol(d.home)))"), selected: showAll) }
                                     .buttonStyle(.plain)
                             }
                             ForEach(d.pots) { c in
-                                Button { withAnimation(.snappy(duration: 0.5)) { picked = c.code } } label: {
+                                Button { withAnimation(Weight.settle) { picked = c.code } } label: {
                                     TagChip(text: c.code.isEmpty ? String(localized: "No currency") : c.code, selected: !showAll && c.code == cur?.code)
                                 }
                                 .buttonStyle(.plain)
@@ -288,7 +288,7 @@ struct MoneyView: View {
                     }
                 }
                 if rows.count > 5 {
-                    Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(.snappy) { allCountries.toggle() } }
+                    Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(Weight.settle) { allCountries.toggle() } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
                 }
             }
@@ -312,7 +312,7 @@ struct MoneyView: View {
             Text("\(thisYear.count) costed visits, \(pre + Money.format(c.symbol, thisYear.isEmpty ? 0 : total / Double(thisYear.count))) a go.")
                 .scaledFont(15).opacity(0.85).contentTransition(.numericText(value: total))
         }
-        .animation(.snappy(duration: 0.5), value: total)
+        .animation(Weight.settle, value: total)
 
         // Average a visit, by kind.
         Block(fill: Theme.card) {
@@ -346,7 +346,7 @@ struct MoneyView: View {
                         let picked = month == i + 1
                         let fill: Double = month != nil ? (picked ? 1 : 0.18) : (i + 1 == now ? 1 : i + 1 > now ? 0.1 : 0.45)
                         Button {
-                            withAnimation(.snappy(duration: 0.4)) { month = picked || months[i] == 0 ? nil : i + 1 }
+                            withAnimation(Weight.settle) { month = picked || months[i] == 0 ? nil : i + 1 }
                         } label: {
                             VStack(spacing: 4) {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)

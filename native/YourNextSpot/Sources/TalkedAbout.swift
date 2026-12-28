@@ -226,7 +226,7 @@ struct WordOnTheStreet: View {
         do {
             // A live search and a read of what it finds can take a while, so this one waits longer than most.
             let w: Word = try await API.call("POST", "/recs/word", body: Req(name: place.name, area: place.area, city: place.city, kind: place.experience.rawValue), timeout: 50)
-            withAnimation(.snappy) { state = .done(w) }
+            withAnimation(Weight.settle) { state = .done(w) }
         } catch let e as APIError {
             // A timeout reads as "offline" elsewhere; here it just means the search took too long.
             if case .server(let m) = e { state = .failed(m) } else if case .offline = e { state = .failed(String(localized: "That took too long. Try again in a moment.")) } else { state = .failed(e.errorDescription ?? String(localized: "Couldn't check right now.")) }

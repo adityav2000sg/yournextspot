@@ -369,7 +369,7 @@ struct CrewPeopleGrid: View {
             ForEach(friends) { f in
                 FriendPickFace(friend: f, on: chosen.contains(f.id)) {
                     taps += 1
-                    withAnimation(.easeOut(duration: 0.18)) {
+                    withAnimation(Weight.fade) {
                         if chosen.contains(f.id) { chosen.remove(f.id) } else if chosen.count < limit { chosen.insert(f.id) }
                     }
                 }
@@ -527,8 +527,8 @@ struct CrewView: View {
             if !pins(c).isEmpty { theMap(c).padding(.top, 40) }
         }
         .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 40)
-        .animation(.easeOut(duration: 0.2), value: confirmingLeave)
-        .onChange(of: confirmingLeave) { _, on in if on { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("leave", anchor: .top) } } }
+        .animation(Weight.fade, value: confirmingLeave)
+        .onChange(of: confirmingLeave) { _, on in if on { withAnimation(Weight.fade) { proxy.scrollTo("leave", anchor: .top) } } }
     }
 
     // MARK: Header: name, faces, group taste match (the taste match band, for the whole crew)
@@ -595,7 +595,7 @@ struct CrewView: View {
                 .padding(14)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
-                .animation(.easeOut(duration: 0.2), value: p.id)
+                .animation(Weight.fade, value: p.id)
             }
         }
     }

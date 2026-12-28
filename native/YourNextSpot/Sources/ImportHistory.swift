@@ -883,7 +883,7 @@ struct ImportHistoryView: View {
     }
 
     private func kindChoice(_ title: String, _ icon: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { pick() } } label: {
+        Button { withAnimation(Weight.settle) { pick() } } label: {
             VStack(spacing: 6) {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35)
                 Text(title).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)

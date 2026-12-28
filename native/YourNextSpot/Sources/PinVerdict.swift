@@ -64,7 +64,7 @@ struct PinVerdictBar: View {
         let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: .now, moment: place.experience.moment(at: .now),
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
         store.undoable(String(localized: "Logged \(place.name): \(r.word)")) { _ = store.log(v, rankPosition: nil) }
-        withAnimation(.easeOut(duration: 0.2)) { logged = r }
+        withAnimation(Weight.fade) { logged = r }
         Haptics.verdictSaved()
         Task { try? await Task.sleep(for: .seconds(0.9)); close() }
     }

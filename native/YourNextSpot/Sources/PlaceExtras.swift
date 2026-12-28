@@ -801,7 +801,7 @@ struct PlaceThumb: View {
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .task(id: place.id) {
             try? await Task.sleep(for: .seconds(1.5))
-            withAnimation(.easeOut(duration: 0.3)) { settled = true }
+            withAnimation(Weight.fade) { settled = true }
         }
         .task(id: place.id) {
             @MainActor func isReal() -> Bool {
@@ -820,7 +820,7 @@ struct PlaceThumb: View {
             let img = await PlaceImages.shared.image(for: place, item: item, size: size, real: hero)
             guard img != nil || image == nil else { return }
             real = isReal()
-            withAnimation(.easeOut(duration: 0.35)) { image = img }
+            withAnimation(Weight.fade) { image = img }
         }
     }
 }

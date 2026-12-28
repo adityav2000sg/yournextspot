@@ -13,14 +13,14 @@ struct SaveToListSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, on: store.wantToGo.contains(place)) {
-                        withAnimation(.snappy) {
+                        withAnimation(Weight.settle) {
                             let on = !store.wantToGo.contains(place)
                             store.undoable(on ? String(localized: "Added \(place.name) to your Hit list") : String(localized: "Took \(place.name) off your Hit list")) { store.setHitList(place, on: on) }
                         }
                     }
                     ForEach(store.lists) { l in
                         ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: l.placeIDs.contains(place.id)) {
-                            withAnimation(.snappy) {
+                            withAnimation(Weight.settle) {
                                 store.undoable(l.placeIDs.contains(place.id) ? String(localized: "Took \(place.name) off \(l.name)") : String(localized: "Added \(place.name) to \(l.name)")) { store.toggle(place, in: l) }
                             }
                         }
@@ -49,7 +49,7 @@ struct SaveToListSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
             .sheet(isPresented: $naming) {
                 ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
-                    withAnimation(.snappy) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
+                    withAnimation(Weight.settle) { _ = store.undoable(String(localized: "Made \(name) with \(place.name) in it")) { store.newList(name, with: place) } }
                 }
             }
         }
@@ -244,18 +244,18 @@ struct ListDetailView: View {
     }
 
     private func toggle(_ id: String) {
-        withAnimation(.easeOut(duration: 0.15)) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
+        withAnimation(Weight.fade) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
     }
 
     private func endSelecting() {
-        withAnimation(.easeOut(duration: 0.2)) { selecting = false; picked = [] }
+        withAnimation(Weight.fade) { selecting = false; picked = [] }
     }
 
     /// Ticked spots onto another list and off this one, as one change Undo takes back.
     private func move(to id: String, named target: String) {
         let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
         guard !chosen.isEmpty else { return }
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             store.undoable(String(localized: "Moved \(chosen.count) spots to \(target)")) {
                 for p in chosen { store.set(p, inList: id, on: true); store.set(p, inList: listID, on: false) }
             }
@@ -266,14 +266,14 @@ struct ListDetailView: View {
     private func removePicked(from name: String) {
         let chosen = store.places(inList: listID).filter { picked.contains($0.id) }
         guard !chosen.isEmpty else { return }
-        withAnimation(.snappy) {
+        withAnimation(Weight.settle) {
             store.undoable(String(localized: "Took \(chosen.count) spots off \(name)")) { for p in chosen { store.set(p, inList: listID, on: false) } }
         }
         endSelecting()
     }
 
     private func remove(_ p: Place, from name: String) {
-        withAnimation(.snappy) { store.undoable(String(localized: "Took \(p.name) off \(name)")) { store.set(p, inList: listID, on: false) } }
+        withAnimation(Weight.settle) { store.undoable(String(localized: "Took \(p.name) off \(name)")) { store.set(p, inList: listID, on: false) } }
     }
 
     var body: some View {
@@ -367,7 +367,7 @@ struct ListDetailView: View {
             if !places.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(selecting ? "Done" : "Select") {
-                        if selecting { endSelecting() } else { withAnimation(.easeOut(duration: 0.2)) { selecting = true } }
+                        if selecting { endSelecting() } else { withAnimation(Weight.fade) { selecting = true } }
                     }
                     .fontWeight(selecting ? .semibold : .regular)
                 }
@@ -534,7 +534,7 @@ struct AddSpotsSheet: View {
         NavigationStack {
             List(shown) { p in
                 let on = inList.contains(p.id)
-                Button { withAnimation(.snappy) { store.undoable(on ? String(localized: "Took \(p.name) off") : String(localized: "Added \(p.name)")) { store.set(p, inList: listID, on: !on) } } } label: {
+                Button { withAnimation(Weight.settle) { store.undoable(on ? String(localized: "Took \(p.name) off") : String(localized: "Added \(p.name)")) { store.set(p, inList: listID, on: !on) } } } label: {
                     HStack(spacing: 12) {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 2) {

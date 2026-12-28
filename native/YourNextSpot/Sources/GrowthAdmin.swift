@@ -258,7 +258,7 @@ struct GrowthAdminView: View {
             .padding(.bottom, 32)
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
-            .animation(.easeOut(duration: 0.25), value: report == nil)
+            .animation(Weight.fade, value: report == nil)
         }
         .background(Theme.ground)
         .navigationTitle("Growth")

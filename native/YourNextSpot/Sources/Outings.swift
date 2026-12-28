@@ -93,7 +93,12 @@ struct OutingTagBody: Encodable {
 
 /// One shared visit, as the server shows it to you.
 struct Outing: Decodable, Identifiable {
-    struct You: Decodable { let status: String; let clientKey: String? }
+    struct You: Decodable {
+        let status: String
+        let clientKey: String?
+        /// Said yes, they were there. Left out by an older server.
+        var accepted: Bool? = nil
+    }
     struct Member: Decodable, Identifiable {
         let id: String
         let name: String
@@ -154,6 +159,8 @@ struct Outing: Decodable, Identifiable {
     let edited: Edited?
 
     var invited: Bool { you.status == "invited" }
+    /// You've said you were there: all that's left is your rating, if you want to give one.
+    @MainActor var accepted: Bool { !invited || you.accepted == true || OutingStore.shared.saidYes(id) }
     /// Everyone who came, by first name: Chili friends, then the names typed in.
     @MainActor var names: [String] { people.map(\.first) + guestNames }
     /// The typed-in names that aren't someone already here. An app that saved "Anousha" as a name next to Anousha
@@ -200,8 +207,11 @@ extension Outing {
 @MainActor
 final class OutingStore: ObservableObject {
     static let shared = OutingStore()
-    /// Tagged by a friend, not rated yet.
+    /// Tagged by a friend, not rated yet: "were you there?" first, and after a yes (`accepted`) your rating.
     @Published var invites: [Outing] = []
+    /// The ones you've said yes to on this phone, and the ones you don't want to rate, each with whose account it was.
+    @Published private var yes = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.yes") ?? [])
+    @Published private var skipped = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.skipped") ?? [])
     @Published private(set) var byId: [String: Outing] = [:]
 
     func load() async {
@@ -209,7 +219,11 @@ final class OutingStore: ObservableObject {
         guard API.token != nil else { return }
         struct R: Decodable { let invites: Lossy<Outing>; let outings: Lossy<Outing> }
         guard let r: R = try? await API.call("GET", "/outings") else { return }
-        invites = r.invites.items
+        // Answered here and still on its way up: done, whatever the server's copy says.
+        let answered = Set(Store.shared.visits.compactMap(\.outingId))
+        invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
+        // A yes the server missed (you were offline) goes up again.
+        for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
         for o in r.invites.items + r.outings.items { byId[o.id] = o }
     }
 
@@ -220,6 +234,56 @@ final class OutingStore: ObservableObject {
         byId[id] = r.outing
         if !r.outing.invited { invites.removeAll { $0.id == id } }
         return r.outing
+    }
+
+    private func mine(_ id: String) -> String { (Session.shared.user?.id ?? "") + "|" + id }
+    func saidYes(_ id: String) -> Bool { yes.contains(mine(id)) }
+
+    private func sendYes(_ id: String) {
+        guard !AppConfig.demo else { return }
+        Task { _ = try? await API.send("POST", "/outings/\(id)/accept") }
+    }
+
+    /// What a yes leads to: your own visit linked, so there's nothing more to do, or a rating to add if you like.
+    enum Answer { case linked, rate }
+
+    /// "Yes, I was there." Logged it yourself that day already: yours is linked and keeps its rating. Otherwise it
+    /// stays in `invites`, now `accepted`, until you rate it or skip that.
+    @discardableResult
+    func accept(_ o: Outing) -> Answer {
+        let store = Store.shared
+        if let own = o.yourMatch.flatMap({ m in store.visits.first { $0.id == m && $0.outingId == nil } }) {
+            store.link(own.id, to: o)
+            joined(o.id)
+            store.banner = String(localized: "Linked with \(o.inviterName)'s visit.")
+            return .linked
+        }
+        yes.insert(mine(o.id))
+        UserDefaults.standard.set(Array(yes), forKey: "outing.invites.yes")
+        sendYes(o.id)
+        return .rate
+    }
+
+    /// Your verdict and nothing else: the place, the day, the time of day and who came are already known.
+    func rate(_ o: Outing, _ r: Rating) {
+        let store = Store.shared
+        // Rated twice (a second tap, or the form saved it first): one visit is enough.
+        guard !store.visits.contains(where: { $0.outingId == o.id }) else { joined(o.id); return }
+        // Friends by the name you know them by, as the form saves them.
+        let names = o.people.map { m in store.friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
+        let place = o.place.place
+        let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: o.visitDate,
+                      moment: o.moment.flatMap { $0.isEmpty ? nil : $0 } ?? place.experience.moment(at: o.visitDate),
+                      rating: r, rank: nil, vibes: [], answers: [:], note: "", with: names, outingId: o.id, withIds: o.people.map(\.id))
+        _ = store.log(v, rankPosition: nil)
+        joined(o.id)
+    }
+
+    /// You were there but don't want to rate it: it stops waiting on you. Your yes stands.
+    func skip(_ id: String) {
+        skipped.insert(mine(id))
+        UserDefaults.standard.set(Array(skipped), forKey: "outing.invites.skipped")
+        invites.removeAll { $0.id == id }
     }
 
     /// "Wasn't me": the tag goes, and nobody can tag you on this one again.
@@ -493,10 +557,10 @@ enum OutingInviteNudge {
 
     /// The newest tag from the last week that hasn't opened yet. Older ones (past visits linked after the update)
     /// wait quietly in Waiting on you.
-    static func next(_ invites: [Outing]) -> Outing? {
+    @MainActor static func next(_ invites: [Outing]) -> Outing? {
         let done = Set(seen)
         let weekAgo = Date.now.addingTimeInterval(-7 * 86400)
-        return invites.filter { !done.contains($0.id) && $0.visitDate > weekAgo }.max { $0.visitDate < $1.visitDate }
+        return invites.filter { !done.contains($0.id) && !$0.accepted && $0.visitDate > weekAgo }.max { $0.visitDate < $1.visitDate }
     }
 
     static func opened(_ id: String) {

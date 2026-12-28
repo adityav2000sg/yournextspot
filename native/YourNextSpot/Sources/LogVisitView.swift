@@ -80,13 +80,11 @@ struct LogVisitView: View {
     /// The kind you corrected it to (Apple files some tea shops as restaurants), or nil for the place's own.
     @State private var kind: Experience?
     @State private var choosingKind = false
-    /// The place as it'll be saved: with your corrected kind.
+    /// The place as it'll be saved: with your corrected kind, now or on an earlier visit. Without the earlier one,
+    /// logging a café again from search (to add a friend, say) opened it as a restaurant.
     private var spot: Place {
-        guard let kind, kind != place.experience else { return place }
-        var p = place
-        if p.cuisine == p.experience.single { p.cuisine = kind.single }
-        p.experience = kind
-        return p
+        let known = editing == nil ? store.visits(at: place).first?.place.experience : nil
+        return place.filed(as: kind ?? known ?? place.experience)
     }
 
     private var fingerprint: String {
@@ -832,7 +830,8 @@ struct LogVisitView: View {
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)")) {
-            if spot.experience != place.experience { store.setExperience(spot.experience, forPlace: place.id) }
+            // You changed the kind here: every visit and list with this place follows.
+            if let kind { store.setExperience(kind, forPlace: place.id) }
             return store.log(visit, rankPosition: rank)
         }
         if tag { store.shareOuting(visit.id) }

@@ -10,6 +10,8 @@ import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { stickerSvg, storySvg, toPng } from "../lib/stickerArt.js";
 import { cityIn, linkKind, placeNames } from "../lib/linkReader.js";
 import { readLink } from "../lib/linkFetch.js";
+import { venuePageHtml } from "../lib/venuePageHtml.js";
+import { liveVenuePages, venuePage } from "../data/venuePages.js";
 import { APP_STORE_ID, APP_STORE_URL, brandPage, esc } from "./pages.js";
 
 /**
@@ -17,6 +19,7 @@ import { APP_STORE_ID, APP_STORE_URL, brandPage, esc } from "./pages.js";
  * - /l/<token>      G2 a shared list ("Steal my list"), with Save all to Chili
  * - /best, /best/<city>  G3 city pages Google can find: Chili people's favourites plus the big lists
  * - /loved/<id>     G4 "Loved on Chili" kit for a venue: sticker and story images, QR
+ * - /cafe/<slug>    a café's free page (Dubai pilot): a preview until the café says yes
  * - /h/<token>      G8 someone's Hot Takes card, with Get your Hot Takes
  * - /sitemap.xml, /robots.txt
  * And under /api/native: GET /places/loved, POST /hottakes/share, POST /links/read.
@@ -215,13 +218,21 @@ publicPagesRouter.get("/sitemap.xml", async (req, res) => {
   const b = base(req);
   const kindUrls = worthyCities().flatMap((c) => Object.entries(KIND_TOPICS).filter(([, t]) => guideFor(c, t.kind).length >= TOPIC_MIN).map(([k]) => `${b}/best/${slugOf(c)}/${k}`));
   const cuisineUrls = (await cuisinePages()).map((p) => `${b}/best/${slugOf(p.city)}/${p.slug}`);
-  const urls = [`${b}/press`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls];
+  const urls = [`${b}/press`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls, ...liveVenuePages().map((v) => `${b}/cafe/${v.slug}`)];
   res.type("application/xml").set("Cache-Control", "public, max-age=86400").send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(u)}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`);
 });
 
 publicPagesRouter.get("/robots.txt", (req, res) => {
-  res.type("text/plain").send(`User-agent: *\nAllow: /best\nAllow: /press\nDisallow: /invite/\nDisallow: /o/\nDisallow: /u/\nDisallow: /l/\nDisallow: /h/\nDisallow: /api/\nSitemap: ${base(req)}/sitemap.xml\n`);
+  res.type("text/plain").send(`User-agent: *\nAllow: /best\nAllow: /press\nAllow: /cafe/\nDisallow: /invite/\nDisallow: /o/\nDisallow: /u/\nDisallow: /l/\nDisallow: /h/\nDisallow: /api/\nSitemap: ${base(req)}/sitemap.xml\n`);
+});
+
+// ---------- Café pages (Dubai pilot) ----------
+
+publicPagesRouter.get("/cafe/:slug", (req, res) => {
+  const v = venuePage(req.params.slug.toLowerCase());
+  if (!v) return res.status(404).type("html").send(brandPage("Chili", `<h1>No page here <span class="hot">yet</span></h1><p>Chili keeps every restaurant, café and bar you love.</p><a class="btn ember" href="${storeLink("cafe")}">Get Chili</a>`, `<meta name="robots" content="noindex">`));
+  res.set("Cache-Control", v.status === "live" ? "public, max-age=600" : "no-store").type("html").send(venuePageHtml(v, base(req), storeLink(`cafe-${v.slug}`.slice(0, 40))));
 });
 
 // ---------- G4 Loved on Chili ----------

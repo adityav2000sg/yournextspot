@@ -75,8 +75,8 @@ struct PhotoBubble: View {
                 .frame(width: 50, height: 50)
                 .clipShape(Circle())
                 .padding(3)
-                .background(Circle().fill(Ember.fill))
-                .shadow(color: Ember.glow.opacity(0.55), radius: 12, y: 4)
+                .background(Circle().fill(Ember.yes))
+                .shadow(color: .black.opacity(0.16), radius: 5, y: 3)
             Rectangle().fill(Ember.ember).frame(width: 10, height: 10).rotationEffect(.degrees(45))
                 .zIndex(-1)
         }
@@ -167,9 +167,8 @@ struct VisitStrip: View {
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(Array(counts.enumerated()), id: \.offset) { _, n in
                         Capsule()
-                            .fill(n == 0 ? AnyShapeStyle(Ember.ink.opacity(0.16)) : n == 1 ? AnyShapeStyle(Ember.c(0xFF6A3D)) : AnyShapeStyle(Ember.fill))
+                            .fill(n == 0 ? Ember.ink.opacity(0.16) : Ember.yes)
                             .frame(width: 6, height: n == 0 ? 8 : n == 1 ? 28 : 48)
-                            .shadow(color: Ember.glow.opacity(n >= 2 ? 0.6 : 0), radius: 6)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -214,7 +213,7 @@ struct ListDeck: View {
                     if let p = places.first {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
                     } else {
-                        RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.fill)
+                        RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
                     }
                 }

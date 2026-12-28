@@ -53,8 +53,6 @@ enum Ember {
     static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
     /// The pressed highlight across a row.
     static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
-    /// The ember glow under a fill: a touch softer on cream.
-    static let glowShadow = d(u(0xF0433A, 0.45), u(0xF0433A, 0.32))
     /// Under the status bar on the Home map: dark at night, a cream veil by day.
     static let mapTop = d(u(0x000000, 0.5), u(0xFFF5EA, 0))
     /// The top of a photo band: clear at night, fading in from cream by day.

@@ -736,7 +736,7 @@ struct ImportHistoryView: View {
 
                 // Ask once, up front, what the list is. A mixed list gets sorted place by place in the review.
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("What's on this list?").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text("What's on this list?").font(Typo.section).tracking(-0.4).foregroundStyle(Theme.ink)
                     HStack(spacing: 8) {
                         kindChoice(String(localized: "Been there"), "fork.knife", on: !mixed && kind == .been) { kind = .been; mixed = false }
                         kindChoice(String(localized: "Want to try"), "bookmark.fill", on: !mixed && kind == .want) { kind = .want; mixed = false }
@@ -819,7 +819,7 @@ struct ImportHistoryView: View {
     /// Every other app, as rows in one card: what to pick, and one line on how to get it out of that app.
     private var sourceRows: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("From another app").font(Typo.headline).foregroundStyle(Theme.ink)
+            Text("From another app").font(Typo.section).tracking(-0.4).foregroundStyle(Theme.ink)
             VStack(spacing: 0) {
                 if !startWithBeli {
                     PhotosPicker(selection: $beliItems, maxSelectionCount: 30, matching: .screenshots) {
@@ -888,9 +888,9 @@ struct ImportHistoryView: View {
                 Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35)
                 Text(title).font(.system(.subheadline, weight: .semibold)).multilineTextAlignment(.center)
             }
-            .foregroundStyle(on ? Theme.onPrimary : Theme.ink)
+            .foregroundStyle(on ? Ember.selectedText : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
-            .background { if on { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false) } else { RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Ember.solidGlass) } }
+            .background { if on { RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Ember.selectedFill) } else { RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Ember.solidGlass) } }
             .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.ink.opacity(on ? 0 : 0.1)))
         }
         .buttonStyle(.pressable)

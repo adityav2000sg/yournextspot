@@ -229,7 +229,7 @@ struct RequestedButton: View {
     }
 }
 
-/// One person asking: face, name, what you share, then Accept or Not now.
+/// One person asking: face, name, what you share, then a cross or a tick, the same as Waiting on you.
 struct RequestRow: View {
     let friend: Friend
     var onAccepted: (Friend) -> Void
@@ -245,25 +245,22 @@ struct RequestRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 12) {
             HStack(spacing: 12) {
                 Avatar(friend: friend, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                     Text(Self.line(friend)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
             HStack(spacing: 10) {
-                EmberButton(title: working ? String(localized: "Adding…") : String(localized: "Accept"), height: 40) { accept() }
-                    .disabled(working)
-                    .accessibilityLabel("Accept \(friend.name)")
-                Button("Not now") { withAnimation(Weight.fade) { store.dropRequest(friend) } }
-                    .buttonStyle(GlassButtonStyle(height: 40, wide: true))
-                    .accessibilityLabel("Not now, \(friend.name)")
+                YesNoButton(yes: false, label: String(localized: "Not now, \(friend.name)")) { withAnimation(Weight.fade) { store.dropRequest(friend) } }
                     .accessibilityHint("Hides the request. They aren't told.")
+                YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { accept() }
             }
+            .disabled(working)
         }
         .padding(.vertical, 14)
         .transition(.opacity)

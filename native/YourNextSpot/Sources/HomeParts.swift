@@ -768,7 +768,6 @@ struct BestOfCard: View {
                                                    .init(color: .black.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
                             HStack(alignment: .bottom, spacing: 10) {
                                 Text("1").font(Typo.display(96)).tracking(-3).hotText().accessibilityLabel("Number 1")
-                                    .shadow(color: Ember.glow.opacity(0.6), radius: 16)
                                     .padding(.bottom, -14)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(first.name).font(Typo.display(34)).tracking(-1.1).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7)

@@ -338,7 +338,7 @@ struct ReceiptButton: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "doc.text.viewfinder").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(tint)
-                    .frame(width: 40, height: 40).background(tint.opacity(0.12), in: Circle())
+                    .frame(width: 40, height: 40).quiet(Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(result ?? String(localized: "Scan it, or pick a photo you took earlier."))

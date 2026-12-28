@@ -99,7 +99,7 @@ struct ListPickerSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                EmberRowGroup {
                     if excluding != Store.hitListKey {
                         ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, progress: store.progress(Store.hitListKey), on: false) { pick(Store.hitListKey, String(localized: "Hit list")) }
                     }
@@ -108,18 +108,19 @@ struct ListPickerSheet: View {
                     }
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                                .frame(width: 48, height: 48)
-                                .glass(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), shadow: false)
+                            IconTile(icon: "plus", side: 40)
                             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
                             Spacer()
                         }
-                        .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.row)
                 }
-                .padding(16)
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
+                .plate(Corner.shape(Corner.card))
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)
             .navigationTitle(title)

@@ -265,7 +265,7 @@ struct FriendsLeaderboard: View {
         .frame(minHeight: 56)
         .background {
             if r.me {
-                RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Ember.ember.opacity(0.12))
+                RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Ember.wash)
                     .padding(.horizontal, -10)
             }
         }

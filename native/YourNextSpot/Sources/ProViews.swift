@@ -9,7 +9,7 @@ struct ProPill: View {
     var body: some View {
         Text(verbatim: "Pro").scaledFont(12, .bold, cap: 1.5).foregroundStyle(.white)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Ember.fill, in: Capsule())
+            .background(Ember.yes, in: Capsule())
             .fixedSize()
             .accessibilityLabel("Chili Pro")
     }

@@ -96,28 +96,21 @@ struct ProfileView: View {
                             }
                         }
                     }
-                    #if !APPCLIP
-                    EmberSection(title: String(localized: "Make it yours")) { ProProfileRow() }
-                    #endif
-                    if card.pass != nil || WalletCard.demoPreview, card.canAdd {
-                        EmberSection(title: String(localized: "Your Chili card"), footer: String(localized: "Your eating type and spots, in Apple Wallet. It keeps itself up to date.")) {
-                            WalletRow()
-                        }
-                    }
-                    EmberSection(title: String(localized: "Your taste")) {
+                    // Three groups, not a title over every row.
+                    EmberSection(title: String(localized: "Make it yours")) {
+                        #if !APPCLIP
+                        ProProfileRow()
+                        #endif
+                        if card.pass != nil || WalletCard.demoPreview, card.canAdd { WalletRow() }
                         page("fork.knife", String(localized: "What you eat"), diet.summary) { DietarySettingsView() }
+                        page("circle.lefthalf.filled", String(localized: "Appearance"), [String(localized: "System"), String(localized: "Light"), String(localized: "Dark")][min(max(appearance, 0), 2)]) { AppearancePage() }
                     }
                     EmberSection(title: String(localized: "Notifications and privacy")) {
                         page("bell.fill", String(localized: "Notifications"), String(localized: "What Chili tells you, and when")) { NotificationsPage() }
                         page("hand.raised.fill", String(localized: "Privacy"), privacyNote) { PrivacyPage() }
                     }
-                    EmberSection(title: String(localized: "Appearance")) {
-                        page("circle.lefthalf.filled", String(localized: "Appearance"), [String(localized: "System"), String(localized: "Light"), String(localized: "Dark")][min(max(appearance, 0), 2)]) { AppearancePage() }
-                    }
                     EmberSection(title: String(localized: "Your data")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
-                    }
-                    EmberSection(title: String(localized: "About")) {
                         page("info.circle.fill", String(localized: "About Chili"), nil) { AboutPage() }
                         if session.user?.admin == true {
                             page("chart.bar.fill", "Chili stats", nil) { ChiliStatsView() }
@@ -213,7 +206,7 @@ struct WalletRow: View {
                         .scaleEffect(0.2, anchor: .topLeading)
                         .frame(width: 60, height: 38, alignment: .topLeading)
                 } else {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.fill)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.yes)
                 }
             }
             .frame(width: 60, height: 38)
@@ -306,9 +299,7 @@ struct SettingsIcon: View {
     let name: String
     init(_ name: String) { self.name = name }
     var body: some View {
-        Image(systemName: name).scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-            .frame(width: 30, height: 30).emberFill(RoundedRectangle(cornerRadius: 8, style: .continuous), glow: false)
-            .accessibilityHidden(true)
+        IconTile(icon: name, side: 30, glyph: 14)
     }
 }
 

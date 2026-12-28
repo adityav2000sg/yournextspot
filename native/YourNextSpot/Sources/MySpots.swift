@@ -675,7 +675,6 @@ struct MySpotsView: View {
                 Group {
                     if number == 1 {
                         Text("1").font(Typo.display(40)).tracking(-1.2).hotText()
-                            .shadow(color: Ember.glow.opacity(0.55), radius: 12)
                     } else {
                         Text("\(number)").font(Typo.display(number >= 100 ? 30 : 40)).tracking(-1.2).foregroundStyle(Ember.ink.opacity(0.3))
                     }

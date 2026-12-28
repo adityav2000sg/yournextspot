@@ -264,7 +264,7 @@ struct FriendProfileView: View {
                     typeHero(s)
                 }
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 32)
             .readableColumn()
         }
         .background(Theme.ground)

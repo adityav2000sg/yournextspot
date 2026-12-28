@@ -235,7 +235,7 @@ final class GuideProgress: ObservableObject {
 
 // MARK: - One best-of list, opened from a cred on the type page (TypeHero.swift)
 
-/// The Ember track: honey to ember, glowing.
+/// The track on a best-of list: flat chili on a breath of ink.
 struct GuideBar: View {
     let share: Double
     @State private var lit = false
@@ -243,9 +243,8 @@ struct GuideBar: View {
         GeometryReader { g in
             Capsule().fill(Ember.ink.opacity(0.1))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(LinearGradient(colors: [Ember.c(0xFFC46B), Ember.ember], startPoint: .leading, endPoint: .trailing))
+                    Capsule().fill(Ember.yes)
                         .frame(width: max(6, g.size.width * (lit ? share : 0)))
-                        .shadow(color: Ember.glow.opacity(0.5), radius: 6)
                         .opacity(share > 0 ? 1 : 0)
                 }
         }

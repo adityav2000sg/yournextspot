@@ -257,8 +257,7 @@ struct PlacePage: View {
                     if diet.fitsClearly(enriched) { FitsYouChip().padding(.top, 2).transition(.opacity) }
                     if let v = history.first {
                         HStack(spacing: 6) {
-                            Circle().fill(v.rating == .obsessed ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(v.rating.emberText)).frame(width: 8, height: 8)
-                                .shadow(color: Ember.glow.opacity(v.rating == .obsessed ? 0.7 : 0), radius: 5)
+                            RatingMark(rating: v.rating, size: 18)
                             Text(v.rating.word).foregroundStyle(Ember.ink)
                             Text("· " + (history.count == 1 ? String(localized: "been once") : String(localized: "been \(history.count) times"))).foregroundStyle(Ember.ink2)
                         }
@@ -889,7 +888,7 @@ struct VisitPoster<Actions: View>: View {
                             ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
                                 Text(d).font(.system(.subheadline, weight: .medium))
                                     .padding(.horizontal, 11).padding(.vertical, 7)
-                                    .background(visit.rating.color.opacity(0.12), in: Capsule())
+                                    .quiet(Capsule())
                             }
                         }
                     }

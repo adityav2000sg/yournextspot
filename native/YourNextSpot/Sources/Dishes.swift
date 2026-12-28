@@ -186,15 +186,15 @@ struct AddOwnChip: View {
                     .onSubmit(commit)
                     .frame(minWidth: 120)
                     .padding(.horizontal, 14).frame(minHeight: 34)
-                    .background(Capsule().strokeBorder(Ember.ember, lineWidth: 1.5))
+                    .background(Capsule().strokeBorder(Ember.ink, lineWidth: 1.5))
                     .onAppear { focused = true }
                     .onChange(of: focused) { _, f in if !f { commit() } }
             } else {
                 Button { withAnimation(Weight.fade) { open = true } } label: {
                     Label("Add your own", systemImage: "plus")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ember)
+                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 14).frame(minHeight: 34)
-                        .background(Capsule().strokeBorder(Ember.ember.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
+                        .quiet(Capsule())
                 }
                 .buttonStyle(.pressable)
                 .sensoryFeedback(.selection, trigger: open)

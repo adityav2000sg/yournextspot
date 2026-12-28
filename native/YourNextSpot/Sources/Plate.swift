@@ -39,11 +39,6 @@ extension Ember {
     /// The ring around a cross.
     static let ring = d(UIColor(hex: 0xFFECDC).withAlphaComponent(0.24), UIColor(hex: 0x1E1A16).withAlphaComponent(0.2),
                         hcDark: UIColor(hex: 0xFFECDC).withAlphaComponent(0.6), hcLight: UIColor(hex: 0x1E1A16).withAlphaComponent(0.6))
-
-    /// The main action's red: solid, lit from above. Deep enough at the foot to feel cast rather than painted.
-    static var solid: LinearGradient {
-        LinearGradient(colors: [c(0xE43A38), c(0xB81F2E)], startPoint: .top, endPoint: .bottom)
-    }
 }
 
 /// A plate's surface, edge and shadows.
@@ -91,6 +86,19 @@ struct QuietButtonStyle: ButtonStyle {
 }
 
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { QuietButtonStyle() } }
+
+/// The icon at the start of a row: ink on a breath of ink. Red is kept for the one thing to press, so a list of rows stays calm.
+struct IconTile: View {
+    let icon: String
+    var side: CGFloat = 38
+    var glyph: CGFloat = 16
+    var body: some View {
+        Image(systemName: icon).scaledFont(glyph, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+            .frame(width: side, height: side)
+            .quiet(Corner.shape(side * 0.3))
+            .accessibilityHidden(true)
+    }
+}
 
 // MARK: - The verdict control
 

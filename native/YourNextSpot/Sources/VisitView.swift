@@ -410,7 +410,7 @@ struct VisitDetailView: View {
                     Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
                 }
                 .padding(.horizontal, 11).padding(.vertical, 6)
-                .background(visit.rating.color.opacity(0.14), in: Capsule())
+                .quiet(Capsule())
                 Text("\(visit.date) · \(loc(visit.moment))").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
             }
             if visit.isJustMe {
@@ -422,7 +422,7 @@ struct VisitDetailView: View {
 
     private func chips(_ title: String, _ words: [String]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             FlowLayout(spacing: 8) {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
@@ -462,7 +462,7 @@ struct VisitDishes: View {
     var title: String
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, d in
                     HStack(spacing: 12) {

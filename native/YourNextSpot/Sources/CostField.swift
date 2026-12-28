@@ -82,9 +82,9 @@ struct CostField: View {
                     Text(code).font(.system(.footnote, weight: .semibold)).opacity(0.7)
                     Image(systemName: "chevron.down").scaledFont(10, .bold, cap: 1.35).opacity(0.6)
                 }
-                .foregroundStyle(tint)
+                .foregroundStyle(Ember.ink)
                 .padding(.horizontal, 12).frame(minHeight: 52)
-                .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                .quiet(Corner.shape(Corner.small))
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("Currency, \(Currency.name(code))")

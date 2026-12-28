@@ -84,8 +84,7 @@ struct SetupCard: View {
         return HStack(spacing: 12) {
             Button { act(s) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 42, height: 42).emberFill(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false)
+                    IconTile(icon: icon, side: 42, glyph: 17)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
                         Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -119,8 +118,7 @@ struct PhoneFindCard: View {
     var body: some View {
         if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "person.crop.circle.badge.checkmark").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 44, height: 44).emberFill(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false)
+                IconTile(icon: "person.crop.circle.badge.checkmark", side: 44, glyph: 20)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Let friends find you").font(Typo.headline)
                     Text("Friends who have your number can add you in one tap. We never keep the number itself.")
@@ -212,8 +210,7 @@ struct SetupSection: View {
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 32, height: 32).emberFill(RoundedRectangle(cornerRadius: 9, style: .continuous), glow: false)
+                IconTile(icon: icon, side: 32, glyph: 15)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)

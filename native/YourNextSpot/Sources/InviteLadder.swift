@@ -99,7 +99,7 @@ struct LadderRows: View {
         let got = InviteLadder.isFounder || count >= goal || (goal == InviteLadder.colours && coloursGot)
         return HStack(spacing: 14) {
             ZStack {
-                Circle().fill(got ? AnyShapeStyle(Ember.fill) : AnyShapeStyle(Ember.wash))
+                Circle().fill(got ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.wash))
                 Image(systemName: got ? icon + ".fill" : icon).font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(got ? .white : Ember.ink2)
             }

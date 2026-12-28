@@ -186,7 +186,7 @@ struct WordOnTheStreet: View {
                 if !w.found {
                     Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
-                    Text("What people are saying").font(Typo.headline)
+                    Text("What people are saying").font(Typo.section).tracking(-0.4)
                     line(String(localized: "Loved for"), w.love); line(String(localized: "Order"), w.order); line(String(localized: "Heads-up"), w.headsUp); line(String(localized: "Vibe"), w.vibe)
                     if !w.sources.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {

@@ -1178,7 +1178,7 @@ struct ExploreView: View {
                         }
                         if !m.loading && list.isEmpty { empty }
                         if !vouched.isEmpty {
-                            Text(top == nil ? "With a vote" : "More with a vote").font(Typo.headline).foregroundStyle(Ember.ink)
+                            Text(top == nil ? "With a vote" : "More with a vote").font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink)
                                 .padding(.top, 24).padding(.bottom, 4)
                             ForEach(vouched) { s in row(s) }
                         }
@@ -1205,7 +1205,7 @@ struct ExploreView: View {
         let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
         return VStack(alignment: .leading, spacing: 8) {
             if !sharing.isEmpty {
-                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(sharing) { f in

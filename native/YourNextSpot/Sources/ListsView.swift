@@ -11,7 +11,7 @@ struct SaveToListSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                EmberRowGroup {
                     ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, progress: store.progress(Store.hitListKey), on: store.wantToGo.contains(place)) {
                         withAnimation(Weight.settle) {
                             let on = !store.wantToGo.contains(place)
@@ -27,21 +27,22 @@ struct SaveToListSheet: View {
                     }
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                                .frame(width: 48, height: 48)
-                                .glass(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), shadow: false)
+                            IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
                                 Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                             }
                             Spacer()
                         }
-                        .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.row)
                 }
-                .padding(16)
+                .padding(.horizontal, 14).padding(.vertical, 2)
+                .clipShape(Corner.shape(Corner.card))   // a pressed row stays inside the card
+                .plate(Corner.shape(Corner.card))
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)
             .navigationTitle("Save \(place.name) to…")
@@ -120,23 +121,21 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
-                    .frame(width: 48, height: 48)
-                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                IconTile(icon: icon, side: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(Typo.headline)
                     Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(24, cap: 1.35).foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                    .scaledFont(24, cap: 1.35).foregroundStyle(on ? Ember.yes : Ember.ring)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
-            .padding(12)
-            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -190,8 +189,7 @@ struct ListCard: View {
 struct NewListCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
-                .strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            Corner.shape(Corner.tile).fill(Ember.wash)
                 .overlay(Image(systemName: "plus").scaledFont(26, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
                 .frame(width: 150, height: 107)
             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
@@ -589,7 +587,7 @@ struct AddSpotsSheet: View {
                         }
                         Spacer()
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)
-                            .foregroundStyle(on ? Theme.primary : Color.secondary.opacity(0.5))
+                            .foregroundStyle(on ? Ember.yes : Ember.ring)
                             .contentTransition(.symbolEffect(.replace))
                             .accessibilityHidden(true)
                     }

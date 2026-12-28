@@ -158,9 +158,8 @@ private struct GoalBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Ember.wash)
                 if count > 0 {
-                    Capsule().fill(Ember.fill)
+                    Capsule().fill(Ember.yes)
                         .frame(width: max(height, g.size.width * min(1, Double(count) / Double(max(goal, 1)))))
-                        .shadow(color: Ember.glowShadow, radius: 6)
                 }
             }
         }
@@ -278,6 +277,8 @@ struct YearGoalView: View {
                         GoalBar(count: spots.count, goal: goal, height: 10)
                         Text(goalNext(spots.count, goal, year)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     } else {
+                        Text(verbatim: "\(YearGoal.number(year))").font(Typo.display(168)).tracking(-8).monospacedDigit().hotText()
+                            .lineLimit(1).minimumScaleFactor(0.5).padding(.top, 24).accessibilityHidden(true)
                         Text("How many new places in \(String(year))?").font(Typo.display(36)).tracking(-1).foregroundStyle(Ember.ink)
                             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                         EmberButton(title: String(localized: "Pick a number")) { changing = true }

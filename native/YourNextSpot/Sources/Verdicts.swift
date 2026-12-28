@@ -209,10 +209,11 @@ struct VerdictsView: View {
                         Text("\(c.reduce(0, +)) visits").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                     GeometryReader { g in
+                        let gaps = CGFloat(max(0, c.filter { $0 > 0 }.count - 1)) * 2
                         HStack(spacing: 2) {
                             ForEach(Rating.allCases) { r in
                                 let n = c[r.rawValue - 1]
-                                if n > 0 { Rectangle().fill(r.color).frame(width: max(3, (g.size.width - 8) * CGFloat(n) / CGFloat(total))) }
+                                if n > 0 { Rectangle().fill(r.color).frame(width: max(3, (g.size.width - gaps) * CGFloat(n) / CGFloat(total))) }
                             }
                         }
                     }

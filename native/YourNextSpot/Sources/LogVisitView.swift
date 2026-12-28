@@ -347,7 +347,7 @@ struct LogVisitView: View {
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
-                                    .frame(width: 36, height: 36).background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .frame(width: 36, height: 36).quiet(Corner.shape(10))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
                                     Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
@@ -951,9 +951,9 @@ struct LogVisitView: View {
                     }
                     Button { picking = true } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(tint)
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
-                                .background(tint.opacity(0.12), in: Circle())
+                                .quiet(Circle())
                             Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                         .frame(width: 62)
@@ -1045,10 +1045,9 @@ struct LogVisitView: View {
                         Text("Add photos or videos").font(Typo.headline)
                         Text("The food, the table, the view").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
-                    .foregroundStyle(tint)
+                    .foregroundStyle(Ember.ink)
                     .frame(maxWidth: .infinity, minHeight: 150)
-                    .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(tint.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                    .quiet(Corner.shape(Corner.card))
                 }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -1115,9 +1114,9 @@ struct LogVisitView: View {
                                     Image(systemName: "plus").scaledFont(22, .semibold, cap: 1.35)
                                     Text("More").font(Typo.caption)
                                 }
-                                .foregroundStyle(tint)
+                                .foregroundStyle(Ember.ink)
                                 .frame(width: 100, height: 150)
-                                .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                                .quiet(Corner.shape(Corner.tile))
                             }
                         }
                     }
@@ -1148,7 +1147,7 @@ struct LogVisitView: View {
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(Typo.headline)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             content()
         }
     }

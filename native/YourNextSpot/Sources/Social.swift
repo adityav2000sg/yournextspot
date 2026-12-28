@@ -381,8 +381,7 @@ struct TripBanner: View {
     var body: some View {
         Button { Social.shared.showTrip = true } label: {
             HStack(spacing: 14) {
-                Image(systemName: "airplane.arrival").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false)
+                IconTile(icon: "airplane.arrival", side: 48, glyph: 20)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
                     Text("\(trip.places.count) spots your friends love here").font(Typo.secondary).foregroundStyle(Ember.ink2)

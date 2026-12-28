@@ -433,7 +433,6 @@ struct FriendCodeCard: View {
                     Text("Your code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     Text(code).font(Typo.display(50)).tracking(-1.5).hotText()
                         .lineLimit(1).minimumScaleFactor(0.5)
-                        .shadow(color: Ember.glow.opacity(0.35), radius: 18)
                         .textSelection(.enabled)
                 }
                 HStack(spacing: 10) {
@@ -605,7 +604,7 @@ struct ClinkEntry: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.vertical, 14)
             .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            .shadow(color: Ember.glowShadow, radius: 16, y: 8)
+            .shadow(color: Ember.shadow.opacity(0.18), radius: 10, y: 5)
         }
         .buttonStyle(.pressable)
         .accessibilityHint(Text("Becomes friends with someone whose phone is next to yours"))

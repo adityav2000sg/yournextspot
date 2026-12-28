@@ -521,7 +521,7 @@ struct SurpriseSheet: View {
     /// The last few picks, so closing the card never loses a spot.
     private var recentRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Recent picks").font(Typo.headline)
+            Text("Recent picks").font(Typo.section).tracking(-0.4)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(recent) { r in
@@ -642,14 +642,14 @@ struct SurpriseSheet: View {
     }
 
     private func group<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) { Text(title).font(Typo.headline); c() }
+        VStack(alignment: .leading, spacing: 10) { Text(title).font(Typo.section).tracking(-0.4); c() }
     }
     private func option(_ t: String, _ sub: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { tap() } } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? .white : Ember.ember)
+                Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35).foregroundStyle(on ? .white : Ember.ink)
                     .frame(width: 38, height: 38)
-                    .background { if on { EmberFill(shape: Circle(), glow: false) } else { Circle().fill(Ember.ember.opacity(0.12)) } }
+                    .background { if on { EmberFill(shape: Circle(), glow: false) } else { Circle().fill(Ember.wash) } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t).font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)

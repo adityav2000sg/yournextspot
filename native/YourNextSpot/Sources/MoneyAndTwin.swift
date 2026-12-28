@@ -133,7 +133,6 @@ struct MoneyEntryCard: View {
                 Text("Money").kicker()
                 HStack(alignment: .center, spacing: 14) {
                     Text((approx ? "≈ " : "") + Money.format(sym, total)).font(Typo.display(76)).tracking(-2.5).hotText()
-                        .shadow(color: Ember.glow.opacity(0.4), radius: 20)
                         .lineLimit(1).minimumScaleFactor(0.4)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year")
@@ -145,9 +144,8 @@ struct MoneyEntryCard: View {
                     ForEach(0..<12, id: \.self) { m in
                         VStack(spacing: 6) {
                             Capsule()
-                                .fill(m == peak && months[m] > 0 ? AnyShapeStyle(Ember.fill) : months[m] > 0 ? AnyShapeStyle(Ember.c(0xFF8E5E).opacity(0.35 + 0.5 * months[m] / maxM)) : AnyShapeStyle(Ember.ink.opacity(0.12)))
+                                .fill(m == peak && months[m] > 0 ? Ember.yes : months[m] > 0 ? Ember.yes.opacity(0.4) : Ember.ink.opacity(0.12))
                                 .frame(height: 6 + 84 * months[m] / maxM)
-                                .shadow(color: Ember.glow.opacity(m == peak && months[m] > 0 ? 0.6 : 0), radius: 10)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, m == peak ? .semibold : .regular, cap: 1.3)
                                 .foregroundStyle(m == peak ? Ember.link : Ember.ink3)
                         }
@@ -489,7 +487,6 @@ struct TasteTwinCard: View {
                                 Avatar(friend: t.friend, size: 52).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 3))
                             }
                             Text("\(t.agreement)%").font(Typo.display(76)).tracking(-2.5).hotText()
-                                .shadow(color: Ember.glow.opacity(0.4), radius: 20)
                                 .lineLimit(1).minimumScaleFactor(0.5)
                         }
                     }

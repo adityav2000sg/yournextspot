@@ -67,6 +67,8 @@ enum Typo {
     static let stat = display(28)
     // The same sizes as before at the default setting, now following Dynamic Type.
     static let headline = Font.headline
+    /// The title over a group on a form or a sheet: Bricolage, like every other title.
+    static let section = display(20)
     static let body = Font.body
     static let secondary = Font.subheadline
     static let caption = Font.footnote

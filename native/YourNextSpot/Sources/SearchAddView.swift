@@ -74,7 +74,7 @@ struct SearchAddView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 32)
                 .animation(Weight.settle, value: apple.loading)
                 .animation(Weight.settle, value: filter)
@@ -116,7 +116,7 @@ struct SearchAddView: View {
     private var field: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
-                .foregroundStyle(focused ? Ember.ember : .secondary)
+                .foregroundStyle(focused ? Ember.ink : Ember.ink2)
                 .symbolEffect(.pulse, options: .repeating, isActive: apple.loading)
             TextField("A spot, a city, or a dish you had", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
@@ -129,8 +129,7 @@ struct SearchAddView: View {
         .padding(.horizontal, 16)
         .frame(height: 54)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(focused ? Ember.ember : .clear, lineWidth: 1.5))
-        .shadow(color: Ember.glow.opacity(focused ? 0.25 : 0), radius: 14, y: 4)
+        .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(focused ? Ember.ink : .clear, lineWidth: 1.5))
         .animation(Weight.fade, value: focused)
         .padding(.top, 8)
     }
@@ -393,7 +392,7 @@ struct SearchAddView: View {
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.inside) {
                     HStack {
-                        Text("You were after").font(Typo.headline)
+                        Text("You were after").font(Typo.section).tracking(-0.4)
                         Spacer()
                         Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
@@ -587,11 +586,11 @@ struct ResultGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            Text(title).font(Typo.headline)
+            Text(title).font(Typo.section).tracking(-0.4).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { content }
                 .padding(.bottom, -1)   // hide the last row's divider under the card's edge
-                .background(Ember.ink.opacity(0.045))
-                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .clipShape(Corner.shape(Corner.card))
+                .emberSurface(Corner.shape(Corner.card))
         }
     }
 }
@@ -808,9 +807,9 @@ struct WayTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: icon).scaledFont(16, .semibold, cap: 1.35)
-                .foregroundStyle(hero ? Ember.ember : .white)
+                .foregroundStyle(hero ? Ember.yes : Ember.ink)
                 .frame(width: 34, height: 34)
-                .background { if hero { Circle().fill(.white) } else { EmberFill(shape: Circle(), glow: false) } }
+                .background { if hero { Circle().fill(.white) } else { Circle().fill(Ember.wash) } }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(hero ? .white : Theme.ink)
                 Text(sub).font(Typo.caption).foregroundStyle(hero ? .white.opacity(0.85) : .secondary)

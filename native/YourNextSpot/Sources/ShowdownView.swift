@@ -273,7 +273,7 @@ struct SDLobbyScreen: View {
                     vibes(room)
                     picks
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
                 .padding(.top, 48)
                 .padding(.bottom, 130)
             }
@@ -441,9 +441,9 @@ struct SDLobbyScreen: View {
                         .transition(.opacity)
                     }
                     VStack(spacing: 6) {
-                        Circle().strokeBorder(Ember.ink.opacity(0.25), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+                        Circle().fill(Ember.wash)
                             .frame(width: 56, height: 56)
-                            .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
+                            .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink2))
                         Text("Waiting").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                     .frame(width: 68)

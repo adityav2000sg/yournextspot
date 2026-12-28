@@ -251,7 +251,7 @@ function when(p: { at: Date; timeZone: string | null }) {
 }
 
 const PLAN_CSS = `<style>
-.icon{width:64px;height:64px;border-radius:15px;margin-bottom:20px} h1{text-wrap:balance}
+main .icon{width:64px;height:64px;border-radius:15px;margin-bottom:20px} h1{text-wrap:balance}
 details{margin:0 0 22px} summary{cursor:pointer;color:#FF9A6E;font-weight:600;padding:10px 0;list-style:none} summary::-webkit-details-marker{display:none} details[open]>summary{margin-bottom:12px}
 fieldset{border:0;padding:0;margin:0 0 22px} legend{font-weight:600;color:#F7EEE6;padding:0;margin:0 0 10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px} .chips label{position:relative}

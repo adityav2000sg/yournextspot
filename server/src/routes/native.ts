@@ -37,6 +37,7 @@ import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
+import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
 
@@ -135,8 +136,9 @@ function serializeMe(user: {
     memberSince: user.createdAt,
     // Founding-member number for the Chili card ("No. 0142").
     memberNo: user.memberNo ?? null,
-    // Chili's founder: every invite reward (Founding stamp, colours, Scoville) is theirs.
-    founder: user.founder ?? false,
+    // Chili's founder, and founding creators (data/foundingCreators.ts): every invite reward (Founding stamp, colours,
+    // Scoville) is theirs. No. 0001 stays with the founder alone.
+    founder: (user.founder ?? false) || Boolean(foundingGrant(user.username)),
     // @name for people search. Null until picked.
     username: user.username ?? null,
     // Confirmed on the "yours for good" screen: can't change any more.
@@ -365,6 +367,9 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   const stale = typeof iat !== "number" || Date.now() / 1000 - iat > RENEW_AFTER_S;
   const token = stale ? signToken({ userId: user.id, email: user.email }, "180d") : undefined;
   markActive(user.id);
+  // A founding creator's year of Pro. Saved on the account, so their card finish and Wallet card have it too.
+  const gift = giftedPro(user);
+  if (gift) await prisma.user.update({ where: { id: user.id }, data: { proUntil: gift } }).catch((e) => console.error("founding Pro failed", e));
   // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
   // Only a count, so if it fails the rest of the profile still loads (the app keeps the count it had).
   const invitedCount = await invitedCountOf(user.id).catch((e) => { console.error("invitedCount failed", e); return undefined; });

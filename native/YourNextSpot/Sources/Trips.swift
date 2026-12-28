@@ -186,6 +186,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             NotificationArt.registerCategories()
             WalkPast.shared.wake()
             FriendWatch.register()
+            Pro.shared.start()
         }
         return true
     }

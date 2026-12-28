@@ -80,6 +80,8 @@ enum Route: Hashable {
     case trip(String)
     /// "27 in 2027": the year's goal and the places so far.
     case yearGoal(Int)
+    /// Your habits, year on year (Chili Pro).
+    case yearHabits
 }
 
 struct RootView: View {
@@ -185,6 +187,8 @@ struct RootView: View {
         .onChange(of: phase) { _, p in
             if p == .active {
                 trips.endStale()
+                // Cancelled, refunded or renewed while it was away.
+                Task { await Pro.shared.refresh() }
                 #if !APPCLIP
                 OutNow.tidy()
                 #endif
@@ -628,6 +632,12 @@ extension View {
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
+                case .yearHabits:
+                    #if APPCLIP
+                    EmptyView()
+                    #else
+                    YearHabitsView()
+                    #endif
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)
                 case .friend(let f): FriendProfileView(friend: f)

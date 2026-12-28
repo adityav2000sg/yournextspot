@@ -14,15 +14,18 @@ struct MetalCard: View {
     let a: Archetype
     var name: String
     var number: String
+    /// The finish picker's preview: this finish, whatever the card is really wearing.
+    var wearing: String? = nil
+    @ObservedObject private var pro = Pro.shared
     /// The invite ladder: the Founding stamp (one friend brought) and the Scoville finish (ten, when picked).
     @ObservedObject private var session = Session.shared
     @AppStorage(InviteLadder.finishKey) private var finishKey = ""
     var body: some View {
-        let scoville = finishKey == "scoville" && InviteLadder.hasScoville
-        let f = scoville ? CardFinish.scoville : CardFinish.of(a.key, card: a.card)
+        let worn = wearing ?? CardWear.worn(finishKey, own: a.key)
+        let f = CardWear.finish(worn, own: a.key, card: a.card)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         ZStack(alignment: .topLeading) {
-            if !scoville, let art = UIImage(named: "Card-\(a.key)") {
+            if worn != "scoville", let art = UIImage(named: "Card-\(worn)") {
                 f.base
                 Image(uiImage: art).resizable().scaledToFill().accessibilityHidden(true)
             } else {

@@ -245,6 +245,10 @@ struct MeUser: Codable, Equatable {
     var invitedCount: Int?
     /// What you don't eat or drink (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).
     var dietary: [String]?
+    /// Chili Pro on this account, from any phone. nil from a server that doesn't know about it.
+    var pro: Bool?
+    /// The finish on the Wallet card: another type's key, or nil for your type's own.
+    var cardFinish: String?
 }
 
 struct AuthResponse: Decodable { let token: String; let user: MeUser }
@@ -298,6 +302,7 @@ final class Session: NSObject, ObservableObject {
             UserDefaults.standard.set("scoville", forKey: InviteLadder.finishKey)
         }
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
+        Pro.shared.accountSaid(u)
     }
 
     func refresh() async {
@@ -544,6 +549,7 @@ enum LocalData {
         TotalSurprise.reset()
         BeenThere.shared.reset()
         TripPlans.shared.reset()
+        Pro.shared.forgetAccount()
         #if !APPCLIP
         WidgetBridge.shared.wipe()
         #endif

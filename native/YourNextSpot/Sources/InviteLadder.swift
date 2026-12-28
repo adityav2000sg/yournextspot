@@ -83,7 +83,7 @@ struct LadderRows: View {
             Hairline().padding(.leading, 58)
             row(InviteLadder.scoville, icon: "flame", title: String(localized: "Scoville finish"), text: String(localized: "A deep chili card, for bringing ten.")) {
                 if actions {
-                    Toggle("Scoville on your card", isOn: Binding(get: { finish == "scoville" }, set: { finish = $0 ? "scoville" : "" }))
+                    Toggle("Scoville on your card", isOn: Binding(get: { finish == "scoville" }, set: { Pro.shared.wear($0 ? "scoville" : "") }))
                         .labelsHidden().tint(Ember.ember)
                         .sensoryFeedback(.impact(weight: .light), trigger: finish)
                 }

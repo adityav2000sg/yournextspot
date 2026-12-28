@@ -25,6 +25,9 @@ targets:
   YourNextSpot:
     type: application
     platform: iOS
+    # Run from Xcode, Chili Pro is bought from the test file, not the App Store. Nothing in it ships.
+    scheme:
+      storeKitConfiguration: ChiliPro.storekit
     sources: [Sources, Resources, Shared, L10n/App]
     dependencies:
       - package: Vortex

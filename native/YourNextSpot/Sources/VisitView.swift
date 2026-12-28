@@ -427,7 +427,7 @@ struct VisitDetailView: View {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
-                        .emberSurface(Capsule())
+                        .well(Capsule())
                 }
             }
         }
@@ -448,10 +448,10 @@ struct VisitDetailView: View {
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < rows.count - 1 { Divider().padding(.leading, 48) }
+                    if i < rows.count - 1 { Hairline().padding(.leading, 48) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
     }
 }
@@ -471,10 +471,10 @@ struct VisitDishes: View {
                         Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < items.count - 1 { Divider().padding(.leading, 14) }
+                    if i < items.count - 1 { Hairline().padding(.leading, 14) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
     }
 }

@@ -407,7 +407,7 @@ struct PastVisitsRow: View {
             EmberRowLabel(icon: "link", title: String(localized: "Link past visits with friends"),
                           subtitle: n == 1 ? String(localized: "One time you were out together") : String(localized: "\(n) times you were out together"))
                 .padding(.horizontal, 14)
-                .emberSurface(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.pressable)
         .accessibilityHint("Shows past visits you could share with friends who were there")
@@ -442,8 +442,8 @@ struct PastVisitLine: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .frame(minHeight: 48)
-                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             }
             .buttonStyle(HeavyPressStyle())
             .accessibilityHint("Links this visit with them, so it shows up for both of you")

@@ -314,7 +314,7 @@ struct RequestsCard: View {
         }
         .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
     }
 }
 

@@ -316,8 +316,7 @@ struct TypePageView: View {
     private func panel<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, 18)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
     }
 
     private var line: some View { Rectangle().fill(Ember.line).frame(height: 1) }

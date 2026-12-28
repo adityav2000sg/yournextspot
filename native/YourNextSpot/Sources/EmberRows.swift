@@ -77,8 +77,7 @@ struct EmberSection<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
             EmberRowGroup(content: content)
                 .padding(.horizontal, 14).padding(.vertical, 2)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .plate(Corner.shape(Corner.card))
             if let footer { Text(footer).font(.system(.footnote)).foregroundStyle(Ember.ink3).padding(.horizontal, 4) }
         }
     }
@@ -102,8 +101,7 @@ struct LoadFailedRow: View {
                 else { Text("Retry").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link) }
             }
             .padding(.horizontal, 14).padding(.vertical, 2)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("\(title) Retry")

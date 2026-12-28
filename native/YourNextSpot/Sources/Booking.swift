@@ -136,7 +136,7 @@ struct BookSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Book \(place.name)").font(Typo.display(24)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
             Text(link == nil ? "They don't list an online booking page we can find." : "Chili never charges for this.")
-                .font(Typo.secondary).foregroundStyle(.secondary).padding(.bottom, 4)
+                .font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.bottom, 4)
             if let link { row("calendar.badge.plus", link.platform == "their website" ? String(localized: "Book on their website") : String(localized: "Book on \(link.platform)"), link.url.host() ?? "") { dismiss(); openWeb(link.url) } }
             if let phone, let url = URL(string: "tel:\(phone.filter { "+0123456789".contains($0) })") {
                 row("phone.fill", String(localized: "Call to book"), phone) { dismiss(); UIApplication.shared.open(url) }
@@ -162,10 +162,10 @@ struct BookSheet: View {
                     if !sub.isEmpty { Text(sub).font(Typo.secondary).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
             }
             .padding(.horizontal, 14).frame(minHeight: 56)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.pressable)
     }

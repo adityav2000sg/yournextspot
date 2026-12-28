@@ -39,7 +39,7 @@ struct SearchAddView: View {
                     field
                     filters
                     if let note {
-                        Label(note, systemImage: "info.circle").font(Typo.secondary).foregroundStyle(.secondary)
+                        Label(note, systemImage: "info.circle").font(Typo.secondary).foregroundStyle(Ember.ink2)
                             .transition(.opacity)
                     }
                     if apple.query.isEmpty {
@@ -67,7 +67,7 @@ struct SearchAddView: View {
                         }
                         if apple.locationDenied {
                             Text("Location is off for Chili. Turn it on in Settings to find spots near you.")
-                                .font(Typo.secondary).foregroundStyle(.secondary)
+                                .font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                     } else {
                         results
@@ -121,15 +121,15 @@ struct SearchAddView: View {
             TextField("A spot, a city, or a dish you had", text: $apple.query)
                 .font(Typo.body).focused($focused).submitLabel(.search).autocorrectionDisabled()
             if !apple.query.isEmpty {
-                Button { withAnimation(Weight.settle) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                Button { withAnimation(Weight.settle) { apple.query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ember.ink3) }
                     .accessibilityLabel("Clear search")
                     .transition(.opacity)
             }
         }
         .padding(.horizontal, 16)
         .frame(height: 54)
-        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(focused ? Ember.ember : .clear, lineWidth: 1.5))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(focused ? Ember.ember : .clear, lineWidth: 1.5))
         .shadow(color: Ember.glow.opacity(focused ? 0.25 : 0), radius: 14, y: 4)
         .animation(Weight.fade, value: focused)
         .padding(.top, 8)
@@ -326,16 +326,16 @@ struct SearchAddView: View {
             }
           }
             Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .font(Typo.caption).foregroundStyle(Ember.ink2)
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 if !Connectivity.shared.online {
                     // Offline, Apple Maps can't search: don't pretend the place doesn't exist.
                     Text("You're offline").font(Typo.title)
-                    Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
                     Text("Nothing called that. Yet.").font(Typo.title)
-                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}, or paste a Maps link.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
             .padding(.top, 8)
@@ -395,7 +395,7 @@ struct SearchAddView: View {
                     HStack {
                         Text("You were after").font(Typo.headline)
                         Spacer()
-                        Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(.secondary)
+                        Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     FlowLayout(spacing: 8) {
                         ForEach(recent, id: \.self) { r in
@@ -434,7 +434,7 @@ struct SearchAddView: View {
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)
                 }
                 .padding(16)
-                .emberFill(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .emberFill(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
             .staggerIn(0)
             HStack(spacing: 10) {
@@ -615,13 +615,13 @@ struct ResultRow: View {
                 .background((neutral ? Color.gray : experience.color).opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
-            Divider().padding(.leading, 66)
+            Hairline().padding(.leading, 66)
         }
         .contentShape(Rectangle())
     }
@@ -699,14 +699,14 @@ struct PlaceResultRow: View {
                     }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(line.ifEmpty(loc(place.experience.single))).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     if let distance { Text(distance).font(Typo.caption.weight(.medium)).foregroundStyle(place.experience.textColor) }
                 }
                 Spacer(minLength: 0)
                 if let badge { BadgePill(text: badge) }
             }
             .padding(.leading, outlet ? 28 : 14).padding(.trailing, 14).padding(.vertical, 10)
-            Divider().padding(.leading, outlet ? 98 : 84)
+            Hairline().padding(.leading, outlet ? 98 : 84)
         }
         .contentShape(Rectangle())
     }
@@ -728,16 +728,16 @@ struct OutletGroupRow: View {
                         }
                         PlaceThumb(place: Place(item: group.items[0]), item: group.items[0], size: CGSize(width: 120, height: 120), corner: 12)
                             .frame(width: 56, height: 56)
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
+                            .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.card, lineWidth: 2))
                     }
                     .frame(width: 62, height: 62)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(group.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
-                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text([String(localized: "\(group.items.count) spots"), group.cities].filter { !$0.isEmpty }.joined(separator: " · ")).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         Text(open ? "Pick the one you went to" : "Tap to see them all").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .rotationEffect(.degrees(open ? 180 : 0))
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -774,7 +774,7 @@ struct SearchingPulse: View {
             .frame(height: 150)
             TimelineView(.periodic(from: .now, by: 1.5)) { t in
                 let i = Int(t.date.timeIntervalSinceReferenceDate / 1.5) % lines.count
-                Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(.secondary)
+                Text(lines[i]).font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
                     .id(i).transition(still ? .opacity : .push(from: .bottom))
                     .animation(Weight.settle, value: i)
             }
@@ -783,7 +783,7 @@ struct SearchingPulse: View {
             VStack(spacing: 10) {
                 ForEach(0..<3, id: \.self) { i in
                     HStack(spacing: 14) {
-                        Shimmer().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Shimmer().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         VStack(alignment: .leading, spacing: 8) {
                             Shimmer().frame(width: 150 - CGFloat(i) * 20, height: 12).clipShape(Capsule())
                             Shimmer().frame(width: 100, height: 10).clipShape(Capsule())
@@ -818,6 +818,6 @@ struct WayTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) } else { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Ember.solidGlass) } }
+        .background { if hero { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) } else { RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.solidGlass) } }
     }
 }

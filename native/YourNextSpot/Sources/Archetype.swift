@@ -185,7 +185,7 @@ struct ArchetypeFace: View {
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { f.background() }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
         .cardSheen(corner: 30)
     }
 

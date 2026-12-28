@@ -315,21 +315,21 @@ struct WalkPastPrimer: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Let Chili do the remembering").font(Typo.headline)
                     Text("After you've been somewhere, a nudge to rate it. Near a hit-list spot, a heads-up. Your location stays on your phone.")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     HStack(spacing: 10) {
                         Button { walk.setEnabled(true) } label: {
                             Text("Turn on").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                                 .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
                         }
                         Button("Not now") { withAnimation(Weight.settle) { leaving = true } completion: { dismissed = true } }
-                            .font(Typo.secondary).foregroundStyle(.secondary)
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .padding(.top, 4)
                 }
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .transition(.opacity)
         }
     }

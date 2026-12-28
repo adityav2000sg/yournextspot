@@ -404,7 +404,7 @@ struct NotificationSettings: View {
                 Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if k == .friends { Task { await Push.upload() } } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.title)
-                        Text(k.detail).font(Typo.caption).foregroundStyle(.secondary)
+                        Text(k.detail).font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                 }
                 .tint(Ember.ember)

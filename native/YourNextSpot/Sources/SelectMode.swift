@@ -110,12 +110,12 @@ struct ListPickerSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
-                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), shadow: false)
+                                .glass(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), shadow: false)
                             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
                             Spacer()
                         }
                         .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     .buttonStyle(.pressable)
                 }

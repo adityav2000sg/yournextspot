@@ -249,8 +249,7 @@ struct YearGoalCard: View {
 private extension View {
     func goalSurface() -> some View {
         padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
             .contentShape(Rectangle())
     }
 }
@@ -340,7 +339,7 @@ struct YearGoalView: View {
                             .foregroundStyle(.white).padding(10)
                         }
                         .frame(height: 140)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         .sameInBothModes()
                     }
                     .buttonStyle(.pressable)
@@ -402,7 +401,7 @@ struct YearGoalSheet: View {
                         TextField("Your own number", text: $typed)
                             .keyboardType(.numberPad).font(.system(.body, weight: .semibold)).focused($typing)
                             .padding(.horizontal, 16).frame(minHeight: 52)
-                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                             .onChange(of: typed) { _, t in
                                 let digits = String(t.filter(\.isNumber).prefix(3))
                                 if digits != t { typed = digits }
@@ -446,7 +445,7 @@ struct YearGoalSheet: View {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(20, cap: 1.3).foregroundStyle(on ? Ember.ember : Ember.ink3)
             }
             .padding(.horizontal, 16).frame(minHeight: 56)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -509,8 +508,8 @@ struct YearGoalMoment: View {
         }
         .foregroundStyle(Ember.cream)
         .padding(20).frame(maxWidth: .infinity)
-        .background(Ember.band, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .cardSheen(corner: 22)
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
     }
 }

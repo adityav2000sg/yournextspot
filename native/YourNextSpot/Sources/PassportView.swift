@@ -197,12 +197,11 @@ struct Block<Content: View>: View {
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                // No box on char: a card-coloured block is a surface, any other colour keeps its fill.
-                if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Ember.ink.opacity(0.045)) }
-                else if fill == Ember.ember { EmberFill(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
-                else { RoundedRectangle(cornerRadius: 30, style: .continuous).fill(fill) }
+                // A card-coloured block is a plate; any other colour keeps its fill.
+                if fill == Theme.card { PlateFill(shape: Corner.shape(Corner.hero), low: true) }
+                else if fill == Ember.ember { EmberFill(shape: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)) }
+                else { RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).fill(fill) }
             }
-            .overlay { if fill == Theme.card { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
     }
 }
 
@@ -466,7 +465,7 @@ struct HeroBlock: View {
                 HeroFact(value: "\(d.areas)", label: "new areas")
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
     }
 }
 
@@ -692,7 +691,7 @@ struct StampsBlock: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     .foregroundStyle(Theme.ink)
                     }
                     .buttonStyle(.pressable)
@@ -717,7 +716,7 @@ struct BestsBlock: View {
             Kicker(text: "Personal bests")
             VStack(spacing: 0) {
                 ForEach(Array(d.bests.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Divider().padding(.vertical, 10) }
+                    if i > 0 { Hairline().padding(.vertical, 10) }
                     HStack(alignment: .firstTextBaseline) {
                         Text(r.0).font(.body).opacity(0.75)
                         Spacer()

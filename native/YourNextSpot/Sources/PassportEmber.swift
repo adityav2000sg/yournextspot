@@ -23,7 +23,7 @@ struct MetalCard: View {
     var body: some View {
         let worn = wearing ?? CardWear.worn(finishKey, own: a.key)
         let f = CardWear.finish(worn, own: a.key, card: a.card)
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
         ZStack(alignment: .topLeading) {
             if worn != "scoville", let art = UIImage(named: "Card-\(worn)") {
                 f.base
@@ -426,7 +426,7 @@ struct EmberCities: View {
                    line: [String(localized: "\(rows.count) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".", size: 32)
             WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
                     let share = min(1, Double(r.row.spots) / Double(max(r.row.index, 1)))

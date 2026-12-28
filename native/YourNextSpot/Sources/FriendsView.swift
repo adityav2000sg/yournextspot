@@ -398,8 +398,8 @@ struct FriendSpotCard: View {
             }
             .padding(10)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
@@ -533,11 +533,11 @@ struct FriendVisitCard: View {
                 HStack(spacing: 10) {
                     Avatar(friend: visit.friend, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(visit.withYou == true ? "\(visit.friend.name) went with you to" : "\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(.secondary)
+                        Text(visit.withYou == true ? "\(visit.friend.name) went with you to" : "\(visit.friend.name) went to").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         Text(visit.place.name).font(Typo.headline)
                     }
                     Spacer()
-                    Text(visit.when).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(visit.when).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 HStack(spacing: 12) {
                     PlaceThumb(place: visit.place, size: CGSize(width: 150, height: 150), corner: 12)
@@ -549,7 +549,7 @@ struct FriendVisitCard: View {
                 }
                 HStack(spacing: 6) {
                     Circle().fill(visit.place.experience.color).frame(width: 8, height: 8)
-                    Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(visit.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             }
         }
@@ -569,7 +569,7 @@ private struct TakeSource: ViewModifier {
     @Environment(\.zoomSpace) private var space
     func body(content: Content) -> some View {
         if let space {
-            content.matchedTransitionSource(id: "take-" + id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) }
+            content.matchedTransitionSource(id: "take-" + id, in: space) { $0.clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)) }
         } else {
             content
         }
@@ -604,7 +604,7 @@ struct ClinkEntry: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.vertical, 14)
-            .background(Ember.band, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Ember.band, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .shadow(color: Ember.glowShadow, radius: 16, y: 8)
         }
         .buttonStyle(.pressable)

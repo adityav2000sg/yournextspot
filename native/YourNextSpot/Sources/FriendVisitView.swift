@@ -129,7 +129,7 @@ struct FriendVisitView: View {
                             Text("What \(name) had").font(.system(.headline)).foregroundStyle(Ember.ink)
                             Text(o).font(.system(.body)).foregroundStyle(Ember.ink)
                                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         }
                     }
                     if !note.isEmpty {
@@ -233,7 +233,7 @@ struct FriendVisitView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(rating.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(rating.color.opacity(0.13), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name)'s verdict: \(rating.word), \(dateLine)")
     }
@@ -243,7 +243,7 @@ struct FriendVisitView: View {
             ForEach(words, id: \.self) { w in
                 Text(loc(w)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                     .padding(.horizontal, 13).padding(.vertical, 8)
-                    .emberSurface(Capsule())
+                    .well(Capsule())
             }
         }
     }
@@ -371,7 +371,7 @@ struct FriendVisitView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
-        .background((r?.color ?? Ember.ink).opacity(r == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background((r?.color ?? Ember.ink).opacity(r == nil ? 0.05 : 0.13), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(isMe ? String(localized: "You") : m.first): \(r?.word ?? String(localized: "not rated yet"))")
     }
@@ -398,7 +398,7 @@ struct FriendVisitView: View {
                 ForEach(words, id: \.self) { w in
                     Text(loc(w)).font(.system(.subheadline, weight: .medium))
                         .padding(.horizontal, 13).padding(.vertical, 8)
-                        .emberSurface(Capsule())
+                        .well(Capsule())
                 }
             }
         }
@@ -420,10 +420,10 @@ struct FriendVisitView: View {
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
-                    if i < rows.count - 1 { Divider().padding(.leading, 48) }
+                    if i < rows.count - 1 { Hairline().padding(.leading, 48) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
     }
 
@@ -453,7 +453,7 @@ struct FriendVisitView: View {
             }
             .padding(14)
             .contentShape(Rectangle())
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.row)
         .padding(.top, 6)

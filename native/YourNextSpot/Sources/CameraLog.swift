@@ -41,7 +41,7 @@ struct CameraLogView: View {
             panel
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.ground, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .background(Theme.ground, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                 .padding(.horizontal, 10).padding(.bottom, 10)
                 .animation(Weight.fade, value: phase)
         }

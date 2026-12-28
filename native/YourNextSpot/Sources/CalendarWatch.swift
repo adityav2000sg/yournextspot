@@ -583,7 +583,7 @@ struct FromCalendarCard: View {
                         }
                     }
                 }
-                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
             .sheet(item: $logging, onDismiss: nil) { b in
                 LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) }
@@ -642,7 +642,7 @@ struct CalendarFindsView: View {
                     let toLog = matching(watch.unlogged)
                     if toLog.isEmpty {
                         Text(!query.isEmpty ? "No match to log." : watch.scanning ? "Looking through your calendar…" : "Nothing left to log.")
-                            .font(Typo.secondary).foregroundStyle(.secondary)
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     ForEach(toLog) { b in
                         CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(Weight.settle) { watch.hide(b) } })
@@ -657,7 +657,7 @@ struct CalendarFindsView: View {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Ember.link)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                             }
@@ -674,7 +674,7 @@ struct CalendarFindsView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.place.name).font(Typo.body).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(b.date.formatted(.dateTime.day().month(.abbreviated).year())).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                                 Spacer()
                                 Button("Restore") { withAnimation(Weight.settle) { watch.restore(b) } }
@@ -694,7 +694,7 @@ struct CalendarFindsView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             ProgressView(value: Double(watch.checked), total: Double(max(watch.total, 1))).tint(Ember.c(0xFF8E5E))
                             Text(String(localized: "Checked \(watch.checked) of \(watch.total) events") + (watch.minutesLeft > 0 ? " · " + String(localized: "about \(watch.minutesLeft) min left") : ""))
-                                .font(Typo.caption).foregroundStyle(.secondary)
+                                .font(Typo.caption).foregroundStyle(Ember.ink2)
                         }
                         .padding(.vertical, 4)
                     }
@@ -726,7 +726,7 @@ struct CalendarFindsRow: View {
                 HStack {
                     Label("From your calendar", systemImage: "calendar").foregroundStyle(Theme.ink)
                     Spacer()
-                    Text("\(watch.unlogged.count) to log").foregroundStyle(.secondary)
+                    Text("\(watch.unlogged.count) to log").foregroundStyle(Ember.ink2)
                 }
             }
             .sheet(isPresented: $open) { CalendarFindsView() }

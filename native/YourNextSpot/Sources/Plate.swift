@@ -48,12 +48,14 @@ struct PlateFill<S: InsettableShape>: View {
     let shape: S
     /// 0 for the front plate, 1 and 2 for the ones waiting behind it.
     var depth = 0
+    /// Close to the page: a smaller shadow, for groups of rows that aren't the thing to act on.
+    var low = false
     var body: some View {
         shape
             .fill(depth == 0 ? AnyShapeStyle(LinearGradient(colors: [Ember.plateTop, Ember.plateFoot], startPoint: .top, endPoint: .bottom))
                   : AnyShapeStyle(depth == 1 ? Ember.plateBack : Ember.plateBack2))
             .shadow(color: Ember.plateContact, radius: 1.5, y: 1)
-            .shadow(color: Ember.plateCast, radius: 17, y: 14)
+            .shadow(color: Ember.plateCast.opacity(low ? 0.6 : 1), radius: low ? 9 : 17, y: low ? 5 : 14)
             .overlay(shape.strokeBorder(Ember.plateLine, lineWidth: 1))
             .overlay(shape.strokeBorder(LinearGradient(colors: [Ember.plateEdge, Ember.plateEdge.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.12)), lineWidth: 1))
             .accessibilityHidden(true)
@@ -167,6 +169,7 @@ struct QuestionCard<Lead: View, Answer: View>: View {
     var behind = 0
     /// What tapping the photo does; nil opens the spot's page, which grows out of the photo.
     var openPhoto: (() -> Void)? = nil
+    var photoHeight: CGFloat = 216
     @ViewBuilder var lead: Lead
     @ViewBuilder var answer: Answer
 
@@ -200,7 +203,7 @@ struct QuestionCard<Lead: View, Answer: View>: View {
                 }
                 .padding(.horizontal, 20).padding(.bottom, 17)
             }
-            .frame(height: 216)
+            .frame(height: photoHeight)
             .clipped()
             .contentShape(Rectangle())
             .sameInBothModes()

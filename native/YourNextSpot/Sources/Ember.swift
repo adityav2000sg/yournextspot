@@ -509,12 +509,9 @@ struct Hairline: View {
 // MARK: - The sweep: surfaces, sheet close, list rows
 
 extension View {
-    /// A quiet surface for a control or a small group inside a sheet: a breath of warmth on char and a fine line,
-    /// never a white box. Sections themselves sit straight on char.
-    func emberSurface<S: InsettableShape>(_ shape: S) -> some View {
-        background(shape.fill(Ember.ink.opacity(0.045)))
-            .overlay(shape.strokeBorder(Ember.line, lineWidth: 1).allowsHitTesting(false))
-    }
+    /// A group of rows, or a small card, inside a screen: a plate that sits close to the page. Fields and controls
+    /// you set are wells instead (see Plate).
+    func emberSurface<S: InsettableShape>(_ shape: S) -> some View { background(PlateFill(shape: shape, low: true)) }
 }
 
 /// A sheet's close: a glass circle with a cross (Liquid Glass's own close on iOS 26).

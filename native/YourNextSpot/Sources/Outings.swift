@@ -341,7 +341,7 @@ struct OutingInviteSheet: View {
                     content(o)
                 } else if loaded {
                     Text("That shared visit isn't there any more.")
-                        .font(Typo.body).foregroundStyle(.secondary)
+                        .font(Typo.body).foregroundStyle(Ember.ink2)
                         .frame(maxWidth: .infinity).padding(.top, 80)
                 } else {
                     // A steady stand-in while the shared visit loads: no spinner.
@@ -423,7 +423,7 @@ struct OutingInviteSheet: View {
                     .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
-                    .font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
             }
@@ -446,12 +446,12 @@ struct OutingInviteSheet: View {
                         Text(m.first).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                     }
                     .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
-                    .emberSurface(Capsule())
+                    .well(Capsule())
                 }
                 ForEach(o.guestNames, id: \.self) { g in
                     Text(g).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .emberSurface(Capsule())
+                        .well(Capsule())
                 }
             }
         }
@@ -471,13 +471,13 @@ struct OutingInviteRows: View {
                             .lineLimit(2).multilineTextAlignment(.leading)
                         Text(o.yourMatch.map { m in Store.shared.visits.contains { $0.id == m && $0.outingId == nil } } == true
                              ? "You logged it too. Link yours, your rating stays" : "Add your rating and it's in your Passport too")
-                            .font(Typo.caption).foregroundStyle(.secondary)
+                            .font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                 }
                 .padding(12)
-                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             }
             .buttonStyle(.pressable)
         }
@@ -592,7 +592,7 @@ struct TogetherSection: View {
                     if let e = o.edited, e.by.id != Session.shared.user?.id {
                         let who = e.by.name.split(separator: " ").first.map(String.init) ?? e.by.name
                         Text("\(who) changed \(e.words) \(e.at.formatted(.relative(presentation: .named))).")
-                            .font(Typo.caption).foregroundStyle(.secondary)
+                            .font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                 }
                 .transition(.opacity)
@@ -640,7 +640,7 @@ struct TogetherSection: View {
                             if m.joined, let r = m.rating {
                                 Text(r.word).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             } else {
-                                Text("Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(.secondary)
+                                Text("Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             }
                         }
                         Spacer(minLength: 8)
@@ -653,10 +653,10 @@ struct TogetherSection: View {
                 .buttonStyle(.row)
                 .disabled(!m.joined || m.visitId == nil)
                 .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take" : "\(m.first) hasn't rated it yet")
-                if i < o.people.count - 1 { Divider().padding(.leading, 66) }
+                if i < o.people.count - 1 { Hairline().padding(.leading, 66) }
             }
             ForEach(o.guestNames, id: \.self) { g in
-                Divider().padding(.leading, 66)
+                Hairline().padding(.leading, 66)
                 HStack(spacing: 12) {
                     Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
                         .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
@@ -670,7 +670,7 @@ struct TogetherSection: View {
                 .padding(.horizontal, 14).padding(.vertical, 12)
             }
         }
-        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
     }
 
     private func photos(_ o: Outing) -> some View {
@@ -687,7 +687,7 @@ struct TogetherSection: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Color.clear.frame(width: 120, height: 150)
                                     .overlay { MediaPicture(item: item, maxSide: 600) }
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                                     .overlay(alignment: .bottomTrailing) {
                                         if item.kind == .video {
                                             Image(systemName: "play.fill").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.white)
@@ -750,10 +750,10 @@ struct OutingBillCard: View {
                             .foregroundStyle(Ember.ink)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 12)
-                    if i < rows.count - 1 { Divider().padding(.leading, 14) }
+                    if i < rows.count - 1 { Hairline().padding(.leading, 14) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
     }
 
@@ -830,10 +830,10 @@ struct BillSplitEditor: View {
                         }
                     }
                     .padding(.horizontal, 14).frame(minHeight: 52)
-                    if i < people.count - 1 { Divider().padding(.leading, 14) }
+                    if i < people.count - 1 { Hairline().padding(.leading, 14) }
                 }
                 if people.count < 20 {
-                    Divider().padding(.leading, 14)
+                    Hairline().padding(.leading, 14)
                     Button { taps += 1; withAnimation(Weight.settle) { onAdd() } } label: {
                         Label("Add someone", systemImage: "plus")
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
@@ -843,7 +843,7 @@ struct BillSplitEditor: View {
                 }
             }
             .onChange(of: naming) { old, _ in if let old { commit(old) } }
-            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if mode != .even {
                 HStack(spacing: 6) {
                     Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
@@ -957,7 +957,7 @@ struct GuestLinksSection: View {
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(guests.enumerated()), id: \.offset) { i, g in
-                        if i > 0 { Divider().padding(.leading, 66) }
+                        if i > 0 { Hairline().padding(.leading, 66) }
                         HStack(spacing: 12) {
                             Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
                                 .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
@@ -968,7 +968,7 @@ struct GuestLinksSection: View {
                         .padding(.horizontal, 14).padding(.vertical, 12)
                     }
                 }
-                .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             }
         }
     }

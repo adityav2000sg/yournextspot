@@ -105,10 +105,10 @@ struct ChiliStatsView: View {
                     }
                 }
                 Section {
-                    Text("Updated \(updated(s.generatedAt))").font(Typo.caption).foregroundStyle(.secondary)
+                    Text("Updated \(updated(s.generatedAt))").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             } else if let failure {
-                Text(failure).foregroundStyle(.secondary)
+                Text(failure).foregroundStyle(Ember.ink2)
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }.listRowBackground(Color.clear)
             }
@@ -136,11 +136,11 @@ struct ChiliStatsView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(n.formatted()).font(Typo.display(28)).foregroundStyle(Theme.ink)
             Text(label).font(Typo.secondary).foregroundStyle(Theme.ink)
-            Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+            Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Theme.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Theme.ground, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
     }
 
     private func short(_ day: String) -> String {
@@ -194,12 +194,12 @@ struct InviteAskCard: View {
                     Text("\(who) wants you in \(c.name)").font(Typo.display(24)).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                     Text(String(localized: "\(c.count) of you so far.") + " " + String(localized: "You'll be friends with \(who) and share a list, a map and whose turn it is to pick."))
-                        .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
                     Text("\(who) wants to be friends on Chili").font(Typo.display(24)).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                     Text("Say yes and you'll see each other's spots. You can remove a friend any time.")
-                        .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -214,7 +214,7 @@ struct InviteAskCard: View {
                 .buttonStyle(.pressable)
                 .disabled(looking)
                 Button("Not now") { done(false) }
-                    .font(Typo.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+                    .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .padding(24)
@@ -330,7 +330,7 @@ struct AppNewsCards: View {
         VStack(spacing: 10) {
             if let v = news.available {
                 card(icon: "arrow.down.app.fill", title: String(localized: "Chili \(v) is out"), close: { news.dismissUpdate() }) {
-                    Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Button { openURL(AppNews.storeURL) } label: {
                         Text("Update").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                             .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
@@ -365,14 +365,14 @@ struct AppNewsCards: View {
             }
             Spacer(minLength: 0)
             Button(action: close) {
-                Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
+                Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                     .frame(width: 30, height: 30).glass(Circle(), shadow: false).tapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss")
         }
         .padding(16)
-        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .transition(.opacity)
     }
 }
@@ -384,10 +384,10 @@ struct UpdateRequiredView: View {
         VStack(spacing: 18) {
             Spacer()
             Image("Logo").resizable().scaledToFill().frame(width: 72, height: 72)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             Text("Update Chili to keep going").font(Typo.display(30)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
             Text("This version's had a good run. The new one has everything you've logged, waiting where you left it.")
-                .font(Typo.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             Spacer()
             Button { openURL(AppNews.storeURL) } label: {
                 Text("Update on the App Store").font(Typo.headline).foregroundStyle(Theme.onPrimary)
@@ -417,7 +417,7 @@ struct PhotoShareAsk: View {
                 Text("Make your account public?").font(Typo.display(24)).foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                 Text("Friends would see the photos and videos on your visits, and could open your friends list. You can change this any time in Privacy.")
-                    .font(Typo.secondary).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             }
             VStack(spacing: 8) {
                 Button { done(true) } label: {
@@ -427,7 +427,7 @@ struct PhotoShareAsk: View {
                 }
                 .buttonStyle(.pressable)
                 Button("Not now") { done(false) }
-                    .font(Typo.headline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+                    .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .padding(24)

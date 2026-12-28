@@ -185,7 +185,7 @@ struct ChiliProView: View {
 
     private func tile(_ p: Pro.Plan) -> some View {
         let on = p.id == plan?.id
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
         return Button { picked = p.id } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(p.yearly ? "Yearly" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(on ? Ember.kicker : Ember.ink2)
@@ -349,7 +349,7 @@ struct FinishPicker: View {
         Button { withAnimation(Weight.fade) { looking = k } } label: {
             VStack(spacing: 6) {
                 FinishPlate(key: k, showsName: false, corner: 10)
-                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
+                    .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
                 Text(CardWear.name(k)).font(.system(.caption, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ember.ink : Ember.ink2)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
                 if k == own { Text("Yours").font(.system(.caption, weight: .semibold)).foregroundStyle(Ember.kicker) }

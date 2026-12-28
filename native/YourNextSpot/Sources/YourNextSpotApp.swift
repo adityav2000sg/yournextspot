@@ -554,7 +554,7 @@ struct Toast: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .shadow(color: Ember.shadow.opacity(0.12), radius: 12, y: 4)
         // Fades in and out; nothing drops from the top.
         .transition(.opacity)
@@ -578,7 +578,7 @@ struct TopBar: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(.secondary) }
+                    if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
                 if cityMenu {
                     // Where you are now, with a pin. No menu: the city follows you, and search covers anywhere else.

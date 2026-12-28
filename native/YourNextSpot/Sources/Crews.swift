@@ -299,8 +299,7 @@ struct CrewsSection: View {
                     .buttonStyle(.row)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 2)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .plate(Corner.shape(Corner.card))
             }
         }
         .task { await crews.load() }
@@ -409,7 +408,7 @@ struct CrewCreateSheet: View {
                             .submitLabel(.done)
                             .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                             .padding(.horizontal, 16).frame(minHeight: 52)
-                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Who's in"), count: chosen.isEmpty ? nil : "\(chosen.count)").accessibilityAddTraits(.isHeader)
@@ -593,8 +592,7 @@ struct CrewView: View {
                     .accessibilityHint("Passes the turn to the next person")
                 }
                 .padding(14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .plate(Corner.shape(Corner.card))
                 .animation(Weight.fade, value: p.id)
             }
         }
@@ -619,8 +617,7 @@ struct CrewView: View {
                 .buttonStyle(.row)
             }
             .padding(.horizontal, 14).padding(.vertical, 2)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+            .plate(Corner.shape(Corner.card))
         }
     }
 
@@ -748,8 +745,8 @@ struct CrewView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.ember.opacity(0.5), lineWidth: 1))
+        .plate(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.ember.opacity(0.5), lineWidth: 1))
     }
 }
 
@@ -843,7 +840,7 @@ struct CrewRenameSheet: View {
                     .onSubmit { if ready { save() } }
                     .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) } }
                     .padding(.horizontal, 16).frame(minHeight: 52)
-                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 EmberButton(title: String(localized: "Save")) { save() }
                     .disabled(!ready).opacity(ready ? 1 : 0.5)
                 Spacer()

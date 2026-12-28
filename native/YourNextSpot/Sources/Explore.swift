@@ -866,7 +866,7 @@ struct ExploreView: View {
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .emberSurface(Capsule())
+                .well(Capsule())
                 if typing {
                     Button("Cancel") { taps += 1; m.query = ""; typing = false }.buttonStyle(.textLink)
                 } else {
@@ -1278,7 +1278,7 @@ struct ExploreTopPick: View {
             }
         }
         .padding(16)
-        .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .sensoryFeedback(.selection, trigger: taps)
         .transition(.opacity)
         .id(spot.id)
@@ -1431,7 +1431,7 @@ struct ExploreFade<Content: View>: View {
 /// Steady stand-ins while Apple and the server answer: the same size as what replaces them, so nothing jumps.
 enum ExplorePlaceholder {
     static var card: some View {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
+        RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
             .fill(Ember.wash)
             .frame(height: 210)
             .frame(maxWidth: .infinity)

@@ -342,13 +342,13 @@ struct ReceiptButton: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(result ?? String(localized: "Scan it, or pick a photo you took earlier."))
-                        .font(Typo.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 if reading { ProgressView() }
             }
             .padding(12)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.pressable)
         .disabled(reading)
@@ -682,7 +682,7 @@ private struct PriceField: View {
     @State private var text = ""
     var body: some View {
         HStack(spacing: 2) {
-            if !currency.isEmpty { Text(currency).foregroundStyle(.secondary) }
+            if !currency.isEmpty { Text(currency).foregroundStyle(Ember.ink2) }
             TextField("0.00", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 .frame(width: 72)
         }
@@ -730,12 +730,12 @@ struct AddReceiptItem: View {
                 }
             }
             TextField(charge ? "Service charge 10%" : "What was it?", text: $name).focused($focus)
-                .font(Typo.body).padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .font(Typo.body).padding(14).well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             HStack {
-                Text(currency.isEmpty ? String(localized: "Price") : currency).foregroundStyle(.secondary)
+                Text(currency.isEmpty ? String(localized: "Price") : currency).foregroundStyle(Ember.ink2)
                 TextField("0.00", text: $price).keyboardType(.decimalPad)
             }
-            .font(Typo.body).padding(14).emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .font(Typo.body).padding(14).well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if charge {
                 Toggle("Takes money off (a discount)", isOn: $discount).tint(tint).font(Typo.secondary)
             }

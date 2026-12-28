@@ -216,10 +216,10 @@ struct StarterFlow: View {
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
             .background {
-                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
                 if on { EmberFill(shape: shape, glow: false) } else { shape.fill(Ember.ink.opacity(0.045)).overlay(shape.strokeBorder(Ember.line, lineWidth: 1)) }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(HeavyPressStyle())
         .accessibilityLabel("\(p.name), \(loc(p.experience.single))")

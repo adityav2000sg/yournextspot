@@ -349,8 +349,7 @@ struct VisitConversation: View {
             composer
         }
         .padding(.horizontal, 14).padding(.vertical, 2)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        .plate(Corner.shape(Corner.card))
     }
 
     private func row(_ c: VisitComment) -> some View {

@@ -98,7 +98,7 @@ struct DishListEditor: View {
                 }
                 .frame(minHeight: 44)
                 .padding(.horizontal, 14).padding(.vertical, 6)
-                Divider().padding(.leading, 14)
+                Hairline().padding(.leading, 14)
             }
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle.fill").scaledFont(20, cap: 1.35).foregroundStyle(tint)
@@ -114,7 +114,7 @@ struct DishListEditor: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
         }
-        .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         .animation(Weight.fade, value: items.count)
     }
 

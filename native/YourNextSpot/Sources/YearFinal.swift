@@ -42,8 +42,7 @@ struct YearFinalRow: View {
             .buttonStyle(.row)
         }
         .padding(.horizontal, 14).padding(.vertical, 2)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+        .plate(Corner.shape(Corner.card))
         .fullScreenCover(isPresented: $on) { YearFinalView().environmentObject(Store.shared) }
         #if DEBUG
         .task { if Launch.once("-finalOpen") { on = true } }

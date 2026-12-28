@@ -380,23 +380,23 @@ struct WaitingRow: View {
         switch item.kind {
         case .rate(let p, _, _, _):
             PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 12)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         case .invite(let o):
             if let f = o.invitedBy { Avatar(friend: f, size: 44) }
-            else { PlaceThumb(place: o.place.place, size: CGSize(width: 120, height: 120), corner: 12).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+            else { PlaceThumb(place: o.place.place, size: CGSize(width: 120, height: 120), corner: 12).clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous)) }
         case .friend(let f): Avatar(friend: f, size: 44)
         case .imports: tile("hand.thumbsup.fill")
         case .trip: tile("airplane.arrival")
         case .match(let m):
             PlaceThumb(place: m.place.place, size: CGSize(width: 120, height: 120), corner: 12)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         }
     }
 
     private func tile(_ icon: String) -> some View {
         Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.kicker)
             .frame(width: 44, height: 44)
-            .background(Ember.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Ember.wash, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             .accessibilityHidden(true)
     }
 

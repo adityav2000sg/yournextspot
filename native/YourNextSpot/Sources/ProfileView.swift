@@ -428,9 +428,9 @@ struct PrivacyPage: View {
                 Label(session.user?.photosShown == true
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
                       : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Label("Walk-past nudges watch your location on your phone. It never leaves it.", systemImage: "location.fill")
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
             } header: { Text("Good to know") }
             if !store.blocked.isEmpty {
                 Section { NavigationLink("Blocked people (\(store.blocked.count))") { BlockedView() } }
@@ -510,7 +510,7 @@ struct DataPage: View {
             } footer: { Text("Notes, Google or Apple Maps lists, screenshots, or a CSV.") }
             Section {
                 Text(String(localized: "\(store.spotCount) spots") + " · " + String(localized: "\(store.visits.count) visits"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Ember.ink2)
             } footer: { Text("Backed up to your account when you're signed in.") }
         }
         .sheet(isPresented: $importing) { ImportHistoryView() }
@@ -532,7 +532,7 @@ struct AboutPage: View {
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City counts, opening hours and spot details © OpenStreetMap contributors.")
                 }
-                .font(Typo.caption).foregroundStyle(.secondary)
+                .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
         }
     }
@@ -571,7 +571,7 @@ struct SignInButtons: View {
             }
             .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
             .frame(height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
@@ -580,8 +580,8 @@ struct SignInButtons: View {
                     }
                     .foregroundStyle(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(Theme.ink.opacity(0.15)))
                 }
                 .buttonStyle(.plain)
             }

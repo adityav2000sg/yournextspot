@@ -128,7 +128,7 @@ struct LatelyTile: View {
         .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(10) }
         // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
@@ -208,19 +208,19 @@ struct ListDeck: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
-                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
                     if let p = places.first {
                         PlaceThumb(place: p, size: CGSize(width: 280, height: 300), corner: 24)
                     } else {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Ember.fill)
+                        RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.fill)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
                     }
                 }
                 .frame(width: 136, height: 150)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1))
                 .shadow(color: Ember.shadow.opacity(0.16), radius: 12, y: 6)
             }
             .padding(.top, 12)

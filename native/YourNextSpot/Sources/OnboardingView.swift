@@ -390,7 +390,7 @@ private struct VerdictCallout: View {
             Spacer(minLength: 0)
         }
         .padding(.leading, 12).padding(.trailing, 16).padding(.vertical, 12)
-        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .shadow(color: Ember.glow.opacity(0.35), radius: 26, y: 10)
         .accessibilityElement(children: .combine)
     }
@@ -592,7 +592,7 @@ private struct BringStep: View {
                             }
                             .padding(14)
                             .contentShape(Rectangle())
-                            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                         }
                         .buttonStyle(.pressable)
                     }
@@ -685,7 +685,7 @@ private struct BringStep: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -764,7 +764,7 @@ private struct FindsMap: View {
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .allowsHitTesting(false)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("We found").font(Typo.secondary.weight(.medium)).foregroundStyle(Ember.ink2)
@@ -815,7 +815,7 @@ private struct RateStep: View {
                 VStack(alignment: .leading, spacing: 18) {
                     PlaceThumb(place: p, size: CGSize(width: 700, height: 500), corner: 28, hero: true)
                         .frame(height: 230).frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                         .overlay(alignment: .bottomLeading) {
                             Text([loc(p.experience.single), p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.ink)
@@ -900,7 +900,7 @@ private struct RankStep: View {
                                 Text("\(i + 1)").font(Typo.display(i == 0 ? 44 : 30)).tracking(-1)
                                     .foregroundStyle(i == 0 ? AnyShapeStyle(Ember.hot) : AnyShapeStyle(Ember.ink3)).frame(width: 40, alignment: .leading)
                                 PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 14).frame(width: 52, height: 52)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                                 Text(p.name).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1)
                                 Spacer(minLength: 0)
                             }
@@ -930,7 +930,7 @@ private struct RankStep: View {
             VStack(alignment: .leading, spacing: 10) {
                 PlaceThumb(place: p, size: CGSize(width: 400, height: 520), corner: 22, hero: true)
                     .frame(maxWidth: .infinity).frame(height: 260)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 Text(p.name).font(Typo.display(21)).tracking(-0.4).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
                 Text([loc(p.experience.single), p.areaName ?? p.city].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -939,7 +939,7 @@ private struct RankStep: View {
             .padding(.bottom, 6)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .overlay(alignment: .top) {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
                     .strokeBorder(Ember.c(0xFF8E5E), lineWidth: picked == p.id ? 3 : 0)
                     .frame(height: 260)
                     .shadow(color: Ember.glow.opacity(picked == p.id ? 0.8 : 0), radius: 16)
@@ -1189,7 +1189,7 @@ private struct TopThreeCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: fixed ? 0 : 28, style: .continuous))
         }
-        .overlay { if !fixed { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
+        .overlay { if !fixed { RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) } }
         .environment(\.colorScheme, .dark)
     }
 }
@@ -1504,7 +1504,7 @@ struct NudgeAsk: View {
                 }
                 .foregroundStyle(Ember.ink)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .transition(.opacity)
             }
         }

@@ -19,12 +19,12 @@ struct FirstThreeCard: View {
                     Spacer()
                     Text("\(count) of 3").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                     Button { withAnimation(.easeOut(duration: 0.3)) { leaving = true } completion: { closed = true } } label: {
-                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary).frame(width: 36, height: 36).tapTarget()
+                        Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink2).frame(width: 36, height: 36).tapTarget()
                     }
                     .accessibilityLabel("Close")
                 }
                 Text("Log one restaurant, one café and one bar, and Chili starts to know your taste.")
-                    .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 ForEach(Experience.allCases) { e in
                     let ok = done(e)
                     Button { if !ok { onSearch(e) } } label: {
@@ -34,7 +34,7 @@ struct FirstThreeCard: View {
                                 .frame(width: 34, height: 34).background(ok ? Theme.primary : e.color.opacity(0.14), in: Circle())
                             Text(ok ? logged(e) : prompt(e)).font(Typo.body).foregroundStyle(ok ? .secondary : Theme.ink)
                             Spacer()
-                            if !ok { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary) }
+                            if !ok { Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ink3) }
                         }
                         .frame(minHeight: 44).contentShape(Rectangle())
                     }
@@ -43,7 +43,7 @@ struct FirstThreeCard: View {
                 }
             }
             .padding(16)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
             .transition(.opacity)
         }
     }
@@ -146,7 +146,7 @@ struct VenueTableCard: View {
             Spacer(minLength: 0)
             QRCode(text: ShareLinks.appStore(.venue).absoluteString)
                 .frame(width: 150, height: 150)
-                .padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(12).background(.white, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             Text("Scan to keep your own list of the best restaurants, cafés and bars.")
                 .font(.system(size: 14, weight: .medium)).multilineTextAlignment(.center).opacity(0.85)
         }

@@ -277,7 +277,7 @@ struct BothWantCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(who) both want to try").font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
                         Text(match.place.name).font(Typo.display(20)).foregroundStyle(.primary).lineLimit(1)
-                        Text(match.place.place.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(match.place.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     .padding(.horizontal, 14).padding(.top, 12)
                 }
@@ -292,7 +292,7 @@ struct BothWantCard: View {
             .padding(14)
         }
         .frame(width: 260)
-        .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
@@ -306,7 +306,7 @@ struct BothBeenSection: View {
                 SectionHeader(title: String(localized: "You've both been"), action: social.bothBeen.filter(\.bothLoved).count > 1 ? String(localized: "\(social.bothBeen.filter(\.bothLoved).count) shared loves") : nil)
                 VStack(spacing: 0) {
                     ForEach(Array(social.bothBeen.prefix(6).enumerated()), id: \.element.id) { i, m in
-                        if i > 0 { Divider().padding(.leading, 66) }
+                        if i > 0 { Hairline().padding(.leading, 66) }
                         ZoomLink(value: Route.place(m.place.place)) { row(m) }.buttonStyle(.plain)
                     }
                 }
@@ -320,7 +320,7 @@ struct BothBeenSection: View {
             PlaceThumb(place: m.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(m.place.name).font(Typo.headline).lineLimit(1)
-                Text(verdicts(m)).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(verdicts(m)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)
             FaceStack(people: m.friends.map(\.friend), size: 24)
@@ -370,7 +370,7 @@ struct MatchBanner: View {
                 }
             }
             .padding(14)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -382,16 +382,16 @@ struct TripBanner: View {
         Button { Social.shared.showTrip = true } label: {
             HStack(spacing: 14) {
                 Image(systemName: "airplane.arrival").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(.white)
-                    .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: 14, style: .continuous), glow: false)
+                    .frame(width: 48, height: 48).emberFill(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("In \(trip.city)?").font(Typo.display(19)).foregroundStyle(.primary)
-                    Text("\(trip.places.count) spots your friends love here").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("\(trip.places.count) spots your friends love here").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
             }
             .padding(14)
-            .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.pressable)
     }
@@ -412,7 +412,7 @@ struct TripListView: View {
                         Text("Your friends' \(trip.city)").font(Typo.display(32))
                         Text(trip.friends == 1 ? "\(trip.places.count) spots a friend would go back to. Already sorted, best first."
                              : "\(trip.places.count) spots \(String(localized: "\(trip.friends) friends")) would go back to. Already sorted, best first.")
-                            .font(Typo.secondary).foregroundStyle(.secondary)
+                            .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     Button { Social.shared.saveTrip(trip, into: store); dismiss() } label: {
                         Label("Save them all as a list", systemImage: "bookmark.fill")
@@ -443,20 +443,20 @@ struct TripListView: View {
                     Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(1)
                     Spacer(minLength: 4)
                     if store.visited(p.place.place) {
-                        Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                     }
                 }
-                Text(p.place.place.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(p.place.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                 HStack(spacing: 6) {
                     FaceStack(people: p.friends.map(\.friend), size: 20)
                     Text(lovedBy(p)).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)
                 }
-                if let n = p.note { Text("“\(n)”").font(Typo.caption).foregroundStyle(.secondary).lineLimit(2) }
+                if let n = p.note { Text("“\(n)”").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2) }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
     }
 
     private func lovedBy(_ p: Social.CityPlace) -> String {

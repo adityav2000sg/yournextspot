@@ -473,7 +473,7 @@ struct PlacePage: View {
                                         ScoreBadge(rating: f.rating).foregroundStyle(Theme.ink)
                                     }
                                     if !f.note.isEmpty { Text(f.note).font(Typo.secondary).foregroundStyle(Theme.ink) }
-                                    Text(f.when).font(Typo.caption).foregroundStyle(.secondary)
+                                    Text(f.when).font(Typo.caption).foregroundStyle(Ember.ink2)
                                 }
                             }
                         }
@@ -487,7 +487,7 @@ struct PlacePage: View {
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: String(localized: "Details"))
-            Button { chooseMaps = true } label: { smallMap.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)) }.buttonStyle(.pressable)
+            Button { chooseMaps = true } label: { smallMap.clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous)) }.buttonStyle(.pressable)
             VStack(spacing: 0) {
                 InfoRow(icon: "mappin.and.ellipse", label: String(localized: "Address"), value: address, chevron: true) {
                     if lookupFailed { Task { await lookUp() } } else { chooseMaps = true }
@@ -509,7 +509,7 @@ struct PlacePage: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let order {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(order.label).font(Typo.caption).foregroundStyle(.secondary)
+                        Text(order.label).font(Typo.caption).foregroundStyle(Ember.ink2)
                         Text(order.text).font(Typo.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     }
                     if !stats.isEmpty { Divider() }
@@ -519,7 +519,7 @@ struct PlacePage: View {
                         ForEach(Array(stats.enumerated()), id: \.offset) { i, st in
                             if i > 0 { Rectangle().fill(Theme.ink.opacity(0.08)).frame(width: 1, height: 34) }
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(st.label).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(st.label).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                                 Text(st.value).font(.system(.body, weight: .semibold)).foregroundStyle(st.color)
                                     .lineLimit(1).minimumScaleFactor(0.7)
                             }
@@ -700,7 +700,7 @@ struct ActionTile: View {
                 Text(title).font(Typo.caption.weight(.medium)).foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, minHeight: 66)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -769,7 +769,7 @@ struct CoverPicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Pick the photo everyone sees at the top of \(place.name).")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     if let error {
                         Text(error).font(Typo.secondary).foregroundStyle(Theme.primaryText)
                     } else if let options {
@@ -780,7 +780,7 @@ struct CoverPicker: View {
                         }
                     } else {
                         ForEach(0..<3, id: \.self) { _ in
-                            Shimmer(tint: place.experience.color).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            Shimmer(tint: place.experience.color).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                         }
                     }
                 }
@@ -811,8 +811,8 @@ struct CoverPicker: View {
             .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             if saving == c.rank { Color.black.opacity(0.35).overlay(ProgressView().tint(.white)) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(current ? Theme.primary : .clear, lineWidth: 3))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).strokeBorder(current ? Theme.primary : .clear, lineWidth: 3))
     }
 
     private func load() async {
@@ -884,7 +884,7 @@ struct VisitPoster<Actions: View>: View {
             VStack(alignment: .leading, spacing: 14) {
                 if !dishes.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                         FlowLayout(spacing: 6) {
                             ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
                                 Text(d).font(.system(.subheadline, weight: .medium))
@@ -900,10 +900,10 @@ struct VisitPoster<Actions: View>: View {
                         if let cost { Label(cost, systemImage: "creditcard.fill") }
                         if !company.isEmpty { Label("With \(company.joined(separator: ", "))", systemImage: "person.2.fill").lineLimit(2) }
                     }
-                    .font(Typo.secondary).foregroundStyle(.secondary)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 ForEach(others, id: \.0) { q, a in
-                    (Text(q + ": ").foregroundStyle(.secondary) + Text(a)).font(Typo.secondary)
+                    (Text(q + ": ").foregroundStyle(Ember.ink2) + Text(a)).font(Typo.secondary)
                 }
                 if !visit.note.isEmpty {
                     Text("\u{201C}\(visit.note)\u{201D}").font(Typo.body).italic()

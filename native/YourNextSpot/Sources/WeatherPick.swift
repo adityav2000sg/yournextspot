@@ -115,7 +115,7 @@ struct WeatherPickCard: View {
                         HStack(spacing: 14) {
                             PlaceThumb(place: place, size: CGSize(width: 64, height: 64), corner: 14).frame(width: 64, height: 64)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(line).font(Typo.secondary).foregroundStyle(.secondary)
+                                Text(line).font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 Text(place.name).font(Typo.title).foregroundStyle(Theme.ink).lineLimit(1)
                                 Text(store.visited(place) ? "One of your favourites" : "From your hit list").font(Typo.caption).foregroundStyle(Theme.primaryText)
                             }
@@ -140,7 +140,7 @@ struct WeatherPickCard: View {
                 AsyncImage(url: scheme == .dark ? w.markDark : w.markLight) { img in img.resizable().scaledToFit() } placeholder: { Text(" Weather").font(Typo.caption) }
                     .frame(height: 12)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Ember.ink2)
         }
     }
 }

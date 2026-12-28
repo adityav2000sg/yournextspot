@@ -85,13 +85,13 @@ struct UsernamePage: View {
                     HStack {
                         Text(verbatim: "@" + mine).fontWeight(.semibold)
                         Spacer()
-                        Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                        Image(systemName: "lock.fill").foregroundStyle(Ember.ink2).accessibilityHidden(true)
                     }
                 } footer: { Text("Yours for good. It can't be changed.") }
             } else {
                 Section {
                     HStack(spacing: 4) {
-                        Text(verbatim: "@").foregroundStyle(.secondary)
+                        Text(verbatim: "@").foregroundStyle(Ember.ink2)
                         TextField("yourname", text: $text)
                             .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
                             .submitLabel(.continue).focused($typing)
@@ -228,7 +228,7 @@ struct UsernameCard: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .emberSurface(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .transition(.opacity)
             }
         }
@@ -266,7 +266,7 @@ struct PeopleSearch: View {
             }
             .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2)
             .frame(minHeight: 48)
-            .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             if !query.isEmpty { results }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

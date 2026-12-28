@@ -198,7 +198,7 @@ struct MoneyView: View {
                         Image(systemName: "chevron.right").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal, 16).frame(minHeight: 50)
-                    .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 if d.pots.count > 1 || all != nil {
@@ -269,7 +269,7 @@ struct MoneyView: View {
                 VStack(spacing: 0) {
                     let shown = allCountries ? rows : Array(rows.prefix(5))
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
-                        if i > 0 { Divider().padding(.vertical, 8) }
+                        if i > 0 { Hairline().padding(.vertical, 8) }
                         HStack(spacing: 10) {
                             let flag = City.flag(r.country)
                             Text(flag.isEmpty ? "·" : flag).font(.title3)
@@ -394,7 +394,7 @@ struct MoneyView: View {
             Kicker(text: title)
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Divider().padding(.vertical, 8) }
+                    if i > 0 { Hairline().padding(.vertical, 8) }
                     // A plain link: the zoom source clipped this short row to a rounded card, cutting the
                     // first and last letters ("ampania", "S$12(").
                     NavigationLink(value: Route.place(r.place)) {

@@ -50,7 +50,7 @@ enum Theme {
     static let homeSection: CGFloat = 26
     static let inside: CGFloat = 12
     static let cardPad: CGFloat = 16
-    static let radius: CGFloat = 20
+    static let radius = Corner.card
 }
 
 /// Type scale. Nothing smaller than 13pt; no letter-spaced capitals.

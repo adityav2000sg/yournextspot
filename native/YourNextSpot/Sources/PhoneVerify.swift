@@ -109,7 +109,7 @@ struct PhoneVerifyView: View {
                 Text(verificationID == nil
                      ? "We'll text you a code once to check the number's yours. Then friends who have you in their contacts can find you on Chili. We keep a scrambled version, never the number."
                      : "We texted a 6-digit code to \(full ?? number).")
-                    .font(Typo.body).foregroundStyle(.secondary)
+                    .font(Typo.body).foregroundStyle(Ember.ink2)
 
                 if verificationID == nil {
                     HStack(spacing: 10) {
@@ -120,12 +120,12 @@ struct PhoneVerifyView: View {
                         } label: {
                             Text("\(flag(region)) +\(cc)").font(Typo.headline).foregroundStyle(Theme.ink)
                                 .padding(.horizontal, 12).frame(height: 52)
-                                .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         }
                         TextField("Mobile number", text: $number)
                             .keyboardType(.phonePad).textContentType(.telephoneNumber).focused($focus)
                             .font(Typo.headline).padding(.horizontal, 14).frame(height: 52)
-                            .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                     }
                     PrimaryButton(title: busy ? String(localized: "Sending…") : String(localized: "Text me a code"), icon: "message") { Task { await send() } }
                         .disabled(busy || full == nil).opacity(busy || full == nil ? 0.5 : 1)
@@ -133,7 +133,7 @@ struct PhoneVerifyView: View {
                     TextField("123456", text: $code)
                         .keyboardType(.numberPad).textContentType(.oneTimeCode).focused($focus)
                         .font(Typo.display(30)).multilineTextAlignment(.center).frame(height: 64)
-                        .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         .onChange(of: code) { _, c in if c.filter(\.isNumber).count == 6 { Task { await confirm() } } }
                     PrimaryButton(title: busy ? String(localized: "Checking…") : String(localized: "Confirm"), icon: "checkmark") { Task { await confirm() } }
                         .disabled(busy || code.filter(\.isNumber).count != 6).opacity(busy || code.filter(\.isNumber).count != 6 ? 0.5 : 1)
@@ -217,7 +217,7 @@ struct PhoneFindRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Let friends find me by phone")
                     if session.user?.phoneVerified == true, let l = PhoneCheck.last4 {
-                        Text("Number ending \(l)").font(Typo.caption).foregroundStyle(.secondary)
+                        Text("Number ending \(l)").font(Typo.caption).foregroundStyle(Ember.ink2)
                     }
                 }
             }

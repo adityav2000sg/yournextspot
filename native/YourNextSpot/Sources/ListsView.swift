@@ -29,15 +29,15 @@ struct SaveToListSheet: View {
                         HStack(spacing: 12) {
                             Image(systemName: "plus").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                                 .frame(width: 48, height: 48)
-                                .glass(RoundedRectangle(cornerRadius: 12, style: .continuous), shadow: false)
+                                .glass(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), shadow: false)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
-                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+                                Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                             }
                             Spacer()
                         }
                         .padding(12)
-                        .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     }
                     .buttonStyle(.pressable)
                 }
@@ -73,9 +73,9 @@ struct ListNameSheet: View {
                 TextField("Name your list", text: $name)
                     .font(Typo.display(26)).focused($focused).submitLabel(.done).onSubmit(done)
                     .padding(16)
-                    .emberSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .well(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                 if initial.isEmpty {
-                    Text("Or start with one of these").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Or start with one of these").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     FlowLayout(spacing: 8) {
                         ForEach(ideas, id: \.self) { i in
                             Button { name = i } label: { TagChip(text: i, color: Theme.primary, selected: name == i) }
@@ -122,10 +122,10 @@ struct ListRow: View {
             HStack(spacing: 12) {
                 Image(systemName: icon).scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText)
                     .frame(width: 48, height: 48)
-                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(Typo.headline)
-                    Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -134,7 +134,7 @@ struct ListRow: View {
                     .accessibilityHidden(true)
             }
             .padding(12)
-            .emberSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -173,13 +173,13 @@ struct ListCard: View {
                 }
             }
             .frame(width: 150, height: 107)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             HStack(spacing: 5) {
                 Image(systemName: icon).scaledFont(11, .bold, cap: 1.35).foregroundStyle(tint)
                 Text(name).font(Typo.headline).lineLimit(1)
             }
             let n = count ?? places.count
-            Text("\(n) spots").font(Typo.secondary).foregroundStyle(.secondary)
+            Text("\(n) spots").font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(width: 150, alignment: .leading)
         .foregroundStyle(Theme.ink)
@@ -190,12 +190,12 @@ struct ListCard: View {
 struct NewListCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
                 .strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 .overlay(Image(systemName: "plus").scaledFont(26, .semibold, cap: 1.35).foregroundStyle(Theme.primaryText))
                 .frame(width: 150, height: 107)
             Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
-            Text("Date night, laptop cafés…").font(Typo.secondary).foregroundStyle(.secondary).lineLimit(1)
+            Text("Date night, laptop cafés…").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
         }
         .frame(width: 150, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -585,7 +585,7 @@ struct AddSpotsSheet: View {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1)
-                            Text(p.subtitle).font(Typo.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                         }
                         Spacer()
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)
@@ -600,7 +600,7 @@ struct AddSpotsSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .searchable(text: $query, prompt: "Search your spots")
-            .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(.secondary) } }
+            .overlay { if pool.isEmpty { Text("Log or save a spot first, then add it here.").font(Typo.secondary).foregroundStyle(Ember.ink2) } }
             .navigationTitle("Add to \(name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }

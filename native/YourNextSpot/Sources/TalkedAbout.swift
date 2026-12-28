@@ -168,7 +168,7 @@ struct WordOnTheStreet: View {
                 .buttonStyle(.row)
             case .loading:
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Reading reviews, blogs and posts…").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     ForEach([1.0, 0.8, 0.6], id: \.self) { w in
                         Shimmer().frame(height: 12).frame(maxWidth: .infinity, alignment: .leading)
                             .scaleEffect(x: w, anchor: .leading).clipShape(Capsule())
@@ -177,14 +177,14 @@ struct WordOnTheStreet: View {
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             case .failed(let msg):
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(msg).font(Typo.secondary).foregroundStyle(.secondary)
+                    Text(msg).font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Spacer(minLength: 0)
                     Button("Try again") { Task { await fetch() } }
                         .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
                 }
             case .done(let w):
                 if !w.found {
-                    Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(.secondary)
+                    Text("Couldn't find much on this one yet.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
                     Text("What people are saying").font(Typo.headline)
                     line(String(localized: "Loved for"), w.love); line(String(localized: "Order"), w.order); line(String(localized: "Heads-up"), w.headsUp); line(String(localized: "Vibe"), w.vibe)
@@ -214,7 +214,7 @@ struct WordOnTheStreet: View {
     @ViewBuilder private func line(_ label: String, _ text: String) -> some View {
         if !text.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(Typo.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(label).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                 Text(text).font(Typo.body).fixedSize(horizontal: false, vertical: true)
             }
         }

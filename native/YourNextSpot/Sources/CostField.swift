@@ -84,7 +84,7 @@ struct CostField: View {
                 }
                 .foregroundStyle(tint)
                 .padding(.horizontal, 12).frame(minHeight: 52)
-                .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("Currency, \(Currency.name(code))")
@@ -95,7 +95,7 @@ struct CostField: View {
                 .scaledFont(26, .semibold, design: .rounded)
                 .monospacedDigit()
                 .padding(.horizontal, 14).frame(minHeight: 52)
-                .emberSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .well(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 .onChange(of: amount) { _, new in
                     let clean = Self.clean(new)
                     if clean != new { amount = clean }
@@ -195,7 +195,7 @@ struct CurrencyPicker: View {
                 Text(Currency.symbol(c)).scaledFont(17, .bold, design: .rounded, cap: 1.35).frame(minWidth: 44, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Currency.name(c)).foregroundStyle(Theme.ink)
-                    Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(note.map { "\(c) · \($0)" } ?? c).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer()
                 if c == selected { Image(systemName: "checkmark").foregroundStyle(Theme.primaryText).fontWeight(.semibold) }

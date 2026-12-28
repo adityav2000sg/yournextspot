@@ -48,9 +48,9 @@ struct SetupCard: View {
                 HStack(alignment: .center, spacing: 10) {
                     Text("Get set up").font(titled ? Typo.display(22) : Typo.headline)
                     Spacer()
-                    Text(steps.count == 1 ? "1 thing left" : "\(steps.count) quick things").font(Typo.caption).foregroundStyle(.secondary)
+                    Text(steps.count == 1 ? "1 thing left" : "\(steps.count) quick things").font(Typo.caption).foregroundStyle(Ember.ink2)
                     Button(action: close) {
-                        Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(.secondary)
+                        Image(systemName: "xmark").scaledFont(11, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                             .frame(width: 28, height: 28).glass(Circle(), shadow: false)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
@@ -62,11 +62,11 @@ struct SetupCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(steps, id: \.self) { s in
                         row(s).transition(.opacity)
-                        if s != steps.last { Divider().padding(.leading, 70) }
+                        if s != steps.last { Hairline().padding(.leading, 70) }
                     }
                 }
                 .padding(.vertical, 4)
-                .glass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
             .sheet(isPresented: $verifying) { PhoneVerifyView() }
@@ -85,13 +85,13 @@ struct SetupCard: View {
             Button { act(s) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: icon).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 42, height: 42).emberFill(RoundedRectangle(cornerRadius: 12, style: .continuous), glow: false)
+                        .frame(width: 42, height: 42).emberFill(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
-                        Text(sub).font(Typo.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
                 }
                 .contentShape(Rectangle())
             }
@@ -120,11 +120,11 @@ struct PhoneFindCard: View {
         if PhoneCheck.available, session.signedIn, session.user?.phoneVerified != true, !hidden, !leaving {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: "person.crop.circle.badge.checkmark").scaledFont(20, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                    .frame(width: 44, height: 44).emberFill(RoundedRectangle(cornerRadius: 13, style: .continuous), glow: false)
+                    .frame(width: 44, height: 44).emberFill(RoundedRectangle(cornerRadius: Corner.small, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Let friends find you").font(Typo.headline)
                     Text("Friends who have your number can add you in one tap. We never keep the number itself.")
-                        .font(Typo.secondary).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         Button("Add my number") { verifying = true }
                             .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
@@ -133,7 +133,7 @@ struct PhoneFindCard: View {
                             // A saved setting changes outside the animation, so the card used to blink out.
                             withAnimation(Weight.settle) { leaving = true } completion: { hidden = true }
                         }
-                        .scaledFont(15, .medium).foregroundStyle(.secondary)
+                        .scaledFont(15, .medium).foregroundStyle(Ember.ink2)
                     }
                     .padding(.top, 4)
                 }
@@ -143,7 +143,7 @@ struct PhoneFindCard: View {
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 Button { withAnimation(Weight.settle) { leaving = true } completion: { hidden = true } } label: {
-                    Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(.secondary)
+                    Image(systemName: "xmark").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Close")
@@ -216,7 +216,7 @@ struct SetupSection: View {
                     .frame(width: 32, height: 32).emberFill(RoundedRectangle(cornerRadius: 9, style: .continuous), glow: false)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).foregroundStyle(Theme.ink)
-                    Text(sub).font(Typo.caption).foregroundStyle(.secondary)
+                    Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
                 Spacer(minLength: 0)
             }

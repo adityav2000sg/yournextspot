@@ -60,6 +60,14 @@ export const pushText = {
     "pt-PT": { title: `${who} adicionou-te no Chili`, body: "Os vossos mapas agora andam juntos. Vê onde já esteve." },
     pl: { title: `${who} dodał(a) cię w Chili`, body: "Wasze mapy są teraz razem. Zobacz, gdzie już był(a)." },
   }, l),
+  /** Someone new who came through your invite. Same title as friendAdded: older apps read it. */
+  friendJoined: (who: string, n: number, l: Lang) => pick({
+    en: { title: `${who} added you on Chili`, body: n === 1 ? "They joined through your invite, the first person you've brought." : `They joined through your invite. That's ${n} people you've brought.` },
+    es: { title: `${who} te ha añadido en Chili`, body: n === 1 ? "Se unió con tu invitación. Es la primera persona que traes." : `Se unió con tu invitación. Ya has traído a ${n} personas.` },
+    "pt-BR": { title: `${who} adicionou você no Chili`, body: n === 1 ? "Entrou pelo seu convite. É a primeira pessoa que você traz." : `Entrou pelo seu convite. Você já trouxe ${n} pessoas.` },
+    "pt-PT": { title: `${who} adicionou-te no Chili`, body: n === 1 ? "Entrou com o teu convite. É a primeira pessoa que trazes." : `Entrou com o teu convite. Já trouxeste ${n} pessoas.` },
+    pl: { title: `${who} dodał(a) cię w Chili`, body: n === 1 ? "To pierwsza osoba z twojego zaproszenia." : `Dołączył(a) z twojego zaproszenia. Liczba osób od ciebie: ${n}.` },
+  }, l),
   joined: (name: string | null | undefined, l: Lang) => {
     const who = firstOf(name, l, { en: "Someone you know", es: "Alguien que conoces", "pt-BR": "Alguém que você conhece", "pt-PT": "Alguém que conheces", pl: "Ktoś, kogo znasz" }[l]);
     return pick({

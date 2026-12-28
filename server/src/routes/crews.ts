@@ -14,7 +14,7 @@ import { firstOf, pushText } from "../lib/pushText.js";
 import { env } from "../env.js";
 import { inviteKey } from "../lib/inviteKey.js";
 import { firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
-import { creditInvite } from "../lib/invites.js";
+import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { crewLinkExpired, crewLinkExpires, crewToken, crewUrl } from "../lib/crewLinks.js";
 
 /**
@@ -315,13 +315,13 @@ crewsRouter.post("/crew-links/:token/join", requireAuth, async (req, res) => {
   }
 
   const newFriends = await befriend(invitedBy.id, userId);
-  await creditInvite(userId, invitedBy.id);
+  const isNew = await creditInvite(userId, invitedBy.id);
   if (joined) {
     const from = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
     void pushToUser(invitedBy.id, (l) => pushText.crewJoined(firstOf(from?.displayName, l), crew.name, l),
       { thread: "crews", kind: "crew", collapseId: `crew-joined-${crew.id}-${userId}`, data: { crewId: crew.id }, from: userId });
     // Activity keeps "added you"; the alert above already said it, so no second one.
     if (newFriends) await prisma.activityNote.create({ data: { userId: invitedBy.id, kind: "added", byId: userId } }).catch(() => {});
-  } else if (newFriends) void pushFriendEvent(invitedBy.id, userId, "added");
+  } else if (newFriends) void pushFriendEvent(invitedBy.id, userId, "added", isNew ? await invitedCountOf(invitedBy.id).catch(() => 0) : 0);
   done(joined);
 });

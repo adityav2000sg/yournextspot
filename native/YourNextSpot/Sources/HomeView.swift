@@ -54,7 +54,9 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ZoomLink(value: Route.list(Store.hitListKey)) {
                             // This city first, then everywhere else.
-                            ListDeck(name: String(localized: "Hit list"), places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id }, icon: "bookmark.fill")
+                            let hit = store.progress(Store.hitListKey)
+                            ListDeck(name: String(localized: "Hit list"), places: store.cityWants + store.wantToGo.filter { $0.cityKey != store.city.id } + hit.done,
+                                     progress: hit, icon: "bookmark.fill")
                         }
                         .buttonStyle(.pressable)
                         // Where now?: one tap, the Hit list's open spots, nearest first.
@@ -68,7 +70,7 @@ struct HomeView: View {
                     }
                     ForEach(store.lists) { l in
                         ZoomLink(value: Route.list(l.id)) {
-                            ListDeck(name: l.name, places: l.places, icon: l.isEditor ? "person.2.fill" : "folder.fill",
+                            ListDeck(name: l.name, places: l.places, progress: store.progress(l.id), icon: l.isEditor ? "person.2.fill" : "folder.fill",
                                      byline: l.withLine(except: Session.shared.user?.id ?? (AppConfig.demo ? "demo" : nil)))
                         }.buttonStyle(.pressable)
                     }

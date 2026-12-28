@@ -101,10 +101,10 @@ struct ListPickerSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if excluding != Store.hitListKey {
-                        ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, on: false) { pick(Store.hitListKey, String(localized: "Hit list")) }
+                        ListRow(icon: "bookmark.fill", name: String(localized: "Hit list"), count: store.wantToGo.count, progress: store.progress(Store.hitListKey), on: false) { pick(Store.hitListKey, String(localized: "Hit list")) }
                     }
                     ForEach(store.lists.filter { $0.id != excluding }) { l in
-                        ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, on: false) { pick(l.id, l.name) }
+                        ListRow(icon: "folder.fill", name: l.name, count: l.placeIDs.count, progress: store.progress(l.id), on: false) { pick(l.id, l.name) }
                     }
                     Button { naming = true } label: {
                         HStack(spacing: 12) {

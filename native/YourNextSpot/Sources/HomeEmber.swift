@@ -200,6 +200,8 @@ struct ListDeck: View {
     let name: String
     let places: [Place]
     var count: Int? = nil
+    /// How much of it you've done: "4 of 12 done" in place of the count, once you've done any.
+    var progress: ListProgress? = nil
     var icon = "bookmark.fill"
     /// "With Priya", on a list you edit with friends.
     var byline: String? = nil
@@ -225,7 +227,7 @@ struct ListDeck: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 let n = count ?? places.count
-                Text("\(n) spots").scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                Text(progress?.line ?? String(localized: "\(n) spots")).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
                 if let byline { Text(byline).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1) }
             }
         }

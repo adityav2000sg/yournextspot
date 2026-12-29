@@ -237,6 +237,7 @@ final class SharedVisitUITests: XCTestCase {
         until("the link made") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
         app.buttons["Save changes"].tapWhenReady()
         until("Zed on the visit") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
+        until("the bill") { self.outings(self.ana).first?["bill"] is [String: Any] }   // Zed's link was there before the save
         XCTAssertEqual(savedShares(ana).reduce(0, +), 81, accuracy: 0.001)
         openVisit(as: ana, "Tanjong Beans")
         find(app.staticTexts["Not in your friends yet"])
@@ -304,16 +305,22 @@ final class SharedVisitUITests: XCTestCase {
         log(ana, Self.cafe, with: [ben.name], tag: [ben])
         editBill(as: ana, "Tanjong Beans")
         addToSplit("Zed")
-        reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
         let message = app.staticTexts["Invite copied. Paste it in WhatsApp or a text."]
-        XCTAssertFalse(message.exists)
-        app.buttons["Copy link"].tapWhenReady()
-        XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
-        // Straight away: it's only up for three and a half seconds.
-        app.buttons["By %"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(message.exists, "Gone already, so this didn't check a tap with a message up")
-        shot("a message over the form")
-        XCTAssertTrue(app.staticTexts["Add what the table paid to split it by %."].firstMatch.waitForExistence(timeout: 5), "The form took no taps with a message up")
+        // It's only up for three and a half seconds, and on a slow Mac a tap can take longer than that. A tap that came too
+        // late proves nothing, so it's copied again; one that came in time has to work.
+        var inTime = false
+        for (way, says) in [("By %", "Add what the table paid to split it by %."), ("By amount", "Add what the table paid to split it by amount."),
+                            ("By %", "Add what the table paid to split it by %.")] where !inTime {
+            reach(app.buttons.matching(identifier: "Invite Zed")).tapWhenReady()
+            XCTAssertFalse(message.exists)
+            app.buttons["Copy link"].tapWhenReady()
+            XCTAssertTrue(message.waitForExistence(timeout: 6), "Copied without a word")
+            app.buttons[way].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            inTime = message.exists
+            if inTime { shot("a message over the form") }
+            XCTAssertTrue(app.staticTexts[says].firstMatch.waitForExistence(timeout: 5), "The form took no taps")
+        }
+        XCTAssertTrue(inTime, "Gone before every tap, so this didn't check a tap with a message up")
         XCTAssertTrue(message.waitForNonExistence(timeout: 10), "The message never left")
         sleep(1)
         app.buttons["Cancel"].firstMatch.tapWhenReady()
@@ -863,9 +870,9 @@ final class SharedVisitUITests: XCTestCase {
     /// From every visit to this one's page.
     private func toVisit(_ name: String, moment: String?) {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
-        // The place's page, then the visit's card on it.
+        // The place's page, then the visit's card on it. Its day is "29 Dec" or "Dec 29", as the phone's region writes it.
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* [0-9]+ [A-Z][a-z]+, .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@", ", " + (moment ?? ""))).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

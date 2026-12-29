@@ -827,17 +827,25 @@ struct BestOfCard: View {
             let current: Experience? = kinds.count == 1 ? kinds[0] : kind.flatMap { kinds.contains($0) ? $0 : nil }
             let top = current.map { Array(here($0).prefix(3)) } ?? Array(overall.prefix(3))
             let caption: (Place) -> String = { p in [loc(p.experience.single), p.area, store.verdict(p)?.word].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+            let title = store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)")
+            // Every spot, not just the top three: the full list, sortable and searchable.
+            let full = NavigationLink(value: Route.ranking(current)) {
+                LinkLabel(title: String(localized: "Full ranking")).padding(.vertical, -12)
+            }
+            .buttonStyle(.textLink)
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    EmberTitle(title: store.city.id.isEmpty ? String(localized: "Your best") : String(localized: "Your best in \(store.city.name)"))
-                    Spacer(minLength: 8)
-                    if store.spotCount > top.count {
-                        // Every spot, not just the top three: the full list, sortable and searchable.
-                        NavigationLink(value: Route.ranking(current)) {
-                            LinkLabel(title: String(localized: "Full ranking")).padding(.vertical, -12)
-                        }
-                        .buttonStyle(.textLink)
+                // The city whole: with a long name or large text, "Full ranking" goes underneath.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        EmberTitle(title: title).fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 8)
+                        if store.spotCount > top.count { full }
                     }
+                    VStack(alignment: .leading, spacing: 12) {
+                        EmberTitle(title: title)
+                        if store.spotCount > top.count { full }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, Theme.margin)
                 if kinds.count > 1 {

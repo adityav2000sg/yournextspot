@@ -9,6 +9,8 @@ final class ToastWindow {
     static let shared = ToastWindow()
     private var window: PassThroughWindow?
     private var watching: AnyCancellable?
+    /// Where the banners are, in the window. Empty when there are none.
+    var banners: CGRect = .zero
 
     func install<V: View>(_ content: V) {
         guard window == nil,
@@ -51,9 +53,9 @@ final class ToastWindow {
 
     final class PassThroughWindow: UIWindow {
         override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-            guard let hit = super.hitTest(point, with: event) else { return nil }
-            // Empty space belongs to the app underneath.
-            return hit == rootViewController?.view ? nil : hit
+            // Empty space belongs to the app underneath. It goes by where the banners are: SwiftUI answers with the same view
+            // for a button and for nothing at all, and going by that sent Undo's taps through to the page.
+            ToastWindow.shared.banners.contains(point) ? super.hitTest(point, with: event) : nil
         }
     }
 }

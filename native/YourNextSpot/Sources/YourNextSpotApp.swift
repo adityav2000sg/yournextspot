@@ -783,6 +783,7 @@ struct BannerStack: View {
                     .onTapGesture { withAnimation { store.banner = nil } }
             }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { ToastWindow.shared.banners = $0 }
         .padding(.horizontal, 16)
         .animation(Weight.settle, value: net.online)
         .animation(Weight.settle, value: store.banner)

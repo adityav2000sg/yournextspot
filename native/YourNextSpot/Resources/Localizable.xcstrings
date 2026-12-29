@@ -35340,35 +35340,6 @@
         }
       }
     },
-    "Copy your code": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia tu código"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar seu código"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar o teu código"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiuj swój kod"
-          }
-        }
-      }
-    },
     "Copy your friend code": {
       "extractionState": "manual",
       "localizations": {
@@ -42075,35 +42046,6 @@
         }
       }
     },
-    "Found by phone number (for people who turned on \"Let friends find me by phone\") and email address. Not here? Send them your code.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por número de teléfono (de quien activó “Dejar que me encuentren por teléfono”) y por correo. ¿No sale alguien? Envíale tu código."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encontrados por telefone (de quem ativou “Permitir que amigos me achem pelo telefone”) e por e-mail. Faltou alguém? Mande seu código."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encontrados pelo número de telemóvel (de quem ligou \"Deixar que os amigos me encontrem pelo telemóvel\") e pelo email. Falta alguém? Envia-lhe o teu código."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Szukamy po numerze telefonu (osób, które włączyły „Znajomi mogą mnie znaleźć po numerze”) i po adresie e-mail. Kogoś brakuje? Wyślij swój kod."
-          }
-        }
-      }
-    },
     "Founding": {
       "extractionState": "manual",
       "localizations": {
@@ -42829,35 +42771,6 @@
         }
       }
     },
-    "Friends type it in Friends › Enter a code.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus amigos lo escriben en Amigos › Introduce un código."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus amigos digitam em Amigos › Digitar um código."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os amigos escrevem-no em Amigos › Introduzir um código."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Znajomi wpisują go w Znajomi › Wpisz kod."
-          }
-        }
-      }
-    },
     "Friends type this under Got a code and land in your game, wherever they are. It never changes.": {
       "extractionState": "manual",
       "localizations": {
@@ -43119,35 +43032,6 @@
         }
       }
     },
-    "From I want to go": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De Quiero ir"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De Quero ir"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De Quero ir"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z listy „Chcę iść”"
-          }
-        }
-      }
-    },
     "From a note": {
       "extractionState": "manual",
       "localizations": {
@@ -43376,35 +43260,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Od ciebie"
-          }
-        }
-      }
-    },
-    "From your I want to go, or search for any restaurant, café or bar": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De tu Quiero ir, o busca cualquier restaurante, café o bar"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Do seu Quero ir, ou busque qualquer restaurante, café ou bar"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Da tua lista Quero ir, ou pesquisa qualquer restaurante, café ou bar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z twojej listy „Chcę iść”, albo wyszukaj dowolną restaurację, kawiarnię lub bar"
           }
         }
       }
@@ -57241,35 +57096,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Na razie nic nowego i polecanego w pobliżu"
-          }
-        }
-      }
-    },
-    "Nothing on your I want to go yet. Search for a place instead.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay nada en tu Quiero ir. Mejor busca un sitio."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada no seu Quero ir ainda. Busque um lugar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não tens nada em Quero ir. Pesquisa antes um sítio."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja lista „Chcę iść” jest pusta. Wyszukaj miejsce."
           }
         }
       }
@@ -89707,35 +89533,6 @@
         }
       }
     },
-    "Your code": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu código"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu código"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu código"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój kod"
-          }
-        }
-      }
-    },
     "Your data": {
       "extractionState": "manual",
       "localizations": {
@@ -97801,35 +97598,6 @@
         }
       }
     },
-    "Can't be changed": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se puede cambiar"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não dá para mudar"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não pode ser alterado"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie można zmienić"
-          }
-        }
-      }
-    },
     "So friends can find you. You only pick once.": {
       "extractionState": "manual",
       "localizations": {
@@ -105036,6 +104804,398 @@
           "stringUnit": {
             "state": "translated",
             "value": "Typy, podróże, wykończenia, ikony i nawyki"
+          }
+        }
+      }
+    },
+    "This is you on Chili.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Así te llamas en Chili."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este é você no Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este és tu no Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To ty na Chili."
+          }
+        }
+      }
+    },
+    "Friends find you by this name. You only pick once, so change it now if you'd like another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos te encuentran por este nombre. Solo se elige una vez, así que cámbialo ahora si prefieres otro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos encontram você por este nome. Só dá para escolher uma vez, então mude agora se quiser outro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus amigos encontram-te por este nome. Só se escolhe uma vez, por isso muda-o agora se preferires outro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi znajdą cię po tej nazwie. Wybierasz ją tylko raz, więc zmień ją teraz, jeśli wolisz inną."
+          }
+        }
+      }
+    },
+    "Nobody has this one yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie lo tiene todavía."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem este ainda."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda ninguém tem este."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikt jej jeszcze nie ma."
+          }
+        }
+      }
+    },
+    "This one's already yours.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este ya es tuyo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este já é seu."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este já é teu."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta jest już twoja."
+          }
+        }
+      }
+    },
+    "3 to 20 letters, numbers, dots or underscores.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De 3 a 20 letras, números, puntos o guiones bajos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De 3 a 20 letras, números, pontos ou sublinhados."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De 3 a 20 letras, números, pontos ou underscores."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Od 3 do 20 liter, cyfr, kropek lub podkreśleń."
+          }
+        }
+      }
+    },
+    "Keep @%@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quedarme con @%@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficar com @%@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ficar com @%@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostaw @%@"
+          }
+        }
+      }
+    },
+    "From your hit list, or search for any restaurant, café or bar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De tu lista de antojos, o busca cualquier restaurante, café o bar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da sua lista de desejos, ou busque qualquer restaurante, café ou bar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da tua lista de desejos, ou pesquisa qualquer restaurante, café ou bar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z twojej listy życzeń, albo wyszukaj dowolną restaurację, kawiarnię lub bar"
+          }
+        }
+      }
+    },
+    "Nothing on your hit list yet. Search for a place instead.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nada en tu lista de antojos. Mejor busca un sitio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada na sua lista de desejos ainda. Busque um lugar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não tens nada na lista de desejos. Pesquisa antes um sítio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja lista życzeń jest pusta. Wyszukaj miejsce."
+          }
+        }
+      }
+    },
+    "Found by phone number (for people who turned on \"Let friends find me by phone\") and email address. Not here? Send them your friend code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por número de teléfono (de quien activó “Dejar que me encuentren por teléfono”) y por correo. ¿No sale alguien? Envíale tu código de amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontrados por telefone (de quem ativou “Permitir que amigos me achem pelo telefone”) e por e-mail. Faltou alguém? Mande seu código de amigo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontrados pelo número de telemóvel (de quem ligou \"Deixar que os amigos me encontrem pelo telemóvel\") e pelo email. Falta alguém? Envia-lhe o teu código de amizade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukamy po numerze telefonu (osób, które włączyły „Znajomi mogą mnie znaleźć po numerze”) i po adresie e-mail. Kogoś brakuje? Wyślij swój kod znajomego."
+          }
+        }
+      }
+    },
+    "Friends type it in Friends › Add friends › Enter a code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos lo escriben en Amigos › Añadir amigos › Introduce un código."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos digitam em Amigos › Adicionar amigos › Digitar um código."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos escrevem-no em Amigos › Adicionar amigos › Introduzir um código."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi wpisują go w Znajomi › Dodaj znajomych › Wpisz kod."
+          }
+        }
+      }
+    },
+    "Friends find you by either one, in Friends › Add friends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos te encuentran con cualquiera de los dos, en Amigos › Añadir amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos encontram você com qualquer um dos dois, em Amigos › Adicionar amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os amigos encontram-te com qualquer um dos dois, em Amigos › Adicionar amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi znajdą cię po jednym albo drugim w Znajomi › Dodaj znajomych."
+          }
+        }
+      }
+    },
+    "Copy your username": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar tu nombre de usuario"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar seu nome de usuário"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar o teu nome de utilizador"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj swoją nazwę użytkownika"
+          }
+        }
+      }
+    },
+    "Nobody has that username. If it's their friend code, clear this and tap Enter a code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie tiene ese nombre de usuario. Si es su código de amigos, borra esto y toca Introduce un código."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem esse nome de usuário. Se for o código de amigo, apague isto e toque em Digitar um código."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém tem esse nome de utilizador. Se for o código de amizade, apaga isto e toca em Introduzir um código."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikt nie ma takiej nazwy. Jeśli to kod znajomego, wyczyść to pole i dotknij Wpisz kod."
+          }
+        }
+      }
+    },
+    "Got an invite link?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Tienes un enlace de invitación?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem um link de convite?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tens uma ligação de convite?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz link z zaproszeniem?"
           }
         }
       }

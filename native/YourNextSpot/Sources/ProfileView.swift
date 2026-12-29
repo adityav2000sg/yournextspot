@@ -10,6 +10,7 @@ struct ProfileView: View {
     @AppStorage("appearance") private var appearance = 2
     @State private var name = ""
     @State private var deleting = false
+    @State private var copiedName = false
     @State private var copied = false
     /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
     @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")
@@ -72,11 +73,12 @@ struct ProfileView: View {
                         }
                     }
                     if let code = session.user?.inviteCode {
-                        EmberSection(title: String(localized: "You"), footer: String(localized: "Friends type it in Friends › Enter a code.")) {
+                        EmberSection(title: String(localized: "You"), footer: session.user?.hasFinalUsername == true
+                                     ? String(localized: "Friends find you by either one, in Friends › Add friends.") : String(localized: "Friends type it in Friends › Add friends › Enter a code.")) {
                             EmberRowLabel(icon: "person.badge.plus", title: code, subtitle: String(localized: "Your friend code")) {
                                 HStack(spacing: 8) {
                                     IconCircle(icon: copied ? "checkmark" : "doc.on.doc", label: copied ? String(localized: "Copied") : String(localized: "Copy your friend code"), size: 40) {
-                                        UIPasteboard.general.string = code; copied = true
+                                        UIPasteboard.general.string = code; copied = true; copiedName = false
                                     }
                                     if session.user?.inviteUrl != nil {
                                         InviteShareLink { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
@@ -85,10 +87,12 @@ struct ProfileView: View {
                                     }
                                 }
                             }
-                            // Confirmed once: after that it's shown, with a lock, and there's nothing to open.
+                            // Confirmed once: after that it's shown, ready to copy, and there's nothing to open.
                             if session.user?.hasFinalUsername == true, let mine = session.user?.username {
                                 EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username, for good")) {
-                                    Image(systemName: "lock.fill").scaledFont(14, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityLabel("Can't be changed")
+                                    IconCircle(icon: copiedName ? "checkmark" : "doc.on.doc", label: copiedName ? String(localized: "Copied") : String(localized: "Copy your username"), size: 40) {
+                                        UIPasteboard.general.string = "@" + mine; copiedName = true; copied = false
+                                    }
                                 }
                             } else {
                                 page("at", session.user?.username.map { "@" + $0 } ?? String(localized: "Set your username"),
@@ -566,7 +570,7 @@ struct SignInButtons: View {
             if !AppConfig.googleClientID.isEmpty {
                 Button { Task { await session.signInWithGoogle() } } label: {
                     HStack(spacing: 8) {
-                        Text("G").font(.system(.title3, weight: .bold))
+                        Text("G").font(.system(.title3, weight: .bold)).accessibilityHidden(true)
                         Text("Continue with Google").font(.system(.title3, weight: .medium))
                     }
                     .foregroundStyle(Theme.ink)

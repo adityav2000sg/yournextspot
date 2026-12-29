@@ -337,6 +337,13 @@ final class Session: NSObject, ObservableObject {
 
     // Google, via the system web sheet with PKCE (no SDK needed)
     func signInWithGoogle() async {
+        #if DEBUG
+        // UI tests: "Continue with Google" signs in as a made-up person on a server on this Mac, never the real one.
+        if let n = Launch.value("-localSignIn"), ["localhost", "127.0.0.1"].contains(AppConfig.apiBase.host() ?? "") {
+            await run { try await API.call("POST", "/auth/dev", body: ["name": n]) }
+            return
+        }
+        #endif
         do {
             guard let idToken = try await googleIDToken() else { return }
             struct Body: Encodable { let idToken: String }

@@ -287,7 +287,9 @@ struct PeopleSearch: View {
             LoadFailedRow { await search() }
         } else if let people {
             if people.isEmpty {
-                note("Nobody found. Only people who picked a username show up here, so send your invite link instead.")
+                if q.range(of: "^[A-Za-z]+[0-9]{4}$", options: .regularExpression) != nil {
+                    note("Nobody has that username. If it's their friend code, clear this and tap Enter a code.")
+                } else { note("Nobody found. Only people who picked a username show up here, so send your invite link instead.") }
             } else {
                 EmberRowGroup {
                     ForEach(people) { p in

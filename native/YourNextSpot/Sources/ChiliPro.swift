@@ -375,7 +375,12 @@ enum CardWear {
     static let first = "first"
     /// The choice of someone with First Edition who'd rather wear their eating type's own card. It follows their type.
     static let type = "type"
-    static var hasFirst: Bool { Session.shared.user?.edition != nil }
+    static var hasFirst: Bool {
+        #if DEBUG
+        if Launch.has("-firstEdition") { return true }   // With -demo, for screenshots.
+        #endif
+        return Session.shared.user?.edition != nil
+    }
 
     /// What to save when this finish is picked.
     static func choice(for key: String, own: String?) -> String {

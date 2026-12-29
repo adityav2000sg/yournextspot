@@ -56,5 +56,8 @@ function cardArt(f,W,H,o={}){const c=document.createElement('canvas');c.width=W;
  const rb=ribbon(W,H,Object.assign({},{phase:.8,twists:2.05,width:.215,a0:46,sweep:-278,r:.325,cx:cx+.035,cy},f,o,{cx:cx+.072,cy}));
  if(f.mode==0){x.globalCompositeOperation='screen';x.filter=`blur(${W*.11}px)`;x.globalAlpha=.55*(f.glow??1);x.drawImage(rb,0,0);x.filter=`blur(${W*.028}px)`;x.globalAlpha=.38*(f.glow??1);x.drawImage(rb,0,0);}
  else{x.globalCompositeOperation='multiply';x.filter=`blur(${W*.035}px) ${f.satin?'brightness(.35)':light?'':'brightness(0)'}`;x.globalAlpha=light?.38:f.satin?.6:.75;x.drawImage(rb,0,H*.018);}
- x.filter='none';x.globalAlpha=1;x.globalCompositeOperation='source-over';x.drawImage(rb,0,0);
+ x.filter='none';x.globalAlpha=1;x.globalCompositeOperation='source-over';
+ // Again, so the C's own glow or shadow fades out before the edge instead of stopping at it.
+ if(o.foot)settle(H*(1-o.foot),H);if(o.head)settle(H*o.head,0);
+ x.drawImage(rb,0,0);
  return c;}

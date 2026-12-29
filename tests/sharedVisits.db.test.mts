@@ -284,6 +284,25 @@ test("adding to a visit from a phone that doesn't know who's on it keeps them; t
   } finally { await t.done(); }
 });
 
+test("tidying a place from an old copy leaves the rating, the note and who came alone", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo"), b = await t.join("Ben Tan");
+    await t.befriend(a, b);
+    await a.log("p1");
+    await a.tag("p1", { friendIds: [b.id] });
+    await a.log("p1", { verdict: 1, note: "Cold", withNames: ["Ben Tan", "Zoe"], visitDate: nextDay });
+    await a.log("p1", { placeOnly: true, verdict: 5, withNames: [], place: { ...cafe, area: "Al Quoz", experience: "bar" } });
+    const v = (await a.visits())[0];
+    assert.deepEqual([v.verdict, v.note, v.withNames, v.visitDate, v.place.area, v.place.experience], [1, "Cold", ["Ben Tan", "Zoe"], nextDay, "Al Quoz", "bar"]);
+    assert.ok(v.outingId);
+    assert.equal((await b.waiting()).invites.length, 1);
+    // Deleted on another device: tidying doesn't bring it back.
+    await a.log("p2", { placeOnly: true }, 404);
+    assert.equal((await a.visits()).length, 1);
+  } finally { await t.done(); }
+});
+
 test("deleting takes off only your own, a no is final, and Just me is never shared", { skip }, async () => {
   const t = await table();
   try {

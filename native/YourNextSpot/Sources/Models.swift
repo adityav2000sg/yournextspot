@@ -285,9 +285,7 @@ extension Store {
 
     /// The same, to show: on a shared visit it's whoever is on it now, so a guest a friend added is beside their face.
     func shownCompany(_ v: Visit) -> [String] {
-        guard !v.isJustMe, let id = v.outingId, let o = OutingStore.shared.byId[id], !o.invited, !sharedPartWaiting(v.id) else { return companyNames(v) }
-        let me = Session.shared.user?.id
-        return o.people.filter { $0.id != me }.map { m in friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
+        companyFaces(v, on: v.outingId.flatMap { OutingStore.shared.byId[$0] }).map(\.name)
     }
 
     /// The names on a visit that aren't a friend: the people to send a link to. A name that is one of the

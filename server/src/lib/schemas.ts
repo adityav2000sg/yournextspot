@@ -78,6 +78,12 @@ export const visitSchema = z.object({
   // From 1.3.6: the app tidied the place (its area, city or kind) by itself. Only that is taken: the rest of the copy it
   // was done on may be older than what another device saved.
   placeOnly: z.boolean().optional(),
+  // From 1.3.6: what was edited, as this app knows it. Only those are taken when the visit is here already: the rest of
+  // the copy may be older than what another device saved. `answers` goes by question, `withNames` by who was added or
+  // taken off since `baseNames`. Left out (older apps), the whole visit is taken.
+  changed: z.array(z.string().max(40)).max(20).optional(),
+  changedAnswers: z.array(z.string().transform((x) => clip(x, 60))).max(200).optional(),
+  baseNames: z.array(z.string().transform((x) => clip(x, 60))).max(200).optional(),
 });
 
 export const listSchema = z.object({
@@ -92,6 +98,8 @@ export const listSchema = z.object({
   collaboratorIds: z.array(z.string().max(100)).max(20).optional(),
   // The `version` this edit started from (GET /lists). On a list with collaborators, a stale one gets 409 + the list.
   baseVersion: z.number().optional(),
+  // From 1.3.6: the same check on a list only you edit (the Hit list too), since your other phone may have changed it.
+  checkVersion: z.boolean().optional(),
 });
 
 export type VisitInput = z.infer<typeof visitSchema>;

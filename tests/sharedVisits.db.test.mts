@@ -305,6 +305,59 @@ test("tidying a place from an old copy leaves the rating, the note and who came 
   } finally { await t.done(); }
 });
 
+test("two phones, one account: an edit takes only what was changed", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo"), b = await t.join("Lena Park");
+    await t.befriend(a, b);
+    const old = { verdict: 3, note: "", withNames: ["Lena Park", "Omar"], answers: { cost: "S$50", dish: "Eggs", _day: "2026-12-28" }, vibes: ["cosy"] };
+    await a.log("e1", old);
+    await a.tag("e1", { friendIds: [b.id], guests: ["Omar"], takenOff: [], namesOff: [] });
+    // One phone changes the rating, the note, the cost and adds Zoe.
+    await a.log("e1", { ...old, verdict: 5, note: "Best eggs", withNames: ["Lena Park", "Omar", "Zoe"], answers: { ...old.answers, cost: "S$30" },
+      changed: ["verdict", "note", "withNames"], changedAnswers: ["cost"], baseNames: old.withNames });
+    // The other, still on the first copy, takes Lena off, adds Ben and drops the dish.
+    await a.log("e1", { ...old, withNames: ["Omar", "Ben"], answers: { cost: "S$50", _day: "2026-12-28" },
+      changed: ["withNames"], changedAnswers: ["dish"], baseNames: old.withNames });
+    let v = (await a.visits())[0];
+    assert.deepEqual([v.verdict, v.note, v.withNames, v.answers, v.vibes], [5, "Best eggs", ["Omar", "Zoe", "Ben"], { cost: "S$30", _day: "2026-12-28" }, ["cosy"]]);
+    assert.ok(v.outingId, "still shared");
+    // Nothing changed, and an old day in the copy: nothing moves, here or on the shared visit.
+    await a.log("e1", { ...old, visitDate: nextDay, changed: [] });
+    v = (await a.visits())[0];
+    assert.deepEqual([v.verdict, v.visitDate], [5, day]);
+    // The day is changed: it reaches the shared visit as ever.
+    await a.log("e1", { ...old, visitDate: nextDay, changed: ["visitDate"] });
+    assert.equal((await b.waiting()).invites[0].visitDate, nextDay);
+    // Just me takes it off the shared visit; the rest stays.
+    await a.log("e1", { ...old, justMe: true, changed: ["justMe"] });
+    v = (await a.visits())[0];
+    assert.deepEqual([v.justMe, v.outingId, v.verdict, v.note], [true, null, 5, "Best eggs"]);
+    // Not here yet (or deleted on the other phone while this one edited it): all of it is taken.
+    await a.log("e2", { ...old, changed: ["note"] });
+    assert.equal((await a.visits()).find((x) => x.clientKey === a.key("e2"))?.verdict, 3);
+  } finally { await t.done(); }
+});
+
+test("a list changed on your other phone isn't written over", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Cleo");
+    const item = (key: string) => ({ placeKey: key, place: { ...cafe, key, name: key } });
+    const put = (items: string[], over: Json = {}, expected = 200) => a.call("PUT", "/lists/hit-list", { name: "Hit list", items: items.map(item), ...over }, expected);
+    const keys = (l: Json) => l.items.map((i: Json) => i.placeKey);
+    const first = await put(["A"], { checkVersion: true });
+    const newer = await put(["B", "A"], { checkVersion: true, baseVersion: first.version });
+    // The other phone still has the first copy: refused, with the latest to merge.
+    const no = await put(["C", "A"], { checkVersion: true, baseVersion: first.version }, 409);
+    assert.deepEqual([keys(no.list), no.list.version], [["B", "A"], newer.version]);
+    assert.deepEqual(keys((await a.call("GET", "/lists")).lists[0]), ["B", "A"]);
+    assert.deepEqual(keys(await put(["C", "B", "A"], { checkVersion: true, baseVersion: no.list.version })), ["C", "B", "A"]);
+    // Apps before 1.3.6 don't ask for the check on their own lists.
+    assert.deepEqual(keys(await put(["A"], { baseVersion: first.version })), ["A"]);
+  } finally { await t.done(); }
+});
+
 test("deleting takes off only your own, a no is final, and Just me is never shared", { skip }, async () => {
   const t = await table();
   try {

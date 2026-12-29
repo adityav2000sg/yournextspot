@@ -44,6 +44,7 @@ import { usernameTaken } from "../lib/usernameRequests.js";
 import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
+import { pickEdit } from "../lib/visitEdit.js";
 
 /**
  * API for the native SwiftUI app. Bearer-token auth (see lib/auth.ts).
@@ -648,7 +649,7 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   const body = visitSchema.safeParse(req.body);
   if (!clientKey.success || !body.success) return res.status(400).json({ error: "Check the visit details." });
   const userId = me(req).userId;
-  const { place, visitDate, placeOnly, ...rest } = body.data;
+  const { place, visitDate, placeOnly, changed, changedAnswers, baseNames, ...rest } = body.data;
   if (placeOnly) {
     const kept = await prisma.visitEntry.findUnique({ where: { userId_clientKey: { userId, clientKey: clientKey.data } } });
     if (!kept) return res.status(404).json({ error: "That visit isn't there any more." });
@@ -681,16 +682,18 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
     applePlaceId: place.applePlaceId ?? place.key,
     ...(rest.justMe !== undefined ? { justMe: rest.justMe } : {}),
   };
-  const before = await prisma.visitEntry.findUnique({ where: { userId_clientKey: { userId, clientKey: clientKey.data } }, select: { outingId: true } });
+  const before = await prisma.visitEntry.findUnique({ where: { userId_clientKey: { userId, clientKey: clientKey.data } } });
+  // Edited: only what was changed goes over what's here.
+  const edit = changed && before ? pickEdit(data, before, { changed, changedAnswers, baseNames }) : data;
   let visit = await prisma.visitEntry.upsert({
     where: { userId_clientKey: { userId, clientKey: clientKey.data } },
     create: { userId, clientKey: clientKey.data, ...data },
-    update: data,
+    update: edit,
   });
   // Shared visits: an id joins (or links a visit you'd logged yourself), null leaves, left out keeps what it was.
   const was = before?.outingId ?? null;
   // A "just me" visit can't be shared: it leaves the table it was at.
-  const wants = visit.justMe ? null : rest.outingId === undefined ? was : rest.outingId;
+  const wants = visit.justMe ? null : rest.outingId === undefined || (changed && before && !changed.includes("outingId")) ? was : rest.outingId;
   if (was && wants !== was) await leaveOuting(userId, was);
   if (wants && wants !== was) {
     if (await joinOuting(userId, wants, visit)) visit = await prisma.visitEntry.findUniqueOrThrow({ where: { id: visit.id } });
@@ -791,8 +794,8 @@ nativeRouter.put("/lists/:clientKey", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const clientKey = req.params.clientKey.slice(0, 80);
   const before = await prisma.placeList.findUnique({ where: { userId_clientKey: { userId, clientKey } }, include: listInclude });
-  if (before && before.members.length && body.data.baseVersion !== undefined && body.data.baseVersion !== before.updatedAt.getTime()) {
-    return res.status(409).json({ error: "Someone else changed this list. Here's the latest.", list: serializeList(before, userId) });
+  if (before && (before.members.length || body.data.checkVersion) && body.data.baseVersion !== undefined && body.data.baseVersion !== before.updatedAt.getTime()) {
+    return res.status(409).json({ error: before.members.length ? "Someone else changed this list. Here's the latest." : "You changed this list on another phone. Here's the latest.", list: serializeList(before, userId) });
   }
   const sharing = body.data.shared ?? before?.shared ?? false;
   if (sharing && isObjectionable(body.data.name)) return res.status(400).json(BLOCKED);

@@ -277,7 +277,18 @@ final class OutingStore: ObservableObject {
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
-        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o); Store.shared.takeShare(from: o, asked: asked) }
+        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o); Store.shared.takeShare(from: o, asked: asked); turnOver(o) }
+    }
+
+    /// Rated, and the others' verdicts not turned over yet: rated with no internet, that's once yours has gone up, even if
+    /// Chili was closed in between. Each with whose account it was.
+    private var toTurn = Set(UserDefaults.standard.stringArray(forKey: "outing.reveal.waiting") ?? []) {
+        didSet { UserDefaults.standard.set(Array(toTurn), forKey: "outing.reveal.waiting") }
+    }
+    private func turnOver(_ o: Outing) {
+        guard !o.invited, toTurn.contains(mine(o.id)) else { return }
+        toTurn.remove(mine(o.id))
+        Reveal.offer(o)
     }
 
     func get(_ id: String) async -> Outing? {
@@ -358,6 +369,7 @@ final class OutingStore: ObservableObject {
         invites.removeAll { $0.id == id }
         byId[id] = nil
         guard !AppConfig.demo else { return }
+        toTurn.insert(mine(id))
         // What the others said was held back until yours was in: once it's sent, their visits come back to the feed.
         Task { @MainActor in
             let store = Store.shared
@@ -366,7 +378,7 @@ final class OutingStore: ObservableObject {
                 if !store.visitWaiting(v.id) { break }
                 try? await Task.sleep(for: .milliseconds(500))
             }
-            if let o = await get(id) { Reveal.offer(o) }
+            if let o = await get(id) { turnOver(o) }
             await store.pullFriends()
         }
     }

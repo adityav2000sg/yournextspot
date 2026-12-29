@@ -68,6 +68,11 @@ test("places to go come from friends, three people or more, and the lists, and n
     assert.deepEqual((await ask({ dishes: ["tiramisu"] })).spots, []);
     assert.deepEqual((await ask({ dishes: ["ramen"], nearMe: true }, { city: "", lat: 10, lng: 10 })).spots.length, 2);
     assert.deepEqual((await ask({ dishes: ["ramen"], nearMe: true }, { city: "", lat: 11, lng: 11 })).spots, []);
+    // "Where should I eat?": the best-loved bar still comes after everywhere to eat, unless they asked for a bar.
+    for (const u of [asha, sam, lee, kim]) await log(u, "Loved Bar", { customCategory: "bar" as const });
+    const eat = (await ask({})).spots.map((s) => s.name);
+    assert.ok(eat.length > 1 && eat.at(-1) === "Loved Bar", eat.join());
+    assert.deepEqual((await ask({ kind: "bar" })).spots.map((s) => s.name), ["Loved Bar"]);
     assert.equal((await ask({ intent: "safety" })).status, 400);
     assert.equal((await ask({}, { city: "" })).status, 400);
     const tokyo = await ask({ kind: "bar" }, { city: "Tokyo", country: "JP" });

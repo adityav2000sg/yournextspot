@@ -117,15 +117,18 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
   };
   const prices = new Map<string, boolean | null>();
   /** Best first, without anywhere they disliked, or have been when they want somewhere new. */
-  const rank = (inputs: PlanInput[], mine: { customName: string | null; verdict: number | null }[], near: { lat: number; lng: number } | null) =>
+  const rank = (inputs: PlanInput[], mine: { customName: string | null; verdict: number | null }[], near: { lat: number; lng: number } | null) => {
     // Starred tables lead only when they want somewhere special. Otherwise two at most lead, and none show when it should be cheap.
-    buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" ? 6 : 2).filter((s) => {
+    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" ? 6 : 2).filter((s) => {
       if (f.price === "cheap" && isStarred(s)) return false;
       // Google says it's the wrong price, or it can't be placed when they asked for near here.
       if (prices.get(brandKey(s.name)) === false) return false;
       const spot = s.place?.lat != null ? s.place : s.hint;
       return !near || (!!spot && metres(near, { lat: spot.lat ?? null, lng: spot.lng ?? null }) <= NEAR_M);
     });
+    // "Where should I eat?" names no kind, so somewhere to eat leads and bars come after.
+    return kind || want ? spots : [...spots.filter((s) => s.kind !== "bar"), ...spots.filter((s) => s.kind === "bar")];
+  };
 
   const { inputs, mine } = await votesFor(city, country, near);
   let crowd = false;

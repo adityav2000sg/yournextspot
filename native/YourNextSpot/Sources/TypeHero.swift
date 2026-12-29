@@ -443,9 +443,10 @@ struct TypePageView: View {
             MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount)
                 .frame(width: 260)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            VStack(spacing: 6) {
-                Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).font(Typo.display(22)).tracking(-0.5).foregroundStyle(Ember.ink)
+                .padding(.vertical, 8)
+            VStack(spacing: 8) {
+                Text(first ? "First Edition" : String(localized: "\(CardWear.name(finish)) finish")).typo(.section).foregroundStyle(Ember.ink)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 Text(first ? String(localized: "You were here at the start.")
                      : finish != a.key ? String(localized: "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.")
                      : String(localized: "Every \(a.title.replacingOccurrences(of: "The ", with: "")) gets this one. It changes when your type does, and keeps itself up to date in Wallet."))
@@ -454,11 +455,11 @@ struct TypePageView: View {
             }
             .frame(maxWidth: .infinity)
             #if !APPCLIP
-            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard") { pickingFinish = true }
+            GlassButton(title: String(localized: "Pick another finish"), icon: "creditcard", height: 52, wide: true) { pickingFinish = true }
                 .sheet(isPresented: $pickingFinish) { FinishPicker() }
             #endif
             if let pass = card.pass, card.canAdd {
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     if added || card.inWallet {
                         Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
                         // First Edition and the eating type's card are two passes, so both can be in Wallet.

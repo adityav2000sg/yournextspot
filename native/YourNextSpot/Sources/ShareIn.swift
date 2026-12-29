@@ -356,7 +356,7 @@ struct ShareInSheet: View {
         return Button(action: tap) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                     Text(p.kindLine)
                         .font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
                 }

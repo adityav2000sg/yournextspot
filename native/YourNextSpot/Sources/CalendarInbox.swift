@@ -57,6 +57,7 @@ struct CalendarInboxView: View {
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {

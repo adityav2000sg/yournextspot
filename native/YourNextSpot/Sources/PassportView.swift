@@ -256,7 +256,7 @@ struct PassportData {
     var orders: [(kind: Experience, dishes: [Dish])] = []
 
     /// The rating you give most; a tie goes to the higher one.
-    var topRating: Rating { Rating(rawValue: (critic.indices.max { (critic[$0], $0) < (critic[$1], $1) } ?? 3) + 1) ?? .goBack }
+    var topRating: Rating { Facts.usual(critic) }
 
     @MainActor
     static func make(_ e: Experience?, store: Store) -> PassportData {

@@ -270,6 +270,7 @@ struct FriendProfileView: View {
         .background(Theme.ground)
         .navigationTitle(friend.name)
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if store.friends.contains(where: { $0.id == friend.id }) {
@@ -631,7 +632,7 @@ struct BothBeenRow: View {
         HStack(spacing: 12) {
             PlaceThumb(place: both.place.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 4) {
-                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).minimumScaleFactor(0.75)
+                Text(both.place.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 Text(line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -668,5 +669,6 @@ struct BothBeenList: View {
         .searchable(text: $query, prompt: "Search places")
         .navigationTitle("You've both been")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
     }
 }

@@ -662,7 +662,7 @@ struct CrewView: View {
                 HStack(spacing: 16) {
                     PlaceThumb(place: item.place, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                        Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                         if !item.place.subtitle.isEmpty { Text(item.place.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
                         if let by = addedBy(item, c) { Text(by).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
                     }
@@ -844,7 +844,7 @@ struct CrewAddPlaceSheet: View {
             HStack(spacing: 12) {
                 PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                     Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 Spacer()

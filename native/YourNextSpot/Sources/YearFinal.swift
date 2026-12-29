@@ -148,7 +148,7 @@ struct YearFinalView: View {
         HStack(spacing: 16) {
             PlaceThumb(place: p, size: CGSize(width: 140, height: 140), corner: 16).frame(width: 64, height: 64).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+                Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                 Text(line.filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading).words()

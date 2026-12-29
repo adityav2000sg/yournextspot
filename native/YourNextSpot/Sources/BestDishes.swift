@@ -239,7 +239,7 @@ struct BestDishPlacesView: View {
                 .frame(width: 56, height: 56)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)

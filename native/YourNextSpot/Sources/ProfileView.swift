@@ -152,6 +152,7 @@ struct ProfileView: View {
             .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark
                                   : (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .navigationDestination(isPresented: $openGrowth) { GrowthAdminView() }
             .navigationDestination(isPresented: $openSignIns) { SignInMethodsPage() }
@@ -216,7 +217,7 @@ struct WalletRow: View {
         HStack(spacing: 16) {
             Group {
                 if let a = types.current {
-                    CardThumb(a: a)
+                    CardThumb(a: a, width: 28)
                 } else {
                     RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ember.yes)
                 }

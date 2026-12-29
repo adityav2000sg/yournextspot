@@ -186,7 +186,7 @@ struct SharedListView: View {
                     PlaceThumb(place: p, size: CGSize(width: 92, height: 92), corner: 12).frame(width: 46, height: 46)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                         Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).words()

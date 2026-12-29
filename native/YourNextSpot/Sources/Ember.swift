@@ -615,6 +615,9 @@ extension View {
     }
     /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
     /// `on` false: no edge at all, for a page whose art runs up behind the bar until it's scrolled.
+    func groundBar() -> some View {
+        toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).solidTopEdge()
+    }
     @ViewBuilder func solidTopEdge(_ on: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .top).scrollEdgeEffectHidden(!on, for: .top) } else { self }
     }

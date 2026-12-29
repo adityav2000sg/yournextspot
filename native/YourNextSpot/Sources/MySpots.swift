@@ -288,6 +288,7 @@ struct MySpotsView: View {
         .sensoryFeedback(.selection, trigger: taps)
         .navigationTitle(mode == .spots ? (picked.map { Self.bestFor($0.word) } ?? bestTitle ?? String(localized: "Your spots")) : String(localized: "Your visits"))
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if selecting {
                 SelectBar(count: ticked.count, noun: mode == .spots ? ("spot", "spots") : ("visit", "visits"), moveTitle: String(localized: "Add to list"),
@@ -856,6 +857,7 @@ struct SpotFilterSheet: View {
             }
             .navigationTitle("Filter and sort")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Clear all") { filter = SpotFilter(); occasion = nil }.disabled(filter.isEmpty && occasion == nil)

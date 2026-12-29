@@ -39,6 +39,7 @@ struct VerdictsView: View {
         .background(Theme.ground)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .onAppear { withAnimation(Weight.fade) { shown = true } }
     }
@@ -46,9 +47,7 @@ struct VerdictsView: View {
     /// The poster line: what kind of critic these verdicts make you.
     private func critic(_ vs: [Visit]) -> String {
         guard !vs.isEmpty else { return String(localized: "Nothing judged yet") }
-        let share = Double(vs.filter { $0.rating == .obsessed }.count) / Double(vs.count)
-        return share > 0.4 ? String(localized: "The hype machine") : share > 0.15 ? String(localized: "The fair judge")
-            : share > 0 ? String(localized: "The tough crowd") : String(localized: "The unimpressed")
+        return loc(Facts.critic((1...5).map { r in vs.count { $0.rating.rawValue == r } }))
     }
 
     // MARK: Kind pills
@@ -164,7 +163,7 @@ struct VerdictsView: View {
                                 HStack(spacing: 12) {
                                     PlaceThumb(place: s.place, size: CGSize(width: 104, height: 104), corner: 12).frame(width: 52, height: 52)
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
+                                        Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                         Text(s.place.kindLine)
                                             .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                         Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: ", "))

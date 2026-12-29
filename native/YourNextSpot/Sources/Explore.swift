@@ -1477,7 +1477,7 @@ struct ExploreRow: View {
                     PlaceThumb(place: spot.place, item: spot.item, size: CGSize(width: 140, height: 140), corner: 12)
                         .frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
+                        Text(spot.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                         Text(Self.meta(spot, origin: origin)).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
                         if closedPlaces.isClosed(spot.place) {
                             ClosedForGoodLabel()

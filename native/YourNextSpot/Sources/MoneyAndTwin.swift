@@ -235,6 +235,7 @@ struct MoneyView: View {
         .background(Theme.ground)
         .navigationTitle("Money")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .task { await fx.load() }
         .sheet(isPresented: $choosingHome) {
             CurrencyPicker(selected: Binding(get: { d.home }, set: { homePick = $0 }), local: nil)
@@ -397,7 +398,7 @@ struct MoneyView: View {
                     // first and last letters ("ampania", "S$12(").
                     NavigationLink(value: Route.place(r.place)) {
                         HStack(spacing: 12) {
-                            Text(r.place.name).font(Typo.headline).lineLimit(4).minimumScaleFactor(0.75)
+                            Text(r.place.name).font(Typo.headline).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 8)
                             Text(Money.format(sym, r.avg)).font(Typo.headline).monospacedDigit().lineLimit(1).fixedSize()
                                 .contentTransition(.numericText(value: r.avg))

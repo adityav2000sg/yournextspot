@@ -46,6 +46,7 @@ struct AllFriendsView: View {
         .background(Theme.ground)
         .navigationTitle("Your friends")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add friends", systemImage: "person.badge.plus") { adding = true }.labelStyle(.iconOnly).tint(Theme.primaryText)
@@ -198,6 +199,7 @@ struct AddFriendsSheet: View {
             .appDestinations()
             .navigationTitle("Add friends")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .presentationBackground(Theme.ground)
@@ -424,6 +426,7 @@ struct RequestsView: View {
         .background(Theme.ground)
         .navigationTitle("Requests")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .refreshable { await store.pullFriends() }
         .task { await store.pullFriends() }
         .sheet(isPresented: $adding) { AddFriendsSheet() }

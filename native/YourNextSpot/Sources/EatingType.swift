@@ -28,6 +28,7 @@ struct EatingTypeView: View {
         .background(Theme.ground)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .task {
             withAnimation(Weight.fade) { shown = true }
@@ -167,13 +168,15 @@ struct EatingTypeView: View {
     @ViewBuilder private var goesFor: some View {
         let cuisines = Facts.cuisines(visits).prefix(5)
         let areas = Facts.areaNames(visits).prefix(5).map { ($0.name, $0.visits) }
-        let cities = Facts.most(visits.filter { $0.place.cityKey != Facts.nowhere }.map { ($0.place.cityKey, $0) }).prefix(5).map { ($0.key, $0.n) }
+        // Spots, as on Passport and in Hot Takes, and the heading says so.
+        let cities = Dictionary(grouping: Facts.spots(visits.filter { $0.place.cityKey != Facts.nowhere }), by: \.place.cityKey)
+            .map { ($0.key, $0.value.count) }.sorted { ($0.1, $1.0) > ($1.1, $0.0) }.prefix(5).map { $0 }
         if !cuisines.isEmpty || !areas.isEmpty || !cities.isEmpty {
             section(String(localized: "What you go for")) {
                 VStack(alignment: .leading, spacing: 16) {
                     if !cuisines.isEmpty { ranked(String(localized: "Cuisines"), cuisines.map { (loc($0.0), $0.1) }) }
                     if !areas.isEmpty { ranked(String(localized: "Areas"), areas) }
-                    if cities.count > 1 { ranked(String(localized: "Cities"), cities) }
+                    if cities.count > 1 { ranked(String(localized: "Spots by city"), cities) }
                 }
             }
         }

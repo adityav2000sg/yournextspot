@@ -172,6 +172,20 @@ enum Facts {
     static func cities(_ vs: [Visit]) -> Set<String> { Set(vs.map(\.place.cityKey)).subtracting([nowhere]) }
     static let nowhere = "Elsewhere"
 
+    /// The verdict you give most: level ones go to the higher.
+    nonisolated static func usual(_ counts: [Int]) -> Rating {
+        Rating(rawValue: (counts.indices.max { (counts[$0], $0) < (counts[$1], $1) } ?? 3) + 1) ?? .goBack
+    }
+    /// The kind of critic that makes you, in English as it goes on your Hot Takes page. Passport says the verdict itself.
+    nonisolated static func critic(_ counts: [Int]) -> String {
+        switch usual(counts) {
+        case .obsessed: "The hype machine"
+        case .goBack, .solid: "The fair judge"
+        case .meh: "The tough crowd"
+        case .never: "The unimpressed"
+        }
+    }
+
     struct Area: Hashable { let city: String; let name: String }
     /// The areas these visits were in, most visits first. The same name in two cities is two areas.
     static func areas(_ vs: [Visit]) -> [Count<Area>] {

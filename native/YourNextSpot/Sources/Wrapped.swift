@@ -38,10 +38,7 @@ struct WrappedData {
         let cityGroups = Dictionary(grouping: vs.filter { $0.place.cityKey != Facts.nowhere }, by: \.place.cityKey)
         let cities = cityGroups.map { (name: $0.key, flag: City.flag($0.value.first { !$0.place.country.isEmpty }?.place.country ?? ""), spots: Facts.spots($0.value).count) }
             .sorted { ($0.spots, $1.name) > ($1.spots, $0.name) }
-        let obsessed = vs.filter { $0.rating == .obsessed }.count
-        let share = vs.isEmpty ? 0 : Double(obsessed) / Double(vs.count)
-        // Kept in English (it goes on your Hot Takes page too) and translated where it's drawn.
-        let critic = share > 0.4 ? "The hype machine" : share > 0.15 ? "The fair judge" : obsessed > 0 ? "The tough crowd" : "The unimpressed"
+        let critic = Facts.critic((1...5).map { r in vs.count { $0.rating.rawValue == r } })
         // The year's best verdicts first, then your overall order (the November top five included).
         let ranked = store.rankedOverall(in: vs).map { (place: $0.place, visits: $0.visits, rating: $0.rating) }
         let leaders = Facts.leaders(store.crew(vs))

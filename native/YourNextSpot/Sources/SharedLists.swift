@@ -55,6 +55,7 @@ struct ListEditorsSheet: View {
             .background(Theme.ground)
             .navigationTitle("Edit with friends")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } }
                 if !store.friends.isEmpty {

@@ -296,7 +296,7 @@ struct TripListView: View {
             PlaceThumb(place: p.place.place, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).minimumScaleFactor(0.75)
+                    Text(p.place.name).font(Typo.headline).foregroundStyle(.primary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     if store.visited(p.place.place) {
                         Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)

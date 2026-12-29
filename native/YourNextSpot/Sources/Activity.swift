@@ -158,6 +158,7 @@ struct ActivityView: View {
         .background(Theme.ground)
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .refreshable { await activity.load(force: true); await settle() }
         .task { await activity.load(force: true); await settle() }
@@ -303,6 +304,7 @@ struct FriendFeedView: View {
         .background(Theme.ground)
         .navigationTitle("From your friends")
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar(.hidden, for: .tabBar)
         .refreshable { await store.pullFriends() }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {

@@ -46,7 +46,7 @@ final class WidgetBridge {
         let wants = (open.isEmpty ? store.wantToGo : open).enumerated()
             .sorted { (RightNow.rank($0.element, hour: h) ?? 99, $0.offset) < (RightNow.rank($1.element, hour: h) ?? 99, $1.offset) }.map(\.element)
         var seen = Set<String>()
-        let finds = store.friendVisits.sorted { $0.createdAt > $1.createdAt }
+        let finds = FriendVisit.latest(store.friendVisits).sorted { $0.createdAt > $1.createdAt }
             .filter { $0.rating.rawValue >= Rating.solid.rawValue && seen.insert(Outlet.key($0.place)).inserted }
         var feed = WidgetFeed()
         feed.next = wants.prefix(12).map { WidgetSpot(id: $0.id, name: $0.name, line: line($0), kind: $0.experience.rawValue, lat: $0.lat, lng: $0.lng) }

@@ -88,6 +88,7 @@ struct SearchAddView: View {
             .background(Theme.ground)
             .navigationTitle("Find a spot")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .appDestinations()
             .onSubmit(of: .text) { remember(apple.query); Task { await apple.search(apple.query.trimmingCharacters(in: .whitespaces)) } }

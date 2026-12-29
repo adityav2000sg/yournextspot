@@ -146,6 +146,8 @@ struct MediaViewer: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
             HStack {
+                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44, overImagery: true) { dismiss() }
+                Spacer()
                 if items.count > 1 {
                     Text("\(page + 1) of \(items.count)")
                         .font(.system(.subheadline, weight: .semibold)).monospacedDigit()
@@ -153,14 +155,13 @@ struct MediaViewer: View {
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(.black.opacity(0.35), in: Capsule())
                 }
-                Spacer()
-                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44, overImagery: true) { dismiss() }
             }
             .padding(.horizontal, 16).padding(.top, 8)
             .allowsHitTesting(drop == 0)
             .opacity(drop > 0 ? max(0, 1 - drop / 150) : 1)
         }
         .statusBarHidden()
+        .ownClock()
         .sensoryFeedback(.selection, trigger: page)
         .sensoryFeedback(.impact(weight: .light), trigger: closes)
         .onChange(of: page) { _, _ in zoomed = false; drop = 0 }

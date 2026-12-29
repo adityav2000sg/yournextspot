@@ -108,9 +108,14 @@ enum MapsLink {
             .replacingOccurrences(of: "، ", with: ", ").trimmingCharacters(in: .whitespacesAndNewlines)
         if let m = t.prefixMatch(of: /[2-9CFGHJMPQRVWX]{4}[+ ][2-9CFGHJMPQRVWX]{2,3}[ ,]+/), m.0.contains(where: \.isNumber), m.range.upperBound < t.endIndex {
             t = String(t[m.range.upperBound...])
+        } else if let r = codeInAddress(t) {
+            // "شاي مخمخة, 6743+4QP - Al Wasl - Dubai": where there's no street, the code stands in for it. Looked up as an
+            // address it lands kilometres away, so it's read on its own (plusCode) and left out here.
+            t.replaceSubrange(r, with: "")
         }
         let dashes = t.components(separatedBy: " - ")
-        let emirates: Set<String> = ["dubai", "abu dhabi", "sharjah", "ajman", "al ain", "ras al khaimah", "fujairah", "umm al quwain", "united arab emirates"]
+        let emirates: Set<String> = ["dubai", "abu dhabi", "sharjah", "ajman", "al ain", "ras al khaimah", "fujairah", "umm al quwain", "united arab emirates",
+                                     "دبي", "أبوظبي", "أبو ظبي", "الشارقة", "عجمان", "العين", "رأس الخيمة", "الفجيرة", "أم القيوين", "الإمارات العربية المتحدة"]
         if dashes.count > 1, emirates.contains(dashes[dashes.count - 1].lowercased()) {
             let parts = dashes.flatMap { $0.components(separatedBy: ", ") }
             return (parts[0], parts.dropFirst().joined(separator: ", "))
@@ -127,9 +132,18 @@ enum MapsLink {
         return split(t, at: ", ")
     }
 
+    /// A plus code further along the line, with the separator before it: ", 6743+4QP". The "+" can arrive as a space;
+    /// then it needs both a letter and a number, so a house number and a postcode aren't taken for one.
+    private static func codeInAddress(_ line: String) -> Range<String.Index>? {
+        line.matches(of: /(?:, | - |، )([2-9CFGHJMPQRVWX]{4}([+ ])[2-9CFGHJMPQRVWX]{2,3})(?=$|,|،| )/).first { m in
+            m.2 == "+" || (m.1.contains(where: \.isNumber) && m.1.contains(where: \.isLetter))
+        }?.range
+    }
+
     /// A short plus code (six or seven characters) as an offset inside a one-degree square.
     private static func plusCode(_ line: String) -> (lat: Double, lng: Double)? {
-        guard let m = line.prefixMatch(of: /([2-9CFGHJMPQRVWX]{4})[+ ]([2-9CFGHJMPQRVWX]{2})[2-9CFGHJMPQRVWX]?[ ,]/), m.0.contains(where: \.isNumber) else { return nil }
+        let code = codeInAddress(line).map { line[$0].drop { ", -،".contains($0) } + " " } ?? line[...]
+        guard let m = code.prefixMatch(of: /([2-9CFGHJMPQRVWX]{4})[+ ]([2-9CFGHJMPQRVWX]{2})[2-9CFGHJMPQRVWX]?[ ,]/), m.0.contains(where: \.isNumber) else { return nil }
         let d = (m.1 + m.2).compactMap { c in Array("23456789CFGHJMPQRVWX").firstIndex(of: c).map(Double.init) }
         guard d.count == 6 else { return nil }
         func offset(_ i: Int) -> Double { d[i] / 20 + d[i + 2] / 400 + (d[i + 4] + 0.5) / 8000 }
@@ -215,6 +229,7 @@ extension PlaceSearch {
         let inLine = pool.filter { let n = Self.fold($0.name); return n.count > 3 && line.contains(n) }
         if let hit = inLine.min(by: { (-Self.fold($0.name).count, metres($0)) < (-Self.fold($1.name).count, metres($1)) }) { return hit }
         if !found.isAddress, let hit = pool.filter({ SearchWords.nameMatches($0.name ?? "", name) }).min(by: { metres($0) < metres($1) }) { return hit }
+        if !found.isAddress, let hit = await inArabic(name, near: c).filter({ metres($0) < reach }).min(by: { metres($0) < metres($1) }) { return hit }
         if !found.isAddress, let hit = await Self.google(String((found.line ?? name).prefix(120)), near: c).first(where: { metres($0) < reach }) { return hit }
         return found.street && !found.isAddress ? await spot(named: name, at: c) : nil
     }
@@ -235,6 +250,9 @@ extension PlaceSearch {
             }.min { metres($0) < metres($1) }
         }
         if let hit = best(await search(name, near: c)) { return hit }
+        // Google can have the name in English where Apple has it only in Arabic: the same sound on the same corner.
+        if let hit = best(await foodAround(c)) { return hit }
+        if let hit = best(await inArabic(name, near: c)) { return hit }
         if let hit = best(await Self.google(name, near: c)) { return hit }
         let around = try? await CLGeocoder().reverseGeocodeLocation(pin).first
         let item = MKMapItem(placemark: around.map { MKPlacemark(coordinate: c, postalAddress: $0.postalAddress ?? CNPostalAddress()) } ?? MKPlacemark(coordinate: c))

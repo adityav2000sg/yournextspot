@@ -726,9 +726,13 @@ private struct NewsList: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
             let q = Ease.out(time, 0.55, 1.1)
-            EmberButton(title: String(localized: "Open Chili"), height: 54) { open(nil) }
-                .padding(.horizontal, 24).padding(.bottom, 12).frame(maxWidth: 560)
-                .opacity(q).offset(y: 16 * (1 - q))
+            // Not there until its turn, only its room: hidden behind the film, VoiceOver still found it.
+            ZStack {
+                Color.clear.frame(height: 54)
+                if q > 0 { EmberButton(title: String(localized: "Open Chili"), height: 54) { open(nil) } }
+            }
+            .padding(.horizontal, 24).padding(.bottom, 12).frame(maxWidth: 560)
+            .opacity(q).offset(y: 16 * (1 - q))
         }
         .safeAreaPadding(insets)
     }

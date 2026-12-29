@@ -226,10 +226,7 @@ struct ListDetailView: View {
 
     /// One spot: tap for its page, swipe or press for the rest. Done ones say your verdict and when.
     @ViewBuilder private func spotRow(_ p: Place, done: Visit?, name: String, last: Bool) -> some View {
-        // Only places in the city Home is showing get hours: that's the clock we know.
-        let zone: TimeZone? = RightNow.zone
         let row = ListSpotRow(place: p, been: store.visited(p), done: done,
-                              zone: store.city.id.isEmpty || p.cityKey == store.city.id ? zone : nil,
                               reason: isHitList ? reasons.reason(p) : nil)
         if selecting {
             SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
@@ -411,8 +408,8 @@ struct ListSpotRow: View {
     var been = false
     /// Done: the visit to show, your verdict and the day, in place of what's useful for going.
     var done: Visit? = nil
-    /// The clock to read hours on. Nil skips hours (a place in another city).
-    var zone: TimeZone? = nil
+    /// The clock where the spot is. No hours until it's known: the phone's own can be hours out.
+    @State private var zone: TimeZone?
     /// Who it came from ("From Priya"), on the Hit list.
     var reason: String? = nil
     /// Fetched on first show so a row carries hours and a fact, not just a name.
@@ -444,6 +441,7 @@ struct ListSpotRow: View {
         .accessibilityElement(children: .combine)
         .task(id: place.id) {
             if let c = PlaceInfoStore.shared.cached(place) { info = c } else { info = await PlaceInfoStore.shared.info(for: place) }
+            if info?.hours != nil { zone = await CityClock.known(place) }
         }
     }
 
@@ -454,7 +452,7 @@ struct ListSpotRow: View {
 
     /// "Open until 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.
     private var hours: (open: Bool, state: String, detail: String?)? {
-        guard let raw = (info ?? PlaceInfoStore.shared.cached(place))?.hours, let zone = zone ?? (distance != nil ? TimeZone.current : nil), let oh = OpeningHours(raw),
+        guard let raw = (info ?? PlaceInfoStore.shared.cached(place))?.hours, let zone, let oh = OpeningHours(raw),
               let st = oh.status(in: zone) else { return nil }
         return (st.open, st.text, nil)
     }

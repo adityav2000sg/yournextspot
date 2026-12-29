@@ -103,7 +103,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let home = Social.home(store) {
             let centre = CLLocation(latitude: home.lat, longitude: home.lng)
             var seen = Set<String>()
-            for v in store.visits where seen.insert(v.place.id).inserted && v.rating.rawValue >= Rating.goBack.rawValue {
+            for v in store.visits where seen.insert(v.place.id).inserted && store.verdictOrNever(v.place).rawValue >= Rating.goBack.rawValue {
                 if CLLocation(latitude: v.place.lat, longitude: v.place.lng).distance(from: centre) > 50_000 { favourites.append(v.place) }
             }
         }
@@ -178,7 +178,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let history = store.visits(at: p)
         if let latest = history.first {
             // An old favourite: only away from home, only if it's been 60+ days, once a month.
-            guard Notify.mayPost(.favourites), latest.rating.rawValue >= Rating.goBack.rawValue,
+            guard Notify.mayPost(.favourites), store.verdictOrNever(p).rawValue >= Rating.goBack.rawValue,
                   now.timeIntervalSince(latest.visitDate) > 60 * 86400 else { return }
             if let last = d.object(forKey: "walk-last-" + pid) as? Date, now.timeIntervalSince(last) < 30 * 86400 { return }
             if let home = Social.home(store), let here = manager.location,

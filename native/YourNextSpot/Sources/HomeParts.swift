@@ -287,7 +287,10 @@ enum OpenToday: Equatable, Sendable { case open, unknown, opensAt(Int), shut }
 /// Where "right now" is: you, when Home is showing the city you're in, else the city you're browsing.
 @MainActor
 enum CityClock {
-    private static var zones: [String: TimeZone] = [:]
+    /// A zone we've looked up, and where: anywhere within an hour's drive is on the same clock.
+    private struct Known: Codable { let lat: Double, lng: Double, zone: String }
+    private static var zones: [String: Known] = UserDefaults.standard.data(forKey: "cityClocks").flatMap { try? JSONDecoder().decode([String: Known].self, from: $0) } ?? [:]
+    private static var asking: [String: Task<TimeZone?, Never>] = [:]
 
     /// You, if you're in or near the city; otherwise its centre (picks near you are no use for a city you're browsing).
     static func focus(_ c: City, ask: Bool = false) async -> CLLocationCoordinate2D {
@@ -299,18 +302,39 @@ enum CityClock {
         return c.center
     }
 
-    /// The city's own time zone, looked up once (your phone's zone when you're there or it can't be found).
-    static func zone(_ c: City) async -> TimeZone {
-        guard !c.id.isEmpty else { return .current }
-        if let z = zones[c.id] { return z }
-        if let me = Here.shared.last,
-           CLLocation(latitude: me.latitude, longitude: me.longitude).distance(from: CLLocation(latitude: c.lat, longitude: c.lng)) < 60_000 {
-            zones[c.id] = .current
-            return .current
-        }
-        let z = (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: c.lat, longitude: c.lng)).first?.timeZone) ?? nil
-        zones[c.id] = z ?? .current
-        return z ?? .current
+    /// The city's own time zone (your phone's when it can't be found).
+    static func zone(_ c: City) async -> TimeZone { await known(c) ?? .current }
+
+    /// The city's own time zone, looked up once and kept; the phone's when you're there. Nil when it can't be found: opening
+    /// hours are then left out rather than read on the wrong clock.
+    static func known(_ c: City) async -> TimeZone? {
+        c.id.isEmpty ? .current : await known(c.id, c.lat, c.lng)
+    }
+    /// The same for a spot, wherever it is.
+    static func known(_ p: Place) async -> TimeZone? {
+        await known(p.cityKey == Facts.nowhere ? String(format: "%.1f,%.1f", p.lat, p.lng) : p.cityKey, p.lat, p.lng)
+    }
+    private static func known(_ id: String, _ lat: Double, _ lng: Double) async -> TimeZone? {
+        if let z = ready(id, lat, lng) { return z }
+        if let t = asking[id] { return await t.value }
+        let t = Task { (try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: lat, longitude: lng)).first?.timeZone) ?? nil }
+        asking[id] = t
+        let z = await t.value
+        asking[id] = nil
+        guard let z else { return nil }
+        zones[id] = Known(lat: lat, lng: lng, zone: z.identifier)
+        UserDefaults.standard.set(try? JSONEncoder().encode(zones), forKey: "cityClocks")
+        return z
+    }
+
+    /// The clock where a spot is, if it's already known: the phone's when you're near it.
+    static func ready(_ p: Place) -> TimeZone? { ready(p.cityKey, p.lat, p.lng) }
+    private static func ready(_ id: String, _ lat: Double, _ lng: Double) -> TimeZone? {
+        let at = CLLocation(latitude: lat, longitude: lng)
+        func near(_ a: Double, _ b: Double) -> Bool { CLLocation(latitude: a, longitude: b).distance(from: at) < 60_000 }
+        if let me = Here.shared.last, near(me.latitude, me.longitude) { return .current }
+        let k = zones[id].flatMap { near($0.lat, $0.lng) ? $0 : nil } ?? zones.values.first { near($0.lat, $0.lng) }
+        return k.flatMap { TimeZone(identifier: $0.zone) }
     }
 }
 
@@ -363,8 +387,8 @@ enum RightNow {
     static func today(_ p: Place, now: Date = .now) -> OpenToday {
         // Closed for good is shut every day: every pick that skips shut places skips it too.
         if ClosedPlaces.shared.isClosed(p) { return .shut }
-        guard let raw = PlaceInfoStore.shared.cached(p)?.hours, let oh = OpeningHours(raw) else { return .unknown }
-        return oh.today(now: now)
+        guard let raw = PlaceInfoStore.shared.cached(p)?.hours, let oh = OpeningHours(raw), let zone = CityClock.ready(p) else { return .unknown }
+        return oh.today(now: now, in: zone)
     }
 
     /// Lower is better. Nil when it doesn't suit the hour or it's closed for the rest of today.
@@ -410,10 +434,11 @@ enum RightNow {
 }
 
 extension OpeningHours {
-    /// Open now, opening later today, or done for the day, on the clock of the city Home is showing.
-    func today(now: Date = .now) -> OpenToday {
+    /// Open now, opening later today, or done for the day, on the clock where the spot is.
+    func today(now: Date = .now, in zone: TimeZone) -> OpenToday {
         if everyDay24 { return .open }
-        let c = RightNow.calendar.dateComponents([.hour, .minute, .weekday], from: now)
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
+        let c = cal.dateComponents([.hour, .minute, .weekday], from: now)
         let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         let d = ((c.weekday ?? 2) + 5) % 7
         if week[d].contains(where: { $0.contains(m) && m < $0.upperBound }) { return .open }

@@ -63,6 +63,9 @@ enum WantNow {
 
     /// Fetches hours for the spots that don't have any yet, nearest first, a few at a time; `tick` runs as they land.
     @MainActor static func loadHours(_ places: [Place], near here: CLLocationCoordinate2D?, limit: Int = 40, tick: @escaping @MainActor () -> Void) async {
+        // Each spot's hours are read on its own city's clock.
+        for p in Dictionary(grouping: places, by: \.cityKey).values.compactMap(\.first) { _ = await CityClock.known(p) }
+        tick()
         var todo = places.filter { PlaceInfoStore.shared.cached($0) == nil }
         if let here { todo.sort { metres($0, from: here) < metres($1, from: here) } }
         todo = Array(todo.prefix(limit))

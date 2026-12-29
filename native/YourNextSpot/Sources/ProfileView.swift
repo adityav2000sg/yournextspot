@@ -374,7 +374,7 @@ private struct SettingsRowStyle: ButtonStyle {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Rectangle())
-            .background(Ember.press.opacity(configuration.isPressed ? 1 : 0).padding(.horizontal, -16))
+            .background(Ember.press.opacity(configuration.isPressed ? 1 : 0).padding(.horizontal, -16))   // design-ok: the press fills the card, whose padding is 16
             .weightedPress(configuration.isPressed, feel: PressFeel.row, shrink: false, darken: false)
     }
 }

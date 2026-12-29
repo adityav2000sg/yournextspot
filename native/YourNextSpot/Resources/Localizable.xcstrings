@@ -83315,6 +83315,35 @@
         }
       }
     },
+    "Which one wins?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cuál gana?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual vence?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual deles ganha?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Które wygrywa?"
+          }
+        }
+      }
+    },
     "Which one?": {
       "extractionState": "manual",
       "localizations": {
@@ -108246,35 +108275,6 @@
         }
       }
     },
-    "%lld more with Pro": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld más con Pro"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais %lld com o Pro"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais %lld com o Pro"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z Pro o %lld więcej"
-          }
-        }
-      }
-    },
     "Dishoom\nPrufrock Coffee, get the flat white\nAttaboy, Lower East Side": {
       "extractionState": "manual",
       "localizations": {
@@ -108416,60 +108416,31 @@
         }
       }
     },
-    "Hear what your friends think": {
-      "extractionState": "manual",
+    "%lld more with": {
+      "comment": "Followed by a small badge that says Pro",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entérate de lo que opinan tus amigos"
+            "value": "%lld más con"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saiba o que seus amigos acham"
+            "value": "Mais %lld com"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sabe o que os teus amigos acham"
+            "value": "Mais %lld com"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dowiedz się, co myślą znajomi"
-          }
-        }
-      }
-    },
-    "When they rate it too, or love a spot because of you. Plus one check-in after you've been out.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando ellos también lo puntúen o les encante un sitio gracias a ti. Y un aviso después de salir."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando eles também avaliarem ou amarem um lugar por sua causa. E um lembrete depois que você sair."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando eles também avaliarem ou adorarem um sítio graças a ti. E um lembrete depois de saíres."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdy też ocenią albo pokochają miejsce dzięki tobie. I jedno przypomnienie po twoim wyjściu."
+            "value": "%lld więcej z"
           }
         }
       }
@@ -108503,31 +108474,147 @@
         }
       }
     },
-    "Good taste travels": {
+    "Leave a review on the App Store": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El buen gusto se contagia"
+            "value": "Deja una reseña en la App Store"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bom gosto pega"
+            "value": "Deixe uma avaliação na App Store"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O bom gosto pega-se"
+            "value": "Deixa uma avaliação na App Store"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dobry gust się udziela"
+            "value": "Zostaw recenzję w App Store"
+          }
+        }
+      }
+    },
+    "After you've been somewhere, plus a heads-up near your hit list": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Después de ir a un sitio, y un aviso cerca de los de tu lista de antojos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de você ir a um lugar, e um aviso perto da sua lista de desejos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de ires a um sítio, e um aviso perto da tua lista de desejos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po wizycie, a do tego znak w pobliżu miejsc z listy życzeń"
+          }
+        }
+      }
+    },
+    "Your last verdict was %@. Add the ones since while you still remember them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu último veredicto fue %@. Añade los de después mientras aún los recuerdas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu último veredito foi %@. Adicione os seguintes enquanto ainda lembra."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu último veredicto foi %@. Junta os seguintes enquanto ainda te lembras."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój ostatni werdykt: %@. Dodaj kolejne, póki je pamiętasz."
+          }
+        }
+      }
+    },
+    "Hear what your friends think": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entérate de lo que opinan tus amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saiba o que seus amigos acham"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabe o que os teus amigos acham"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dowiedz się, co myślą znajomi"
+          }
+        }
+      }
+    },
+    "Let Chili ask how it was": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja que Chili te pregunte qué tal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixe o Chili perguntar como foi"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixa o Chili perguntar como foi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niech Chili zapyta, jak było"
           }
         }
       }
@@ -108557,6 +108644,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Czas wrócić: %@"
+          }
+        }
+      }
+    },
+    "Any new favourites?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Algún favorito nuevo?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algum favorito novo?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algum favorito novo?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jakieś nowe ulubione miejsce?"
+          }
+        }
+      }
+    },
+    "When they rate it too, or love a spot because of you. Plus one check-in after you've been out.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando ellos también lo puntúen o les encante un sitio gracias a ti. Y un aviso después de salir."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando eles também avaliarem ou amarem um lugar por sua causa. E um lembrete depois que você sair."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando eles também avaliarem ou adorarem um sítio graças a ti. E um lembrete depois de saíres."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy też ocenią albo pokochają miejsce dzięki tobie. I jedno przypomnienie po twoim wyjściu."
+          }
+        }
+      }
+    },
+    "Think of the last good table, coffee or bar. Ten seconds and it's on your map.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piensa en la última buena mesa, café o bar. Diez segundos y está en tu mapa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pense na última boa mesa, café ou bar. Dez segundos e está no seu mapa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensa na última boa mesa, café ou bar. Dez segundos e fica no teu mapa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypomnij sobie ostatni dobry stolik, kawę lub bar. Dziesięć sekund i jest na mapie."
+          }
+        }
+      }
+    },
+    "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota cuándo estás en un restaurante, café o bar, y lo puntúas desde la pantalla de bloqueo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele percebe quando você está num restaurante, café ou bar, e você avalia pela tela de bloqueio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repara quando estás num restaurante, café ou bar, e avalias a partir do ecrã bloqueado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zauważy, że jesteś w restauracji, kawiarni lub barze, a ty ocenisz miejsce z ekranu blokady."
           }
         }
       }
@@ -108686,89 +108889,31 @@
         }
       }
     },
-    "Let Chili ask how it was": {
+    "Good taste travels": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deja que Chili te pregunte qué tal"
+            "value": "El buen gusto se contagia"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixe o Chili perguntar como foi"
+            "value": "Bom gosto pega"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deixa o Chili perguntar como foi"
+            "value": "O bom gosto pega-se"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Niech Chili zapyta, jak było"
-          }
-        }
-      }
-    },
-    "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nota cuándo estás en un restaurante, café o bar, y lo puntúas desde la pantalla de bloqueo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ele percebe quando você está num restaurante, café ou bar, e você avalia pela tela de bloqueio."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repara quando estás num restaurante, café ou bar, e avalias a partir do ecrã bloqueado."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zauważy, że jesteś w restauracji, kawiarni lub barze, a ty ocenisz miejsce z ekranu blokady."
-          }
-        }
-      }
-    },
-    "After you've been somewhere, plus a heads-up near your hit list": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Después de ir a un sitio, y un aviso cerca de los de tu lista de antojos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois de você ir a um lugar, e um aviso perto da sua lista de desejos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois de ires a um sítio, e um aviso perto da tua lista de desejos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Po wizycie, a do tego znak w pobliżu miejsc z listy życzeń"
+            "value": "Dobry gust się udziela"
           }
         }
       }
@@ -108802,93 +108947,6 @@
         }
       }
     },
-    "Any new favourites?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Algún favorito nuevo?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algum favorito novo?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algum favorito novo?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jakieś nowe ulubione miejsce?"
-          }
-        }
-      }
-    },
-    "Your last verdict was %@. Add the ones since while you still remember them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu último veredicto fue %@. Añade los de después mientras aún los recuerdas."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu último veredito foi %@. Adicione os seguintes enquanto ainda lembra."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu último veredicto foi %@. Junta os seguintes enquanto ainda te lembras."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój ostatni werdykt: %@. Dodaj kolejne, póki je pamiętasz."
-          }
-        }
-      }
-    },
-    "Think of the last good table, coffee or bar. Ten seconds and it's on your map.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Piensa en la última buena mesa, café o bar. Diez segundos y está en tu mapa."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pense na última boa mesa, café ou bar. Dez segundos e está no seu mapa."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pensa na última boa mesa, café ou bar. Dez segundos e fica no teu mapa."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przypomnij sobie ostatni dobry stolik, kawę lub bar. Dziesięć sekund i jest na mapie."
-          }
-        }
-      }
-    },
     "Rate Chili": {
       "extractionState": "manual",
       "localizations": {
@@ -108914,35 +108972,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oceń Chili"
-          }
-        }
-      }
-    },
-    "Leave a review on the App Store": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deja una reseña en la App Store"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deixe uma avaliação na App Store"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deixa uma avaliação na App Store"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zostaw recenzję w App Store"
           }
         }
       }

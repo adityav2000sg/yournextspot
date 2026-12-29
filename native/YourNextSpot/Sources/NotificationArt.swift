@@ -142,7 +142,7 @@ enum NotificationArt {
         }
         var lines: [(String, Color, String)] = []
         if spots > 0 {
-            let loved = mine.filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
+            let loved = Facts.spots(mine).filter { $0.rating.rawValue >= Rating.goBack.rawValue }.map(\.place)
             let best = (loved.isEmpty ? mine.map(\.place) : loved)
                 .min { here.distance(from: CLLocation(latitude: $0.lat, longitude: $0.lng)) < here.distance(from: CLLocation(latitude: $1.lat, longitude: $1.lng)) }
             c.title = String(localized: "\(city), round two.")

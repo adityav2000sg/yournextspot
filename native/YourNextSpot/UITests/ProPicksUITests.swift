@@ -42,7 +42,7 @@ final class ProPicksUITests: XCTestCase {
         x.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
     private func buy() {
-        let b = app.buttons["Try a week free"].exists ? app.buttons["Try a week free"] : app.buttons["Get Chili Pro"]
+        let b = app.buttons["Try a week free"].exists ? app.buttons["Try a week free"] : app.buttons["pro.buy"]
         XCTAssertTrue(b.waitForExistence(timeout: 15), "No price, so no button")
         b.tap()
         // The going-Pro moment, then on with it.

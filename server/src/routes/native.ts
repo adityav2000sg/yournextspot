@@ -586,6 +586,8 @@ export function serializeVisit(v: Prisma.VisitEntryGetPayload<object>) {
     note: v.note,
     outingId: v.outingId,
     justMe: v.justMe,
+    // Settles two visits on one day at one meal, the same way on every phone.
+    createdAt: v.createdAt,
     updatedAt: v.updatedAt,
   };
 }

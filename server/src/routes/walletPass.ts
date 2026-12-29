@@ -13,7 +13,7 @@ import { canLetter, letteredPoster } from "../lib/cardFace.js";
 import { colourFor, finishFor, isLight, rgb, type CardColour, type RGB } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
 import { foundingGrant } from "../lib/foundingCreators.js";
-import { latestFirst, latestPerSpot } from "../lib/friendStats.js";
+import { latestFirst, latestPerSpot, saidSelect } from "../lib/friendStats.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -238,7 +238,7 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
   if (!user) return res.status(401).json({ error: "Account not found." });
   const visits = await prisma.visitEntry.findMany({
     where: { userId: user.id },
-    select: { googlePlaceId: true, applePlaceId: true, spotId: true, clientKey: true, city: true, customArea: true, verdict: true, visitDate: true, customName: true, spot: { select: { name: true } } },
+    select: { ...saidSelect, googlePlaceId: true, applePlaceId: true, spotId: true, clientKey: true, city: true, customArea: true, verdict: true, customName: true, spot: { select: { name: true } } },
     orderBy: latestFirst,
   });
   const key = (v: (typeof visits)[number]) => v.googlePlaceId ?? v.applePlaceId ?? v.spotId ?? v.clientKey ?? "";

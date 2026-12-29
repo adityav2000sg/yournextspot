@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
-import { latestFirst, stillLoved } from "../lib/friendStats.js";
+import { latestFirst, saidSelect, stillLoved } from "../lib/friendStats.js";
 import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { PlaceIndex, metres, type MatchPlace } from "../lib/placeMatch.js";
@@ -178,7 +178,7 @@ export async function cityFavourites(userId: string, city: string, country?: str
       city: { equals: q.data.city, mode: "insensitive" },
       ...(q.data.country ? { OR: [{ country: { equals: q.data.country, mode: "insensitive" } }, { country: null }] } : {}),
     },
-    select: visitSelect,
+    select: { ...visitSelect, ...saidSelect },
     orderBy: latestFirst,
     take: 5000,
   });

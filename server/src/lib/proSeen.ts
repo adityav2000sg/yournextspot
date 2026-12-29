@@ -6,7 +6,7 @@ import { addDays, sgDay } from "./growthDays.js";
  * table, under flows named "pro-...". `first` is the phone saying this is the first time ever for this person, so
  * the share of people (not of openings) who start a trial can be worked out.
  */
-export const PRO_FROM = ["trip", "picks", "guide", "ask", "hottakes", "setup", "settings", "other"] as const;
+export const PRO_FROM = ["trip", "picks", "guide", "ask", "hottakes", "setup", "settings", "open", "answer", "other"] as const;
 export const PRO_DID = ["seen", "trial", "bought"] as const;
 export type ProFrom = (typeof PRO_FROM)[number];
 export type ProDid = (typeof PRO_DID)[number];

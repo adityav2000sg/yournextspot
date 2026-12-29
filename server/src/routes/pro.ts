@@ -5,11 +5,13 @@ import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { isPro, proTransaction, readAppleJws } from "../lib/appStore.js";
 import { saveProTransaction } from "../lib/pro.js";
+import { inviteOfferOf } from "../lib/inviteOffer.js";
 
 /**
  * Chili Pro, mounted under /native. The phone decides what's unlocked (StoreKit); the server keeps a copy for what
  * lives here: the finish on the Wallet card, and the numbers.
  * - POST /me/pro: the app sends each verified transaction.
+ * - GET /me/invite-offer: how close they are to 25% off for bringing friends, and their code once it's earned.
  * - POST /app-store/notifications: Apple says a subscription renewed, ended or was refunded.
  */
 export const proRouter = Router();
@@ -29,6 +31,11 @@ proRouter.post("/me/pro", requireAuth, async (req, res) => {
   await saveProTransaction(t, userId);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { proUntil: true } });
   res.json({ pro: isPro(user), expiresAt: user.proUntil });
+});
+
+proRouter.get("/me/invite-offer", requireAuth, async (req, res) => {
+  const userId = (req as Request & { auth: AuthPayload }).auth.userId;
+  res.set("Cache-Control", "private, no-store").json(await inviteOfferOf(userId));
 });
 
 /** Apple retries anything but a 200, so a notification that isn't ours is accepted and dropped. */

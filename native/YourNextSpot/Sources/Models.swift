@@ -1238,7 +1238,12 @@ final class Store: ObservableObject {
             for g in o.guestNames where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
         }
         for f in friends where !v.withIds.contains(f.id) { v.withIds.append(f.id) }
-        v.with.removeAll { typed in friends.contains { PastVisits.sameName(typed, $0.name) } }
+        for f in friends {
+            func first(_ n: String) -> String { n.split(separator: " ").first.map { $0.lowercased() } ?? "" }
+            // You've just said it's them, so a different surname, as your contacts have it, is them too when it's the only one.
+            let alike = v.with.filter { first($0) == first(f.name) }
+            v.with.removeAll { PastVisits.sameName($0, f.name) || alike == [$0] }
+        }
         visits[i] = v
         enqueue(.putVisit(visitID))
         enqueue(.tagOuting(visitID))
@@ -1656,7 +1661,12 @@ final class Store: ObservableObject {
             guard owner == who, API.token != nil else { return }
             let sentAt = generation[op.target, default: 0]
             let status: Int
-            do { status = try await send(op) } catch { return }   // offline or signed out: the next change, reconnect or launch tries again
+            do { status = try await send(op) } catch APIError.offline {
+                // No answer. iOS only says so when the network itself goes and comes back, which weak signal, a hotel's
+                // wifi or a server restarting never does: so it's tried again, every half minute at most.
+                retryLater(atMost: 30)
+                return
+            } catch { return }   // signed out: signing in tries again
             guard owner == who else { return }                    // signed out while it was sending
             if (200..<300).contains(status) || (op.isDelete && (status == 404 || status == 410)) {
                 finished(op, sentAt: sentAt)
@@ -1680,9 +1690,9 @@ final class Store: ObservableObject {
         pending.removeAll { $0.target == op.target }
     }
 
-    private func retryLater() {
+    private func retryLater(atMost longest: Double = 300) {
         guard retryTask == nil else { return }
-        let wait = retryDelay
+        let wait = min(retryDelay, longest)
         retryDelay = min(retryDelay * 2, 300)
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))

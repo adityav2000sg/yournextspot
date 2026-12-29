@@ -326,7 +326,7 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends(); await openNewOutingInvite() }
+                if API.token != nil { await store.pullFriends(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
             }
         }
         // Tagged on a friend's visit: it opens by itself, once, as soon as Chili is open (a push can be missed).

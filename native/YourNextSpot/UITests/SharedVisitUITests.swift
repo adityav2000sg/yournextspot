@@ -133,6 +133,30 @@ final class SharedVisitUITests: XCTestCase {
         shot("named once on the place's page")
     }
 
+    /// Somebody who shares a friend's first name is somebody else. "Ben Zq" used to take Ben off, or tag him by mistake.
+    func testASecondBenIsSomebodyElse() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Add someone who came"].firstMatch)
+        app.buttons["Add someone who came"].firstMatch.tapWhenReady()
+        let search = app.searchFields.firstMatch
+        search.tapWhenReady()
+        search.typeText("Ben")
+        // Already there: there's nobody to add, and he stays.
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add Ben'")).firstMatch.waitForExistence(timeout: 2))
+        search.typeText(" Zq")
+        app.buttons["Add Ben Zq"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Remove Ben Zq"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove " + ben.name].exists, "Ben was taken off")
+        shot("two Bens")
+        app.buttons["Close"].firstMatch.tapWhenReady()
+        app.buttons["Save changes"].tapWhenReady()
+        until("both Bens") { Set(self.visits(self.ana).first { $0["clientKey"] as? String == key }?["withNames"] as? [String] ?? []) == [self.ben.name, "Ben Zq"] }
+        until("the second Ben as a guest") { self.outings(self.ana).first?["guests"] as? [String] == ["Ben Zq"] }
+        XCTAssertEqual((outings(ana).first?["people"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [ben.id])
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {

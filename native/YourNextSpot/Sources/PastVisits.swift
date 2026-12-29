@@ -181,15 +181,22 @@ final class PastVisits: ObservableObject {
         mark((suggestion(for: s.clientKey)?.friends ?? s.friends).map { Self.key(s.clientKey, $0.id) })
     }
 
-    /// "Priya" and "priya" and "Priya Shah" are the same person, by first name.
+    /// "Priya", "priya s" and "Priya Shah" are the same person. "Priya Kumar" isn't, though she shares the first name:
+    /// taken for her, a friend was told about a visit they weren't on, and whoever was there was left off.
+    /// The server's rule is the same (friendForName in server/src/lib/outings.ts).
     nonisolated static func sameName(_ typed: String, _ full: String) -> Bool {
         let t = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let f = full.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !t.isEmpty, !f.isEmpty else { return false }
         if t == f { return true }
-        let tf = t.split(separator: " ").first.map(String.init) ?? t
-        let ff = f.split(separator: " ").first.map(String.init) ?? f
-        return tf == ff
+        let a = t.split(separator: " ").map(String.init), b = f.split(separator: " ").map(String.init)
+        guard a.first == b.first else { return false }
+        if a.count > 1, b.count > 1, a.last == b.last { return true }   // a middle name only one of them has
+        // Word by word as far as the shorter one goes, "S" and "S." standing for "Shah".
+        return zip(a, b).dropFirst().allSatisfy { x, y in
+            let x = x.hasSuffix(".") ? String(x.dropLast()) : x, y = y.hasSuffix(".") ? String(y.dropLast()) : y
+            return x.hasPrefix(y) || y.hasPrefix(x)
+        }
     }
 
     private static func key(_ visit: String, _ friend: String) -> String { visit + "|" + friend }

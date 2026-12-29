@@ -58,14 +58,30 @@ final class PhotoSync {
         running = true
         defer { running = false; persist() }
         switchedOff = false
+        retryAt = nil
         do {
             try await pushDeletes()
             try await pushUploads()
             if download { try await pullMissing() }
         } catch APIError.server(let m) where m.contains("switched on") {
             switchedOff = true
+        } catch APIError.offline {
+            // Longer each time, so a clip that can't get through on weak signal doesn't use up somebody's data.
+            retryAt = .now.addingTimeInterval(retryWait)
+            retryWait = min(retryWait * 2, 900)
+            retryDownload = download
         } catch {}
+        if retryAt == nil { retryWait = 30 }
         if again { again = false; running = false; await run() }
+    }
+
+    private var retryAt: Date?
+    private var retryWait: TimeInterval = 30
+    private var retryDownload = false
+    /// A photo or clip that lost its connection on the way up goes again while Chili is open, not only at the next opening.
+    func retryIfDue() async {
+        guard let at = retryAt, at <= .now, !running else { return }
+        await run(download: retryDownload)
     }
 
     private func pushDeletes() async throws {

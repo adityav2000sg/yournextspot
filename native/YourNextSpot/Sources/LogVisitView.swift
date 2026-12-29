@@ -866,6 +866,7 @@ struct LogVisitView: View {
 
     /// The shared copy, fetched as the form opens: taken only while nothing on the form has been touched.
     private func refreshShared() async {
+        if let joining { return await refreshBill(joining) }
         guard let v = editing, let id = v.outingId, !AppConfig.demo else { return }
         let had = OutingStore.shared.byId[id].map { "\($0.updatedAt ?? .distantPast)" }
         guard let o = await OutingStore.shared.get(id), had != "\(o.updatedAt ?? .distantPast)", !changed, !numberPad else { return }
@@ -877,6 +878,17 @@ struct LogVisitView: View {
         openedBill = currentBill
         await Task.yield()
         baseline = fingerprint
+    }
+
+    /// Their split, on a visit you've just said yes to: the invitation comes without it. Never over a cost you've typed.
+    private func refreshBill(_ o: Outing) async {
+        guard o.bill == nil, let b = await OutingStore.shared.billAfterYes(o.id), !costIsTable, costAnswers().isEmpty, !numberPad else { return }
+        let was = changed, tags = tagFingerprint
+        loadSplit(b)
+        openedBill = currentBill
+        if tags == initialTag { initialTag = tagFingerprint }
+        await Task.yield()
+        if !was { baseline = fingerprint }
     }
 
     /// A different kind: its own questions (keeping answers that carry over) and a fresh ranking against that list.
@@ -1020,7 +1032,11 @@ struct LogVisitView: View {
                 merged.answers["cost"] = cost["cost"]
                 merged.answers["costTable"] = cost["costTable"]
             }
-            if let bill { merged.bill = bill; merged.clearBill = nil }
+            if let bill {
+                let knew = merged.bill != nil || merged.outingId.flatMap({ OutingStore.shared.byId[$0]?.bill }) != nil
+                merged.bill = bill; merged.clearBill = nil
+                merged.newBill = !knew && merged.outingId != nil ? true : nil
+            }
             // Logged as Just me, so what's added here mustn't end up on a visit friends can see.
             if justMe == true { merged.justMe = true; merged.outingId = nil; merged.withIds = [] }
             let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1115,6 +1131,7 @@ struct LogVisitView: View {
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        var unsent = false
         if !alone {
             // Said by name, so nobody else goes: a phone that hasn't heard of somebody doesn't take them off.
             let before = editing.flatMap { e in store.visits.first { $0.id == e.id } }
@@ -1122,9 +1139,14 @@ struct LogVisitView: View {
             visit.takenOff = off.isEmpty ? nil : Array(off)
             visit.namesOff = names.isEmpty ? nil : Array(names)
             // Untouched here, it stays as everyone has it: this one may be older.
-            if visit.outingId != nil, bill == openedBill, !(before.map { store.sharedPartWaiting($0.id) } ?? false) { visit.bill = nil }
+            let waiting = before.map { store.sharedPartWaiting($0.id) } ?? false
+            visit.newBill = bill != nil && visit.outingId != nil && (openedBill == nil || waiting && before?.newBill == true) ? true : nil
+            // Shared while the form was open (a link sent from it), nobody else has it yet, so it goes along.
+            let nobodyHasIt = editing != nil && editing?.outingId == nil && visit.outingId.flatMap { OutingStore.shared.byId[$0]?.bill } == nil
+            if visit.outingId != nil, bill == openedBill, !waiting, !nobodyHasIt { visit.bill = nil }
+            unsent = visit.outingId != nil && visit.bill != nil && nobodyHasIt
         }
-        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink
+        let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink || unsent
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
             // You changed the kind here: every visit and list with this place follows.

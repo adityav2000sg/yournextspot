@@ -100,6 +100,8 @@ struct OutingTagBody: Encodable {
     let bill: OutingBill?
     /// Back to "Just mine" on a shared visit: the bill comes off for everyone.
     let clearBill: Bool?
+    /// There was no bill on it when this one was typed: if there is one by now, that one stays.
+    let newBill: Bool?
     /// Who was taken off, by id and by typed name. Only they go; anyone else left out stays.
     let takenOff: [String]
     let namesOff: [String]
@@ -317,6 +319,16 @@ final class OutingStore: ObservableObject {
     private func mine(_ id: String) -> String { (Session.shared.user?.id ?? "") + "|" + id }
     func saidYes(_ id: String) -> Bool { yes.contains(mine(id)) }
 
+    /// The bill on a visit you've said yes to, for the form. The yes goes along again: the first may still be on its way,
+    /// and until it's there the bill isn't shown.
+    func billAfterYes(_ id: String) async -> OutingBill? {
+        guard !AppConfig.demo else { return byId[id]?.bill }
+        struct R: Decodable { let outing: Outing }
+        let who = Store.shared.owner
+        guard let r: R = try? await API.call("POST", "/outings/\(id)/accept"), Store.shared.owner == who else { return nil }
+        return r.outing.bill
+    }
+
     private func sendYes(_ id: String) {
         guard !AppConfig.demo else { return }
         Task { _ = try? await API.send("POST", "/outings/\(id)/accept") }
@@ -410,7 +422,7 @@ final class OutingStore: ObservableObject {
             return ("I logged this with you on Chili. Add your own rating here: \(url?.absoluteString ?? "")", url, nil)
         }
         struct B: Encodable { struct P: Encodable { let name: String }; let name: String; let place: P }
-        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String }; let outing: O? }
+        struct R: Decodable { let text: String; let url: String; struct O: Decodable { let id: String; let bill: OutingBill? }; let outing: O? }
         guard let (status, data) = try? await API.sendReading("POST", "/outings/by-visit/\(visitID)/guest-link", body: B(name: name, place: .init(name: place))) else {
             return (nil, nil, String(localized: "Couldn't make the link. Check your connection and try again."))
         }
@@ -421,6 +433,8 @@ final class OutingStore: ObservableObject {
             forget(o.id)
             if let i = Store.shared.visits.firstIndex(where: { $0.id == visitID }), Store.shared.visits[i].outingId == nil {
                 Store.shared.link(visitID, toOuting: o.id)
+                // Shared by this link, and until now the split was only on this phone: it goes along.
+                if o.bill == nil, Store.shared.visits[i].bill != nil { Store.shared.shareOuting(visitID) }
             }
         }
         return (r.text, URL(string: r.url), nil)
@@ -559,7 +573,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? .fraction(0.9) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
+        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? (typeSize > .large || UIScreen.main.bounds.height < 750 ? .large : .fraction(0.9)) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         .task(id: outingId) {
             outing = nil; loaded = false; saidYes = false; picked = nil
             let o = await outings.get(outingId)
@@ -866,7 +880,6 @@ struct TogetherSection: View {
         .sheet(item: $take) { fv in
             NavigationStack {
                 FriendVisitView(visit: fv, inSheet: true).appDestinations()
-                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { take = nil } } }
             }
             .environmentObject(store)
         }

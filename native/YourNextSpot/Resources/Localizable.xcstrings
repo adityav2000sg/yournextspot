@@ -122110,6 +122110,35 @@
           }
         }
       }
+    },
+    "The bill was split already, so that one stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuenta ya estaba repartida, así que se queda esa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta já estava dividida, então fica essa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conta já estava dividida, por isso fica essa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek był już podzielony, więc zostaje tamten."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -63,6 +63,12 @@ final class AskUITests: XCTestCase {
         ask("Dinner in Singapore"); found(for: 40); id("ask.pick.0").tap(); sleep(4); shot("a22 the place")
         XCTAssertFalse(id("ask.field").exists && id("ask.field").isHittable)
     }
+    /// Somewhere they've never logged: friends have, no friend has, and no friends at all.
+    func testACountryNewToThem() {
+        diary(); open(); ask("Dinner in Tokyo"); found(for: 50); XCTAssertTrue(id("ask.pick.0").exists); XCTAssertTrue(has("These come from")); XCTAssertFalse(has("No friend has")); shot("a37 new, no friends")
+        company(tokyo: false); app.terminate(); open(); sleep(4); ask("Dinner in Tokyo"); found(for: 50); XCTAssertTrue(has("No friend has a favourite in Tokyo yet.")); shot("a38 new, friends haven't")
+        ramen(); ask("Dinner in Tokyo"); found(for: 50); XCTAssertTrue(has("You haven't logged Tokyo yet, but your friends have.")); XCTAssertTrue(has("Priya")); shot("a39 new, friends have")
+    }
     func testNoFriends() { diary(); open(); ask("Who knows ramen in Tokyo?"); found(); XCTAssertTrue(has("No friends on Chili yet.")); sleep(1); shot("a23 no friends") }
     func testNoVotesAndAWholeCountry() {
         diary(); open(); ask("Where to eat in Hallstatt"); found(for: 40); sleep(1); shot("a24 no votes")
@@ -175,13 +181,16 @@ final class AskUITests: XCTestCase {
         log(me, "Keng Eng Kee", "restaurant", "Chinese", "Bukit Merah", 1.2850, 103.8080, 4, ["Crab"], days: 50)
         log(me, "Fortuna", "restaurant", "Italian", "Craig Road", 1.2780, 103.8420, 4, ["Pizza"], days: 55)
     }
-    private func company() {
+    private func company(tokyo: Bool = true) {
         priya = signIn("Priya " + tag); sam = signIn("Sam " + tag)
         for p in [priya!, sam!] { api(p, "PATCH", "/me", ["shareVisits": true]); api(me, "POST", "/friends/\(p.id)/request", [:]); api(p, "POST", "/friends/\(me.id)/accept", [:]) }
         log(priya, "Burnt Ends", "restaurant", "Barbecue", "Dempsey", 1.3040, 103.8100, 5, ["Sanger"], days: 12)
         log(sam, "Burnt Ends", "restaurant", "Barbecue", "Dempsey", 1.3040, 103.8100, 2, ["Ribs"], days: 14)
         log(priya, "Labyrinth", "restaurant", "Singaporean", "Esplanade", 1.2898, 103.8558, 5, ["Chilli crab"], days: 15)
         log(sam, "Zén", "restaurant", "Nordic", "Bukit Pasoh", 1.2790, 103.8400, 5, ["Onion"], days: 18)
+        if tokyo { ramen() }
+    }
+    private func ramen() {
         log(priya, "Nakiryu", "restaurant", "Japanese ramen", "Otsuka", 35.7270, 139.7300, 5, ["Ramen"], days: 90, city: "Tokyo", country: "JP")
         log(priya, "Ramen Fuunji", "restaurant", "Japanese ramen", "Yoyogi", 35.6860, 139.6970, 5, ["Ramen"], days: 91, city: "Tokyo", country: "JP")
         log(sam, "Ramen Nagi", "restaurant", "Japanese ramen", "Shinjuku", 35.6940, 139.7040, 4, ["Ramen"], days: 92, city: "Tokyo", country: "JP")

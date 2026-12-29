@@ -36,6 +36,8 @@ struct AskReply {
     var visit: Visit?
     /// "Was it one of these?", "Which night?"
     var choices: [Choice] = []
+    /// Said above the picks: whether they or their friends have been, and whose votes these are.
+    var before: String?
     /// Somewhere to go, best first.
     var picks: [Pick] = []
     var faces: [Face] = []
@@ -336,8 +338,24 @@ final class AskTalk: ObservableObject {
         if picks.count < 3 { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
-        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, picks: picks,
+        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: Self.whose(out.spots, picks, there, body, s), picks: picks,
                         more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true)
+    }
+
+    /// Somewhere new to them, friends who have or haven't, or no friends at all: said plainly. "Logged", never "been",
+    /// because that's all Chili knows, and nothing here can give away a friend who keeps visits private.
+    private static func whose(_ spots: [AskSpot], _ picks: [AskReply.Pick], _ city: String, _ b: PlacesBody, _ s: Store) -> String? {
+        if spots.contains(where: { $0.votes.contains { $0.kind == "friend" } }) {
+            guard let lat = b.lat, let lng = b.lng else { return nil }
+            let at = CLLocation(latitude: lat, longitude: lng)
+            let known = s.visits.contains { CLLocation(latitude: $0.place.lat, longitude: $0.place.lng).distance(from: at) < 40_000 }
+            return known ? nil : String(localized: "You haven't logged \(city) yet, but your friends have.")
+        }
+        let kinds = Set(picks.flatMap { $0.spot.votes.map(\.kind) })
+        let who = [("chili", String(localized: "people on Chili")), ("guide", String(localized: "the big lists")), ("crowd", String(localized: "people on Google"))].filter { kinds.contains($0.0) }.map(\.1)
+        guard !who.isEmpty else { return nil }
+        let from = who.formatted(.list(type: .and))
+        return s.friends.isEmpty ? String(localized: "These come from \(from).") : String(localized: "No friend has a favourite in \(city) yet. These come from \(from).")
     }
 
     private static func find(_ s: AskSpot, _ b: PlacesBody) async -> Place? {

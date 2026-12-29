@@ -47,6 +47,13 @@ struct LogVisitView: View {
     @State private var initialTag = ""
     /// The visit being edited had a split, ours or somebody else's.
     @State private var hadBill = false
+    /// Everyone the form has shown, by id and by name, and the bill it opened with: what's gone from it was taken off, and
+    /// a bill nobody touched isn't sent again over one a friend changed meanwhile.
+    @State private var shownIds: Set<String> = []
+    @State private var shownNames: Set<String> = []
+    @State private var openedBill: OutingBill?
+    /// Who the shared copy of an earlier visit that day has on it.
+    @State private var sameDayPeople: [String] = []
     /// How a whole-table bill is split, and each person's % or amount as typed.
     @State private var splitMode: OutingBill.Mode = .even
     @State private var splitValues: [String: String] = [:]
@@ -708,6 +715,7 @@ struct LogVisitView: View {
             // Whole names, as the short form saves them: two people called Ana stay two.
             with = o.people.map { m in store.friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
             withIds = o.people.map(\.id)
+            shownIds = Set(withIds); shownNames = Set(with)
             normalizeWho()
             if let b = o.bill { loadSplit(b) }
         } else {
@@ -727,6 +735,7 @@ struct LogVisitView: View {
         }
         firstInRow = Set(withIds)
         initialTag = tagFingerprint
+        openedBill = currentBill
     }
 
     /// Who came and the bill on a visit being edited. Shared, they're everyone's: what the others see is where the edit
@@ -736,10 +745,16 @@ struct LogVisitView: View {
         var bill = v.bill
         if let id = v.outingId, let o = OutingStore.shared.byId[id], !store.sharedPartWaiting(v.id) {
             bill = o.bill
+            // Taken off since, on another phone or by a friend: saving this one doesn't invite them again.
+            let gone = store.friends.filter { f in withIds.contains(f.id) && !o.people.contains { $0.id == f.id } }
+            withIds.removeAll { id in !o.people.contains { $0.id == id } }
+            with.removeAll { n in gone.contains { $0.name == n } }
+            shownNames.formUnion(with)
             with = with.map { n in o.people.first { $0.was != nil && $0.answers(to: n) }?.name ?? n }
             for m in o.people where !withIds.contains(m.id) { withIds.append(m.id); if !with.contains(where: { PastVisits.sameName($0, m.name) }) { with.append(m.name) } }
             for g in o.guestNames where !with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { with.append(g) }
         }
+        shownIds.formUnion(withIds); shownNames.formUnion(with)
         normalizeWho()
         hadBill = bill != nil
         if let bill { loadSplit(bill) }
@@ -752,8 +767,10 @@ struct LogVisitView: View {
         guard let o = await OutingStore.shared.get(id), had != "\(o.updatedAt ?? .distantPast)", !changed, !numberPad else { return }
         costIsTable = false; splitValues = [:]; splitTyped = []; splitMode = .even
         with = v.with; withIds = v.withIds
+        shownIds = []; shownNames = []
         takeShared(v)
         initialTag = tagFingerprint
+        openedBill = currentBill
         await Task.yield()
         baseline = fingerprint
     }
@@ -789,8 +806,15 @@ struct LogVisitView: View {
                 Text(v.moment.isEmpty ? "What you've added here goes on your earlier visit. Its verdict stays."
                      : "What you've added here goes on your \(loc(v.moment).lowercased()) visit. Its verdict stays.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                let left = leftOut(v)
+                if !left.isEmpty {
+                    Text("This bill leaves out \(Outing.list(left)). You can change the split on the visit.")
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            // Who's on it may not be on this phone yet, right after signing in.
+            .task(id: v.id) { if let id = v.outingId, let o = await OutingStore.shared.get(id) { sameDayPeople = o.people.map(\.name) + o.guestNames } }
             PrimaryButton(title: saving ? String(localized: "Adding…") : String(localized: "Add to that visit")) { addToSameDay(v) }
                 .disabled(saving || splitProblem != nil)
             Button("Log separately") { separate = true; sameDay = nil; save() }
@@ -799,6 +823,14 @@ struct LogVisitView: View {
                 .disabled(saving || splitProblem != nil)
         }
         .transition(.opacity)
+    }
+
+    /// People already on that visit who aren't in the bill on this form: their share isn't made up for them, it's said.
+    private func leftOut(_ v: Visit) -> [String] {
+        guard currentBill != nil else { return [] }
+        var out: [String] = []
+        for n in store.companyNames(v) + sameDayPeople where !(with + out).contains(where: { PastVisits.sameName($0, n) }) { out.append(n) }
+        return out
     }
 
     /// Your part of an even split, in the currency's own decimals.
@@ -854,6 +886,8 @@ struct LogVisitView: View {
             clipsSaved = true
             defer { late.saved(v.id, store, change: store.newestChange) }
             let before = merged
+            // The bill on this phone may be older than the one everyone sees, so it isn't sent along with new people.
+            if bill == nil, merged.outingId != nil, !store.sharedPartWaiting(v.id) { merged.bill = nil }
             for n in names where !store.companyNames(merged).contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { merged.with.append(n) }
             if !merged.isJustMe { for id in ids where !merged.withIds.contains(id) { merged.withIds.append(id) } }
             // A whole-table bill already on that visit stays, unless this log has one of its own.
@@ -882,7 +916,7 @@ struct LogVisitView: View {
             store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil) }
             // New people or a new bill go to the shared visit too.
             if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil || sentLink,
-               merged.withIds != before.withIds || merged.with != before.with || merged.bill != before.bill || sentLink { store.shareOuting(merged.id) }
+               merged.withIds != before.withIds || merged.with != before.with || bill != nil || sentLink { store.shareOuting(merged.id) }
             saving = false
             Haptics.verdictSaved()
             dismiss()
@@ -956,6 +990,15 @@ struct LogVisitView: View {
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        if !alone {
+            // Said by name, so nobody else goes: a phone that hasn't heard of somebody doesn't take them off.
+            let before = editing.flatMap { e in store.visits.first { $0.id == e.id } }
+            let off = shownIds.union(before?.takenOff ?? []).subtracting(tagged), names = shownNames.union(before?.namesOff ?? []).subtracting(with)
+            visit.takenOff = off.isEmpty ? nil : Array(off)
+            visit.namesOff = names.isEmpty ? nil : Array(names)
+            // Untouched here, it stays as everyone has it: this one may be older.
+            if visit.outingId != nil, bill == openedBill, !(before.map { store.sharedPartWaiting($0.id) } ?? false) { visit.bill = nil }
+        }
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink
         clipsSaved = true
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
@@ -1092,6 +1135,9 @@ struct LogVisitView: View {
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
                 .padding(.leading, -5)   // design-ok: undoes the column being wider than its face
             }
+            // As wide as the page: a face showing in the margin took no taps there.
+            .contentMargins(.horizontal, Theme.margin, for: .scrollContent)
+            .padding(.horizontal, -Theme.margin)
             .scrollClipDisabled()   // the first face's ring reaches past the margin
             // Friends newly tagged hear about it, and can add their own rating.
             if !withIds.isEmpty, joining == nil, editing?.outingId == nil, justMe != true {

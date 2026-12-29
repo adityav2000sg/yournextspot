@@ -98444,7 +98444,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld, miasto %@"
+            "value": "%lld w mieście %@"
           }
         }
       }
@@ -119990,31 +119990,31 @@
         }
       }
     },
-    "Hear what they think": {
+    "Hear what friends think": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entérate de qué opinan"
+            "value": "Qué opinan tus amigos"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saiba o que eles acharam"
+            "value": "O que os amigos acharam"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sabe o que eles acharam"
+            "value": "O que os amigos acharam"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dowiedz się, co myślą"
+            "value": "Co myślą znajomi"
           }
         }
       }

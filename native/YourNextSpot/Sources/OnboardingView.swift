@@ -1052,6 +1052,8 @@ struct NudgeAsk: View {
     @AppStorage("nudge.ask.dismissed") private var dismissed = false
     @State private var undecided = false
     @Environment(\.dynamicTypeSize) private var type
+    /// One line on a short phone, so the card and its numbers stay in view above it.
+    private var slim: Bool { UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize }
 
     var body: some View {
         // A stack, not a Group: with nothing in it a Group may never run its task, and the row would never come.
@@ -1068,9 +1070,11 @@ struct NudgeAsk: View {
                         let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                         row {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Hear what they think").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                Text("When friends rate it, or love a spot thanks to you.")
-                                    .font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                                Text("Hear what friends think").font(.system(slim ? .subheadline : .body, weight: .semibold)).foregroundStyle(Ember.ink)
+                                if !slim && !type.isAccessibilitySize {
+                                    Text("When friends rate it, or love a spot thanks to you.")
+                                        .font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                                }
                             }
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1078,7 +1082,7 @@ struct NudgeAsk: View {
                                 .padding(.horizontal, 16).frame(minHeight: 40)
                                 .background(Ember.yes, in: Capsule())
                         }
-                        .padding(.leading, 16).padding(.vertical, 12)
+                        .padding(.leading, 16).padding(.vertical, slim ? 8 : 12)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

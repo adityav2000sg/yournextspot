@@ -102,6 +102,10 @@ async function outingView(outingId: string, viewerId: string) {
         take: 60,
       })
     : [];
+  // Who a typed-in name turned out to be, so the app puts them in its place ("Zed" opened the link: it's Cleo).
+  const claimed = joined
+    ? await prisma.outingGuest.findMany({ where: { outingId: o.id, claimedById: { not: null } }, select: { name: true, claimedById: true } })
+    : [];
   const bill = joined && o.bill ? (o.bill as unknown as Bill) : null;
   const split = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
   const editor = o.editedById ? o.members.find((m) => m.userId === o.editedById)?.user : null;
@@ -118,10 +122,12 @@ async function outingView(outingId: string, viewerId: string) {
     invitedBy: inviter && !blocked.has(inviter.id) ? person(inviter) : null,
     people: shown.filter((m) => m.userId !== viewerId).map((m) => {
       const v = visits.find((x) => x.userId === m.userId);
+      const was = claimed.find((l) => l.claimedById === m.userId)?.name;
       return {
         ...person(m.user),
         status: m.status,
         ...(joined && v ? { visitId: v.id, verdict: v.verdict } : {}),
+        ...(was ? { was } : {}),
       };
     }),
     ...(joined ? {

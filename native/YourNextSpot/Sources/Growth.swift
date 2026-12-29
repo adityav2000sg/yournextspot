@@ -2,8 +2,8 @@ import SwiftUI
 import StoreKit
 import Charts
 
-/// When to ask for an App Store rating: right after a visit someone loved, once they clearly use Chili, never in
-/// their first day, at most once per app version and once every 120 days. Apple decides whether the sheet shows.
+/// When to ask for an App Store rating: right after a visit someone loved, or when Chili opens and it's the rating's turn
+/// (ProNudge). Once they clearly use Chili, never in their first day, never on a day Chili asked for something else, at most once per app version and once every 120 days. Apple decides whether the sheet shows.
 @MainActor
 enum ReviewAsk {
     static let lastKey = "review.lastAsk", versionKey = "review.lastVersion", firstKey = "review.firstSeen"
@@ -15,9 +15,13 @@ enum ReviewAsk {
 
     private static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
-    static func due(rating: Rating, logs: Int) -> Bool {
+    static func due(rating: Rating, logs: Int) -> Bool { rating.rawValue >= Rating.goBack.rawValue && due(logs: logs) }
+    static func due(logs: Int) -> Bool {
+        #if !APPCLIP
+        if ProNudge.shared.askedToday { return false }
+        #endif
         let d = UserDefaults.standard
-        guard !AppConfig.demo, rating.rawValue >= Rating.goBack.rawValue, logs >= 3, d.bool(forKey: "onboarded") else { return false }
+        guard !AppConfig.demo, logs >= 3, d.bool(forKey: "onboarded") else { return false }
         guard let first = d.object(forKey: firstKey) as? Date, Date.now.timeIntervalSince(first) >= 86_400 else { return false }
         if d.string(forKey: versionKey) == version { return false }
         if let last = d.object(forKey: lastKey) as? Date, Date.now.timeIntervalSince(last) < 120 * 86_400 { return false }
@@ -27,6 +31,9 @@ enum ReviewAsk {
     static func asked() {
         UserDefaults.standard.set(Date.now, forKey: lastKey)
         UserDefaults.standard.set(version, forKey: versionKey)
+        #if !APPCLIP
+        ProNudge.shared.countAsk()
+        #endif
     }
 
     static func reset() {

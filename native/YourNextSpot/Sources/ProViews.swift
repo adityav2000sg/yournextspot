@@ -45,7 +45,7 @@ private struct FinishPlate: View {
     }
 }
 
-/// The offer. Opened by tapping something Pro, and by itself only once, right after setup (see RootView).
+/// The offer. Opened by tapping something Pro, and by itself right after setup (see RootView) and now and then (see ProNudge).
 struct ChiliProView: View {
     /// Straight after buying: put on the finish or the icon they were looking at.
     var onBought: () -> Void = {}
@@ -95,7 +95,7 @@ struct ChiliProView: View {
         .sameInBothModes()
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(busy)
-        .task { if step == .offer { ProSeen.count(.seen, from: from) } }
+        .task { if step == .offer { ProNudge.shared.priceShown(); ProSeen.count(.seen, from: from) } }
         .task { canRemind = await Pro.canRemind(); if pro.plans.isEmpty { await pro.loadPlans() } }
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
@@ -539,16 +539,8 @@ struct ProPage: View {
             if guides.loaded { ProTally.shared.guides(opened: guides.out.reduce(0) { $0 + $1.opens }) }
         }
         .sheet(isPresented: $picking) { FinishPicker() }
-        .modifier(ManageSheet(open: $managing, group: pro.groupID))
+        .modifier(ManageProSheet(open: $managing, group: pro.groupID))
         .onChange(of: managing) { _, open in if !open { Task { await pro.refresh() } } }
-    }
-    private struct ManageSheet: ViewModifier {
-        @Binding var open: Bool
-        let group: String?
-        func body(content: Content) -> some View {
-            if let group { content.manageSubscriptionsSheet(isPresented: $open, subscriptionGroupID: group) }
-            else { content.manageSubscriptionsSheet(isPresented: $open) }
-        }
     }
 }
 #endif

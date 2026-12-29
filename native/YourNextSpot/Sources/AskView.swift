@@ -197,8 +197,8 @@ struct AskView: View {
         .animation(still ? nil : Weight.settle, value: k)
         // Down onto the Trips tab, the middle one, getting smaller as it goes. It stays there in sight until Trips opens.
         // A wide window's tabs aren't down there: it fades.
-        .scaleEffect(sinking && !still && width < 600 ? 0.1 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
-        .offset(y: sinking && !still && width < 600 ? page.height - 14 - (there + middle * k + size.height / 2) : 0)
+        .scaleEffect(sinking && !still && width < 600 ? 0.2 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
+        .offset(y: sinking && !still && width < 600 ? page.height - 26 - (there + middle * k + size.height / 2) : 0)
         .opacity(sinking && (still || width >= 600) ? 0 : 1)
         .task(id: pictureKey) { await bringUp() }
     }

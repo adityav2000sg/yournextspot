@@ -318,7 +318,7 @@ struct TripBuildView: View {
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.cities.count == 1 ? "Reading who loves what here." : "Finding your cities.").font(Typo.body).foregroundStyle(Ember.ink2)
+                Text(scene.cities.count > 1 ? "Finding your cities." : "Reading who loves what here.").font(Typo.body).foregroundStyle(Ember.ink2)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

@@ -32,6 +32,7 @@ struct CardFinish: Equatable {
         "critic": (0x111113, 0xF5F4F2, 0xA9A8A6, 0xC6C6CC),       // Titanium
         "enthusiast": (0xA8240C, 0xFFF8EE, 0xFFD9BC, 0xFFD86A),   // Flare
     ]
+    static let solidSub: [String: UInt32] = ["newcomer": 0x4A3A30, "brunch": 0x4E2F12, "aesthete": 0x47403C]
     /// First Edition: rose gold, words in deep chili. Only the people the server gives it to.
     static let firstEdition = CardFinish(top: c(0xE9BBA9), base: c(0xD4A192), glow: c(0xC21A28), ink: c(0x34090C), sub: c(0x3F0E12))
 

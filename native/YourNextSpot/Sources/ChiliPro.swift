@@ -169,7 +169,7 @@ final class Pro: ObservableObject {
                 let was = active
                 await refresh()
                 await t.finish()
-                if !was, active, UserDefaults.standard.bool(forKey: "pro.asked") { Store.shared.banner = String(localized: "You're Pro.") }
+                if !was, active, UserDefaults.standard.bool(forKey: "pro.asked") { GoingPro.shared.owe() }
                 if active {
                     if !was, UserDefaults.standard.bool(forKey: "pro.asked") { count(t, from: ProFrom(rawValue: UserDefaults.standard.string(forKey: "pro.askedFrom") ?? "") ?? .other) }
                     UserDefaults.standard.removeObject(forKey: "pro.asked")
@@ -401,10 +401,13 @@ enum CardWear {
         if choice == "scoville" { return InviteLadder.hasScoville ? choice : usual }
         return Pro.shared.active && CardFinish.palette[choice] != nil ? choice : usual
     }
-    static func finish(_ key: String, own: String?, card: Archetype.Card?) -> CardFinish {
+    /// `solid`: the metal one that comes with Pro. The quieter words are darker on the three pale cards, whose metal is deeper.
+    static func finish(_ key: String, own: String?, card: Archetype.Card?, solid: Bool = false) -> CardFinish {
         if key == first { return .firstEdition }
         if key == "scoville" { return .scoville }
-        return CardFinish.of(key, card: key == own ? card : nil)
+        let f = CardFinish.of(key, card: key == own ? card : nil)
+        guard solid, let sub = CardFinish.solidSub[key] else { return f }
+        return CardFinish(top: f.top, base: f.base, glow: f.glow, ink: f.ink, sub: Color(uiColor: UIColor(hex: sub)))
     }
     static func name(_ key: String) -> String {
         key == first ? "First Edition" : key == "scoville" ? String(localized: "Scoville") : CardFinish.types[key]?.finish ?? ""

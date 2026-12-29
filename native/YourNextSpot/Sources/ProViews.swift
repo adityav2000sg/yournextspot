@@ -20,18 +20,20 @@ private struct FinishPlate: View {
     let key: String
     var showsName = true
     var corner: CGFloat = 20
+    /// The metal one, as it is with Pro.
+    var solid = true
     var body: some View {
         let f = CardWear.finish(key, own: nil, card: nil)
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         Color.clear
             .aspectRatio(MetalCard.ratio, contentMode: .fit)
             .overlay {
-                CardArt(key: key, finish: f)
+                CardArt(key: key, finish: f, solid: solid)
             }
             .overlay(alignment: .top) {
                 if showsName {
                     HStack {
-                        CardLogo(ink: f.ink)
+                        CardLogo(ink: f.ink, pro: solid ? 1 : 0)
                         Spacer()
                         Text(CardWear.name(key)).font(.system(size: 13, weight: .semibold)).foregroundStyle(f.sub)
                     }
@@ -57,11 +59,12 @@ struct ChiliProView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.purchase) private var purchase
     @Environment(\.dynamicTypeSize) private var size
-    private enum Step { case offer, welcome, finishes }
+    private enum Step { case offer, moment, welcome, finishes }
     @State private var step: Step = Launch.has("-proWelcome") ? .welcome : .offer
     @State private var picked = Pro.yearlyID
     @State private var busy = false
     @State private var asked = false
+    @State private var restored = false
     @State private var canRemind = false
     @State private var problem: String?
 
@@ -73,12 +76,16 @@ struct ChiliProView: View {
         Group {
             switch step {
             case .offer: offer
+            case .moment:
+                GoingProView(kind: .bought, button: after) { _ in
+                    if carriesOn || fromPicker { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
+                }
             case .welcome: ProWelcome { if fromPicker { dismiss() } else { withAnimation(Weight.fade) { step = .finishes } } }
             case .finishes: FinishPicker()
             }
         }
         .overlay(alignment: .topTrailing) {
-            if step != .finishes {
+            if step == .offer || step == .welcome {
                 // Not CloseButton: outside a toolbar iOS 26 draws that as the word.
                 IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40) { dismiss() }
                     .padding(.trailing, Theme.margin).padding(.top, 8).disabled(busy)
@@ -94,12 +101,30 @@ struct ChiliProView: View {
         .onChange(of: pro.active) { _, on in
             guard on, step == .offer else { return }
             onBought()
-            Haptics.unlocked()
-            if carriesOn { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
+            // Pro they already had, back on this phone, is no surprise.
+            guard !restored else {
+                Haptics.unlocked()
+                if carriesOn { dismiss() } else { withAnimation(Weight.fade) { step = .welcome } }
+                return
+            }
+            GoingPro.shared.saw(.bought)
+            withAnimation(Weight.fade) { step = .moment }
         }
         .alert("Chili Pro", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(problem ?? "") }
+    }
+
+    /// The moment's one button: back to what they were buying.
+    private var after: String {
+        guard carriesOn else { return fromPicker ? String(localized: "Back to your card") : String(localized: "Make it yours") }
+        return switch from {
+        case .trip: String(localized: "On with the trip")
+        case .picks: String(localized: "Get my pick")
+        case .guide: String(localized: "Back to the guide")
+        case .ask: String(localized: "Show me the answer")
+        default: String(localized: "Carry on")
+        }
     }
 
     private var offer: some View {
@@ -250,7 +275,7 @@ struct ChiliProView: View {
             }
             let links = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 24))
             links {
-                Button("Restore") { Task { busy = true; problem = await pro.restore(); busy = false } }.frame(minHeight: 44).disabled(busy)
+                Button("Restore") { Task { busy = true; restored = true; problem = await pro.restore(); restored = pro.active; busy = false } }.frame(minHeight: 44).disabled(busy)
                 Link("Terms", destination: Self.termsURL).frame(minWidth: 44, minHeight: 44)
                 Link("Privacy", destination: AppConfig.apiBase.appendingPathComponent("privacy")).frame(minHeight: 44)
             }
@@ -301,7 +326,7 @@ struct ProWelcome: View {
         ScrollView {
             VStack(spacing: 0) {
                 CurrentIcon().padding(.top, 48)
-                Text("You're Pro.").typo(.large).foregroundStyle(Ember.ember)
+                Text("Make it yours.").typo(.large).foregroundStyle(Ember.ember)
                     .padding(.top, 24).accessibilityAddTraits(.isHeader)
                 Text("Start with the icon on your Home Screen.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     .multilineTextAlignment(.center).padding(.top, 8)
@@ -336,6 +361,8 @@ struct FinishPicker: View {
         let mine = own.map { [$0] } ?? []
         return (CardWear.hasFirst ? [CardWear.first] : []) + mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own }
     }
+    /// As it would be if you wore it: the ones that come with Pro are metal.
+    private func solid(_ k: String) -> Bool { pro.active || locked(k) }
     private func locked(_ k: String) -> Bool { !pro.active && k != own && k != "scoville" && k != CardWear.first }
 
     var body: some View {
@@ -346,8 +373,8 @@ struct FinishPicker: View {
                     Text("Pick your finish.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
-                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key)
-                        } else { FinishPlate(key: key) }
+                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key, solid: solid(key))
+                        } else { FinishPlate(key: key, solid: solid(key)) }
                     }
                     .id(key).transition(.opacity)
                     .frame(maxWidth: 230).frame(maxWidth: .infinity)
@@ -380,7 +407,7 @@ struct FinishPicker: View {
     private func tile(_ k: String, on: Bool) -> some View {
         Button { withAnimation(Weight.fade) { looking = k } } label: {
             VStack(spacing: 8) {
-                FinishPlate(key: k, showsName: false, corner: 10)
+                FinishPlate(key: k, showsName: false, corner: 10, solid: solid(k))
                     .overlay(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).strokeBorder(on ? Ember.ember : .clear, lineWidth: 2.5).padding(-4))
                 Text(CardWear.name(k)).font(.system(.footnote, weight: on ? .semibold : .regular)).foregroundStyle(on ? Ember.ink : Ember.ink2)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)

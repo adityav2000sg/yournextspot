@@ -17,9 +17,9 @@ enum NewsFeature: String, CaseIterable {
     /// What's really in this build. A feature joins the day it's merged, so the film never shows something people can't open.
     static let built: Set<NewsFeature> = [.card, .trip, .guide]
 
-    var title: String {
+    @MainActor var title: String {
         switch self {
-        case .card: String(localized: "Your card, lit up")
+        case .card: CardWear.hasFirst ? String(localized: "Your First Edition card") : String(localized: "Your card, lit up")
         case .trip: String(localized: "Say where you're going")
         case .guide: String(localized: "Your favourites, in one link")
         }
@@ -260,10 +260,7 @@ struct NewsOpening: View {
 
     /// The launch screen follows the phone's setting and Chili follows yours: when they differ, its lights go down or up.
     private func lobby(_ t: Double) -> some View {
-        Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
-            .overlay { Image("LaunchMark").accessibilityHidden(true) }
-            // One picture fading, not a ground and a mark each on their own, which dips to dark halfway.
-            .compositingGroup()
+        LaunchLook()
             .opacity(still ? (skipped == nil ? 1 : 0) : 1 - Ease.part(t, 0.02, 0.3))
             .animation(still ? Weight.fade : nil, value: skipped == nil)
             .allowsHitTesting(false)
@@ -701,7 +698,7 @@ private struct GuideScene: View {
 
 // MARK: - The list it settles into
 
-private struct NewsList: View {
+struct NewsList: View {
     static let thumbCorner: CGFloat = 8
     let features: [NewsFeature]
     /// Seconds since it started; the rows come up one after another.

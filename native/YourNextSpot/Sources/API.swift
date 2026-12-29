@@ -249,6 +249,8 @@ struct MeUser: Codable, Equatable {
     var founder: Bool?
     /// Set for the people with First Edition, else nil. It has no number and no limit.
     var edition: String?
+    /// First Edition and the free Pro with it are still to be opened (GoingPro.swift): once per person, on any phone.
+    var gift: Bool?
     /// People who joined Chili through you.
     var invitedCount: Int?
     /// What you don't eat or drink (vegetarian, vegan, halal, kosher, no-pork, no-alcohol, gluten-free).

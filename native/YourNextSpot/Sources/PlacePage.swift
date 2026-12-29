@@ -690,10 +690,15 @@ struct VisitPoster<Actions: View>: View {
             .map { (Experience.answerLabel($0.key), $0.value) }
     }
 
+    private var hasDetails: Bool {
+        !dishes.isEmpty || cost != nil || !Store.shared.companyNames(visit).isEmpty || !others.isEmpty || !visit.note.isEmpty || !visit.vibes.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            VStack(alignment: .leading, spacing: 16) {
+            // Nothing written down: the picture is the whole card.
+            if hasDetails { VStack(alignment: .leading, spacing: 16) {
                 if !dishes.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(dishes.count == 1 ? "You had" : "You had \(dishes.count) things").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
@@ -710,7 +715,7 @@ struct VisitPoster<Actions: View>: View {
                 if cost != nil || !company.isEmpty {
                     HStack(spacing: 16) {
                         if let cost { Label(cost, systemImage: "creditcard.fill") }
-                        if !company.isEmpty { Label("With \(company.joined(separator: ", "))", systemImage: "person.2.fill").lineLimit(2) }
+                        if !company.isEmpty { Label("With \(company.joined(separator: ", "))", systemImage: "person.2.fill").fixedSize(horizontal: false, vertical: true) }
                     }
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
@@ -725,7 +730,7 @@ struct VisitPoster<Actions: View>: View {
                 }
             }
             .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading) }
         }
         .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

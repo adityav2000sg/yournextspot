@@ -30,15 +30,16 @@ struct MomentView: View {
     /// The last photo you picked couldn't be opened or saved.
     @State private var failed = false
     @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
-    /// The screen's height above the buttons, and everything on it without the picture.
+    /// The screen's height above the buttons, everything on it, and the picture as it stands: all measured.
     @State private var room: CGFloat = 0
-    @State private var rest: CGFloat = 0
+    @State private var full: CGFloat = 0
+    @State private var art: CGFloat = 0
     /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
     /// keeps the usual height and scrolls.
     /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
-        guard room > 0, rest > 0 else { return artBase }
-        let spare = room - rest
+        guard room > 0, art > 0, full > art else { return artBase }
+        let spare = (room - (full - art)).rounded()
         return spare >= artBase ? min(340, spare) : spare >= artBase * 0.78 ? spare : artBase
     }
 
@@ -82,7 +83,7 @@ struct MomentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
             .padding(.top, 8)
-            .onGeometryChange(for: CGFloat.self) { [artHeight] in ($0.size.height - artHeight).rounded() } action: { rest = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
             .readableColumn()
         }
         .onScrollGeometryChange(for: CGFloat.self) { ($0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom).rounded() } action: { _, h in room = h }
@@ -159,6 +160,7 @@ struct MomentView: View {
         VStack(alignment: .leading, spacing: 0) {
             SpotHero(place: place, detail: place.kindLine, own: ownPhoto, step: ownStep, clearing: 88)
                 .frame(height: artHeight)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { art = $0 }
                 .clipShape(Corner.shape(Corner.hero - 8))
                 .padding(8)
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(place.name). \(place.kindLine)")

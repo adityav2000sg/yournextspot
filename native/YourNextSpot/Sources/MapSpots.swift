@@ -7,10 +7,12 @@ import MapKit
 enum MapSpots {
     /// Zoomed in to a few streets (about 3 km top to bottom). Further out it's only Chili's pins.
     static func level(_ r: MKCoordinateRegion) -> Level {
-        r.span.latitudeDelta < 0.004 ? .closest : r.span.latitudeDelta < 0.03 ? .close : .far
+        r.span.latitudeDelta < 0.0009 ? .closest : r.span.latitudeDelta < 0.03 ? .close : .far
     }
     enum Level { case far, close, closest }
 
+    /// Food and drink has the map to itself until you're down to a street corner: further out, shops and hotels would push
+    /// cafés' names off it (seven of them on one square in Naples).
     /// Right up close there's room for everything, so nothing Apple has is held back: a café it files as a shop, a hotel
     /// or nothing at all shows as well. Only what is never somewhere to eat or drink stays out.
     static func points(_ level: Level, _ kind: Experience?) -> PointOfInterestCategories {
@@ -56,46 +58,159 @@ enum MapSpots {
 /// whatever alphabet their name is in.
 @MainActor
 final class StreetPins: ObservableObject {
-    @Published private(set) var places: [Place] = []
-    private var task: Task<Void, Never>?
-
-    /// The ones to draw: not those already on the map as one of yours.
-    func beside(_ mine: [Place], _ kind: Experience? = nil) -> [Place] {
-        places.filter { p in
-            (kind == nil || p.experience == kind) && !mine.contains { m in
-                m.id == p.id || PlaceSearch.sameName(m.name, p.name) && CLLocation(latitude: m.lat, longitude: m.lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 200
-            }
-        }
+    struct Mark: Identifiable {
+        let place: Place
+        let at: CLLocationCoordinate2D
+        var id: String { place.id }
     }
 
-    /// The map came to rest here.
-    func look(at r: MKCoordinateRegion) {
+    @Published private var places: [Place] = []
+    private var region = MKCoordinateRegion()
+    private var task: Task<Void, Never>?
+
+    /// The map in squares of about 440 m, each asked for once: Apple's answer is cut short, so one wide question leaves
+    /// whole streets out.
+    private static var squares: [String: [Place]] = [:]
+    /// What the word searches added, by the square it's in.
+    private static var extras: [String: [Place]] = [:]
+    private static func square(_ p: Place) -> String { "\(Int((p.lat / high).rounded(.down))),\(Int((p.lng / wide).rounded(.down)))" }
+    /// Grocers and corner shops: they wait until you're right up close, so they never take a café's room.
+    private static var grocers: Set<String> = []
+    private static let high = 0.004, wide = 0.005
+
+    /// The ones to draw, without those already on the map as one of yours. Further out, one for every patch of the
+    /// screen; right up close, all of them, with places in one building set side by side so each can be tapped, clear
+    /// of the pins already drawn too (`pins`: where yours are, and the circles with a number in).
+    func marks(beside mine: [Place], pins: [CLLocationCoordinate2D], _ kind: Experience? = nil) -> [Mark] {
+        let span = region.span
+        guard !places.isEmpty, span.latitudeDelta > 0, span.longitudeDelta > 0 else { return [] }
+        // Degrees to a point of screen, by the map's width: a card opening at the foot changes only its height.
+        let narrow = Self.narrow(region), point = Self.point(region)
+        let close = point < 0.0000038
+        let cell = point * (close ? 28 : 50), across = cell / narrow
+        func near(_ p: CLLocationCoordinate2D) -> Bool {
+            abs(p.latitude - region.center.latitude) < span.latitudeDelta * 0.7 && abs(p.longitude - region.center.longitude) < span.longitudeDelta * 0.8
+        }
+        // Where a pin already is, counted in pins from the middle.
+        func at(_ p: CLLocationCoordinate2D) -> CGPoint { CGPoint(x: (p.longitude - region.center.longitude) / across, y: (p.latitude - region.center.latitude) / cell) }
+        let yours = pins.filter(near).map(at)
+        var drawn: [CGPoint] = [], out: [Mark] = []
+        func free(_ c: CGPoint) -> Bool {
+            !drawn.contains { hypot($0.x - c.x, $0.y - c.y) < 0.95 } && !yours.contains { hypot($0.x - c.x, $0.y - c.y) < (close ? 1.25 : 0.7) }
+        }
+        for p in places where (kind == nil || p.experience == kind) && near(p.coordinate) && (close || !Self.grocers.contains(p.id)) {
+            let same = mine.contains { m in
+                m.id == p.id || (abs(m.lat - p.lat) < 0.0018 && abs(m.lng - p.lng) < 0.0022 && PlaceSearch.sameName(m.name, p.name))
+            }
+            if same { continue }
+            let c = at(p.coordinate)
+            var spot: CGPoint? = free(c) ? c : nil
+            if spot == nil {
+                guard close else { continue }
+                // The nearest free place around it.
+                rings: for ring in 1...5 {
+                    for step in 0..<(8 * ring) {
+                        let turn = Double(step) * .pi / Double(4 * ring), away = Double(ring) * 0.7
+                        let t = CGPoint(x: c.x + cos(turn) * away, y: c.y + sin(turn) * away)
+                        if free(t) { spot = t; break rings }
+                    }
+                }
+            }
+            let to = spot ?? c
+            drawn.append(to)
+            out.append(Mark(place: p, at: to == c ? p.coordinate : .init(latitude: region.center.latitude + to.y * cell, longitude: region.center.longitude + to.x * across)))
+        }
+        return out
+    }
+
+    /// Degrees of latitude to a point of screen, by the map's width.
+    private static func point(_ r: MKCoordinateRegion) -> Double { r.span.longitudeDelta * narrow(r) / max(320, UIScreen.main.bounds.width) }
+    private static func narrow(_ r: MKCoordinateRegion) -> Double { max(0.2, cos(r.center.latitude * .pi / 180)) }
+
+    /// The map came to rest here. `height`: how tall the map is, where a sheet covers part of it, because Apple only
+    /// counts the part it was told is clear.
+    func look(at r: MKCoordinateRegion, height: CGFloat? = nil) {
+        var r = r
+        if let height {
+            let top = r.center.latitude + r.span.latitudeDelta / 2, tall = max(r.span.latitudeDelta, Self.point(r) * height)
+            r = .init(center: .init(latitude: top - tall / 2, longitude: r.center.longitude), span: .init(latitudeDelta: tall, longitudeDelta: r.span.longitudeDelta))
+        }
         task?.cancel()
-        guard r.span.latitudeDelta < 0.015, MapSpots.unlabelled(r.center) else {
+        region = r
+        guard Self.point(r) < 0.000018, MapSpots.unlabelled(r.center) else {
             if !places.isEmpty { places = [] }
             return
         }
         task = Task {
-            try? await Task.sleep(for: .milliseconds(500))
+            let squares = inSight(r)
+            show(squares)
+            try? await Task.sleep(for: .milliseconds(400))
+            // Nearest the middle first, a few at a time: Apple limits how often a phone can ask.
+            let missing = Array(squares.filter { Self.squares[$0.key] == nil }.prefix(16))
+            for start in stride(from: 0, to: missing.count, by: 4) {
+                guard !Task.isCancelled else { return }
+                await withTaskGroup(of: Void.self) { g in
+                    for q in missing[start..<min(start + 4, missing.count)] {
+                        g.addTask { @MainActor in
+                            let found = await PlaceSearch.listed(q.centre, radius: 330)
+                            if !found.isEmpty { Self.squares[q.key] = Self.kept(found) }
+                        }
+                    }
+                }
+                guard !Task.isCancelled else { return }
+                show(squares)
+            }
+            // Up close, the word searches too: they know places the list leaves out.
+            guard Self.point(r) < 0.000011, !Task.isCancelled else { return }
+            let radius = max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50)
+            let more = await PlaceSearch.around(r.center, radius: radius)
             guard !Task.isCancelled else { return }
-            // Up close, only what's in sight, so nothing gets cut from the answer.
-            let radius = min(600, max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50))
-            let found = await PlaceSearch.around(r.center, radius: radius)
-            guard !Task.isCancelled else { return }
-            places = found.prefix(80).map { Place(item: $0) }
+            // Kept by square, so they stay when you zoom back out.
+            for p in Self.kept(more) {
+                let key = Self.square(p)
+                if Self.extras[key, default: []].contains(where: { $0.id == p.id }) { continue }
+                Self.extras[key, default: []].append(p)
+            }
+            show(squares)
         }
+    }
+
+    private static func kept(_ items: [MKMapItem]) -> [Place] {
+        items.map { i in
+            let p = Place(item: i)
+            if PlaceSearch.isGrocer(i) { grocers.insert(p.id) }
+            return p
+        }
+    }
+
+    private func show(_ squares: [(key: String, centre: CLLocationCoordinate2D)]) {
+        var seen = Set<String>()
+        let all = (squares.flatMap { Self.squares[$0.key] ?? [] } + squares.flatMap { Self.extras[$0.key] ?? [] }).filter { seen.insert($0.id).inserted }
+        if all.map(\.id) != places.map(\.id) || all.isEmpty != places.isEmpty { places = all } else { objectWillChange.send() }
+    }
+
+    private func inSight(_ r: MKCoordinateRegion) -> [(key: String, centre: CLLocationCoordinate2D)] {
+        func range(_ mid: Double, _ span: Double, _ size: Double) -> ClosedRange<Int> { Int(((mid - span / 2) / size).rounded(.down))...Int(((mid + span / 2) / size).rounded(.down)) }
+        var out: [(key: String, centre: CLLocationCoordinate2D)] = []
+        for y in range(r.center.latitude, r.span.latitudeDelta, Self.high) {
+            for x in range(r.center.longitude, r.span.longitudeDelta, Self.wide) {
+                out.append(("\(y),\(x)", .init(latitude: (Double(y) + 0.5) * Self.high, longitude: (Double(x) + 0.5) * Self.wide)))
+            }
+        }
+        func off(_ c: CLLocationCoordinate2D) -> Double { abs(c.latitude - r.center.latitude) + abs(c.longitude - r.center.longitude) }
+        return out.sorted { off($0.centre) < off($1.centre) }
     }
 }
 
-/// Quieter than a place you've been to or saved: ink on paper, no colour.
+/// Quieter than a place you've been to or saved: dark ink on cream, no colour, the same by day and at night.
 struct StreetPin: View {
     let place: Place
     var body: some View {
-        ExperienceIcon(experience: place.experience, color: Ember.ink2)
+        ExperienceIcon(experience: place.experience, color: Theme.inkOnLight.opacity(0.75))
             .frame(width: 12, height: 12)
             .frame(width: 24, height: 24)
             .background(Circle().fill(Ember.paper))
-            .overlay(Circle().strokeBorder(Ember.line, lineWidth: 1))
-            .tapTarget()
+            .overlay(Circle().strokeBorder(Theme.inkOnLight.opacity(0.2), lineWidth: 1))
+            .tapTarget(32)   // close together in a busy street, so no wider than the pin needs
     }
 }

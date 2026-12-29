@@ -128,6 +128,7 @@ struct SearchAddView: View {
             }
         }
         .sessionErrors()
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
     }
 
     private func badge(_ p: Place) -> String? {
@@ -571,8 +572,8 @@ extension Place {
     private static let notAName: Set<String> = ["sector", "zone", "block", "district", "area", "ward", "phase", "plot", "community",
                                                 "unnamed", "section", "subdistrict", "street", "st", "road", "rd", "lane", "ln",
                                                 "avenue", "ave", "way", "drive", "dr", "no", "number",
-                                                // Rome's "II Municipio" and Buenos Aires' "Comuna 14".
-                                                "municipio", "comuna", "ii", "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii", "xiii", "xiv", "xv"]
+                                                // Rome's "II Municipio", Naples' "Municipalità 1" and Buenos Aires' "Comuna 14".
+                                                "municipio", "municipalità", "municipalita", "circoscrizione", "comuna", "ii", "iii", "iv", "vi", "vii", "viii", "ix", "xi", "xii", "xiii", "xiv", "xv"]
 
     /// A neighbourhood name people would actually say, or nil. Apple's map data sometimes calls a district
     /// "Sector", "Zone 3" or just "15", and Dubai splits one area into "Al Barsha 1", "Al Barsha 2".

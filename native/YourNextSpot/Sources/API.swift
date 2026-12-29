@@ -623,6 +623,7 @@ enum LocalData {
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
         SpotlightIndex.clear()
+        URLCache.shared.removeAllCachedResponses()   // what the server last answered: visits, friends, photos
         CalendarWatch.shared.forgetAccount()
         UserDefaults.standard.removeObject(forKey: "phone.last4")
         Social.shared.reset()

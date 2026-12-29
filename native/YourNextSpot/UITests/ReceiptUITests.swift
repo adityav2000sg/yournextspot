@@ -25,8 +25,9 @@ final class ReceiptUITests: XCTestCase {
         app.launchArguments = base; app.launch(); XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40)); sleep(6); app.terminate()
         app.launchArguments = base + ["-place", "t-cicheti", "-log", "-receiptBlank"]; app.launch()
         let snap = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch
-        _ = app.buttons["Log it"].waitForExistence(timeout: 20)
+        let opened = app.buttons["Log it"].waitForExistence(timeout: 20)
         for _ in 0..<12 where !(snap.exists && snap.isHittable) { app.swipeUp(velocity: .slow) }
+        if !(snap.exists && snap.isHittable) { XCTFail("No way to snap the receipt. Logging opened: \(opened). On screen: \(onScreen())") }
         snap.tap()
         // No wait for a server: the phone's own answer, then typing it in.
         let byHand = app.buttons["Just enter the total"]
@@ -37,6 +38,19 @@ final class ReceiptUITests: XCTestCase {
         let price = app.textFields["0.00"].firstMatch; price.tap(); price.typeText("16"); app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == 'Tiramisu'")).firstMatch.waitForExistence(timeout: 6), "The item typed in isn't there")
         let seen = raw("GET", "/test/read"); XCTAssertEqual(seen.0, 200); XCTAssertEqual(seen.1["receipts"] as? Int, 0, "The photo was sent")
+    }
+
+    /// What's there when something isn't: a picture and every element kept with the test, and the words in one line for a log
+    /// that keeps neither. Everyone and everything here is made up.
+    private func onScreen() -> String {
+        let shot = app.screenshot(), tree = app.debugDescription
+        let a = XCTAttachment(screenshot: shot), b = XCTAttachment(string: tree)
+        a.name = "what was there"; b.name = "every element"; a.lifetime = .keepAlways; b.lifetime = .keepAlways; add(a); add(b)
+        if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] {
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/receipt-missing.png")); try? tree.write(toFile: "\(o)/receipt-missing.txt", atomically: true, encoding: .utf8)
+        }
+        let words = (app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex).filter(\.exists).map(\.label).filter { !$0.isEmpty }
+        return words.prefix(40).map { String($0.prefix(40)) }.joined(separator: " | ").replacingOccurrences(of: "\n", with: " ")
     }
 
     private func raw(_ method: String, _ path: String, _ body: [String: Any]? = nil) -> (Int, [String: Any]) {

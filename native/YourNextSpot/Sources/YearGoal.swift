@@ -75,6 +75,27 @@ final class YearGoal: ObservableObject {
         changes += 1
     }
 
+    /// By year, for the account (Kept.swift): the number, or "no" once it's been turned down or taken off.
+    var kept: [Int: String] {
+        guard account != "local", !AppConfig.demo else { return [:] }
+        var out: [Int: String] = [:]
+        for y in Self.firstYear...max(Self.firstYear, Self.current() + 1) {
+            if let n = goal(y) { out[y] = "\(n)" } else if dismissed(y) { out[y] = "no" }
+        }
+        return out
+    }
+    func take(_ v: String, for year: Int) -> Bool {
+        guard account != "local", !AppConfig.demo, year >= Self.firstYear else { return false }
+        if v == "no" {
+            d.removeObject(forKey: key(year, account)); d.set(true, forKey: noKey(year))
+        } else {
+            guard let n = Int(v), Self.range.contains(n) else { return false }
+            d.set(n, forKey: key(year, account))
+        }
+        changes += 1
+        return true
+    }
+
     func dismissed(_ year: Int) -> Bool { d.bool(forKey: noKey(year)) }
     func dismiss(_ year: Int) {
         d.set(true, forKey: noKey(year))

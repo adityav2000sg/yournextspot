@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import os
 
 // MARK: - Three experiences
 
@@ -274,6 +275,51 @@ extension Store {
     }
 }
 
+/// What a friend is called: "Ana". Two people you know with that first name are "Ana W" and "Ana L", or by their whole
+/// names when that's the same too: with no photos, two faces both called Ana were impossible to tell apart.
+/// To show only. A visit keeps whole names, and matching goes by those.
+enum FirstName {
+    private struct Known { var friends: [String: String] = [:], met: [String: String] = [:] }   // id to name
+    private static let known = OSAllocatedUnfairLock(initialState: Known())
+
+    static func know(_ friends: [Friend]) {
+        known.withLock { k in
+            k.friends = Dictionary(friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            if friends.isEmpty { k.met = [:] }   // signed out: nobody from the last account
+        }
+    }
+    /// People on a visit with you who aren't your friends.
+    static func meet(_ people: [Friend]) {
+        known.withLock { k in for p in people { k.met[p.id] = p.name } }
+    }
+
+    static func of(_ name: String) -> String {
+        let all = known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }
+        return of(name, among: all)
+    }
+    /// Beside these names too, as on a visit being logged: your friend Ana next to Ana Lim, who isn't one.
+    static func of(_ name: String, beside: [String]) -> String {
+        of(name, among: known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }.union(beside))
+    }
+    /// The friends who share this first name.
+    static func alike(_ name: String) -> [String] {
+        let first = name.split(separator: " ").first?.lowercased()
+        return known.withLock { k in k.friends.filter { $0.value.split(separator: " ").first?.lowercased() == first }.map(\.key) }
+    }
+    static func of(_ name: String, among all: Set<String>) -> String {
+        let words = name.split(separator: " ")
+        guard let first = words.first.map(String.init) else { return name }
+        guard words.count > 1, let initial = words.last?.first, initial.isLetter else { return first }
+        func same(_ a: String, _ b: String) -> Bool { a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        let others = all.map { $0.split(separator: " ").map(String.init) }
+            .filter { $0.first.map { same($0, first) } == true && !same($0.joined(separator: " "), words.joined(separator: " ")) }
+        if others.isEmpty { return first }
+        // The other one goes by a first name alone: this one still says which.
+        let taken = others.contains { $0.count > 1 && $0.last?.first.map { same(String($0), String(initial)) } == true }
+        return taken ? name : "\(first) \(initial.uppercased())"
+    }
+}
+
 struct Friend: Identifiable, Hashable, Codable {
     let id: String
     let name: String
@@ -364,7 +410,7 @@ struct SpotList: Identifiable, Codable, Hashable {
     }
     /// "With Priya", "With Priya and Sam", "With Priya and 2 others". Nil for a list only you edit.
     func withLine(except me: String?) -> String? {
-        let names = people(except: me).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let names = people(except: me).map { FirstName.of($0.name) }
         switch names.count {
         case 0: return nil
         case 1: return String(localized: "With \(names[0])")
@@ -552,7 +598,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)) } }
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)); FirstName.know(friends) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -695,13 +741,14 @@ final class Store: ObservableObject {
         }
     }
 
-    private struct Snap { let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
+    private struct Snap { var id = UUID(); let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
 
     /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
     /// `held`: the after-log screen comes up next, so the offer waits until it closes (`releaseUndo`).
     @discardableResult
     func undoable<T>(_ text: String, held: Bool = false, _ change: () -> T) -> T {
         let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+        newestChange = snap.id
         let deleting = queuedDeletes
         let out = change()
         holdDeletes(queuedDeletes.subtracting(deleting))
@@ -753,14 +800,41 @@ final class Store: ObservableObject {
         holdDeletes([])
     }
 
+    /// The newest change that can be undone, and the ones that were: photos still loading for an undone change stay off.
+    private(set) var newestChange = UUID()
+    private var undone: Set<UUID> = []
+    /// What came in late for the newest change, for Undo to take off again.
+    private var lateFiles: (change: UUID, visit: String, files: Set<String>)?
+
     /// Puts back what the change touched, and syncs only what differs. Anything that arrived since (a visit or a list
     /// from another phone) stays: the offer can wait minutes behind the after-log screen.
     private func restore(_ snap: Snap, changedTo after: Snap) {
+        undone.insert(snap.id)
+        let late = lateFiles?.change == snap.id ? lateFiles!.files : []
+        if let id = lateFiles?.visit, !late.isEmpty, let i = visits.firstIndex(where: { $0.id == id }) {
+            visits[i].photoFiles.removeAll(where: late.contains)
+            visits[i].videoFiles.removeAll(where: late.contains)
+            save()
+        }
         let now = Dictionary(visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let then = Dictionary(snap.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let made = Dictionary(after.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let touched = Set(then.keys).union(made.keys).filter { then[$0] != made[$0] }
-        visits = (visits.filter { !touched.contains($0.id) } + snap.visits.filter { touched.contains($0.id) }).sorted(by: Facts.newer)
+        let back = snap.visits.filter { touched.contains($0.id) }.map { v -> Visit in
+            // Photos that reached it since, from the library or another phone, aren't part of what's undone.
+            guard let n = now[v.id], let m = made[v.id] else { return v }
+            var v = v
+            v.photoFiles += n.photoFiles.filter { !m.photoFiles.contains($0) && !v.photoFiles.contains($0) }
+            v.videoFiles += n.videoFiles.filter { !m.videoFiles.contains($0) && !v.videoFiles.contains($0) }
+            return v
+        }
+        visits = (visits.filter { !touched.contains($0.id) } + back).sorted(by: Facts.newer)
+        // What the undone change had added goes, on the phone and in the account.
+        PhotoSync.shared.leave(late + touched.flatMap { id -> [String] in
+            guard let m = made[id] else { return [] }
+            let had = Set((then[id]?.photoFiles ?? []) + (then[id]?.videoFiles ?? []))
+            return (m.photoFiles + m.videoFiles).filter { !had.contains($0) }
+        })
         for id in touched where then[id] == nil && now[id] != nil { enqueue(.deleteVisit(id)) }
         for id in touched { if let v = then[id], now[id] != v { enqueue(.putVisit(id)) } }
         if snap.wantToGo != after.wantToGo {
@@ -805,7 +879,7 @@ final class Store: ObservableObject {
     private(set) var owner: String?
     /// The data file exists but can't be read yet (the phone hasn't been unlocked since it restarted). Nothing is
     /// saved until it can be, or an empty store would be written over everything.
-    private var loadBlocked = false
+    private(set) var loadBlocked = false
     private let demo = AppConfig.demo
 
     static let hitListKey = "hit-list"
@@ -1201,7 +1275,12 @@ final class Store: ObservableObject {
             for g in o.guestNames where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
         }
         for f in friends where !v.withIds.contains(f.id) { v.withIds.append(f.id) }
-        v.with.removeAll { typed in friends.contains { PastVisits.sameName(typed, $0.name) } }
+        for f in friends {
+            func first(_ n: String) -> String { n.split(separator: " ").first.map { $0.lowercased() } ?? "" }
+            // You've just said it's them, so a different surname, as your contacts have it, is them too when it's the only one.
+            let alike = v.with.filter { first($0) == first(f.name) }
+            v.with.removeAll { PastVisits.sameName($0, f.name) || alike == [$0] }
+        }
         visits[i] = v
         enqueue(.putVisit(visitID))
         enqueue(.tagOuting(visitID))
@@ -1425,7 +1504,7 @@ final class Store: ObservableObject {
             }
             InviteWaiting.clear(code: code)
             await self.pullFriends()
-            let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
+            let name = FirstName.of(r.friend.name)
             if r.status == "requested" { Push.askForFriends() }
             self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
                                                   : String(localized: "You and \(name) are now friends.")
@@ -1619,7 +1698,12 @@ final class Store: ObservableObject {
             guard owner == who, API.token != nil else { return }
             let sentAt = generation[op.target, default: 0]
             let status: Int
-            do { status = try await send(op) } catch { return }   // offline or signed out: the next change, reconnect or launch tries again
+            do { status = try await send(op) } catch APIError.offline {
+                // No answer. iOS only says so when the network itself goes and comes back, which weak signal, a hotel's
+                // wifi or a server restarting never does: so it's tried again, every half minute at most.
+                retryLater(atMost: 30)
+                return
+            } catch { return }   // signed out: signing in tries again
             guard owner == who else { return }                    // signed out while it was sending
             if (200..<300).contains(status) || (op.isDelete && (status == 404 || status == 410)) {
                 finished(op, sentAt: sentAt)
@@ -1643,9 +1727,9 @@ final class Store: ObservableObject {
         pending.removeAll { $0.target == op.target }
     }
 
-    private func retryLater() {
+    private func retryLater(atMost longest: Double = 300) {
         guard retryTask == nil else { return }
-        let wait = retryDelay
+        let wait = min(retryDelay, longest)
         retryDelay = min(retryDelay * 2, 300)
         retryTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
@@ -1718,6 +1802,20 @@ final class Store: ObservableObject {
             visits[i].videoFiles += files.filter { !visits[i].videoFiles.contains($0) }
         }
         save()
+    }
+
+    /// Photos and clips that were still coming in when the visit was logged. Undone since: the files go.
+    func addLate(photos files: [String], clips: [String], to id: String, change: UUID?) {
+        guard !(change.map(undone.contains) ?? false), let i = visits.firstIndex(where: { $0.id == id }) else { Photos.delete(files); Videos.discard(clips); return }
+        let room = max(0, 10 - visits[i].photoFiles.count), clipRoom = max(0, Videos.perVisit - visits[i].videoFiles.count)
+        visits[i].photoFiles += files.prefix(room)
+        visits[i].videoFiles += clips.prefix(clipRoom)
+        if let change, change == newestChange {
+            lateFiles = (change, id, (lateFiles?.change == change ? lateFiles!.files : []).union(files).union(clips))
+        }
+        Photos.delete(Array(files.dropFirst(room))); Videos.discard(Array(clips.dropFirst(clipRoom)))
+        save()
+        Task { await PhotoSync.shared.run() }
     }
 
     private func listBody(_ id: String) -> ListDTO? {
@@ -1957,6 +2055,7 @@ final class Store: ObservableObject {
     func claim(_ id: String) {
         guard !demo, owner == nil else { return }
         owner = id
+        unpark(id)   // Chili was closed in the middle of signing in: what was put aside still comes back
         save()
     }
 
@@ -1983,6 +2082,9 @@ final class Store: ObservableObject {
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
     }
+
+    /// Something here isn't in the account yet, so nothing may say it's backed up.
+    var unsent: Bool { !pending.isEmpty || !rejected.isEmpty || PhotoSync.shared.unsent }
 
     /// Signing out with changes the server hasn't got yet (offline, or it was down): they're put aside for this
     /// account, not deleted, and come back the next time it signs in on this phone.

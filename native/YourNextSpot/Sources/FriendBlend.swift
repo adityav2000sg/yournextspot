@@ -113,7 +113,7 @@ struct FriendPickFace: View {
                             .opacity(on ? 1 : 0)
                     }
                     .padding(4)
-                Text(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)
+                Text(FirstName.of(friend.name))
                     .font(.system(.footnote, weight: on ? .semibold : .regular))
                     .foregroundStyle(on ? Ember.ink : Ember.ink2)
                     .lineLimit(1)

@@ -82,7 +82,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     private static let grocers = ["mart", "minimart", "mini mart", "supermarket", "supermarkets", "hypermarket", "grocer", "grocers", "grocery", "groceries",
                                   "foodstuff", "foodstuffs", "butcher", "butchers", "butchery", "meat", "meats", "fishmonger", "convenience", "trading",
-                                  "7-eleven", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",
+                                  "7-eleven", "gs25", "cu", "emart24", "ministop", "familymart", "lawson", "\u{C138}\u{BE10}\u{C77C}\u{B808}\u{BE10}", "\u{C774}\u{B9C8}\u{D2B8}24", "\u{BBF8}\u{B2C8}\u{C2A4}\u{D1B1}", "fairprice", "cold storage", "sheng siong", "carrefour", "spinneys", "waitrose", "tesco", "sainsburys",
                                   "co-op", "spar", "familymart", "family mart", "lawson", "circle k", "lidl", "aldi",
                                   "mini market", "minimarket", "s\u{00FC}permarket", "bakkal", "kasap", "et \u{00FC}r\u{00FC}nleri", "a101", "bim", "migros", "macrocenter",
                                   "بقالة", "سوبرماركت", "سوبر ماركت", "هايبرماركت", "هايبر ماركت", "ملحمة", "لحوم", "تموينات"]
@@ -484,6 +484,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         let items = unsureLast(merged(found.filter { metres($0) <= radius }).sorted { metres($0) < metres($1) })
         if !items.isEmpty { aroundCache = (centre, radius, .now, items) }
         return items
+    }
+
+    /// One question to Apple: what's listed around here. The sure ones first. Fast, but cut short in busy places: `around` asks more.
+    static func listed(_ c: CLLocationCoordinate2D, radius: Double) async -> [MKMapItem] {
+        let r = MKLocalPointsOfInterestRequest(center: c, radius: radius)
+        r.pointOfInterestFilter = nearFilter
+        return unsureLast(merged(await ask { MKLocalSearch(request: r) }))
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.

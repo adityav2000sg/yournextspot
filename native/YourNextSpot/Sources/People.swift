@@ -12,7 +12,7 @@ struct WhoWasThereSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    /// Contacts as (full name to show, first name to keep): only first names are saved with visits.
+    /// Contacts as (whole name to show, first name to keep).
     @State private var contacts: [(full: String, first: String)] = []
     @FocusState private var searching: Bool
 
@@ -29,21 +29,97 @@ struct WhoWasThereSheet: View {
 
     /// Names from your own visits, most frequent first (not already a friend).
     private var past: [String] {
+        everyone.filter { n in
+            // On this visit as "Ana L", Ana Lim is already here: her row would add her a second time.
+            matches(n) && (selected.contains(n) || Self.name(for: n, in: others(selected), beside: everyone) == nil)
+        }
+    }
+
+    private var everyone: [String] {
         // A typed "Anousha" is your friend Anousha: she's listed once, up in Friends, not again down here.
         var counts: [String: Int] = [:]
         for v in store.visits { for n in v.with where store.friend(named: n) == nil { counts[n, default: 0] += 1 } }
-        return counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }.filter(matches)
+        return counts.keys.sorted { counts[$0]! != counts[$1]! ? counts[$0]! > counts[$1]! : $0 < $1 }
     }
 
     private var fromContacts: [(full: String, first: String)] {
-        let known = Set(store.friends.map(\.name) + past)
-        return contacts.filter { !known.contains($0.first) && store.friend(named: $0.full) == nil && matches($0.full) }
+        let past = past, all = contacts.map(\.full)
+        return contacts.filter { c in
+            guard matches(c.full), store.friend(named: c.full) == nil else { return false }
+            // Listed above already, whole or as the first name they were kept under.
+            return Self.name(for: c.full, in: past, beside: all, first: true) == nil
+        }
+    }
+
+    /// Contacts picked, by whole name, and the name each was kept under. Outlives the sheet: opened again, it still
+    /// knows which Ben is the one on the visit.
+    private static var remembered: [String: String] = [:]
+    @State private var picked: [String: String] = Self.remembered
+
+    private func others(_ names: [String]) -> [String] { names.filter { n in !store.friends.contains { $0.name == n } } }
+
+    /// The one of `names` that is this person, whole or shortened ("Ana L" for Ana Lim). Nothing when the short name
+    /// fits somebody else in `beside` too. A first name alone only counts with `first`.
+    nonisolated static func name(for full: String, in names: [String], beside: [String], first: Bool = false) -> String? {
+        // By first letter to begin with: this runs for every contact at each letter typed.
+        let letter = full.prefix(1).lowercased()
+        let names = names.filter { $0.prefix(1).lowercased() == letter }
+        if names.isEmpty { return nil }
+        if let n = names.first(where: { $0.caseInsensitiveCompare(full) == .orderedSame }) { return n }
+        let size = full.split(separator: " ").count
+        return names.first { n in
+            let words = n.split(separator: " ").count
+            guard words <= size, words > 1 || first, PastVisits.sameName(n, full) else { return false }
+            return !beside.contains { $0.caseInsensitiveCompare(full) != .orderedSame && $0.caseInsensitiveCompare(n) != .orderedSame && PastVisits.sameName(n, $0) }
+        }
+    }
+
+    /// The name this contact is on the visit under, if they're on it.
+    private func onVisit(_ c: (full: String, first: String)) -> String? {
+        if let n = picked[c.full], selected.contains(n) { return n }
+        let free = others(selected).filter { n in !picked.contains { $0.key != c.full && $0.value == n } }
+        // Without the list of contacts there's no telling whether "Ben" is this Ben, so picking one adds them.
+        return Self.name(for: c.full, in: free, beside: contacts.map(\.full), first: !contacts.isEmpty)
+    }
+
+    /// The first name, and as much of the surname as it takes when a friend, or somebody already picked, has that first
+    /// name too: Ana Lim kept as "Ana" became your friend Ana Wee.
+    private func kept(_ c: (full: String, first: String)) -> String {
+        let taken = { (n: String) in store.friend(named: n) != nil || selected.contains { PastVisits.sameName(n, $0) }
+            || store.friends.contains { PastVisits.sameName(n, $0.name) } }
+        // Out with you before: the same name again, so one person stays one.
+        if let n = Self.name(for: c.full, in: everyone, beside: contacts.map(\.full)), !selected.contains(n) { return n }
+        guard taken(c.first), c.full.count > c.first.count else { return c.first }
+        let rest = c.full.dropFirst(c.first.count + 1)
+        for n in 1...max(1, rest.count) {
+            let name = c.first + " " + rest.prefix(n).trimmingCharacters(in: .whitespaces)
+            if !taken(name) { return name }
+        }
+        return c.full
+    }
+
+    private func isPicked(_ c: (full: String, first: String)) -> Bool { onVisit(c) != nil }
+
+    private func toggle(contact c: (full: String, first: String)) {
+        if let n = onVisit(c) {
+            selected.removeAll { $0 == n }
+            picked[c.full] = nil
+        } else {
+            let n = kept(c)
+            picked = picked.filter { $0.value != n }
+            picked[c.full] = n
+            if !selected.contains(n) { selected.append(n) }
+        }
+        Self.remembered = picked
     }
 
     private var typed: String? {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return nil }
-        let all = store.friends.map(\.name) + past + contacts.map(\.first) + selected
+        // Already on it, or a first name two friends share: they're listed right below, whole.
+        func means(_ name: String) -> Bool { PastVisits.sameName(q, name) && q.count <= name.count }
+        if selected.contains(where: means) || (store.friend(named: q) == nil && store.friends.contains { means($0.name) }) { return nil }
+        let all = store.friends.map(\.name) + past + contacts.map(\.full) + selected
         return all.contains { $0.caseInsensitiveCompare(q) == .orderedSame } ? nil : q
     }
 
@@ -72,8 +148,10 @@ struct WhoWasThereSheet: View {
                 }
                 if let typed {
                     Section {
-                        Button { toggle(typed); query = "" } label: {
-                            Label("Add \(typed)", systemImage: "plus.circle.fill").foregroundStyle(Ember.link)
+                        // A friend's first name adds that friend, and says so.
+                        let name = store.friend(named: typed)?.name ?? typed
+                        Button { add(name); query = "" } label: {
+                            Label("Add \(name)", systemImage: "plus.circle.fill").foregroundStyle(Ember.link)
                         }
                     }
                 }
@@ -84,18 +162,20 @@ struct WhoWasThereSheet: View {
                     if !list.isEmpty {
                         Section {
                             ForEach(list, id: \.full) { c in
-                                Button { toggle(c.first) } label: {
+                                let on = isPicked(c)
+                                Button { toggle(contact: c) } label: {
                                     HStack {
                                         Text(c.full).foregroundStyle(Ember.ink)
                                         Spacer()
-                                        Image(systemName: selected.contains(c.first) ? "checkmark.circle.fill" : "circle")
+                                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                             .scaledFont(20, .semibold, cap: 1.35)
-                                            .foregroundStyle(selected.contains(c.first) ? Ember.ember : Ember.ink3)
+                                            .foregroundStyle(on ? Ember.ember : Ember.ink3)
                                     }
                                     .frame(minHeight: 44).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .listRowBackground(Theme.card)
+                                .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         } header: { Text("Contacts").kicker().textCase(nil) }
                     }
@@ -110,10 +190,14 @@ struct WhoWasThereSheet: View {
                         } label: {
                             Label("Search your contacts here", systemImage: "magnifyingglass").foregroundStyle(Ember.link)
                         }
-                    } footer: { Text("Names stay on your phone. Only the first name is saved with the visit.") }
+                    } footer: { Text("Names stay on your phone. The visit keeps the first name, and an initial if it needs one.") }
                 } else {
                     Section {
-                        Button { ContactsPresenter.pick { names in for n in names where !selected.contains(n) { selected.append(n) } } } label: {
+                        Button { ContactsPresenter.pick { people in
+                            for c in people {
+                                if let f = store.friend(named: c.full) { add(f.name) } else if !isPicked(c) { toggle(contact: c) }
+                            }
+                        } } label: {
                             Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus").foregroundStyle(Ember.link)
                         }
                     }
@@ -166,14 +250,18 @@ struct WhoWasThereSheet: View {
     private func toggle(_ raw: String) {
         // A friend picked by first name (from past visits or Contacts) is that friend: full name, tagged by id.
         let n = store.friend(named: raw)?.name ?? raw
-        if let i = selected.firstIndex(of: n) { selected.remove(at: i) } else { selected.append(n) }
-        if let ids = friendIds, let f = store.friends.first(where: { $0.name == n }) {
-            if selected.contains(n) { if !ids.wrappedValue.contains(f.id) { ids.wrappedValue.append(f.id) } }
-            else { ids.wrappedValue.removeAll { $0 == f.id } }
-        }
+        guard let i = selected.firstIndex(of: n) else { add(n); return }
+        selected.remove(at: i)
+        if let ids = friendIds, let f = store.friends.first(where: { $0.name == n }) { ids.wrappedValue.removeAll { $0 == f.id } }
     }
 
-    /// Given and family name, sorted. Read on the phone only; nothing leaves it, and only the first name is kept.
+    /// Only ever adds: somebody already there stays.
+    private func add(_ name: String) {
+        if !selected.contains(name) { selected.append(name) }
+        if let ids = friendIds, let f = store.friends.first(where: { $0.name == name }), !ids.wrappedValue.contains(f.id) { ids.wrappedValue.append(f.id) }
+    }
+
+    /// Given and family name, sorted. Read on the phone only; of the ones you pick, `kept` is what stays.
     static func loadContacts() async -> [(full: String, first: String)] {
         await Task.detached(priority: .userInitiated) {
             var out: [String: String] = [:]
@@ -192,7 +280,7 @@ struct WhoWasThereSheet: View {
 enum ContactsPresenter {
     private static var delegate: Delegate?
 
-    static func pick(_ done: @escaping ([String]) -> Void) {
+    static func pick(_ done: @escaping ([(full: String, first: String)]) -> Void) {
         guard let top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
         var vc = top
         while let p = vc.presentedViewController { vc = p }
@@ -205,10 +293,12 @@ enum ContactsPresenter {
     }
 
     final class Delegate: NSObject, CNContactPickerDelegate {
-        let done: ([String]) -> Void
-        init(done: @escaping ([String]) -> Void) { self.done = done }
+        let done: ([(full: String, first: String)]) -> Void
+        init(done: @escaping ([(full: String, first: String)]) -> Void) { self.done = done }
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {
-            done(contacts.map { $0.givenName.isEmpty ? $0.familyName : $0.givenName }.filter { !$0.isEmpty })
+            done(contacts.map { c in
+                (full: [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " "), first: c.givenName.isEmpty ? c.familyName : c.givenName)
+            }.filter { !$0.first.isEmpty })
         }
     }
 }

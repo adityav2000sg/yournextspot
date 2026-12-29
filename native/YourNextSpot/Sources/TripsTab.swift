@@ -63,7 +63,6 @@ struct TripsView: View {
     @ObservedObject private var desk = TripDesk.shared
     @EnvironmentObject private var store: Store
     @State private var sentence = ""
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var typing: Bool
     @State private var allComing = false
     @State private var allFinished = false
@@ -109,24 +108,24 @@ struct TripsView: View {
             .readableColumn()
         }
         .scrollDismissesKeyboard(.interactively)
-        // On a small iPhone the keyboard covered half the field and its button: once it's up, both sit above it.
-        .onChange(of: typing) { _, on in
-            guard on else { return }
-            Task { try? await Task.sleep(for: .seconds(0.35)); withAnimation(reduceMotion ? nil : Weight.settle) { page.scrollTo("trips.say", anchor: .bottom) } }
+        // Once the keyboard is up, the button under the field stands clear of it.
+        .task(id: typing) {
+            guard typing else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            withAnimation(Weight.settle) { page.scrollTo("trips.go", anchor: .bottom) }
+        }
         }
         .background(Theme.ground)
         // Nothing scrolls up under the clock.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top) }
-        }
     }
 
     private func say(_ hint: String, _ title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
-                TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
-                EmberButton(title: title) { make() }
-            }
-            .padding(.bottom, 12).id("trips.say").padding(.bottom, -12)
+            TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
+            EmberButton(title: title) { make() }
+                .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
             if !pro.active { Text(rule).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }
@@ -206,10 +205,7 @@ extension BuiltTrip {
     var isOver: Bool { last < TripDay(.now, .current) }
     /// "3–8 Mar", and the year once it isn't this one. The phone's region decides the order: "Mar 3 – 8" in the US.
     var dates: String {
-        let y = TripDay(.now, .current).y
-        guard first < last else { return first.short + (last.y == y ? "" : " \(String(last.y))") }
-        let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
-        return (last.y == y && first.y == y ? style : style.year()).format(first.at(12, .current)..<last.at(12, .current))
+        first < last ? first.through(last) : first.short + (last.y == TripDay(.now, .current).y ? "" : " \(String(last.y))")
     }
     /// The plan as words, to send to whoever is coming along. Only the days that are open.
     func words(_ shows: (TripDayPlan) -> Bool) -> String {

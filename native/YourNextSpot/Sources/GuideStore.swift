@@ -41,6 +41,21 @@ final class GuideStore: ObservableObject {
     func choices(_ city: String) -> GuideChoices { saved.choices[city] ?? GuideChoices() }
     func set(_ c: GuideChoices, _ city: String) { saved.choices[city] = c }
 
+    /// By city, for the account (Kept.swift). Written the same way every time, so the same choices are the same text.
+    var kept: [String: String] {
+        guard !AppConfig.demo else { return [:] }
+        return saved.choices.compactMapValues { c in
+            guard c != GuideChoices(), let d = try? JSONEncoder().encode(c), var o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+            o["out"] = c.out.sorted()
+            return (try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) }
+        }
+    }
+    func take(_ v: String, for city: String) -> Bool {
+        guard let c = try? JSONDecoder().decode(GuideChoices.self, from: Data(v.utf8)) else { return false }
+        saved.choices[city] = c
+        return true
+    }
+
     // MARK: From your visits
 
     static func visits(_ city: String? = nil) -> [GuideVisit] {

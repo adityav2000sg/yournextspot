@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Free picks: the one place that counts them
 //
-// Recommend's top pick and Surprise share three picks on the house; after that they're part of Chili Pro. Opening Recommend
+// Recommend's top pick and Surprise share three picks a month on the house; after that they're part of Chili Pro until
+// the next calendar month, on the phone's own clock. Opening Recommend
 // is one pick however much you change in it, and each Another is one. A pick is used
 // when a real place with a vote behind it is on screen, never for an empty answer or while you're offline, and the same
 // place again the same day is the same pick. Kept on the phone, through signing out. App Clips never count.
@@ -28,7 +29,9 @@ extension Pro {
 @MainActor
 final class PickCount: ObservableObject {
     static let shared = PickCount()
-    private struct Kept: Codable { var used = 0; var day = ""; var today: [String] = []; var last: [String] = [] }
+    /// `month` is the latest one a pick was used in, as months since year 0. Only a later one starts again, so moving the
+    /// clock back gives nothing.
+    private struct Kept: Codable { var used = 0; var day = ""; var today: [String] = []; var last: [String] = []; var month: Int? }
     private static let key = "picks.free"
     @Published private var kept: Kept
 
@@ -43,25 +46,46 @@ final class PickCount: ObservableObject {
 
     private init() {
         kept = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+        // Counted before picks came back each month: they belong to the month of the last one.
+        if kept.month == nil, kept.used > 0 {
+            let d = kept.day.split(separator: "-").compactMap { Int($0) }
+            // (No later than now: that date was written in the phone's own calendar.)
+            kept.month = d.count == 3 ? min(d[0] * 12 + d[1], Self.month) : Self.month
+        }
         #if DEBUG
         // UI tests: `-picks 2` starts with two already used. `-picks` with anything else leaves what's kept.
-        if let n = Launch.value("-picks").flatMap(Int.init) { kept = Kept(used: n) }
+        if let n = Launch.value("-picks").flatMap(Int.init) { kept = Kept(used: n, month: Self.month) }
         #endif
     }
 
-    var used: Int { kept.used }
+    var used: Int { newMonth ? 0 : kept.used }
+    private var newMonth: Bool { kept.month.map { Self.month > $0 } ?? false }
 
     /// One place can come from Apple, a guide or a friend under different ids, so its name counts too.
     private static func keys(_ p: Place) -> [String] { [p.id, p.name.lowercased()] }
     private static var day: String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+        let c = date
         return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
     }
+    private static var month: Int { (date.year ?? 0) * 12 + (date.month ?? 0) }
+    /// Always the Gregorian calendar, so switching the phone's calendar doesn't look like another month.
+    private static var date: DateComponents {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        var now = Date.now
+        #if DEBUG
+        // UI tests: `-monthsOn 1` is next month, `-monthsOn -1` a clock moved back.
+        if let n = Launch.value("-monthsOn").flatMap(Int.init) { now = cal.date(byAdding: .month, value: n, to: now) ?? now }
+        #endif
+        return cal.dateComponents([.year, .month, .day], from: now)
+    }
     func had(_ p: Place) -> Bool { kept.day == Self.day && Self.keys(p).contains { kept.today.contains($0) } }
-    func isLast(_ p: Place) -> Bool { kept.day == Self.day && Self.keys(p).contains { kept.last.contains($0) } }
+    func isLast(_ p: Place) -> Bool { !newMonth && kept.day == Self.day && Self.keys(p).contains { kept.last.contains($0) } }
 
     fileprivate func use(_ p: Place) {
-        guard !Self.off, Connectivity.shared.online, !Launch.has("-offline"), !had(p), kept.used < Pro.freePicks else { return }
+        guard !Self.off, Connectivity.shared.online, !Launch.has("-offline"), !had(p), used < Pro.freePicks else { return }
+        if newMonth { kept.used = 0; kept.last = [] }
+        kept.month = max(kept.month ?? 0, Self.month)
         if kept.day != Self.day { kept.day = Self.day; kept.today = [] }
         kept.today += Self.keys(p)
         kept.used += 1
@@ -81,7 +105,7 @@ struct MorePicksRow: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("As many picks as you like").font(Typo.headline).foregroundStyle(Ember.ink)
-                        Text("You've had your three free ones.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text("You've had your three free ones this month.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)

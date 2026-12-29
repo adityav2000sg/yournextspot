@@ -1331,7 +1331,7 @@ struct ExploreTopPick: View {
                 .accessibilityLabel(working ? "Picking" : "Another pick")
             }
             if lastFree {
-                Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 10) {

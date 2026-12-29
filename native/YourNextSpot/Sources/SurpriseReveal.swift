@@ -795,7 +795,7 @@ private struct ResultCard: View {
                 .padding(.horizontal, 6)
                 .padding(.top, 16)
                 if Pro.shared.wasLastFree(place) {
-                    Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
+                    Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).padding(.top, 10)
                 }
             }

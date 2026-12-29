@@ -213,7 +213,7 @@ struct GuideEditor: View {
         .sensoryFeedback(.selection, trigger: c.sequence)
         .task { c = guides.choices(city); ready = true; await guides.load(); if !previewing { c = guides.choices(city) } }
         .onChange(of: c) { _, new in if ready { guides.set(new, city) } }
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true) }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .guide) }
         .sheet(item: $editing) { p in
             GuidePlaceEditor(place: p) { order, line in
                 if let order { c.orders[p.key] = order }
@@ -342,7 +342,7 @@ private struct GuidePreview: View {
                 .padding(.horizontal, Theme.margin).padding(.vertical, 10).background(Theme.ground)
         }
         .alert(problem ?? "", isPresented: .init(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} }
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true) }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .guide) }
     }
     private func share(_ places: [GuidePlace]) {
         sending = true

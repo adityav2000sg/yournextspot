@@ -177,7 +177,7 @@ struct RootView: View {
         #if !APPCLIP
         // Prices ready before it's needed, or there's no offer.
         .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
-        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView() }
+        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView(from: .setup) }
         #endif
         .tint(Theme.primary)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

@@ -11,7 +11,23 @@
   },
   "identifier": "3E5B7C90",
   "nonRenewingSubscriptions": [],
-  "products": [],
+  "products": [
+    {
+      "displayPrice": "149.99",
+      "familyShareable": false,
+      "internalID": "6C1F0A03",
+      "localizations": [
+        {
+          "description": "Everything in Chili Pro, paid once.",
+          "displayName": "Chili Pro, for good",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.adityavaidya.chili.pro.lifetime",
+      "referenceName": "Chili Pro, lifetime",
+      "type": "NonConsumable"
+    }
+  ],
   "settings": {
     "_failTransactionsEnabled": false,
     "_locale": "en_US",
@@ -27,7 +43,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "29.99",
+          "displayPrice": "49.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6C1F0A01",
@@ -55,7 +71,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "3.99",
+          "displayPrice": "5.99",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6C1F0A02",

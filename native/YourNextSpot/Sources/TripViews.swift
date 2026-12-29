@@ -367,7 +367,7 @@ struct TripDaysView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true) }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
         .task { if given == nil { own.show(trip) } }
     }
 

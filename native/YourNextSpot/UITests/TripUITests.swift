@@ -185,8 +185,8 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue((200..<300).contains(raw("DELETE", "/me/trips/" + tid + "?changedAt=" + now(), me).0))
         XCUIDevice.shared.press(.home); sleep(2); app.activate()
         XCTAssertTrue(id("trips.next").waitForNonExistence(timeout: 15), "Deleted on the other phone, still here"); shot("k5 deleted there")
-        // Deleted here goes there as well.
-        say("Milan next week"); app.buttons["Plan my trip"].tap(); milan()
+        // Deleted here goes there as well. With Pro no day is closed, so there's no "See every day" to wait for.
+        say("Milan next week"); app.buttons["Plan my trip"].tap(); milan(pro: true)
         XCTAssertTrue(kept { $0.contains { $0["trip"] is [String: Any] } }); id("trips.next").press(forDuration: 1.2); app.buttons["Cancel trip"].tap()
         let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Milan'")).firstMatch; XCTAssertTrue(r.waitForExistence(timeout: 8)); r.press(forDuration: 1.2); app.buttons["Delete trip"].tap()
         XCTAssertTrue(kept { !$0.contains { $0["trip"] is [String: Any] } }, "Deleted here, still with the account")
@@ -348,9 +348,9 @@ final class TripUITests: XCTestCase {
         guard let sentence else { return }
         say(sentence); app.buttons["Plan my trip"].tap()
     }
-    private func milan() {
+    private func milan(pro: Bool = false) {
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
-        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The trip never finished")
+        XCTAssertTrue((pro ? id("trip.more") : app.buttons["See every day"]).waitForExistence(timeout: 90), "The trip never finished")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
     }
     private func signOut() {

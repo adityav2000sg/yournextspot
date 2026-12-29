@@ -22,7 +22,8 @@ enum InviteLadder {
         if now > best { UserDefaults.standard.set(now, forKey: bestKey) }
         return max(now, best)
     }
-    @MainActor static var isFounder: Bool { Session.shared.user?.founder == true }
+    /// Every perk without inviting anyone: Chili's founder, and the people with First Edition.
+    @MainActor static var isFounder: Bool { Session.shared.user?.founder == true || CardWear.hasFirst }
     @MainActor static var hasSeal: Bool { isFounder || count >= seal }
     @MainActor static var hasScoville: Bool { isFounder || count >= scoville }
 

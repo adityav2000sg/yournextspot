@@ -66,6 +66,7 @@ final class Pro: ObservableObject {
     // MARK: The card's finish
 
     /// Puts a finish on the card: a type's key (Pro), "scoville" (earned by inviting), or "" for your type's own.
+    /// With First Edition, "" is First Edition and "type" is your type's own (CardWear.choice(for:own:) gives the right one).
     func wear(_ key: String) {
         guard key != CardWear.choice else { return }
         UserDefaults.standard.set(key, forKey: InviteLadder.finishKey)
@@ -84,7 +85,7 @@ final class Pro: ObservableObject {
         }
         struct R: Decodable { let user: MeUser }
         let choice = CardWear.choice
-        let key = active && CardFinish.palette[choice] != nil ? choice : nil
+        let key = choice == CardWear.type || (active && CardFinish.palette[choice] != nil) ? choice : nil
         guard let (status, data) = try? await API.sendReading("PATCH", "/me", body: Body(cardFinish: key)),
               (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data),
               r.user.pro != nil,   // a server from before Pro says yes and forgets it
@@ -99,9 +100,9 @@ final class Pro: ObservableObject {
     /// The account changed (sign-in, sign-out, a fresh /me): its Pro, and the finish picked on another phone.
     func accountSaid(_ u: MeUser?) {
         if let u, u.pro != nil, !finishWaiting {
-            let theirs = u.cardFinish.flatMap { CardFinish.palette[$0] == nil ? nil : $0 }
+            let theirs = u.cardFinish.flatMap { CardWear.onAccount($0) ? $0 : nil }
             // Scoville lives on the phone: only another finish replaces it.
-            if theirs != nil || CardFinish.palette[CardWear.choice] != nil {
+            if theirs != nil || CardWear.onAccount(CardWear.choice) {
                 UserDefaults.standard.set(theirs ?? "", forKey: InviteLadder.finishKey)
             }
         }
@@ -112,7 +113,7 @@ final class Pro: ObservableObject {
     func forgetAccount() {
         finishWaiting = false
         UserDefaults.standard.removeObject(forKey: "pro.sent")
-        if CardFinish.palette[CardWear.choice] != nil { UserDefaults.standard.set("", forKey: InviteLadder.finishKey) }
+        if CardWear.onAccount(CardWear.choice) { UserDefaults.standard.set("", forKey: InviteLadder.finishKey) }
         settle()
     }
 
@@ -336,17 +337,30 @@ final class Pro: ObservableObject {
 
 @MainActor
 enum CardWear {
-    /// First Edition's art. Not a finish anyone picks: the server numbers the people who have it.
+    /// First Edition's art. Only the people the server gives it to can wear it, and for them it's the card they start with.
     static let first = "first"
+    /// The choice of someone with First Edition who'd rather wear their eating type's own card. It follows their type.
+    static let type = "type"
+    static var hasFirst: Bool { Session.shared.user?.edition != nil }
 
-    /// "" is your type's own finish; "scoville" is the invite reward; anything else is another type's key, with Pro.
+    /// What to save when this finish is picked.
+    static func choice(for key: String, own: String?) -> String {
+        if key == first { return "" }
+        return key == own ? (hasFirst ? type : "") : key
+    }
+    /// The choices the account keeps; Scoville lives on the phone.
+    static func onAccount(_ choice: String) -> Bool { choice == type || CardFinish.palette[choice] != nil }
+
+    /// "" is your type's own finish (or First Edition); "scoville" is the invite reward; anything else is another
+    /// type's key, with Pro.
     static var choice: String { UserDefaults.standard.string(forKey: InviteLadder.finishKey) ?? "" }
 
     /// The key that shows: the choice when you may wear it, else your type's own.
     static func worn(_ choice: String, own: String) -> String {
-        if Session.shared.user?.edition != nil { return first }
-        if choice == "scoville" { return InviteLadder.hasScoville ? choice : own }
-        return Pro.shared.active && CardFinish.palette[choice] != nil ? choice : own
+        if choice == type { return own }
+        let usual = hasFirst ? first : own
+        if choice == "scoville" { return InviteLadder.hasScoville ? choice : usual }
+        return Pro.shared.active && CardFinish.palette[choice] != nil ? choice : usual
     }
     static func finish(_ key: String, own: String?, card: Archetype.Card?) -> CardFinish {
         if key == first { return .firstEdition }

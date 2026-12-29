@@ -106217,31 +106217,118 @@
         }
       }
     },
-    "Number %@. There won't be any more.": {
+    "Your pick. It stays the same when your type changes, and keeps itself up to date in Wallet.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Número %@. No habrá más."
+            "value": "La elegiste tú. No cambia aunque cambie tu tipo, y se actualiza sola en Wallet."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Número %@. Não haverá outros."
+            "value": "Você que escolheu. Não muda quando seu tipo muda e se atualiza sozinho na Wallet."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Número %@. Não haverá mais."
+            "value": "Escolha tua. Não muda quando o teu tipo muda e atualiza-se sozinho na Wallet."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Numer %@. Więcej nie będzie."
+            "value": "Twój wybór. Zostaje, gdy zmieni się Twój typ, i sam aktualizuje się w Wallet."
+          }
+        }
+      }
+    },
+    "One of only 50. There won't be any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una de solo 50. No habrá más."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um de apenas 50. Não haverá outros."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um de apenas 50. Não haverá mais."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedna z zaledwie 50. Więcej nie będzie."
+          }
+        }
+      }
+    },
+    "Keep your %@ card there too": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda también tu tarjeta %@ ahí"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde também seu cartão %@ lá"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda também o teu cartão %@ lá"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowaj tam też kartę %@"
+          }
+        }
+      }
+    },
+    "Keep First Edition there too": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda también First Edition ahí"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde também o First Edition lá"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda também o First Edition lá"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowaj tam też First Edition"
           }
         }
       }

@@ -157,8 +157,10 @@ struct API {
     struct Empty: Decodable {}
 
     /// Raw bytes from an authorised GET, e.g. a profile photo.
-    static func data(_ path: String) async throws -> Data {
-        var req = URLRequest(url: AppConfig.apiBase.appendingPathComponent("api/native" + path), timeoutInterval: 20)
+    /// The query goes in on its own: a "?" in the path would be escaped, and the server wouldn't know the address.
+    static func data(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+        let url = AppConfig.apiBase.appendingPathComponent("api/native" + path)
+        var req = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query), timeoutInterval: 20)
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw APIError.server(String(localized: "Not found")) }
@@ -300,8 +302,14 @@ final class Session: NSObject, ObservableObject {
     func save(_ u: MeUser?) {
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
-        if u?.founder == true, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
+        if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {
             UserDefaults.standard.set("scoville", forKey: InviteLadder.finishKey)
+        }
+        // First Edition people start in First Edition. Before they could choose, the line above had put Scoville on their
+        // phones too, hidden under First Edition: that one is cleared, once. Scoville picked from now on stays.
+        if u?.edition != nil, !UserDefaults.standard.bool(forKey: "card.firstStart") {
+            UserDefaults.standard.set(true, forKey: "card.firstStart")
+            if CardWear.choice == "scoville" { UserDefaults.standard.set("", forKey: InviteLadder.finishKey) }
         }
         UserDefaults.standard.set(u.flatMap { try? JSONEncoder().encode($0) }, forKey: "me")
         Pro.shared.accountSaid(u)

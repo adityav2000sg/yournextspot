@@ -9,7 +9,7 @@ import PassKit
 /// The Chili card, the only one there is: 5:7, the C as a twist of light in the type's colour, and four things on it,
 /// always in the same places: the logo, your spots, your type and your name. The same card as in Apple Wallet.
 /// It's laid out at 360 x 504 and scaled to whatever width it gets, so every size of it is the same drawing.
-/// First Edition is the same card in rose gold, with its number where the spots go.
+/// First Edition is the same card in rose gold, with your eating type where the spots go.
 struct MetalCard: View {
     static let ratio: CGFloat = 5.0 / 7.0
     static let size = CGSize(width: 360, height: 504)
@@ -30,7 +30,7 @@ struct MetalCard: View {
         let f = CardWear.finish(worn, own: a.key, card: a.card)
         let first = worn == CardWear.first
         let title = first ? "First Edition" : a.title
-        let corner = first ? session.user?.edition ?? "" : String(localized: "\(spots) spots")
+        let corner = first ? a.title : String(localized: "\(spots) spots")
         Color.clear
             .aspectRatio(Self.ratio, contentMode: .fit)
             .overlay {
@@ -53,7 +53,7 @@ struct MetalCard: View {
             HStack(spacing: 6 * k) {
                 CardLogo(ink: f.ink, k: k)
                 Spacer(minLength: 8 * k)
-                Text(corner).font(.system(size: 15 * k, weight: .semibold).monospacedDigit()).foregroundStyle(f.ink)
+                Text(corner).font(.system(size: 15 * k, weight: .semibold).monospacedDigit()).foregroundStyle(f.ink).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(height: 28 * k)
             .padding(20 * k)

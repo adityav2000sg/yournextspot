@@ -1,3 +1,4 @@
+// Everything is drawn at 8x and brought down by shrink.py, so edges stay clean on the largest iPhone.
 // Draws the Chili card art for every eating type and First Edition: node gen.js <outDir> card,poster,strip,hero,herolight
 // Then python3 shrink.py <outDir> ../../server/assets/pass/cards-2, and the *-card files go in the app's Assets (Cards). finishes.js holds the colours, ribbon.js draws the C.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
@@ -5,8 +6,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage();
 await p.goto('file://' + path.join(__dirname, 'gen.html')); await p.waitForFunction(() => document.title === 'done');
 const keys = await p.evaluate(() => F.map(t => t.key));
-for (const k of keys) for (const kind of kinds.split(',')) for (const sc of /hero|card/.test(kind) ? [3] : [2, 3]) {
-  const url = await p.evaluate(([k, kind, sc]) => render(k, kind, sc), [k, kind, sc]);
-  fs.writeFileSync(`${outDir}/${k}-${kind}@${sc}x.png`, Buffer.from(url.split(',')[1], 'base64'));
+for (const k of keys) for (const kind of kinds.split(',')) {
+  const url = await p.evaluate(([k, kind]) => render(k, kind, 8), [k, kind]);
+  fs.writeFileSync(`${outDir}/${k}-${kind}.png`, Buffer.from(url.split(',')[1], 'base64'));
 }
 await b.close(); })();

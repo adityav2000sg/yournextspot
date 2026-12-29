@@ -22,5 +22,5 @@ export const CARD_2: Record<string, CardColour> = {
   newcomer: { name: "Spark", bg: [245, 232, 218], fg: [33, 24, 19], label: [122, 98, 84] },
   brunch: { name: "Mimosa", bg: [246, 206, 148], fg: [56, 32, 14], label: [128, 84, 42] },
   aesthete: { name: "Opal", bg: [238, 230, 222], fg: [33, 27, 24], label: [115, 104, 98] },
-  first: { name: "First Edition", bg: [222, 172, 146], fg: [52, 9, 12], label: [94, 38, 32] },
+  first: { name: "First Edition", bg: [212, 161, 146], fg: [52, 9, 12], label: [94, 38, 32] },
 };

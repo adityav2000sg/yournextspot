@@ -15,6 +15,6 @@ const F=[
 {key:'newcomer',title:'The Newcomer',name:'Spark',mode:1,plate:['#FFF9F2','#F5E8DA'],front:['#E0302E','#FF6A4A','#FFA27A'],back:['#C42428','#FF8A6A'],ink:'#211813',sub:'#7A6254'},
 {key:'brunch',title:'The Brunch Romantic',name:'Mimosa',mode:1,plate:['#FFEFD2','#F6CE94'],front:['#F0601A','#FF9A2A','#FFC94A'],back:['#D84A12','#FF8A2A'],ink:'#38200E',sub:'#80542A'},
 {key:'aesthete',title:'The Aesthete',name:'Opal',mode:1,plate:['#FFFDFA','#EEE6DE'],front:['#F07A9E','#FFB07A','#7ACFA6'],back:['#E05A86','#8ADAB4'],ink:'#211B18',sub:'#736862'},
-{key:'first',title:'First Edition',name:'First Edition',mode:2,dark:1,satin:['#F0C6AC','#D9A184','#F6D6C2','#D29A7E','#B07358'],plate:['#E9B79C','#B87860'],front:['#A5121E','#C21A28','#E23A3A'],back:['#7E0C18','#B0141F'],ink:'#34090C',sub:'#5E2620'},
+{key:'first',title:'First Edition',name:'First Edition',mode:2,dark:1,satin:['#B0705E','#CB8F7E','#E9BBA9','#FFF0E8'],plate:['#E3B5A6','#D4A192'],front:['#A5121E','#C21A28','#E23A3A'],back:['#7E0C18','#B0141F'],ink:'#34090C',sub:'#5E2620'},
 {key:'scoville',title:'',name:'Scoville',mode:0,plate:['#8A0C12','#3A040A'],front:['#FF3A22','#FF7A2A','#FFD88A'],back:['#C4141C','#FF5A2A'],ink:'#FFF3E8',sub:'#F2A88E'},
 ];

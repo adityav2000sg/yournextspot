@@ -84,10 +84,16 @@ final class GuidePicks {
         for attempt in 0..<3 {
             do {
                 let items = try await MKLocalSearch(request: req).start().mapItems
-                return items.prefix(5).first { m in
+                let named = items.prefix(8).filter { m in
                     guard let n = m.name else { return false }
                     return HistoryImport.similarity(name, n) >= 0.6 || HistoryImport.similarity(n, name) >= 0.6
                 }
+                // The one in this city, when Apple also knows the name somewhere else.
+                return named.first { m in
+                    let c = m.placemark.coordinate
+                    return abs(c.latitude - region.center.latitude) <= region.span.latitudeDelta / 2
+                        && abs(c.longitude - region.center.longitude) <= region.span.longitudeDelta / 2
+                } ?? named.first
             } catch let e as MKError where e.code == .loadingThrottled {
                 try? await Task.sleep(for: .seconds(3 * (attempt + 1)))
             } catch { return nil }

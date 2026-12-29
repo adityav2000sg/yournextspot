@@ -56,12 +56,21 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         .restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife, .foodMarket,
     ])
 
-    /// For "near me" lists. Food markets are asked for because Apple files some cafés there; `clean` drops the grocers.
+    /// For "near me" lists. Food markets are asked for because Apple files some cafés there; `unsureLast` puts the grocers at the end.
     static let nearFilter = foodFilter
 
-    /// For lists people look through: everything Apple calls food or drink, except shops that are plainly grocers.
-    /// Nothing is dropped for its name alone, so a café is never missing because it's called "Martha's" or "Lulu".
-    static func clean(_ items: [MKMapItem]) -> [MKMapItem] { items.filter { !isGrocer($0) } }
+    /// Boss's rule: whatever Apple Maps offers, Chili shows. So a list never drops a place; grocers and things Apple
+    /// can't say are food go to the end of it.
+    static func unsureLast(_ items: [MKMapItem]) -> [MKMapItem] {
+        let doubtful = items.map { isGrocer($0) || !eats($0) }
+        return zip(items, doubtful).filter { !$0.1 }.map(\.0) + zip(items, doubtful).filter { $0.1 }.map(\.0)
+    }
+
+    /// Never somewhere to eat or drink. Everything else Apple has can turn up, whatever it's filed under.
+    static let neverFood: [MKPointOfInterestCategory] = [
+        .airport, .atm, .bank, .carRental, .evCharger, .fireStation, .fitnessCenter, .gasStation, .hospital, .laundry, .library,
+        .parking, .pharmacy, .police, .postOffice, .publicTransport, .restroom, .school, .university,
+    ]
 
     /// For things Chili says first (a "how was it?", Siri's Log it): only when we're sure it serves.
     static func sure(_ items: [MKMapItem]) -> [MKMapItem] {
@@ -239,10 +248,10 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     /// The places called what was typed go first: on your own streets, then the exact name, then the nearest. Everything
-    /// else keeps Apple's order. When the query named an area, its places already lead.
+    /// else keeps Apple's order, and what may not be food at all goes last. When the query named an area, its places already lead.
     private func ordered(_ all: [MKMapItem], for q: String, from origin: CLLocation) -> [MKMapItem] {
-        let real = all.filter { Self.eats($0, named: q) }
-        guard zone == nil else { return real }
+        let real = all.filter { Self.eats($0, named: q) }, doubtful = all.filter { !Self.eats($0, named: q) }
+        guard zone == nil else { return real + doubtful }
         let names = [q] + SearchWords.looser(q).same
         var first: [(rank: Int, metres: Double, item: MKMapItem)] = [], rest: [MKMapItem] = []
         for i in real {
@@ -252,13 +261,13 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
                 first.append((d < 3000 ? (exact ? 0 : 1) : (exact ? 2 : 3), d, i))
             } else { rest.append(i) }
         }
-        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest
+        return first.sorted { ($0.rank, $0.metres) < ($1.rank, $1.metres) }.map(\.item) + rest + doubtful
     }
 
     private static let services = ["bank", "banks", "atm", "pharmacy", "chemist", "hospital", "clinic", "school", "university", "insurance",
                                    "trust", "salon", "laundry", "dentist", "dental", "mosque", "church", "petrol", "صيدلية", "بنك", "مستشفى", "مدرسة"]
-    /// Apple's filter lets through anything it has no category for, banks and pharmacies included. Those stay only when the
-    /// name says they serve, or when it's the name typed and not plainly something else.
+    /// Apple's filter lets through anything it has no category for, banks and pharmacies included. Those count as food when
+    /// the name says they serve, or when it's the name typed and not plainly something else. False sorts it last, never out.
     private static func eats(_ i: MKMapItem, named q: String? = nil) -> Bool {
         guard i.pointOfInterestCategory == nil else { return true }
         let name = i.name ?? ""
@@ -466,7 +475,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             return await group.reduce(into: []) { $0 += $1 }
         }
         func metres(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: centre) ?? .infinity }
-        let items = merged(clean(found.filter { metres($0) <= radius && eats($0) })).sorted { metres($0) < metres($1) }
+        let items = unsureLast(merged(found.filter { metres($0) <= radius }).sorted { metres($0) < metres($1) })
         if !items.isEmpty { aroundCache = (centre, radius, .now, items) }
         return items
     }
@@ -511,10 +520,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// A café Apple files as a shop, a hotel or nothing at all, by its full name. Banks, schools and the like stay out.
     private func outsideFood(_ text: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
         let around = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
-        return await run(text, region: around, filter: MKPointOfInterestFilter(excluding: [
-            .airport, .atm, .bank, .carRental, .evCharger, .fireStation, .fitnessCenter, .gasStation, .hospital, .laundry, .library,
-            .parking, .pharmacy, .police, .postOffice, .publicTransport, .restroom, .school, .university,
-        ])).filter { SearchWords.nameMatches($0.name ?? "", text) }
+        return await run(text, region: around, filter: MKPointOfInterestFilter(excluding: Self.neverFood)).filter { SearchWords.nameMatches($0.name ?? "", text) }
     }
 
     /// Spots Apple lists only in Arabic, by an English spelling of the name. Nothing where signs aren't in Arabic.

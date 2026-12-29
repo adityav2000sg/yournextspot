@@ -323,7 +323,7 @@ struct TripBuildView: View {
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
             } else if let c = scene.at {
                 Text(c.name).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 0 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)

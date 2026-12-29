@@ -103,6 +103,8 @@ struct MomentView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded(.down) } action: { _, h in room = h }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
+        // Off the very top, so what scrolls stops below the clock instead of running through it.
+        .padding(.top, 1)
         .safeAreaInset(edge: .bottom) { buttons }
         .foregroundStyle(Ember.paper)
         .background { light }

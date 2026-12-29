@@ -45,8 +45,8 @@ struct SaveToListSheet: View {
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
             .background(Theme.ground)
-            .navigationTitle("Save \(place.name) to…")
-            .toolbar { ToolbarItem(placement: .principal) { Text("Save \(place.name) to…").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
+            .navigationTitle("Save to a list")
+            .toolbar { ToolbarItem(placement: .principal) { Text("Save to a list").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader) } }
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
@@ -468,8 +468,10 @@ struct ListSpotRow: View {
     }
 
     private var what: String {
-        let area = (place.areaName ?? place.area).ifEmpty(place.city)
-        return [loc(place.realCuisine ?? place.experience.single), area].filter { !$0.isEmpty }.joined(separator: ", ")
+        // As in Your spots: "Italian restaurant in Keong Saik".
+        var p = place
+        p.area = place.areaName ?? place.area
+        return p.kindLine
     }
 
     /// "Open until 11 PM", from OpenStreetMap hours already cached; nil when there aren't any.

@@ -610,6 +610,33 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual((visits(ben).first?["answers"] as? [String: Any])?["cost"] as? String, "S$70")
     }
 
+    /// Ana split it with Yan, who isn't on Chili, and the split is only on her phone. A link sent from Edit shares the visit:
+    /// the split goes along, and saving without touching it leaves it there.
+    func testALinkSentFromEditKeepsTheSplit() {
+        log(ana, Self.cafe, with: ["Yan"], tag: [])
+        editBill(as: ana, "Tanjong Beans")
+        type("80", into: app.textFields["cost"])
+        type("50", into: app.textFields["share.You"])
+        XCTAssertEqual(share("Yan"), "30.00")
+        app.buttons["Save changes"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
+        sleep(2)
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.textFields["share.You"])
+        XCTAssertEqual(outings(ana).count, 0, "Shared before the link, so this didn't check a split that's only on the phone")
+        reach(app.buttons.matching(identifier: "Invite Yan")).tapWhenReady()
+        app.buttons["Copy link"].tapWhenReady()
+        until("the split sent along with the link") { self.savedShares(self.ana).sorted() == [30, 50] }
+        app.buttons["Save changes"].tapWhenReady()
+        XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
+        sleep(3)
+        XCTAssertEqual(savedShares(ana).sorted(), [30, 50])
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.textFields["share.You"])
+        XCTAssertEqual(share("You"), "50.00"); XCTAssertEqual(share("Yan"), "30.00")
+        shot("the split after the link")
+    }
+
     /// Nobody else's rating to turn over: Ana deletes hers while Ben has the question open. His is saved and nothing comes up.
     func testNoRevealWhenNobodyElseHasRated() {
         let key = log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])

@@ -30,7 +30,7 @@ struct AddPlaceSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Name")).accessibilityAddTraits(.isHeader)
                         TextField("Name", text: $name)
@@ -81,7 +81,7 @@ struct AddPlaceSheet: View {
                     Hairline()
                     EmberButton(title: String(localized: "Add"), icon: "mappin.and.ellipse") { Task { await add() } }
                         .disabled(!ready).opacity(ready ? 1 : 0.5)
-                        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+                        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 12)
                 }
                 .background(Theme.ground)
             }

@@ -414,7 +414,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     private func run(_ text: String, region: MKCoordinateRegion?, filter: MKPointOfInterestFilter = PlaceSearch.foodFilter) async -> [MKMapItem] {
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = text
+        // A bullet or bar between words throws Apple off: "鱼汤•板面" finds only a namesake across town, "鱼汤 板面" the one next door.
+        request.naturalLanguageQuery = text.replacingOccurrences(of: "[\u{2022}\u{00B7}\u{30FB}\u{FF5C}|]", with: " ", options: .regularExpression)
         if let region { request.region = region }
         request.resultTypes = .pointOfInterest
         request.pointOfInterestFilter = filter

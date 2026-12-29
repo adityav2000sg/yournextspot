@@ -92,6 +92,9 @@ model User {
   // Public account: friends see your visit photos and can open your friend list from your Passport (and ask your
   // friends to be friends). Private: no photos, and only how many friends you have. Setting it sets sharePhotos; sharePhotos alone (older apps) never makes an account public.
   publicProfile          Boolean         @default(false)
+  // Accounts like Instagram's (lib/follows.ts): "public" (anyone on Chili sees your visits and can follow you) or
+  // "private" (you say yes to each follower). Null: they haven't chosen, so only friends see anything, as before.
+  account                String?
   // "Sign out everywhere": every sign-in issued before this stops working.
   tokensValidAfter       DateTime?
   homeCity               String?
@@ -155,6 +158,8 @@ model User {
   blocksReceived         BlockedUser[]   @relation("Blocked")
   friendRequestsSent     Friendship[]    @relation("FriendRequester")
   friendRequestsReceived Friendship[]    @relation("FriendAddressee")
+  following              Follow[]        @relation("Follower")
+  followers              Follow[]        @relation("Followee")
   lists                  PlaceList[]
   reportsAgainst         ContentReport[] @relation("ReportedUser")
   calendarHides          CalendarHide[]
@@ -390,6 +395,20 @@ model Friendship {
 
   @@unique([requesterId, addresseeId])
   @@index([addresseeId])
+}
+
+/// One person following another, one way. Following each other is a Friendship, never two of these, so everything
+/// that reads friends (and every older app) is untouched. See lib/follows.ts.
+model Follow {
+  follower   User         @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followerId String
+  followee   User         @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+  followeeId String
+  status     FriendStatus @default(pending)
+  createdAt  DateTime     @default(now())
+
+  @@id([followerId, followeeId])
+  @@index([followeeId, status])
 }
 
 /// Native app lists ("Date night", "Fancy-ish"). Places are snapshots of Apple Maps places.

@@ -3,7 +3,7 @@ import { z } from "zod";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { Prisma } from "@prisma/client";
+import { Prisma, type VisitEntry } from "@prisma/client";
 import { env, canEmailAnyone, hasEmail, hasR2 } from "../env.js";
 import { isPro } from "../lib/appStore.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
@@ -17,6 +17,7 @@ import { visitDishes } from "../lib/dishes.js";
 import { exchangeCode, openToken, revokeToken, sealToken } from "../lib/appleRevoke.js";
 import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
+import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
 import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
 import { markActive } from "../lib/growth.js";
@@ -33,7 +34,7 @@ import { validInviteKey, inviteKey } from "../lib/inviteKey.js";
 import { MIN_SHARED, compareTaste, pickTwin, sharedPlaces, type TasteMatch } from "../lib/tasteTwin.js";
 import { appVersionStatus, minAppVersion } from "../lib/appVersion.js";
 import { fxTable } from "../lib/fx.js";
-import { ALERT_GROUPS, hasPush, pushFriendEvent, pushToUser, type AlertGroup } from "../lib/push.js";
+import { ALERT_GROUPS, hasPush, pushFollowEvent, pushFriendEvent, pushToUser, type AlertGroup } from "../lib/push.js";
 import { firstOf, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
@@ -119,7 +120,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; cardFinish?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; cardFinish?: string | null; account?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -141,6 +142,8 @@ function serializeMe(user: {
     leaderboards: user.leaderboards ?? true,
     // Public: friends see your visit photos and your friend list. Private: neither, only your friend count.
     publicProfile: user.publicProfile ?? false,
+    // "public" or "private", the Instagram way (lib/follows.ts). Null: not chosen, so friends only, as before.
+    account: asAccount(user.account),
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -398,8 +401,13 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   const invitedCount = await invitedCountOf(user.id).catch((e) => { console.error("invitedCount failed", e); return undefined; });
   // Friends who loved somewhere because of this person (GET /because-of-you has the list).
   const ledCount = await countLed(user.id).catch((e) => { console.error("ledCount failed", e); return undefined; });
-  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, ledCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
+  // Followers and following, with friends in both. Same rule: a failure keeps the numbers the app had.
+  const people = await Promise.all([followerIds(user.id), followingIds(user.id)])
+    .then(([a, b]) => ({ followerCount: a.length, followingCount: b.length })).catch((e) => { console.error("follow counts failed", e); return {}; });
+  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), ...people, invitedCount, ledCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
 });
+
+const accountTries = slidingWindow(10, 24 * 3_600_000, "native.accountTries"); // switching public and private
 
 nativeRouter.patch("/me", requireAuth, async (req, res) => {
   const body = z.object({
@@ -411,6 +419,8 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     shareSpend: z.boolean().optional(),
     leaderboards: z.boolean().optional(),
     publicProfile: z.boolean().optional(),
+    // Apps with following: chosen on a screen that says who will see what.
+    account: z.enum(["public", "private"]).optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
     dietary: z.array(z.enum(DIETARY)).max(DIETARY.length).optional(),
     username: z.string().trim().max(40).optional(),
@@ -442,6 +452,20 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   if (giftSeen) data.giftSeenAt = new Date();
   // Public/private sets photos too. An older app's photo switch changes photos only, never the friend list.
   if (data.publicProfile !== undefined) data.sharePhotos = data.publicProfile;
+  // An older app on another phone says Private: a public account closes too. Its Public only ever meant friends.
+  if (data.publicProfile === false && !data.account) {
+    await prisma.user.updateMany({ where: { id: me(req).userId, account: "public" }, data: { account: "private" } });
+  }
+  if (data.account) {
+    const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { account: true } });
+    if (cur?.account !== data.account) {
+      if (!accountTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
+      // Whoever may see your visits sees the photos on them and your lists of people, as on Instagram.
+      data.publicProfile = true;
+      data.sharePhotos = true;
+      if (data.account === "public") data.shareVisits = true;
+    }
+  }
   let user;
   try {
     // A new name only goes on while it's still unlocked, so two phones confirming at once can't both win.
@@ -450,6 +474,9 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     if (data.username && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return res.status(409).json({ error: "Your username is set for good.", code: "usernameLocked" });
     if (isDuplicate(e)) return res.status(409).json({ error: "That username is taken. Try another." });
     throw e;
+  }
+  if (data.account === "public") {
+    for (const id of await acceptEveryone(user.id)) void pushFollowEvent(id, user.id, "followYes");
   }
   // A newcomer who just told us their name can now be announced to friends who have them in their contacts.
   if (body.data.displayName) void notifyContactsJoined(user.id);
@@ -496,7 +523,9 @@ nativeRouter.get("/avatar/:userId", requireAuth, async (req, res) => {
     const friends = await prisma.friendship.findFirst({
       where: { status: "accepted", OR: [{ requesterId: viewer, addresseeId: owner }, { requesterId: owner, addresseeId: viewer }] },
     });
-    if (!friends && !(await seesThroughFriend(viewer, owner))) return res.status(404).end();
+    // Once someone has chosen public or private, their name and photo show to anyone on Chili, as on Instagram.
+    const chosen = !friends && (await prisma.user.findFirst({ where: { id: owner, account: { not: null }, bannedAt: null }, select: { id: true } }));
+    if (!friends && !chosen && !(await seesThroughFriend(viewer, owner))) return res.status(404).end();
   }
   const row = await prisma.avatar.findUnique({ where: { userId: owner } });
   if (!row) return res.status(404).end();
@@ -863,7 +892,7 @@ function tasteSummary(m: TasteMatch) {
   };
 }
 
-function person(u: { id: string; displayName: string | null; avatarAt?: Date | null; username?: string | null }) {
+export function person(u: { id: string; displayName: string | null; avatarAt?: Date | null; username?: string | null }) {
   return { id: u.id, name: u.displayName ?? "Friend", avatarVersion: u.avatarAt ? u.avatarAt.getTime() : null, ...(u.username ? { username: u.username } : {}) };
 }
 
@@ -1046,6 +1075,15 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   const friendCount = await prisma.friendship.count({ where: { status: "accepted", OR: [{ requesterId: other }, { addresseeId: other }] } });
   const account = { publicProfile: friend.publicProfile, friendCount, muted: (await mutedIds(userId)).has(other) };
   if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false, ...account });
+  res.json({ friend: person(friend), sharing: true, ...account, ...(await passportFor(userId, friend, "friend", req.query.tz)) });
+});
+
+/**
+ * Someone's numbers, cities, type, favourites and visits, for a viewer who may see them. Friends get the day of each
+ * visit. A follower or a stranger gets only the month, and nothing else that would say when.
+ */
+export async function passportFor(userId: string, owner: { id: string; timeZone: string | null }, near: Closeness, tz: unknown) {
+  const other = owner.id, close = near === "friend" || near === "self";
 
   // `all` for how many places and when; what they thought only from the ones that aren't sealed (lib/sealed.ts).
   const [all, sealedRows, mine] = await Promise.all([
@@ -1058,14 +1096,12 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   // "You've both been": only on this friend's page, every place the two of you have logged.
   const both = sharedPlaces(mine, visits);
   // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
-  const { a, creds } = await archetypeFor(other, validTimeZone(friend.timeZone) ?? "UTC", { forOthers: true });
-  res.json({
-    friend: person(friend),
-    sharing: true,
-    ...account,
-    stats: profileStats(all, new Date(), safeTimeZone(req.query.tz)),
+  const { a, creds } = await archetypeFor(other, validTimeZone(owner.timeZone) ?? "UTC", { forOthers: true });
+  const stats = profileStats(all, new Date(), safeTimeZone(tz));
+  return {
+    stats: close ? stats : { ...stats, since: stats.since && `${stats.since.slice(0, 7)}-01T00:00:00.000Z` },
     cities: cityBreakdown(all),
-    type: { key: a.key, name: a.title, card: cardFor(a.key), creds: creds.slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
+    type: { key: a.key, name: a.title, card: cardFor(a.key), creds: (close ? creds : []).slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
     favourites: favouritePlaces(visits, 12).map(visitPlace),
     // How close your verdicts are on the places you've both been, and why (both loved, where you split).
     taste: tasteSummary(compareTaste(mine, visits)),
@@ -1076,7 +1112,7 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
       theirs: b.theirs.verdict,
       myVisits: b.myCount,
       theirVisits: b.theirCount,
-      lastAt: b.at,
+      ...(close ? { lastAt: b.at } : {}),
     })),
     visits: all.slice(0, 300).map((v) => ({
       visitId: v.id,
@@ -1084,11 +1120,10 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
       place: serializeVisit(v).place,
       verdict: v.verdict,
       note: v.note,
-      visitDate: v.visitDate,
-      createdAt: v.createdAt,
+      ...(close ? { visitDate: v.visitDate, createdAt: v.createdAt } : { month: monthOf(v.visitDate) }),
     })),
-  });
-});
+  };
+}
 
 /**
  * A friend's friends, so you can ask them to be friends too (like Instagram). Only for an accepted friend with a public
@@ -1144,6 +1179,12 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
     prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: other, verdict: { not: null }, justMe: false } }),
   ]);
   if (!friend || !link || blocked.has(other) || !friend.shareVisits || !v) return notFound();
+  res.json({ friend: person(friend), visit: await takeFor(userId, friend, v, "friend") });
+});
+
+/** One visit as `userId` may see it. Who they went with and what they paid are for friends alone, never a follower. */
+export async function takeFor(userId: string, friend: { id: string; sharePhotos: boolean; shareCompany: boolean; shareSpend: boolean }, v: VisitEntry, near: Closeness) {
+  const other = friend.id, close = near === "friend" || near === "self";
   const answers = (v.answers ?? {}) as Record<string, unknown>;
   const text = (k: string) => (typeof answers[k] === "string" ? (answers[k] as string).trim() : "");
   const media = friend.sharePhotos && v.clientKey && hasR2
@@ -1155,30 +1196,27 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
     ? await prisma.outingMember.findFirst({ where: { outingId: v.outingId, userId, status: { in: ["invited", "joined"] } }, select: { outingId: true, status: true, createdAt: true } })
     : null;
   // What they saw and where, remembered so "because of you" is only ever true. Not a visit they were both at.
-  if (!together) void noteTakeSeen(userId, v).catch((e) => console.warn("Take not noted:", (e as Error).message));
-  res.json({
-    friend: person(friend),
-    visit: {
-      ...social,
-      visitId: v.id,
-      ...(together ? { outingId: together.outingId, withYou: true, ...(isSealed(together) ? { sealed: true } : {}) } : {}),
-      place: serializeVisit(v).place,
-      verdict: v.verdict,
-      visitDate: v.visitDate,
-      moment: v.moment,
-      vibes: v.vibes,
-      ...visitDishes(answers),
-      note: v.note,
-      ...(friend.shareCompany && v.withNames.length ? { withNames: v.withNames } : {}),
-      ...(friend.shareSpend && (text("cost") || text("costTable")) ? { spend: text("cost") || text("costTable") } : {}),
-      media: await Promise.all(media.map(async (p) => ({
-        id: p.id, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType, url: await downloadUrl(p.objectKey),
-      }))),
-      // So the app can say why there are no photos: none taken, or not shared.
-      photosShared: friend.sharePhotos,
-    },
-  });
-});
+  if (!together && close) void noteTakeSeen(userId, v).catch((e) => console.warn("Take not noted:", (e as Error).message));
+  return {
+    ...social,
+    visitId: v.id,
+    ...(together ? { outingId: together.outingId, withYou: true, ...(isSealed(together) ? { sealed: true } : {}) } : {}),
+    place: serializeVisit(v).place,
+    verdict: v.verdict,
+    ...(close ? { visitDate: v.visitDate } : { month: monthOf(v.visitDate) }),
+    moment: v.moment,
+    vibes: v.vibes,
+    ...visitDishes(answers),
+    note: v.note,
+    ...(close && friend.shareCompany && v.withNames.length ? { withNames: v.withNames } : {}),
+    ...(close && friend.shareSpend && (text("cost") || text("costTable")) ? { spend: text("cost") || text("costTable") } : {}),
+    media: await Promise.all(media.map(async (p) => ({
+      id: p.id, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType, url: await downloadUrl(p.objectKey),
+    }))),
+    // So the app can say why there are no photos: none taken, or not shared.
+    photosShared: friend.sharePhotos,
+  };
+}
 
 // Guessing friend codes or sweeping the user base by contact hashes: a person needs a handful of these a day, not hundreds.
 const inviteTries = slidingWindow(20, 3_600_000, "native.inviteTries");        // 20 codes an hour
@@ -1252,9 +1290,10 @@ nativeRouter.post("/friends/invite", requireAuth, async (req, res) => {
 });
 
 /** Asks `other` to be friends, or says yes if they already asked. "friends" or "requested". */
-async function requestOrAccept(userId: string, other: string): Promise<"friends" | "requested"> {
+export async function requestOrAccept(userId: string, other: string): Promise<"friends" | "requested"> {
   const theirs = await prisma.friendship.updateMany({ where: { requesterId: other, addresseeId: userId, status: "pending" }, data: { status: "accepted" } });
   if (theirs.count > 0) {
+    await clearFollows(userId, other);
     void pushFriendEvent(other, userId, "yes");
     return "friends";
   }
@@ -1324,6 +1363,7 @@ nativeRouter.post("/friends/:userId/accept", requireAuth, async (req, res) => {
     data: { status: "accepted" },
   });
   if (r.count === 0) return res.status(404).json({ error: "That request is no longer open." });
+  await clearFollows(userId, req.params.userId);
   void pushFriendEvent(req.params.userId, userId, "yes");
   res.status(204).end();
 });
@@ -1333,6 +1373,7 @@ nativeRouter.delete("/friends/:userId", requireAuth, async (req, res) => {
   await prisma.friendship.deleteMany({
     where: { OR: [{ requesterId: userId, addresseeId: req.params.userId }, { requesterId: req.params.userId, addresseeId: userId }] },
   });
+  await clearFollows(userId, req.params.userId);
   res.status(204).end();
 });
 
@@ -1347,6 +1388,13 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
   // Muted friends leave your feed (they aren't told).
   const muted = await mutedIds(userId);
   const friendIds = rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)).filter((id) => !blocked.has(id) && !muted.has(id));
+  // ?following=1 (apps with following): everyone you follow, not only friends. Those get a month, never a day.
+  const friendSet = new Set(friendIds);
+  if (req.query.following === "1") {
+    const more = (await followingIds(userId)).filter((id) => !friendSet.has(id) && !blocked.has(id) && !muted.has(id));
+    const banned = new Set((await prisma.user.findMany({ where: { id: { in: more }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
+    friendIds.push(...more.filter((id) => !banned.has(id)));
+  }
   const before = typeof req.query.before === "string" ? new Date(req.query.before) : undefined;
   const PAGE = 40;
   const visits = await prisma.visitEntry.findMany({
@@ -1375,8 +1423,7 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
       place: serializeVisit(v).place,
       verdict: v.verdict,
       note: v.note,
-      visitDate: v.visitDate,
-      createdAt: v.createdAt,
+      ...(friendSet.has(v.userId) ? { visitDate: v.visitDate, createdAt: v.createdAt } : { month: monthOf(v.visitDate) }),
       ...(v.outingId && mine.has(v.outingId) ? { outingId: v.outingId, withYou: true, ...(isSealed(mine.get(v.outingId)) ? { sealed: true } : {}) } : {}),
     })),
     // Older posts: pass this back as ?before=. Null at the end.
@@ -1451,6 +1498,13 @@ nativeRouter.post("/blocks/:userId", requireAuth, async (req, res) => {
       where: { OR: [{ requesterId: userId, addresseeId: other }, { requesterId: other, addresseeId: userId }] },
     }),
   ]);
+  await clearFollows(userId, other);
+  // As on Instagram, once you've chosen an account: their likes and comments go from your visits, and yours from theirs.
+  const mine = await prisma.user.findUnique({ where: { id: userId }, select: { account: true } });
+  if (mine?.account) {
+    const pair = { OR: [{ userId, visit: { userId: other } }, { userId: other, visit: { userId } }] };
+    await prisma.$transaction([prisma.visitChili.deleteMany({ where: pair }), prisma.visitComment.deleteMany({ where: pair })]);
+  }
   res.status(204).end();
 });
 

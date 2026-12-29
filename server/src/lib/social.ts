@@ -20,6 +20,13 @@ export async function mutedIds(userId: string): Promise<Set<string>> {
  * True when this made them friends (they weren't already), so the other side is told once.
  */
 export async function befriend(a: string, b: string): Promise<boolean> {
+  const made = await joinPair(a, b);
+  // Friends follow each other, so any one-way following between them is spent (lib/follows.ts).
+  await prisma.follow.deleteMany({ where: { OR: [{ followerId: a, followeeId: b }, { followerId: b, followeeId: a }] } });
+  return made;
+}
+
+async function joinPair(a: string, b: string): Promise<boolean> {
   const pair = { OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] };
   const updated = await prisma.friendship.updateMany({ where: { ...pair, status: "pending" }, data: { status: "accepted" } });
   if (updated.count > 0) return true;

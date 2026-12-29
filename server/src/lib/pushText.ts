@@ -78,6 +78,28 @@ export const pushText = {
     "pt-PT": { title: `${who} adicionou-te no Chili`, body: n === 1 ? "Entrou com o teu convite. É a primeira pessoa que trazes." : `Entrou com o teu convite. Já trouxeste ${n} pessoas.` },
     pl: { title: `${who} dodał(a) cię w Chili`, body: n === 1 ? "To pierwsza osoba z twojego zaproszenia." : `Dołączył(a) z twojego zaproszenia. Liczba osób od ciebie: ${n}.` },
   }, l),
+  /** Accounts like Instagram's: only sent to people who've chosen public or private, so their app knows these. */
+  followed: (who: string, l: Lang) => pick({
+    en: { title: `${who} started following you`, body: "Follow back and you're friends." },
+    es: { title: `${who} ha empezado a seguirte`, body: "Síguele tú también y seréis amigos." },
+    "pt-BR": { title: `${who} começou a seguir você`, body: "Siga de volta e vocês viram amigos." },
+    "pt-PT": { title: `${who} começou a seguir-te`, body: "Segue também e ficam amigos." },
+    pl: { title: `${who} zaczyna cię obserwować`, body: "Odwzajemnij, a zostaniecie znajomymi." },
+  }, l),
+  followRequest: (who: string, l: Lang) => pick({
+    en: { title: `${who} wants to follow you`, body: "Say yes and they'll see your spots." },
+    es: { title: `${who} quiere seguirte`, body: "Acepta y verá tus sitios." },
+    "pt-BR": { title: `${who} quer seguir você`, body: "Aceite e essa pessoa vai ver seus lugares." },
+    "pt-PT": { title: `${who} quer seguir-te`, body: "Aceita e vai ver os teus sítios." },
+    pl: { title: `${who} chce cię obserwować`, body: "Zaakceptuj, a zobaczy twoje miejsca." },
+  }, l),
+  followYes: (who: string, l: Lang) => pick({
+    en: { title: `${who} said yes. See their spots.`, body: "You're following them now." },
+    es: { title: `${who} ha aceptado. Mira sus sitios.`, body: "Ya le sigues." },
+    "pt-BR": { title: `${who} aceitou. Veja os lugares.`, body: "Agora você segue essa pessoa." },
+    "pt-PT": { title: `${who} aceitou. Vê os sítios.`, body: "Já segues esta pessoa." },
+    pl: { title: `${who} zaakceptował(a). Zobacz miejsca.`, body: "Teraz obserwujesz tę osobę." },
+  }, l),
   joined: (name: string | null | undefined, l: Lang) => {
     const who = firstOf(name, l, { en: "Someone you know", es: "Alguien que conoces", "pt-BR": "Alguém que você conhece", "pt-PT": "Alguém que conheces", pl: "Ktoś, kogo znasz" }[l]);
     return pick({

@@ -369,7 +369,9 @@ final class AskTalk: ObservableObject {
             }
         } else {
             f.nearMe = false
-            let m = await Self.town(country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where)
+            // On a slow line Apple Maps can take minutes to say no. The server knows most cities by name, so it's asked anyway.
+            let named = country.map { "\(f.where), \(TripWords.country($0))" } ?? f.where
+            let m = await TripMaker.within(8) { await Self.town(named) }
             // A country has many cities, and one is never picked for them.
             if country == nil, let m, m.locality == nil, m.subLocality == nil, Place.cityStates[m.isoCountryCode ?? ""] == nil, m.administrativeArea == nil || m.areasOfInterest == nil && m.name == m.country {
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where in \(f.where)?"), lines: [String(localized: "Tell me the city and I'll look for votes there.")])
@@ -434,7 +436,10 @@ final class AskTalk: ObservableObject {
         if let lat, let lng {
             found = await TripMaker.lookup(s.name, b.city, CLLocationCoordinate2D(latitude: lat, longitude: lng), s.hint.flatMap { h in h.lat.flatMap { a in h.lng.map { CLLocationCoordinate2D(latitude: a, longitude: $0) } } })
         }
-        if found == nil { found = await GuideProgress.find(.init(s.name, b.city, nil, s.kind)) }
+        if found == nil {
+            let name = s.name, city = b.city, kind = s.kind
+            found = await TripMaker.within(8) { await GuideProgress.find(.init(name, city, nil, kind)) }
+        }
         // The same name in another city is another place.
         if let p = found, let lat, let lng,
            CLLocation(latitude: lat, longitude: lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) > (s.hint?.lat == nil ? 40_000 : 1_000) { return nil }

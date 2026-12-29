@@ -144,7 +144,7 @@ struct RootView: View {
                 }
                 if firstRun { setup.transition(.opacity).zIndex(1) }
                 #if !APPCLIP
-                if !firstRun, let show = news.opening { whatsNew(show).transition(.opacity).zIndex(1) }
+                if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
                 #endif
             }
         }

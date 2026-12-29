@@ -158,15 +158,16 @@ struct NewsOpening: View {
         TimelineView(.animation(paused: done)) { tl in
             let hold = show.features.first == .card && !typeReady && !still ? Self.lead : .infinity
             let t = min(hold, clock?.time(at: tl.date) ?? 0)
-            let list: Double = skipped.map { max(0, tl.date.timeIntervalSince($0)) } ?? (t - listAt)
+            // Settled: the clock has stopped, and the date it stopped on may be a frame or more behind.
+            let list: Double = done ? 9 : skipped.map { max(0, tl.date.timeIntervalSince($0)) } ?? (t - listAt)
             // Skipped: whatever was on screen goes out where it stands.
             let shown = skipped == nil ? 1 : 1 - Ease.part(list, 0, 0.22)
             ZStack {
-                NewsList(features: show.features, time: still ? 9 : list, landing: skipped == nil && !still ? show.features.last : nil, thumbs: $thumbs) { f in seen(); close(f) }
+                NewsList(features: show.features, time: still ? 9 : list, landing: skipped == nil && !still ? show.features.last : nil, insets: s.insets, thumbs: $thumbs) { f in seen(); close(f) }
                     .opacity(still ? Ease.part(list, 0, 0.3) : 1)
                     .allowsHitTesting(list > 0.5)
                     .accessibilityHidden(list <= 0)
-                if shown > 0, !still {
+                if shown > 0, !still, !done {
                     scenes(t, s).opacity(shown).allowsHitTesting(false).accessibilityHidden(true)
                 }
                 if list < 0 {
@@ -201,6 +202,7 @@ struct NewsOpening: View {
         .buttonStyle(.plain)
         .opacity(list > 0 || still ? 0 : Ease.out(t, 0.5, 0.9))
         .disabled(list > 0 || still)
+        .accessibilityHidden(list > 0 || still)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .padding(.top, s.top)
     }
@@ -305,6 +307,12 @@ struct NewsOpening: View {
     }
 }
 
+/// Fades out, and takes no taps from the moment it starts to: Home is already there underneath.
+struct FadeAway: ViewModifier {
+    let going: Bool
+    func body(content: Content) -> some View { content.opacity(going ? 0 : 1).allowsHitTesting(!going) }
+}
+
 private extension Text {
     /// Bricolage at the size of a tab's title.
     func newsHeadline() -> Text { font(Typo.display(40)).tracking(-0.5) }
@@ -352,6 +360,7 @@ enum Ease {
 /// The scenes are drawn in a 390 x 460 box, fitted above the words on any phone or iPad.
 struct NewsStage {
     let size: CGSize
+    let insets: EdgeInsets
     let top: CGFloat
     let wordsTop: CGFloat, wordsHeight: CGFloat
     let k: CGFloat
@@ -359,6 +368,7 @@ struct NewsStage {
 
     init(size inner: CGSize, insets: EdgeInsets, words: CGFloat) {
         size = CGSize(width: inner.width + insets.leading + insets.trailing, height: inner.height + insets.top + insets.bottom)
+        self.insets = insets
         top = insets.top
         wordsHeight = min(words, size.height * 0.42)
         let room = max(200, size.height - insets.top - 40 - wordsHeight - max(insets.bottom, 12))
@@ -625,6 +635,9 @@ private struct NewsList: View {
     let time: Double
     /// The scene whose picture is still flying to its row: the row leaves room for it.
     let landing: NewsFeature?
+    /// The film fills the whole screen, edge to edge, so the list keeps clear of the clock and the home bar itself. Handed
+    /// down, never asked of the window: that lays the screen out again halfway through drawing it, and the list froze.
+    let insets: EdgeInsets
     @Binding var thumbs: [NewsFeature: CGRect]
     let open: (NewsFeature?) -> Void
 
@@ -650,13 +663,7 @@ private struct NewsList: View {
                 .padding(.horizontal, 28).padding(.bottom, 12).frame(maxWidth: 560)
                 .opacity(q).offset(y: 16 * (1 - q))
         }
-        .safeAreaPadding(Self.insets)
-    }
-
-    /// The film fills the whole screen, edge to edge, so the list keeps clear of the clock and the home bar itself.
-    @MainActor private static var insets: EdgeInsets {
-        let w = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets ?? .zero
-        return EdgeInsets(top: w.top, leading: w.left, bottom: w.bottom, trailing: w.right)
+        .safeAreaPadding(insets)
     }
 
     private func row(_ f: NewsFeature, _ q: Double) -> some View {
@@ -676,7 +683,6 @@ private struct NewsList: View {
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, 12).contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 

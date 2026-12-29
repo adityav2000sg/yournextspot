@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// The moment someone goes Pro (GoingPro.swift): a gift is held open and ends on what's new, a purchase carries on, and Home answers afterwards.
 final class GoingProUITests: XCTestCase {
@@ -72,11 +73,15 @@ final class GoingProUITests: XCTestCase {
         app.tabBars.buttons["Passport"].tap(); sleep(2); look("passport with pro")
     }
     /// The offer, bought from Settings with sample prices: the moment, then icons, then finishes.
-    func testFromTheOffer() {
+    func testFromTheOffer() throws {
+        // Without this the App Store's own sheet waits for a tap.
+        let store = try SKTestSession(configurationFileNamed: "ChiliPro")
+        store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
+        defer { store.clearTransactions() }
         app.launchArguments = ["-demo", "-onboarded", "YES", "-profile", "-paywall"]; app.launch()
         let buy = app.buttons["Try a week free"]
         XCTAssertTrue(buy.waitForExistence(timeout: 25)); sleep(1); look("offer"); buy.tap()
-        XCTAssertTrue(go.waitForExistence(timeout: 25)); sleep(1); go.tap()
+        XCTAssertTrue(go.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); go.tap()
         XCTAssertTrue(app.staticTexts["Make it yours."].waitForExistence(timeout: 8)); look("welcome")
         app.buttons["Next: your card"].tap()
         XCTAssertTrue(app.staticTexts["Pick your finish."].waitForExistence(timeout: 8)); sleep(1); look("finishes")

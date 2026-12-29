@@ -311,11 +311,34 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual(o["id"] as? String, invites(cleo).first?["id"] as? String)
         let parts = (o["bill"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
         XCTAssertEqual(Set(parts.compactMap { $0["userId"] as? String }), [ana.id, cleo.id], "Zed's share isn't Cleo's: \(parts)")
-        // And on Ana's phone, opened again.
-        openVisit(as: ana, "Tanjong Beans", moment: nil)
-        onceEach([cleo.first]); neverAStranger()
-        XCTAssertFalse(app.staticTexts["Zed"].exists, "Zed is still there beside Cleo")
-        shot("Cleo, not Zed")
+        XCTAssertEqual(savedShares(ana), [40.5, 40.5])
+        // On Ana's phone it's Cleo everywhere: opened again with the copy it saved as Zed, then on a new phone.
+        for fresh in [false, true] {
+            let phone = fresh ? "new phone" : "same phone"
+            if fresh { open(as: ana, "-visits") } else {
+                app.terminate()
+                app.launchArguments = app.launchArguments.filter { $0 != "-freshStart" } + ["-visits"]
+                app.launch()
+            }
+            toVisit("Tanjong Beans", moment: nil)
+            onceEach([cleo.first]); neverAStranger(); nobodyCalled("Zed", phone)
+            shot("Cleo came, \(phone)")
+            let bill = find(app.staticTexts["The bill"]).frame.minY
+            XCTAssertEqual(app.staticTexts.matching(identifier: cleo.first).allElementsBoundByIndex.filter { $0.frame.minY > bill }.count, 1, "Cleo isn't on the bill once, \(phone)")
+            XCTAssertEqual(app.staticTexts.matching(identifier: "S$40.50").allElementsBoundByIndex.filter { $0.frame.minY > bill }.count, 2)
+            shot("the bill, \(phone)")
+            app.buttons["Edit"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.buttons["Save changes"].waitForExistence(timeout: 8)); sleep(2)
+            let row = app.buttons.matching(NSPredicate(format: "label == %@", cleo.name))
+            XCTAssertEqual(row.count, 1, "Cleo is on the form \(row.count) times, \(phone)")
+            XCTAssertTrue(row.firstMatch.isSelected, "Cleo isn't ticked, \(phone)")
+            neverAStranger(); nobodyCalled("Zed", phone)
+            shot("who came on the form, \(phone)")
+            find(app.buttons["Whole table"])
+            XCTAssertTrue(app.staticTexts["Split between 2 people"].exists, "The split isn't between the two of them, \(phone)")
+            shot("the split on the form, \(phone)")
+        }
+        until("Cleo's name on Ana's saved visit") { self.visits(self.ana).first?["withNames"] as? [String] == [cleo.name] }
     }
 
     /// No Chili yet: the link pasted on the first screen, an account made, and the visit is there. Also sent before it was saved.
@@ -609,6 +632,11 @@ final class SharedVisitUITests: XCTestCase {
 
     private func openVisit(as p: Someone, _ name: String, moment: String? = "Dinner") {
         open(as: p, "-visits")
+        toVisit(name, moment: moment)
+    }
+
+    /// From every visit to this one's page.
+    private func toVisit(_ name: String, moment: String?) {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
         // The place's page, then the visit's card on it.
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
@@ -625,6 +653,12 @@ final class SharedVisitUITests: XCTestCase {
     private func neverAStranger() {
         XCTAssertFalse(app.staticTexts["Not in your friends yet"].exists, "A friend shown as a stranger")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Invite '")).firstMatch.exists, "An invite to a friend")
+    }
+
+    /// Not a name, a face or an invite, anywhere on the page.
+    private func nobodyCalled(_ name: String, _ when: String) {
+        let left = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(left, [], "\(name) is still there, \(when)")
     }
 
     private func onceEach(_ names: [String]) {

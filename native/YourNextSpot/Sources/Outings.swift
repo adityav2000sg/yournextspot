@@ -981,10 +981,14 @@ struct BillSplitEditor: View {
                     .lineLimit(1)
                 if p.stranger, let invite {
                     GuestLinkMenu(visitID: invite.visitID, name: p.label, place: invite.place, onMade: invite.onMade) { _ in
-                        (Text("Not in your friends yet").foregroundStyle(Ember.ink2) + Text(verbatim: ", ").foregroundStyle(Ember.ink2)
-                         + Text("Invite").fontWeight(.semibold).foregroundStyle(Ember.link))
-                            .font(.system(.footnote)).lineLimit(1)
-                            .frame(minHeight: 28).contentShape(Rectangle())
+                        // Beside a share there isn't always room for both on a small iPhone, and it was Invite that got cut.
+                        ViewThatFits(in: .horizontal) {
+                            Text("Not in your friends yet").foregroundStyle(Ember.ink2) + Text(verbatim: ", ").foregroundStyle(Ember.ink2)
+                                + Text("Invite").fontWeight(.semibold).foregroundStyle(Ember.link)
+                            Text("Invite").fontWeight(.semibold).foregroundStyle(Ember.link)
+                        }
+                        .font(.system(.footnote)).lineLimit(1)
+                        .frame(minHeight: 28).contentShape(Rectangle())
                     }
                     .accessibilityLabel("Invite \(p.label)")
                 }

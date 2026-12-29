@@ -120,7 +120,12 @@ struct PlacePage: View {
         .background(SwipeBack())
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(place.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
+                // A long name takes two lines, whole, rather than one tiny one.
+                ViewThatFits(in: .horizontal) {
+                    Text(place.name).font(.system(.subheadline, weight: .semibold)).lineLimit(1)
+                    Text(place.name).font(.system(.footnote, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.6)
+                }
+                .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
             HeroBarItem(placement: .topBarLeading) {
                 Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero) }

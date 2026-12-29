@@ -1159,7 +1159,7 @@ struct LogVisitView: View {
                     ForEach(strangers, id: \.self) { n in
                         GuestLinkMenu(visitID: invite.visitID, name: n, place: invite.place, onMade: invite.onMade) { _ in
                             Label("Invite \(FirstName.of(n, beside: with))", systemImage: "paperplane.fill")
-                                .scaledFont(15, .semibold).foregroundStyle(spot.experience.textColor)
+                                .scaledFont(15, .semibold).foregroundStyle(Ember.link)
                                 .frame(minHeight: 44).contentShape(Rectangle())
                         }
                     }

@@ -92,7 +92,8 @@ struct MomentView: View {
             .padding(.top, 8)
             .readableColumn()
         }
-        .onScrollGeometryChange(for: CGFloat.self) { ($0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom).rounded() } action: { _, h in room = h }
+        // Already without the clock and the buttons: taking the insets off as well counted them twice.
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded(.down) } action: { _, h in room = h }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) { buttons }

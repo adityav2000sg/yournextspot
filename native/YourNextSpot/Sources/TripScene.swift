@@ -197,17 +197,24 @@ final class TripFaces {
     }
 }
 
-/// A spot as a round picture: theirs, or its kind on a flat colour.
+/// A spot as a round picture: theirs, the one the rest of the app shows for it, or its kind on a flat colour.
 struct TripFace: View {
     let spot: TripSpot
     var size: CGFloat = 52
     @State private var image: UIImage?
+    private var place: Place { Place(id: spot.id, name: spot.name, experience: Experience(rawValue: spot.kind) ?? .restaurant, cuisine: "", area: "", lat: spot.lat, lng: spot.lng) }
     var body: some View {
         Group {
-            if let i = image ?? TripFaces.shared.ready(spot.id) { Image(uiImage: i).resizable() } else { TripKind(kind: spot.kind) }
+            if let i = image ?? TripFaces.shared.ready(spot.id) { Image(uiImage: i).resizable().scaledToFill().clipShape(Circle()) } else { TripKind(kind: spot.kind) }
         }
         .frame(width: size, height: size)
-        .task(id: spot.id) { if let f = spot.photo, TripFaces.shared.ready(spot.id) == nil { image = await TripFaces.shared.image(spot.id, f) } }
+        .task(id: spot.id) {
+            guard TripFaces.shared.ready(spot.id) == nil else { return }
+            if let f = spot.photo { image = await TripFaces.shared.image(spot.id, f) }
+            #if !APPCLIP
+            if image == nil { image = await PlaceImages.shared.image(for: place, size: CGSize(width: 168, height: 168)) }
+            #endif
+        }
         .accessibilityHidden(true)
     }
 }

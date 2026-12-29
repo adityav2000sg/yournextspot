@@ -540,10 +540,9 @@ private struct AskBareCard: View {
     let kind: Experience
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            // design-ok: art on the shape, drawn at a fixed size (KindLight takes over when the polish branch is in)
-            switch kind { case .restaurant: Ember.c(0xA3172B); case .coffee: Ember.c(0xD08A1E); case .bar: Ember.c(0x2F6B3C) }
+            KindLight(kind: kind, words: CGRect(x: 0, y: 110, width: 320, height: 180))
             Text(name).font(Typo.fixedDisplay(name.count > 26 ? 34 : name.count > 14 ? 42 : 54)).tracking(-1.2)   // design-ok: art on the shape, drawn at a fixed size
-                .foregroundStyle(kind == .coffee ? Ember.c(0x1E1A16) : .white)   // design-ok: art on the shape, drawn at a fixed size
+                .foregroundStyle(.white)
                 .minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(24)
         }
     }

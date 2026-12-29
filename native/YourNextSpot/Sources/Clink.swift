@@ -200,7 +200,7 @@ struct ClinkView: View {
         }
         .alwaysDarkScreen()
         .overlay(alignment: .topLeading) {
-            CloseButton { link.stop(); dismiss() }.padding(16)
+            IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { link.stop(); dismiss() }.padding(.horizontal, Theme.margin).padding(.top, 8)
         }
         .onAppear { link.start(); pulse = !still }
         .onDisappear { link.stop() }

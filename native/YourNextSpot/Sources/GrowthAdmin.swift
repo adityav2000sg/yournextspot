@@ -377,6 +377,7 @@ struct GrowthAdminView: View {
             .animation(Weight.fade, value: report == nil)
         }
         .background(Theme.ground)
+        .solidTopEdge()
         .navigationTitle("Growth")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

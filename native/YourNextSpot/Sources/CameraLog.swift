@@ -32,7 +32,7 @@ struct CameraLogView: View {
                 .accessibilityLabel("Camera")
             VStack(spacing: 0) {
                 HStack {
-                    CloseButton { dismiss() }
+                    IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44, overImagery: true) { dismiss() }
                     Spacer()
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 8)

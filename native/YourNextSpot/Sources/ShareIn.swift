@@ -277,7 +277,7 @@ struct ShareInSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
-                    CloseButton { dismiss() }
+                    IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }
                     Text(SpotFinder.shown(model.source)).font(.subheadline.weight(.semibold)).foregroundStyle(Ember.kicker)
                     Spacer(minLength: 0)
                 }

@@ -77,7 +77,7 @@ private struct IconLook: View {
     @State private var bought = false
     var body: some View {
         VStack(spacing: 20) {
-            HStack { CloseButton { dismiss() }; Spacer() }
+            HStack { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { dismiss() }; Spacer() }
             IconPreview(name: choice.preview, corner: 32).frame(width: 136, height: 136).accessibilityHidden(true)
             HStack(spacing: 10) {
                 Text(choice.name).typo(.section).foregroundStyle(Ember.ink)

@@ -9,6 +9,7 @@ Checked in Sources/ (the phone app and the App Clip):
   text      SF text that isn't 17, 15, 13 or 11
   gap       a spacing or padding that isn't 4, 8, 12, 16, 20, 24, 32 or 48
   bleed     a sideways bleed that isn't -Theme.margin, so an edge misses everything above it
+  close     CloseButton outside a toolbar, where iOS 26 draws it as a word instead of an X
   tracking  letters squeezed by hand: tracking belongs to the title step
   hex       a colour written in place instead of a token
   ink3      words in Ember.ink3 (2.6:1 on cream): shapes only
@@ -201,6 +202,8 @@ def check(sw):
                 if abs(n) not in GAPS: yield "gap", x.start(), f"{x.group(1)} {n:g}"
     for x in re.finditer(r"\.padding\(\s*\.(horizontal|leading|trailing)\s*,\s*(-\s*\d+)", m):
         yield "bleed", x.start(), f"{x.group(1)} {x.group(2)}"
+    for x in re.finditer(r"\bCloseButton\s*[({]", m):
+        if "ToolbarItem" not in m[max(0, x.start() - 200):x.start()]: yield "close", x.start(), "CloseButton outside a toolbar"
     for x in re.finditer(r"\.(tracking|kerning)\(", m):
         yield "tracking", x.start(), sw.args(x.end() - 1)
     for x in re.finditer(r"\b0x[0-9A-Fa-f]{6}\b|Color\(red:", m):

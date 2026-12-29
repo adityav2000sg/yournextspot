@@ -612,7 +612,7 @@ struct CrewView: View {
                 ForEach(c.list) { item in listRow(item, c) }
                 Button { adding = true } label: {
                     EmberRowLabel(icon: "plus", title: String(localized: "Add a place"),
-                                  subtitle: c.list.isEmpty ? String(localized: "From your I want to go, or search for any restaurant, café or bar") : nil)
+                                  subtitle: c.list.isEmpty ? String(localized: "From your hit list, or search for any restaurant, café or bar") : nil)
                 }
                 .buttonStyle(.row)
             }
@@ -750,7 +750,7 @@ struct CrewView: View {
     }
 }
 
-// MARK: - Add a place to the crew list: from I want to go, or any search
+// MARK: - Add a place to the crew list: from your hit list, or any search
 
 struct CrewAddPlaceSheet: View {
     let crewId: String
@@ -768,11 +768,11 @@ struct CrewAddPlaceSheet: View {
                 if search.query.trimmingCharacters(in: .whitespaces).count < 2 {
                     Section {
                         if store.wantToGo.isEmpty {
-                            Text("Nothing on your I want to go yet. Search for a place instead.")
+                            Text("Nothing on your hit list yet. Search for a place instead.")
                                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).listRowBackground(emberRow)
                         }
                         ForEach(store.wantToGo) { p in row(p) }
-                    } header: { Text("From I want to go") }
+                    } header: { Text("From your hit list") }
                 } else {
                     Section {
                         if search.items.isEmpty && !search.loading {

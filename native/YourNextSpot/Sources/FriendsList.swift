@@ -204,7 +204,12 @@ struct AddFriendsSheet: View {
         .sheet(isPresented: $contacts, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
         .alert("Add a friend by code", isPresented: $entering) {
             TextField("MAYA4821", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-            Button("Send request") { let c = code; code = ""; Task { await store.acceptInvite(c) } }
+            Button("Send request") {
+                let c = code.trimmingCharacters(in: .whitespaces); code = ""
+                // A username typed here finds them all the same. Codes are a name and four digits.
+                if c.range(of: "^[^@\\s]+[0-9]{4}$", options: .regularExpression) == nil, Username.valid(Username.clean(c)) { search = Username.clean(c) }
+                else { Task { await store.acceptInvite(c) } }
+            }
             Button("Cancel", role: .cancel) { code = "" }
         } message: { Text("Their code is their name and a number, like MAYA4821, on their profile in Chili. They get a request and say yes. They don't need yours.") }
         .sessionErrors()

@@ -33,7 +33,7 @@ final class StarterModel: ObservableObject {
     }
 
     /// The city: where the phone already knows you are (never asks), else the one Home shows, else the time zone's.
-    private func whereabouts(_ store: Store) async -> (name: String, centre: CLLocationCoordinate2D?) {
+    static func whereabouts(_ store: Store) async -> (name: String, centre: CLLocationCoordinate2D?) {
         if let here = Here.shared.last,
            let pm = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: here.latitude, longitude: here.longitude)).first,
            let name = Place.cityState(country: pm.isoCountryCode ?? "", lat: here.latitude, lng: here.longitude) ?? pm.locality {
@@ -60,7 +60,7 @@ final class StarterModel: ObservableObject {
             return
         }
         #endif
-        let (name, centre0) = await whereabouts(store)
+        let (name, centre0) = await Self.whereabouts(store)
         city = name
         guard !name.isEmpty else { return }
         var centre = centre0

@@ -276,7 +276,12 @@ private extension XCUIElement {
     func waitThenTap(_ t: TimeInterval = 12) {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
-        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: t), .completed, "\(self) can't be tapped")
+        if XCTWaiter().wait(for: [x], timeout: t) != .completed {
+            // What was in the way, and whether it was only slow.
+            if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/in-the-way.png")) }
+            let more = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)], timeout: 30)
+            XCTFail("\(self) can't be tapped after \(Int(t)) s\(more == .completed ? ", but could be later" : ", nor 30 s after that")")
+        }
         // The middle, where a finger goes. tap() picks any point it thinks is free, sometimes beside the button.
         coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }

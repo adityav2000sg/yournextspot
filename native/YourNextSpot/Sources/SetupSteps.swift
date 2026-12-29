@@ -3,7 +3,7 @@ import Foundation
 /// A private count of how far first opens get: one more phone reached this screen. No account, no device id, nothing about
 /// who or where; each screen is sent once per install and never waits, retries or shows an error.
 enum SetupSteps {
-    enum Step: String, CaseIterable { case opening, places, verdicts, reveal, keep, done }
+    enum Step: String, CaseIterable { case opening, places, verdicts, reveal, keep, username, done }
     private static let key = "firstOpen.counted"
 
     static func reached(_ step: Step) {

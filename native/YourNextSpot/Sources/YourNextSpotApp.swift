@@ -151,8 +151,8 @@ struct RootView: View {
         withAnimation(.easeInOut(duration: 0.45)) { firstRun = false }
         // Home follows you when it's already allowed to (it never asks on landing), and a waiting invite shows.
         Task { await Whereabouts.shared.update(store: store); showWaitingInvite() }
-        // Joined a crew on the way in: that's where you land.
-        if router.openCrew != nil { tab = "friends" }
+        // Joined a crew or a friend on the way in: that's where you land.
+        if router.openCrew != nil || router.tab == "friends" { tab = "friends"; router.tab = nil }
     }
 
     #if !APPCLIP
@@ -498,7 +498,9 @@ struct RootView: View {
     /// The one-time photo question, a few seconds in, never over onboarding or an invite.
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
-        guard !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
+        // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
+        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, !Self.somethingOpen,
+              !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
         askPhotos = true
     }
 

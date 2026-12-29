@@ -304,7 +304,7 @@ struct FinishPicker: View {
     private var worn: String { CardWear.worn(choice, own: own ?? "newcomer") }
     private var keys: [String] {
         let mine = own.map { [$0] } ?? []
-        return mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own }
+        return (CardWear.hasFirst ? [CardWear.first] : []) + mine + (InviteLadder.hasScoville ? ["scoville"] : []) + CardFinish.typeKeys.filter { $0 != own }
     }
     private func locked(_ k: String) -> Bool { !pro.active && k != own && k != "scoville" && k != CardWear.first }
 
@@ -327,11 +327,8 @@ struct FinishPicker: View {
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
-                    // First Edition is always the one on the card, so there's nothing to swap it for.
-                    if worn != CardWear.first {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
-                            ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
-                        }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
+                        ForEach(keys, id: \.self) { k in tile(k, on: k == key) }
                     }
                     if size.isAccessibilitySize { ownIsFree }
                 }
@@ -376,7 +373,7 @@ struct FinishPicker: View {
                     .frame(maxWidth: .infinity, minHeight: 52)
             } else {
                 EmberButton(title: String(localized: "Wear it")) {
-                    withAnimation(Weight.fade) { pro.wear(key == own ? "" : key) }
+                    withAnimation(Weight.fade) { pro.wear(CardWear.choice(for: key, own: own)) }
                     Haptics.unlocked()
                 }
             }

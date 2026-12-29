@@ -39,11 +39,13 @@ function ribbon(W,H,o){if(!gl)init();const K=o.ss||1;glc.width=W*K;glc.height=H*
  gl.drawArrays(gl.TRIANGLES,0,count);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(glc,0,0,W,H);return c;}
 // The whole card art: plate, pool of light, ribbon, glow. W x H in pixels.
 function cardArt(f,W,H,o={}){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const light=f.mode==1;
- const cy=o.cy??.405,cx=o.cx??.5;
+ const cy=o.cy??.405,cx=o.cx??.5,halo=o.halo??1;
  x.fillStyle=f.plate[1];x.fillRect(0,0,W,H);
- let g=x.createRadialGradient(cx*W,cy*H,0,cx*W,cy*H,W*1.05);g.addColorStop(0,f.plate[0]);g.addColorStop(1,f.plate[1]+'00');x.fillStyle=g;x.fillRect(0,0,W,H);
+ let g=x.createRadialGradient(cx*W,cy*H,0,cx*W,cy*H,W*1.05);g.addColorStop(0,f.plate[0]);g.addColorStop(1,f.plate[1]+'00');x.fillStyle=g;
+ // o.flat: the card's plain colour, edge to edge, so the band in an older Wallet pass never shows as a stripe.
+ if(!o.flat)x.fillRect(0,0,W,H);
  // Smooth polished metal: light from the top right, and one broad soft sheen. No lines of any kind: they read as scratches.
- if(f.satin){const [lo,mid,hi,glint]=f.satin.map(H3),lerp=(A,B,k)=>A.map((v,i)=>v+(B[i]-v)*k),st=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
+ if(f.satin&&!o.flat){const [lo,mid,hi,glint]=f.satin.map(H3),lerp=(A,B,k)=>A.map((v,i)=>v+(B[i]-v)*k),st=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
   const im=x.createImageData(W,H),d=im.data;let q=0x1E3779B9;const R=()=>{q^=q<<13;q^=q>>>17;q^=q<<5;return(q>>>0)/4294967296};
   for(let j=0,n=0;j<H;j++)for(let i=0;i<W;i++,n+=4){const u=i/W,v=j/W,vv=j/H,t=.5+.62*(u-.5)-.70*(vv-.5);
    let c=t<.5?lerp(lo,mid,st(0,.5,t)):lerp(mid,hi,st(.5,1,t));
@@ -56,8 +58,8 @@ function cardArt(f,W,H,o={}){const c=document.createElement('canvas');c.width=W;
  const low=H*(o.end??1),foot=y0=>{settle(y0,low);if(low<H){x.fillStyle=f.plate[1];x.fillRect(0,low-1,W,H-low+1)}};
  if(o.foot)foot(low-H*o.foot);if(o.head)settle(H*o.head,0);
  const rb=ribbon(W,H,Object.assign({},{phase:.8,twists:2.05,width:.215,a0:46,sweep:-278,r:.325,cx:cx+.035,cy},f,o,{cx:cx+.072,cy}));
- if(f.mode==0){x.globalCompositeOperation='screen';x.filter=`blur(${W*.11}px)`;x.globalAlpha=.55*(f.glow??1);x.drawImage(rb,0,0);x.filter=`blur(${W*.028}px)`;x.globalAlpha=.38*(f.glow??1);x.drawImage(rb,0,0);}
- else{x.globalCompositeOperation='multiply';x.filter=`blur(${W*.035}px) ${f.satin?'brightness(.35)':light?'':'brightness(0)'}`;x.globalAlpha=light?.38:f.satin?.6:.75;x.drawImage(rb,0,H*.018);}
+ if(f.mode==0){x.globalCompositeOperation='screen';x.filter=`blur(${W*.11*halo}px)`;x.globalAlpha=.55*(f.glow??1);x.drawImage(rb,0,0);x.filter=`blur(${W*.028*halo}px)`;x.globalAlpha=.38*(f.glow??1);x.drawImage(rb,0,0);}
+ else{x.globalCompositeOperation='multiply';x.filter=`blur(${W*.035*halo}px) ${f.satin?'brightness(.35)':light?'':'brightness(0)'}`;x.globalAlpha=light?.38:f.satin?.6:.75;x.drawImage(rb,0,H*.018);}
  x.filter='none';x.globalAlpha=1;x.globalCompositeOperation='source-over';
  // Again, so the C's own glow or shadow fades out before the edge instead of stopping at it.
  if(o.foot)foot(low-H*(o.glowFoot??o.foot));if(o.head)settle(H*o.head,0);

@@ -14,6 +14,15 @@ extension TripDay {
     var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
 }
 
+/// Only when it's taking a while. Most sentences are read at once, and then it would only flash.
+private struct LateSpinner: View {
+    @State private var late = false
+    var body: some View {
+        ZStack { Color.clear; if late { ProgressView().transition(.opacity) } }
+            .task { try? await Task.sleep(for: .seconds(0.8)); if !Task.isCancelled { withAnimation(Weight.fade) { late = true } } }
+    }
+}
+
 struct TripMakeView: View {
     let order: TripOrder
     @ObservedObject private var pro = Pro.shared
@@ -58,7 +67,7 @@ struct TripMakeView: View {
     @ViewBuilder private var question: some View {
         switch maker.step {
         case .reading, .calendar, .building, .done:
-            ProgressView().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
+            LateSpinner().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
         case .pro:
             let mine = TripWords.country(TripRules.mine ?? ""), there = TripWords.country(maker.country ?? "")
             ask(String(localized: "Your free trip is \(mine)."), String(localized: "Change it as often as you like. \(there) comes with Chili Pro.")) {

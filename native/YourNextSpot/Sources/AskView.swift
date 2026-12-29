@@ -29,6 +29,8 @@ struct AskView: View {
     @State private var path = NavigationPath()
     /// The suitcase is on its way down into the Trips tab.
     @State private var sinking = false
+    /// The words go first, so it never falls through them.
+    @State private var hushed = false
     @State private var adding = false
     @State private var offering: ProFrom?
     /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
@@ -113,7 +115,7 @@ struct AskView: View {
                     field
                 }
                 .readableColumn()
-                .opacity(sinking ? 0 : 1)
+                .opacity(hushed ? 0 : 1)
             }
         }
         .environment(\.colorScheme, .dark)
@@ -426,14 +428,16 @@ struct AskView: View {
     private func handOver(_ q: String) {
         guard !sinking else { return }
         let turn = talk.turn
-        withAnimation(still ? Weight.fade : .timingCurve(0.6, 0, 0.9, 0.5, duration: 0.55)) { sinking = true }
-        Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            guard talk.turn == turn, isOn else { sinking = false; return }
+        withAnimation(.easeOut(duration: 0.18)) { hushed = true }
+        // All the way down before Trips is called: opening it takes the phone a moment, and that would stop it in mid-air.
+        withAnimation(still ? Weight.fade : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.5).delay(0.1)) { sinking = true } completion: {
+            guard talk.turn == turn, isOn else { sinking = false; hushed = false; return }
             TripDesk.shared.take(q)
-            // Behind the other tab: at rest again for when they come back.
-            try? await Task.sleep(for: .seconds(0.7))
-            clear(); sinking = false
+            Task {
+                // Behind the other tab: at rest again for when they come back.
+                try? await Task.sleep(for: .seconds(0.7))
+                clear(); sinking = false; hushed = false
+            }
         }
     }
     /// Asked for plainly, so it isn't asked twice: a moment to read the words, and it goes. The button goes sooner.

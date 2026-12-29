@@ -23,13 +23,16 @@ struct TripsTab: View {
                 .navigationDestination(item: $desk.order) { TripMakeView(order: $0).id($0.id) }
         }
         .clipShape(Opening(t: open))
+        // Both pages are nearly black in dark: without its edge you'd only see an empty screen.
+        .overlay { Opening(t: open).stroke(Theme.primary, lineWidth: 2).opacity(1 - open).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
         .background { if open < 1 { AskShapeView.ground.ignoresSafeArea() } }
         .onChange(of: desk.arrivals, initial: true) { _, n in
             guard n > 0 else { return }
             path = NavigationPath()
             guard !still else { open = 1; return }
             open = 0
-            withAnimation(.smooth(duration: 0.85)) { open = 1 }
+            // Fast off the mark: the first frame already shows it.
+            withAnimation(.timingCurve(0.16, 0.6, 0.3, 1, duration: 0.7)) { open = 1 }
         }
         .task(id: Session.shared.user?.id) { await TripRules.sync() }
     }

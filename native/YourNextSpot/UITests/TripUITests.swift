@@ -165,9 +165,13 @@ final class TripUITests: XCTestCase {
     /// One take, no pictures taken along the way. Only for filming: TEST_RUNNER_FILM=1.
     func testFilmOfATripOutOfAsk() throws {
         guard ProcessInfo.processInfo.environment["FILM"] != nil else { throw XCTSkip("Only for filming") }
-        app.launchArguments = arguments("none"); app.launch()
-        XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 30)); sleep(5)
-        app.tabBars.buttons["Ask"].tap(); sleep(3)
+        // FILM=ask: straight into Ask, so Trips is opened for the very first time by the trip itself.
+        let first = ProcessInfo.processInfo.environment["FILM"] == "ask"
+        app.launchArguments = first ? arguments("none").map { $0 == "trips" ? "ask" : $0 } : arguments("none"); app.launch()
+        if first { XCTAssertTrue(id("ask.field").waitForExistence(timeout: 30)); sleep(5) } else {
+            XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 30)); sleep(5)
+            app.tabBars.buttons["Ask"].tap(); sleep(3)
+        }
         ask("Make me a food trip to Milan, 10 to 13 March")
         XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 20), "Trips never opened")
         XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "The trip never finished"); sleep(4)

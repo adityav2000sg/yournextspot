@@ -187,6 +187,14 @@ final class StreetPins: ObservableObject {
             Mark(places: g.places, at: g.drawn == g.real ? g.places[0].coordinate : .init(latitude: g.drawn.y * cell, longitude: g.drawn.x * across))
         }
         kept = (key, out)
+        #if DEBUG
+        // Tests: what's drawn, and every name that can be reached from it.
+        if let to = Launch.value("-streetLogTo") {
+            let seen = out.filter { abs($0.at.latitude - region.center.latitude) < span.latitudeDelta / 2 && abs($0.at.longitude - region.center.longitude) < span.longitudeDelta / 2 }
+            let words = ["\(seen.count)", "\(seen.reduce(0) { $0 + $1.places.count })", "\(seen.map(\.places.count).max() ?? 0)"] + seen.flatMap { $0.places.map(\.name) }
+            try? words.joined(separator: "\n").write(toFile: to, atomically: true, encoding: .utf8)
+        }
+        #endif
         return out
     }
 
@@ -204,6 +212,9 @@ final class StreetPins: ObservableObject {
         }
         task?.cancel()
         region = r
+        #if DEBUG
+        if Launch.has("-noStreet") { return }   // to compare with
+        #endif
         // Everywhere else Apple writes most places on its map, but not all: 14 in one spot in Istanbul, three with a
         // name. So the last of the zoom has Chili's pins in every city.
         guard Self.point(r) < (MapSpots.unlabelled(r.center) ? 0.000018 : 0.000003) else {

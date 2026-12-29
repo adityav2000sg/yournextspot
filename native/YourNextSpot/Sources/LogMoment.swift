@@ -100,6 +100,9 @@ struct MomentView: View {
         .background { light }
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
+        // Undo waits while this is up. The share page covers it without closing it.
+        .onAppear { store.holdUndo() }
+        .onDisappear { if !sharing { store.releaseUndo() } }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         // Whoever shows this screen does it from outside a NavigationStack: iOS refreshes what's in there as the picker opens.
         .sheet(isPresented: $picking) { OnePhoto { picked in

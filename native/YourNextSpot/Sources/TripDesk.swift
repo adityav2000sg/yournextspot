@@ -20,9 +20,21 @@ final class TripDesk: ObservableObject {
     /// Goes up when Ask hands one over: Trips opens out of the shape that fell into its tab.
     @Published private(set) var arrivals = 0
 
+    /// Goes up when the page of a trip should close, so its new version can open in its place.
+    @Published private(set) var closes = 0
+
+    /// Said on the page of one trip: that one is planned again, whichever trip comes next.
+    func change(_ id: String, _ sentence: String) {
+        order = nil; closes += 1
+        AppRouter.shared.tab = "trips"
+        Task { try? await Task.sleep(for: .seconds(0.45)); order = TripOrder(sentence: sentence, changes: id, goes: true) }
+    }
+
     /// Out of Ask.
     func take(_ sentence: String) {
-        order = TripOrder(sentence: sentence, changes: TripRules.isChange(sentence) ? BuiltTrips.shared.next?.id : nil, goes: true)
+        // Already open when the tab does: nothing slides in inside the circle.
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { order = TripOrder(sentence: sentence, changes: TripRules.isChange(sentence) ? BuiltTrips.shared.next?.id : nil, goes: true) }
         arrivals += 1
         AppRouter.shared.tab = "trips"
     }
@@ -67,8 +79,12 @@ enum TripRules {
 extension BuiltTrips {
     /// The next trip, or the one they're on.
     var next: BuiltTrip? {
-        let today = TripDay(.now, .current)
-        return all.filter { $0.last >= today }.min { $0.first < $1.first }
+        coming.first
     }
+    /// Still to come or under way, soonest first.
+    var coming: [BuiltTrip] { let today = TripDay(.now, .current); return all.filter { $0.cancelled == nil && $0.last >= today }.sorted { $0.first < $1.first } }
+    /// Been and back, the latest first.
+    var finished: [BuiltTrip] { let today = TripDay(.now, .current); return all.filter { $0.cancelled == nil && $0.last < today }.sorted { $0.first > $1.first } }
+    var cancelled: [BuiltTrip] { all.filter { $0.cancelled != nil }.sorted { $0.cancelled! > $1.cancelled! } }
 }
 #endif

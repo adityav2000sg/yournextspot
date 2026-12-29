@@ -19,6 +19,11 @@ struct BuiltTrip: Codable, Identifiable, Hashable {
     /// How many places it chose from.
     var looked = 0
     var made = Date.now
+    /// Called off. Kept, so it can be brought back.
+    var cancelled: Date? = nil
+    /// Planned again while they were there: the day the new plan starts. The days before it are as they were.
+    var again: TripDay? = nil
+    var spots: [TripSpot] { days.flatMap(\.meals).compactMap(\.spot) }
     var title: String { cities.map(\.name).formatted(.list(type: .and)) }
 }
 struct TripDish: Codable, Hashable { var dish: String; var times: Int; var loved: Int }
@@ -29,15 +34,23 @@ final class BuiltTrips: ObservableObject {
     @Published private(set) var all: [BuiltTrip] = []
     private static let file = URL.applicationSupportDirectory.appending(path: "trips-built.json")
     private init() {
+        #if DEBUG
+        if let w = Launch.value("-tripsMade") { all = TripMadeUp.trips(w); return }
+        #endif
         guard !AppConfig.demo, let d = try? Data(contentsOf: Self.file), let t = try? JSONDecoder().decode([BuiltTrip].self, from: d) else { return }
         all = t
     }
     /// In place of the one it changes, when it changes one.
     func add(_ t: BuiltTrip, for old: String? = nil) { if let old { all.removeAll { $0.id == old } }; all.insert(t, at: 0); save() }
     func remove(_ id: String) { all.removeAll { $0.id == id }; save() }
+    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; save() }
+    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; save() }
     /// Sign-out: these were the last person's.
     func reset() { all = []; try? FileManager.default.removeItem(at: Self.file) }
     private func save() {
+        #if DEBUG
+        if Launch.has("-tripsMade") { return }
+        #endif
         guard !AppConfig.demo, let d = try? JSONEncoder().encode(all) else { return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -47,7 +60,7 @@ final class BuiltTrips: ObservableObject {
 @MainActor
 final class TripMaker: ObservableObject {
     enum Step: Equatable { case reading, pro, place, calendar, which, yours, dates, nights([TripDay]), ready, building, done }
-    @Published private(set) var step = Step.reading
+    @Published private(set) var step = Step.reading { didSet { if step != .reading, step != .building, step != .ready { early = false } } }
     @Published private(set) var country: String?
     @Published private(set) var found: TripFound?
     /// Trips the calendar has there, when there are several.
@@ -77,15 +90,24 @@ final class TripMaker: ObservableObject {
     /// A city they named while changing a trip with several: offered first when asked where they are.
     private var named: TripCity?
     private var goes = false
+    /// Everything was said, so the map starts drawing the moment the page opens, while the rest is read behind it.
+    @Published private(set) var early = false
+
+    private(set) var started = false
 
     func start(_ o: TripOrder) {
+        started = true
         let sentence = o.sentence
         goes = o.goes
+        ask = TripAsk.read(sentence, today: today)
+        let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
+        if let was { carry(was); country = ask.country }
+        if goes, let c = ask.country, TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
+            early = true
+            scene.begin(country: c, cities: (ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
+        }
         work = Task {
-            ask = TripAsk.read(sentence, today: today)
-            if let t = BuiltTrips.shared.all.first(where: { $0.id == o.changes }), !ask.hasPlace || ask.country == t.country {
-                carry(t); country = ask.country; await next(); return
-            }
+            if was != nil { await next(); return }
             if !ask.hasPlace || ask.first == nil, let better = await SmartTripAsk.read(sentence, today: today) {
                 // Apple's model on the phone only fills what plain reading missed.
                 if !ask.hasPlace { ask.country = better.country; ask.city = better.city }
@@ -203,7 +225,7 @@ final class TripMaker: ObservableObject {
         if let g = found!.gaps.first { step = .nights(g); return }
         step = .ready
         // Said plainly, or answered just now: nothing to confirm. What the calendar said is shown first.
-        if goes, !fromCalendar { build() }
+        if goes, !fromCalendar { build() } else { early = false }
     }
 
     /// The cities to offer: what the calendar already says first, then the country's best.
@@ -252,10 +274,13 @@ final class TripMaker: ObservableObject {
         }
         guard !Task.isCancelled else { return }
         guard order.allSatisfy({ $0.lat != nil }) else { return fail(String(localized: "Couldn't find those cities on the map. Check your connection and try again.")) }
-        scene.begin(country: found.country, cities: order)
+        let since = scene.began.map { Date.now.timeIntervalSince($0) } ?? 0
+        if early, problem == nil, scene.country == found.country { scene.meet(order) } else { scene.begin(country: found.country, cities: order) }
+        let wait = early ? max(0.3, 2.6 - since) : 2.6
+        early = false
         let taste = TripTaste.read(Self.history(store), country: found.country)
         let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store))
-        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : 2.6))
+        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : wait))
         var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false
         for (n, c) in order.enumerated() {
             let g = await guide(c)
@@ -287,9 +312,15 @@ final class TripMaker: ObservableObject {
         guard days.contains(where: { !$0.meals.isEmpty }) else {
             return fail(reached ? String(localized: "There aren't enough places with a vote behind them there yet.") : String(localized: "No connection. Nothing was lost, so try again when you're back online."))
         }
-        let t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
+        var t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
         await scene.route(t)
         guard !Task.isCancelled else { return }
+        // Planned again while they're there: the days they've had stay as they were.
+        if let o = old, o.first < today, found.first == today {
+            let had = o.days.filter { $0.day < today }
+            t.first = o.first; t.made = o.made; t.again = today; t.days = had + t.days
+            for c in had.flatMap(\.cities).reversed() where !t.cities.contains(c) { t.cities.insert(c, at: 0) }
+        }
         // Free, there's one trip, and this is it now.
         BuiltTrips.shared.add(t, for: old?.id ?? (Pro.shared.active ? nil : BuiltTrips.shared.all.first { $0.country == t.country && $0.last >= today }?.id))
         TripRules.made(t.country)
@@ -484,6 +515,50 @@ enum TripMadeUp {
         case "two": return [out, e("EK 92 MXP-DXB", d0.adding(3).at(15, rome), d0.adding(3).at(21, rome)), e("EK 97 DXB-FCO", d0.adding(40).at(8, rome), d0.adding(40).at(13, rome)), e("EK 98 FCO-DXB", d0.adding(44).at(15, rome), d0.adding(44).at(21, rome))]
         case "theirs": return [e("EK 91 DXB-MXP", d0.at(6, rome), d0.at(12.7, rome), shared: true), e("EK 92 MXP-DXB", d0.adding(4).at(15, rome), d0.adding(4).at(21, rome), shared: true)]
         default: return []
+        }
+    }
+
+    /// Trips for the simulator: -tripsMade many | now | done | cancelled. Real places, made-up plans.
+    static func trips(_ which: String) -> [BuiltTrip] {
+        let today = TripDay(.now, .current)
+        typealias P = (n: String, k: String, la: Double, lo: Double)
+        let towns: [String: (c: String, la: Double, lo: Double, p: [P])] = [
+            "Milan": ("IT", 45.4642, 9.19, [("Pavé", "coffee", 45.4801, 9.205), ("Trattoria Trippa", "restaurant", 45.4522, 9.2036), ("Bar Basso", "bar", 45.479, 9.2217), ("Orsonero Coffee", "coffee", 45.479, 9.2046), ("Ratanà", "restaurant", 45.4853, 9.1926)]),
+            "Rome": ("IT", 41.9028, 12.4964, [("Faro", "coffee", 41.9092, 12.4977), ("Roscioli", "restaurant", 41.8941, 12.474), ("Armando al Pantheon", "restaurant", 41.8991, 12.4763), ("Sant'Eustachio Il Caffè", "coffee", 41.8983, 12.4754)]),
+            "Tokyo": ("JP", 35.6812, 139.7671, [("Fuglen Tokyo", "coffee", 35.6687, 139.6927), ("Butagumi", "restaurant", 35.6606, 139.7243), ("Bar Benfiddich", "bar", 35.6927, 139.6957)]),
+            "Paris": ("FR", 48.8566, 2.3522, [("Boot Café", "coffee", 48.8619, 2.3653), ("Septime", "restaurant", 48.8536, 2.3807)]),
+            "Lisbon": ("PT", 38.7223, -9.1393, [("Fábrica Coffee Roasters", "coffee", 38.7157, -9.1431), ("Taberna da Rua das Flores", "restaurant", 38.7107, -9.1428)]),
+            "Barcelona": ("ES", 41.3874, 2.1686, [("Nomad Coffee Lab", "coffee", 41.3869, 2.1757), ("Bar Cañete", "restaurant", 41.3797, 2.1733)]),
+            "London": ("GB", 51.5074, -0.1278, [("Monmouth Coffee", "coffee", 51.5144, -0.1268), ("St. John", "restaurant", 51.5204, -0.1013)]),
+            "Seoul": ("KR", 37.5665, 126.978, [("Fritz Coffee Company", "coffee", 37.5412, 126.9498), ("Mingles", "restaurant", 37.5252, 127.044)]),
+            "Bangkok": ("TH", 13.7563, 100.5018, [("Roots", "coffee", 13.7246, 100.5847), ("Raan Jay Fai", "restaurant", 13.7526, 100.5048)]),
+            "Istanbul": ("TR", 41.0082, 28.9784, [("Petra Roasting", "coffee", 41.0633, 28.9928), ("Çiya Sofrası", "restaurant", 40.9903, 29.0247)]),
+            "Mexico City": ("MX", 19.4326, -99.1332, [("Quentin Café", "coffee", 19.4146, -99.1717), ("Contramar", "restaurant", 19.4197, -99.1671)]),
+        ]
+        func trip(_ names: [String], _ start: Int, _ n: Int, off: Bool = false) -> BuiltTrip {
+            let cities = names.map { TripCity(name: $0, country: towns[$0]!.c, lat: towns[$0]!.la, lng: towns[$0]!.lo) }
+            let days = (0..<n).map { i -> TripDayPlan in
+                let c = cities[min(cities.count - 1, i * cities.count / n)], p = towns[c.name]!.p
+                let some = (0..<min(3, p.count)).map { p[(i * 3 + $0) % p.count] }
+                var used = Set<TripSlot>()
+                let meals = some.compactMap { x -> TripMeal? in
+                    let s: TripSlot = x.k == "coffee" ? .morning : x.k == "bar" || used.contains(.lunch) ? .evening : .lunch
+                    guard used.insert(s).inserted else { return nil }
+                    return TripMeal(slot: s, what: .spot(TripSpot(id: "made-" + x.n, name: x.n, kind: x.k, lat: x.la, lng: x.lo, votes: [.init(kind: "list", line: "On the city's best lists")])), city: c)
+                }.sorted { $0.slot < $1.slot }
+                return TripDayPlan(day: today.adding(start + i), cities: [c], meals: meals)
+            }
+            return BuiltTrip(country: cities[0].country, first: today.adding(start), last: today.adding(start + n - 1), cities: cities, days: days, made: Date.now.addingTimeInterval(-86_400 * Double(max(3, 20 - start))), cancelled: off ? .now : nil)
+        }
+        switch which {
+        case "now": return [trip(["Milan"], -1, 5)]
+        case "done": return [trip(["Rome"], -22, 4)]
+        case "cancelled": return [trip(["Milan"], 9, 4, off: true)]
+        default:
+            return [trip(["Milan", "Rome"], 9, 6), trip(["Paris"], 31, 3), trip(["Tokyo"], 52, 6), trip(["Lisbon"], 76, 4), trip(["Barcelona"], 98, 3), trip(["London"], 120, 4), trip(["Seoul"], 143, 5),
+                    trip(["Bangkok"], 171, 4), trip(["Istanbul"], 196, 3), trip(["Mexico City"], 224, 5),
+                    trip(["Rome"], -22, 4), trip(["London"], -64, 3), trip(["Paris"], -120, 3), trip(["Lisbon"], -190, 4),
+                    trip(["Barcelona"], 18, 3, off: true), trip(["Tokyo"], -80, 5, off: true)]
         }
     }
 }

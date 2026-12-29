@@ -52,7 +52,11 @@ final class LogVisitUITests: XCTestCase {
         XCTAssertTrue(add.waitForNonExistence(timeout: 20), "The photo didn't land on the card")
         sleep(2); shot("5-photo")
 
+        XCTAssertFalse(app.buttons["Undo"].exists, "Undo sits over the headline")
         app.buttons["Done"].tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "No way back once the screen closes")
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo never left")
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10), "Not back on the spot's page")
         sleep(2); shot("6-page")
         for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("7-visits\(i)") }

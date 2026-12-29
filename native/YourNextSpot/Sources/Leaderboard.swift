@@ -180,7 +180,7 @@ struct FriendsRanking<Actions: View>: View {
         let last = store.visits.max { $0.visitDate < $1.visitDate }
         let myLine = last.map { String(localized: "\($0.place.name), \(FriendListRow.ago($0.visitDate))") } ?? String(localized: "Nothing logged yet")
         var out = (board?.sorted(by: metric) ?? []).map { p in
-            Row(friend: p.friend, me: p.me, rank: p.place(metric), count: p.count(metric), line: p.me ? myLine : lines[p.friend.id] ?? "")
+            Row(friend: p.friend, me: p.me, rank: p.place(metric), count: p.count(metric), line: p.me ? myLine : lines[p.friend.id].flatMap { $0 == String(localized: "Nothing logged yet") && p.count(metric) > 0 ? "" : $0 } ?? "")
         }
         // The board only has people who show on it. Friends who don't are still your friends.
         let there = Set(out.map(\.friend.id))

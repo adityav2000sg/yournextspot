@@ -85,7 +85,7 @@ struct FriendsOfferRow: View {
         .onAppear { if offer.shows { ProNudge.shared.discountShown() } }
         .onChange(of: offer.shows) { _, on in if on { ProNudge.shared.discountShown() } }
         // The card around it asks the server (InviteLadder): with nothing to show yet, nothing here would ever appear and ask.
-        .fullScreenCover(isPresented: $picking) { ChiliProView(from: .other) }
+        .fullScreenCover(isPresented: $picking) { ChiliProView(from: .friends) }
     }
     private func row(_ title: String, _ line: String, _ joined: Int, _ need: Int) -> some View {
         HStack(spacing: 14) {

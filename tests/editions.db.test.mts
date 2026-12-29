@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nextEdition } from "../server/src/lib/foundingCreators.ts";
-
-test("the next number skips those given and stops at 50", () => {
-  const list = [{ username: "a", until: "2027-12-31" }];
-  assert.equal(nextEdition([], list), 2);
-  assert.equal(nextEdition([2, 4], list), 3);
-  assert.equal(nextEdition(Array.from({ length: 49 }, (_, i) => i + 2), list), null);
-});
 
 test("editors give First Edition by friend code; nobody else can", { skip: !process.env.DATABASE_URL }, async () => {
   const tag = "e" + Math.random().toString(36).slice(2, 8);
@@ -33,15 +25,14 @@ test("editors give First Edition by friend code; nobody else can", { skip: !proc
     assert.equal((await call(boss, "POST", "/admin/editions/find", { who: "nobody-here" })).status, 404);
     const found = await call(boss, "POST", "/admin/editions/find", { who: ` a${tag} ` });
     assert.equal(found.body.person.id, a.id);
-    assert.equal(found.body.person.edition, null);
+    assert.equal(found.body.person.has, false);
     assert.equal((await call(boss, "POST", "/admin/editions/find", { who: `@${tag}` })).body.person.id, b.id);
 
     assert.equal((await call(a, "GET", "/me")).body.user.edition, null);
     const [x, y] = await Promise.all([call(boss, "POST", `/admin/editions/${a.id}`), call(boss, "POST", `/admin/editions/${b.id}`)]);
-    assert.notEqual(x.body.person.edition, y.body.person.edition);
-    assert.equal((await call(boss, "POST", `/admin/editions/${a.id}`)).body.person.edition, x.body.person.edition);
+    assert.deepEqual([x.body.person.has, y.body.person.has, (await call(boss, "POST", `/admin/editions/${a.id}`)).body.person.has], [true, true, true]);
     const mine = (await call(a, "GET", "/me")).body.user;
-    assert.match(mine.edition, / of 50$/);
+    assert.equal(mine.edition, "First Edition");   // never a number
     assert.equal(mine.founder, false);   // 1.3.5 would show the old red card
     assert.equal(mine.pro, true);
     assert.equal((await call(boss, "GET", "/admin/editions")).body.people.filter((p: any) => [a.id, b.id].includes(p.id)).length, 2);

@@ -38,7 +38,7 @@ import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.j
 import { joinOuting, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { usernameTaken } from "../lib/usernameRequests.js";
-import { editionNumber, editionText, foundingGrant, giftedPro } from "../lib/foundingCreators.js";
+import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
 
@@ -117,7 +117,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionNo?: number | null; editionUntil?: Date | null; cardFinish?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; cardFinish?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -150,8 +150,8 @@ function serializeMe(user: {
     founder: (user.founder ?? false) || Boolean(foundingGrant(user)?.byUsername),
     // Given in the app (routes/editions.ts), First Edition is `edition` alone: 1.3.5 and older would turn `founder` into
     // the old red card and a "Founding stamp", so there it shows nothing until they update.
-    // "01 of 50" for a First Edition card, else null.
-    edition: ((n) => (n ? editionText(n) : null))(editionNumber(user)),
+    // Set for the people with First Edition, else null. Never a number.
+    edition: foundingGrant(user) ? "First Edition" : null,
     // @name for people search. Null until picked.
     username: user.username ?? null,
     // Confirmed on the "yours for good" screen: can't change any more.

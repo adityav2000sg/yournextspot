@@ -6,7 +6,7 @@ import { PRO_LIFETIME, type ProTransaction } from "./appStore.js";
 export async function refreshPro(userId: string) {
   const [best, user] = await Promise.all([
     prisma.proSubscription.findFirst({ where: { userId, revokedAt: null }, orderBy: { expiresAt: "desc" }, select: { expiresAt: true } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { username: true, friendCode: true, inviteCode: true, editionNo: true, editionUntil: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { username: true, friendCode: true, inviteCode: true, editionUntil: true } }),
   ]);
   if (!user) return;
   const paid = best?.expiresAt ?? null;

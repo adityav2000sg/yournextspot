@@ -12,7 +12,7 @@ import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
 import { canLetter, letteredPoster } from "../lib/cardFace.js";
 import { colourFor, finishFor, isLight, rgb, type CardColour, type RGB } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
-import { EDITION_SIZE, editionNumber } from "../lib/foundingCreators.js";
+import { foundingGrant } from "../lib/foundingCreators.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -267,13 +267,13 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
   // /me/pass/2 is the one Chili card (from app 1.3.6): four things only. The people with First Edition have two of them,
   // each its own pass, so Wallet can hold either or both: First Edition, and with ?card=type their eating type's.
   const v2 = req.path.endsWith("/2");
-  const edition = v2 && req.query.card !== "type" && editionNumber(user) !== null;
+  const edition = v2 && req.query.card !== "type" && foundingGrant(user) !== null;
   const finish = edition ? "first" : finishFor(user, a.key);
   const colour = v2 ? CARD_2[finish] ?? CARD_2.loyalist : colourFor(finish);
   const spotsText = `${spots} ${spots === 1 ? "spot" : "spots"}`;
   const back = [
     { key: "about", label: a.title, value: a.line + (creds[0] ? ` Also: ${creds[0].title.toLowerCase()}. ${creds[0].fact}` : "") },
-    { key: "finish", label: "Your card", value: edition ? `First Edition. Only ${EDITION_SIZE} were made.` : finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
+    { key: "finish", label: "Your card", value: edition ? "First Edition, for the people who were here at the start." : finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
     { key: "how", label: "Add me on Chili", value: code ? `My friend code is ${code}. Type it in Friends › Add code, or open ${link}.` : `Open ${link}.` },

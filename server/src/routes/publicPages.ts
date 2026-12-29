@@ -122,7 +122,7 @@ publicPagesRouter.get("/best", async (req, res) => {
   res.set("Cache-Control", "public, max-age=3600").type("html").send(brandPage("The best restaurants, cafés and bars by city", `
 <p class="kick">Chili city guides</p>
 <h1>Where to eat and drink, <span class="hot">city by city</span></h1>
-<p>Chili people's favourites next to the lists that matter, from MICHELIN to the World's 50 Best.</p>
+<p>Chili people's favourites next to the lists that matter, from MICHELIN to the World's 50 Best, and the places locals go.</p>
 <ol class="list">${cities.map((c, i) => `<li><span class="n">${i + 1}</span><a href="/best/${slugOf(c)}"><b>${esc(titleCase(c))}</b></a></li>`).join("")}</ol>
 <a class="btn ember" href="${storeLink("city")}">Get Chili on the App Store</a>`, listCss + ogMeta({ title: "Chili city guides", desc: "The best restaurants, cafés and bars in every city, by the people who eat there.", url: `${base(req)}/best`, index: true })));
 });
@@ -138,11 +138,11 @@ publicPagesRouter.get("/best/:city", async (req, res) => {
   const sections = ["restaurant", "coffee", "bar"].map((k) => {
     const items = byKind(k).slice(0, 15);
     if (!items.length) return "";
-    return `<h2>${KIND_LABEL[k]} on the big lists</h2><ol class="list">${items.map((g, i) => row(i + 1, { name: g.name, city: titleCase(cityName) }, ` · ${esc(g.line)}`)).join("")}</ol>`;
+    return `<h2>${KIND_LABEL[k]}: big lists and local favourites</h2><ol class="list">${items.map((g, i) => row(i + 1, { name: g.name, city: titleCase(cityName) }, ` · ${esc(g.line)}`)).join("")}</ol>`;
   }).join("");
   const lovedHtml = loved.length ? `<h2>Loved by Chili people</h2><ol class="list">${loved.map((p, i) => row(i + 1, { ...p, name: p.name, city: titleCase(cityName) }, ` · ${p.people} people would go back`)).join("")}</ol>` : "";
   const title = `The best restaurants, cafés and bars in ${City}`;
-  const desc = `Where to eat and drink in ${City}: Chili people's favourites and the places on MICHELIN and 50 Best lists.`;
+  const desc = `Where to eat and drink in ${City}: Chili people's favourites, the MICHELIN and 50 Best lists, and where locals go.`;
   const ld = { "@context": "https://schema.org", "@type": "ItemList", name: title, itemListElement: [...loved.map((p) => p.name), ...guide.map((g) => g.name)].slice(0, 50).map((n, i) => ({ "@type": "ListItem", position: i + 1, name: n })) };
   res.set("Cache-Control", "public, max-age=3600").type("html").send(brandPage(title, `
 <p class="kick">Chili city guide</p>
@@ -199,9 +199,9 @@ publicPagesRouter.get("/best/:city/:topic", async (req, res) => {
   if (total === 0) return res.status(404).type("html").send(brandPage("Chili", `<h1>Nothing here <span class="hot">yet</span></h1><p>Chili works anywhere. Log your favourites and this page fills up.</p><a class="btn ember" href="/best/${esc(slug)}">The best of ${City}</a>`, `<meta name="robots" content="noindex">`));
   const label = kindTopic ? kindTopic.noun : esc(topic.replace(/-/g, " "));
   const title = kindTopic ? kindTopic.title(titleCase(cityName)) : `The best ${label} in ${titleCase(cityName)}`;
-  const desc = `The best ${label} in ${titleCase(cityName)}, picked by people who actually go${guide.length ? ", next to MICHELIN and 50 Best lists" : ""}.`;
+  const desc = `The best ${label} in ${titleCase(cityName)}, picked by people who actually go${guide.length ? ", next to the big lists and local favourites" : ""}.`;
   const lovedHtml = loved.length ? `<h2>Loved by Chili people</h2><ol class="list">${loved.map((p, i) => row(i + 1, { ...p, city: titleCase(cityName) }, ` · ${p.people} people would go back`)).join("")}</ol>` : "";
-  const guideHtml = guide.length ? `<h2>On the big lists</h2><ol class="list">${guide.map((g, i) => row(i + 1, { name: g.name, city: titleCase(cityName) }, ` · ${esc(g.line)}`)).join("")}</ol>` : "";
+  const guideHtml = guide.length ? `<h2>Big lists and local favourites</h2><ol class="list">${guide.map((g, i) => row(i + 1, { name: g.name, city: titleCase(cityName) }, ` · ${esc(g.line)}`)).join("")}</ol>` : "";
   const others = Object.entries(KIND_TOPICS).filter(([k]) => k !== topic).map(([k, t]) => `<a href="/best/${esc(slug)}/${k}" style="color:#FF9A6E;margin-right:16px">${t.noun[0].toUpperCase()}${t.noun.slice(1)}</a>`).join("");
   const ld = { "@context": "https://schema.org", "@type": "ItemList", name: title, itemListElement: [...loved.map((p) => p.name), ...guide.map((g) => g.name)].slice(0, 50).map((n, i) => ({ "@type": "ListItem", position: i + 1, name: n })) };
   res.set("Cache-Control", "public, max-age=3600").type("html").send(brandPage(esc(title), `

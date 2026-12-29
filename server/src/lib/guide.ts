@@ -58,19 +58,19 @@ export function cityKey(city: string): string {
 
 const sig = (n: string) => n.split(" ").filter((w) => w && !GENERIC.has(w)).join(" ");
 
-type Entry = { name: string; aliases: string[]; keys: string[]; sigs: string[]; kind: GuideKind; city: string; rank?: number; list: GuideList };
+type Entry = { name: string; aliases: string[]; keys: string[]; sigs: string[]; kind: GuideKind; city: string; rank?: number; /** Its place in the list, from 0. */ at: number; list: GuideList };
 
 function parse(): Map<string, Entry[]> {
   const byCity = new Map<string, Entry[]>();
   for (const list of GUIDE_LISTS) {
-    for (const row of list.rows.split("\n")) {
+    for (const [at, row] of list.rows.trim().split("\n").entries()) {
       const [rank, names, city] = row.split("|").map((s) => s.trim());
       if (!names || !city) continue;
       const aliases = names.split("/").map((s) => s.trim()).filter(Boolean);
       const keys = aliases.map(normName);
       const e: Entry = {
         name: aliases[0], aliases, keys, sigs: keys.map(sig).filter(Boolean), kind: list.kind, city,
-        rank: rank ? Number(rank) : undefined, list,
+        rank: rank ? Number(rank) : undefined, at, list,
       };
       const k = cityKey(city);
       byCity.set(k, [...(byCity.get(k) ?? []), e]);
@@ -106,7 +106,12 @@ function matches(e: Entry, name: string, kind: string): boolean {
 }
 
 /** `everyday`: where people go on a normal day (a local favourite, a Bib Gourmand), rather than an award. */
-export type GuideVote = { weight: number; line: string; source: string; url: string; lists: number; everyday: boolean };
+export type GuideVote = { weight: number; line: string; source: string; url: string; lists: number; everyday: boolean;
+  /** Only the city's own press names it, no award or guide. */ local: boolean;
+  /** Between two places with the same weight, the lower one comes first. */ lead: number };
+
+/** More stars, a higher rank, or an earlier spot in a magazine's list goes first. */
+const leadOf = (e: Entry) => (e.list.id.startsWith("michelin-") ? [40, 20, 5, 1][e.rank ?? 1] ?? 20 : e.rank ?? (e.list.local ? e.at : 30));
 
 /** The guides that name this place in this city, folded into one vote: the strongest list's line, plus how many more. */
 export function matchGuide(name: string, kind: string, city: string): GuideVote | undefined {
@@ -122,10 +127,11 @@ export function matchGuide(name: string, kind: string, city: string): GuideVote 
     weight: top.list.weight + 0.5 * Math.min(2, more),
     line: top.list.line(top.rank) + (more > 0 ? `, and ${more} more list${more === 1 ? "" : "s"}` : ""),
     source: top.list.label, url: top.list.url, lists: ids.size, everyday: Boolean(top.list.local) || top.list.weight <= 2,
+    local: hits.every((h) => h.list.local), lead: leadOf(top),
   };
 }
 
-export type GuidePlace = { name: string; kind: GuideKind; line: string; source: string; url: string; lists: number; weight: number; everyday: boolean };
+export type GuidePlace = { name: string; kind: GuideKind; line: string; source: string; url: string; lists: number; weight: number; everyday: boolean; local: boolean; lead: number };
 
 /** Takes turns between an award and an everyday place, awards first, for as long as there are both. */
 export function takeTurns<T>(places: T[], everyday: (p: T) => boolean): T[] {
@@ -153,7 +159,7 @@ export function guideFor(city: string, kind?: string): GuidePlace[] {
     const v = matchGuide(e.name, e.kind, city);
     if (v) seen.set(k, { name: e.name, kind: e.kind, ...v });
   }
-  const best = [...seen.values()].sort((a, b) => b.weight - a.weight);
+  const best = [...seen.values()].sort((a, b) => b.weight - a.weight || a.lead - b.lead);
   const of = (k: GuideKind) => takeTurns(best.filter((p) => p.kind === k), (p) => p.everyday);
   const left = { restaurant: of("restaurant"), coffee: of("coffee"), bar: of("bar") }, out: GuidePlace[] = [];
   while (out.length < best.length) for (const k of TURNS) { const p = left[k].shift(); if (p) out.push(p); }

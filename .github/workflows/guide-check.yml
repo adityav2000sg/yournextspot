@@ -1,0 +1,33 @@
+# Looks the guide's names up on Apple Maps, on GitHub's own Mac, so a wrong spelling never reaches the app. Free: the
+# repo is public and this is the standard runner (never a label ending in -large or -xlarge, those cost money).
+#
+# Runs when the newest commit in a push has [guide-check] in its message: every local favourite.
+#   [guide-check all]                 every name on every list (slow: over an hour)
+#   [guide-check world-coffee-2026]   one list, by its id in server/src/data/guides.ts
+#
+# Anybody can read these logs. They hold names of restaurants, cafés and bars, and nothing else.
+name: Guide check
+on:
+  push:
+    branches: ["**"]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: contains(github.event.head_commit.message, '[guide-check')
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Look the names up
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          which=$(printf '%s' "$MESSAGE" | sed -n 's/.*\[guide-check *\([a-z0-9-]*\)\].*/\1/p' | head -1)
+          npx --yes tsx tools/guide-check/names.ts "${which:-local}" > "$RUNNER_TEMP/names.txt"
+          wc -l "$RUNNER_TEMP/names.txt"
+          swiftc -O tools/guide-check/check.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check" "$RUNNER_TEMP/names.txt"

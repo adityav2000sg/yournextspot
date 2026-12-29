@@ -2920,7 +2920,7 @@ const AWARDS: GuideList[] = [
 1|POTONG|Bangkok
 1|Nusara|Bangkok
 1|Le Du|Bangkok
-1|80/20|Bangkok
+1|80 20|Bangkok
 1|Bo.lan|Bangkok
 1|R-Haan|Bangkok
 1|Nahm|Bangkok

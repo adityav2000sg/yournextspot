@@ -54,7 +54,7 @@ export function buildPlan(inputs: PlanInput[], never: Iterable<string> = [], sta
   }
   const left = { ...PLAN_LIMIT };
   let tables = stars;
-  const best = [...spots.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const best = [...spots.values()].sort((a, b) => b.score - a.score); // a tie keeps the order they came in
   const spare = new Set(best.filter((s) => isStarred(s) && tables-- <= 0));
   // People first. Then awards and everyday places take turns, so a trip is where locals go as well as what critics rate.
   const people = (s: PlanSpot) => s.votes.some((v) => v.kind === "friend" || v.kind === "chili") || Boolean(s.dish);
@@ -70,12 +70,19 @@ export type TripCity = { name: string; country: string; lat: number; lng: number
 /** A friend's favourite counts for three places on a list. */
 const FRIEND_VOTE = 3;
 
+/** Local favourites count a little: how many there are says how many magazines were read, not how good the city is. */
+const LOCAL_VOTES = 5;
+const votesFor = (city: string) => {
+  const places = guideFor(city), local = places.filter((p) => p.local).length;
+  return places.length - local + Math.min(LOCAL_VOTES, local);
+};
+
 /** The cities worth a trip in one country, best first: the guides' cities, and wherever friends loved somewhere. */
 export function tripCities(country: string, friendPlaces: { city: string | null; lat: number | null; lng: number | null }[]): TripCity[] {
   const cc = country.toUpperCase(), out = new Map<string, TripCity>();
   for (const row of GUIDE_CITY_PLACES.trim().split("\n")) {
     const [name, c, lat, lng] = row.split("|");
-    if (c === cc) out.set(cityKey(name), { name, country: cc, lat: Number(lat), lng: Number(lng), votes: guideFor(name).length });
+    if (c === cc) out.set(cityKey(name), { name, country: cc, lat: Number(lat), lng: Number(lng), votes: votesFor(name) });
   }
   for (const p of friendPlaces) {
     if (!p.city || p.lat == null || p.lng == null) continue;

@@ -853,7 +853,7 @@ recsRouter.get("/recs/guide", requireAuth, async (req, res) => {
   const kind = String(req.query.kind ?? "");
   const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 60) || 60));
   const places = guideFor(city, ["bar", "restaurant", "coffee"].includes(kind) ? kind : undefined).slice(0, limit);
-  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, everyday: _e, ...p }) => p) });
+  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, everyday: _e, local: _l, lead: _d, ...p }) => p) });
 });
 
 /**

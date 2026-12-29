@@ -108,6 +108,7 @@ struct RootView: View {
     @ObservedObject private var trips = Trips.shared
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var past = PastVisits.shared
+    @ObservedObject private var news = AppNews.shared
     #if !APPCLIP
     @ObservedObject private var shareIn = ShareIn.shared
     #endif
@@ -134,7 +135,7 @@ struct RootView: View {
             // Home comes in whole underneath and only the setup fades, off the top. Fading Home in as well left a moment
             // where it showed but took no taps.
             ZStack {
-                if !firstRun {
+                if !firstRun, !newsUp {
                     tabs
                         // Text grows with the reader's setting, up to the second accessibility size: past that, cards and
                         // tiles built around a photo or a map can't hold it.
@@ -142,6 +143,9 @@ struct RootView: View {
                         .transition(.identity)
                 }
                 if firstRun { setup.transition(.opacity).zIndex(1) }
+                #if !APPCLIP
+                if !firstRun, let show = news.opening { whatsNew(show).transition(.opacity).zIndex(1) }
+                #endif
             }
         }
     }
@@ -154,6 +158,42 @@ struct RootView: View {
         // Joined a crew or a friend on the way in: that's where you land.
         if router.openCrew != nil || router.tab == "friends" { tab = "friends"; router.tab = nil }
     }
+
+    /// Like setup, what's new comes before Home is there at all, so nothing of Home's can open over it.
+    private var newsUp: Bool {
+        #if APPCLIP
+        false
+        #else
+        news.opening != nil
+        #endif
+    }
+
+    #if !APPCLIP
+    private func whatsNew(_ show: NewsShow) -> some View {
+        NewsOpening(show: show, seen: { news.sawWhatsNew() }) { picked in
+            picked?.open()
+            leaveNews()
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
+        // Opened for something else (a link, a notification, a widget, a search result): straight to that. Not marked as
+        // seen, so what's new plays on the next open.
+        .onOpenURL { url in leaveNews(); handle(url) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { leaveNews(); handle(u) } }
+        .onContinueUserActivity(CSSearchableItemActionType) { a in leaveNews(); openFromSearch(a) }
+        .onReceive(router.objectWillChange) { leaveNews() }
+        .onReceive(trips.$showPlace.compactMap { $0 }) { _ in leaveNews() }
+        .onReceive(trips.$logPlace.compactMap { $0 }) { _ in leaveNews() }
+    }
+
+    /// Home comes in underneath, on whichever tab was asked for.
+    private func leaveNews() {
+        guard news.opening != nil else { return }
+        withAnimation(.easeInOut(duration: 0.45)) { news.closeWhatsNew() }
+        // The router says so just before it changes, so the tab is read a moment later.
+        Task { if let t = router.tab { tab = t; router.tab = nil } }
+    }
+    #endif
 
     #if !APPCLIP
     /// Once ever, straight after setup: only with real prices to show, never to someone who has Pro or came in on a friend's link.
@@ -265,13 +305,7 @@ struct RootView: View {
         // An invite or Showdown link tapped in Messages opens Chili itself (universal link), keeping its ?k= key.
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let u = a.webpageURL { handle(u) } }
         // A spot picked from iPhone search opens its place page.
-        .onContinueUserActivity(CSSearchableItemActionType) { a in
-            guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-            let list = id.hasPrefix(SpotlightIndex.listPrefix)
-            guard let enc = String(id.dropFirst(list ? SpotlightIndex.listPrefix.count : 0)).addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-                  let url = URL(string: "yournextspot://\(list ? "mylist" : "place")/\(enc)") else { return }
-            handle(url)
-        }
+        .onContinueUserActivity(CSSearchableItemActionType) { openFromSearch($0) }
         .onChange(of: router.tab) { _, t in if let t { tab = t; router.tab = nil } }
         .fullScreenCover(isPresented: $showdown.presented) {
             ShowdownView()
@@ -410,6 +444,14 @@ struct RootView: View {
     /// Into the crew, then onto its page.
     private func joinCrew(_ ask: InviteAsk, mine: Bool = false) {
         Task { if let id = await Crews.shared.join(ask, mine: mine) { router.show(crew: id) } }
+    }
+
+    private func openFromSearch(_ a: NSUserActivity) {
+        guard let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+        let list = id.hasPrefix(SpotlightIndex.listPrefix)
+        guard let enc = String(id.dropFirst(list ? SpotlightIndex.listPrefix.count : 0)).addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: "yournextspot://\(list ? "mylist" : "place")/\(enc)") else { return }
+        handle(url)
     }
 
     /// A link opened during the first run: remembered for "where did you hear about us", and kept until you're in.

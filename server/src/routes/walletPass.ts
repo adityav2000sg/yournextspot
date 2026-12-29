@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +9,9 @@ import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { archetypeFor, cardFor, timeZoneFor } from "../lib/archetypeData.js";
 import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
-import { colourFor, finishFor, isLight, rgb } from "../lib/cardColours.js";
+import { colourFor, finishFor, isLight, rgb, type RGB } from "../lib/cardColours.js";
+import { CARD_2 } from "../lib/cardColours2.js";
+import { EDITION_SIZE, editionNumber, editionText } from "../lib/foundingCreators.js";
 import { brandKey } from "../lib/placeMatch.js";
 
 /**
@@ -47,10 +49,10 @@ function markMask(): Mask | null {
  * falls back to the pressed-mark strip in its colour.
  */
 const art = new Map<string, [string, Buffer][]>();
-function artFiles(typeKey: string): [string, Buffer][] {
-  const hit = art.get(typeKey);
+function artFiles(typeKey: string, folder = "cards"): [string, Buffer][] {
+  const hit = art.get(`${folder}/${typeKey}`);
   if (hit) return hit;
-  const dir = path.join(assets, "cards");
+  const dir = path.join(assets, folder);
   const read = (kind: string, sc: number) => {
     const f = path.join(dir, `${typeKey}-${kind}@${sc}x.png`);
     return fs.existsSync(f) ? fs.readFileSync(f) : null;
@@ -65,7 +67,7 @@ function artFiles(typeKey: string): [string, Buffer][] {
     const c = colourFor(typeKey).bg;
     files.push(...[1, 2, 3].map((sc): [string, Buffer] => [sc === 1 ? "strip.png" : `strip@${sc}x.png`, renderStrip(sc, c, markMask())]));
   }
-  art.set(typeKey, files);
+  art.set(`${folder}/${typeKey}`, files);
   return files;
 }
 
@@ -161,7 +163,58 @@ walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   });
 });
 
-walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
+/** Zips, signs and sends a pass. Light cards get the ink logo. */
+async function sendPass(res: Response, pass: object, bg: RGB, art: [string, Buffer][]) {
+  try {
+    const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
+    for (const f of IMAGES) {
+      // Light cards (Spark, Mimosa, Opal) get the ink logo; the cream one would vanish.
+      const src = isLight(bg) ? f.replace(/^(logo|primaryLogo)(?=[.@])/, "$1-dark") : f;
+      const p = path.join(assets, src);
+      if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
+    }
+    files.push(...art);
+    const manifest: Record<string, string> = {};
+    for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
+    const manifestBuf = Buffer.from(JSON.stringify(manifest));
+    files.push(["manifest.json", manifestBuf], ["signature", await sign(manifestBuf)]);
+    res.set("Content-Type", "application/vnd.apple.pkpass");
+    res.set("Content-Disposition", 'attachment; filename="chili.pkpass"');
+    res.set("Cache-Control", "no-store");
+    res.send(zip(files));
+  } catch (e) {
+    console.error("wallet pass", e instanceof Error ? e.message : e);
+    res.status(500).json({ error: "Couldn't make your Chili card right now." });
+  }
+}
+
+/**
+ * The front of the one Chili card. Wallet lays out extra fields itself, in a grid that never lines up with the type,
+ * so the front holds only what sits well: the logo, one number, one title, one name, all on Wallet's own left edge.
+ */
+function front2(corner: string, title: string, name: string, back: object[]) {
+  const headerFields = [{ key: "spots", value: corner }], primaryFields = [{ key: "type", label: "", value: title }];
+  return {
+    posterGeneric: { headerFields, primaryFields, footerFields: [{ key: "name", value: name }], backFields: back },
+    storeCard: { headerFields, primaryFields, secondaryFields: [{ key: "name", label: "", value: name }], backFields: back },
+  };
+}
+
+const SAMPLES: Record<string, string> = { explorer: "The Explorer", street: "The Street Food Purist", newcomer: "The Newcomer", first: "First Edition" };
+/** A made-up person's card, to see how Wallet really draws it: /native/pass-sample/first. No account, nobody's data. */
+walletPassRouter.get("/pass-sample/:key", async (req, res) => {
+  const key = req.params.key;
+  if (!env.passCertP12 || !Object.hasOwn(SAMPLES, key)) return res.status(404).json({ error: "No such sample." });
+  const c = CARD_2[key];
+  await sendPass(res, {
+    formatVersion: 1, passTypeIdentifier: env.passTypeId, teamIdentifier: env.passTeamId, serialNumber: `sample-${key}`,
+    organizationName: "Chili", description: "Chili card (sample)",
+    backgroundColor: rgb(c.bg), foregroundColor: rgb(c.fg), labelColor: rgb(c.label), footerBackgroundColor: rgb(c.bg),
+    ...front2(key === "first" ? editionText(1) : "24 spots", SAMPLES[key], "Sam Tan", [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }]),
+  }, c.bg, artFiles(key, "cards-2"));
+});
+
+walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) => {
   if (!env.passCertP12) return res.status(503).json({ error: "The Chili card isn't switched on yet." });
   const user = await prisma.user.findUnique({ where: { id: me(req).userId } });
   if (!user) return res.status(401).json({ error: "Account not found." });
@@ -187,11 +240,15 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
   const since = user.createdAt.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
   const goTo = a.goTo || best[0]?.name || "";
   const cityCount = Math.max(cities, spots ? 1 : 0);
-  const finish = finishFor(user, a.key);
-  const colour = colourFor(finish);
+  // /me/pass/2 is the one Chili card (from app 1.3.6): four things only, and First Edition for the people who have it.
+  const v2 = req.path.endsWith("/2");
+  const edition = v2 ? editionNumber(user) : null;
+  const finish = edition ? "first" : finishFor(user, a.key);
+  const colour = v2 ? CARD_2[finish] ?? CARD_2.loyalist : colourFor(finish);
+  const spotsText = `${spots} ${spots === 1 ? "spot" : "spots"}`;
   const back = [
     { key: "about", label: a.title, value: a.line + (creds[0] ? ` Also: ${creds[0].title.toLowerCase()}. ${creds[0].fact}` : "") },
-    { key: "finish", label: "Your card", value: finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
+    { key: "finish", label: "Your card", value: edition ? `First Edition, ${editionText(edition)}. Only ${EDITION_SIZE} were made.` : finish === a.key ? `${colour.name}. Every eating type has its own finish; yours changes if your type does.` : `${colour.name}, your pick with Chili Pro.` },
     ...a.facts.map((f, i) => ({ key: `fact${i}`, label: i === 0 ? "Your mix" : "", value: f })),
     ...(best.length ? [{ key: "top", label: "Top spots", value: best.map((b, i) => `${i + 1}. ${b.name} · ${VERDICT[b.verdict]}`).join("\n") }] : []),
     { key: "how", label: "Add me on Chili", value: code ? `My friend code is ${code}. Type it in Friends › Add code, or open ${link}.` : `Open ${link}.` },
@@ -249,25 +306,7 @@ walletPassRouter.get("/me/pass", requireAuth, async (req, res) => {
     sharingProhibited: false,
   };
 
-  try {
-    const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
-    for (const f of IMAGES) {
-      // Light cards (Spark, Mimosa, Opal) get the ink logo; the cream one would vanish.
-      const src = isLight(colour.bg) ? f.replace(/^(logo|primaryLogo)(?=[.@])/, "$1-dark") : f;
-      const p = path.join(assets, src);
-      if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
-    }
-    files.push(...artFiles(finish));
-    const manifest: Record<string, string> = {};
-    for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
-    const manifestBuf = Buffer.from(JSON.stringify(manifest));
-    files.push(["manifest.json", manifestBuf], ["signature", await sign(manifestBuf)]);
-    res.set("Content-Type", "application/vnd.apple.pkpass");
-    res.set("Content-Disposition", 'attachment; filename="chili.pkpass"');
-    res.set("Cache-Control", "no-store");
-    res.send(zip(files));
-  } catch (e) {
-    console.error("wallet pass", e instanceof Error ? e.message : e);
-    res.status(500).json({ error: "Couldn't make your Chili card right now." });
-  }
+  if (v2) Object.assign(pass, front2(edition ? editionText(edition) : spotsText, edition ? "First Edition" : a.title, name, back));
+
+  await sendPass(res, pass, colour.bg, artFiles(finish, v2 ? "cards-2" : "cards"));
 });

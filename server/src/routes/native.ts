@@ -37,7 +37,7 @@ import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { joinOuting, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
-import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
+import { editionNumber, editionText, foundingGrant, giftedPro } from "../lib/foundingCreators.js";
 import { invitedCountOf, invitedPeopleOf, creditInvite } from "../lib/invites.js";
 import { sharedChanges } from "../lib/outings.js";
 
@@ -139,6 +139,8 @@ function serializeMe(user: {
     // Chili's founder, and founding creators (data/foundingCreators.ts): every invite reward (Founding stamp, colours,
     // Scoville) is theirs. No. 0001 stays with the founder alone.
     founder: (user.founder ?? false) || Boolean(foundingGrant(user)),
+    // "01 of 50" for a First Edition card, else null.
+    edition: ((n) => (n ? editionText(n) : null))(editionNumber(user)),
     // @name for people search. Null until picked.
     username: user.username ?? null,
     // Confirmed on the "yours for good" screen: can't change any more.

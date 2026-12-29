@@ -9,6 +9,7 @@ import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/
 import { crewLinkPeek } from "./crews.js";
 import { crewToken } from "../lib/crewLinks.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
+import { CARD_2 } from "../lib/cardColours2.js";
 import { guestLinkExpired } from "../lib/outings.js";
 
 /** Plain public pages the App Store needs (privacy, support) plus the invite-link landing page. */
@@ -120,6 +121,13 @@ pagesRouter.get("/brand/cards/:file", (req, res) => {
   const m = /^([a-z]+)-(?:(?:wide|poster|strip)@[23]x\.png|(?:hero|herolight)@3x\.jpg)$/.exec(req.params.file);
   if (!m || !(m[1] in CARD_COLOURS)) return res.status(404).end();
   return brandAsset(`pass/cards/${req.params.file}`)(req, res);
+});
+
+/** The same for the card from app 1.3.6 (assets/pass/cards-2), where the app draws the card itself. */
+pagesRouter.get("/brand/cards2/:file", (req, res) => {
+  const m = /^([a-z]+)-(?:(?:poster|strip)@[23]x\.png|(?:hero|herolight)@3x\.jpg)$/.exec(req.params.file);
+  if (!m || !Object.hasOwn(CARD_2, m[1])) return res.status(404).end();
+  return brandAsset(`pass/cards-2/${req.params.file}`)(req, res);
 });
 
 /**

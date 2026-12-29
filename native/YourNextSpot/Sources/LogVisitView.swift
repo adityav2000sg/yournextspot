@@ -13,6 +13,7 @@ struct LogVisitView: View {
     /// A friend logged this with you: your own rating of their shared visit (the place, day and who came are theirs).
     var joining: Outing? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
     @State private var result: LogResult?
@@ -691,7 +692,8 @@ struct LogVisitView: View {
             visitDate = o.visitDate
             moment = o.moment.flatMap { $0.isEmpty ? nil : $0 } ?? spot.experience.moment(at: o.visitDate)
             momentTouched = true
-            with = o.names
+            // Whole names, as the short form saves them: two people called Ana stay two.
+            with = o.people.map { m in store.friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
             withIds = o.people.map(\.id)
             normalizeWho()
             if let b = o.bill { loadSplit(b) }
@@ -950,7 +952,6 @@ struct LogVisitView: View {
         saving = false
         if isEdit {
             Haptics.verdictSaved()
-            store.banner = String(localized: "Updated \(spot.name).")
             dismiss()
             PastVisits.shared.logScreenClosed()
         } else {
@@ -1056,9 +1057,10 @@ struct LogVisitView: View {
                             Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
                                 .frame(width: 52, height: 52)
                                 .quiet(Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2)
+                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
                         }
-                        .frame(width: 62)
+                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Add someone who came")
@@ -1082,7 +1084,7 @@ struct LogVisitView: View {
                         .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     ForEach(strangers, id: \.self) { n in
                         GuestLinkMenu(visitID: invite.visitID, name: n, place: invite.place, onMade: invite.onMade) { _ in
-                            Label("Invite \(n.components(separatedBy: " ").first ?? n)", systemImage: "paperplane.fill")
+                            Label("Invite \(FirstName.of(n))", systemImage: "paperplane.fill")
                                 .scaledFont(15, .semibold).foregroundStyle(tint)
                                 .frame(minHeight: 44).contentShape(Rectangle())
                         }
@@ -1105,10 +1107,12 @@ struct LogVisitView: View {
                             .transition(.opacity)
                     }
                 }
-            Text(name.components(separatedBy: " ").first ?? name).font(Typo.caption)
-                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1)
+            Text(FirstName.of(name)).font(Typo.caption)
+                .foregroundStyle(on ? Theme.ink : Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                // In the largest text the column is as wide as the name: the row scrolls, so there's room.
+                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
         }
-        .frame(width: 62)
+        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
     }
 
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {

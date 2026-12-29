@@ -387,7 +387,7 @@ struct FriendProfileView: View {
             // Their top cred, the same quiet way as yours: one line of plain text, nothing more next to the taste match.
             let also = Cred.also(t.creds, max: 1)
             TypeHero(key: t.key, title: t.name, card: t.card,
-                     eyebrow: String(localized: "\(friend.name.split(separator: " ").first.map(String.init) ?? friend.name)'s eating type"),
+                     eyebrow: String(localized: "\(FirstName.of(friend.name))'s eating type"),
                      also: also, height: 420, oneLine: true, textTop: 176)
                 // Edge to edge, like yours on Passport: nothing cuts the art but the screen.
                 .padding(.horizontal, -Theme.margin)
@@ -625,7 +625,7 @@ struct FeedVisitRow: View {
 struct BothBeenRow: View {
     let friend: Friend
     let both: FriendProfile.Both
-    private var first: String { friend.name.split(separator: " ").first.map(String.init) ?? friend.name }
+    private var first: String { FirstName.of(friend.name) }
     private var line: String {
         func part(_ who: String, _ v: Int?, _ n: Int?) -> String? {
             guard let v, let r = Rating(rawValue: v) else { return nil }

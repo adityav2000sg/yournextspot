@@ -478,7 +478,7 @@ struct TasteTwinCard: View {
     var body: some View {
         Group {
             if let t = twins.twin {
-                let first = t.friend.name.split(separator: " ").first.map(String.init) ?? t.friend.name
+                let first = FirstName.of(t.friend.name)
                 VStack(alignment: .leading, spacing: 16) {
                     EmberTitle(title: String(localized: "Taste twin"))
                     ZoomLink(value: Route.friend(t.friend)) {

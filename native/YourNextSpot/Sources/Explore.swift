@@ -375,7 +375,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     /// Who it's for, as whole sentences: "Thai for you and Priya", "Thai suits you, Priya and Arjun", "Picking for all 4 of you".
     enum GroupLine { case title(String), suits(String), picking }
     func groupLine(_ line: GroupLine) -> String {
-        let n = withFriends.map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let n = withFriends.map { FirstName.of($0.name) }
         switch (line, n.count) {
         case (.title(let what), 0): return String(localized: "\(what) for you")
         case (.title(let what), 1): return String(localized: "\(what) for you and \(n[0])")
@@ -626,7 +626,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
 
     static func friendLine(_ fs: [Friend], _ r: Rating) -> String {
-        guard let first = fs.first?.name.split(separator: " ").first.map(String.init) else { return ExploreVouch.says(String(localized: "A friend"), r) }
+        guard let first = fs.first.map({ FirstName.of($0.name) }) else { return ExploreVouch.says(String(localized: "A friend"), r) }
         return ExploreVouch.says(fs.count == 1 ? first : String(localized: "\(first) and \(fs.count - 1) more"), r)
     }
 

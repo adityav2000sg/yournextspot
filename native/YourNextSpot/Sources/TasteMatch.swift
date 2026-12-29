@@ -20,7 +20,7 @@ enum TasteMatch {
         }
     }
 
-    static func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    static func first(_ name: String) -> String { FirstName.of(name) }
 
     // MARK: First appearance, per friend
 

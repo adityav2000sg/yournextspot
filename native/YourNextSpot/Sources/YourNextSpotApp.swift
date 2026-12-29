@@ -315,6 +315,7 @@ struct RootView: View {
         #if !APPCLIP
         .modifier(GoingProHooks())
         .modifier(TripSyncHook())
+        .modifier(KeptHook())
         // People who set Chili up before this was asked.
         .asksAge(phase == .active && !onboarding && !firstRun)
         .modifier(ProNudgeHooks(tab: tab))

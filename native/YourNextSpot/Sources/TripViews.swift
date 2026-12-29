@@ -11,6 +11,12 @@ extension TripDay {
     var short: String { say(.dateTime.day().month(.abbreviated)) }
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
+    /// "3–8 Mar", with the year when it isn't this one.
+    func through(_ last: TripDay) -> String {
+        let y = TripDay(.now, .current).y
+        let style = Date.IntervalFormatStyle(calendar: Calendar(identifier: .gregorian), timeZone: .current).day().month(.abbreviated)
+        return (last.y == y && self.y == y ? style : style.year()).format(at(12, .current)..<last.at(12, .current))
+    }
     var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
 }
 
@@ -65,7 +71,7 @@ struct TripMakeView: View {
         }
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in await pick(c) } }
         .sheet(isPresented: $asking, onDismiss: { if maker.step == .calendar { Task { await maker.useCalendar(false) } } }) {
-            TripCalendarSheet { yes in asking = false; await maker.useCalendar(yes) }
+            TripCalendarSheet(dated: maker.saidWhen) { yes in asking = false; await maker.useCalendar(yes) }
         }
     }
 
@@ -205,7 +211,7 @@ struct TripMakeView: View {
         guard d.count > 3, let a = d.first, let b = d.last else { return String(localized: "Where are you on \(d.map(\.weekdayName).formatted(.list(type: .and)))?") }
         return String(localized: "Where are you from \(a.short) to \(b.short)?")
     }
-    private func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 == a ? a.full : "\(a.short) – \($0.short)" } ?? String(localized: "From \(a.short)") }
+    private func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 <= a ? a.full : a.through($0) } ?? String(localized: "From \(a.short)") }
     private func legs(_ t: TripFound) -> [(city: String, from: TripDay, to: TripDay)] {
         var out: [(city: String, from: TripDay, to: TripDay)] = []
         for d in t.nights.keys.sorted() {
@@ -221,6 +227,8 @@ struct TripMakeView: View {
 
 /// The one time the calendar is asked for: while planning, never in setup.
 private struct TripCalendarSheet: View {
+    /// They've said when already: then it's only about what's booked.
+    var dated = false
     var done: (Bool) async -> Void
     @Environment(\.dynamicTypeSize) private var size
     @State private var tall: CGFloat = 300
@@ -228,13 +236,13 @@ private struct TripCalendarSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(dated ? "Anything booked already?" : "Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 8) {
                     EmberButton(title: String(localized: "Use my calendar")) { Task { await done(true) } }
-                    TextLink(title: String(localized: "I'll pick the dates"), chevron: false) { Task { await done(false) } }.frame(maxWidth: .infinity, minHeight: 44)
+                    TextLink(title: dated ? String(localized: "Not now") : String(localized: "I'll pick the dates"), chevron: false) { Task { await done(false) } }.frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)

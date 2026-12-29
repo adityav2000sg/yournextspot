@@ -78,8 +78,8 @@ final class TripUITests: XCTestCase {
     }
     func testAskedOnceAndSaidNo() {
         open("none", "Milan next week", access: "ask")
-        XCTAssertTrue(app.staticTexts["Your calendar knows when."].waitForExistence(timeout: 25)); sleep(1); XCTAssertTrue(app.buttons["Use my calendar"].isHittable && app.buttons["I'll pick the dates"].isHittable); shot("t2 the calendar question")
-        app.buttons["I'll pick the dates"].tap()
+        XCTAssertTrue(app.staticTexts["Anything booked already?"].waitForExistence(timeout: 25)); sleep(1); XCTAssertTrue(app.buttons["Use my calendar"].isHittable && app.buttons["Not now"].isHittable); shot("t2 the calendar question")
+        app.buttons["Not now"].tap()
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15)); shot("t17 from the sentence")
     }
     /// A country too small to draw: it opens on the city.

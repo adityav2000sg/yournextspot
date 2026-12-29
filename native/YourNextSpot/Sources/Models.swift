@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import os
 
 // MARK: - Three experiences
 
@@ -274,6 +275,42 @@ extension Store {
     }
 }
 
+/// What a friend is called: "Ana". Two people you know with that first name are "Ana W" and "Ana L", or by their whole
+/// names when that's the same too: with no photos, two faces both called Ana were impossible to tell apart.
+/// To show only. A visit keeps whole names, and matching goes by those.
+enum FirstName {
+    private struct Known { var friends: [String: String] = [:], met: [String: String] = [:] }   // id to name
+    private static let known = OSAllocatedUnfairLock(initialState: Known())
+
+    static func know(_ friends: [Friend]) {
+        known.withLock { k in
+            k.friends = Dictionary(friends.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            if friends.isEmpty { k.met = [:] }   // signed out: nobody from the last account
+        }
+    }
+    /// People on a visit with you who aren't your friends.
+    static func meet(_ people: [Friend]) {
+        known.withLock { k in for p in people { k.met[p.id] = p.name } }
+    }
+
+    static func of(_ name: String) -> String {
+        let all = known.withLock { Set($0.met.merging($0.friends) { _, f in f }.values) }
+        return of(name, among: all)
+    }
+    static func of(_ name: String, among all: Set<String>) -> String {
+        let words = name.split(separator: " ")
+        guard let first = words.first.map(String.init) else { return name }
+        guard words.count > 1, let initial = words.last?.first, initial.isLetter else { return first }
+        func same(_ a: String, _ b: String) -> Bool { a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        let others = all.map { $0.split(separator: " ").map(String.init) }
+            .filter { $0.first.map { same($0, first) } == true && !same($0.joined(separator: " "), words.joined(separator: " ")) }
+        if others.isEmpty { return first }
+        // The other one goes by a first name alone: this one still says which.
+        let taken = others.contains { $0.count > 1 && $0.last?.first.map { same(String($0), String(initial)) } == true }
+        return taken ? name : "\(first) \(initial.uppercased())"
+    }
+}
+
 struct Friend: Identifiable, Hashable, Codable {
     let id: String
     let name: String
@@ -364,7 +401,7 @@ struct SpotList: Identifiable, Codable, Hashable {
     }
     /// "With Priya", "With Priya and Sam", "With Priya and 2 others". Nil for a list only you edit.
     func withLine(except me: String?) -> String? {
-        let names = people(except: me).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let names = people(except: me).map { FirstName.of($0.name) }
         switch names.count {
         case 0: return nil
         case 1: return String(localized: "With \(names[0])")
@@ -552,7 +589,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)) } }
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)); FirstName.know(friends) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -1160,6 +1197,32 @@ final class Store: ObservableObject {
         if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
     }
 
+    /// What you spent is your part of the bill, whoever last changed it. Without this, a friend's new split showed on the
+    /// bill and nowhere else: "You spent" and every total kept the old amount until you saved the visit yourself.
+    /// An amount you typed that never came from a bill is yours, and stays. `asked`: when the server was asked for `o`.
+    func takeShare(from o: Outing, asked: (count: [String: Int], waiting: Set<String>)) {
+        guard let bill = o.bill, let mine = o.yourShare, !o.invited, !loadBlocked,
+              let i = visits.firstIndex(where: { $0.outingId == o.id }) else { return }
+        let v = visits[i], cost = v.answer("cost") ?? "", table = v.answer("costTable") ?? ""
+        guard cost.isEmpty || !table.isEmpty else { return }
+        // Yours on its way up, or changed since we asked: newer than this answer.
+        let newer = changed(since: asked)
+        guard !onItsWay(v.id), !sharedPartWaiting(v.id), !newer.contains("v:" + v.id), !newer.contains("o:" + v.id) else { return }
+        // Saving a visit sends its place, day and time along. If a friend moved those and this phone hasn't heard yet,
+        // that would move them back for everyone: next time, then.
+        guard abs(v.visitDate.timeIntervalSince(o.visitDate)) < 1, v.moment == o.moment ?? "",
+              v.place.id == o.place.place.id || v.place.name.caseInsensitiveCompare(o.place.name) == .orderedSame else { return }
+        func same(_ saved: String, _ amount: Double) -> Bool {
+            Money.parse(saved).map { $0.symbol == bill.currency && abs($0.value - amount) < 0.005 } ?? false
+        }
+        guard !same(cost, mine) || !same(table, bill.total) else { return }
+        let spent = Money.precise(bill.currency, mine), whole = Money.precise(bill.currency, bill.total)
+        guard cost != spent || table != whole else { return }
+        visits[i].answers["cost"] = spent
+        visits[i].answers["costTable"] = whole
+        enqueue(.putVisit(v.id))
+    }
+
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
     /// name comes off the visit so nobody shows twice, as a name and as a face. If one of them already tagged you on
     /// the same visit, yours joins theirs rather than starting a second one. False when the visit isn't on this phone.
@@ -1399,7 +1462,7 @@ final class Store: ObservableObject {
             }
             InviteWaiting.clear(code: code)
             await self.pullFriends()
-            let name = r.friend.name.split(separator: " ").first.map(String.init) ?? r.friend.name
+            let name = FirstName.of(r.friend.name)
             if r.status == "requested" { Push.askForFriends() }
             self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
                                                   : String(localized: "You and \(name) are now friends.")
@@ -1572,10 +1635,10 @@ final class Store: ObservableObject {
 
     /// What was changed on this phone since `before` was noted, even if it has gone up in the meantime. An answer the
     /// server was asked for back then may be older than these, so this phone's copy stands.
-    private func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
+    func changed(since before: (count: [String: Int], waiting: Set<String>)) -> Set<String> {
         before.waiting.union(generation.filter { before.count[$0.key, default: 0] != $0.value }.keys)
     }
-    private var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
+    var changeMark: (count: [String: Int], waiting: Set<String>) { (generation, Set(pending.map(\.target))) }
 
     /// A visit that isn't on the server yet (still queued, or refused): photo backup waits for it.
     func onItsWay(_ visitID: String) -> Bool {

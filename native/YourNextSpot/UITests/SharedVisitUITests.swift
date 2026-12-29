@@ -271,6 +271,38 @@ final class SharedVisitUITests: XCTestCase {
         }
     }
 
+    /// Ben changes the split: what Ana spent follows, on the visit, on the place's page and on the server, without her saving
+    /// anything. Ben's own part is his too. An amount she typed herself, never from a bill, stays hers.
+    func testAFriendsNewSplitIsWhatYouSpent() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben], answers: ["cost": "S$50", "costTable": "S$100"])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        let his = log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        func bill(_ p: Someone, _ visit: String, _ friend: Someone, _ parts: [String: Double]) {
+            api(p, "PUT", "/outings/by-visit/\(visit)", ["friendIds": [friend.id], "guests": [String](),
+                "bill": ["currency": "S$", "total": 100, "mode": "percent", "parts": parts.map { ["userId": $0.key, "value": $0.value] as [String: Any] }]])
+        }
+        bill(ana, key, ben, [ana.id: 50, ben.id: 50])
+        bill(ben, his, ana, [ana.id: 38, ben.id: 62])
+        let typed = log(ana, Self.bar, with: [ben.name], tag: [ben], daysAgo: 1, answers: ["cost": "S$20"])
+        bill(ana, typed, ben, [ana.id: 50, ben.id: 50])
+        func spent(_ p: Someone, _ place: String) -> String? {
+            (visits(p).first { ($0["place"] as? [String: Any])?["name"] as? String == place }?["answers"] as? [String: Any])?["cost"] as? String
+        }
+        for (p, now, old) in [(ana!, "S$38", "S$50"), (ben!, "S$62", "S$38")] {
+            open(as: p)
+            closeInvite()
+            until("\(p.first)'s part") { spent(p, "Tanjong Beans") == now }
+            open(as: p, "-visits")
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+            find(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "You spent, " + now)).firstMatch)
+            XCTAssertFalse(says(old).firstMatch.exists, "The old amount is still there")
+            shot("\(p.first) spent \(now)")
+        }
+        XCTAssertEqual(spent(ana, "Duxton Cellar"), "S$20", "An amount she typed herself was changed")
+        XCTAssertEqual(savedShares(ana).count, 2)
+    }
+
     /// Yen has no cents: a thousand between three is 333, 333 and 334.
     func testYenHasNoDecimals() {
         let cleo = person("Cleo"); friends(ana, cleo)
@@ -1060,10 +1092,10 @@ final class SharedVisitUITests: XCTestCase {
     /// What their app sends when they log it: the visit, then who was there.
     @discardableResult
     private func log(_ p: Someone, _ place: [String: Any], verdict: Int = 4, with: [String], tag: [Someone], guests: [String] = [], daysAgo: Int = 0,
-                     key: String = UUID().uuidString.lowercased(), joining: String? = nil, justMe: Bool? = nil) -> String {
+                     key: String = UUID().uuidString.lowercased(), joining: String? = nil, justMe: Bool? = nil, answers: [String: String] = [:]) -> String {
         let when = Date.now.addingTimeInterval(-3600 - Double(daysAgo) * 86_400)
         let day = when.formatted(.iso8601.year().month().day())
-        var v: [String: Any] = ["place": place, "visitDate": when.ISO8601Format(), "verdict": verdict, "moment": "Dinner", "vibes": [String](), "answers": ["_day": day], "withNames": with]
+        var v: [String: Any] = ["place": place, "visitDate": when.ISO8601Format(), "verdict": verdict, "moment": "Dinner", "vibes": [String](), "answers": answers.merging(["_day": day]) { a, _ in a }, "withNames": with]
         v["outingId"] = joining; v["justMe"] = justMe
         api(p, "PUT", "/visits/\(key)", v)
         if !tag.isEmpty { api(p, "PUT", "/outings/by-visit/\(key)", ["friendIds": tag.map(\.id), "guests": guests]) }

@@ -117,6 +117,8 @@ model User {
   editionUntil           DateTime?
   // When they opened it in the app (it plays once per person). Null: still to be opened.
   giftSeenAt             DateTime?
+  // The country (ISO) their one free trip went to. Set once and kept: deleting the trip or the app doesn't give another.
+  tripCountry            String?
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]

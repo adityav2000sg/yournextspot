@@ -913,7 +913,7 @@ struct LogVisitView: View {
                 merged.answers["dishes"] = OrderItem.encode(items)
                 merged.answers["order"] = OrderItem.text(items)
             }
-            store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil) }
+            store.undoable(String(localized: "Added to your visit to \(spot.name)")) { _ = store.log(merged, rankPosition: nil, from: before) }
             // New people or a new bill go to the shared visit too.
             if !merged.isJustMe, !merged.withIds.isEmpty || merged.outingId != nil || sentLink,
                merged.withIds != before.withIds || merged.with != before.with || bill != nil || sentLink { store.shareOuting(merged.id) }
@@ -983,7 +983,7 @@ struct LogVisitView: View {
         // A link made from this form may have shared the visit since it opened.
         let sharedAs = editing.flatMap { e in store.visits.first { $0.id == e.id }?.outingId } ?? editing?.outingId
         var visit = Visit(id: saveID, place: spot, visitDate: visitDate, moment: moment, rating: rating,
-                          rank: rank.map { $0 + 1 }, vibes: Array(vibes).sorted(), answers: a,
+                          rank: rank.map { $0 + 1 }, vibes: editing.flatMap { Set($0.vibes) == vibes ? $0.vibes : nil } ?? Array(vibes).sorted(), answers: a,
                           note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
                           videoFiles: clips, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
@@ -1004,7 +1004,7 @@ struct LogVisitView: View {
         result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
             // You changed the kind here: every visit and list with this place follows.
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
-            return store.log(visit, rankPosition: rank)
+            return store.log(visit, rankPosition: rank, from: editing)
         }
         late.saved(visit.id, store, change: store.newestChange)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue

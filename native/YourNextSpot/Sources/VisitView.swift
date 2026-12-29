@@ -138,7 +138,9 @@ struct MediaViewer: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                     Group {
                         // Below Close and the count: a player's own buttons sit in its top corners, right where those are.
-                        if item.kind == .video { VideoPage(item: item, active: page == i).padding(.top, 60) }
+                        if item.kind == .video {
+                            VideoPage(item: item, active: page == i).padding(.top, 60) // design-ok: the 44 button above it, with 8 on each side
+                        }
                         else { ZoomablePhoto(item: item, zoomed: $zoomed, onPull: { drop = $0 }, onDismiss: close) }
                     }
                     .tag(i)

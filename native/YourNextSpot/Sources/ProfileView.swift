@@ -226,6 +226,7 @@ struct WalletRow: View {
             }
         }
         .padding(.vertical, 12)
+        .onChange(of: card.pass?.serialNumber) { added = false }
         .task { await types.load() }
     }
 }

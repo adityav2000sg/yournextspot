@@ -209,6 +209,108 @@ private struct FounderSection: View {
     }
 }
 
+/// First Edition: type someone's friend code, see who it is, give it (GET, POST and DELETE /admin/editions).
+private struct EditionsSection: View {
+    struct Person: Decodable, Identifiable {
+        let id: String; let name: String; let username: String?; let spots: Int; let has: Bool; let canTakeBack: Bool
+        var detail: String { [username.map { "@" + $0 }, "\(spots) \(spots == 1 ? "spot" : "spots")"].compactMap { $0 }.joined(separator: " · ") }
+    }
+    struct Given: Decodable { let people: [Person] }
+    struct One: Decodable { let person: Person }
+
+    @State private var given: Given?
+    @State private var failed = false
+    @State private var who = ""
+    @State private var problem: String?
+    @State private var found: Person?
+    @State private var asking = false
+    @State private var takingBack: Person?
+    @State private var busy = false
+
+    var body: some View {
+        EmberSection(title: "First Edition", footer: "They get the First Edition card, every invite reward and a year of Chili Pro. It shows from version 1.3.6. Nobody gets a message, so tell them yourself.") {
+            if let given {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("Friend code or @username", text: $who)
+                        .textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.search)
+                        .font(.system(.body)).foregroundStyle(Ember.ink)
+                        .frame(minHeight: 44)
+                        .onSubmit { find() }
+                    if let problem {
+                        Text(problem).font(.system(.footnote)).foregroundStyle(Ember.ember).fixedSize(horizontal: false, vertical: true)
+                    }
+                    EmberButton(title: busy ? "One moment…" : "Find them") { find() }
+                        .disabled(busy || who.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(given.people) { p in
+                    EmberRowLabel(icon: "sparkles", title: p.name, subtitle: p.detail) {
+                        if p.canTakeBack {
+                            Button("Take back") { takingBack = p }.buttonStyle(.glass(height: 38)).disabled(busy)
+                        }
+                    }
+                }
+            } else if failed {
+                LoadFailedRow(title: "Couldn't load who has one.") { await load() }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 60)
+            }
+        }
+        .task { await load() }
+        .confirmationDialog(found.map { "\($0.name)\n\($0.detail)" } ?? "", isPresented: $asking, titleVisibility: .visible, presenting: found) { p in
+            Button("Give \(p.name) First Edition") { give(p) }
+        }
+        .confirmationDialog(takingBack.map { "Take First Edition back from \($0.name)?" } ?? "", isPresented: Binding(get: { takingBack != nil }, set: { if !$0 { takingBack = nil } }), titleVisibility: .visible, presenting: takingBack) { p in
+            Button("Take it back", role: .destructive) { takeBack(p) }
+        }
+    }
+
+    private func load() async {
+        guard !GrowthAdminView.demoData else {
+            given = Given(people: [Person(id: "1", name: "Mei Tan", username: "mei.eats", spots: 24, has: true, canTakeBack: false),
+                                   Person(id: "2", name: "Omar Haddad", username: nil, spots: 1, has: true, canTakeBack: true)])
+            return
+        }
+        do { given = try await API.call("GET", "/admin/editions", as: Given.self); failed = false } catch { failed = given == nil }
+    }
+
+    /// One request at a time; what went wrong is said under the field.
+    private func run(_ work: @escaping () async throws -> Void) {
+        guard !busy, !GrowthAdminView.demoData else { return }
+        busy = true; problem = nil
+        Task {
+            do { try await work() } catch { problem = (error as? LocalizedError)?.errorDescription ?? "That didn't work. Try again." }
+            busy = false
+        }
+    }
+
+    private func find() {
+        let typed = who.trimmingCharacters(in: .whitespaces)
+        guard !typed.isEmpty else { return }
+        run {
+            let p = try await API.call("POST", "/admin/editions/find", body: ["who": typed], as: One.self).person
+            if p.has { problem = "\(p.name) already has one." } else { found = p; asking = true }
+        }
+    }
+
+    private func give(_ p: Person) {
+        run {
+            _ = try await API.call("POST", "/admin/editions/\(p.id)", as: One.self)
+            who = ""
+            await load()
+            Store.shared.banner = "\(p.name) has First Edition."
+        }
+    }
+
+    private func takeBack(_ p: Person) {
+        run {
+            _ = try await API.call("DELETE", "/admin/editions/\(p.id)", as: API.Empty.self)
+            await load()
+        }
+    }
+}
+
 struct GrowthAdminView: View {
     @State private var report: GrowthReport?
     @State private var failure: String?
@@ -242,6 +344,7 @@ struct GrowthAdminView: View {
                     retention(r)
                     viral(r)
                     crashes(r)
+                    EditionsSection()
                     FounderSection()
                     EmberSection(title: "Chili in numbers", footer: "A 1080 × 1350 picture of the totals, for posts and the founder story.") {
                         Button { share(r) } label: {

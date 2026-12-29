@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home with no city name on it, the full map saying what it shows as you zoom, and trips opened from Ask.
+/// Home with no city name on it, and the full map saying what it shows as you zoom.
 /// On a Chili server running on this Mac. Never the real server.
 final class MapUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -38,19 +38,6 @@ final class MapUITests: XCTestCase {
         for n in ["Dubai", "United Arab Emirates", "World"] { XCTAssertTrue(seen.contains(n), "Never said \(n): \(seen)") }
         XCTAssertFalse(seen.contains("")); XCTAssertFalse(seen.contains { $0.contains("\u{2026}") })
         app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(map.waitForExistence(timeout: 8)); sleep(1); shot("m5 home again")
-    }
-
-    func testTripsOpenFromAsk() {
-        log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
-        launch("ask")
-        let trips = app.descendants(matching: .any)["ask.trips"].firstMatch, field = app.descendants(matching: .any)["ask.field"].firstMatch
-        XCTAssertTrue(trips.waitForExistence(timeout: 40), "No way to trips in Ask"); sleep(2); shot("m6 ask")
-        // Out of the way while you're writing.
-        field.tap(); XCTAssertTrue(trips.waitForNonExistence(timeout: 5)); shot("m7 writing")
-        app.terminate(); app.launch()
-        XCTAssertTrue(trips.waitForExistence(timeout: 40)); trips.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["tripSentence"].firstMatch.waitForExistence(timeout: 12), "The trips page didn't open"); sleep(1); shot("m8 trips")
-        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(trips.waitForExistence(timeout: 8)); shot("m9 back in ask")
     }
 
     // MARK: Steps

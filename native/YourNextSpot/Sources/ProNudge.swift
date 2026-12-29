@@ -157,7 +157,7 @@ struct ProNudgeHooks: ViewModifier {
     @Environment(\.scenePhase) private var phase
     @State private var here = Here()
     /// The tab as it is a moment later, not as it was when Chili opened. On Ask they may be halfway through a question.
-    private final class Here { var tab = "home"; var calm: Bool { tab != "ask" } }
+    private final class Here { var tab = "home"; var calm: Bool { tab != "ask" && tab != "trips" } }
 
     func body(content: Content) -> some View {
         content

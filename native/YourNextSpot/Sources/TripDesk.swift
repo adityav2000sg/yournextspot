@@ -1,0 +1,74 @@
+#if !APPCLIP
+import SwiftUI
+
+// MARK: - A trip asked for, in Ask or in Trips, on its way to being built in the Trips tab
+
+struct TripOrder: Identifiable, Hashable {
+    let id = UUID()
+    var sentence: String
+    /// The trip this changes. Nil: a new one, unless the sentence says otherwise.
+    var changes: String?
+    /// Asked for in one go: built as soon as nothing is left to ask, with no "Is this right?" in between.
+    var goes = false
+}
+
+@MainActor
+final class TripDesk: ObservableObject {
+    static let shared = TripDesk()
+    /// The one being made. Back takes it away, and that stops the build.
+    @Published var order: TripOrder?
+    /// Goes up when Ask hands one over: Trips opens out of the shape that fell into its tab.
+    @Published private(set) var arrivals = 0
+
+    /// Out of Ask.
+    func take(_ sentence: String) {
+        order = TripOrder(sentence: sentence, changes: TripRules.isChange(sentence) ? BuiltTrips.shared.next?.id : nil, goes: true)
+        arrivals += 1
+        AppRouter.shared.tab = "trips"
+    }
+}
+
+/// Free: one country, planned again as often as they like. Another country is Chili Pro's. Deleting the trip doesn't
+/// give another one, and the account remembers it, so a new phone doesn't either.
+@MainActor
+enum TripRules {
+    private static var key: String { "trip.free." + (Session.shared.user?.id ?? "-") }
+    /// The country their free trip went to.
+    static var mine: String? { UserDefaults.standard.string(forKey: key) ?? Session.shared.user?.tripCountry }
+    static func allows(_ country: String) -> Bool { Pro.shared.active || mine == nil || mine == country }
+
+    static func made(_ country: String) {
+        guard !Pro.shared.active, mine == nil else { return }
+        UserDefaults.standard.set(country, forKey: key)
+        Task { await sync() }
+    }
+    /// Told again whenever the account doesn't have it yet: it may have been made with no signal.
+    static func sync() async {
+        guard API.token != nil, let u = Session.shared.user, u.tripCountry == nil, let c = UserDefaults.standard.string(forKey: key) else { return }
+        struct Body: Encodable { let country: String }; struct OK: Decodable {}
+        _ = try? await API.call("POST", "/me/trip-country", body: Body(country: c)) as OK
+    }
+
+    /// "Actually no, redo the trip", "I've changed my itinerary", "make it five days instead".
+    nonisolated static func isChange(_ s: String) -> Bool {
+        let t = " " + TripCities.fold(s) + " "
+        func has(_ w: [String]) -> Bool { w.contains { t.contains($0) } }
+        if has([" redo ", " replan ", " rehaz ", " rehacer ", " refaz ", " refazer ", " przerob "]) { return true }
+        return has([" change", " again ", " instead ", " different ", " make it ", " cambi", " otra vez ", " de nuevo ", " en vez ", " mud", " de novo ", " outra vez ", " em vez ", " zmien", " zmian", " jeszcze raz ", " zamiast "])
+            && has([" trip ", " itinerary ", " plan ", " plans ", " dates ", " days ", " nights ", " viaje ", " itinerario ", " planes ", " fechas ", " dias ", " noches ", " viagem ", " planos ", " datas ", " noites ", " podroz", " wyjazd", " plany ", " daty ", " dni ", " nocy ", " itinerar"])
+    }
+    /// Said without the server: only what is plainly about going somewhere.
+    nonisolated static func isTrip(_ s: String) -> Bool {
+        let t = " " + TripCities.fold(s) + " "
+        return [" food trip", " a trip ", " the trip ", " my trip ", " going to ", " flying to ", " un viaje ", " mi viaje ", " viajo a ", " voy a ir a ", " uma viagem ", " a viagem ", " a minha viagem ", " minha viagem ", " vou para ", " vou a ", " jade do ", " lece do ", " podroz", " wyjazd"].contains { t.contains($0) }
+    }
+}
+
+extension BuiltTrips {
+    /// The next trip, or the one they're on.
+    var next: BuiltTrip? {
+        let today = TripDay(.now, .current)
+        return all.filter { $0.last >= today }.min { $0.first < $1.first }
+    }
+}
+#endif

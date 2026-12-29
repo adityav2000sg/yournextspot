@@ -15,7 +15,10 @@ extension TripDay {
 }
 
 struct TripMakeView: View {
-    let sentence: String
+    let order: TripOrder
+    @ObservedObject private var pro = Pro.shared
+    @State private var offering = false
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var maker = TripMaker()
     @State private var picking = false
     @State private var picked = Set<TripDay>()
@@ -33,8 +36,11 @@ struct TripMakeView: View {
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)   // The days never run under the back button.
-        .task { if maker.step == .reading { maker.start(sentence) } }
-        .onDisappear { if maker.step == .building, maker.trip == nil { maker.stop() } }
+        .task { if maker.step == .reading { maker.start(order) } }
+        // Back stops it. Another tab doesn't: it's still being built when they return.
+        .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
+        .onChange(of: pro.active) { _, on in if on { Task { await maker.carryOn() } } }
         .onChange(of: maker.step) { _, s in
             asking = s == .calendar
             if case .nights(let d) = s { picked = Set(d) }
@@ -53,6 +59,14 @@ struct TripMakeView: View {
         switch maker.step {
         case .reading, .calendar, .building, .done:
             ProgressView().frame(maxWidth: .infinity, minHeight: 320).accessibilityLabel("Reading your trip")
+        case .pro:
+            let mine = TripWords.country(TripRules.mine ?? ""), there = TripWords.country(maker.country ?? "")
+            ask(String(localized: "Your free trip is \(mine)."), String(localized: "Change it as often as you like. \(there) comes with Chili Pro.")) {
+                VStack(spacing: 8) {
+                    EmberButton(title: String(localized: "See Chili Pro")) { offering = true }
+                    TextLink(title: String(localized: "Not now"), chevron: false) { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
         case .place:
             ask(String(localized: "Where are you going?")) {
                 EmberButton(title: String(localized: "Pick a city")) { picking = true }

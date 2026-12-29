@@ -107,7 +107,6 @@ enum Route: Hashable {
     /// A crew: its list, map, taste match and whose turn it is.
     case crew(String)
     /// Trip mode: your trips, and one of them.
-    case trips
     case trip(String)
     /// One that built itself, day by day.
     case built(String)
@@ -278,6 +277,7 @@ struct RootView: View {
             Tab("Home", systemImage: "map", value: "home") { HomeView() }
             #if !APPCLIP
             Tab("Ask", systemImage: "drop", value: "ask") { AskView(isOn: tab == "ask") }
+            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips") }
             #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView() }
                 .badge(store.incoming.count)
@@ -615,11 +615,14 @@ struct RootView: View {
     }
 
     /// A link opened before you were signed in: show its friend request now.
+    /// Somewhere they type: nothing comes up over it by itself.
+    private static func writes(_ tab: String) -> Bool { tab == "ask" || tab == "trips" }
+
     /// The one-time photo question, a few seconds in, never over onboarding or an invite.
     private func askAboutPhotos() async {
         try? await Task.sleep(for: .seconds(3))
         // About your photos, so not before there's one, and never over something you're in the middle of: it closed your profile.
-        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, tab != "ask", !Self.somethingOpen, !openingUsed,
+        guard store.visits.contains(where: { !$0.photoFiles.isEmpty }) || AppConfig.demo, !Self.writes(tab), !Self.somethingOpen, !openingUsed,
               !onboarding, !firstRun, pendingInvite == nil, !past.presented, PhotoShareAsk.due(AppConfig.demo ? demoMe : session.user) else { return }
         useOpening()
         askPhotos = true
@@ -632,7 +635,7 @@ struct RootView: View {
         guard past.mayOffer else { return }
         try? await Task.sleep(for: .seconds(1.5))
         await past.load(force: true)
-        guard !Task.isCancelled, tab != "ask", !Self.somethingOpen, !openingUsed, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
+        guard !Task.isCancelled, !Self.writes(tab), !Self.somethingOpen, !openingUsed, !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
               trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !past.open.isEmpty else { return }
         useOpening()
         past.offer()
@@ -643,7 +646,7 @@ struct RootView: View {
     private func openNewOutingInvite() async {
         guard !AppConfig.demo, phase == .active, session.user != nil, API.token != nil else { return }
         await OutingStore.shared.load()
-        guard !Task.isCancelled, tab != "ask", let o = OutingInviteNudge.next(OutingStore.shared.invites),
+        guard !Task.isCancelled, !Self.writes(tab), let o = OutingInviteNudge.next(OutingStore.shared.invites),
               !onboarding, !firstRun, !askPhotos, pendingInvite == nil, router.openOuting == nil,
               trips.logPlace == nil, !router.openCalendar, !showdown.presented, !past.presented, !Self.somethingOpen else { return }
         OutingInviteNudge.opened(o.id)
@@ -825,7 +828,6 @@ extension View {
                 case .verdicts(let e): VerdictsView(kind: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
-                case .trips: TripsView()
                 #if APPCLIP
                 case .built: EmptyView()
                 #else

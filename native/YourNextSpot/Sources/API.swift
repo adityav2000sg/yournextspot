@@ -238,6 +238,8 @@ struct MeUser: Codable, Equatable {
     var minVersion: String?
     /// The Pro card on Home: off, or in other words. nil: on, in its own.
     var proBanner: ProBannerSetting?
+    /// The country their free trip went to. nil: not made yet, or an older server.
+    var tripCountry: String?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
     /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.

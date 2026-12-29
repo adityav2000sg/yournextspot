@@ -37486,35 +37486,6 @@
         }
       }
     },
-    "Date night, laptop cafés…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cita romántica, cafés con portátil…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encontro a dois, cafés para trabalhar…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noite a dois, cafés para portátil…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Randka, kawiarnie na laptopa…"
-          }
-        }
-      }
-    },
     "Date night, sorted.": {
       "extractionState": "manual",
       "localizations": {
@@ -41839,35 +41810,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Flara"
-          }
-        }
-      }
-    },
-    "Flat white, iced latte, karak, a croissant…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, latte helado, karak, un cruasán…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, latte gelado, karak, um croissant…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, galão, latte gelado, um croissant…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flat white, mrożona latte, karak, croissant…"
           }
         }
       }
@@ -54113,35 +54055,6 @@
         }
       }
     },
-    "Negroni, a pint, something alcohol-free…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, una pinta, algo sin alcohol…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, um chope, algo sem álcool…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, uma imperial, algo sem álcool…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Negroni, duże piwo, coś bez alkoholu…"
-          }
-        }
-      }
-    },
     "Neon Noir": {
       "extractionState": "manual",
       "localizations": {
@@ -64010,35 +63923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skieruj aparat na witrynę lub menu, żeby znaleźć miejsce i je zapisać"
-          }
-        }
-      }
-    },
-    "Pounds, yen, EUR…": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libras, yenes, EUR…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Real, libra, EUR…"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Libras, ienes, EUR…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Funty, jeny, EUR…"
           }
         }
       }
@@ -108597,6 +108481,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "@%@ zostaje z tobą na zawsze. Potem zmieni ją tylko Chili, na twoją prośbę."
+          }
+        }
+      }
+    },
+    "Flat white, iced latte, karak": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, latte helado, karak"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, latte gelado, karak"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, galão, latte gelado"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flat white, mrożona latte, karak"
+          }
+        }
+      }
+    },
+    "Negroni, a pint, a soda": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, una caña, un refresco"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, um chope, um refrigerante"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, uma imperial, um sumo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negroni, piwo, coś bez alkoholu"
+          }
+        }
+      }
+    },
+    "Date night, laptop cafés": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cita romántica, cafés con portátil"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontro a dois, cafés para trabalhar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noite a dois, cafés para portátil"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Randka, kawiarnie na laptopa"
+          }
+        }
+      }
+    },
+    "Pounds, yen, EUR": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libras, yenes, EUR"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Real, libra, EUR"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libras, ienes, EUR"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funty, jeny, EUR"
           }
         }
       }

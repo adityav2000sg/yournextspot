@@ -50,8 +50,8 @@ enum Experience: String, CaseIterable, Identifiable, Hashable, Codable {
         let cost = Question(key: "cost", label: String(localized: "What did it cost?"), placeholder: String(localized: "Roughly, in whatever you paid in"), legacy: ["The damage"])
         switch self {
         case .restaurant: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "The dish you'd fight someone for"), legacy: ["The dish"]), cost]
-        case .coffee: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "Flat white, iced latte, karak, a croissant…"), legacy: ["Your order"]), cost]
-        case .bar: return [Question(key: "order", label: String(localized: "What were you drinking?"), placeholder: String(localized: "Negroni, a pint, something alcohol-free…"), legacy: ["Your poison"]), cost]
+        case .coffee: return [Question(key: "order", label: String(localized: "What did you order?"), placeholder: String(localized: "Flat white, iced latte, karak"), legacy: ["Your order"]), cost]
+        case .bar: return [Question(key: "order", label: String(localized: "What were you drinking?"), placeholder: String(localized: "Negroni, a pint, a soda"), legacy: ["Your poison"]), cost]
         }
     }
 

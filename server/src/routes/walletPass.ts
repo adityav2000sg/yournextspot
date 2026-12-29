@@ -164,16 +164,17 @@ walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
 });
 
 /** Zips, signs and sends a pass. Light cards get the ink logo. */
-async function sendPass(res: Response, pass: object, bg: RGB, art: [string, Buffer][]) {
+async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2") {
   try {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
       // Light cards (Spark, Mimosa, Opal) get the ink logo; the cream one would vanish.
       const src = isLight(bg) ? f.replace(/^(logo|primaryLogo)(?=[.@])/, "$1-dark") : f;
-      const p = path.join(assets, src);
+      // The new card has its own one-ink logo, the same drawing the app uses.
+      const own = path.join(assets, dir, src), p = fs.existsSync(own) ? own : path.join(assets, src);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
-    files.push(...art);
+    files.push(...artFiles(key, dir));
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));
@@ -196,7 +197,9 @@ function front2(corner: string, title: string, name: string, back: object[]) {
   const headerFields = [{ key: "spots", value: corner }], primaryFields = [{ key: "type", label: "", value: title }];
   return {
     posterGeneric: { headerFields, primaryFields, footerFields: [{ key: "name", value: name }], backFields: back },
-    storeCard: { headerFields, primaryFields, secondaryFields: [{ key: "name", label: "", value: name }], backFields: back },
+    // iOS 26 prints primary fields in white across the art whatever colour the pass asks for, so the art stays clear
+    // and the title and name sit under it in the card's own ink.
+    storeCard: { headerFields, primaryFields: [], secondaryFields: [{ key: "type", label: "", value: title }], auxiliaryFields: [{ key: "name", label: "", value: name }], backFields: back },
   };
 }
 
@@ -211,7 +214,7 @@ walletPassRouter.get("/pass-sample/:key", async (req, res) => {
     organizationName: "Chili", description: "Chili card (sample)",
     backgroundColor: rgb(c.bg), foregroundColor: rgb(c.fg), labelColor: rgb(c.label), footerBackgroundColor: rgb(c.bg),
     ...front2(key === "first" ? editionText(1) : "24 spots", SAMPLES[key], "Sam Tan", [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }]),
-  }, c.bg, artFiles(key, "cards-2"));
+  }, c.bg, key, "cards-2");
 });
 
 walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) => {
@@ -308,5 +311,5 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
 
   if (v2) Object.assign(pass, front2(edition ? editionText(edition) : spotsText, edition ? "First Edition" : a.title, name, back));
 
-  await sendPass(res, pass, colour.bg, artFiles(finish, v2 ? "cards-2" : "cards"));
+  await sendPass(res, pass, colour.bg, finish, v2 ? "cards-2" : "cards");
 });

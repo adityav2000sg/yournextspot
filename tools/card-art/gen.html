@@ -4,9 +4,9 @@ const KINDS = {
   // The card itself (5:7), as the app draws it; the words go on top in the app.
   card: { w: 360, h: 504 },
   // Apple Wallet on iOS 27 scales this up and crops about 19 pt off each side, which leaves the same 5:7 card.
-  poster: { w: 358, h: 448, png: 1, o: { r: 0.29, width: 0.192, cx: 0.564 - 0.072, cy: 0.405 } },
+  poster: { w: 358, h: 448, o: { foot: 0.2, r: 0.29, width: 0.192, cx: 0.564 - 0.072, cy: 0.405 } },
   // The band on iOS 26 and earlier.
-  strip: { w: 375, h: 123, png: 1, o: { r: 0.085, width: 0.056, cx: 0.86 - 0.018, cy: 0.5 } },
+  strip: { w: 375, h: 144, o: { foot: 0.3, head: 0.3, r: 0.128, width: 0.085, cx: 0.5 - 0.032, cy: 0.5 } },
   // The top of Passport: the C large at the top right, for dark and light mode. The app fades it into the page.
   hero: { w: 390, h: 520, dark: true, o: { r: 0.36, width: 0.238, cx: 0.78 - 0.08, cy: 0.31 } },
   herolight: { w: 390, h: 520, cream: true, o: { r: 0.36, width: 0.238, cx: 0.78 - 0.08, cy: 0.31 } },
@@ -21,7 +21,7 @@ const onDark = (f) => f.mode === 0 ? f : Object.assign({}, f, { mode: 0, satin: 
 window.render = (key, kind, scale) => {
   const k = KINDS[kind]; let f = F.find(x => x.key === key);
   if (k.cream) f = onCream(f); if (k.dark) f = onDark(f);
-  return cardArt(f, k.w * scale, k.h * scale, Object.assign({}, k.o, k.png ? { grain: 0 } : {})).toDataURL('image/png');
+  return cardArt(f, k.w * scale, k.h * scale, k.o).toDataURL('image/png');
 };
 document.title = 'done';
 </script></body></html>

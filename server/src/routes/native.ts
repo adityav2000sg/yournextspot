@@ -8,6 +8,8 @@ import { env, canEmailAnyone, hasEmail, hasR2 } from "../env.js";
 import { isPro } from "../lib/appStore.js";
 import { CARD_COLOURS } from "../lib/cardColours.js";
 import { prisma } from "../prisma.js";
+import { isSealed, sealedFor } from "../lib/sealed.js";
+import { creditTakes, ledCount as countLed, noteTakeSeen } from "../lib/ledTo.js";
 import { requireAuth, revokeAllTokens, revokeSignIn, signToken, type AuthPayload } from "../lib/auth.js";
 import { deleteCloudPhotos } from "./cloudPhotos.js";
 import { downloadUrl } from "../lib/r2.js";
@@ -388,7 +390,9 @@ nativeRouter.get("/me", requireAuth, async (req, res) => {
   // People who joined through this person's links (invite, guest link, list, Hot Takes...): the invite ladder.
   // Only a count, so if it fails the rest of the profile still loads (the app keeps the count it had).
   const invitedCount = await invitedCountOf(user.id).catch((e) => { console.error("invitedCount failed", e); return undefined; });
-  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
+  // Friends who loved somewhere because of this person (GET /because-of-you has the list).
+  const ledCount = await countLed(user.id).catch((e) => { console.error("ledCount failed", e); return undefined; });
+  res.json({ user: { ...serializeMe(await ensureInviteCode(user.id)), invitedCount, ledCount, signIns: await signInsOf(user.id) }, ...(token ? { token } : {}) });
 });
 
 nativeRouter.patch("/me", requireAuth, async (req, res) => {
@@ -645,6 +649,7 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   }
   if (!wants && was) visit = await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: null } });
   res.json({ visit: serializeVisit(visit) });
+  void creditTakes(visit).catch((e) => console.warn("Because of you not noted:", (e as Error).message));
 });
 
 /**
@@ -961,7 +966,7 @@ nativeRouter.get("/me/taste-twin", requireAuth, async (req, res) => {
   if (!friends.length) return res.json({ twin: null, friends: [] });
   const select = { userId: true, applePlaceId: true, customName: true, customCategory: true, city: true, lat: true, lng: true, verdict: true, visitDate: true };
   const visits = await prisma.visitEntry.findMany({
-    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: friends.map((f) => f.id) }, justMe: false }] },
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: friends.map((f) => f.id) }, justMe: false, NOT: sealedFor(userId) }] },
     select,
     orderBy: { visitDate: "desc" },
     take: 50_000,
@@ -1025,10 +1030,14 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
   const account = { publicProfile: friend.publicProfile, friendCount, muted: (await mutedIds(userId)).has(other) };
   if (!friend.shareVisits) return res.json({ friend: person(friend), sharing: false, ...account });
 
-  const [visits, mine] = await Promise.all([
+  // `all` for how many places and when; what they thought only from the ones that aren't sealed (lib/sealed.ts).
+  const [all, sealedRows, mine] = await Promise.all([
     prisma.visitEntry.findMany({ where: { userId: other, verdict: { not: null }, justMe: false }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }] }),
+    prisma.visitEntry.findMany({ where: { userId: other, ...sealedFor(userId) }, select: { id: true } }),
     prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }], take: 3000 }),
   ]);
+  const sealed = new Set(sealedRows.map((v) => v.id));
+  const visits = all.filter((v) => !sealed.has(v.id));
   // "You've both been": only on this friend's page, every place the two of you have logged.
   const both = sharedPlaces(mine, visits);
   // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
@@ -1037,8 +1046,8 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
     friend: person(friend),
     sharing: true,
     ...account,
-    stats: profileStats(visits, new Date(), safeTimeZone(req.query.tz)),
-    cities: cityBreakdown(visits),
+    stats: profileStats(all, new Date(), safeTimeZone(req.query.tz)),
+    cities: cityBreakdown(all),
     type: { key: a.key, name: a.title, card: cardFor(a.key), creds: creds.slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
     favourites: favouritePlaces(visits, 12).map(visitPlace),
     // How close your verdicts are on the places you've both been, and why (both loved, where you split).
@@ -1052,8 +1061,9 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
       theirVisits: b.theirCount,
       lastAt: b.at,
     })),
-    visits: visits.slice(0, 300).map((v) => ({
+    visits: all.slice(0, 300).map((v) => ({
       visitId: v.id,
+      ...(sealed.has(v.id) ? { sealed: true } : {}),
       place: serializeVisit(v).place,
       verdict: v.verdict,
       note: v.note,
@@ -1125,14 +1135,16 @@ nativeRouter.get("/friends/:id/visits/:visitId", requireAuth, async (req, res) =
   const social = (await socialCounts(userId, [v.id])).get(v.id);
   // A shared visit you were at too: the app shows the two of you together (everyone's take, photos, the bill).
   const together = v.outingId
-    ? await prisma.outingMember.findFirst({ where: { outingId: v.outingId, userId, status: { in: ["invited", "joined"] } }, select: { outingId: true } })
+    ? await prisma.outingMember.findFirst({ where: { outingId: v.outingId, userId, status: { in: ["invited", "joined"] } }, select: { outingId: true, status: true, createdAt: true } })
     : null;
+  // What they saw and where, remembered so "because of you" is only ever true. Not a visit they were both at.
+  if (!together) void noteTakeSeen(userId, v).catch((e) => console.warn("Take not noted:", (e as Error).message));
   res.json({
     friend: person(friend),
     visit: {
       ...social,
       visitId: v.id,
-      ...(together ? { outingId: together.outingId, withYou: true } : {}),
+      ...(together ? { outingId: together.outingId, withYou: true, ...(isSealed(together) ? { sealed: true } : {}) } : {}),
       place: serializeVisit(v).place,
       verdict: v.verdict,
       visitDate: v.visitDate,
@@ -1335,8 +1347,8 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
   // Visits you were at too ("with you"): shared visits you're tagged in or rated yourself.
   const outingIds = [...new Set(visits.map((v) => v.outingId).filter((x): x is string => !!x))];
   const mine = outingIds.length
-    ? new Set((await prisma.outingMember.findMany({ where: { userId, outingId: { in: outingIds }, status: { in: ["invited", "joined"] } }, select: { outingId: true } })).map((m) => m.outingId))
-    : new Set<string>();
+    ? new Map((await prisma.outingMember.findMany({ where: { userId, outingId: { in: outingIds }, status: { in: ["invited", "joined"] } }, select: { outingId: true, status: true, createdAt: true } })).map((m) => [m.outingId, m]))
+    : new Map<string, { status: string; createdAt: Date }>();
   const social = await socialCounts(userId, visits.map((v) => v.id));
   res.json({
     items: visits.map((v) => ({
@@ -1348,7 +1360,7 @@ nativeRouter.get("/feed", requireAuth, async (req, res) => {
       note: v.note,
       visitDate: v.visitDate,
       createdAt: v.createdAt,
-      ...(v.outingId && mine.has(v.outingId) ? { outingId: v.outingId, withYou: true } : {}),
+      ...(v.outingId && mine.has(v.outingId) ? { outingId: v.outingId, withYou: true, ...(isSealed(mine.get(v.outingId)) ? { sealed: true } : {}) } : {}),
     })),
     // Older posts: pass this back as ?before=. Null at the end.
     nextBefore: visits.length === PAGE ? visits[visits.length - 1].createdAt : null,

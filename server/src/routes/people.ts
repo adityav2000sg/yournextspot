@@ -11,6 +11,8 @@ import { foundingGrant } from "../lib/foundingCreators.js";
 import { isObjectionable } from "../lib/wordFilter.js";
 import { pushToUser } from "../lib/push.js";
 import { pushText } from "../lib/pushText.js";
+import { ledCount, ledList } from "../lib/ledTo.js";
+import { visitPlace } from "../lib/friendStats.js";
 
 /**
  * 1.3.5 social basics, mounted under /native: Activity (who liked, commented, asked, said yes, tagged you), mute,
@@ -28,7 +30,7 @@ const person = (u: U) => ({
 
 // ---------- Activity ----------
 
-export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing";
+export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because";
 type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; placeName?: string; text?: string; createdAt: Date };
 
 const PAGE = 50;
@@ -97,6 +99,8 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
     }),
   ]);
 
+  // "Because of you", for apps that know it (older ones would count it as new and show nothing).
+  const led = req.query.because === "1" ? await ledList(userId, PAGE, before ?? undefined) : [];
   const extraIds = [...new Set([...notes.map((n) => n.byId), ...outings.map((o) => o.invitedById!)])];
   const extra = new Map((await prisma.user.findMany({ where: { id: { in: extraIds } }, select: userSelect })).map((u) => [u.id, u]));
 
@@ -113,6 +117,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
       const by = extra.get(o.invitedById!);
       return by ? [{ id: `outing:${o.outingId}`, kind: "outing" as const, by, placeName: placeNameOf(o.outing.place), createdAt: o.createdAt }] : [];
     }),
+    led.map((l) => ({ id: `because:${l.friendId}:${l.spot}`, kind: "because" as const, by: l.friend, visitId: l.visitId, visitOwnerId: l.friendId, placeName: l.visit.customName ?? undefined, createdAt: l.toldAt! })),
   ];
   const byIds = [...new Set(lists.flat().map((i) => i.by.id))];
   const banned = new Set((await prisma.user.findMany({ where: { id: { in: byIds }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
@@ -122,6 +127,16 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
     items: items.map(({ by, ...i }) => ({ ...i, by: person(by) })),
     unseen: before ? 0 : items.filter((i) => i.createdAt.getTime() > seen).length,
     nextBefore: items.length === PAGE ? items[items.length - 1].createdAt : null,
+  });
+});
+
+/** The spots friends loved after seeing them on yours: how many, and the latest 50. */
+peopleRouter.get("/because-of-you", requireAuth, async (req, res) => {
+  const userId = me(req).userId;
+  const [count, rows] = await Promise.all([ledCount(userId), ledList(userId)]);
+  res.set("Cache-Control", "private, no-store").json({
+    count,
+    items: rows.map((l) => ({ friend: person(l.friend), visitId: l.visitId, place: visitPlace(l.visit), verdict: l.visit.verdict, at: l.toldAt })),
   });
 });
 

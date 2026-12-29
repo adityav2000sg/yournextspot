@@ -157,6 +157,10 @@ model User {
   pushTokens             PushToken[]
   recsShown              RecShown[]
   outings                OutingMember[]
+  takesOpened            TakeSeen[]      @relation("TakeViewer")
+  takesSeen              TakeSeen[]      @relation("TakeOwner")
+  ledOthers              LedTo[]         @relation("LedOwner")
+  ledByOthers            LedTo[]         @relation("LedFriend")
 
   @@index([emailHash])
 }
@@ -288,6 +292,7 @@ model VisitEntry {
   reports        ContentReport[]
   chilis         VisitChili[]
   comments       VisitComment[]
+  ledFrom        LedTo[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -603,6 +608,40 @@ model RecShown {
   @@index([userId, shownAt])
 }
 
+/// The first time someone opened a friend's take on a spot (lib/ledTo.ts). Kept 180 days, deleted with either account.
+model TakeSeen {
+  viewer   User     @relation("TakeViewer", fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerId String
+  owner    User     @relation("TakeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId  String
+  // spotKey: one brand per city.
+  spot     String
+  at       DateTime @default(now())
+
+  @@id([viewerId, ownerId, spot])
+  @@index([ownerId])
+  @@index([at])
+}
+
+/// "Because of you": friendId opened ownerId's take on a spot, went for the first time and loved it.
+model LedTo {
+  owner     User       @relation("LedOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   String
+  friend    User       @relation("LedFriend", fields: [friendId], references: [id], onDelete: Cascade)
+  friendId  String
+  spot      String
+  visit     VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId   String
+  createdAt DateTime   @default(now())
+  // When the owner was told. Until then it isn't shown or counted.
+  toldAt    DateTime?
+
+  @@id([ownerId, friendId, spot])
+  @@index([friendId])
+  @@index([visitId])
+  @@index([toldAt, createdAt])
+}
+
 enum OutingStatus {
   invited
   joined
@@ -651,6 +690,9 @@ model OutingGuest {
   invitedById String
   claimedById String?
   claimedAt   DateTime?
+  // What they thought (1 never again ... 5 obsessed), tapped on the web page without the app. Theirs once they join.
+  verdict     Int?
+  ratedAt     DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([outingId, name])

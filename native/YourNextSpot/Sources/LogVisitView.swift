@@ -583,7 +583,7 @@ struct LogVisitView: View {
                 .animation(Weight.fade, value: sameDay?.id)
                 .animation(Weight.settle, value: asked > 0 && rating == nil)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                .background(Theme.ground)
+                .bottomGround()
                 } else {
                     HStack {
                         Spacer()

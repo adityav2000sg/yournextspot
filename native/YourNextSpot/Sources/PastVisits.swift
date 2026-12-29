@@ -293,7 +293,6 @@ struct PastVisitsSheet: View {
     /// A solid bar with the one main action and nothing beside it.
     private func bar(_ rows: [PastVisitSuggestion]) -> some View {
         VStack(spacing: 0) {
-            Hairline()
             Group {
                 if past.loaded && rows.isEmpty {
                     EmberButton(title: String(localized: "Done"), icon: "checkmark") { dismiss() }
@@ -307,9 +306,9 @@ struct PastVisitsSheet: View {
                     .disabled(!past.loaded)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+            .padding(.horizontal, Theme.margin).padding(.vertical, 12)
         }
-        .background(Theme.ground)
+        .bottomGround()
     }
 }
 

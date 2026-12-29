@@ -68,8 +68,15 @@ enum SitePhotos {
         return URLSession(configuration: c)
     }()
 
+    /// iOS refuses plain http, and plenty of sites (and Apple's own listings) still give their address that way.
+    private static func secure(_ u: URL) -> URL {
+        guard u.scheme?.lowercased() == "http", var c = URLComponents(url: u, resolvingAgainstBaseURL: true) else { return u }
+        c.scheme = "https"; if c.port == 80 { c.port = nil }
+        return c.url ?? u
+    }
+
     fileprivate static func get(_ url: URL, accept: String, referer: URL? = nil, limit: Int) async -> (data: Data, url: URL)? {
-        var r = URLRequest(url: url)
+        var r = URLRequest(url: secure(url))
         r.setValue(accept, forHTTPHeaderField: "Accept")
         r.setValue(agent, forHTTPHeaderField: "User-Agent")
         if let referer { r.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }

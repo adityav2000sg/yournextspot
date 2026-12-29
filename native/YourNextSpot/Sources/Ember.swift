@@ -616,6 +616,18 @@ extension View {
     }
     /// A hard top edge: content scrolling under a bar is cut cleanly rather than fading through it.
     /// `on` false: no edge at all, for a page whose art runs up behind the bar until it's scrolled.
+    /// Under a button that stays at the bottom of a page: what scrolls beneath fades out before it reaches the button,
+    /// never a hard cut and never a line. The one edge for every such button.
+    func bottomGround() -> some View {
+        background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                Theme.ground
+            }
+            .padding(.top, -12).ignoresSafeArea().allowsHitTesting(false)
+        }
+    }
+
     func groundBar() -> some View {
         toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).solidTopEdge()
     }

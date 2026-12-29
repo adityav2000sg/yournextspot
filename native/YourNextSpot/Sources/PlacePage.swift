@@ -175,14 +175,7 @@ struct PlacePage: View {
             }
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
             .readableColumn()
-            // What scrolls under is gone before it reaches the button.
-            .background {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 24)
-                    Theme.ground
-                }
-                .padding(.top, -12).ignoresSafeArea().allowsHitTesting(false)
-            }
+            .bottomGround()
         }
         .mapItemDetailSheet(item: $placeCard)
         .sheet(item: $sheet) { s in

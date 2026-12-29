@@ -336,10 +336,13 @@ struct ListDetailView: View {
         .toolbar {
             if !places.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(selecting ? "Done" : "Select") {
-                        if selecting { endSelecting() } else { withAnimation(Weight.fade) { selecting = true } }
+                    if selecting {
+                        Button("Done") { endSelecting() }.fontWeight(.semibold)
+                    } else {
+                        // The same mark as on Your spots.
+                        Button { withAnimation(Weight.fade) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(Ember.ink) }
+                            .accessibilityLabel("Select")
                     }
-                    .fontWeight(selecting ? .semibold : .regular)
                 }
             }
             if !isHitList && !selecting {

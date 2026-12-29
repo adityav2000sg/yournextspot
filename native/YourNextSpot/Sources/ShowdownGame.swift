@@ -32,7 +32,7 @@ struct SDCard: Codable, Identifiable, Hashable {
         area = place.area.isEmpty ? nil : place.area; city = place.city.isEmpty ? nil : place.city
         country = place.country.isEmpty ? nil : place.country
         lat = place.lat; lng = place.lng; self.from = from; self.rating = rating?.rawValue
-        if let o = Usual(Store.shared.visits(at: place)).topOrder { had = (from.first.map { "\($0) had " } ?? "Had ") + o.lowercased() }
+        if let o = Usual(Store.shared.visits(at: place)).topOrder { let dish = o.lowercased(); had = from.first.map { String(localized: "\($0) had \(dish)") } ?? String(localized: "Had \(dish)") }
     }
 
     var place: Place {
@@ -603,6 +603,11 @@ final class Showdown: ObservableObject {
         }
     }
 
+    /// The server says no in English: here in the phone's own language, where we have it.
+    private static func said(_ m: String) -> String {
+        loc(m.hasPrefix("Need at least two spots") ? "Need at least two spots to play. Add some from your hit list or pick a vibe." : m)
+    }
+
     /// The game isn't there any more.
     private struct Ended: LocalizedError { var errorDescription: String? { String(localized: "That game has ended.") } }
 
@@ -641,7 +646,7 @@ final class Showdown: ObservableObject {
             let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
             // Only a 404 means there's no such game. A server having a moment never ends one that's being played.
             if req.httpMethod == "GET", status == 404 { throw Ended() }
-            throw APIError.server(status >= 500 ? APIError.busy : msg ?? APIError.busy)
+            throw APIError.server(status >= 500 ? APIError.busy : msg.map(said) ?? APIError.busy)
         }
         if T.self == API.Empty.self { return API.Empty() as! T }
         do { return try JSONDecoder.api.decode(T.self, from: data) } catch { throw APIError.decoding }

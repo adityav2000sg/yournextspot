@@ -73722,7 +73722,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przesuwaj dookoła"
+            "value": "Runda przesuwania"
           }
         }
       }
@@ -75037,6 +75037,238 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie udało się. Spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open Showdown first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay ninguna partida con ese código. Puede que haya terminado o que el código esté mal. Si es de alguien que conoces, pídele que abra Showdown primero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há jogo com esse código agora. Talvez já tenha terminado, ou o código esteja errado. Se for de alguém que você conhece, peça para abrir o Showdown primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhum jogo com esse código agora. Pode já ter terminado, ou o código está errado. Se for de alguém que conheces, pede-lhe que abra o Showdown primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pod tym kodem nie ma teraz żadnej gry. Mogła się skończyć albo kod jest błędny. Jeśli to kod kogoś znajomego, poproś o otwarcie Showdown."
+          }
+        }
+      }
+    },
+    "This game is full.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta partida está completa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo está cheio."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo está cheio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tej grze nie ma już miejsc."
+          }
+        }
+      }
+    },
+    "This round already started. Ask them to start another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ronda ya ha empezado. Pide que empiecen otra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta rodada já começou. Peça para começarem outra."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ronda já começou. Pede que comecem outra."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta runda już trwa. Poproś o rozpoczęcie następnej."
+          }
+        }
+      }
+    },
+    "Need at least two spots to play. Add some from your hit list or pick a vibe.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacen falta al menos dos sitios para jugar. Añade alguno de tu lista de antojos o elige un ambiente."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São precisos pelo menos dois lugares para jogar. Adicione alguns da sua lista de desejos ou escolha um clima."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São precisos pelo menos dois sítios para jogar. Junta alguns da tua lista de desejos ou escolhe um ambiente."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do gry potrzeba co najmniej dwóch miejsc. Dodaj coś z listy życzeń albo wybierz klimat."
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in a minute.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos. Prueba otra vez en un minuto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativas demais. Tente de novo em um minuto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiadas tentativas. Tenta de novo daqui a um minuto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Za dużo prób. Spróbuj ponownie za minutę."
+          }
+        }
+      }
+    },
+    "Easy there. Try again in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con calma. Prueba otra vez en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calma aí. Tente de novo em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calma. Tenta de novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spokojnie. Spróbuj ponownie za kilka minut."
+          }
+        }
+      }
+    },
+    "That's a lot of invites. Try again in a few minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son muchas invitaciones. Prueba otra vez en unos minutos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitos convites. Tente de novo em alguns minutos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "São muitos convites. Tenta de novo daqui a uns minutos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To dużo zaproszeń. Spróbuj ponownie za kilka minut."
+          }
+        }
+      }
+    },
+    "%@ had %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pidió %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pediu %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pediu %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
           }
         }
       }

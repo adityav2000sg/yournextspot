@@ -66,6 +66,35 @@ final class WhatsNewUITests: XCTestCase {
         }
     }
 
+    /// Nowhere loved yet: the guide's row lands on Passport and says what a guide takes. The trip's row works all the same.
+    func testRowsWithNothingLogged() {
+        for (row, tab) in [("Your favourites, in one link", "Passport"), ("Say where you", "Home")] {
+            launch(["-freshStart", "-onboarded", "YES", "-whatsnew.seen", "1.3.5"])
+            XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 12)); app.buttons["Skip"].tap()
+            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 4)); sleep(1); b.tap()
+            if tab == "Passport" {
+                XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'three places in one city'")).firstMatch.waitForExistence(timeout: 8), "Nothing said why")
+                XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected)
+            } else { XCTAssertTrue(app.descendants(matching: .any)["tripSentence"].firstMatch.waitForExistence(timeout: 12), "The trips page didn't open") }
+            keep("nothing logged, " + tab); app.terminate()
+        }
+    }
+
+    /// From Settings, where a sheet is still closing when the guide's opens.
+    func testGuideRowFromSettings() {
+        launch(["-demo", "-profile"])
+        let about = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'About Chili'")).firstMatch
+        for _ in 0..<8 where !(about.exists && about.isHittable) { app.swipeUp() }
+        about.tap()
+        let again = app.buttons["See what's new again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5)); again.tap()
+        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 6)); app.buttons["Skip"].tap()
+        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your favourites, in one link'")).firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 4)); sleep(1); b.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["guideIntro"].firstMatch.waitForExistence(timeout: 12), "The guide didn't open"); keep("guide from settings")
+    }
+
     func testTapsMoveItOn() {
         launch(["-demo", "-whatsNew"])
         XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8))

@@ -443,10 +443,23 @@ struct GuideSheets: ViewModifier {
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var store = Store.shared
     @ObservedObject private var session = Session.shared
+    /// What the sheets show. A guide asked for before Home was there (what's new, a link) is picked up once it is:
+    /// a sheet asked for in the very frame its page appears can be lost.
+    @State private var opened: GuideRef?
+    @State private var making: GuideRef?
+    @State private var settled = false
+    private func take() {
+        guard settled else { return }
+        if let r = router.openGuide { router.openGuide = nil; opened = r }
+        if let r = router.makeGuide { router.makeGuide = nil; making = r }
+    }
     func body(content: Content) -> some View {
         content
-            .sheet(item: $router.openGuide) { r in GuideOpenView(token: r.id).environmentObject(store).environmentObject(session) }
-            .sheet(item: $router.makeGuide) { r in GuideEditor(city: r.id).environmentObject(store).environmentObject(session) }
+            .onChange(of: router.openGuide?.id) { take() }
+            .onChange(of: router.makeGuide?.id) { take() }
+            .task { try? await Task.sleep(for: .seconds(0.6)); settled = true; take() }
+            .sheet(item: $opened) { r in GuideOpenView(token: r.id).environmentObject(store).environmentObject(session) }
+            .sheet(item: $making) { r in GuideEditor(city: r.id).environmentObject(store).environmentObject(session) }
             .onChange(of: store.visits) { _, _ in GuideStore.shared.visitsChanged() }
             .task {
                 #if DEBUG

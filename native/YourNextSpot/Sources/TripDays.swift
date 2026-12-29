@@ -20,6 +20,8 @@ struct TripSpot: Hashable, Codable, Identifiable {
     /// 1 Sunday … 7 Saturday, when the days it's shut are known.
     var closed: Set<Int> = []
     var pricey = false
+    /// Their own photo of it, by its file on this phone.
+    var photo: String? = nil
 }
 
 enum TripSlot: Int, Codable, CaseIterable, Comparable {
@@ -94,6 +96,8 @@ enum TripDays {
     static func plan(_ t: TripFound, spots: [TripCity: [TripSpot]], loved: [String] = [], wants: Wants = Wants(), now: Date, home: TimeZone) -> [TripDayPlan] {
         guard let last = t.last else { return [] }
         var used = Set<String>(), dishes = Set<String>(), again = false
+        /// Days that already have an expensive meal: no second one that day, unless they put it on their own hit list. A free lunch beats two tasting menus.
+        var splurged = Set<TripDay>()
         var out: [TripDayPlan] = []
         // One place on Apple Maps is one place, and one they rated Never or Not again isn't offered.
         let pool = spots.mapValues { $0.filter { ($0.verdict ?? 5) > 2 }.sorted { worth($0, wants) > worth($1, wants) } }
@@ -103,15 +107,19 @@ enum TripDays {
         func pick(_ kinds: [String], _ c: TripCity, _ d: TripDay, near: TripSpot?, dish: String? = nil) -> TripSpot? {
             func ok(_ s: TripSpot) -> Bool {
                 kinds.contains(s.kind) && !used.contains(s.id) && !booked.contains(TripCities.fold(s.name)) && !s.closed.contains(d.weekday)
+                    && !(s.pricey && !s.onHitList && splurged.contains(d))
                     && !((s.verdict ?? 0) >= 4 && again) && (dish == nil ? s.dish.map { !dishes.contains($0) } ?? true : s.dish == dish)
             }
-            let all = (pool[c] ?? []).filter(ok)
+            let every = (pool[c] ?? []).filter(ok)
+            // A tasting menu two nights running only when there's nothing else to eat.
+            let calm = splurged.contains(d.adding(-1)) || splurged.contains(d.adding(1)) ? every.filter { !$0.pricey || $0.onHitList } : every
+            let all = calm.isEmpty ? every : calm
             // A kilometre costs about as much as half a vote, so a day stays together without passing up the best place.
             let best = all.max { a, b in
                 func n(_ s: TripSpot) -> Double { worth(s, wants) - (near.map { min(8, 0.6 * TripCalendar.km($0.lat, $0.lng, s.lat, s.lng)) } ?? 0) }
                 return n(a) < n(b)
             }
-            if let s = best { used.insert(s.id); if let x = s.dish { dishes.insert(x) }; if (s.verdict ?? 0) >= 4 { again = true } }
+            if let s = best { used.insert(s.id); if let x = s.dish { dishes.insert(x) }; if (s.verdict ?? 0) >= 4 { again = true }; if s.pricey { splurged.insert(d) } }
             return best
         }
 

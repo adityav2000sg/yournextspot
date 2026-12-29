@@ -193,7 +193,7 @@ enum Haptics {
         fallback()
     }
 
-    private static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle, _ intensity: CGFloat) {
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle, _ intensity: CGFloat) {
         let g = UIImpactFeedbackGenerator(style: style)
         g.prepare()
         g.impactOccurred(intensity: intensity)

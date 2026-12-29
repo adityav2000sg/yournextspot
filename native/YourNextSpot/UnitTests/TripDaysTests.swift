@@ -57,5 +57,16 @@ final class TripDaysTests: XCTestCase {
         var t = trip(3, 3, lands: 15); t.nights[jan(3)] = milan
         XCTAssertEqual(ids(plan(t, s, .init(taste: .taste))), ["restaurant1"]); XCTAssertEqual(ids(plan(t, s, .init(taste: .deep))), ["restaurant2"])
     }
+    func testNotATastingMenuEveryNight() {
+        let dear = (50..<60).map { n in var s = spot(n, "restaurant", 30); s.pricey = true; return s }
+        let days = plan(trip(), plenty + dear).map { d in d.meals.contains { $0.spot?.pricey == true } }
+        XCTAssertTrue(days.contains(true))
+        for (a, b) in zip(days, days.dropFirst()) { XCTAssertFalse(a && b) }
+    }
+    func testOneSplurgeADay() {
+        let dear = (50..<60).map { n in var s = spot(n, "restaurant", 9); s.pricey = true; return s }
+        for d in plan(trip(), plenty + dear) { XCTAssertLessThanOrEqual(d.meals.filter { $0.spot?.pricey == true }.count, 1) }
+        XCTAssertEqual(ids([plan(trip(), dear)[1]]).count, 1)   // nothing else there: one tasting menu, never two
+    }
     func testNotEnoughPlacesLeavesAMealEmpty() { XCTAssertEqual(ids(plan(trip(), [spot(1, "restaurant")])).count, 1) }
 }

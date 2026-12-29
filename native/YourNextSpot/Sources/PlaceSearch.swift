@@ -198,7 +198,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         // "Nearby" is 50 km: a Beans N Brews in India doesn't count when you're searching in Dubai.
         var namedNearby = all.contains { named($0) && close($0) }
         // The same name across town isn't the one on your street: 鱼汤•板面 is 298 m away, another one is 10 km away.
-        let onYourStreets = zone != nil || here == nil || all.contains { named($0) && away($0) < 3000 }
+        // (And a namesake 1 km off isn't the Kemuri 10 m away.)
+        let onYourStreets = zone != nil || here == nil || all.contains { named($0) && away($0) < 300 }
         // Not yet: show what there is, and look harder once the typing stops (Apple limits how often a phone can ask, and
         // Google's day is capped per person, so half a name shouldn't use either up).
         if !namedNearby || !onYourStreets {
@@ -373,7 +374,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
 
     /// "PS.Cafe", "PS Cafe" and "ps café" read the same.
     nonisolated static func fold(_ s: String?) -> String {
-        (s ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+        SpotNames.plain(s ?? "").filter { $0.isLetter || $0.isNumber }
     }
 
     static func sameVenue(_ a: MKMapItem, _ b: MKMapItem) -> Bool {
@@ -484,9 +485,9 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     /// The name typed, looked for within a couple of kilometres of where you stand.
-    private func nextDoor(_ text: String, across: Double = 3000) async -> [MKMapItem] {
+    private func nextDoor(_ text: String, across: Double = 3000, filter: MKPointOfInterestFilter = PlaceSearch.foodFilter) async -> [MKMapItem] {
         guard let here else { return [] }
-        let found = await run(text, region: MKCoordinateRegion(center: here.coordinate, latitudinalMeters: across, longitudinalMeters: across))
+        let found = await run(text, region: MKCoordinateRegion(center: here.coordinate, latitudinalMeters: across, longitudinalMeters: across), filter: filter)
         return found.filter { SearchWords.nameMatches($0.name ?? "", text) && ($0.placemark.location?.distance(from: here) ?? .infinity) < 3000 }
     }
 
@@ -498,7 +499,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         let names = [text] + SearchWords.looser(text).same
         var pool = await Self.around(here.coordinate, radius: 1500)
         // Some places Apple gives up only when asked about a few hundred metres: 鱼汤•板面, 298 m away, wasn't in the answer for 2 km.
-        pool += await nextDoor(text, across: 800)
+        // Whatever it's filed under: a bar can be a shop to Apple.
+        pool += await nextDoor(text, across: 800, filter: MKPointOfInterestFilter(excluding: Self.neverFood))
         // Apple gives at most a few dozen at a time, so in a busy street ask for the shorter names as well.
         for t in names.dropFirst() where !pool.contains(where: { Self.sameName($0.name, t) }) { pool += await nextDoor(t) }
         let found = Self.merged(pool.filter { i in

@@ -785,6 +785,7 @@ struct ExploreView: View {
     @StateObject private var finder = PlaceSearch()
     /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
     @State private var level = MapSpots.Level.far
+    @StateObject private var street = StreetPins()
     @State private var tapped: MapFeature?
     @State private var adding: PlaceToAdd?
 
@@ -1142,6 +1143,11 @@ struct ExploreView: View {
     private func map(_ list: [ExploreSpot]) -> some View {
         Map(position: $camera, selection: $tapped) {
             UserAnnotation()
+            ForEach(street.beside(list.map(\.place))) { p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    Button { open(p) } label: { StreetPin(place: p) }.buttonStyle(.plain).accessibilityLabel(p.name)
+                }
+            }
             ForEach(PinCluster.make(list, in: mapRegion, keep: selected)) { g in
                 if let s = g.only {
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
@@ -1176,6 +1182,7 @@ struct ExploreView: View {
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
+            street.look(at: ctx.region)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)

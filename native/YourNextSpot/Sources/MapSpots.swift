@@ -21,6 +21,12 @@ enum MapSpots {
         }
     }
 
+    /// Where Apple's map leaves out the places its own search has. Seoul's is all but empty: 28 places to eat within
+    /// 150 m, one label or none.
+    static func unlabelled(_ c: CLLocationCoordinate2D) -> Bool {
+        (33.0...38.6).contains(c.latitude) && (124.5...131.0).contains(c.longitude) && !(c.latitude < 34.8 && c.longitude > 129.1)
+    }
+
     /// Food markets too: Apple files some cafés there.
     static func shown(_ kind: Experience?) -> PointOfInterestCategories {
         switch kind {
@@ -43,5 +49,53 @@ enum MapSpots {
         item.name = name
         item.pointOfInterestCategory = f.pointOfInterestCategory
         return store.places.first { SearchAddView.isSame($0, item) } ?? Place(item: item)
+    }
+}
+
+/// Chili's own marks for the places Apple has but doesn't write on its map, so that zooming in finds them there too,
+/// whatever alphabet their name is in.
+@MainActor
+final class StreetPins: ObservableObject {
+    @Published private(set) var places: [Place] = []
+    private var task: Task<Void, Never>?
+
+    /// The ones to draw: not those already on the map as one of yours.
+    func beside(_ mine: [Place], _ kind: Experience? = nil) -> [Place] {
+        places.filter { p in
+            (kind == nil || p.experience == kind) && !mine.contains { m in
+                m.id == p.id || PlaceSearch.sameName(m.name, p.name) && CLLocation(latitude: m.lat, longitude: m.lng).distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) < 200
+            }
+        }
+    }
+
+    /// The map came to rest here.
+    func look(at r: MKCoordinateRegion) {
+        task?.cancel()
+        guard r.span.latitudeDelta < 0.015, MapSpots.unlabelled(r.center) else {
+            if !places.isEmpty { places = [] }
+            return
+        }
+        task = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            // Up close, only what's in sight, so nothing gets cut from the answer.
+            let radius = min(600, max(150, (r.span.latitudeDelta * 111_000 / 2 / 50).rounded(.up) * 50))
+            let found = await PlaceSearch.around(r.center, radius: radius)
+            guard !Task.isCancelled else { return }
+            places = found.prefix(80).map { Place(item: $0) }
+        }
+    }
+}
+
+/// Quieter than a place you've been to or saved: ink on paper, no colour.
+struct StreetPin: View {
+    let place: Place
+    var body: some View {
+        ExperienceIcon(experience: place.experience, color: Ember.ink2)
+            .frame(width: 12, height: 12)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(Ember.paper))
+            .overlay(Circle().strokeBorder(Ember.line, lineWidth: 1))
+            .tapTarget()
     }
 }

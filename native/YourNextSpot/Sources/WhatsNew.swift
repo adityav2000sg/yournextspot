@@ -107,6 +107,7 @@ struct NewsOpening: View {
 
     private var still: Bool { reduceMotion || UIAccessibility.isVoiceOverRunning }
     private static let lead = 1.15
+    private static let beat = 0.35
 
     /// When each scene starts, and when the list does.
     private var begins: [Double] {
@@ -127,15 +128,16 @@ struct NewsOpening: View {
         }
         .task { guide = NewsGuide.yours(store: store, name: session.user?.displayName) ?? .example }
         .task { await start() }
-        // Opened by the system in the background: it waits until somebody is looking.
-        .onChange(of: phase, initial: true) { _, p in if p == .active, clock == nil { clock = NewsClock(at: .now) } }
+        // Opened by the system in the background: it waits until somebody is looking. Then a beat on the logo, because the
+        // app is already active while its launch screen is still opening on top.
+        .onChange(of: phase, initial: true) { _, p in if p == .active, clock == nil { clock = NewsClock(at: .now + (still ? 0 : Self.beat)) } }
     }
 
     /// The card scene shows your own type, so the title holds for a moment if it's still on its way.
     private func start() async {
         if show.note != nil {
             while clock == nil { try? await Task.sleep(for: .milliseconds(50)); if Task.isCancelled { return } }
-            try? await Task.sleep(for: .seconds(still ? 3.5 : 2.6))
+            try? await Task.sleep(for: .seconds(still ? 3.5 : 2.6 + Self.beat))
             if !Task.isCancelled { seen(); close(nil) }
             return
         }
@@ -217,7 +219,6 @@ struct NewsOpening: View {
     }
 
     @ViewBuilder private func scenes(_ t: Double, _ s: NewsStage) -> some View {
-        opening(t, s)
         ForEach(Array(show.features.enumerated()), id: \.element) { i, f in
             let b = begins[i], end = begins[i + 1]
             // Only the scene that's on, and the one it's turning into.
@@ -234,7 +235,15 @@ struct NewsOpening: View {
                 words(f, t - b - f.words, gone: Ease.part(t, end - 0.25, end - 0.03), s)
             }
         }
+        // On top: the red tile fades off the card that has grown underneath it.
+        opening(t, s)
     }
+
+    /// The launch mark's tile, `m` of the way to `to`. The card underneath grows inside the same edge.
+    static func tile(_ m: Double, _ s: NewsStage, _ to: CGRect) -> CGRect {
+        Ease.rect(CGRect(x: s.size.width / 2 - 44, y: s.size.height / 2 - 44, width: 88, height: 88), to, m)
+    }
+    static func tileCorner(_ m: Double, _ r: CGRect) -> CGFloat { Ease.mix(20, 22 * r.width / 360, m) }
 
     /// The launch mark with the title under it, then the mark's tile grows into the card.
     @ViewBuilder private func opening(_ t: Double, _ s: NewsStage) -> some View {
@@ -242,18 +251,20 @@ struct NewsOpening: View {
         let m = Ease.inOut(t, Self.lead, Self.lead + 0.8)
         let from = CGRect(x: s.size.width / 2 - 44, y: s.size.height / 2 - 44, width: 88, height: 88)
         let to = toCard ? s.rect(CardScene.box) : from
-        let r = Ease.rect(from, to, m)
-        let gone = toCard ? Ease.part(t, 1.62, 1.92) : Ease.part(t, Self.lead, Self.lead + 0.3)
+        let r = Self.tile(m, s, to)
+        let gone = toCard ? Ease.part(t, 1.52, 1.8) : Ease.part(t, Self.lead, Self.lead + 0.3)
         if toCard, t > Self.lead, t < 2.1 {
-            RoundedRectangle(cornerRadius: Ease.mix(20, 22 * r.width / 360, m), style: .continuous).fill(Ember.c(0x870F1D))
+            RoundedRectangle(cornerRadius: Self.tileCorner(m, r), style: .continuous).fill(Ember.c(0x870F1D))
                 .frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
-                .opacity(1 - Ease.part(t, 1.75, 2.1))
+                .opacity(1 - Ease.part(t, 1.78, 2.1))
         }
         if gone < 1 {
             let y = Ease.mix(from.midY, to.minY + to.height * 0.405, m), side = 88 * Ease.mix(1, 2.75 * s.k, toCard ? m : 0)
             // The tile's own edge melts into the card growing behind it.
             let f = toCard ? Ease.part(t, Self.lead - 0.05, Self.lead + 0.3) : 0
-            Image("LaunchMark").resizable().interpolation(.high).frame(width: side, height: side)
+            // The launch mark's own picture, large enough to stay sharp as it grows.
+            Image("Logo").resizable().interpolation(.high).frame(width: side, height: side)
+                .clipShape(RoundedRectangle(cornerRadius: 20 * side / 88, style: .continuous))
                 .mask {
                     Rectangle().fill(RadialGradient(colors: [.black, .black.opacity(1 - f)], center: .center, startRadius: side * 0.36, endRadius: side * 0.44))
                 }
@@ -421,18 +432,23 @@ private struct CardScene: View {
         let target = toPin ? CGRect(x: pin.x - 5, y: pin.y - 7, width: 10, height: 14) : thumb ?? home
         let r = Ease.rect(home, target, toPin ? Ease.inOut(out, -0.1, 0.62) : Ease.inOut(out, 0, 0.75))
         let scale = r.width / home.width
-        let seen = Ease.part(t, 0.45, 0.85)
+        // Under the tile it's simply there, cut to the tile's edge until that has grown to the card's.
+        let seen = fromTile ? (t > 0.45 ? 1 : 0) : Ease.part(t, 0.45, 0.85)
+        let m = fromTile ? Ease.inOut(t, 0, 0.8) : 1, edge = NewsOpening.tile(m, stage, home)
         let gone = toPin ? Ease.part(out, 0.5, 0.64) : thumb == nil ? Ease.part(out, 0, 0.3) : Ease.part(out, 1.28, 1.3)
         ZStack {
-            finish.background(endRadius: 260 * stage.k)
+            finish.base
             // The C lights up along its own stroke, from the top round to the tail.
             CardArt(key: worn, finish: finish).mask { Self.sweep(Ease.inOut(t, 0.47, 1.55)) }
             // The same picture with its words, once the light has gone all the way round.
             MetalCard(a: a, name: name, spots: spots, glow: 0).opacity(Ease.part(t, 1.2, 1.7))
         }
         .frame(width: home.width, height: home.height)
-        .clipShape(RoundedRectangle(cornerRadius: 22 * home.width / 360, style: .continuous))
-        .shadow(color: Ember.shadow.opacity(0.3 * seen), radius: 24, y: 14)
+        .mask {
+            RoundedRectangle(cornerRadius: NewsOpening.tileCorner(m, edge), style: .continuous)
+                .frame(width: edge.width, height: edge.height).position(x: edge.midX - home.minX, y: edge.midY - home.minY)
+        }
+        .shadow(color: Ember.shadow.opacity(0.3 * Ease.part(t, 0.45, 0.85)), radius: 24, y: 14)
         .scaleEffect(scale)
         .position(x: r.midX, y: r.midY)
         .opacity(seen * (1 - gone))
@@ -440,9 +456,11 @@ private struct CardScene: View {
 
     private static func sweep(_ q: Double) -> some View {
         let soft = 70.0, h = q * (300 + soft)
+        // The gap by the tip lights last, so no edge is left standing in the dark.
+        let tip = Color.black.opacity(Ease.part(q, 0.8, 1))
         return AngularGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: max(0, 300 - h) / 360),
                                        .init(color: .black, location: min(300, max(0, 300 - h + soft)) / 360), .init(color: .black, location: 300.0 / 360),
-                                       .init(color: .clear, location: 330.0 / 360), .init(color: .clear, location: 1)],
+                                       .init(color: tip, location: 330.0 / 360), .init(color: tip, location: 1)],
                                center: UnitPoint(x: 0.5, y: 0.405), startAngle: .degrees(-30), endAngle: .degrees(330))
     }
 }

@@ -63,10 +63,7 @@ struct SelectBar: View {
         }
         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .background {
-            Theme.ground.ignoresSafeArea(edges: .bottom)
-                .overlay(alignment: .top) { Rectangle().fill(Ember.line).frame(height: 1) }
-        }
+        .bottomGround()
         .transition(.opacity)
     }
 }

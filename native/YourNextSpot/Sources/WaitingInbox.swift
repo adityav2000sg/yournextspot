@@ -511,6 +511,9 @@ struct WaitingRow: View {
 
     // MARK: The rating, once it's a yes
 
+    /// What you said on the web page your link opened, before you had Chili.
+    private var said: Rating? { if case .invite(let o) = item.kind { o.youSaid } else { nil } }
+
     private var verdicts: some View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -524,7 +527,7 @@ struct WaitingRow: View {
                     .tapTarget().buttonStyle(.pressable)
                     .opacity(picked == nil ? 1 : 0).disabled(picked != nil)
             }
-            VerdictButtons(picked: picked) { rate($0) }
+            VerdictButtons(picked: picked, said: said) { rate($0) }
             TextLink(title: String(localized: "Add photos, dishes and the bill")) { openFull() }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .opacity(picked == nil ? 1 : 0).disabled(picked != nil)

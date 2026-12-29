@@ -596,7 +596,7 @@ struct ReceiptSheet: View {
                     if shared && step == 0 { withAnimation { step = 1 } } else { save() }
                 }
                 .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
-                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
             }
             .sheet(isPresented: $adding) {
                 AddReceiptItem(currency: cur, tint: tint) { items.append($0) }

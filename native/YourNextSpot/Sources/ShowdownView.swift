@@ -107,7 +107,7 @@ struct SDStartScreen: View {
             PrimaryButton(title: sd.busy ? String(localized: "Shuffling the deck…") : String(localized: "Start a game"), icon: "flame.fill") { Task { await sd.create() } }
                 .disabled(sd.busy)
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
-                .background(Theme.ground)
+                .bottomGround()
         }
         .onAppear { name = sd.savedName; nearby.browse() }
         .animation(.easeInOut(duration: 0.25), value: nearby.games)
@@ -566,7 +566,7 @@ struct SDLobbyScreen: View {
             }
         }
         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
-        .background(Theme.ground)
+        .bottomGround()
     }
 }
 
@@ -1199,7 +1199,7 @@ struct SDInviteSheet: View {
             .safeAreaInset(edge: .bottom) {
                 EmberButton(title: sending ? String(localized: "Sending…") : picked.isEmpty ? String(localized: "Pick who to invite") : String(localized: "Invite \(picked.count)"), height: 52) { send() }
                     .disabled(picked.isEmpty || sending)
-                    .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
             }
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }

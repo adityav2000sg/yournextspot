@@ -1038,12 +1038,11 @@ struct ImportHistoryView: View {
         .solidTopEdge()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                Hairline()
                 EmberButton(title: chosen.isEmpty ? String(localized: "Tick the places to add") : String(localized: "Add \(chosen.count) places"), icon: "checkmark") { commit() }
                     .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
-                    .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
-            .background(Theme.ground)
+            .bottomGround()
         }
         .sensoryFeedback(.selection, trigger: rows.map(\.kind))
     }
@@ -1160,7 +1159,6 @@ struct ImportHistoryView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 12) {
-                Hairline()
                 if added.been > 0 {
                     EmberButton(title: String(localized: "Rate the \(added.been) you've been to"), icon: "hand.tap") { rating = true }
                         .padding(.horizontal, 16).padding(.top, 4)
@@ -1175,8 +1173,8 @@ struct ImportHistoryView: View {
                     .padding(.horizontal, 16).padding(.top, 4)
                 }
             }
-            .padding(.bottom, 12)
-            .background(Theme.ground)
+            .padding(.top, 8).padding(.bottom, 12)
+            .bottomGround()
         }
     }
 

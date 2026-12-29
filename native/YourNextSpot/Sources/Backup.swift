@@ -308,14 +308,13 @@ struct BackupRestoreView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                Hairline()
                 EmberButton(title: n == 0 ? String(localized: "Bring in lists and settings") : String(localized: "Bring back \(n) visits"), icon: "arrow.down.doc") {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     result = BackupFile.restore(b, into: store)
                 }
-                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
             }
-            .background(Theme.ground)
+            .bottomGround()
         }
     }
 

@@ -455,12 +455,11 @@ struct CrewCreateSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    Hairline()
                     EmberButton(title: saving ? String(localized: "Starting…") : String(localized: "Start the crew"), icon: "person.3.fill") { Task { await create() } }
                         .disabled(!ready)
-                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                 }
-                .background(Theme.ground)
+                .bottomGround()
             }
         }
         .presentationBackground(Theme.ground)
@@ -940,16 +939,15 @@ struct CrewAddPeopleSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !free.isEmpty {
                     VStack(spacing: 0) {
-                        Hairline()
                         EmberButton(title: chosen.isEmpty ? String(localized: "Pick who to add") : String(localized: "Add \(chosen.count)"), icon: "person.badge.plus") {
                             let ids = Array(chosen)
                             dismiss()
                             Task { await crews.add(crewId, people: ids) }
                         }
                         .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.5 : 1)
-                        .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
                     }
-                    .background(Theme.ground)
+                    .bottomGround()
                 }
             }
         }

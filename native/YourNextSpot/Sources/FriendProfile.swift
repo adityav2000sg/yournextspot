@@ -30,6 +30,8 @@ struct FriendProfile: Decodable {
         let note: String?
         let visitDate: Date
         let createdAt: Date
+        /// You were there and haven't rated it: not shown until you have.
+        let sealed: Bool?
     }
     let friend: Friend
     let sharing: Bool
@@ -94,7 +96,7 @@ struct FriendProfile: Decodable {
 
     /// The visits as the app's own type.
     func friendVisits() -> [FriendVisit] {
-        (visits ?? []).map {
+        (visits ?? []).filter { $0.sealed != true }.map {
             FriendVisit(id: $0.visitId, friend: friend, place: $0.place.place, visitDate: $0.visitDate, createdAt: $0.createdAt,
                         rating: Rating(rawValue: $0.verdict) ?? .solid, note: $0.note ?? "")
         }

@@ -357,13 +357,15 @@ final class PlaceImages {
         CoverPrefs.shared.usesVenue(p.id) ? nil : Store.shared.visits.first { $0.place.id == p.id && !$0.photoFiles.isEmpty }?.photoFiles.first
     }
 
-    /// How long "nothing here" is believed: 30 days for a site we read, 3 for one that didn't answer, an hour when Apple
-    /// didn't say which site it is (it stops answering when it's asked a lot at once). A small picture looks in fewer places
-    /// than a big one, so what it didn't find never stops the spot's own page from looking.
-    private static func noneKey(_ p: Place, big: Bool) -> String { (big ? "img6-none-" : "img6-none-small-") + p.id }
+    /// How long "nothing here" is believed: 30 days for a site we read; an hour the first time one doesn't answer (a weak
+    /// signal looks the same as a dead site) and 3 days when it still doesn't; an hour when Apple didn't say which site it
+    /// is (it stops answering when it's asked a lot at once). A small picture looks in fewer places than a big one, so what
+    /// it didn't find never stops the spot's own page from looking.
+    private static func noneKey(_ p: Place, big: Bool) -> String { (big ? "img7-none-" : "img7-none-small-") + p.id }
     private static func gaveUp(_ p: Place, big: Bool) -> Bool {
         (big ? [true] : [true, false]).contains { b in (UserDefaults.standard.object(forKey: noneKey(p, big: b)) as? Date).map { $0 > .now } ?? false }
     }
+    private static func triedBefore(_ p: Place, big: Bool) -> Bool { UserDefaults.standard.object(forKey: noneKey(p, big: big)) != nil }
     private static func giveUp(_ p: Place, big: Bool, days: Double) { UserDefaults.standard.set(Date.now.addingTimeInterval(days * 86_400), forKey: noneKey(p, big: big)) }
 
     /// A real photo of the place, or nil, and then the caller shows its name on its colour.
@@ -409,7 +411,7 @@ final class PlaceImages {
         // 2. Wikimedia Commons: openly licensed, taken right there, and named after the place.
         if let w = await Self.commonsImage(p) { return save(w, p, size, .wikimedia) }
         // Offline tells us nothing about the place.
-        if !Task.isCancelled, net.online { Self.giveUp(p, big: big, days: !told && site == nil ? 1.0 / 24 : answered ? 30 : 3) }
+        if !Task.isCancelled, net.online { Self.giveUp(p, big: big, days: !told && site == nil ? 1.0 / 24 : answered ? 30 : Self.triedBefore(p, big: big) ? 3 : 1.0 / 24) }
         return nil
     }
 

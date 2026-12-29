@@ -303,6 +303,8 @@ struct FriendVisit: Identifiable, Codable {
     var withYou: Bool? = nil
     /// That shared visit, to show everyone's take together.
     var outingId: String? = nil
+    /// You were there and haven't rated it: their verdict waits for yours.
+    var sealed: Bool? = nil
     /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
     var social: VisitSocial? = nil
     var when: String {
@@ -1531,6 +1533,8 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Your own visit is still on its way to the server.
+    func visitWaiting(_ visitID: String) -> Bool { pending.contains { $0.target == "v:" + visitID } }
     /// Who came or the bill, changed here and not on the server yet.
     func sharedPartWaiting(_ visitID: String) -> Bool { pending.contains { $0.target == "o:" + visitID } }
 
@@ -1789,7 +1793,7 @@ final class Store: ObservableObject {
             outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
         }
         if let feed {
-            friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
+            friendVisits = feed.items.items.filter { $0.sealed != true }.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
             Reactions.shared.feedArrived()
         }
         if let br {
@@ -2270,6 +2274,8 @@ struct FeedItem: Decodable {
     let createdAt: Date
     let withYou: Bool?
     let outingId: String?
+    /// You're tagged on it and haven't rated it yet: it stays out of the app until you have, so nothing gives it away.
+    let sealed: Bool?
     let chilis: Int?
     let chilied: Bool?
     let comments: Int?

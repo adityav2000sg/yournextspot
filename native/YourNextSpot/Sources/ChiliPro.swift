@@ -201,7 +201,10 @@ final class Pro: ObservableObject {
                 continue
             }
             let free = sub.introductoryOffer?.paymentMode == .freeTrial
-            let eligible = free ? await sub.isEligibleForIntroOffer : false
+            var eligible = free ? await sub.isEligibleForIntroOffer : false
+            #if DEBUG
+            if Launch.has("-noTrial") { eligible = false }
+            #endif
             out.append(Plan(id: id, price: p.displayPrice, aMonth: id == Self.yearlyID ? (p.price / 12).formatted(p.priceFormatStyle) : nil,
                             saves: id == Self.yearlyID ? monthly.flatMap { Self.saving(year: p.price, month: $0.price) } : nil, trial: eligible, product: p))
             groupID = sub.subscriptionGroupID

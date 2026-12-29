@@ -444,6 +444,7 @@ struct AskView: View {
             guard AskOffer.shows(.init(answered: r.counts && !locked, cautious: r.cautious, opened: true, limited: limited, last: last,
                                        allowed: ProNudge.shared.mayOffer && !ProNudge.shared.used, ready: ready == turn, busy: busy), now: .now) else { return }
             offeredAt = Date.now.timeIntervalSinceReferenceDate
+            ProNudge.shared.use()
             thanking = true
         }
     }

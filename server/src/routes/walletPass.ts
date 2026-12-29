@@ -9,7 +9,8 @@ import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { archetypeFor, cardFor, timeZoneFor } from "../lib/archetypeData.js";
 import { readMask, renderStrip, type Mask } from "../lib/cardArt.js";
-import { colourFor, finishFor, isLight, rgb, type RGB } from "../lib/cardColours.js";
+import { canLetter, letteredPoster } from "../lib/cardFace.js";
+import { colourFor, finishFor, isLight, rgb, type CardColour, type RGB } from "../lib/cardColours.js";
 import { CARD_2 } from "../lib/cardColours2.js";
 import { EDITION_SIZE, editionNumber, editionText } from "../lib/foundingCreators.js";
 import { brandKey } from "../lib/placeMatch.js";
@@ -163,8 +164,9 @@ walletPassRouter.get("/me/archetype", requireAuth, async (req, res) => {
   });
 });
 
-/** Zips, signs and sends a pass. Light cards get the ink logo. */
-async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2" | "cards-lab") {
+type Lettering = { name: string; corner: string; ink: RGB };
+/** Zips, signs and sends a pass. "words" go into the poster art itself. Light cards get the ink logo. */
+async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: "cards" | "cards-2", words?: Lettering) {
   try {
     const files: [string, Buffer][] = [["pass.json", Buffer.from(JSON.stringify(pass))]];
     for (const f of IMAGES) {
@@ -174,7 +176,7 @@ async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: 
       const own = path.join(assets, dir, src), p = fs.existsSync(own) ? own : path.join(assets, src);
       if (fs.existsSync(p)) files.push([f, fs.readFileSync(p)]);
     }
-    files.push(...artFiles(key, dir));
+    files.push(...artFiles(key, dir).map(([n, d]): [string, Buffer] => [n, words && n.startsWith("artwork") ? letteredPoster(d, words.name, words.corner, words.ink) : d]));
     const manifest: Record<string, string> = {};
     for (const [n, d] of files) manifest[n] = crypto.createHash("sha1").update(d).digest("hex");
     const manifestBuf = Buffer.from(JSON.stringify(manifest));
@@ -190,17 +192,33 @@ async function sendPass(res: Response, pass: object, bg: RGB, key: string, dir: 
 }
 
 /**
- * The front of the one Chili card. Wallet lays out extra fields itself, in a grid that never lines up with the type,
- * so the front holds only what sits well: the logo, one number, one title, one name, all on Wallet's own left edge.
+ * The front of the one Chili card, made for what Wallet does with it (measured, because Apple documents only part):
+ * - iOS 27 always lays its own panel over the bottom quarter of the art. Its title is the only field in a good font;
+ *   every other value comes out in a typewriter face. So the panel holds the title alone, and the name and spots are
+ *   lettered into the art (lib/cardFace.ts). A name our font can't write stays in Wallet's own fields.
+ * - suppressHeaderDarkening takes off the grey shade Wallet lays over the top of the art.
+ * - iOS 26 prints primary fields in white across the strip whatever colour the pass asks for, so the store card has none.
  */
-function front2(corner: string, title: string, name: string, back: object[]) {
-  const headerFields = [{ key: "spots", value: corner }], primaryFields = [{ key: "type", label: "", value: title }];
-  return {
-    posterGeneric: { headerFields, primaryFields, footerFields: [{ key: "name", value: name }], backFields: back },
-    // iOS 26 prints primary fields in white across the art whatever colour the pass asks for, so the art stays clear
-    // and the title and name sit under it in the card's own ink.
-    storeCard: { headerFields, primaryFields: [], secondaryFields: [{ key: "type", label: "", value: title }], auxiliaryFields: [{ key: "name", label: "", value: name }], backFields: back },
+type Front = { corner: string; title: string; name: string; rows: [string, string][]; back: object[] };
+function front2(f: Front, colour: CardColour) {
+  const words = canLetter(f.name) ? { name: f.name, corner: f.corner, ink: colour.fg } : undefined;
+  const headerFields = [{ key: "spots", value: f.corner }];
+  const row = (at: number) => f.rows.slice(at, at + 2).map(([label, value], i) => ({ key: `row${at + i}`, label, value, ...(i ? { textAlignment: "PKTextAlignmentRight" } : {}) }));
+  // VoiceOver can't read the lettering in the art, so the back and the description say it too.
+  const backFields = [{ key: "who", label: "Name", value: f.name }, { key: "count", label: f.corner.includes("of") ? "Edition" : "Logged", value: f.corner }, ...f.back];
+  const pass = {
+    description: `Chili card: ${f.title}, ${f.name}, ${f.corner}`,
+    backgroundColor: rgb(colour.bg), foregroundColor: rgb(colour.fg), labelColor: rgb(colour.label), footerBackgroundColor: rgb(colour.bg),
+    suppressHeaderDarkening: true,
+    posterGeneric: {
+      headerFields: words ? [] : headerFields,
+      primaryFields: [{ key: "type", label: "", value: f.title }],
+      footerFields: words ? [] : [{ key: "name", value: f.name }],
+      backFields,
+    },
+    storeCard: { headerFields, primaryFields: [], secondaryFields: row(0), auxiliaryFields: row(2), backFields },
   };
+  return { pass, words };
 }
 
 const SAMPLES: Record<string, string> = { explorer: "The Explorer", street: "The Street Food Purist", newcomer: "The Newcomer", first: "First Edition" };
@@ -208,56 +226,16 @@ const SAMPLES: Record<string, string> = { explorer: "The Explorer", street: "The
 walletPassRouter.get("/pass-sample/:key", async (req, res) => {
   const key = req.params.key;
   if (!env.passCertP12 || !Object.hasOwn(SAMPLES, key)) return res.status(404).json({ error: "No such sample." });
-  const c = CARD_2[key];
+  const c = CARD_2[key], first = key === "first";
+  const { pass, words } = front2({
+    corner: first ? editionText(1) : "24 spots", title: SAMPLES[key], name: "Sam Tan",
+    rows: [[first ? "Card" : "Type", SAMPLES[key]], ["Name", "Sam Tan"], first ? ["Type", "The Explorer"] : ["Cities", "3"], ["Since", "Mar 2026"]],
+    back: [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }],
+  }, c);
   await sendPass(res, {
     formatVersion: 1, passTypeIdentifier: env.passTypeId, teamIdentifier: env.passTeamId, serialNumber: `sample-${key}`,
-    organizationName: "Chili", description: "Chili card (sample)",
-    backgroundColor: rgb(c.bg), foregroundColor: rgb(c.fg), labelColor: rgb(c.label), footerBackgroundColor: rgb(c.bg),
-    ...front2(key === "first" ? editionText(1) : "24 spots", SAMPLES[key], "Sam Tan", [{ key: "about", label: "Sample", value: "A sample of the Chili card. You can delete it." }]),
-  }, c.bg, key, "cards-2");
-});
-
-/**
- * A bench for measuring how Wallet itself lays out, shades and crops a pass, because Apple publishes only part of it:
- * /native/pass-lab/A. Fixed passes about nobody, nothing in them comes from the request.
- */
-type LabFields = Record<string, object[]>;
-const LAB_TYPE = { key: "type", label: "", value: "First Edition" }, LAB_NAME = { key: "name", label: "", value: "Sam Tan" };
-const LAB_HEAD = [{ key: "spots", value: "01 of 50" }], LAB_FOOT = [{ key: "name", value: "Sam Tan" }];
-const LAB_OLD: LabFields = { headerFields: LAB_HEAD, primaryFields: [], secondaryFields: [LAB_TYPE], auxiliaryFields: [LAB_NAME] };
-const lab = (poster: LabFields, more: { key?: string; top?: object; drop?: string[]; ruler?: boolean; old?: object } = {}) => ({ poster, ...more });
-const LAB: Record<string, ReturnType<typeof lab>> = {
-  A: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }),
-  A0: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { top: { suppressHeaderDarkening: false } }),
-  B: lab({ headerFields: [{ key: "spots", label: "Spots", value: 24 }], primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }),
-  C: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE, LAB_NAME] }),
-  D: lab({ primaryFields: [LAB_TYPE, { key: "name", label: "Name", value: "Sam Tan" }, { key: "spots", label: "Spots", value: 24 }] }),
-  D4: lab({ primaryFields: [{ key: "type", label: "Type", value: "The Explorer" }, { key: "name", label: "Name", value: "Sam Tan" }, { key: "spots", label: "Spots", value: 24 }, { key: "cities", label: "Cities", value: 3 }] }, { key: "explorer" }),
-  E: lab({ primaryFields: [LAB_TYPE] }),
-  F: lab({}),
-  G: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { drop: ["footerBackgroundColor"] }),
-  G2: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { key: "explorer", drop: ["footerBackgroundColor"] }),
-  H: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
-  HC: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE, LAB_NAME] }, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
-  HE: lab({ primaryFields: [LAB_TYPE] }, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
-  HF: lab({}, { key: "explorer", ruler: true, drop: ["footerBackgroundColor"] }),
-  I: lab({ headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], footerFields: LAB_FOOT }, { key: "explorer", top: { useAutomaticColors: true } }),
-  J: lab({ primaryFields: [LAB_TYPE] }, { old: { storeCard: { headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], secondaryFields: [{ key: "name", label: "Name", value: "Sam Tan" }, { key: "count", label: "Spots", value: 24 }] } } }),
-  K: lab({ primaryFields: [LAB_TYPE] }, { key: "explorer", old: { generic: { headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], secondaryFields: [{ key: "name", label: "Name", value: "Sam Tan" }, { key: "count", label: "Spots", value: 24 }] } } }),
-  L: lab({ primaryFields: [LAB_TYPE] }, { key: "explorer", ruler: true, old: { storeCard: { headerFields: LAB_HEAD, primaryFields: [LAB_TYPE], secondaryFields: [{ key: "name", label: "Name", value: "Sam Tan" }], auxiliaryFields: [{ key: "count", label: "Spots", value: 24 }] } } }),
-};
-walletPassRouter.get("/pass-lab/:id", async (req, res) => {
-  const id = req.params.id;
-  if (!env.passCertP12 || !Object.hasOwn(LAB, id)) return res.status(404).json({ error: "No such test pass." });
-  const t = LAB[id], key = t.key ?? "first", c = CARD_2[key];
-  const pass: Record<string, unknown> = {
-    formatVersion: 1, passTypeIdentifier: env.passTypeId, teamIdentifier: env.passTeamId, serialNumber: `lab-${id}`,
-    organizationName: "Chili", description: `Chili test pass ${id}`, suppressHeaderDarkening: true,
-    backgroundColor: rgb(c.bg), foregroundColor: rgb(c.fg), labelColor: rgb(c.label), footerBackgroundColor: rgb(c.bg),
-    posterGeneric: t.poster, ...(t.old ?? { storeCard: LAB_OLD }), ...t.top,
-  };
-  for (const k of t.drop ?? []) delete pass[k];
-  await sendPass(res, pass, c.bg, t.ruler ? "ruler" : key, t.ruler ? "cards-lab" : "cards-2");
+    organizationName: "Chili", ...pass,
+  }, c.bg, key, "cards-2", words);
 });
 
 walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) => {
@@ -352,7 +330,11 @@ walletPassRouter.get(["/me/pass", "/me/pass/2"], requireAuth, async (req, res) =
     sharingProhibited: false,
   };
 
-  if (v2) Object.assign(pass, front2(edition ? editionText(edition) : spotsText, edition ? "First Edition" : a.title, name, back));
-
-  await sendPass(res, pass, colour.bg, finish, v2 ? "cards-2" : "cards");
+  if (!v2) return sendPass(res, pass, colour.bg, finish, "cards");
+  const title = edition ? "First Edition" : a.title;
+  const f = front2({
+    corner: edition ? editionText(edition) : spotsText, title, name, back,
+    rows: [[edition ? "Card" : "Type", title], ["Name", name], edition ? ["Type", a.title] : [cityCount === 1 ? "City" : "Cities", String(cityCount)], ["Since", since]],
+  }, colour);
+  await sendPass(res, { ...pass, ...f.pass }, colour.bg, finish, "cards-2", f.words);
 });

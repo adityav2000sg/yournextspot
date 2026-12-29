@@ -3,11 +3,11 @@
 const KINDS = {
   // The card itself (5:7), as the app draws it; the words go on top in the app.
   card: { w: 360, h: 504 },
-  // Apple Wallet on iOS 27 scales this up and crops about 19 pt off each side, which leaves the same 5:7 card.
-  // Its footer covers the picture from 0.763 of the height down, so the art is the footer's colour by then.
-  poster: { w: 358, h: 448, o: { foot: 0.26, glowFoot: 0.085, end: 0.75, r: 0.29, width: 0.192, cx: 0.564 - 0.072, cy: 0.405 } },
+  // Apple Wallet on iOS 27 shows x 19 to 339 of this, all of its height, and lays its own panel over it from y 340 down,
+  // so the art is the panel's colour by then. The C fills the space between the logo's line (y 11 to 33) and the panel.
+  poster: { w: 358, h: 448, o: { foot: 0.26, glowFoot: 0.075, end: 0.75, r: 0.327, width: 0.217, cx: 0.504, cy: 0.41 } },
   // The band on iOS 26 and earlier.
-  strip: { w: 375, h: 144, o: { flat: true, halo: 0.42, foot: 0.16, head: 0.16, r: 0.128, width: 0.085, cx: 0.5 - 0.032, cy: 0.5 } },
+  strip: { w: 375, h: 144, o: { flat: true, halo: 0.42, foot: 0.1, head: 0.1, r: 0.165, width: 0.11, cx: 0.472, cy: 0.5 } },
   // The top of Passport: the C large at the top right, for dark and light mode. The app fades it into the page.
   hero: { w: 390, h: 520, dark: true, o: { r: 0.36, width: 0.238, cx: 0.78 - 0.08, cy: 0.31 } },
   herolight: { w: 390, h: 520, cream: true, o: { r: 0.36, width: 0.238, cx: 0.78 - 0.08, cy: 0.31 } },

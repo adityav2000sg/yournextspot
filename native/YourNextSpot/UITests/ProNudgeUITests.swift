@@ -64,7 +64,14 @@ final class ProNudgeUITests: XCTestCase {
             if i == 0 { b.tap(); XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 8)); sleep(1); closesToHome() }
             app.terminate()
         }
-        launch(["-pro"])
+        // The server's say: other words, then off.
+        launch(["-proBanner", "0", "-proBannerSet", #"{"on":true,"lines":{"en":[["Hungry already?","Words that came from the server, long enough to need a second line on any iPhone."]]}}"#])
+        XCTAssertTrue(app.buttons["pro.banner"].waitForExistence(timeout: 15)); sleep(1); look("banner reworded")
+        XCTAssertTrue(app.buttons["pro.banner"].label.contains("Hungry already?")); app.terminate()
+        launch(["-proBanner", "0", "-proBannerSet", #"{"on":false}"#])
+        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 15)); sleep(5)
+        XCTAssertFalse(app.buttons["pro.banner"].exists, "Switched off, and still there"); app.terminate()
+        launch(["-pro", "-proBanner", "0"])
         XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 15)); sleep(3)
         XCTAssertFalse(app.buttons["pro.banner"].exists, "Still sold to someone with Pro")
     }

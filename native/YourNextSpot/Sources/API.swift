@@ -236,6 +236,8 @@ struct MeUser: Codable, Equatable {
     var ai: Bool?
     /// Set by the server when versions older than this must update to keep working.
     var minVersion: String?
+    /// The Pro card on Home: off, or in other words. nil: on, in its own.
+    var proBanner: ProBannerSetting?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
     /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.

@@ -323,7 +323,10 @@ struct ChiliWarmth: View {
 
 extension View {
     /// A verdict's mark beside words that can wrap: it stays with the first line instead of floating between two.
-    func onFirstLine(_ style: UIFont.TextStyle = .footnote) -> some View {
-        alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + UIFontMetrics(forTextStyle: style).scaledValue(for: 4.5) }
-    }
+    func onFirstLine() -> some View { modifier(FirstLineMark()) }
+}
+private struct FirstLineMark: ViewModifier {
+    // Grows with the words beside it, so with the app's limit on text size too, not only the phone's setting.
+    @ScaledMetric(relativeTo: .footnote) private var half: CGFloat = 4.5
+    func body(content: Content) -> some View { content.alignmentGuide(.firstTextBaseline) { [half] in $0[VerticalAlignment.center] + half } }
 }

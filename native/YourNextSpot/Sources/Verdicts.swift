@@ -109,6 +109,7 @@ struct VerdictsView: View {
             .chartYAxis(.hidden)
             .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.system(.footnote)).foregroundStyle(Ember.ink2) } }
             .frame(height: 220)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)   // five words side by side: any bigger and they touch
             .chartOverlay { proxy in
                 GeometryReader { g in
                     Rectangle().fill(.clear).contentShape(Rectangle())

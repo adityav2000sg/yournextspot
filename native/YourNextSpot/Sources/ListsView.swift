@@ -446,7 +446,7 @@ struct ListSpotRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(what).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 if let reason {
                     Text(reason).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker).lineLimit(1)
                 }
@@ -550,7 +550,7 @@ struct AddSpotsSheet: View {
                         PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                            Text(p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
                         Image(systemName: on ? "checkmark.circle.fill" : "circle").scaledFont(22, cap: 1.35)

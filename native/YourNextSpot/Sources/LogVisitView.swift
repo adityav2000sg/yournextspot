@@ -934,7 +934,7 @@ struct LogVisitView: View {
         visit.justMe = justMe
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink
         clipsSaved = true
-        result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)")) {
+        result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
             // You changed the kind here: every visit and list with this place follows.
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank)

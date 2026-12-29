@@ -173,6 +173,42 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(app.buttons["morePicks"].waitForExistence(timeout: 10), "The fourth should be locked")
     }
 
+    /// The App Store has no plans to sell: nobody is locked out. Once it does, the lock starts.
+    func testNothingToBuyNeverLocks() throws {
+        store = nil
+        let empty = try SKTestSession(configurationFileNamed: "NothingToBuy")
+        store = empty
+        open("3")
+        sleep(2)
+        app.buttons["Surprise"].tap()
+        for _ in 0..<2 {
+            XCTAssertTrue(another.waitForExistence(timeout: 15), "Locked with nothing to buy")
+            XCTAssertFalse(offer.exists); XCTAssertFalse(last.exists)
+            another.tap(); sleep(6)
+        }
+        look("surprise, nothing to buy")
+        close()
+        XCTAssertTrue(app.buttons["Recommend"].waitForExistence(timeout: 8))
+        sleep(1)
+        app.buttons["Recommend"].tap()
+        let next = app.buttons["Another pick"]
+        XCTAssertTrue(next.waitForExistence(timeout: 40), "No top pick with nothing to buy")
+        sleep(3); next.tap(); sleep(3)
+        XCTAssertTrue(next.exists); XCTAssertFalse(app.buttons["morePicks"].exists); XCTAssertFalse(last.exists)
+        look("recommend, nothing to buy")
+        // Prices arrive while Chili is in the background.
+        app.buttons["Close"].firstMatch.tap()
+        XCUIDevice.shared.press(.home); sleep(2)
+        store = try SKTestSession(configurationFileNamed: "ChiliPro")
+        store.disableDialogs = true; store.clearTransactions()
+        app.activate()
+        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 10))
+        sleep(3)
+        app.buttons["Surprise"].tap()
+        XCTAssertTrue(offer.waitForExistence(timeout: 8), "There are prices, so it should be locked")
+        look("locked once there are prices")
+    }
+
     /// Nothing counts while you're offline.
     func testOfflineIsFree() {
         open("2", "-offline")

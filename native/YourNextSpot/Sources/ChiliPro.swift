@@ -119,6 +119,8 @@ final class Pro: ObservableObject {
     #if APPCLIP
     func start() {}
     func refresh() async {}
+    var canBuy: Bool { false }
+    var loadingPlans: Bool { false }
     #else
 
     // MARK: Plans
@@ -162,8 +164,15 @@ final class Pro: ObservableObject {
             }
         }
         Task { await refresh() }
+        // Screenshots leave the App Store alone, unless they're about picks.
+        if !AppConfig.demo || Launch.has("-picks") { Task { await loadPlans() } }
     }
 
+    /// The App Store has at least one plan to sell.
+    var canBuy: Bool { !plans.isEmpty }
+    var loadingPlans: Bool { loading }
+
+    /// Asked at launch, and again each time Chili comes to the front until there are prices. Only ever called without any.
     func loadPlans() async {
         guard !loading else { return }
         loading = true
@@ -179,7 +188,7 @@ final class Pro: ObservableObject {
             groupID = sub.subscriptionGroupID
         }
         #if DEBUG
-        if out.isEmpty, AppConfig.demo, !Launch.has("-proFail") {
+        if out.isEmpty, AppConfig.demo, !Launch.has("-proFail"), !Launch.has("-picks") {
             out = [Plan(id: Self.yearlyID, price: "US$29.99", aMonth: "US$2.50", trial: !Launch.has("-noTrial")), Plan(id: Self.monthlyID, price: "US$3.99")]
         }
         #endif

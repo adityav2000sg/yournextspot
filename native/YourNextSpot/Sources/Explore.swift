@@ -89,6 +89,8 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     @Published var kind: Experience = RightNow.order(RightNow.hour).first ?? .restaurant
     /// A typed search ("ramen") in place of a kind.
     @Published private(set) var text: String?
+    /// No location to go by (it's off, or never came): this is around your spots, so nothing says "near you".
+    @Published private(set) var unplaced = false
     /// The area chip ("Orchard"). Nil is Near me.
     @Published private(set) var areaName: String?
     @Published private(set) var center = CLLocationCoordinate2D(latitude: 1.2903, longitude: 103.8519)
@@ -173,6 +175,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     /// Near me: your location, or in demo builds (no GPS) the city they were launched for.
     func start() async {
+        unplaced = false
         // Demo screenshots name their city: start there even when the simulator sits somewhere else.
         if AppConfig.demo, let raw = Launch.value("-city"), !raw.hasPrefix("-") {
             center = await fallbackCentre()
@@ -181,7 +184,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
             center = c
         } else {
             center = await fallbackCentre()
-            if !AppConfig.demo { note = String(localized: "Turn on location for spots near you, or search an area.") }
+            if !AppConfig.demo { unplaced = true; note = String(localized: "Turn on location for spots near you, or search an area.") }
         }
         completer.region = MKCoordinateRegion(center: center, latitudinalMeters: 40_000, longitudinalMeters: 40_000)
         #if DEBUG
@@ -274,8 +277,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         if let c = await Here.shared.coordinate() {
             here = CLLocation(latitude: c.latitude, longitude: c.longitude)
             center = c
+            unplaced = false
         } else {
             center = await fallbackCentre()
+            unplaced = !AppConfig.demo
         }
         radius = 1500
         framing += 1
@@ -986,8 +991,9 @@ struct ExploreView: View {
                 }
                 .font(.system(.subheadline, weight: .semibold))
                 .padding(.horizontal, 14).frame(minHeight: 34)
-                .foregroundStyle(Ember.selectedText)
-                .background(Capsule().fill(Ember.selectedFill))
+                // Without a location it isn't on: a tap tries again.
+                .foregroundStyle(m.unplaced ? Ember.ink : Ember.selectedText)
+                .background { if m.unplaced { GlassFill(shape: Capsule(), dark: true, shadow: false) } else { Capsule().fill(Ember.selectedFill) } }
                 .contentShape(Capsule())
             }
         }
@@ -1147,6 +1153,7 @@ struct ExploreView: View {
     private var title: String {
         let what = m.text.map { "\u{201C}\($0)\u{201D}" } ?? m.cuisine.map(loc) ?? m.kind.name
         if let a = m.areaName { return a == "This area" ? String(localized: "\(what) in this area") : String(localized: "\(what) in \(a)") }
+        if m.unplaced, m.withFriends.isEmpty { return String(localized: "\(what) in this area") }
         return m.withFriends.isEmpty ? String(localized: "\(what) near you") : m.groupLine(.title(what))
     }
 

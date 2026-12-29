@@ -253,9 +253,12 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - UITests
+      - path: UITests
+        excludes: ["*.storekit"]
       # Test purchases (ProPicksUITests).
       - path: ChiliPro.storekit
+        buildPhase: resources
+      - path: UITests/NothingToBuy.storekit
         buildPhase: resources
     dependencies:
       - target: YourNextSpot

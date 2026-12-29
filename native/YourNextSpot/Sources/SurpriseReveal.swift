@@ -550,8 +550,13 @@ struct SurpriseReveal: View {
         .statusBarHidden(stage == .tunnel || stage == .exit)
         .onAppear {
             guard run == 0 else { return }
-            guard Pro.shared.canPick else { offer { appear() }; return }
-            appear()
+            Task {
+                // At most a moment for the prices; after that the pick goes ahead.
+                for _ in 0..<15 where Pro.shared.worthWaiting { try? await Task.sleep(for: .milliseconds(100)) }
+                guard run == 0, !offering else { return }
+                guard Pro.shared.canPick else { offer { appear() }; return }
+                appear()
+            }
         }
         #if !APPCLIP
         .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true) }

@@ -269,6 +269,9 @@ final class OutingStore: ObservableObject {
     @Published private var skipped = Set(UserDefaults.standard.stringArray(forKey: "outing.invites.skipped") ?? [])
     @Published private(set) var byId: [String: Outing] = [:]
 
+    /// Sign-out: visits the last person was tagged on. What they answered stays, under their own account.
+    func reset() { invites = []; byId = [:] }
+
     func load() async {
         if AppConfig.demo { loadDemo(); return }
         guard API.token != nil else { return }

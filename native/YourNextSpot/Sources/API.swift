@@ -642,6 +642,14 @@ enum LocalData {
         #endif
         GuideProgress.shared.reset()
         Leaderboards.shared.reset()
+        Crews.shared.reset()
+        OutingStore.shared.reset()
+        PastVisits.shared.reset()
+        TasteTwins.shared.reset()
+        HotRightNow.shared.reset()
+        #if !APPCLIP
+        TripDesk.shared.order = nil   // a trip still being made stops
+        #endif
         ReviewAsk.reset()
         // Things learned about this person, not this phone: taste and every "Not for me", their Showdown code
         // and name, searches, setup progress. The next account starts fresh; looks and theme stay with the phone.

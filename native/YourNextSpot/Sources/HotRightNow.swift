@@ -23,6 +23,9 @@ final class HotRightNow: ObservableObject {
     private var loadedAt: [String: Date] = [:]
     private var loading: Set<String> = []
 
+    /// Sign-out: these rows name your friends.
+    func reset() { byCity = [:]; loadedAt = [:] }
+
     func spots(in city: City) -> [Spot] { byCity[city.id] ?? [] }
 
     /// Quiet on purpose: an error, a 404 (not live yet) or nothing hot leaves the section hidden.
@@ -34,8 +37,8 @@ final class HotRightNow: ObservableObject {
         loading.insert(city.id)
         defer { loading.remove(city.id) }
         struct R: Decodable { let places: Lossy<Spot> }
-        let q = ["city": city.name, "lat": "\(city.lat)", "lng": "\(city.lng)"]
-        if let r: R = try? await API.call("GET", "/hot", query: q) {
+        let q = ["city": city.name, "lat": "\(city.lat)", "lng": "\(city.lng)"], who = Store.shared.owner
+        if let r: R = try? await API.call("GET", "/hot", query: q), Store.shared.owner == who {
             byCity[city.id] = r.places.items.filter { $0.count > 0 }
             loadedAt[city.id] = .now
         }

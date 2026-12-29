@@ -121,6 +121,18 @@ final class SharedVisitUITests: XCTestCase {
                       || app.staticTexts["3"].firstMatch.exists, "Passport doesn't count 3")
     }
 
+    /// As 1.3.5 saved it: typed by first name and tagged, on one visit. The place's page names him once.
+    func testTypedAndTaggedIsNamedOnce() {
+        log(ana, Self.cafe, with: ["Ben", ben.name], tag: [ben])
+        open(as: ana, "-visits")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+        let came = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'With, '"))
+        find(came.firstMatch)
+        XCTAssertEqual(Set(came.allElementsBoundByIndex.map(\.label)), ["With, " + ben.name])
+        shot("named once on the place's page")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {

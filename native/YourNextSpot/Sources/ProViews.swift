@@ -139,10 +139,10 @@ struct ChiliProView: View {
                 }
                 .padding(.top, 4)
                 VStack(spacing: 0) {
-                    perk("dice", String(localized: "As many picks as you like, each with a vote behind it"))
-                    perk("airplane", String(localized: "As many trips as you like"))
-                    perk("creditcard", String(localized: "Every card finish, six more icons"))
-                    perk("chart.bar", String(localized: "Your habits, year on year"), last: true)
+                    perk("airplane", String(localized: "Trips that plan themselves, as many as you like"))
+                    perk("drop", String(localized: "Ask Chili anything, as often as you like"))
+                    perk("book", String(localized: "Your guide in your name, for every city"))
+                    perk("dice", String(localized: "Unlimited picks, every card finish, six more icons"), last: true)
                 }
                 .padding(.top, 12)
                 if size.isAccessibilitySize { tiles.padding(.top, 20); buy.padding(.top, 24) }
@@ -462,7 +462,7 @@ struct ProProfileRow: View {
             if pro.active {
                 NavigationLink { ProPage() } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Your finish, icon and subscription")) }
             } else {
-                Button { offering = true } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Picks, trips, finishes, icons and habits")) }
+                Button { offering = true } label: { EmberRowLabel(icon: "flame.fill", title: "Chili Pro", subtitle: String(localized: "Trips, Ask Chili, your guide and unlimited picks")) }
             }
         }
         .buttonStyle(.row)

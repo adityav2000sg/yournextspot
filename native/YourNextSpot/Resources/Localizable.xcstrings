@@ -113678,6 +113678,151 @@
           }
         }
       }
+    },
+    "Trips that plan themselves, as many as you like": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viajes que se planean solos, todos los que quieras"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viagens que se planejam sozinhas, quantas você quiser"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viagens que se planeiam sozinhas, quantas quiseres"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podróże, które planują się same, ile chcesz"
+          }
+        }
+      }
+    },
+    "Ask Chili anything, as often as you like": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntale a Chili lo que sea, cuantas veces quieras"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte qualquer coisa ao Chili, quantas vezes quiser"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta qualquer coisa ao Chili, quantas vezes quiseres"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pytaj Chili o wszystko, tak często, jak chcesz"
+          }
+        }
+      }
+    },
+    "Your guide in your name, for every city": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu guía con tu nombre, para cada ciudad"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu guia com o seu nome, para cada cidade"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu guia com o teu nome, para cada cidade"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój przewodnik pod Twoim imieniem, dla każdego miasta"
+          }
+        }
+      }
+    },
+    "Unlimited picks, every card finish, six more icons": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerencias sin límite, todos los acabados de tarjeta y seis iconos más"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugestões ilimitadas, todos os acabamentos do cartão e mais seis ícones"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugestões ilimitadas, todos os acabamentos do cartão e mais seis ícones"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propozycje bez limitu, każde wykończenie karty i sześć dodatkowych ikon"
+          }
+        }
+      }
+    },
+    "Trips, Ask Chili, your guide and unlimited picks": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viajes, Pregunta a Chili, tu guía y sugerencias sin límite"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viagens, Pergunte ao Chili, seu guia e sugestões ilimitadas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viagens, Pergunta ao Chili, o teu guia e sugestões ilimitadas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podróże, Zapytaj Chili, Twój przewodnik i propozycje bez limitu"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -94,6 +94,8 @@ enum Route: Hashable {
     /// Trip mode: your trips, and one of them.
     case trips
     case trip(String)
+    /// One that built itself, day by day.
+    case built(String)
     /// "27 in 2027": the year's goal and the places so far.
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
@@ -698,6 +700,11 @@ extension View {
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
                 case .trips: TripsView()
+                #if APPCLIP
+                case .built: EmptyView()
+                #else
+                case .built(let id): if let t = BuiltTrips.shared.all.first(where: { $0.id == id }) { TripDaysView(trip: t).navigationBarTitleDisplayMode(.inline) }
+                #endif
                 case .trip(let id): TripPlanView(id: id)
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)

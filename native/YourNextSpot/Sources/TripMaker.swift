@@ -1,0 +1,442 @@
+import SwiftUI
+import MapKit
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+#if !APPCLIP
+// MARK: - A trip that builds itself: one sentence, their calendar, and places with a vote behind them
+
+/// A finished trip, kept on the phone.
+struct BuiltTrip: Codable, Identifiable, Hashable {
+    var id = UUID().uuidString
+    var country: String
+    var first: TripDay
+    var last: TripDay
+    var cities: [TripCity]
+    var days: [TripDayPlan]
+    var dishes: [TripDish] = []
+    /// How many places it chose from.
+    var looked = 0
+    var made = Date.now
+    var title: String { cities.map(\.name).formatted(.list(type: .and)) }
+}
+struct TripDish: Codable, Hashable { var dish: String; var times: Int; var loved: Int }
+
+@MainActor
+final class BuiltTrips: ObservableObject {
+    static let shared = BuiltTrips()
+    @Published private(set) var all: [BuiltTrip] = []
+    private static let file = URL.applicationSupportDirectory.appending(path: "trips-built.json")
+    private init() {
+        guard !AppConfig.demo, let d = try? Data(contentsOf: Self.file), let t = try? JSONDecoder().decode([BuiltTrip].self, from: d) else { return }
+        all = t
+    }
+    func add(_ t: BuiltTrip) { all.insert(t, at: 0); save() }
+    func remove(_ id: String) { all.removeAll { $0.id == id }; save() }
+    /// Sign-out: these were the last person's.
+    func reset() { all = []; try? FileManager.default.removeItem(at: Self.file) }
+    private func save() {
+        guard !AppConfig.demo, let d = try? JSONEncoder().encode(all) else { return }
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try? d.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
+
+@MainActor
+final class TripMaker: ObservableObject {
+    enum Step: Equatable { case reading, place, calendar, which, yours, dates, nights([TripDay]), ready, building, done }
+    @Published private(set) var step = Step.reading
+    @Published private(set) var country: String?
+    @Published private(set) var found: TripFound?
+    /// Trips the calendar has there, when there are several.
+    @Published private(set) var choices: [TripFound] = []
+    /// Best cities in the country, for people whose calendar says nothing and as answers to "Where are you on Friday?".
+    @Published private(set) var known: [TripCity] = []
+    @Published private(set) var fromCalendar = false
+    @Published private(set) var refused = false
+    @Published private(set) var trip: BuiltTrip?
+    @Published private(set) var problem: String?
+    @Published var first = Date.now
+    @Published var last = Date.now
+    let scene = TripSceneModel()
+
+    private var ask = TripAsk()
+    private var calendarRead = false
+    private var home: TimeZone { .current }
+    private var today: TripDay { TripDay(.now, home) }
+    private var work: Task<Void, Never>?
+    private var store: Store { .shared }
+
+    // MARK: Understanding it
+
+    func start(_ sentence: String) {
+        work = Task {
+            ask = TripAsk.read(sentence, today: today)
+            if !ask.hasPlace || ask.first == nil, let better = await SmartTripAsk.read(sentence, today: today) {
+                // Apple's model on the phone only fills what plain reading missed.
+                if !ask.hasPlace { ask.country = better.country; ask.city = better.city }
+                if ask.first == nil { ask.first = better.first; ask.last = better.last }
+            }
+            country = ask.country
+            await next()
+        }
+    }
+    func stop() { work?.cancel() }
+
+    func place(_ c: HereCity) async {
+        ask.country = c.country.uppercased(); ask.city = TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)
+        country = ask.country
+        await next()
+    }
+
+    func useCalendar(_ yes: Bool) async {
+        if yes, await CalendarWatch.shared.askForTrip() { await next() } else { calendarRead = true; refused = yes; await next() }
+    }
+    func choose(_ t: TripFound?) async { choices = []; if let t { take(t) } else { fromCalendar = false }; await next() }
+    func mine(_ yes: Bool) async {
+        if yes { for i in found?.rides.indices ?? 0..<0 { found?.rides[i].maybeNotYours = false } }
+        else { found = nil; fromCalendar = false }
+        await next()
+    }
+    func setDates() async {
+        let a = TripDay(first, home), b = max(a, TripDay(last, home))
+        if found != nil {
+            found?.last = b
+            if !fromCalendar || found!.rides.isEmpty { found?.first = a }
+            place()
+        } else { ask.first = a; ask.last = b }
+        datesSet = true
+        await next()
+    }
+    /// "Change it" on what was understood: the dates, then the cities again.
+    func change() { fromCalendar = false; datesSet = false; ask.city = nil; ask.first = nil; if let f = found { first = date(f.first); last = date(f.last ?? f.first) }; found = nil; step = .dates }
+    func answer(_ days: [TripDay], _ c: TripCity) async {
+        if let f = found { found = TripCalendar.answer(f, days, c) }
+        await next()
+    }
+    private var datesSet = false
+    func date(_ d: TripDay) -> Date { d.at(12, home) }
+
+    private func take(_ t: TripFound) { found = t; fromCalendar = true }
+    private func place() { if var f = found { TripCalendar.place(&f, home: home); found = f } }
+
+    private func next() async {
+        guard let country else { step = .place; return }
+        if known.isEmpty { known = await cities(country) }
+        if !calendarRead {
+            switch CalendarWatch.tripAccess {
+            case .ask: step = .calendar; return
+            case .no: refused = true
+            case .yes:
+                let r = TripCalendar.read(await CalendarWatch.shared.tripEvents(), home: home, also: known)
+                var t = TripCalendar.trips(r, country: country, city: ask.city, now: .now, home: home)
+                // They said when: only the trip around then counts.
+                if let a = ask.first { t = t.filter { $0.first <= (ask.last ?? a) && ($0.last ?? $0.first.adding(30)) >= a } }
+                if t.count > 1 { choices = t } else if let one = t.first { take(one) }
+            }
+            calendarRead = true
+        }
+        if !choices.isEmpty { step = .which; return }
+        if found?.maybeNotYours == true { step = .yours; return }
+        if found == nil {
+            guard let a = ask.first, let b = ask.last else {
+                if !datesSet { first = date(ask.first ?? today.adding(1)); last = date((ask.first ?? today.adding(1)).adding((ask.length ?? 5) - 1)) }
+                step = .dates; return
+            }
+            found = TripFound(country: country, first: a, last: b); place()
+        }
+        if found!.last == nil {
+            let l = found!.nights.keys.max()?.adding(1) ?? found!.first.adding(3)
+            first = date(found!.first); last = date(l); step = .dates; return
+        }
+        // They named one city and the calendar has nothing else to say: that's where they are.
+        if let c = ask.city, found!.nights.isEmpty, found!.cities.isEmpty || found!.cities == [c] {
+            let n = max(1, found!.first.days(to: found!.last!))
+            found = TripCalendar.answer(found!, (0..<n).map { found!.first.adding($0) }, c)
+        }
+        // A day there and back has no nights, but it's still somewhere.
+        if found!.first == found!.last, found!.cities.isEmpty { step = .nights([found!.first]); return }
+        if let g = found!.gaps.first { step = .nights(g); return }
+        step = .ready
+    }
+
+    /// The cities to offer: what the calendar already says first, then the country's best.
+    var offers: [TripCity] {
+        let mine = found?.cities ?? []
+        return Array((mine + known.filter { !mine.contains($0) }).prefix(max(6, mine.count + 4)))
+    }
+
+    private func cities(_ country: String) async -> [TripCity] {
+        struct R: Decodable { struct C: Decodable { let name: String; let country: String?; let lat: Double?; let lng: Double? }; let cities: [C] }
+        let r: R? = API.token == nil ? nil : try? await API.call("GET", "/trip/cities", query: ["country": country], timeout: 8)
+        let got = (r?.cities ?? []).map { TripCity(name: $0.name, country: country, lat: $0.lat, lng: $0.lng) }
+        return got.isEmpty ? TripCities.all(in: country) : got
+    }
+
+    // MARK: Building it
+
+    func build() {
+        guard let t = found, let last = t.last else { return }
+        problem = nil
+        step = .building
+        work?.cancel()
+        work = Task { await run(t, last) }
+    }
+
+    private struct Guide: Decodable {
+        struct Spot: Decodable { struct Vote: Decodable { let kind: String; let line: String; let source: String?; let url: String? }; struct Hint: Decodable { let lat: Double; let lng: Double }
+            let name: String; let kind: String?; let place: PlaceDTO?; let hint: Hint?; let votes: [Vote]; let score: Double; let dish: String? }
+        struct Dish: Decodable { let dish: String; let times: Int; let loved: Int }
+        let spots: [Spot]; let dishes: [Dish]?
+    }
+
+    private func run(_ found: TripFound, _ last: TripDay) async {
+        // Only the cities they're in, in order, each once.
+        var order: [TripCity] = []
+        for d in found.nights.keys.sorted() { if let c = found.nights[d], !order.contains(c) { order.append(c) } }
+        for c in found.cities where !order.contains(c) { order.append(c) }
+        guard !order.isEmpty else { return }
+        for i in order.indices {
+            if order[i].lat == nil, let k = known.first(where: { $0 == order[i] }), k.lat != nil { order[i] = k }
+            if order[i].lat == nil, let p = try? await CLGeocoder().geocodeAddressString("\(order[i].name), \(Locale(identifier: "en").localizedString(forRegionCode: order[i].country) ?? order[i].country)").first?.location?.coordinate {
+                order[i].lat = p.latitude; order[i].lng = p.longitude
+            }
+        }
+        guard !Task.isCancelled else { return }
+        guard order.allSatisfy({ $0.lat != nil }) else { return fail(String(localized: "Couldn't find those cities on the map. Check your connection and try again.")) }
+        scene.begin(country: found.country, cities: order)
+        let taste = TripTaste.read(Self.history(store), country: found.country)
+        let wants = TripDays.Wants(taste: taste.level, thrifty: Self.thrifty(store))
+        async let hold: Void? = try? Task.sleep(for: .seconds(scene.still ? 0.3 : 2.6))
+        var pools: [TripCity: [TripSpot]] = [:], dishes: [TripDish] = [], looked = 0, reached = false
+        for (n, c) in order.enumerated() {
+            let g = await guide(c)
+            reached = reached || g != nil
+            if n == 0 { _ = await hold }
+            guard !Task.isCancelled else { return }
+            for d in g?.dishes ?? [] where !dishes.contains(where: { $0.dish == d.dish }) { dishes.append(TripDish(dish: d.dish, times: d.times, loved: d.loved)) }
+            scene.go(to: c)
+            let days = max(1, found.nights.values.filter { $0 == c }.count + 1)
+            let spots = await find(g?.spots ?? [], c, need: days, wants: wants)
+            guard !Task.isCancelled else { return }
+            looked += spots.count
+            pools[c] = spots
+            let so = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
+            await scene.settle(c, chosen: so.flatMap(\.meals).compactMap { m in m.city == c ? m.spot : nil })
+        }
+        guard !Task.isCancelled else { return }
+        var days = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
+        // Shut on the day it's planned for, where OpenStreetMap knows: that meal is chosen again.
+        for _ in 0..<2 {
+            let shut = await closedDays(days)
+            guard !shut.isEmpty, !Task.isCancelled else { break }
+            for (c, s) in pools { pools[c] = s.map { x in var x = x; if let d = shut[x.id] { x.closed = d }; return x } }
+            let again = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: .now, home: home)
+            if again == days { break }
+            days = again
+        }
+        guard !Task.isCancelled else { return }
+        guard days.contains(where: { !$0.meals.isEmpty }) else {
+            return fail(reached ? String(localized: "There aren't enough places with a vote behind them there yet.") : String(localized: "No connection. Nothing was lost, so try again when you're back online."))
+        }
+        let t = BuiltTrip(country: found.country, first: found.first, last: last, cities: order, days: days, dishes: dishes, looked: looked)
+        await scene.route(t)
+        guard !Task.isCancelled else { return }
+        BuiltTrips.shared.add(t)
+        trip = t
+        step = .done
+    }
+    private func fail(_ s: String) { scene.pause(); problem = s }
+
+    private func guide(_ c: TripCity) async -> Guide? {
+        guard API.token != nil else { return nil }
+        #if DEBUG
+        if Launch.once("-tripOffline") { return nil }
+        #endif
+        // Two goes: a train tunnel shouldn't end a trip.
+        for i in 0..<2 {
+            if let g: Guide = try? await API.call("GET", "/trip/guide", query: ["city": c.name, "country": c.country, "lat": String(format: "%.4f", c.lat ?? 0), "lng": String(format: "%.4f", c.lng ?? 0)], timeout: 25) { return g }
+            if i == 0 { try? await Task.sleep(for: .seconds(1.5)) }
+            if Task.isCancelled { return nil }
+        }
+        return nil
+    }
+
+    /// Names to places on Apple Maps, best first, four at a time. One that isn't found is dropped, so nothing shown is a guess.
+    private func find(_ spots: [Guide.Spot], _ c: TripCity, need days: Int, wants: TripDays.Wants) async -> [TripSpot] {
+        let centre = CLLocationCoordinate2D(latitude: c.lat ?? 0, longitude: c.lng ?? 0)
+        func near(_ p: Place) -> Bool { p.lat != 0 && TripCalendar.km(p.lat, p.lng, centre.latitude, centre.longitude) < 25 }
+        let hits = store.wantToGo.filter(near)
+        let mine = Dictionary(grouping: store.visits.filter { near($0.place) }, by: \.place.id).mapValues { ($0[0].place, $0.map(\.rating.rawValue).max() ?? 0) }
+        func same(_ a: Place, _ b: Place) -> Bool { a.id == b.id || (PlaceSearch.sameName(a.name, b.name) && TripCalendar.km(a.lat, a.lng, b.lat, b.lng) < 0.25) }
+        var out: [TripSpot] = []
+        func add(_ p: Place, kind: String, votes: [TripSpot.Vote], score: Double, dish: String?) {
+            // What they eat, weighed as the picks do: a steakhouse isn't offered to a vegan.
+            guard !out.contains(where: { $0.id == p.id }), near(p), !Dietary.shared.clashes(p) else { return }
+            var s = TripSpot(id: p.id, name: p.name, kind: kind, lat: p.lat, lng: p.lng, votes: votes, score: score + Double(Dietary.shared.fit(p)), dish: dish)
+            s.onHitList = hits.contains { same($0, p) }
+            s.verdict = mine.values.first { same($0.0, p) }?.1
+            s.pricey = p.price.count >= 3 || votes.contains { Self.starred($0.source, $0.line) }
+            s.photo = photo(p)
+            out.append(s)
+            // One they'd never go back to isn't counted as a candidate or shown.
+            if (s.verdict ?? 5) > 2 { scene.drop(s, city: c) }
+        }
+        for h in hits { add(h, kind: h.experience.rawValue, votes: [.init(kind: "list", line: String(localized: "On your hit list"))], score: 6, dish: nil) }
+        for (p, v) in mine.values where v >= 4 { add(p, kind: p.experience.rawValue, votes: [.init(kind: "you", line: v >= 5 ? String(localized: "You're obsessed with it") : String(localized: "You'd go back"))], score: 6, dish: nil) }
+        // Enough of each kind to choose from, and no more searches than that.
+        let want = ["restaurant": days * 4, "coffee": days * 2, "bar": max(2, days / 2)]
+        var asked: [String: Int] = [:], stars = 0
+        // In the server's own order, which already weighs friends, guides and the crowd. A few starred tables are plenty.
+        let todo = spots.filter { s in
+            if s.dish == nil, s.votes.contains(where: { Self.starred($0.source, $0.line) }) { stars += 1; return stars <= days + 1 }
+            let k = s.kind ?? "restaurant"; asked[k, default: 0] += 1
+            return s.dish != nil || asked[k]! <= (want[k] ?? 4)
+        }
+        let place = Dictionary(spots.enumerated().map { ($1.name, 10 * (1 - Double($0) / Double(max(1, spots.count)))) }, uniquingKeysWith: max)
+        let until = Date.now.addingTimeInterval(45)
+        for start in stride(from: 0, to: todo.count, by: 4) {
+            // A slow line: the trip goes on with what it has, once there's enough to fill the days.
+            if Date.now > until, out.count >= days * 2 { break }
+            let some = Array(todo[start..<min(start + 4, todo.count)])
+            let got = await withTaskGroup(of: (Int, Place?).self) { g in
+                for (i, s) in some.enumerated() {
+                    let name = s.name, given = s.place?.place, at = s.hint.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+                    g.addTask { (i, given?.lat ?? 0 != 0 ? given : await Self.lookup(name, centre, at)) }
+                }
+                var r: [(Int, Place?)] = []; for await x in g { r.append(x) }
+                return r.sorted { $0.0 < $1.0 }
+            }
+            if Task.isCancelled { return out }
+            for (i, p) in got {
+                guard let p else { continue }
+                let s = some[i], votes = s.votes.map { TripSpot.Vote(kind: $0.kind, line: $0.line, source: $0.source, url: $0.url) }
+                if let j = out.firstIndex(where: { $0.id == p.id || PlaceSearch.sameName($0.name, p.name) }) { out[j].votes = votes + out[j].votes; out[j].score = max(out[j].score, place[s.name] ?? 0); out[j].dish = out[j].dish ?? s.dish }
+                else { add(p, kind: s.kind ?? p.experience.rawValue, votes: votes, score: place[s.name] ?? 0, dish: s.dish) }
+                if !scene.still { try? await Task.sleep(for: .milliseconds(70)) }
+            }
+        }
+        return out
+    }
+
+    private nonisolated static func starred(_ source: String?, _ line: String) -> Bool { (source ?? "").contains("MICHELIN") && line.range(of: "\\bstars?\\b", options: .regularExpression) != nil }
+
+    /// Twelve seconds for one place, then it's passed over.
+    private nonisolated static func lookup(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
+        await withTaskGroup(of: Place?.self) { g in
+            g.addTask { await search(name, centre, hint) }
+            g.addTask { try? await Task.sleep(for: .seconds(12)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+    }
+    private nonisolated static func search(_ name: String, _ centre: CLLocationCoordinate2D, _ hint: CLLocationCoordinate2D?) async -> Place? {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = name
+        r.resultTypes = .pointOfInterest
+        r.region = MKCoordinateRegion(center: hint ?? centre, latitudinalMeters: hint == nil ? 30_000 : 1_500, longitudinalMeters: hint == nil ? 30_000 : 1_500)
+        let food: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket]
+        for attempt in 0..<4 {
+            do {
+                let items = try await MKLocalSearch(request: r).start().mapItems
+                let hit = items.prefix(5).first { m in
+                    guard let n = m.name, let cat = m.pointOfInterestCategory, food.contains(cat) else { return false }
+                    return max(HistoryImport.similarity(name, n), HistoryImport.similarity(n, name)) >= 0.6
+                }
+                guard let hit else { return nil }
+                return await MainActor.run { Place(item: hit) }
+            } catch let e as MKError where e.code == .loadingThrottled { try? await Task.sleep(for: .seconds(4 * (attempt + 1))) }
+            catch { return nil }
+            if Task.isCancelled { return nil }
+        }
+        return nil
+    }
+
+    /// Yours, off this phone. Friends' photos and the rest come with the design pass; until then a spot wears its kind.
+    private func photo(_ p: Place) -> String? { store.visits.filter { $0.place.id == p.id }.flatMap(\.photoFiles).first }
+
+    /// Days of the week each planned place is shut, where it's known. Eight seconds at most: a trip doesn't wait on this.
+    private func closedDays(_ days: [TripDayPlan]) async -> [String: Set<Int>] {
+        let on = days.flatMap { d in d.meals.compactMap { m in m.spot.map { ($0, m.city, d.day.weekday) } } }.filter { $0.0.closed.isEmpty }
+        return await withTaskGroup(of: (String, Set<Int>)?.self) { g in
+            g.addTask { try? await Task.sleep(for: .seconds(8)); return ("", []) }
+            for (s, c, _) in on {
+                g.addTask {
+                    let p = Place(id: s.id, name: s.name, experience: Experience(rawValue: s.kind) ?? .restaurant, cuisine: "", area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
+                    guard let raw = await PlaceInfoStore.shared.info(for: p)?.hours, let h = OpeningHours(raw) else { return nil }
+                    // OpeningHours counts from Monday, the calendar from Sunday.
+                    return (s.id, Set((0..<7).filter { h.week[$0].isEmpty }.map { ($0 + 1) % 7 + 1 }))
+                }
+            }
+            var out: [String: Set<Int>] = [:], left = on.count
+            while left > 0, let x = await g.next() { if x?.0 == "" { break }; left -= 1; if let x, !x.1.isEmpty { out[x.0] = x.1 } }
+            g.cancelAll()
+            return out.filter { id, d in on.contains { $0.0.id == id && d.contains($0.2) } }
+        }
+    }
+
+    // MARK: What they already know
+
+    static func history(_ store: Store) -> [TripTaste.Had] {
+        store.visits.map { v in
+            let items = OrderItem.decode(v.answers["dishes"]) ?? OrderItem.legacy(v.answers["order"])
+            let stars = items.filter(\.star)
+            return .init(key: v.place.id, name: v.place.name, cuisine: v.place.cuisine, city: v.place.city, verdict: v.rating.rawValue, loved: v.rating.rawValue >= 4 ? (stars.isEmpty ? items : stars).map(\.name) : [])
+        }
+    }
+    private static func thrifty(_ store: Store) -> Bool {
+        let p = store.visits.map(\.place.price.count).filter { $0 > 0 }.sorted()
+        return p.count >= 8 && p[p.count / 2] <= 1
+    }
+}
+
+/// Apple's model on the phone, for a sentence plain reading couldn't place: "a week eating round Puglia after Easter".
+enum SmartTripAsk {
+    static func read(_ s: String, today: TripDay) async -> TripAsk? {
+        #if canImport(FoundationModels)
+        guard #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability else { return nil }
+        guard let o = try? await LanguageModelSession(instructions: "You read one sentence about a trip and copy out what it says. Leave anything it doesn't say empty. Never guess.")
+            .respond(to: s, generating: Said.self).content else { return nil }
+        // It only points at the words: the same plain reading decides what they mean.
+        var a = TripAsk.read(o.place, today: today)
+        let w = TripAsk.read(o.when, today: today)
+        a.first = w.first; a.last = w.last; a.length = w.length
+        return a
+        #else
+        return nil
+        #endif
+    }
+    #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    @Generable struct Said {
+        @Guide(description: "The city and country they're going to, in English, like Bari, Italy. Empty if none is named.") var place: String
+        @Guide(description: "When, in the sentence's own words. Empty if it doesn't say.") var when: String
+    }
+    #endif
+}
+
+#if DEBUG
+/// Made-up calendars for the simulator: -tripAccess yes -tripCalendar gap.
+enum TripMadeUp {
+    static func events(_ which: String) -> [TripEvent] {
+        let home = TimeZone.current, rome = TimeZone(identifier: "Europe/Rome")!, d0 = TripDay(.now, home).adding(5)
+        func e(_ t: String, _ a: Date, _ b: Date, _ at: String = "", shared: Bool = false) -> TripEvent { TripEvent(id: t, title: t, location: at, start: a, end: b, shared: shared) }
+        func hotel(_ t: String, _ a: Int, _ b: Int, _ at: String) -> TripEvent { TripEvent(id: t, title: t, location: at, start: d0.adding(a).at(0, home), end: d0.adding(b).at(23.9, home), allDay: true) }
+        let out = e("EK 91 DXB-MXP", d0.at(12.7, rome).addingTimeInterval(-6.5 * 3600), d0.at(12.7, rome))
+        let romeHome = e("EK 98 FCO-DXB", d0.adding(6).at(20.5, rome), d0.adding(6).at(20.5, rome).addingTimeInterval(5.5 * 3600))
+        let milan = hotel("Hotel Spadari", 0, 3, "Via Spadari 11, Milano"), romeStay = hotel("Airbnb Trastevere", 3, 6, "Via della Scala, Roma")
+        switch which {
+        case "gap": return [out, milan, romeHome]
+        case "full": return [out, milan, romeStay, romeHome]
+        case "booked": return [out, milan, romeStay, romeHome, e("Dinner at Trattoria Trippa", d0.adding(1).at(20, rome), d0.adding(1).at(22, rome)), e("Board call", d0.adding(2).at(12, rome), d0.adding(2).at(15, rome))]
+        case "oneway": return [out]
+        case "two": return [out, e("EK 92 MXP-DXB", d0.adding(3).at(15, rome), d0.adding(3).at(21, rome)), e("EK 97 DXB-FCO", d0.adding(40).at(8, rome), d0.adding(40).at(13, rome)), e("EK 98 FCO-DXB", d0.adding(44).at(15, rome), d0.adding(44).at(21, rome))]
+        case "theirs": return [e("EK 91 DXB-MXP", d0.at(6, rome), d0.at(12.7, rome), shared: true), e("EK 92 MXP-DXB", d0.adding(4).at(15, rome), d0.adding(4).at(21, rome), shared: true)]
+        default: return []
+        }
+    }
+}
+#endif
+#endif

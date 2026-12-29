@@ -116,7 +116,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save your Chili posters to Photos."
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings, and flights and hotels when you plan a trip. Nothing leaves your phone."
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along, and find friends already on Chili. Only first names are saved with visits. To find friends, email addresses and phone numbers are turned into one-way codes on this phone; only those codes are checked with Chili, and they are not kept."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Snap a receipt and Chili fills in what you ordered and what it cost, or point the camera at a shopfront or menu to find the spot. It is read on this phone and not kept."
@@ -210,7 +210,8 @@ targets:
     type: application.on-demand-install-capable
     platform: iOS
     # WatchBridge.swift is wrapped in #if !APPCLIP: an App Clip doesn't talk to a watch.
-    sources: [Sources, Resources, Shared, Clip, L10n/App]
+    # Without the trip maps: an App Clip has little room, and it plans no trips.
+    sources: [Sources, {path: Resources, excludes: [outlines.json]}, Shared, Clip, L10n/App]
     dependencies:
       - package: Vortex
       - package: Lottie

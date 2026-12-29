@@ -1,0 +1,453 @@
+import SwiftUI
+import MapKit
+
+#if !APPCLIP
+// MARK: - Making a trip: one thing asked at a time, then the build, then the days
+
+extension TripDay {
+    /// Noon in UTC, and every label below is written in UTC, so a day never slips.
+    private var label: Date { at(12, TimeZone(identifier: "UTC")!) }
+    private func say(_ f: Date.FormatStyle) -> String { var f = f; f.timeZone = TimeZone(identifier: "UTC")!; return label.formatted(f) }
+    var short: String { say(.dateTime.day().month(.abbreviated)) }
+    var weekdayName: String { say(.dateTime.weekday(.wide)) }
+    var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
+    var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
+}
+
+struct TripMakeView: View {
+    let sentence: String
+    @StateObject private var maker = TripMaker()
+    @State private var picking = false
+    @State private var picked = Set<TripDay>()
+    @State private var asking = false
+    var body: some View {
+        ZStack {
+            if maker.step == .building || maker.step == .done {
+                TripBuildView(maker: maker, scene: maker.scene).transition(.opacity)
+            } else {
+                ScrollView { question.padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 40).readableColumn() }
+                    .transition(.opacity)
+            }
+        }
+        .animation(Weight.fade, value: maker.step)
+        .background(Theme.ground)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if maker.step == .reading { maker.start(sentence) } }
+        .onDisappear { if maker.step == .building, maker.trip == nil { maker.stop() } }
+        .onChange(of: maker.step) { _, s in
+            asking = s == .calendar
+            if case .nights(let d) = s { picked = Set(d) }
+        }
+        .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in await pick(c) } }
+        .sheet(isPresented: $asking, onDismiss: { if maker.step == .calendar { Task { await maker.useCalendar(false) } } }) {
+            TripCalendarSheet { yes in asking = false; await maker.useCalendar(yes) }
+        }
+    }
+
+    private func pick(_ c: HereCity) async {
+        if case .nights = maker.step { await maker.answer(picked.sorted(), TripCity(name: c.name, country: c.country.uppercased(), lat: c.lat, lng: c.lng)) } else { await maker.place(c) }
+    }
+
+    @ViewBuilder private var question: some View {
+        switch maker.step {
+        case .reading, .calendar, .building, .done:
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 120).accessibilityLabel("Reading your trip")
+        case .place:
+            ask(String(localized: "Where are you going?")) {
+                EmberButton(title: String(localized: "Pick a city")) { picking = true }
+            }
+        case .which:
+            ask(String(localized: "Which trip?"), String(localized: "Your calendar has more than one.")) {
+                rows(maker.choices.map { t in (t.cities.map(\.name).formatted(.list(type: .and)), span(t.first, t.last), { await maker.choose(t) }) }
+                     + [(String(localized: "Another one"), String(localized: "I'll pick the dates"), { await maker.choose(nil) })])
+            }
+        case .yours:
+            if let t = maker.found, let r = t.rides.first(where: \.maybeNotYours) {
+                ask(String(localized: "Is this your flight?"), String(localized: "\(r.to.name), \(TripDay(r.leaves, r.from?.zone ?? .current).full)")) {
+                    EmberButton(title: String(localized: "Yes, it's mine")) { Task { await maker.mine(true) } }
+                    GlassButton(title: String(localized: "No, someone else's"), wide: true) { Task { await maker.mine(false) } }
+                }
+            }
+        case .dates:
+            let back = maker.found != nil && maker.fromCalendar
+            ask(back ? String(localized: "When do you leave?") : String(localized: "When are you there?"),
+                back ? String(localized: "Your calendar has the way there, on \(maker.found!.first.full), and nothing after.") : nil) {
+                VStack(spacing: 0) {
+                    if !back { DatePicker("First day", selection: $maker.first, in: Date.now..., displayedComponents: .date).frame(minHeight: 56); Hairline() }
+                    DatePicker("Last day", selection: $maker.last, in: maker.first..., displayedComponents: .date).frame(minHeight: 56)
+                }
+                .font(Typo.body).foregroundStyle(Ember.ink).tint(Ember.ember)
+                EmberButton(title: String(localized: "Continue")) { Task { await maker.setDates() } }
+                if maker.refused {
+                    Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: {
+                        Text("Your calendar could fill this in. Allow it in Settings.").font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        case .nights(let days):
+            ask(where_(days), maker.fromCalendar ? String(localized: "Your calendar doesn't say.") : nil) {
+                if days.count > 1 {
+                    // Not all in one place: leave some out, and they're asked about next.
+                    FlowLayout(spacing: 8) {
+                        ForEach(days, id: \.self) { d in
+                            Button { if picked.contains(d) { if picked.count > 1 { picked.remove(d) } } else { picked.insert(d) } } label: { Chip(text: d.chip, selected: picked.contains(d)) }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                rows(maker.offers.map { c in (c.name, nil, { await maker.answer(days.filter(picked.contains), c) }) } + [(String(localized: "Somewhere else"), nil, { picking = true })])
+            }
+        case .ready:
+            if let t = maker.found {
+                ask(maker.fromCalendar ? String(localized: "Here's your trip.") : String(localized: "Is this right?"), maker.fromCalendar ? String(localized: "From the calendar on your phone.") : nil) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(legs(t).enumerated()), id: \.offset) { _, l in line(l.city, span(l.from, l.to)) }
+                        ForEach(t.tables, id: \.id) { b in line(b.name, String(localized: "Already booked, \(TripDay(b.start, b.city?.zone ?? t.cities.first?.zone ?? .current).weekdayName)")) }
+                    }
+                    .accessibilityIdentifier("understood")
+                    let k = TripWords.taste(TripTaste.read(TripMaker.history(.shared), country: t.country), country: t.country)
+                    if let k {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(k.title).font(Typo.headline).foregroundStyle(Ember.ink)
+                            Text(k.line).font(Typo.body).foregroundStyle(Ember.ink2)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    EmberButton(title: String(localized: "Build my trip")) { maker.build() }
+                    TextLink(title: String(localized: "Change it"), chevron: false) { maker.change() }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+        }
+    }
+
+    private func ask<C: View>(_ title: String, _ line: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(Typo.display(30)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                if let line { Text(line).font(Typo.body).foregroundStyle(Ember.ink2) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func line(_ a: String, _ b: String) -> some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(a).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            Hairline()
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private func rows(_ r: [(String, String?, () async -> Void)]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(r.enumerated()), id: \.offset) { _, x in
+                Button { Task { await x.2() } } label: {
+                    VStack(spacing: 0) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(x.0).font(Typo.headline).foregroundStyle(Ember.ink)
+                                if let s = x.1 { Text(s).font(Typo.secondary).foregroundStyle(Ember.ink2) }
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 8); EmberChevron()
+                        }
+                        .frame(minHeight: 56)
+                        Hairline()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+    private func where_(_ d: [TripDay]) -> String {
+        guard d.count > 3, let a = d.first, let b = d.last else { return String(localized: "Where are you on \(d.map(\.weekdayName).formatted(.list(type: .and)))?") }
+        return String(localized: "Where are you from \(a.short) to \(b.short)?")
+    }
+    private func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 == a ? a.full : "\(a.short) – \($0.short)" } ?? String(localized: "From \(a.short)") }
+    private func legs(_ t: TripFound) -> [(city: String, from: TripDay, to: TripDay)] {
+        var out: [(city: String, from: TripDay, to: TripDay)] = []
+        for d in t.nights.keys.sorted() {
+            guard let c = t.nights[d]?.name else { continue }
+            if out.last?.city == c, out.last?.to == d { out[out.count - 1].to = d.adding(1) } else { out.append((c, d, d.adding(1))) }
+        }
+        // Flying home from a city they don't sleep in.
+        if let c = t.cities.last, let l = t.last, !out.contains(where: { $0.city == c.name }) { out.append((c.name, l, l)) }
+        if let l = t.last, let e = out.last, e.to > l { out[out.count - 1].to = l }
+        return out
+    }
+}
+
+/// The one time the calendar is asked for: while planning, never in setup.
+private struct TripCalendarSheet: View {
+    var done: (Bool) async -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Your calendar knows when.").font(Typo.display(30)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text("Chili looks for flights, hotels and tables you've already booked. It stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 8) {
+                    EmberButton(title: String(localized: "Use my calendar")) { Task { await done(true) } }
+                    TextLink(title: String(localized: "I'll pick the dates"), chevron: false) { Task { await done(false) } }.frame(maxWidth: .infinity, minHeight: 44)
+                }
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.ground)
+        .presentationDetents(size.isAccessibilitySize ? [.large] : size > .xLarge ? [.medium, .large] : [.height(300), .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+enum TripWords {
+    static func country(_ c: String) -> String { Locale.current.localizedString(forRegionCode: c) ?? c }
+    private static let adjective = ["IT": "Italian", "JP": "Japanese", "FR": "French", "ES": "Spanish", "PT": "Portuguese", "GR": "Greek", "TR": "Turkish", "MX": "Mexican", "IN": "Indian", "TH": "Thai", "VN": "Vietnamese", "KR": "Korean", "CN": "Chinese", "LB": "Lebanese", "MA": "Moroccan", "PE": "Peruvian"]
+    /// How much of a country's food they know, in real numbers. Nothing logged: nothing said.
+    static func taste(_ t: TripTaste, country c: String) -> (title: String, line: String)? {
+        let food = adjective[c].map { a in let t = loc(a); return t == a ? a : t.lowercased() }, cities = t.cities.prefix(3).map { $0 }.formatted(.list(type: .and)), dishes = t.dishes.prefix(2).map { $0.lowercased() }.formatted(.list(type: .and))
+        let spots = t.count == 1 ? (cities.isEmpty ? String(localized: "One spot.") : String(localized: "One spot, in \(cities).")) : cities.isEmpty ? String(localized: "\(t.count) spots.") : String(localized: "\(t.count) spots in \(cities).")
+        switch t.level {
+        case .none: return nil
+        case .deep:
+            return (c == "IT" ? String(localized: "You're basically Italian already.") : food.map { String(localized: "You know your \($0) food inside out.") } ?? String(localized: "You know this food inside out."),
+                    spots + " " + String(localized: "So we'll skip the tourist menus and eat where people there eat."))
+        case .some:
+            return (food.map { String(localized: "You know your \($0) food.") } ?? String(localized: "You know this food."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You love the \(dishes).")))
+        case .taste:
+            return (String(localized: "You've had a taste of \(country(c))."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You loved the \(dishes).")))
+        }
+    }
+    static func slot(_ s: TripSlot, _ kind: String?) -> String {
+        switch s { case .morning: String(localized: "Coffee"); case .lunch: String(localized: "Lunch"); case .evening: kind == "bar" ? String(localized: "Drinks") : String(localized: "Dinner") }
+    }
+    static func dish(_ s: TripSpot, _ all: [TripDish]) -> String? {
+        guard let d = s.dish else { return nil }
+        guard let n = all.first(where: { $0.dish == d }), n.times > 1 else { return String(localized: "Great \(d.lowercased())") }
+        if n.loved == n.times { return String(localized: "Great \(d.lowercased()). You've loved it all \(n.times) times you had it.") }
+        return String(localized: "Great \(d.lowercased()). You've loved it \(n.loved) of the \(n.times) times you had it.")
+    }
+}
+
+// MARK: - The build, and the photos landing in their days
+
+struct TripBuildView: View {
+    @ObservedObject var maker: TripMaker
+    @ObservedObject var scene: TripSceneModel
+    @State private var landed = false
+    @State private var leaving = false
+    @State private var flying = false
+    @State private var settled = false
+    @State private var spots: [String: CGRect] = [:]
+
+    var body: some View {
+        GeometryReader { g in
+            let tall = max(260, g.size.height * 0.64)
+            ZStack(alignment: .top) {
+                if landed, let t = maker.trip {
+                    TripDaysView(trip: t, facesShown: settled, mapShown: settled, scene: scene).transition(.opacity)
+                }
+                // One map all the way: it shrinks and flattens into the top of the days, and only then scrolls with them.
+                if !settled {
+                    VStack(spacing: 0) {
+                        TripScene(model: scene, ends: TripDaysView.mapHeight).frame(height: tall)
+                        words.padding(.horizontal, Theme.margin).opacity(leaving ? 0 : 1)
+                        Spacer(minLength: 0)
+                    }
+                    .allowsHitTesting(!landed)
+                }
+                if landed, !settled, let t = maker.trip { flight(t, g.size) }
+            }
+            .coordinateSpace(name: "trip")
+            .onPreferenceChange(TripFaceFrames.self) { spots = $0 }
+            .onChange(of: maker.step) { _, s in if s == .done { Task { await land() } } }
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let p = maker.problem {
+                Text("That didn't finish.").font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text(p).font(Typo.body).foregroundStyle(Ember.ink2)
+                EmberButton(title: String(localized: "Try again")) { maker.build() }.padding(.top, 12)
+            } else if scene.routed {
+                Text(TripWords.country(scene.country)).font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
+            } else if let c = scene.at {
+                Text(c.name).font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : scene.count > 0 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                    .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
+            } else {
+                Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).font(Typo.display(30)).foregroundStyle(Ember.ink)
+                Text(scene.cities.count == 1 ? "Reading who loves what here." : "Finding your cities.").font(Typo.body).foregroundStyle(Ember.ink2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // A new city's name replaces the last one at once: fading, the two sat on top of each other.
+        .id([scene.at?.key ?? "", scene.routed ? "r" : "", maker.problem ?? "", scene.kept > 0 ? "k" : scene.count > 0 ? "c" : ""].joined())
+        .transition(.identity)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private func land() async {
+        // The words go first, so the days never fade in through them.
+        withAnimation(.easeOut(duration: 0.2)) { leaving = true }
+        scene.flatten()
+        if scene.still { withAnimation(Weight.fade) { landed = true; settled = true }; return }
+        try? await Task.sleep(for: .seconds(0.45))
+        withAnimation(.easeOut(duration: 0.4)) { landed = true }
+        try? await Task.sleep(for: .seconds(0.45))
+        flying = true
+        try? await Task.sleep(for: .seconds(0.95 + 0.09 * Double(min(8, spots.count))))
+        settled = true
+    }
+
+    /// Each photo lifts off the city it's in and lands in its day.
+    private func flight(_ t: BuiltTrip, _ size: CGSize) -> some View {
+        let head = CGSize(width: size.width, height: TripDaysView.mapHeight)
+        let meals = t.days.flatMap(\.meals).filter { spots[$0.id].map { $0.minY < size.height } ?? false }
+        return ForEach(Array(meals.enumerated()), id: \.element.id) { i, m in
+            if let s = m.spot, let to = spots[m.id], let c = t.cities.first(where: { $0 == m.city }) {
+                let from = scene.point(c, head)
+                TripFace(spot: s, size: 52)
+                    .scaleEffect(flying ? 1 : 0.4)
+                    .position(x: flying ? to.midX : from.x, y: flying ? to.midY : from.y)
+                    .opacity(flying ? 1 : 0)
+                    .animation(.spring(response: 0.7, dampingFraction: 0.84).delay(Double(i) * 0.09), value: flying)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct TripFaceFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue()) { a, _ in a } }
+}
+
+/// The days. The first one is open for everyone; the rest are Pro's, planned and waiting.
+struct TripDaysView: View {
+    static let mapHeight: CGFloat = 220
+    let trip: BuiltTrip
+    var facesShown = true
+    var mapShown = true
+    @StateObject private var own = TripSceneModel()
+    private let given: TripSceneModel?
+    @ObservedObject private var pro = Pro.shared
+    @State private var offering = false
+    init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                TripScene(model: given ?? own).frame(height: Self.mapHeight).opacity(mapShown ? 1 : 0)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(trip.title).font(Typo.display(30)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text("\(trip.first.short) – \(trip.last.short)").font(Typo.body).foregroundStyle(Ember.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.margin)
+                ForEach(Array(trip.days.enumerated()), id: \.element.id) { i, d in
+                    if i == 0 || pro.active { day(d) } else { closed(d) }
+                    if i == 0, !pro.active, trip.days.count > 1 { offer }
+                }
+                .padding(.horizontal, Theme.margin)
+            }
+            .padding(.bottom, 40)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true) }
+        .task { if given == nil { own.show(trip) } }
+    }
+
+    private var offer: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(trip.days.count == 2 ? "Your other day is planned too." : "Your other \(trip.days.count - 1) days are planned too.").font(Typo.body).foregroundStyle(Ember.ink)
+            EmberButton(title: String(localized: "See every day")) { offering = true }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func head(_ d: TripDayPlan) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(d.day.full).font(Typo.display(20)).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            if trip.cities.count > 1 { Text(d.cities.map(\.name).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
+        }
+    }
+    private func day(_ d: TripDayPlan) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            head(d)
+            if d.meals.isEmpty { Text("Nothing planned. You're travelling or busy.").font(Typo.body).foregroundStyle(Ember.ink2) }
+            ForEach(d.meals) { m in
+                switch m.what {
+                case .booked(_, let name, let at):
+                    row(m, name, String(localized: "Already booked, \(time(at, m.city))"), nil)
+                case .spot(let s):
+                    NavigationLink(value: Route.place(place(s, m.city))) { row(m, s.name, TripWords.dish(s, trip.dishes) ?? s.votes.first?.line ?? "", s) }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+    private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Group {
+                if let s { TripFace(spot: s).opacity(facesShown ? 1 : 0) }
+                else { Image(systemName: "checkmark").scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true) }
+            }
+            .background(GeometryReader { g in Color.clear.preference(key: TripFaceFrames.self, value: [m.id: g.frame(in: .named("trip"))]) })
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TripWords.slot(m.slot, s?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
+                Text(name).font(Typo.headline).foregroundStyle(Ember.ink)
+                Text(why).font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 72).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+    /// Planned, and not named: the shapes stand in for the words, so nothing behind them can be read or heard.
+    private func closed(_ d: TripDayPlan) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            head(d)
+            ForEach(d.meals) { m in
+                HStack(spacing: 14) {
+                    Group { if let s = m.spot { TripFace(spot: s) } else { Circle().fill(Ember.deckB).frame(width: 52, height: 52) } }.blur(radius: 9).clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(TripWords.slot(m.slot, m.spot?.kind)).font(Typo.caption).foregroundStyle(Ember.ink2)
+                        Capsule().fill(Ember.wash).frame(width: 150, height: 14)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 72)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { offering = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(d.day.full). Planned, with Chili Pro.")
+        .accessibilityAddTraits(.isButton)
+    }
+    private func time(_ d: Date, _ c: TripCity) -> String { var f = Date.FormatStyle.dateTime.hour().minute(); f.timeZone = c.zone ?? .current; return d.formatted(f) }
+    private func place(_ s: TripSpot, _ c: TripCity) -> Place {
+        let e = Experience(rawValue: s.kind) ?? .restaurant
+        return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
+    }
+}
+
+extension TripSceneModel {
+    /// A trip opened again: the map as it was left, already flat.
+    func show(_ t: BuiltTrip) { begin(country: t.country, cities: t.cities); stand(t); settleFlat() }
+}
+#endif

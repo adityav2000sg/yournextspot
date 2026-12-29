@@ -208,27 +208,8 @@ final class CalendarWatch: ObservableObject {
         return out
     }
 
-    /// "Dinner at Burnt Ends", "Drinks @ Atlas", "Reservation at X", "Reservation: X", "X reservation" → the place.
-    static func placeInTitle(_ title: String?) -> String? {
-        guard var t = title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
-        func clean(_ s: Substring) -> String? {
-            let n = s.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
-            return n.count >= 3 ? n : nil
-        }
-        for prefix in ["reservation:", "reservation -", "booking:", "booking -", "table at", "table:"] {
-            if t.lowercased().hasPrefix(prefix) { return clean(t.dropFirst(prefix.count)).flatMap { placeInTitle("at " + $0) ?? $0 } }
-        }
-        for suffix in [" reservation", " booking", " table"] {
-            if t.lowercased().hasSuffix(suffix) { t = String(t.dropLast(suffix.count)); if !t.lowercased().contains(" at ") && !t.contains("@") { return clean(Substring(t)) } }
-        }
-        for sep in [" @ ", "@", " at "] {
-            if let r = t.range(of: sep, options: [.caseInsensitive, .backwards]) {
-                // "Dinner at 8" isn't a place.
-                if let n = clean(t[r.upperBound...]), n.rangeOfCharacter(from: .letters) != nil, !n.lowercased().hasSuffix("pm"), !n.lowercased().hasSuffix("am") { return n }
-            }
-        }
-        return nil
-    }
+    /// "Dinner at Burnt Ends", "Drinks @ Atlas" → the place. Shared with trips.
+    static func placeInTitle(_ title: String?) -> String? { TripCalendar.placeInTitle(title) }
 
     private static func similarity(_ a: String, _ b: String) -> Double {
         max(HistoryImport.similarity(a, b), HistoryImport.similarity(b, a))
@@ -406,6 +387,56 @@ final class CalendarWatch: ObservableObject {
         guard (try? await events.requestFullAccessToEvents()) == true else { return }
         #endif
         start(store: store)
+    }
+
+    // MARK: For a trip: read once, when they plan one
+
+    enum TripAccess { case yes, ask, no }
+    /// Write-only counts as no: there's nothing to read.
+    static var tripAccess: TripAccess {
+        #if DEBUG
+        if let s = Launch.value("-tripAccess") { return s == "yes" || tripAllowed ? .yes : s == "ask" ? .ask : .no }
+        #endif
+        switch EKEventStore.authorizationStatus(for: .event) { case .fullAccess: return .yes; case .notDetermined: return .ask; default: return .no }
+    }
+    #if DEBUG
+    private static var tripAllowed = false
+    #endif
+
+    func askForTrip() async -> Bool {
+        #if APPCLIP
+        return false
+        #else
+        #if DEBUG
+        if Launch.has("-tripAccess") { Self.tripAllowed = true; return true }
+        #endif
+        canAsk = false
+        return (try? await events.requestFullAccessToEvents()) == true
+        #endif
+    }
+
+    /// Everything from a month ago to a year ahead, copied into plain structs. It goes to TripCalendar and nowhere else.
+    func tripEvents() async -> [TripEvent] {
+        #if DEBUG && !APPCLIP
+        if let s = Launch.value("-tripCalendar") { return TripMadeUp.events(s) }
+        #endif
+        let ek = events
+        return await Task.detached(priority: .userInitiated) {
+            let cal = Calendar.current
+            let all = ek.events(matching: ek.predicateForEvents(withStart: cal.date(byAdding: .day, value: -30, to: .now)!, end: cal.date(byAdding: .day, value: 400, to: .now)!, calendars: nil))
+            return all.compactMap { e -> TripEvent? in
+                if e.status == .canceled || e.calendar?.type == .birthday { return nil }
+                let me = e.attendees?.first(where: \.isCurrentUser)
+                if me?.participantStatus == .declined { return nil }
+                // A holiday calendar or a family one: what's in it may be somebody else's.
+                let family = ["family", "familia", "rodzin", "shared", "compartid", "partilhad", "compartilhad"].contains { TripCities.fold(e.calendar?.title ?? "").contains($0) }
+                let theirs = e.organizer.map { !$0.isCurrentUser } == true && me?.participantStatus != .accepted
+                let pin = e.structuredLocation?.geoLocation?.coordinate
+                return TripEvent(id: "\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))", title: e.title ?? "", location: e.structuredLocation?.title.map { t in [t, e.location ?? ""].joined(separator: ", ") } ?? e.location ?? "",
+                                 notes: String((e.notes ?? "").prefix(600)), start: e.startDate, end: e.endDate, allDay: e.isAllDay, lat: pin?.latitude, lng: pin?.longitude,
+                                 shared: family || theirs || e.calendar?.type == .subscription)
+            }
+        }.value
     }
 
     /// A visit at this place within a day and a half of the booking.

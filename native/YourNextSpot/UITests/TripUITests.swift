@@ -1,0 +1,184 @@
+import XCTest
+
+/// Trips that build themselves, on a Chili server running on this Mac and a made-up calendar. Never the real server.
+final class TripUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private static let api = ProcessInfo.processInfo.environment["CHILI_API"] ?? "http://localhost:8099"
+    private struct Someone { let id: String, token: String }
+    private var me: Someone!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        guard ["localhost", "127.0.0.1"].contains(URL(string: Self.api)?.host() ?? ""), raw("GET", "/config", nil).0 != 0 else { throw XCTSkip("No Chili server on this Mac") }
+        let tag = String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! })
+        me = signIn("Tess " + tag)
+        let pal = signIn("Gio " + tag)
+        _ = raw("POST", "/friends/\(pal.id)/request", me, [:]); _ = raw("POST", "/friends/\(me.id)/accept", pal, [:])
+        for (i, c) in ["Singapore", "Singapore", "Dubai"].enumerated() { log(me, "Trattoria \(i)", "restaurant", "Italian", c, c == "Dubai" ? "AE" : "SG", c == "Dubai" ? 25.19 : 1.28 + Double(i) / 100, c == "Dubai" ? 55.27 : 103.84, dish: "Tiramisu") }
+        for (n, k, la, lo) in [("Trattoria Trippa", "restaurant", 45.4522, 9.2036), ("Ratanà", "restaurant", 45.4853, 9.1926), ("Pavé", "coffee", 45.4801, 9.2050), ("Orsonero Coffee", "coffee", 45.4790, 9.2046), ("Bar Basso", "bar", 45.4790, 9.2217), ("Luini", "restaurant", 45.4658, 9.1915)] {
+            log(pal, n, k, "Italian", "Milan", "IT", la, lo, dish: n == "Ratanà" ? "Tiramisu" : nil)
+        }
+        for (n, k, la, lo) in [("Roscioli", "restaurant", 41.8941, 12.4740), ("Armando al Pantheon", "restaurant", 41.8991, 12.4763), ("Sant'Eustachio Il Caffè", "coffee", 41.8983, 12.4754), ("Faro", "coffee", 41.9092, 12.4977), ("Trapizzino", "restaurant", 41.8790, 12.4757), ("Da Enzo al 29", "restaurant", 41.8883, 12.4778)] {
+            log(pal, n, k, "Italian", "Rome", "IT", la, lo)
+        }
+        app = XCUIApplication()
+    }
+
+    // MARK: With a calendar
+
+    /// Boss's trip: into Milan, a hotel there, home from Rome. The nights between are asked about, never filled in.
+    func testAGapIsAskedAbout() {
+        open("gap", "I'm going to Italy next week. Make me a food trip.", dated: false)
+        let q = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Where are you'")).firstMatch
+        XCTAssertTrue(q.waitForExistence(timeout: 25)); shot("t3 where are you")
+        XCTAssertFalse(app.buttons["Florence"].isSelected)
+        row("Rome").tap()
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 10)); shot("t4 understood")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Florence'")).firstMatch.exists)
+        build(cities: "Milan and Rome")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your other'")).firstMatch.exists)
+        scrollTo(app.buttons["See every day"]); shot("t8 the offer")
+        app.buttons["See every day"].tap()
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came"); shot("t9 pro")
+    }
+    func testATableAlreadyBookedStaysPut() {
+        open("booked", "Italy food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); shot("t10 with a table")
+        build(cities: "Milan and Rome")
+        let b = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Trattoria Trippa' AND label CONTAINS 'Already booked'")).firstMatch
+        scrollTo(b); shot("t11 already booked")
+        XCTAssertTrue(b.exists)
+        for i in 0..<5 { app.swipeUp(); if i % 2 == 0 { shot("t12 days \(i)") } }
+    }
+    func testOneWayAsksWhenTheyLeave() {
+        open("oneway", "Italy trip")
+        XCTAssertTrue(app.staticTexts["When do you leave?"].waitForExistence(timeout: 25)); shot("t13 one way")
+    }
+    func testTwoTripsAskWhich() {
+        open("two", "Italy trip")
+        XCTAssertTrue(app.staticTexts["Which trip?"].waitForExistence(timeout: 25)); shot("t14 which")
+        row("Rome").tap()
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 10))
+    }
+    func testSomeoneElsesFlight() {
+        open("theirs", "Italy trip")
+        XCTAssertTrue(app.staticTexts["Is this your flight?"].waitForExistence(timeout: 25)); shot("t15 whose")
+        app.buttons["No, someone else's"].tap()
+        XCTAssertTrue(app.staticTexts["When are you there?"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: Without one
+
+    func testRefusedGoesStraightToTheDates() {
+        open(nil, "Take me to Rome", access: "no")
+        XCTAssertTrue(app.staticTexts["When are you there?"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.staticTexts["Your calendar could fill this in. Allow it in Settings."].exists || app.buttons["Your calendar could fill this in. Allow it in Settings."].exists)
+        shot("t16 refused")
+    }
+    func testAskedOnceAndSaidNo() {
+        open("none", "Milan next week", access: "ask")
+        XCTAssertTrue(app.staticTexts["Your calendar knows when."].waitForExistence(timeout: 25)); sleep(1); XCTAssertTrue(app.buttons["Use my calendar"].isHittable && app.buttons["I'll pick the dates"].isHittable); shot("t2 the calendar question")
+        app.buttons["I'll pick the dates"].tap()
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15)); shot("t17 from the sentence")
+    }
+    /// A country too small to draw: it opens on the city.
+    func testSingapore() {
+        open("none", "Singapore next week")
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); shot("t19 Singapore")
+        build(cities: "Singapore")
+    }
+    func testNothingInTheCalendar() {
+        open("none", "A food trip")
+        XCTAssertTrue(app.staticTexts["Where are you going?"].waitForExistence(timeout: 25)); shot("t18 no place")
+    }
+
+    /// A week in Italy with nobody on Chili: trattorias, pizza and cafés, not a week of tasting menus.
+    func testNobodyOnChili() {
+        me = signIn("Solo " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }))
+        open("full", "Italy food trip", pro: true)
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 25)); shot("t23 solo")
+        scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' January'")).firstMatch.waitForExistence(timeout: 150)); sleep(3)
+        var seen: [String] = []
+        for i in 0..<9 {
+            for b in app.scrollViews.firstMatch.buttons.allElementsBoundByIndex.map(\.label) where !seen.contains(b) { seen.append(b) }
+            shot("t24 solo \(i)"); app.swipeUp()
+        }
+        print("SOLO", seen.joined(separator: "\nSOLO "))
+        let stars = seen.filter { $0.contains("MICHELIN star") }.count
+        XCTAssertGreaterThan(seen.count, 8); XCTAssertLessThan(Double(stars), Double(seen.count) * 0.45, "Mostly starred: \(stars) of \(seen.count)")
+    }
+    /// The server goes quiet: it says so, and trying again is one tap.
+    func testNoConnection() {
+        open("none", "Milan next week", also: ["-tripOffline"])
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25))
+        app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.staticTexts["That didn't finish."].waitForExistence(timeout: 60)); shot("t20 no connection")
+        app.buttons["Try again"].tap()
+        XCTAssertTrue(app.staticTexts["Milan"].firstMatch.waitForExistence(timeout: 90))
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "Trying again never finished")
+    }
+    /// Kept, and there again after closing the app. A second trip is Pro's.
+    func testTheTripIsKeptAndTheNextOneIsPro() {
+        open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90))
+        app.terminate(); app.launch()
+        let kept = row("Milan"); shot("t21 kept"); kept.tap()
+        XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 10)); sleep(1); shot("t22 opened again")
+        app.navigationBars.buttons.firstMatch.tap()
+        let f = app.descendants(matching: .any)["tripSentence"].firstMatch
+        XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap(); f.typeText("Rome in March"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came")
+    }
+
+    // MARK: Steps
+
+    private func open(_ calendar: String?, _ sentence: String, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) {
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-whatsnew.seen", "1.3.6", "-asked.sharePhotos", "YES", "-tripAccess", access, "-openTrips"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launch()
+        let f = app.descendants(matching: .any)["tripSentence"].firstMatch
+        XCTAssertTrue(f.waitForExistence(timeout: 30), "Trips never opened")
+        sleep(1); shot("t1 trips")
+        f.tap(); f.typeText(sentence)
+        app.buttons["Plan my trip"].tap()
+    }
+    private func row(_ name: String) -> XCUIElement { let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 8), "No \(name)"); return b }
+    private func build(cities: String) {
+        scrollTo(app.buttons["Build my trip"]); app.buttons["Build my trip"].tap()
+        for i in 0..<9 { usleep(1_100_000); shot("t5 build \(i)") }
+        XCTAssertTrue(app.staticTexts[cities].waitForExistence(timeout: 90), "The trip never finished")
+        shot("t6 landing"); sleep(3); shot("t7 the days")
+    }
+    private func scrollTo(_ e: XCUIElement) { for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) } }
+    private func shot(_ name: String) {
+        let s = app.screenshot(), a = XCTAttachment(screenshot: s); a.name = name; a.lifetime = .keepAlways; add(a)
+        if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? s.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(name.replacingOccurrences(of: " ", with: "-")).png")) }
+    }
+
+    // MARK: People
+
+    private func signIn(_ name: String) -> Someone {
+        let d = raw("POST", "/auth/dev", nil, ["name": name]).1 as? [String: Any], u = d?["user"] as? [String: Any]
+        return Someone(id: u?["id"] as? String ?? "", token: d?["token"] as? String ?? "")
+    }
+    private func log(_ p: Someone, _ name: String, _ kind: String, _ cuisine: String, _ city: String, _ country: String, _ lat: Double, _ lng: Double, dish: String? = nil) {
+        let when = Date.now.addingTimeInterval(-86_400 * 20), id = "t-" + name.lowercased().replacingOccurrences(of: " ", with: "-")
+        var answers = ["_day": when.formatted(.iso8601.year().month().day())]
+        if let dish { answers["dishes"] = "[{\"name\":\"\(dish)\",\"qty\":1,\"star\":true}]" }
+        let r = raw("PUT", "/visits/\(UUID().uuidString.lowercased())", p, ["place": ["key": id, "name": name, "experience": kind, "cuisine": cuisine, "area": "", "city": city, "country": country, "lat": lat, "lng": lng, "applePlaceId": id],
+            "visitDate": when.ISO8601Format(), "verdict": 5, "moment": "Dinner", "vibes": [String](), "answers": answers, "withNames": [String]()])
+        XCTAssertTrue((200..<300).contains(r.0), "\(name): \(r)")
+    }
+    private func raw(_ method: String, _ path: String, _ p: Someone?, _ body: [String: Any]? = nil) -> (Int, Any?) {
+        var r = URLRequest(url: URL(string: Self.api + "/api/native" + path)!, timeoutInterval: 10)
+        r.httpMethod = method
+        if let p { r.setValue("Bearer " + p.token, forHTTPHeaderField: "Authorization") }
+        if let body { r.httpBody = try? JSONSerialization.data(withJSONObject: body); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        var out: (Int, Any?) = (0, nil)
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { d, res, _ in out = ((res as? HTTPURLResponse)?.statusCode ?? 0, d.flatMap { try? JSONSerialization.jsonObject(with: $0) }); done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 12)
+        return out
+    }
+}

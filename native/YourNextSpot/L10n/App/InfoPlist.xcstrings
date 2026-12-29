@@ -7,31 +7,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili looks for restaurant and bar bookings in your calendar so you can log them in one tap. Nothing leaves your phone."
+            "value": "Chili looks for restaurant and bar bookings, and flights and hotels when you plan a trip. Nothing leaves your phone."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili busca reservas de restaurantes y bares en tu calendario para que las apuntes con un toque. Nada sale de tu teléfono."
+            "value": "Chili busca reservas de restaurantes y bares, y vuelos y hoteles cuando planeas un viaje. Nada sale de tu teléfono."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili szuka w kalendarzu rezerwacji w restauracjach i barach, by można je było zapisać jednym dotknięciem. Nic nie opuszcza Twojego telefonu."
+            "value": "Chili szuka rezerwacji w restauracjach i barach, a gdy planujesz podróż, także lotów i hoteli. Nic nie opuszcza Twojego telefonu."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili procura reservas de restaurantes e bares no seu calendário para você registrar com um toque. Nada sai do seu telefone."
+            "value": "O Chili procura reservas de restaurantes e bares, e voos e hotéis quando você planeja uma viagem. Nada sai do seu telefone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili procura reservas de restaurantes e bares no teu calendário para as registares com um toque. Nada sai do teu telefone."
+            "value": "O Chili procura reservas de restaurantes e bares, e voos e hotéis quando planeias uma viagem. Nada sai do teu telefone."
           }
         }
       }

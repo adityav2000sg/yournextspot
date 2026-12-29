@@ -90,28 +90,89 @@ struct TripsView: View {
     @ObservedObject private var trips = TripPlans.shared
     @State private var picking = false
     @State private var opened: String?
+    #if !APPCLIP
+    @ObservedObject private var built = BuiltTrips.shared
+    @State private var sentence = ""
+    @State private var making: String?
+    @FocusState private var typing: Bool
+    #endif
     @ObservedObject private var pro = Pro.shared
     @State private var offering = false
     /// One trip is free. Every trip you already have stays and opens; only adding another asks for Pro.
-    private var full: Bool { !pro.active && !trips.plans.isEmpty }
+    private var full: Bool {
+        #if APPCLIP
+        !pro.active && !trips.plans.isEmpty
+        #else
+        !pro.active && !(trips.plans.isEmpty && built.all.isEmpty)
+        #endif
+    }
+    #if !APPCLIP
+    private func make() {
+        let s = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { typing = true; return }
+        typing = false
+        if full { offering = true } else { making = s }
+    }
+    private func days(_ t: BuiltTrip) -> String { "\(t.first.short) – \(t.last.short)" }
+    #endif
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Going somewhere?").font(Typo.display(32)).tracking(-1).foregroundStyle(Ember.ink)
+                    #if APPCLIP
                     Text("Pick a city. We'll gather the spots your friends love there, your hit list and the big lists, and keep them on your phone for when there's no signal.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
-                }
-                EmberButton(title: String(localized: "Pick a city"), icon: "airplane") {
-                    #if APPCLIP
-                    picking = true
                     #else
-                    if full { offering = true } else { picking = true }
+                    Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.")
+                        .font(Typo.body).foregroundStyle(Ember.ink2)
                     #endif
                 }
-                if !trips.plans.isEmpty {
+                #if APPCLIP
+                EmberButton(title: String(localized: "Pick a city"), icon: "airplane") { picking = true }
+                #else
+                VStack(spacing: 12) {
+                    ZStack(alignment: .topLeading) {
+                        // The field's own placeholder cuts itself short at big text sizes. This one wraps.
+                        if sentence.isEmpty { Text("I'm going to Italy next week. Make me a food trip.").font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
+                        TextField("", text: $sentence, axis: .vertical)
+                            .font(Typo.body).foregroundStyle(Ember.ink).lineLimit(1...5).focused($typing)
+                            .submitLabel(.go).accessibilityLabel("I'm going to Italy next week. Make me a food trip.")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .onChange(of: sentence) { _, s in if s.contains("\n") { sentence = s.replacingOccurrences(of: "\n", with: ""); make() } }
+                        .padding(16).frame(minHeight: 84, alignment: .topLeading)
+                        .glass(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                        .contentShape(Rectangle()).onTapGesture { typing = true }
+                        .accessibilityIdentifier("tripSentence")
+                    EmberButton(title: String(localized: "Plan my trip")) { make() }
+                }
+                #endif
+                if hasTrips {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: String(localized: "Your trips"))
+                        #if !APPCLIP
+                        ForEach(built.all) { t in
+                            NavigationLink(value: Route.built(t.id)) {
+                                VStack(spacing: 0) {
+                                    HStack(spacing: 14) {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(t.title).font(Typo.headline).foregroundStyle(Ember.ink)
+                                            Text(days(t)).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                                        }
+                                        .multilineTextAlignment(.leading)
+                                        Spacer(minLength: 8)
+                                        EmberChevron()
+                                    }
+                                    .frame(minHeight: 64)
+                                    Hairline()
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { Button("Remove trip", systemImage: "trash", role: .destructive) { withAnimation { built.remove(t.id) } } }
+                        }
+                        #endif
                         ForEach(trips.plans) { p in
                             NavigationLink(value: Route.trip(p.id)) {
                                 VStack(spacing: 0) {
@@ -142,9 +203,17 @@ struct TripsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { TripPlanView(id: $0) }
         #if !APPCLIP
-        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { picking = true } }) { ChiliProView() }
+        .fullScreenCover(isPresented: $offering, onDismiss: { if pro.active { make() } }) { ChiliProView() }
+        .navigationDestination(item: $making) { TripMakeView(sentence: $0) }
         #endif
         .sheet(isPresented: $picking) { CityPicker(title: String(localized: "Where to?"), current: nil) { c in opened = trips.add(c) } }
+    }
+    private var hasTrips: Bool {
+        #if APPCLIP
+        !trips.plans.isEmpty
+        #else
+        !(trips.plans.isEmpty && built.all.isEmpty)
+        #endif
     }
     static func line(_ p: TripPlan) -> String {
         let n = p.friends.count

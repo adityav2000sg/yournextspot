@@ -104,7 +104,7 @@ struct MomentView: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         // Off the very top, so what scrolls stops below the clock instead of running through it.
-        .padding(.top, 1)
+        .padding(.top, 1)   // design-ok: only to end the scroll view below the clock
         .safeAreaInset(edge: .bottom) { buttons }
         .foregroundStyle(Ember.paper)
         .background { light }

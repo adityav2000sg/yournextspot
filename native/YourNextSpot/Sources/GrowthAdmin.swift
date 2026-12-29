@@ -243,7 +243,7 @@ private struct EditionsSection: View {
                         .disabled(busy || who.trimmingCharacters(in: .whitespaces).isEmpty)
                     Text("\(given.left) of 50 left").font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(given.people) { p in
                     EmberRowLabel(icon: "sparkles", title: p.name, subtitle: p.detail) {

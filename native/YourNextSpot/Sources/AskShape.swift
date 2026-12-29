@@ -329,7 +329,7 @@ struct AskShapeLab: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AskShapeView(pose: pose, photo: photo, typed: typed, spoken: "Test shape") { s in
+            AskShapeView(pose: pose, photo: photo, typed: typed, spoken: "Looking") { s in
                 stats = s
                 if s.milliseconds > worst { worst = s.milliseconds }
             }

@@ -41,6 +41,14 @@ final class PhotoSync {
     func id(_ file: String) -> String? { state.cloudID[file] }
     func file(_ id: String) -> String? { state.cloudID.first { $0.value == id }?.key }
 
+    /// A photo or clip on a visit that hasn't gone up yet. One too big to go up doesn't count.
+    var unsent: Bool {
+        Store.shared.visits.contains { v in
+            v.photoFiles.contains { state.cloudID[$0] == nil && Photos.has($0) }
+                || v.videoFiles.contains { state.cloudID[$0] == nil && (1...Videos.maxBytes).contains(Videos.size($0)) }
+        }
+    }
+
     private func persist() {
         guard !unread else { return }
         if let data = try? JSONEncoder().encode(state) {

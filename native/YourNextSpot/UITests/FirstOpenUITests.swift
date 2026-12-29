@@ -19,6 +19,9 @@ final class FirstOpenUITests: XCTestCase {
         app.launchArguments = ["-freshStart"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
     }
 
+    /// What a test buys goes with it, or the next one opens with Pro.
+    override func tearDown() { store?.clearTransactions() }
+
     /// Three places, a verdict each, the card, Later: Home answers the first tap on a pin, a tab and Log it, and no system
     /// question is in the way.
     func testHomeAnswersEveryTapAfterSetup() {

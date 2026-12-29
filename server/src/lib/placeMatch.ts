@@ -15,7 +15,9 @@ export type MatchPlace = {
 
 export function normName(s: string) {
   // Letters NFKD can't take apart (Wrocław, Smørrebrød, Straße) fold by hand.
-  return s.toLowerCase().replace(/ł/g, "l").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ß/g, "ss").replace(/đ/g, "d").replace(/ı/g, "i").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const latin = s.toLowerCase().replace(/ł/g, "l").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ß/g, "ss").replace(/đ/g, "d").replace(/ı/g, "i").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  // A name with no Latin letters at all (شاي مخمخة, Τερας, 鳥しき) keeps its own, or every such name would be the same "".
+  return latin || s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 }
 
 export function metres(a: Pick<MatchPlace, "lat" | "lng">, b: Pick<MatchPlace, "lat" | "lng">) {

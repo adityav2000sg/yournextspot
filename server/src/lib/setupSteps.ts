@@ -6,7 +6,7 @@ import { addDays, sgDay } from "./growthDays.js";
  * No account, device or address is kept with it.
  */
 export const SETUP_FLOWS = ["classic", "first-open"] as const;
-export const SETUP_STEPS = ["opening", "places", "verdicts", "reveal", "keep", "done"] as const;
+export const SETUP_STEPS = ["opening", "places", "verdicts", "reveal", "keep", "username", "done"] as const;
 export type SetupFlow = (typeof SETUP_FLOWS)[number];
 export type SetupStep = (typeof SETUP_STEPS)[number];
 

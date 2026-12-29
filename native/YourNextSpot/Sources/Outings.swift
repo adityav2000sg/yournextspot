@@ -808,11 +808,6 @@ extension Store {
     /// Everyone on a visit but you, once each, with their photo when we have it. A shared visit can have people your
     /// own copy doesn't name yet (a friend tagged them later), so those come from the shared visit.
     func companyFaces(_ v: Visit, on outing: Outing?) -> [Friend] {
-        // Known here, and nothing of yours still on its way up: whoever everyone sees on it, in the same order.
-        if let o = outing, !v.isJustMe, !o.invited, !sharedPartWaiting(v.id) {
-            let me = Session.shared.user?.id
-            return o.faces.filter { $0.id != me }.map { f in friends.first { $0.id == f.id } ?? f }
-        }
         let members = outing?.people ?? []
         var out: [Friend] = []
         func add(_ f: Friend) { if !out.contains(where: { $0.id == f.id }) { out.append(f) } }
@@ -822,6 +817,13 @@ extension Store {
             else { add(Friend(id: "contact-" + c.name, name: c.name)) }
         }
         for m in members { add(m.friend) }
+        // A guest a friend added. Not while yours is on its way up: you may have just taken them off.
+        // Somebody who has left the shared visit since is still who you went with.
+        if let o = outing, !v.isJustMe, !sharedPartWaiting(v.id) {
+            for g in o.guestNames where !out.contains(where: { $0.name.caseInsensitiveCompare(g) == .orderedSame }) {
+                add(friend(named: g) ?? Friend(id: "contact-" + g, name: g))
+            }
+        }
         return out
     }
 }
@@ -932,17 +934,21 @@ struct TogetherSection: View {
     }
 
     private func guestRow(_ g: String, _ o: Outing, mark: Bool) -> some View {
-        HStack(spacing: 12) {
-            Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
-                .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+        // Typed as a name by somebody else, and a friend of yours: not a stranger to send a link to.
+        let known = store.friend(named: g)
+        return HStack(spacing: 12) {
+            if let known { Avatar(friend: known, size: 40) } else {
+                Text(String(g.prefix(1)).uppercased()).font(.system(.headline)).foregroundStyle(Ember.ink2)
+                    .frame(width: 40, height: 40).background(Ember.ink.opacity(0.07), in: Circle())
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(g).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 // Rated it on the web page their link opens: that says more than who they aren't.
-                Text(o.rating(ofGuest: g)?.word ?? String(localized: "Not in your friends yet")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text(o.rating(ofGuest: g)?.word ?? (known == nil ? String(localized: "Not in your friends yet") : String(localized: "Hasn't rated it yet"))).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             Spacer()
             if mark, let r = o.rating(ofGuest: g) { RatingMark(rating: r, size: 26) }
-            GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name)
+            if known == nil { GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }

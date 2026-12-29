@@ -555,7 +555,12 @@ struct LogVisitView: View {
                                                 names: $splitNames,
                                                 onSeen: { sumSeen = $0 })
                                     .padding(.top, 4)
-                                    .onChange(of: splitPeople.map(\.id)) { _, _ in settleSplit() }
+                                    .onChange(of: splitPeople.map(\.id)) { _, _ in
+                                        // Typed past the bill while somebody was at nothing: the total has followed the shares, and stays there.
+                                        let sum = splitValues.values.compactMap(OutingBill.share).reduce(0, +)
+                                        if splitMode == .amount, let w = splitWhole, sum > w + 0.005 { splitWhole = sum }
+                                        settleSplit()
+                                    }
                                     .onChange(of: tableTotal?.value) { _, t in totalChanged(t) }
                                     .onChange(of: splitValues) { _, _ in totalFollowsShares() }
                             }

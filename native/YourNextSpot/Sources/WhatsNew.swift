@@ -326,7 +326,7 @@ struct NewsOpening: View {
         if title < 1 {
             Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).multilineTextAlignment(.center)
                 .textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
-                .padding(.horizontal, 28).frame(maxWidth: .infinity)
+                .padding(.horizontal, Theme.margin).frame(maxWidth: .infinity)
                 .frame(height: 100, alignment: .top)
                 .position(x: s.size.width / 2, y: s.size.height / 2 + 74 + 50)
                 .opacity(1 - title)
@@ -358,7 +358,7 @@ struct NewsOpening: View {
                     Text(note.title).newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
                     Text(note.line).font(Typo.body).foregroundStyle(Ember.ink2).opacity(Ease.out(t, 0.5, 1.1))
                 }
-                .multilineTextAlignment(.center).padding(.horizontal, 28)
+                .multilineTextAlignment(.center).padding(.horizontal, Theme.margin)
                 .frame(width: s.size.width, height: s.size.height / 2 - 74, alignment: .top)
                 .position(x: s.size.width / 2, y: s.size.height * 0.75 + 37)
                 lobby(t)
@@ -727,14 +727,14 @@ struct NewsList: View {
                     Button { open(f) } label: { row(f, q) }.buttonStyle(.pressable)
                 }
             }
-            .padding(.horizontal, 28).padding(.top, 56).padding(.bottom, 24)
+            .padding(.horizontal, Theme.margin).padding(.top, 56).padding(.bottom, 24)
             .frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) {
             let q = Ease.out(time, 0.55, 1.1)
-            EmberButton(title: String(localized: "Open Chili"), height: 54) { open(nil) }
-                .padding(.horizontal, 28).padding(.bottom, 12).frame(maxWidth: 560)
+            EmberButton(title: String(localized: "Open Chili")) { open(nil) }
+                .padding(.horizontal, Theme.margin).padding(.bottom, 12).frame(maxWidth: 560)
                 .opacity(q).offset(y: 16 * (1 - q))
         }
         .safeAreaPadding(insets)

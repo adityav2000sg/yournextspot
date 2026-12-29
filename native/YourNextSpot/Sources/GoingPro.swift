@@ -306,12 +306,12 @@ struct GoingProView: View {
         .modifier(UnderCard(p: p))
         .opacity(1 - gone)
         .allowsHitTesting(false)
-        EmberButton(title: button, height: 54) { pressed() }
+        EmberButton(title: button) { pressed() }
             .accessibilityIdentifier("goingPro.go")
-            .frame(maxWidth: 504).padding(.horizontal, 28)
+            .frame(maxWidth: 504).padding(.horizontal, Theme.margin)
             .modifier(Arrive(q: b)).opacity(1 - gone)
             .allowsHitTesting(b > 0.5 && gone == 0)
-            .position(x: p.size.width / 2, y: p.buttonTop + 27)
+            .position(x: p.size.width / 2, y: p.buttonTop + 26)
     }
 
     private func pressed() {
@@ -377,7 +377,7 @@ struct GoingProPlace {
     init(size inner: CGSize, insets: EdgeInsets, words: CGFloat) {
         size = CGSize(width: inner.width + insets.leading + insets.trailing, height: inner.height + insets.top + insets.bottom)
         self.insets = insets
-        buttonTop = size.height - max(insets.bottom, 12) - 20 - 54
+        buttonTop = size.height - max(insets.bottom, 12) - 20 - 52
         let top = insets.top + 16, room = buttonTop - top, gap: CGFloat = room < 600 ? 32 : 50
         let tall = max(150, min(room - gap - words - 24, size.width * 0.77 * 1.4, 560)), over = max(0, room - tall - gap - words)
         card = CGRect(x: (size.width - tall / 1.4) / 2, y: top + over * 0.3, width: tall / 1.4, height: tall)

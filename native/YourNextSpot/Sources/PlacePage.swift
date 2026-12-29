@@ -186,7 +186,7 @@ struct PlacePage: View {
                 VisitDetailView(visit: store.visits.first { $0.id == v.id } ?? v,
                                 onEdit: { sheet = .edit(v) },
                                 onShare: { after(sheetCloses: { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }) },
-                                onDelete: { after(sheetCloses: { deleting = v }) })
+                                onDelete: { after(sheetCloses: { withAnimation { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } }) })
             case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
             }

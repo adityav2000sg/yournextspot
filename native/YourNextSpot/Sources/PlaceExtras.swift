@@ -393,14 +393,22 @@ final class PlaceImages {
         if Task.isCancelled { return nil }
         if let src = source(p), let full = UIImage(contentsOfFile: Self.cover(p).path) { return keep(full, p, size, src) }
 
-        // 1. The spot's own website: Apple's address for it, or OpenStreetMap's when Apple has none.
-        var (site, told) = await address(p, item: item)
-        if site.map(SitePhotos.isTheirs) != true {
-            let i = big ? await PlaceInfoStore.shared.info(for: p) : PlaceInfoStore.shared.cached(p)
-            site = i?.website.flatMap { URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }
+        // 1. The spot's own website: Apple's address for it, then OpenStreetMap's, because Apple's can be missing or long gone.
+        let (apple, told) = await address(p, item: item)
+        var answered = told
+        SitePhotos.trace("\(p.name): Apple answered \(told), site \(apple?.absoluteString ?? "none"), big \(big)")
+        if let apple, SitePhotos.isTheirs(apple) {
+            switch await SitePhotos.find(apple) {
+            case .found(let f): return save(UIImage(cgImage: f.image), p, size, .website)
+            case .nothing: break
+            case .unreachable: answered = false
+            }
         }
-        var answered = true
-        if let site, SitePhotos.isTheirs(site) {
+        if Task.isCancelled { return nil }
+        let info = big ? await PlaceInfoStore.shared.info(for: p) : PlaceInfoStore.shared.cached(p)
+        if big, info == nil { answered = false }
+        if let site = info?.website.flatMap({ URL(string: $0.hasPrefix("http") ? $0 : "https://" + $0) }), SitePhotos.isTheirs(site), site.host() != apple?.host() {
+            SitePhotos.trace("\(p.name): OpenStreetMap's site \(site)")
             switch await SitePhotos.find(site) {
             case .found(let f): return save(UIImage(cgImage: f.image), p, size, .website)
             case .nothing: break
@@ -411,7 +419,7 @@ final class PlaceImages {
         // 2. Wikimedia Commons: openly licensed, taken right there, and named after the place.
         if let w = await Self.commonsImage(p) { return save(w, p, size, .wikimedia) }
         // Offline tells us nothing about the place.
-        if !Task.isCancelled, net.online { Self.giveUp(p, big: big, days: !told && site == nil ? 1.0 / 24 : answered ? 30 : Self.triedBefore(p, big: big) ? 3 : 1.0 / 24) }
+        if !Task.isCancelled, net.online { Self.giveUp(p, big: big, days: answered ? 30 : told && Self.triedBefore(p, big: big) ? 3 : 1.0 / 24) }
         return nil
     }
 

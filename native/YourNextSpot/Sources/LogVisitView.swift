@@ -47,6 +47,9 @@ struct LogVisitView: View {
     @State private var initialTag = ""
     /// The visit being edited had a split, ours or somebody else's.
     @State private var hadBill = false
+    /// On your own copy, but no longer on the shared visit (they said no, or were taken off): not ticked, and not invited
+    /// again. The name stays on your copy, as it was.
+    @State private var left: [String] = []
     /// Everyone the form has shown, by id and by name, and the bill it opened with: what's gone from it was taken off, and
     /// a bill nobody touched isn't sent again over one a friend changed meanwhile.
     @State private var shownIds: Set<String> = []
@@ -850,9 +853,17 @@ struct LogVisitView: View {
         if let id = v.outingId, let o = OutingStore.shared.byId[id], !store.sharedPartWaiting(v.id) {
             bill = o.bill
             // Taken off since, on another phone or by a friend: saving this one doesn't invite them again.
-            let gone = store.friends.filter { f in withIds.contains(f.id) && !o.people.contains { $0.id == f.id } }
+            // By name too: a copy from the account has no ids for them.
+            let gone = store.friends.filter { f in
+                !o.people.contains { $0.id == f.id } && !o.guestNames.contains { PastVisits.sameName($0, f.name) }
+                    && (withIds.contains(f.id) || with.contains { store.friend(named: $0)?.id == f.id })
+            }
+            func isGone(_ n: String) -> Bool {
+                !o.people.contains { $0.answers(to: n) } && gone.contains { $0.name == n || $0.id == store.friend(named: n)?.id }
+            }
             withIds.removeAll { id in !o.people.contains { $0.id == id } }
-            with.removeAll { n in gone.contains { $0.name == n } }
+            left = with.filter(isGone)
+            with.removeAll(where: isGone)
             shownNames.formUnion(with)
             with = with.map { n in o.people.first { $0.was != nil && $0.answers(to: n) }?.name ?? n }
             for m in o.people where !withIds.contains(m.id) { withIds.append(m.id); if !with.contains(where: { PastVisits.sameName($0, m.name) }) { with.append(m.name) } }
@@ -1125,7 +1136,7 @@ struct LogVisitView: View {
         let sharedAs = editing.flatMap { e in store.visits.first { $0.id == e.id }?.outingId } ?? editing?.outingId
         var visit = Visit(id: saveID, place: spot, visitDate: visitDate, moment: moment, rating: rating,
                           rank: rank.map { $0 + 1 }, vibes: editing.flatMap { Set($0.vibes) == vibes ? $0.vibes : nil } ?? Array(vibes).sorted(), answers: a,
-                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with, photoFiles: files,
+                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), with: with + left.filter { n in !with.contains { $0 == n || PastVisits.sameName($0, n) } }, photoFiles: files,
                           videoFiles: clips, outingId: alone ? nil : joining?.id ?? sharedAs, withIds: tagged, bill: bill,
                           // Back to "Just mine" on a shared visit that had a bill: it comes off for everyone.
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill || editing?.clearBill == true) ? true : nil)

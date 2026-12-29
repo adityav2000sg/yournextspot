@@ -248,7 +248,7 @@ final class AskTalk: ObservableObject {
     private static let card = AskPose.photo(width: 320, height: 290, above: -38)
 
     private func one(_ v: Visit, mayDiffer: Bool) -> AskReply {
-        let who = v.with.isEmpty ? "" : v.with.formatted(.list(type: .and))
+        let came = Store.shared.companyNames(v), who = came.isEmpty ? "" : came.formatted(.list(type: .and))
         let when = who.isEmpty ? String(localized: "\(v.date), in \(loc(v.place.cityKey)).") : String(localized: "\(v.date), in \(loc(v.place.cityKey)) with \(who).")
         var lines = [when + " " + v.rating.word + "."]
         if !v.note.isEmpty { lines.append("\u{201C}\(v.note)\u{201D}") }

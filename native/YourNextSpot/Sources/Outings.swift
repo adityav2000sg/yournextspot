@@ -234,11 +234,21 @@ extension Outing {
         }
     }
 
+    /// A friend's own list of who came, once each: "Ben" typed beside "Ben Tan" is Ben Tan.
+    static func once(_ names: [String]) -> [String] {
+        var out: [String] = []
+        for n in names where !out.contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) {
+            if !n.contains(" "), names.filter({ $0.contains(" ") && PastVisits.sameName(n, $0) }).count == 1 { continue }
+            out.append(n)
+        }
+        return out
+    }
+
     /// Asked before deleting your visit to a shared one: yours goes, theirs stay.
     @MainActor static func deleteQuestion(_ v: Visit) -> String {
         guard v.outingId != nil else { return String(localized: "Delete this visit and its photos?") }
         let joined = OutingStore.shared.byId[v.outingId ?? ""]?.people.filter(\.joined).map(\.first) ?? []
-        let others = joined.isEmpty ? v.with : joined
+        let others = joined.isEmpty ? Store.shared.companyNames(v) : joined
         if others.isEmpty { return String(localized: "Delete your visit? Everyone else keeps theirs.") }
         return others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
             : String(localized: "Delete your visit? \(list(others)) keep theirs.")

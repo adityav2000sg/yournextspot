@@ -3,142 +3,124 @@ import MapKit
 import PassKit
 
 // MARK: - Passport, in Ember (docs/ember/EMBER.md, screen 05)
-// No title over a card. The metal card is the hero; the numbers sit on the page in big type; every section is
+// The type's art is the hero; the numbers sit on the page in big type; every section is
 // its own shape (a wine band, capsule bars, orbs, menu rows, a globe, a chip cloud, a 2×2 grid, a ring).
 
-/// The eating type as a card: its finish, the Chili C drawn as a twist of light in the type's colour (the same art
-/// as the Wallet card, bundled so it shows offline and in shared images). A type without art gets the metal plate:
-/// the card colour with grain, an edge light, a sheen and the chili mark pressed in. No map on it. Tapping it opens
-/// the eating type screen.
+/// The Chili card, the only one there is: 5:7, the C as a twist of light in the type's colour, and four things on it,
+/// always in the same places: the logo, your spots, your type and your name. The same card as in Apple Wallet.
+/// It's laid out at 360 x 504 and scaled to whatever width it gets, so every size of it is the same drawing.
+/// First Edition is the same card in rose gold, with its number where the spots go.
 struct MetalCard: View {
+    static let ratio: CGFloat = 5.0 / 7.0
+    static let size = CGSize(width: 360, height: 504)
+    static let corner: CGFloat = 22
     let a: Archetype
     var name: String
-    var number: String
+    var spots: Int
     /// The finish picker's preview: this finish, whatever the card is really wearing.
     var wearing: String? = nil
     /// How much of its glow it throws on the page: the first open brings it up from nothing.
     var glow: Double = 1
     @ObservedObject private var pro = Pro.shared
-    /// The invite ladder: the Founding stamp (one friend brought) and the Scoville finish (ten, when picked).
     @ObservedObject private var session = Session.shared
     @AppStorage(InviteLadder.finishKey) private var finishKey = ""
+
     var body: some View {
         let worn = wearing ?? CardWear.worn(finishKey, own: a.key)
         let f = CardWear.finish(worn, own: a.key, card: a.card)
-        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
-        ZStack(alignment: .topLeading) {
-            if worn != "scoville", let art = UIImage(named: "Card-\(worn)") {
-                f.base
-                Image(uiImage: art).resizable().scaledToFill().accessibilityHidden(true)
-            } else {
-                plate(f)
+        let first = worn == CardWear.first
+        let title = first ? "First Edition" : a.title
+        let corner = first ? session.user?.edition ?? "" : String(localized: "\(spots) spots")
+        Color.clear
+            .aspectRatio(Self.ratio, contentMode: .fit)
+            .overlay {
+                GeometryReader { g in
+                    face(worn, f, title: title, corner: corner)
+                        .frame(width: Self.size.width, height: Self.size.height)
+                        .scaleEffect(g.size.width / Self.size.width, anchor: .topLeading)
+                }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("chili").font(Typo.fixedDisplay(24)).tracking(-0.8).foregroundStyle(f.ink)
-                    Spacer()
-                    Text(number).font(.system(size: 12.5, weight: .semibold).monospacedDigit()).foregroundStyle(f.sub)
-                }
-                Spacer(minLength: 20)
-                Text(a.title).font(Typo.display(27)).tracking(-0.8).foregroundStyle(f.ink).lineLimit(2).minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 190, alignment: .leading)   // stays left of the C
-                if !name.isEmpty || InviteLadder.hasFounding {
-                    HStack(spacing: 10) {
-                        if !name.isEmpty { Text(name).font(.system(size: 14, weight: .medium)).foregroundStyle(f.sub) }
-                        if InviteLadder.hasFounding { FoundingStamp(ink: f.sub) }
+            .shadow(color: CardWear.light(worn).opacity(0.22 * glow), radius: 30, y: 16)
+            .shadow(color: .black.opacity(0.18 * glow), radius: 10, y: 6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([title, corner, name].filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+
+    private func face(_ worn: String, _ f: CardFinish, title: String, corner: String) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+        return ZStack(alignment: .topLeading) {
+            CardArt(key: worn, finish: f)
+            HStack(spacing: 6) {
+                CardLogo(ink: f.ink)
+                Spacer(minLength: 8)
+                Text(corner).font(.system(size: 15, weight: .semibold).monospacedDigit()).foregroundStyle(f.ink)
+            }
+            .frame(height: 28)
+            .padding(20)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(Typo.fixedDisplay(30)).tracking(-0.4).foregroundStyle(f.ink)
+                    .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(f.sub).lineLimit(1).minimumScaleFactor(0.7)
+                    if InviteLadder.hasSeal, wearing == nil {
+                        Image(systemName: "seal.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(f.sub)
                     }
-                    .padding(.top, 4)
                 }
+                .frame(minHeight: 20)
             }
             .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .aspectRatio(1.586, contentMode: .fit)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        .shadow(color: f.sub.opacity(0.35 * glow), radius: 30, y: 16)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(InviteLadder.hasFounding ? "Your eating type: \(a.title), Founding stamp" : "Your eating type: \(a.title)")
-    }
-
-    /// The plate for a type with no art: colour, edge light, sheen, grain and the pressed mark.
-    @ViewBuilder private func plate(_ f: CardFinish) -> some View {
-        ZStack(alignment: .topLeading) {
-            f.base
-            // A warm edge light at the top right, and a soft diagonal sheen.
-            RadialGradient(colors: [f.top.opacity(0.9), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
-            LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .white.opacity(0.10), location: 0.45),
-                                   .init(color: .clear, location: 0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Grain().opacity(0.16).blendMode(.overlay)
-            // The chili mark, pressed in: large and cropped at the right edge.
-            Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit()
-                .frame(height: 230)
-                .foregroundStyle(f.ink.opacity(0.07))
-                .shadow(color: Ember.shadow.opacity(0.35), radius: 0, x: -1, y: 1)
-                .offset(x: 190, y: -10)
-                .accessibilityHidden(true)
-        }
+        .overlay(shape.strokeBorder(.white.opacity(0.11), lineWidth: 1))
+        // A picture of a card: its words never grow with the phone's text size, or flip.
+        .dynamicTypeSize(.large)
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
-/// Fine film grain, drawn once.
-private struct Grain: View {
-    private static let image: UIImage = {
-        let size = CGSize(width: 160, height: 160)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            var rng = SystemRandomNumberGenerator()
-            for _ in 0..<5200 {
-                let x = CGFloat.random(in: 0..<size.width, using: &rng), y = CGFloat.random(in: 0..<size.height, using: &rng)
-                UIColor(white: CGFloat.random(in: 0...1, using: &rng), alpha: 1).setFill()
-                ctx.fill(CGRect(x: x, y: y, width: 1, height: 1))
-            }
-        }
-    }()
-    var body: some View { Image(uiImage: Self.image).resizable(resizingMode: .tile) }
-}
-
-/// The card, Add to Apple Wallet under it, and since when.
-struct PassportCardHero: View {
-    @ObservedObject private var types = ArchetypeStore.shared
-    @ObservedObject private var card = WalletCard.shared
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var session: Session
-    @State private var added = false
-    var since: String
-    /// Your founding number from the server ("No. 0142"); nothing until it's known, never a made-up one.
-    private var number: String { session.memberNumberText ?? "" }
-    /// Once the card is in Wallet it doesn't need the room here: Passport opens on your numbers instead, and the
-    /// card lives in the You sheet.
-    static func hidden(_ card: WalletCard) -> Bool { card.canAdd && card.inWallet }
-
+/// The card's picture alone: no words. For thumbnails and the finish picker.
+struct CardArt: View {
+    let key: String
+    let finish: CardFinish
     var body: some View {
-        VStack(spacing: 14) {
-            if let a = types.current {
-                ZoomLink(value: Route.eatingType) {
-                    MetalCard(a: a, name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "", number: number)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityHint("Opens your eating type")
-                .transition(.opacity)
+        // The picture sits on a clear box, so it fills whatever frame it's given and never sets the size.
+        Color.clear
+            .overlay {
+                if let art = UIImage(named: "Card-\(key)") { Image(uiImage: art).resizable().scaledToFill() }
+                else { finish.background(endRadius: 260) }
             }
-            if let pass = card.pass, card.canAdd {
-                if added || card.inWallet {
-                    Label("In your Wallet", systemImage: "checkmark.circle.fill").scaledFont(13.5, .semibold, cap: 1.8).foregroundStyle(Ember.ink2)
-                } else {
-                    // Apple's own button, as Apple requires, in the black style.
-                    AddPassToWalletButton([pass]) { ok in
-                        if ok { withAnimation(Weight.fade) { added = true }; card.added() }
-                    }
-                    .addPassToWalletButtonStyle(.black)
-                    .frame(width: 220, height: 44)
-                }
-            }
-            Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink3)
+            .clipped()
+            .accessibilityHidden(true)
+    }
+}
+
+/// The card, tiny: for a row in settings.
+struct CardThumb: View {
+    let a: ArchetypeStore.Archetype
+    var width: CGFloat = 38
+    @ObservedObject private var pro = Pro.shared
+    @ObservedObject private var session = Session.shared
+    @AppStorage(InviteLadder.finishKey) private var finishKey = ""
+    var body: some View {
+        let worn = CardWear.worn(finishKey, own: a.key)
+        let shape = RoundedRectangle(cornerRadius: width * 0.15, style: .continuous)
+        CardArt(key: worn, finish: CardWear.finish(worn, own: a.key, card: a.card))
+            .frame(width: width, height: width / MetalCard.ratio)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.13), lineWidth: 1))
+    }
+}
+
+/// The mark and the word, in the card's ink, as on the Wallet card.
+struct CardLogo: View {
+    let ink: Color
+    var body: some View {
+        HStack(spacing: 4) {
+            Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 26)
+            Text(verbatim: "Chili").font(Typo.fixedDisplay(20)).tracking(-0.4)
         }
-        .frame(maxWidth: .infinity)
-        .animation(Weight.fade, value: types.current)
-        .task(id: store.spotCount) { await types.load() }
-        .task(id: session.user?.id) { if card.pass == nil, session.user != nil { await card.load() } }
+        .foregroundStyle(ink)
     }
 }
 

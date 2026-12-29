@@ -733,7 +733,7 @@ private struct RevealStep: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = min(g.size.width - 2 * Theme.margin - 8, 400, g.size.height * 0.52)
+            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * 0.32)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))
@@ -786,8 +786,8 @@ private struct RevealStep: View {
     }
 
     private func card(_ w: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)   // MetalCard's own
-        return MetalCard(a: Self.archetype(places), name: name, number: "", glow: light)
+        let shape = RoundedRectangle(cornerRadius: MetalCard.corner, style: .continuous)
+        return MetalCard(a: Self.archetype(places), name: name, spots: places.count, glow: light)
             .overlay {
                 ZStack {
                     // The dark lies over the art, the lettering and the edge alike, so they all come up together.
@@ -798,11 +798,11 @@ private struct RevealStep: View {
                 }
                 .allowsHitTesting(false)
             }
-            // Laid out for a wide card, then drawn to fit.
-            .frame(width: 340, height: 340 / 1.586)
+            // Laid out at the card's own size, then drawn to fit.
+            .frame(width: MetalCard.size.width, height: MetalCard.size.height)
             .dynamicTypeSize(.large)   // drawn, like a real card: its lettering never outgrows it
-            .scaleEffect(w / 340)
-            .frame(width: w, height: w / 1.586)
+            .scaleEffect(w / MetalCard.size.width)
+            .frame(width: w, height: w / MetalCard.ratio)
             .anchorPreference(key: CardFrame.self, value: .bounds) { $0 }
     }
 

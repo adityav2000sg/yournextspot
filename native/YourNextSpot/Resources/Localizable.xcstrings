@@ -42104,64 +42104,6 @@
         }
       }
     },
-    "Founding": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fundacional"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primeira hora"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fundação"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pionierska"
-          }
-        }
-      }
-    },
-    "Founding stamp": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sello fundacional"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selo de primeira hora"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carimbo de fundação"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pieczątka pionierska"
-          }
-        }
-      }
-    },
     "Free Wi-Fi": {
       "extractionState": "manual",
       "localizations": {
@@ -89968,35 +89910,6 @@
         }
       }
     },
-    "Your eating type: %@, Founding stamp": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu tipo foodie: %@, sello fundacional"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu estilo: %@, Selo de primeira hora"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu tipo à mesa: %@, Carimbo de fundação"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój typ smakosza: %@, pieczątka pionierska"
-          }
-        }
-      }
-    },
     "Your favourite spot": {
       "extractionState": "manual",
       "localizations": {
@@ -96251,35 +96164,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lubisz to"
-          }
-        }
-      }
-    },
-    "On your Chili card, once someone you invited joins.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En tu tarjeta Chili, cuando se una alguien a quien invitaste."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No seu cartão Chili, quando alguém que você convidou entrar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No teu cartão Chili, quando entrar alguém que convidaste."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na twojej karcie Chili, gdy dołączy ktoś z twojego zaproszenia."
           }
         }
       }
@@ -103307,35 +103191,6 @@
         }
       }
     },
-    "It's on your Chili card.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está en tu tarjeta Chili."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está no seu cartão Chili."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está no teu cartão Chili."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jest na twojej karcie Chili."
-          }
-        }
-      }
-    },
     "Add someone": {
       "extractionState": "manual",
       "localizations": {
@@ -105036,6 +104891,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Typy, podróże, wykończenia, ikony i nawyki"
+          }
+        }
+      }
+    },
+    "Host seal": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sello de anfitrión"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selo de anfitrião"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selo de anfitrião"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pieczęć gospodarza"
+          }
+        }
+      }
+    },
+    "It's by your name on your Chili card.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está junto a tu nombre en tu tarjeta Chili."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está ao lado do seu nome no seu cartão Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está ao lado do teu nome no teu cartão Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jest przy twoim imieniu na karcie Chili."
+          }
+        }
+      }
+    },
+    "By your name on your Chili card, once someone you invited joins.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Junto a tu nombre en tu tarjeta Chili, cuando se una alguien a quien invitaste."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao lado do seu nome no cartão Chili, quando alguém que você convidou entrar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao lado do teu nome no cartão Chili, quando entrar alguém que convidaste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przy twoim imieniu na karcie Chili, gdy dołączy ktoś z twojego zaproszenia."
+          }
+        }
+      }
+    },
+    "Number %@. There won't be any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número %@. No habrá más."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número %@. Não haverá outros."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Número %@. Não haverá mais."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numer %@. Więcej nie będzie."
           }
         }
       }

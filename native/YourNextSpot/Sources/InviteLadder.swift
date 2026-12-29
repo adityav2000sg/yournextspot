@@ -3,13 +3,13 @@ import Contacts
 import ContactsUI
 import MessageUI
 
-// MARK: - The invite ladder: 1 friend = a Founding stamp, 3 = Ember and Saffron, 10 = the Scoville card finish
+// MARK: - The invite ladder: 1 friend = a Host seal, 3 = Ember and Saffron, 10 = the Scoville card finish
 //
 // Counted by the server (`invitedCount` on /me: people who joined through you). Nothing in Chili ever waits on
 // it: the rewards are extras, never a gate (App Review 3.2.2). A reward once earned stays, even if the count drops.
 
 enum InviteLadder {
-    static let founding = 1, colours = 3, scoville = 10
+    static let seal = 1, colours = 3, scoville = 10
     private static let bestKey = "ladder.best"
 
     /// People who joined through you, never less than the most we've seen. -invited N for screenshots.
@@ -23,7 +23,7 @@ enum InviteLadder {
         return max(now, best)
     }
     @MainActor static var isFounder: Bool { Session.shared.user?.founder == true }
-    @MainActor static var hasFounding: Bool { isFounder || count >= founding }
+    @MainActor static var hasSeal: Bool { isFounder || count >= seal }
     @MainActor static var hasScoville: Bool { isFounder || count >= scoville }
 
     /// The card finish you picked: "scoville", or "" for your eating type's own.
@@ -42,25 +42,10 @@ enum InviteLadder {
 }
 
 extension CardFinish {
-    /// Scoville: deep chili red falling into ember, a low ember light in the corner. Premium, not loud.
-    static let scoville = CardFinish(top: Color(uiColor: UIColor(hex: 0x9C1A1E)), base: Color(uiColor: UIColor(hex: 0x4A060C)),
-                                     glow: Color(uiColor: UIColor(hex: 0xE8502E)), ink: Color(uiColor: UIColor(hex: 0xFFF3E8)),
+    /// Scoville: deep chili red, with the C going from red to ember.
+    static let scoville = CardFinish(top: Color(uiColor: UIColor(hex: 0x8A0C12)), base: Color(uiColor: UIColor(hex: 0x3A040A)),
+                                     glow: Color(uiColor: UIColor(hex: 0xFF7A2A)), ink: Color(uiColor: UIColor(hex: 0xFFF3E8)),
                                      sub: Color(uiColor: UIColor(hex: 0xF2A88E)))
-}
-
-/// The Founding stamp on the Chili card: a small seal, for the first friend you brought.
-struct FoundingStamp: View {
-    var ink: Color
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "seal.fill").scaledFont(10, .bold, cap: 1.35)
-            Text("Founding").scaledFont(11.5, .semibold, cap: 1.5)
-        }
-        .foregroundStyle(ink)
-        .padding(.horizontal, 8).frame(height: 22)
-        .overlay(Capsule().strokeBorder(ink.opacity(0.45), lineWidth: 1))
-        .accessibilityLabel("Founding stamp")
-    }
 }
 
 /// The three rungs as rows: done, or how many to go. Shared by Friends and the onboarding step.
@@ -75,9 +60,9 @@ struct LadderRows: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row(InviteLadder.founding, icon: "seal", title: String(localized: "Founding stamp"),
-                text: count >= InviteLadder.founding || InviteLadder.isFounder ? String(localized: "It's on your Chili card.")
-                                                                               : String(localized: "On your Chili card, once someone you invited joins.")) {
+            row(InviteLadder.seal, icon: "seal", title: String(localized: "Host seal"),
+                text: count >= InviteLadder.seal || InviteLadder.isFounder ? String(localized: "It's by your name on your Chili card.")
+                                                                               : String(localized: "By your name on your Chili card, once someone you invited joins.")) {
                 if actions { Button("See it") { AppRouter.shared.tab = "passport" }.buttonStyle(.textLink).frame(minWidth: 44, minHeight: 44) }
             }
             Hairline().padding(.leading, 58)

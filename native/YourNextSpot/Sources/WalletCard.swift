@@ -2,7 +2,7 @@ import SwiftUI
 import PassKit
 
 // MARK: - The Chili card in Apple Wallet
-// Burgundy, your spots and cities, your go-to spot, and a QR friends scan to add you. Never your photo.
+// The same card as in the app (MetalCard): the C in your type's light, your spots, your type, your name.
 // The server signs it (/me/pass). It shows up here only once the server has its Wallet certificate.
 
 @MainActor
@@ -48,7 +48,7 @@ final class WalletCard: ObservableObject {
         guard canAdd, Session.shared.user != nil, !loading else { return }
         loading = true
         defer { loading = false }
-        guard let data = try? await API.data("/me/pass") else { pass = nil; return }
+        guard let data = try? await API.data("/me/pass/2") else { pass = nil; return }
         pass = try? PKPass(data: data)
     }
 
@@ -68,7 +68,7 @@ final class WalletCard: ObservableObject {
         // Your eating type shows on the pass, so a new type means a fresh one, as do new numbers.
         let type = await ArchetypeStore.shared.load()?.key ?? lastType
         // So does the finish you picked, once the account has it.
-        let finish = Session.shared.user?.cardFinish ?? ""
+        let finish = Self.look
         guard spots != lastSpots || type != lastType || finish != lastFinish else { return }
         await load()
         guard let pass else { return }
@@ -79,12 +79,19 @@ final class WalletCard: ObservableObject {
         lastFinish = finish
     }
 
+    /// What the pass looks like: which drawing of the card, and the finish on it. A card added before 1.3.6 has the old
+    /// drawing, so it's swapped the next time Chili opens.
+    private static var look: String {
+        let u = Session.shared.user
+        return "2:" + (u?.edition ?? u?.cardFinish ?? "")
+    }
+
     func added() {
         UserDefaults.standard.set(true, forKey: "walletCard.inWallet")
         objectWillChange.send()
         lastSpots = Store.shared.spotCount
         if let k = ArchetypeStore.shared.current?.key { lastType = k }
-        lastFinish = Session.shared.user?.cardFinish ?? ""
+        lastFinish = Self.look
     }
 }
 
@@ -93,6 +100,7 @@ struct WalletCardSection: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: Store
     @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var types = ArchetypeStore.shared
     @State private var added = false
 
     var body: some View {
@@ -100,9 +108,9 @@ struct WalletCardSection: View {
             if let pass = card.pass {
                 Section {
                     VStack(spacing: 14) {
-                        ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
-                                         cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "",
-                                         number: session.memberNumberText)
+                        if let a = types.current {
+                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount).frame(maxWidth: 260).frame(maxWidth: .infinity)
+                        }
                         if added || card.inWallet {
                             Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.headline).foregroundStyle(Theme.ink)
                         } else {
@@ -124,89 +132,12 @@ struct WalletCardSection: View {
     }
 }
 
-/// What the Wallet card looks like, drawn in the app.
-struct ChiliCardPreview: View {
-    let name: String
-    let spots: Int
-    let cities: Int
-    let code: String
-    /// "No. 0142", your founding number, under the name of the card.
-    var number: String? = nil
-    @ObservedObject private var types = ArchetypeStore.shared
-    @ObservedObject private var pro = Pro.shared
-    @AppStorage(InviteLadder.finishKey) private var finishKey = ""
-    /// The finish you picked with Pro, else your eating type's (the house burgundy until we know it). Scoville is on
-    /// the Passport card only, never the pass.
-    private var f: CardFinish {
-        guard let a = types.current else { return CardFinish.of(nil) }
-        return CardWear.finish(finishKey == "scoville" ? a.key : CardWear.worn(finishKey, own: a.key), own: a.key, card: a.card)
-    }
-    private var burgundy: Color { f.base }
-    private var cream: Color { f.ink }
-    private var blush: Color { f.sub }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Image("ChiliGlyph").renderingMode(.template).resizable().scaledToFit().frame(height: 18)
-                        Text("Chili").font(Typo.display(18))
-                    }
-                    if let number {
-                        Text(number).font(.system(size: 10, weight: .semibold).monospacedDigit()).tracking(0.4).foregroundStyle(blush)
-                    }
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(cities == 1 ? "City" : "Cities").font(.system(size: 10, weight: .semibold)).foregroundStyle(blush)
-                    Text("\(cities)").font(.system(size: 16, weight: .semibold))
-                }
-            }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
-
-            ZStack(alignment: .leading) {
-                LinearGradient(colors: [f.top, f.base], startPoint: .leading, endPoint: .trailing)
-                RadialGradient(colors: [f.glow.opacity(0.6), .clear], center: .init(x: 0.85, y: 0.9), startRadius: 2, endRadius: 140)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(spots == 1 ? "Spot rated" : "Spots rated").font(.system(size: 11, weight: .semibold)).foregroundStyle(blush)
-                    Text("\(spots)").font(Typo.display(40)).contentTransition(.numericText())
-                }
-                .padding(.horizontal, 16)
-            }
-            .frame(height: 92)
-
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Name").font(.system(size: 10, weight: .semibold)).foregroundStyle(blush)
-                    Text(name.isEmpty ? String(localized: "You") : name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                }
-                Spacer()
-                if !code.isEmpty {
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text("Friend code").font(.system(size: 10, weight: .semibold)).foregroundStyle(blush)
-                        Text(code).font(.system(size: 15, weight: .semibold))
-                    }
-                }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-        }
-        .foregroundStyle(cream)
-        .background(burgundy, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .cardSheen(corner: 16)
-        .shadow(color: burgundy.opacity(0.35), radius: 14, y: 8)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel([String(localized: "Chili card: \(spots) spots rated"), String(localized: "\(cities) cities")].joined(separator: ", "))
-        // Drawn at a fixed size: the text never grows with Dynamic Type.
-        .dynamicTypeSize(.large)
-    }
-}
-
 /// The Chili card, offered outside Profile: on Home once (closable for good), and on Your eating type.
 struct WalletPromo: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: Store
     @ObservedObject private var card = WalletCard.shared
+    @ObservedObject private var types = ArchetypeStore.shared
     @AppStorage("walletPromo.closed") private var closed = false
     @State private var added = false
     /// On Home: a closable tile that goes once the card's in Wallet. Elsewhere: always there, and says so when it is.
@@ -228,9 +159,9 @@ struct WalletPromo: View {
                         }
                         .accessibilityLabel("Close")
                     }
-                    ChiliCardPreview(name: session.user?.displayName ?? "", spots: store.spotCount,
-                                     cities: Set(store.visits.map(\.place.cityKey)).subtracting(["Elsewhere"]).count, code: session.user?.inviteCode ?? "",
-                                         number: session.memberNumberText)
+                    if let a = types.current {
+                        MetalCard(a: a, name: session.user?.displayName ?? "", spots: store.spotCount).frame(maxWidth: 260).frame(maxWidth: .infinity)
+                    }
                 }
                 if added || card.inWallet {
                     Label("In your Wallet", systemImage: "checkmark.circle.fill").font(Typo.secondary.weight(.semibold)).foregroundStyle(.secondary)

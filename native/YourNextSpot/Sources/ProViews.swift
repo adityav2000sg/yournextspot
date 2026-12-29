@@ -24,15 +24,14 @@ private struct FinishPlate: View {
         let f = CardWear.finish(key, own: nil, card: nil)
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         Color.clear
-            .aspectRatio(1.586, contentMode: .fit)
+            .aspectRatio(MetalCard.ratio, contentMode: .fit)
             .overlay {
-                if key != "scoville", let art = UIImage(named: "Card-\(key)") { Image(uiImage: art).resizable().scaledToFill() }
-                else { f.background() }
+                CardArt(key: key, finish: f)
             }
             .overlay(alignment: .top) {
                 if showsName {
                     HStack {
-                        Text(verbatim: "chili").font(Typo.fixedDisplay(22)).tracking(-0.8).foregroundStyle(f.ink)
+                        CardLogo(ink: f.ink)
                         Spacer()
                         Text(CardWear.name(key)).font(.system(size: 13, weight: .semibold)).foregroundStyle(f.sub)
                     }
@@ -317,12 +316,11 @@ struct FinishPicker: View {
                     Text("Pick your finish.").font(Typo.display(34)).tracking(-1).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
-                            MetalCard(a: a, name: session.user?.displayName?.split(separator: " ").first.map(String.init) ?? "",
-                                      number: session.memberNumberText ?? "", wearing: key)
+                            MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key)
                         } else { FinishPlate(key: key) }
                     }
                     .id(key).transition(.opacity)
-                    .frame(maxWidth: 420).frame(maxWidth: .infinity)
+                    .frame(maxWidth: 230).frame(maxWidth: .infinity)
                     HStack(spacing: 10) {
                         Text(CardWear.name(key)).font(Typo.display(24)).tracking(-0.6).foregroundStyle(Ember.ink)
                         if locked(key) { ProPill() }

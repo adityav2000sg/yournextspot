@@ -1031,6 +1031,30 @@ final class Store: ObservableObject {
         link(visitID, toOuting: o.id)
     }
 
+    /// Somebody you typed in opened their link: on your own copy the typed name becomes them, on the bill too. Without
+    /// this, "Zed" stayed next to Cleo, with an invite still to send.
+    func nameGuests(from o: Outing) {
+        let came = o.people.filter { $0.was != nil }
+        guard !came.isEmpty, let i = visits.firstIndex(where: { $0.outingId == o.id }) else { return }
+        var with = visits[i].with, ids = visits[i].withIds, bill = visits[i].bill
+        for m in came {
+            let typed = { (n: String) in n.caseInsensitiveCompare(m.was ?? "") == .orderedSame }
+            guard with.contains(where: typed) else { continue }
+            with.removeAll { typed($0) || $0 == m.name }
+            with.append(m.name)
+            if !ids.contains(m.id) { ids.append(m.id) }
+            if let j = bill?.parts.firstIndex(where: { $0.userId == nil && typed($0.name ?? "") }), bill?.parts.contains(where: { $0.userId == m.id }) == false {
+                bill?.parts[j].userId = m.id
+                bill?.parts[j].name = nil
+            }
+        }
+        guard with != visits[i].with || ids != visits[i].withIds else { return }
+        visits[i].with = with; visits[i].withIds = ids; visits[i].bill = bill
+        enqueue(.putVisit(visits[i].id))
+        // Opening the link made you friends: their name and photo come with that.
+        if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
+    }
+
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
     /// name comes off the visit so nobody shows twice, as a name and as a face. If one of them already tagged you on
     /// the same visit, yours joins theirs rather than starting a second one. False when the visit isn't on this phone.

@@ -117,6 +117,12 @@ struct Outing: Decodable, Identifiable {
         let status: String
         let visitId: String?
         let verdict: Int?
+        /// The name they were typed in under, when they came through a link: "Zed", who turned out to be Cleo.
+        var was: String? = nil
+        /// A name typed on the visit that means them.
+        func answers(to typed: String) -> Bool {
+            PastVisits.sameName(typed, name) || was?.caseInsensitiveCompare(typed.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
+        }
         var friend: Friend { Friend(id: id, name: name, avatarVersion: avatarVersion) }
         var first: String { name.split(separator: " ").first.map(String.init) ?? name }
         var rating: Rating? { verdict.flatMap(Rating.init(rawValue:)) }
@@ -182,7 +188,7 @@ struct Outing: Decodable, Identifiable {
         let me = Session.shared.user?.displayName
         var out: [String] = []
         for g in guests ?? [] {
-            if people.contains(where: { PastVisits.sameName(g, $0.name) }) { continue }
+            if people.contains(where: { $0.answers(to: g) }) { continue }
             if let me, PastVisits.sameName(g, me) { continue }
             if out.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { continue }
             out.append(g)
@@ -236,7 +242,7 @@ final class OutingStore: ObservableObject {
         invites = r.invites.items.filter { !skipped.contains(mine($0.id)) && !answered.contains($0.id) }
         // A yes the server missed (you were offline) goes up again.
         for o in r.invites.items where o.you.accepted == false && yes.contains(mine(o.id)) { sendYes(o.id) }
-        for o in r.invites.items + r.outings.items { byId[o.id] = o }
+        for o in r.invites.items + r.outings.items { byId[o.id] = o; Store.shared.nameGuests(from: o) }
     }
 
     func get(_ id: String) async -> Outing? {
@@ -244,6 +250,7 @@ final class OutingStore: ObservableObject {
         struct R: Decodable { let outing: Outing }
         guard let r: R = try? await API.call("GET", "/outings/\(id)") else { return byId[id] }
         byId[id] = r.outing
+        Store.shared.nameGuests(from: r.outing)
         if !r.outing.invited { invites.removeAll { $0.id == id } }
         return r.outing
     }
@@ -637,7 +644,7 @@ extension Store {
         func add(_ f: Friend) { if !out.contains(where: { $0.id == f.id }) { out.append(f) } }
         for c in company(v) {
             if c.key.hasPrefix("u:"), let f = friends.first(where: { "u:" + $0.id == c.key }) { add(f) }
-            else if let m = members.first(where: { PastVisits.sameName(c.name, $0.name) }) { add(m.friend) }
+            else if let m = members.first(where: { $0.answers(to: c.name) }) { add(m.friend) }
             else { add(Friend(id: "contact-" + c.name, name: c.name)) }
         }
         for m in members { add(m.friend) }

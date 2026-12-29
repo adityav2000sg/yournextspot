@@ -720,6 +720,7 @@ struct LogVisitView: View {
         var bill = v.bill
         if let id = v.outingId, let o = OutingStore.shared.byId[id], !store.sharedPartWaiting(v.id) {
             bill = o.bill
+            with = with.map { n in o.people.first { $0.was != nil && $0.answers(to: n) }?.name ?? n }
             for m in o.people where !withIds.contains(m.id) { withIds.append(m.id); if !with.contains(where: { PastVisits.sameName($0, m.name) }) { with.append(m.name) } }
             for g in o.guestNames where !with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { with.append(g) }
         }
@@ -992,7 +993,7 @@ struct LogVisitView: View {
         joining?.people ?? editing?.outingId.flatMap { OutingStore.shared.byId[$0]?.people } ?? []
     }
 
-    private func member(named name: String) -> Outing.Member? { members.first { PastVisits.sameName(name, $0.name) } }
+    private func member(named name: String) -> Outing.Member? { members.first { $0.answers(to: name) } }
 
     /// Friends for the row: the ones already on this visit, then everyone else.
     private var rowFriends: [Friend] {

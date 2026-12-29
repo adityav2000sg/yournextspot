@@ -51,7 +51,11 @@ enum NewsFeature: String, CaseIterable {
         // The city they know best, open to edit. Too few favourites yet: Passport, and what it takes.
         case .guide:
             AppRouter.shared.tab = "passport"
-            guard let city = GuideStore.cities().first else { Store.shared.banner = String(localized: "Love three places in one city and you can make its guide."); return }
+            guard let city = GuideStore.cities().first else {
+                // Once Passport is there to read it over: its few seconds were running while this was still fading.
+                Task { try? await Task.sleep(for: .seconds(0.6)); Store.shared.banner = String(localized: "Love three places in one city and you can make its guide.") }
+                return
+            }
             Task { try? await Task.sleep(for: .seconds(0.6)); AppRouter.shared.makeGuide = GuideRef(id: city) }
         }
     }

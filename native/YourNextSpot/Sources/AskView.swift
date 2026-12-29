@@ -180,6 +180,9 @@ struct AskView: View {
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
             // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
             if k < 0.98, !isPhoto { sides(size) }
+            // Falling, it's alone on the page: a soft pool of light, no edges.
+            EllipticalGradient(stops: [.init(color: AskShapeView.ground.opacity(0), location: 0), .init(color: AskShapeView.ground.opacity(0), location: 0.42), .init(color: AskShapeView.ground, location: 0.9)], center: .center)
+                .opacity(hushed ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
             if landed, let picture, let f = AskShapeView.frame(of: pose, in: size) {
                 Image(uiImage: picture).resizable().scaledToFill().frame(width: f.width, height: f.height)
                     .clipShape(RoundedRectangle(cornerRadius: 26 * u, style: .continuous))
@@ -197,7 +200,7 @@ struct AskView: View {
         .animation(still ? nil : Weight.settle, value: k)
         // Down onto the Trips tab, the middle one, getting smaller as it goes. It stays there in sight until Trips opens.
         // A wide window's tabs aren't down there: it fades.
-        .scaleEffect(sinking && !still && width < 600 ? 0.2 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
+        .scaleEffect(sinking && !still && width < 600 ? 0.5 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
         .offset(y: sinking && !still && width < 600 ? page.height - 26 - (there + middle * k + size.height / 2) : 0)
         .opacity(sinking && (still || width >= 600) ? 0 : 1)
         .task(id: pictureKey) { await bringUp() }

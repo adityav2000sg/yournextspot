@@ -23,7 +23,11 @@ struct TripsTab: View {
                 .navigationDestination(item: $desk.order) { TripMakeView(order: $0).id($0.id) }
         }
         .clipShape(Opening(t: open))
-        .background { if open < 1 { AskShapeView.ground.ignoresSafeArea() } }
+        .background {
+            if open < 1 {
+                AskShapeView.ground.overlay { if let p = desk.behind { Image(uiImage: p).resizable() } }.ignoresSafeArea().accessibilityHidden(true)
+            }
+        }
         // Its edge, in chili: on a dark page the circle would open unseen.
         .overlay { Opening(t: open).stroke(Ember.ember, lineWidth: 3).opacity(open < 1 ? Double(1 - open) : 0).allowsHitTesting(false) }
         .onChange(of: desk.arrivals, initial: true) { _, n in
@@ -354,11 +358,18 @@ private struct TripGlobe: View {
             }
         }
     }
+    /// A map this low won't show the whole world: it's laid out bigger and made smaller.
+    private var by: CGFloat { Launch.value("-globeBy").flatMap(Double.init).map { CGFloat($0) } ?? 2.5 }
     private var globe: some View {
+        GeometryReader { g in
+            map.frame(width: g.size.width * by, height: g.size.height * by).scaleEffect(1 / by).frame(width: g.size.width, height: g.size.height)
+        }
+    }
+    private var map: some View {
         Map(position: $camera, interactionModes: []) {
             ForEach(store.cities.prefix(30)) { c in
                 Annotation("", coordinate: c.center, anchor: .center) {
-                    Circle().fill(Theme.primary).frame(width: 10, height: 10).overlay(Circle().stroke(.white, lineWidth: 2))
+                    Circle().fill(Theme.primary).frame(width: 8 * by, height: 8 * by).overlay(Circle().stroke(.white, lineWidth: 1.5 * by))
                 }
                 .annotationTitles(.hidden)
             }

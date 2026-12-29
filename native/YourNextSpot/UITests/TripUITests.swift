@@ -214,7 +214,8 @@ final class TripUITests: XCTestCase {
         guard ProcessInfo.processInfo.environment["FILM"] != nil else { throw XCTSkip("Only for filming") }
         // FILM=ask: straight into Ask, so Trips is opened for the very first time by the trip itself.
         let first = ProcessInfo.processInfo.environment["FILM"] == "ask"
-        app.launchArguments = first ? arguments("none").map { $0 == "trips" ? "ask" : $0 } : arguments("none"); app.launch()
+        let look = ProcessInfo.processInfo.environment["LOOK"].map { ["-appearance", $0] } ?? []
+        app.launchArguments = (first ? arguments("none").map { $0 == "trips" ? "ask" : $0 } : arguments("none")) + look; app.launch()
         if first { XCTAssertTrue(id("ask.field").waitForExistence(timeout: 30)); sleep(5) } else {
             XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 30)); sleep(5)
             app.tabBars.buttons["Ask"].tap(); sleep(3)

@@ -19,6 +19,8 @@ final class TripDesk: ObservableObject {
     @Published var order: TripOrder?
     /// Goes up when Ask hands one over: Trips opens out of the shape that fell into its tab.
     @Published private(set) var arrivals = 0
+    /// Ask as it looked when it handed over: the circle opens over that, not over an empty page.
+    private(set) var behind: UIImage?
 
     /// Goes up when the page of a trip should close, so its new version can open in its place.
     @Published private(set) var closes = 0
@@ -32,11 +34,23 @@ final class TripDesk: ObservableObject {
 
     /// Out of Ask.
     func take(_ sentence: String) {
+        behind = Self.picture()
+        Task { try? await Task.sleep(for: .seconds(1.5)); behind = nil }
         // Already open when the tab does: nothing slides in inside the circle.
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { order = TripOrder(sentence: sentence, changes: TripRules.isChange(sentence) ? BuiltTrips.shared.next?.id : nil, goes: true) }
         arrivals += 1
         AppRouter.shared.tab = "trips"
+    }
+    /// The page on screen, without the bar.
+    private static func picture() -> UIImage? {
+        func bar(_ c: UIViewController?) -> UITabBarController? {
+            guard let c else { return nil }
+            return c as? UITabBarController ?? c.children.lazy.compactMap { bar($0) }.first
+        }
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        guard let v = bar(window?.rootViewController)?.selectedViewController?.view, v.bounds.width > 0 else { return nil }
+        return UIGraphicsImageRenderer(bounds: v.bounds).image { _ in v.drawHierarchy(in: v.bounds, afterScreenUpdates: false) }
     }
 }
 

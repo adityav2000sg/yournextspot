@@ -32,6 +32,10 @@ export const billSchema = z.object({
 export type Bill = z.infer<typeof billSchema>;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Money with no cents to split into. "¥" is yen unless the place is in China, whose yuan has them. */
+const WHOLE = new Set(["₩", "₫", "Rp", "JPY", "KRW", "VND", "IDR", "CLP", "ISK", "PYG", "UGX", "XAF", "XOF", "RWF", "KMF", "DJF", "GNF", "VUV", "XPF", "BIF"]);
+export const wholeMoney = (currency: string, country?: string | null) => WHOLE.has(currency) || (currency === "¥" && country?.toUpperCase() !== "CN");
 const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /** Why a bill doesn't add up, in the app's voice, or null when it's fine. */
@@ -55,10 +59,12 @@ export type Share = { userId?: string; name?: string; amount: number };
  * What each person pays. Even and percent splits are worked out to the cent and the last person takes the leftover
  * cent, so the shares always add up to the total exactly.
  */
-export function shares(b: Bill): Share[] {
+export function shares(b: Bill, country?: string | null): Share[] {
+  // Yen split three ways is 333, 333 and 334, unless the total itself was typed with a fraction.
+  const round = wholeMoney(b.currency, country) && Number.isInteger(b.total) ? Math.round : round2;
   const who = (p: Bill["parts"][number]) => ({ ...(p.userId ? { userId: p.userId } : {}), ...(p.name ? { name: p.name } : {}) });
   if (b.mode === "amount") return b.parts.map((p) => ({ ...who(p), amount: round2(p.value ?? 0) }));
-  const each = b.parts.map((p) => round2(b.mode === "even" ? b.total / b.parts.length : (b.total * (p.value ?? 0)) / 100));
+  const each = b.parts.map((p) => round(b.mode === "even" ? b.total / b.parts.length : (b.total * (p.value ?? 0)) / 100));
   const off = round2(b.total - each.reduce((s, x) => s + x, 0));
   if (each.length) each[each.length - 1] = round2(each[each.length - 1] + off);
   return b.parts.map((p, i) => ({ ...who(p), amount: each[i] }));

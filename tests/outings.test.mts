@@ -11,6 +11,14 @@ test("an even split adds up to the total to the cent", () => {
   assert.deepEqual(s[2], { name: "Mei", amount: 33.34 });
 });
 
+test("money without cents splits into whole amounts that still add up", () => {
+  const three = (currency: string, total: number, country?: string) => shares(bill({ currency, total }), country).map((x) => x.amount);
+  assert.deepEqual(three("¥", 1000, "JP"), [333, 333, 334]);
+  assert.deepEqual(three("₩", 10000), [3333, 3333, 3334]);
+  assert.deepEqual(three("¥", 100, "CN"), [33.33, 33.33, 33.34]);
+  assert.deepEqual(three("AED", 1000), [333.33, 333.33, 333.34]);
+});
+
 test("a split by percent works out each share and the last takes the leftover cent", () => {
   const b = bill({ total: 87.5, mode: "percent", parts: [{ userId: "a", value: 50 }, { userId: "b", value: 33.3 }, { name: "Mei", value: 16.7 }] });
   assert.equal(checkBill(b), null);

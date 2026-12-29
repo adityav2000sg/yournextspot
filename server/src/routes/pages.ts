@@ -272,7 +272,7 @@ pagesRouter.get("/o/:token", async (req, res) => {
   const token = /^[A-Za-z0-9_-]{16}$/.test(req.params.token) ? req.params.token : "";
   const ip = req.ip || "unknown";
   const link = token && inviteMisses.allowed(ip)
-    ? await prisma.outingGuest.findUnique({ where: { token }, select: { invitedById: true, claimedById: true, createdAt: true, outing: { select: { place: true } } } }).catch(() => null)
+    ? await prisma.outingGuest.findUnique({ where: { token }, select: { invitedById: true, claimedById: true, createdAt: true, place: true, outing: { select: { place: true } } } }).catch(() => null)
     : null;
   const inviter = link ? await prisma.user.findUnique({ where: { id: link.invitedById }, select: { displayName: true } }).catch(() => null) : null;
   if (!link || !inviter || link.claimedById || guestLinkExpired(link)) {
@@ -285,7 +285,7 @@ pagesRouter.get("/o/:token", async (req, res) => {
   }
   const first = firstNameOf(inviter.displayName);
   const who = first ? esc(first) : "A friend";
-  const p = (link.outing.place ?? {}) as Record<string, unknown>;
+  const p = (link.outing?.place ?? link.place ?? {}) as Record<string, unknown>;
   const place = typeof p.name === "string" && p.name.trim() ? esc(p.name.trim()) : "a spot";
   const appLink = `yournextspot://outing/${token}`;
   const title = `${who} logged ${place} with you`;
@@ -305,13 +305,13 @@ pagesRouter.get("/o/:token", async (req, res) => {
 <p class="kick">From ${who}</p>
 <h1>${who} logged <span class="hot">${place}</span> with you</h1>
 <p>${desc}</p>
-<a class="btn ember" href="${APP_STORE_URL}">Get Chili on the App Store</a>
+<a class="btn ember" id="get" href="${APP_STORE_URL}">Get Chili on the App Store</a>
 <a class="btn glass" href="${appLink}">I have Chili, open it</a>
 <ol class="how">
-<li><span>Get Chili from the App Store. It's free.</span></li>
-<li><span>Come back and tap this link again.</span></li>
-<li><span>Add your rating. You and ${who} are friends on Chili from then on.</span></li>
-</ol>`, meta));
+<li><span>Get Chili from the App Store. It's free, and the button copies this link.</span></li>
+<li><span>Open Chili and tap Paste on the first screen, or come back and tap this link again.</span></li>
+<li><span>Make your account and add your rating. You and ${who} are friends on Chili from then on.</span></li>
+</ol>${copyOnGet(`${base}/o/${token}`)}`, meta));
 });
 
 pagesRouter.get("/showdown/:code", (req, res) => {

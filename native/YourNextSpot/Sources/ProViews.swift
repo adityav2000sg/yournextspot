@@ -99,7 +99,7 @@ struct ChiliProView: View {
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(busy)
         .task { if step == .offer { ProNudge.shared.priceShown(); if from != .open { ProSeen.count(.seen, from: from) } } }
-        .task { await friends.load(); if friends.redeem != nil || friends.underway != nil { ProNudge.shared.discountShown() } }
+        .task { await friends.load(); if friends.shows { ProNudge.shared.discountShown() } }
         .task { canRemind = await Pro.canRemind(); if pro.plans.isEmpty { await pro.loadPlans() } }
         // Bought here, restored, or a yes to Ask to Buy that came in while this was open.
         .onChange(of: pro.active) { _, on in
@@ -174,6 +174,13 @@ struct ChiliProView: View {
             HStack(spacing: 12) {
                 FriendSlots(joined: o.joined, need: o.need, height: 28)
                 Text("\(o.need - o.joined) more friends take 25% off.").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        } else if friends.coming {
+            HStack(spacing: 12) {
+                FriendSlots(joined: 3, need: 3, height: 28)
+                Text("You've earned it. Your 25% off is on its way.").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)

@@ -115070,31 +115070,118 @@
         }
       }
     },
-    "Friends who are new to Chili count. While it lasts.": {
+    "Friends who are new to Chili count.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuentan los amigos nuevos en Chili. Hasta agotarse."
+            "value": "Cuentan los amigos nuevos en Chili."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Valem amigos novos no Chili. Enquanto durar."
+            "value": "Valem amigos novos no Chili."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contam os amigos novos no Chili. Enquanto durar."
+            "value": "Contam os amigos novos no Chili."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liczą się osoby nowe w Chili. Do wyczerpania puli."
+            "value": "Liczą się osoby nowe w Chili."
+          }
+        }
+      }
+    },
+    "You've earned it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te lo has ganado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você conquistou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conquistaste-o."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To Twoja nagroda."
+          }
+        }
+      }
+    },
+    "Your 25% off is on its way.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu 25 % de descuento está en camino."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu desconto de 25% está a caminho."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu desconto de 25% está a caminho."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje 25% zniżki jest w drodze."
+          }
+        }
+      }
+    },
+    "You've earned it. Your 25% off is on its way.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te lo has ganado. Tu 25 % de descuento está en camino."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você conquistou. Seu desconto de 25% está a caminho."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conquistaste-o. O teu desconto de 25% está a caminho."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To Twoja nagroda. Twoje 25% zniżki jest w drodze."
           }
         }
       }

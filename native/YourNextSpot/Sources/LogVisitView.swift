@@ -677,7 +677,8 @@ struct LogVisitView: View {
                 if !gone.isEmpty { withIds.removeAll { gone.contains($0) } }
             }
             .sheet(isPresented: $picking) {
-                WhoWasThereSheet(selected: $with, friendIds: $withIds).environmentObject(store)
+                WhoWasThereSheet(selected: Binding(get: { with }, set: { with = stays($0) }),
+                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } })).environmentObject(store)
             }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
@@ -1126,6 +1127,19 @@ struct LogVisitView: View {
         joining?.people ?? editing?.outingId.flatMap { OutingStore.shared.byId[$0]?.people } ?? []
     }
 
+    /// The ones who have this visit in their own list too: only they can leave it. Taking one off looked saved, left them
+    /// on it, and gave their part of the bill to "Someone else".
+    private var hasItToo: Set<String> { justMe == true ? [] : Set(members.filter { $0.joined && withIds.contains($0.id) }.map(\.id)) }
+
+    /// Who's left on the visit out of `names`, with anyone who can't be taken off kept where they were, and a line that says so.
+    private func stays(_ names: [String]) -> [String] {
+        let theirs = members.filter { hasItToo.contains($0.id) }
+        let kept = with.filter { n in !names.contains(n) && theirs.contains { m in m.answers(to: n) || store.friend(named: n)?.id == m.id } }
+        guard let first = kept.first else { return names }
+        store.banner = String(localized: "\(FirstName.of(first, beside: with)) has this visit too, so they stay on it.")
+        return with.filter { names.contains($0) || kept.contains($0) } + names.filter { !with.contains($0) }
+    }
+
     private func member(named name: String) -> Outing.Member? { members.first { $0.answers(to: name) } }
 
     /// Friends for the row: the ones already on this visit, then everyone else.
@@ -1157,7 +1171,10 @@ struct LogVisitView: View {
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
                             withAnimation(Weight.settle) {
-                                if on { with.removeAll { $0 == f.name || store.friend(named: $0)?.id == f.id }; withIds.removeAll { $0 == f.id } }
+                                if on {
+                                    with = stays(with.filter { $0 != f.name && store.friend(named: $0)?.id != f.id })
+                                    if !hasItToo.contains(f.id) { withIds.removeAll { $0 == f.id } }
+                                }
                                 else { with.append(f.name); if !withIds.contains(f.id) { withIds.append(f.id) } }
                             }
                         } label: {
@@ -1171,8 +1188,8 @@ struct LogVisitView: View {
                         let m = member(named: name)
                         Button {
                             withAnimation(Weight.settle) {
-                                with.removeAll { $0 == name }
-                                if let m { withIds.removeAll { $0 == m.id } }
+                                with = stays(with.filter { $0 != name })
+                                if let m, !hasItToo.contains(m.id) { withIds.removeAll { $0 == m.id } }
                             }
                         } label: {
                             face(Avatar(friend: m?.friend ?? Friend(id: "contact-" + name, name: name), size: 52), name: name, on: true)

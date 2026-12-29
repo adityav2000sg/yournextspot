@@ -235,9 +235,7 @@ extension PlaceSearch {
     }
 
     private func foodAround(_ c: CLLocationCoordinate2D) async -> [MKMapItem] {
-        let r = MKLocalPointsOfInterestRequest(center: c, radius: 300)
-        r.pointOfInterestFilter = Self.nearFilter
-        return (try? await MKLocalSearch(request: r).start().mapItems) ?? []
+        await Self.around(c, radius: 300)
     }
 
     func spot(named name: String, at c: CLLocationCoordinate2D) async -> MKMapItem {

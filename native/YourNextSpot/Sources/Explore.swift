@@ -152,19 +152,19 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
     nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {}
 
-    static let foodCategories: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife]
+    static let foodCategories: Set<MKPointOfInterestCategory> = [.restaurant, .cafe, .bakery, .brewery, .winery, .distillery, .nightlife]
 
-    /// Somewhere to eat or drink. Apple files some cafés as a "food market": those count when the name says so.
+    /// Somewhere to eat or drink. Apple files some cafés as a "food market": those count, plain grocers don't.
     static func isFood(_ i: MKMapItem) -> Bool {
         guard let cat = i.pointOfInterestCategory else { return false }
-        return foodCategories.contains(cat) || (cat == .foodMarket && KindHints.serves(i.name ?? ""))
+        return foodCategories.contains(cat) || (cat == .foodMarket && !PlaceSearch.isGrocer(i))
     }
 
     private func categories(_ k: Experience) -> [MKPointOfInterestCategory] {
         switch k {
         case .restaurant: [.restaurant]
         case .coffee: [.cafe, .bakery]
-        case .bar: [.nightlife, .brewery, .winery]
+        case .bar: [.nightlife, .brewery, .winery, .distillery]
         }
     }
 
@@ -487,9 +487,13 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         let origin = CLLocation(latitude: c.latitude, longitude: c.longitude)
         var seen = Set<String>()
         return items.filter { i in
-            guard let cat = i.pointOfInterestCategory, Self.isFood(i), let name = i.name, !Surprise.isJunk(name),
-                  (i.placemark.location?.distance(from: origin) ?? .infinity) <= r * 1.15 else { return false }
-            if t == nil, !cats.contains(cat) && KindHints.experience(name: name, category: cat) != k { return false }
+            guard let name = i.name, (i.placemark.location?.distance(from: origin) ?? .infinity) <= r * 1.15 else { return false }
+            let cat = i.pointOfInterestCategory
+            // Apple files some real spots as a shop, a hotel or nothing at all (Saddle Cafe in Dubai, Straf Bar in Milan):
+            // the name you typed, or a name that says it serves, is enough.
+            guard Self.isFood(i) || (cat.map { !PlaceSearch.neverFood.contains($0) } ?? true)
+                    && (KindHints.serves(name) || t.map { SearchWords.nameMatches(name, $0) } ?? false) else { return false }
+            if t == nil, !(cat.map { cats.contains($0) } ?? false) && KindHints.experience(name: name, category: cat) != k { return false }
             return seen.insert(i.identifier?.rawValue ?? name).inserted
         }
     }
@@ -781,8 +785,10 @@ struct ExploreView: View {
     /// Finds a spot by name, in any alphabet, when Apple's suggestions don't have it. Runs only when asked.
     @StateObject private var finder = PlaceSearch()
     /// Up close, Apple's own food and drink spots show on the map; the one tapped opens.
-    @State private var zoomedIn = false
+    @State private var level = MapSpots.Level.far
+    @StateObject private var street = StreetPins()
     @State private var tapped: MapFeature?
+    @State private var adding: PlaceToAdd?
 
     enum Detent { case low, mid, high }
 
@@ -882,6 +888,13 @@ struct ExploreView: View {
         }
         .sheet(isPresented: $filtering) {
             ExploreFilters(m: m).presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+        }
+        .sheet(item: $adding) { a in
+            AddPlaceSheet(start: a) { p in
+                m.query = ""
+                Task { try? await Task.sleep(for: .milliseconds(450)); open(p) }
+            }
+            .environmentObject(store)
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
     }
@@ -1077,6 +1090,13 @@ struct ExploreView: View {
                             Hairline()
                         }
                     }
+                    if !finder.query.isEmpty && !finder.loading {
+                        Button {
+                            typing = false
+                            adding = PlaceToAdd(name: m.query.trimmingCharacters(in: .whitespaces), near: m.center)
+                        } label: { suggestionRow(icon: "mappin.and.ellipse", title: String(localized: "Can't find it?"), subtitle: String(localized: "Put it on the map yourself.")) }
+                            .buttonStyle(.row)
+                    }
                 }
                 if resolving { suggestionRow(icon: "mappin.and.ellipse", title: String(localized: "Finding the area"), subtitle: String(localized: "One moment")).redacted(reason: .placeholder) }
             }
@@ -1127,6 +1147,11 @@ struct ExploreView: View {
     private func map(_ list: [ExploreSpot]) -> some View {
         Map(position: $camera, selection: $tapped) {
             UserAnnotation()
+            ForEach(street.beside(list.map(\.place))) { p in
+                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+                    Button { open(p) } label: { StreetPin(place: p) }.buttonStyle(.plain).accessibilityLabel(p.name)
+                }
+            }
             ForEach(PinCluster.make(list, in: mapRegion, keep: selected)) { g in
                 if let s = g.only {
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
@@ -1157,10 +1182,11 @@ struct ExploreView: View {
                 }
             }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: zoomedIn ? MapSpots.shown(nil) : .excludingAll))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, nil)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            zoomedIn = MapSpots.close(ctx.region)
+            level = MapSpots.level(ctx.region)
+            street.look(at: ctx.region)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)

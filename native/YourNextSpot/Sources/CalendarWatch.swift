@@ -362,7 +362,7 @@ final class CalendarWatch: ObservableObject {
         do {
             let items = try await MKLocalSearch(request: req).start().mapItems
             for item in items.prefix(5) {
-                guard let n = item.name, let cat = item.pointOfInterestCategory, Self.allowed.contains(cat), !Surprise.isJunk(n) else { continue }
+                guard let n = item.name, let cat = item.pointOfInterestCategory, Self.allowed.contains(cat) || (cat == .foodMarket && KindHints.serves(n)), !Surprise.isJunk(n) else { continue }
                 if Self.similarity(name, n) >= 0.6 { return .place(Place(item: item)) }
             }
             return .none

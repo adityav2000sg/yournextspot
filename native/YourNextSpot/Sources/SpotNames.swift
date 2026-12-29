@@ -23,8 +23,17 @@ enum SpotNames {
         "شاي", "قهوة", "كافيه", "مقهى", "كوفي", "مطعم", "مخبز",
     ]
 
+    /// Small letters without accents, and the ones that aren't accents to a computer: "Aniołami" is "aniolami".
+    static func plain(_ s: String) -> String {
+        var t = s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        for (a, b) in [("ł", "l"), ("ø", "o"), ("đ", "d"), ("ı", "i"), ("æ", "ae"), ("œ", "oe"), ("ß", "ss"), ("ð", "d"), ("þ", "th")] where t.contains(a) {
+            t = t.replacingOccurrences(of: a, with: b)
+        }
+        return t
+    }
+
     private static func words(_ s: String) -> [String] {
-        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        plain(s)
             .replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "\u{2019}", with: "")
             .split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
@@ -32,17 +41,39 @@ enum SpotNames {
     /// The same place name across alphabets: only the consonants count, since Arabic leaves short vowels out and
     /// everyone spells the rest their own way ("makhmakha", "makhmakay", "Makmakha"). The words can come in any order,
     /// and the last one can be half typed. False when both are in the same alphabet: ordinary matching covers that.
-    static func sounds(_ name: String, like q: String) -> Bool {
+    static func sounds(_ name: String, like q: String, atLeast: Int = 3) -> Bool {
         guard otherScript(name, than: q) else { return false }
         let asked = words(q).filter { !generic.contains($0) }.map(consonants).joined()
-        guard asked.count >= 3 else { return false }   // "tea house" would match half the city
+        guard asked.count >= atLeast else { return false }   // "tea house" would match half the city
         // The Arabic "ال" is "al" to some and nothing to others, so a word counts with and without it.
         let parts = words(name).map { w -> [String] in
             let c = consonants(w)
             guard w.hasPrefix("ال"), w.count > 4 else { return [c] }
             return [consonants(String(w.dropFirst(2))), c]
         }.filter { !$0.allSatisfy(\.isEmpty) }
+        // Japanese characters read out the Japanese way ("若丸屋" is "wakamaruya"); the usual reading is the Chinese one.
+        if let read = japanese(name) {
+            let w = words(read).map(consonants).filter { !$0.isEmpty }
+            if asked.count < 3 ? w.contains(squeezed(asked)) : covers(Substring(squeezed(asked)), w.prefix(6).map { [$0] }) { return true }
+        }
+        // Only two sounds: a whole word of the name has to be exactly those.
+        if asked.count < 3 { return parts.contains { $0.contains(squeezed(asked)) } }
         return covers(Substring(squeezed(asked)), parts.prefix(6).map { $0 })
+    }
+
+    private static func japanese(_ s: String) -> String? {
+        #if canImport(Darwin)
+        guard s.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+        let text = s as CFString
+        let t = CFStringTokenizerCreate(nil, text, CFRangeMake(0, CFStringGetLength(text)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "ja_JP") as CFLocale)
+        var out: [String] = []
+        while !CFStringTokenizerAdvanceToNextToken(t).isEmpty {
+            if let r = CFStringTokenizerCopyCurrentTokenAttribute(t, kCFStringTokenizerAttributeLatinTranscription) as? String { out.append(r) }
+        }
+        return out.isEmpty ? nil : out.joined(separator: " ")
+        #else
+        return nil
+        #endif
     }
 
     /// Whether whole words of the name, each used once, spell out what was typed.

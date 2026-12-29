@@ -95,6 +95,25 @@ enum SearchWords {
         return nil
     }
 
+    /// The same name with less in it, for when the whole thing finds nothing. `same`: without what Google adds after a dash
+    /// or a bar ("Nayaab Haandi - Al Nahda 2 | Pakistani Restaurant"), a leading "The", or a last word like "Lounge".
+    /// `maybe`: without its last word, whatever that is.
+    static func looser(_ q: String) -> (same: [String], maybe: String?) {
+        var core = q
+        for sep in [" - ", " \u{2013} ", " \u{2014} ", " | ", "|", " @ ", " (", "\u{2022}", "\u{00B7}", "\u{30FB}", "\u{FF5C}", "\u{FF08}"] {
+            if let r = core.range(of: sep), r.lowerBound > core.startIndex { core = String(core[..<r.lowerBound]) }
+        }
+        core = core.trimmingCharacters(in: .whitespaces)
+        var same: [String] = []
+        func add(_ s: String) { if PlaceSearch.fold(s).count >= 2, normalise(s) != normalise(q), !same.contains(s) { same.append(s) } }
+        add(core)
+        var words = core.split(separator: " ").map(String.init)
+        if words.count > 1, words[0].lowercased() == "the" { words.removeFirst(); add(words.joined(separator: " ")) }
+        let kinds: Set<String> = ["lounge", "restaurant", "restaurants", "cafe", "cafeteria", "coffee", "bar", "bistro", "kitchen", "eatery", "house", "shop", "bakery", "llc"]
+        if words.count > 1, let last = words.last, kinds.contains(PlaceSearch.fold(last)), !words.dropLast().allSatisfy({ kinds.contains(PlaceSearch.fold($0)) }) { words.removeLast(); add(words.joined(separator: " ")) }
+        return (Array(same.prefix(3)), words.count > 2 ? words.dropLast().joined(separator: " ") : nil)
+    }
+
     /// Every word of the query appears in the name (folded, "&" as "and"), or it sounds the same in another alphabet:
     /// "makhmakha" finds "شاي مخمخة".
     static func nameMatches(_ name: String, _ q: String) -> Bool {

@@ -330,7 +330,7 @@ struct RootView: View {
                 // Cancelled, refunded or renewed while it was away.
                 Task { await Pro.shared.refresh() }
                 #if !APPCLIP
-                if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") { Task { await Pro.shared.loadPlans() } }
+                if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await Pro.shared.loadPlans() } }
                 OutNow.tidy()
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.

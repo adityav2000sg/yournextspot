@@ -166,6 +166,7 @@ final class Pro: ObservableObject {
         updates = Task {
             for await r in StoreKit.Transaction.updates {
                 guard case .verified(let t) = r else { continue }
+                handed[t.productID] = r
                 let was = active
                 await refresh()
                 await t.finish()
@@ -231,7 +232,9 @@ final class Pro: ObservableObject {
 
     func finish(_ result: Product.PurchaseResult, from: ProFrom = .other) async -> Outcome {
         switch result {
-        case .success(.verified(let t)):
+        case .success(let r):
+            guard case .verified(let t) = r else { return .failed(String(localized: "The App Store couldn't confirm that purchase. Try Restore.")) }
+            handed[t.productID] = r
             // A check already running was asked before this purchase: its answer mustn't switch Pro off again.
             if running != nil { again = true }
             fromStore = true
@@ -240,8 +243,6 @@ final class Pro: ObservableObject {
             count(t, from: from)
             await refresh()
             return .bought
-        case .success(.unverified):
-            return .failed(String(localized: "The App Store couldn't confirm that purchase. Try Restore."))
         case .pending:
             UserDefaults.standard.set(true, forKey: "pro.asked")
             UserDefaults.standard.set(from.rawValue, forKey: "pro.askedFrom")
@@ -269,6 +270,9 @@ final class Pro: ObservableObject {
     // MARK: What the App Store says
 
     private var running: Task<Void, Never>?, telling: Task<Void, Never>?, again = false
+    /// The last signed purchase the App Store gave us for each plan. Its list can take a moment to catch up with one just
+    /// made, and nobody who has paid should be without it meanwhile. A refund comes the same way, and takes its place.
+    private var handed: [String: VerificationResult<StoreKit.Transaction>] = [:]
     /// Asked for while one is running (you bought it mid-check): that one starts over, so an answer from before the
     /// purchase never switches Pro off. Everyone who asked waits for the last answer: coming back early made Restore
     /// say there was no Pro to someone who had just paid.
@@ -297,10 +301,12 @@ final class Pro: ObservableObject {
         // says that subscription is over.
         if best == nil {
             for id in Self.ids {
-                guard let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r,
-                      id == Self.lifetimeID || (t.expirationDate ?? .distantPast) > .now else { continue }
-                if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
-                consider(r)
+                let listed = await StoreKit.Transaction.latest(for: id)
+                for r in [listed, handed[id]].compactMap({ $0 }) {
+                    guard case .verified(let t) = r, id == Self.lifetimeID || (t.expirationDate ?? .distantPast) > .now else { continue }
+                    if let state = await t.subscriptionStatus?.state, state == .expired || state == .revoked { continue }
+                    consider(r)
+                }
             }
         }
         if let best, case .verified(let t) = best {

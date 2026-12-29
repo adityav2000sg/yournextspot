@@ -28,6 +28,12 @@ final class ProPriceUITests: XCTestCase {
     /// Straight after buying: the going-Pro moment, then its button.
     private func goingPro() { let on = app.buttons["goingPro.go"]; XCTAssertTrue(on.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); on.tap() }
     private func bought(_ why: String) { XCTAssertTrue(app.buttons["Another"].waitForExistence(timeout: 25), why); XCTAssertFalse(restore.exists) }
+    /// Pro came in by itself (the moment, then its button) or by Restore (straight on): either way the pick they were after comes.
+    private func carriedOn(_ why: String) {
+        let end = Date.now + 60, on = app.buttons["goingPro.go"], pick = app.buttons["Another"]
+        while Date.now < end, !pick.exists { if on.exists, on.isHittable { on.tap() }; usleep(500_000) }
+        bought(why)
+    }
     private func look(_ n: String) {
         let shot = app.screenshot(), a = XCTAttachment(screenshot: shot); a.name = n; a.lifetime = .keepAlways; add(a)
         if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(n.replacingOccurrences(of: " ", with: "-")).png")) }
@@ -53,8 +59,7 @@ final class ProPriceUITests: XCTestCase {
         try await store.buyProduct(identifier: lifetime)
         // Bought elsewhere while the offer is open: it may come in by itself, and then it's a surprise like any other.
         if !app.buttons["goingPro.go"].waitForExistence(timeout: 15), restore.exists { restore.tap() }
-        if app.buttons["goingPro.go"].exists { goingPro() }
-        bought("Restore didn't bring lifetime back")
+        carriedOn("Restore didn't bring lifetime back")
     }
     /// Restore pressed at the very moment the purchase comes in by itself: never "there's no Chili Pro".
     @MainActor func testRestoringWhileItComesIn() async throws {
@@ -63,8 +68,7 @@ final class ProPriceUITests: XCTestCase {
         if restore.exists, restore.isHittable { restore.tap() }
         let none = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'no Chili Pro'")).firstMatch
         XCTAssertFalse(none.waitForExistence(timeout: 6), "Told there's no Pro after paying")
-        if app.buttons["goingPro.go"].waitForExistence(timeout: 10) { goingPro() }
-        bought("Restore didn't bring lifetime back")
+        carriedOn("Restore didn't bring lifetime back")
     }
     /// Lifetime beats a subscription: when that one ends, Pro stays.
     @MainActor func testForGoodOutlastsASubscription() async throws {

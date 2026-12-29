@@ -164,7 +164,8 @@ peopleRouter.get("/username/check", requireAuth, async (req, res) => {
   if (why) return res.json({ ok: false, error: why });
   const self = await prisma.user.findUnique({ where: { id: userId }, select: { username: true, usernameLockedAt: true } });
   const mine = self?.usernameLockedAt ? self.username : null;
-  if (mine && mine !== cleanUsername(raw)) return res.json({ ok: false, error: "Your username is set for good.", code: "usernameLocked" });
+  // ask=1: they're set, and looking for one to ask for instead (below).
+  if (mine && mine !== cleanUsername(raw) && req.query.ask !== "1") return res.json({ ok: false, error: "Your username is set for good.", code: "usernameLocked" });
   res.json((await usernameTaken(cleanUsername(raw), userId)) ? { ok: false, error: "That username is taken. Try another." } : { ok: true, username: cleanUsername(raw) });
 });
 

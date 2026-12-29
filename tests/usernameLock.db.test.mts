@@ -60,6 +60,9 @@ test("usernames lock, only an editor can change one; friend codes never repeat o
     assert.equal((await call(win, "POST", "/me/username-request", { username: theirs })).body.code, "taken");
     assert.equal((await call(win, "POST", "/me/username-request", { username: `${tag}one` })).body.code, "same");
     assert.equal((await call(boss, "POST", "/me/username-request", { username: `${tag}x` })).body.code, "notLocked");
+    assert.equal((await call(win, "GET", `/username/check?u=${tag}new`)).body.code, "usernameLocked");
+    assert.equal((await call(win, "GET", `/username/check?u=${tag}new&ask=1`)).body.ok, true);
+    assert.match((await call(win, "GET", `/username/check?u=${theirs}&ask=1`)).body.error, /taken/);
     const asks = await Promise.all([1, 2].map(() => call(win, "POST", "/me/username-request", { username: `${tag}new`, reason: "Married" })));
     assert.deepEqual(asks.map((r) => r.status), [200, 200]);
     assert.equal(await prisma.usernameRequest.count({ where: { userId: win.id } }), 1);

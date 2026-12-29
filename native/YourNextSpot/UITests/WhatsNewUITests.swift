@@ -57,7 +57,8 @@ final class WhatsNewUITests: XCTestCase {
     func testTapsMoveItOn() {
         launch(["-demo", "-whatsNew"])
         XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8))
-        for i in 0..<4 where app.buttons["Skip"].exists { app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); usleep(700_000); keep("tap-\(i)") }
+        // Up by the title, so a tap that comes after the list is up meets no row.
+        for i in 0..<4 { app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.12)).tap(); usleep(700_000); keep("tap-\(i)") }
         XCTAssertTrue(app.buttons["Open Chili"].waitForExistence(timeout: 6))
     }
 

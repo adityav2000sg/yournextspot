@@ -178,6 +178,8 @@ struct NewsOpening: View {
                 skip(t, list, s)
                 lobby(t)
             }
+            // A stall, or a moment in another app, is waited out: the film carries on from the frame it stopped on.
+            .onChange(of: tl.date) { a, b in if b.timeIntervalSince(a) > 0.12 { clock?.wait(b.timeIntervalSince(a), until: b) } }
             .onChange(of: list > 1.3) { _, over in if over { done = true; seen() } }
             .sensoryFeedback(trigger: landed(t)) { old, new in
                 new <= old || skipped != nil || still ? nil : new == 1 ? .impact(weight: .heavy, intensity: 0.8) : .impact(flexibility: .soft, intensity: 0.7)
@@ -349,6 +351,8 @@ struct NewsClock {
         self = NewsClock(at: d)
         t0 = t; stop = s; rate = max(1, (s - t) / 0.28)
     }
+    /// The seconds up to `d` that nobody saw don't count.
+    mutating func wait(_ s: Double, until d: Date) { d0 += min(s, max(0, d.timeIntervalSince(d0))) }
     /// After holding still at `t`.
     mutating func resume(from t: Double) {
         guard time(at: .now) > t else { return }
@@ -437,7 +441,7 @@ private struct CardScene: View {
         // Under the tile it's simply there, cut to the tile's edge until that has grown to the card's.
         let seen = fromTile ? (t > 0.45 ? 1 : 0) : Ease.part(t, 0.45, 0.85)
         let m = fromTile ? Ease.inOut(t, 0, 0.8) : 1, edge = NewsOpening.tile(m, stage, home)
-        let gone = toPin ? Ease.part(out, 0.5, 0.64) : thumb == nil ? Ease.part(out, 0, 0.3) : Ease.part(out, 1.28, 1.3)
+        let gone = toPin ? Ease.part(out, 0.5, 0.64) : thumb == nil ? Ease.part(out, 0, 0.3) : Ease.part(out, 0.85, 1.25)
         ZStack {
             finish.base
             // The C lights up along its own stroke, from the top round to the tail.
@@ -586,7 +590,7 @@ private struct GuideScene: View {
         let grow = Ease.inOut(t, 0.05, 0.8), send = Ease.inOut(t, 1.35, 2.0), land = thumb == nil ? 0 : Ease.inOut(out, 0, 0.75)
         let r = Ease.rect(stage.rect(Ease.rect(Ease.rect(Self.start, Self.page, grow), Self.sent, send)), thumb ?? .zero, land)
         let cover = Ease.mix(Ease.mix(168, 146, send) * k, r.height, land)
-        let gone = thumb == nil ? Ease.part(out, 0, 0.3) : Ease.part(out, 1.28, 1.3)
+        let gone = thumb == nil ? Ease.part(out, 0, 0.3) : Ease.part(out, 0.85, 1.25)
         let text = 1 - Ease.part(out, 0, 0.3), rows = 1 - Ease.part(t, 1.35, 1.6)
         ZStack(alignment: .topLeading) {
             Ember.solidGlass
@@ -691,7 +695,8 @@ private struct NewsList: View {
         HStack(spacing: 24) {
             NewsThumb(feature: f)
                 .frame(width: 60, height: 84).clipShape(RoundedRectangle(cornerRadius: Self.thumbCorner, style: .continuous))
-                .opacity(landing == f && time < 1.28 ? 0 : q)
+                // Drawn at this size it's smoother than the big one shrunk, so it's there underneath while that one fades.
+                .opacity(landing == f && time < 0.8 ? 0 : q)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { r in if time < 1.28 { thumbs[f] = r } }
             VStack(alignment: .leading, spacing: 4) {
                 Text(f.title).font(Typo.headline).foregroundStyle(Ember.ink)

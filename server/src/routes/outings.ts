@@ -355,11 +355,24 @@ outingsRouter.get("/outings/:id", requireAuth, async (req, res) => {
 const guestTries = slidingWindow(60, 24 * 3_600_000, "outings.guestTries");
 export const guestUrl = (token: string) => `${env.publicWebBase}/o/${token}`;
 
-/** Links sent for a visit while it was still being logged, for the names that are on it now it's saved. */
+/**
+ * Links sent for a visit while it was still being logged, for the names that are on it now it's saved. One sent from
+ * a form that was then added to an earlier visit there ("Add to that visit?") has that form's key, which was never
+ * saved: the same name at the same place that day is the same person.
+ */
 async function draftLinks(userId: string, clientKey: string, names: string[]) {
   const want = new Set(names.map(lower));
-  const rows = await prisma.outingGuest.findMany({ where: { invitedById: userId, clientKey, outingId: null } });
-  return rows.filter((r) => want.has(lower(r.name)));
+  const rows = (await prisma.outingGuest.findMany({ where: { invitedById: userId, clientKey: { not: null }, outingId: null }, orderBy: { createdAt: "desc" }, take: 200 }))
+    .filter((r) => want.has(lower(r.name)));
+  const strays = rows.filter((r) => r.clientKey !== clientKey && Date.now() - r.createdAt.getTime() < 86_400_000);
+  if (!strays.length) return rows.filter((r) => r.clientKey === clientKey);
+  const [visit, saved] = await Promise.all([
+    prisma.visitEntry.findFirst({ where: { userId, clientKey }, select: { customName: true } }),
+    prisma.visitEntry.findMany({ where: { userId, clientKey: { in: strays.map((r) => r.clientKey!) } }, select: { clientKey: true } }),
+  ]);
+  const has = new Set(saved.map((v) => v.clientKey));
+  return rows.filter((r) => r.clientKey === clientKey
+    || (strays.includes(r) && !has.has(r.clientKey) && lower(String((r.place as { name?: string } | null)?.name ?? "")) === lower(visit?.customName ?? "-")));
 }
 
 /**

@@ -79,6 +79,13 @@ test("a guest link works before and after the visit is saved, and brings them on
     await ana.call("PUT", `/visits/${key2}`, { ...visit, withNames: [] });
     assert.equal((await ana.call("PUT", `/outings/by-visit/${key2}`, { friendIds: [], guests: [] })).body.outing, null);
     assert.deepEqual((await ana.call("PUT", `/outings/by-visit/${key2}`, { friendIds: [], guests: ["Kai"] })).body.outing.guests, ["Kai"]);
+
+    // Sent from a form that was then added to the visit already there that day.
+    const stray = await ana.call("POST", `/outings/by-visit/${tag}-never-saved/guest-link`, { name: "Lee", place });
+    const elsewhere = await ana.call("POST", `/outings/by-visit/${tag}-open-form/guest-link`, { name: "Lee", place: { name: "Another Café" } });
+    await ana.call("PUT", `/outings/by-visit/${key2}`, { friendIds: [], guests: ["Kai", "Lee"] });
+    assert.equal((await other.call("POST", `/outings/claim/${tokenOf(stray)}`)).status, 200);
+    assert.equal((await mo.call("POST", `/outings/claim/${tokenOf(elsewhere)}`)).body.pending, true);
   } finally {
     server.close();
     const ids = (await prisma.user.findMany({ where: { email: { startsWith: tag } }, select: { id: true } })).map((u) => u.id);

@@ -127,8 +127,12 @@ final class MapName: ObservableObject {
         moving(c)
         looking = Task {
             await following?.value
-            guard !Task.isCancelled, let level, level == .city || level == .area else { return }
-            let at = c.centerCoordinate
+            let at = c.centerCoordinate, was = level
+            // Nothing but water in sight: the sea's own name, so mid-ocean never says the city they came from.
+            let isSea = await Self.level((at, c.distance / 1000), was: was) == nil
+            guard !Task.isCancelled else { return }
+            if isSea { await sea(at); return }
+            guard let level, level == .city || level == .area else { return }
             // About a kilometre for a neighbourhood, five for a city: a nudge is the same place.
             let step = level == .area ? 100.0 : 20.0
             let key = "\(level == .area)|\((at.latitude * step).rounded())|\((at.longitude * step).rounded())"
@@ -140,9 +144,23 @@ final class MapName: ObservableObject {
                                                                        preferredLocale: Locale.preferredLanguages.first.map(Locale.init(identifier:))).first
             guard !Task.isCancelled else { return }
             if let found, found.isoCountryCode != nil { kept[key] = found; say(Self.words(found, level)); return }
-            // No signal: the country, which the phone knows by itself. Out at sea: the last name stays.
-            if let cc = await Self.outlines.value.country(lat: at.latitude, lng: at.longitude), !Task.isCancelled { say(MapLevel.country(cc).name()) }
+            // No signal: the country, which the phone knows by itself. Just off a coast: the last name stays.
+            if let cc = await Self.outlines.value.country(lat: at.latitude, lng: at.longitude), !Task.isCancelled { say(MapLevel.country(cc).name()); return }
+            guard !Task.isCancelled, level == .city else { return }
+            await sea(at)
         }
+    }
+
+    /// Named by Apple, in their language. The Gulf has two names, so there the last one stays.
+    private func sea(_ at: CLLocationCoordinate2D) async {
+        guard !((23.5...30.5).contains(at.latitude) && (47.5...57).contains(at.longitude)) else { return }
+        let key = "sea|\(at.latitude.rounded())|\(at.longitude.rounded())"
+        if let p = kept[key] { say(p.ocean ?? p.inlandWater); return }
+        try? await Task.sleep(for: .milliseconds(180))
+        guard !Task.isCancelled else { return }
+        let p = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: at.latitude, longitude: at.longitude), preferredLocale: Locale.preferredLanguages.first.map(Locale.init(identifier:))).first
+        guard !Task.isCancelled, let p else { return }
+        kept[key] = p; say(p.ocean ?? p.inlandWater)
     }
 
     private static func level(_ v: View, was: MapLevel?) async -> MapLevel? {
@@ -159,7 +177,7 @@ final class MapName: ObservableObject {
         let city = Place.cityState(country: cc, lat: at?.latitude ?? 0, lng: at?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea ?? p.country
         guard l == .area else { return city }
         // As places are named everywhere else: "Dempsey", and never "Sector", which is all Apple has for most of Dubai: there the names people use stand in.
-        return at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc) ?? at.flatMap { DubaiArea.name(at: $0) } ?? city
+        return at.flatMap { Precinct.name(at: $0, street: nil) } ?? Place.cleanArea(p.subLocality, country: cc).map { $0 == "City of Westminster" ? "Westminster" : $0 } ?? at.flatMap { DubaiArea.name(at: $0) } ?? city
     }
 }
 

@@ -5,6 +5,9 @@ cd "${0:A:h}/.."
 run=$(ls build/Build/Products/*.xctestrun | head -1)
 only=(); for o in ${=ONLY}; do only+=("-only-testing:$o"); done
 log="$RUNNER_TEMP/test.log"
+# Started earlier, so it could come up while the server did.
+xcrun simctl bootstatus "$SIM" -b >/dev/null
+xcrun simctl location "$SIM" set 25.2048,55.2708
 xcodebuild test-without-building -xctestrun "$run" -destination "id=$SIM" $only > "$log" 2>&1 &
 pid=$!
 tail -n +1 -F "$log" 2>/dev/null | grep --line-buffered -E "^Test Case .*(passed|failed|skipped)|error: -\[|Testing failed|xcodebuild: error" | sed -l "s#$PWD/##" &

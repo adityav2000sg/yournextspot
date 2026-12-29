@@ -93,7 +93,11 @@ jobs:
         run: native/YourNextSpot/scripts/ci-sim.sh "${{ matrix.device }}"
       - uses: actions/checkout@v4
         if: matrix.server
-        with: { ref: main, path: main-server, persist-credentials: false }
+        with:
+          ref: main
+          path: main-server
+          persist-credentials: false
+          sparse-checkout: server
       - name: Start a Chili server of its own
         if: matrix.server
         run: native/YourNextSpot/scripts/ci-server.sh main-server

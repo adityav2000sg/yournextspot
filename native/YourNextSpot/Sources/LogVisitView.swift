@@ -1063,7 +1063,7 @@ struct LogVisitView: View {
                 }
                 .padding(.vertical, 4)
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
-                .padding(.leading, -5)
+                .padding(.leading, -5)   // design-ok: undoes the column being wider than its face
             }
             .scrollClipDisabled()   // the first face's ring reaches past the margin
             // Friends newly tagged hear about it, and can add their own rating.

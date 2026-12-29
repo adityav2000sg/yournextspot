@@ -870,7 +870,7 @@ final class Store: ObservableObject {
     private(set) var owner: String?
     /// The data file exists but can't be read yet (the phone hasn't been unlocked since it restarted). Nothing is
     /// saved until it can be, or an empty store would be written over everything.
-    private var loadBlocked = false
+    private(set) var loadBlocked = false
     private let demo = AppConfig.demo
 
     static let hitListKey = "hit-list"

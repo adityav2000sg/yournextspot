@@ -25,7 +25,16 @@ final class PhotoSync {
     }
 
     private init() {
-        state = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
+        state = State()
+        load()
+    }
+
+    /// Written before, but the phone hasn't been unlocked since it restarted: starting afresh would send every photo again.
+    private var unread = false
+    private func load() {
+        let data = try? Data(contentsOf: Self.file)
+        unread = data == nil && FileManager.default.fileExists(atPath: Self.file.path)
+        if let data, let s = try? JSONDecoder().decode(State.self, from: data) { state = s }
     }
 
     /// A backed-up photo's id on the account, and back again. Nil until it's up there.
@@ -41,6 +50,7 @@ final class PhotoSync {
     }
 
     private func persist() {
+        guard !unread else { return }
         if let data = try? JSONEncoder().encode(state) {
             try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
@@ -48,7 +58,7 @@ final class PhotoSync {
 
     /// After account deletion: the server has already removed everything.
     func reset() {
-        state = State()
+        state = State(); unread = false
         try? FileManager.default.removeItem(at: Self.file)
     }
 
@@ -69,7 +79,7 @@ final class PhotoSync {
     }
     private var settling: Task<Void, Never>?
     private func settle() {
-        guard settling == nil, let files = state.leaving, !files.isEmpty else { return }
+        guard settling == nil, !Store.shared.loadBlocked, let files = state.leaving, !files.isEmpty else { return }
         state.leaving = nil
         let shown = Set(Store.shared.visits.flatMap { $0.photoFiles + $0.videoFiles })
         let gone = files.filter { !shown.contains($0) }
@@ -89,6 +99,8 @@ final class PhotoSync {
     /// Push new photos and pending deletes; with `download`, also fetch photos this phone is missing.
     func run(download: Bool = false) async {
         guard !AppConfig.demo, API.token != nil, !switchedOff || download else { return }
+        guard !Store.shared.loadBlocked else { return }   // locked since a restart: no visits yet to compare with
+        if unread { load(); if unread { return } }
         if running { again = true; return }
         running = true
         defer { running = false; persist() }

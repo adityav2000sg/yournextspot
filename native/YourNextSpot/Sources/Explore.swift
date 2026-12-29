@@ -823,7 +823,7 @@ struct ExploreView: View {
         GeometryReader { geo in
             let h = geo.size.height
             ZStack(alignment: .bottom) {
-                map(list)
+                map(list, height: h)
                     // Fixed, so dragging the sheet never moves or redraws the map under it.
                     .safeAreaPadding(.bottom, h * ExploreSheet<EmptyView, EmptyView>.middle)
                     .ignoresSafeArea(edges: .bottom)
@@ -884,6 +884,7 @@ struct ExploreView: View {
                     PlacePage(place: p).appDestinations()
                         .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton(label: String(localized: "Back to Explore"), action: done) } }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .sheet(isPresented: $filtering) {
@@ -897,6 +898,7 @@ struct ExploreView: View {
             .environmentObject(store)
         }
         .sheet(item: $article) { SafariView(url: $0.url).ignoresSafeArea() }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // it opens over the app, where the app's own cap doesn't reach
     }
 
     /// Fades out, then goes.
@@ -1144,15 +1146,17 @@ struct ExploreView: View {
 
     // MARK: Map
 
-    private func map(_ list: [ExploreSpot]) -> some View {
-        Map(position: $camera, selection: $tapped) {
+    private func map(_ list: [ExploreSpot], height: CGFloat) -> some View {
+        let groups = PinCluster.make(list, in: mapRegion, keep: selected)
+        return Map(position: $camera, selection: $tapped) {
             UserAnnotation()
-            ForEach(street.beside(list.map(\.place))) { p in
-                Annotation(p.name, coordinate: p.coordinate, anchor: .center) {
+            ForEach(street.marks(beside: list.map(\.place), pins: groups.map(\.center))) { mark in
+                let p = mark.place
+                Annotation(p.name, coordinate: mark.at, anchor: .center) {
                     Button { open(p) } label: { StreetPin(place: p) }.buttonStyle(.plain).accessibilityLabel(p.name)
                 }
             }
-            ForEach(PinCluster.make(list, in: mapRegion, keep: selected)) { g in
+            ForEach(groups) { g in
                 if let s = g.only {
                 Annotation(s.place.name, coordinate: s.place.coordinate, anchor: .center) {
                     Button {
@@ -1186,7 +1190,7 @@ struct ExploreView: View {
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
             level = MapSpots.level(ctx.region)
-            street.look(at: ctx.region)
+            street.look(at: ctx.region, height: detent == .low ? height : nil)
             mapRegion = ctx.region
             if programmatic { programmatic = false; return }
             let c = CLLocation(latitude: m.center.latitude, longitude: m.center.longitude)
@@ -1194,6 +1198,8 @@ struct ExploreView: View {
             let spanNow = ctx.region.span.latitudeDelta * 111_000 / 2
             moved = now.distance(from: c) > max(300, m.radius * 0.4) || spanNow > m.radius * 2.5 || spanNow < m.radius * 0.35
         }
+        // The sheet went down: there are streets under it to fill in.
+        .onChange(of: detent) { _, d in if let r = mapRegion { street.look(at: r, height: d == .low ? height : nil) } }
     }
 
     @ViewBuilder private func pin(_ s: ExploreSpot) -> some View {

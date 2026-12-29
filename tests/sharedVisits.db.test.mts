@@ -394,3 +394,20 @@ test("deleting takes off only your own, a no is final, and Just me is never shar
     assert.equal((await b.waiting()).invites.length, 0);
   } finally { await t.done(); }
 });
+
+test("a link opened before the visit is saved: their name is on the sender's visit", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), cleo = await t.join("Cleo Ong");
+    const link = await a.call("POST", `/outings/by-visit/${a.key("e1")}/guest-link`, { name: "Zed", place: { name: "Tanjong Beans" } });
+    await cleo.call("POST", `/outings/claim/${link.url.split("/").pop()}`, {}, 409);
+    await a.log("e1", { withNames: ["Zed"] });
+    const bill = { currency: "S$", total: 81, mode: "even", parts: [{ userId: a.id }, { name: "Zed" }] };
+    await a.tag("e1", { friendIds: [], guests: ["Zed"], bill, takenOff: [], namesOff: [] });
+    assert.equal((await cleo.waiting()).invites.length, 1);
+    assert.deepEqual((await a.visits())[0].withNames, ["Cleo Ong"]);
+    // The phone logged it as Zed, and sends the visit once more (a rank, a photo) before it has heard.
+    await a.log("e1", { withNames: ["Zed"] });
+    assert.deepEqual((await a.visits())[0].withNames, ["Cleo Ong"]);
+  } finally { await t.done(); }
+});

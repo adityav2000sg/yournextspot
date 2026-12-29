@@ -18,7 +18,7 @@ import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimS
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
  * into their Passport only once they add their own rating (PUT /visits/:clientKey with `outingId`). The place, the
  * day, who came, the photos and the bill are shared; ratings, ranks, vibes, dishes and notes stay each person's own.
- * Photos and the bill are only ever shown to people who joined. Mounted under /native.
+ * Photos are only ever shown to people who joined, the bill to them and to anyone who's said they were there. Mounted under /native.
  */
 export const outingsRouter = Router();
 
@@ -38,6 +38,9 @@ const tagSchema = z.object({
   bill: billSchema.nullable().optional(),
   // Back to "Just mine": apps that leave nil fields out of the JSON send this instead of bill: null.
   clearBill: z.boolean().optional(),
+  // From 1.3.6: there was no bill on it when this one was typed. If there is one by now, that one stays: whoever sent
+  // this never saw it.
+  newBill: z.boolean().optional(),
   // From 1.3.6: who was taken off, by id and by typed name. Sent (even empty), only they go, and anyone else the app
   // left out stays: a phone just signed in doesn't know who was tagged before, and used to throw them off.
   takenOff: z.array(z.string().min(1).max(40)).max(80).optional(),
@@ -78,7 +81,7 @@ async function yourMatch(userId: string, o: { place: Prisma.JsonValue; visitDate
 
 /**
  * Everything the viewer may see of one outing. Invited: the place, the day, who tagged them and who's in, so they can
- * say yes or no. Joined: also everyone's rating, photos and the bill. Anyone blocked either way is left out.
+ * say yes or no. Said yes: the bill too. Joined: also everyone's rating and photos. Anyone blocked either way is left out.
  */
 async function outingView(outingId: string, viewerId: string) {
   const o = await prisma.outing.findUnique({
@@ -117,7 +120,8 @@ async function outingView(outingId: string, viewerId: string) {
   const guestVerdicts = links.filter((l) => !l.claimedById && atTable.has(lower(l.name)))
     .map((l) => ({ name: guests.find((g) => lower(g) === lower(l.name))!, verdict: l.verdict! }));
   const yourVerdict = links.find((l) => l.claimedById === viewerId)?.verdict;
-  const bill = joined && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
+  // Said yes, not rated yet: the bill too, or the form opens empty and theirs is typed over the one that's there.
+  const bill = (joined || (mine.status === "invited" && mine.acceptedAt)) && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
   const split = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
   const editor = o.editedById ? o.members.find((m) => m.userId === o.editedById)?.user : null;
   const inviter = mine.invitedById ? o.members.find((m) => m.userId === mine.invitedById)?.user : null;
@@ -151,12 +155,14 @@ async function outingView(outingId: string, viewerId: string) {
         id: p.id, userId: p.userId, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType,
         url: await downloadUrl(p.objectKey), mine: p.userId === viewerId,
       }))),
-      bill,
-      shares: split,
-      yourShare: split?.find((s) => s.userId === viewerId)?.amount ?? null,
     } : {
       yourMatch: await yourMatch(viewerId, o),
     }),
+    ...(joined || bill ? {
+      bill,
+      shares: split,
+      yourShare: split?.find((s) => s.userId === viewerId)?.amount ?? null,
+    } : {}),
     // Not what changed before you were tagged: you never saw it any other way.
     edited: o.editedAt && o.editedAt > mine.createdAt && editor && !blocked.has(editor.id) ? { by: person(editor), at: o.editedAt, what: editedParts(o.editedWhat) } : null,
     updatedAt: o.updatedAt,
@@ -253,6 +259,8 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
 
   // Only real changes count as an edit (the app replays this after every save).
   const now = await prisma.outing.findUnique({ where: { id: outingId }, select: { bill: true, guests: true } });
+  const billKept = Boolean(body.data.newBill && bill && now?.bill && stableJson(bill) !== stableJson(now.bill));
+  if (billKept) bill = undefined;
   const what: SharedPart[] = [];
   if (bill !== undefined && stableJson(bill) !== stableJson(now?.bill)) what.push("bill");
   if ((guests !== undefined && stableJson(guests) !== stableJson(now?.guests ?? [])) || add.length || remove.length) what.push("who");
@@ -275,7 +283,7 @@ outingsRouter.put("/outings/by-visit/:clientKey", requireAuth, async (req, res) 
     if (drop.length) await prisma.outingGuest.deleteMany({ where: { outingId, claimedById: null, name: { in: drop } } });
   }
 
-  res.json({ outing: await outingView(outingId, userId) });
+  res.json({ outing: await outingView(outingId, userId), ...(billKept ? { billKept } : {}) });
 
   // One push per new tag, after answering. Fire and forget.
   if (add.length) {

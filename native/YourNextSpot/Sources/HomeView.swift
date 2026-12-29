@@ -615,7 +615,7 @@ struct FullMapView: View {
     @State private var aroundYou = false
     @State private var taps = 0
     /// Zoomed in far enough for Apple's own spots to show, and the one you tapped.
-    @State private var close = false
+    @State private var level = MapSpots.Level.far
     @State private var tapped: MapFeature?
     @State private var searching = false
     /// Opened on a crowd of pins from Home: frames those. Otherwise the whole city.
@@ -774,10 +774,10 @@ struct FullMapView: View {
         }
         // Apple's own map, light by day and dark at night, the same as Home's. Up close, its food and drink spots show
         // too, and tapping one brings up its card.
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: close ? MapSpots.shown(filter) : .excludingAll))
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: MapSpots.points(level, filter)))
         .mapFeatureSelectionDisabled { $0.kind != .pointOfInterest }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            close = MapSpots.close(ctx.region)
+            level = MapSpots.level(ctx.region)
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }

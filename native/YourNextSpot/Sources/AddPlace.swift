@@ -112,7 +112,7 @@ struct AddPlaceSheet: View {
 
     private var map: some View {
         Map(position: $camera) { UserAnnotation() }
-            .mapStyle(.standard(pointsOfInterest: MapSpots.shown(nil)))
+            .mapStyle(.standard(pointsOfInterest: .excluding(PlaceSearch.neverFood)))
             .onMapCameraChange(frequency: .onEnd) { ctx in if pin != nil { pin = ctx.region.center } }
             .frame(height: 300)
             .overlay {

@@ -1,0 +1,52 @@
+# Chili's design system: one scale
+
+Every screen is built from these sets. `scripts/design-check.py` fails the build on anything outside them.
+Exempt, because they are drawn at a fixed size: share posters, the Wallet card, the year video, widgets, Hot Takes story pages.
+
+## Titles: Bricolage, six sizes, each drawn for its size
+
+| Token | Size | Font file | Tracking | For |
+|---|---|---|---|---|
+| `Typo.poster` | 76 | BricolageChili76 | -1.4 | a spot's name with no photo, one number on a screen |
+| `Typo.hero` | 56 | BricolageChili56 | -0.9 | the after-log line, a full-screen moment |
+| `Typo.large` | 40 | BricolageChili40 | -0.5 | tab titles, a name over a photo |
+| `Typo.title` | 30 | BricolageChili30 | -0.2 | a screen's title, a Passport statement |
+| `Typo.section` | 24 | BricolageChili24 | 0 | a section's heading |
+| `Typo.group` | 20 | BricolageChili20 | 0 | a group on a form or sheet, a small number |
+
+Never squeeze further by hand: tracking belongs to the token (`.typo(.title)` sets font and tracking together).
+All six follow the reader's text size. Two sizes never sit next to each other with less than one step between them.
+
+## Text: SF, four sizes
+
+17 body and row titles, 15 second lines, 13 captions, 11 tab labels and photo credits only. Weights: regular, medium, semibold.
+Numbers in a column are tabular and right-aligned in a fixed column.
+
+## Space
+
+4, 8, 12, 16, 20, 24, 32, 48. The screen margin is 20. A heading is closer to what it heads than to what came before.
+
+## Colour
+
+- Flat chili (`Ember.yes`) for the main action and for special moments. No gradient bands, no gradient-filled numbers or words, no glow.
+- Light and shine belong to the Chili card only.
+- The one other gradient: a spot with no photo wears its kind's colour, lit from the top right, all inside one hue (`KindLight`).
+- Text is `ink` or `ink2`. `ink3` is for shapes, never for words (2.6:1 on cream).
+- Verdicts ripen like a chili: ash, pale straw, honey, hot red, deep red. None of them is green: green reads as good.
+
+## Pictures for a spot, in order
+
+Your photo, the spot's own website, Wikimedia Commons, then its name on its kind's colour. All free, so everyone sees the same thing.
+Street view is never a picture for a spot; it sits next to the address, to help you find the door.
+
+## Motion
+
+Something moves because you did something, once. Loops are for waiting only. `Weight.settle` and `Weight.fade` for everyday screens.
+
+## Fewer things
+
+- Nobody and nothing is listed twice on a screen.
+- One row of filters at most; the rest go in one menu.
+- No coloured label above a heading. No icon in a tinted square on every row. No facts strung together with dots.
+- No grid of small number boxes: one result, said in a sentence.
+- No word is ever cut short with dots: shorten the sentence or let it wrap.

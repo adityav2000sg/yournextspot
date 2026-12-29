@@ -7,6 +7,8 @@ initdb -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
 pg_ctl -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start >/dev/null
 createdb -U postgres -h localhost chili
 export DATABASE_URL=postgresql://postgres@localhost:5432/chili PORT=8099 UPLOAD_DIR="$RUNNER_TEMP/uploads" PUBLIC_MEDIA_BASE=http://localhost:8099 PUBLIC_WEB_BASE=http://localhost:8099 FORCE_STORE_UPDATE=off
+# The made-up editor that UsernameUITests signs in as.
+export ADMIN_EMAILS=apple-dev-chilieditor@users.yournextspot.app
 mkdir -p "$UPLOAD_DIR"
 cd "$1"
 npm ci --no-audit --no-fund --loglevel=error >/dev/null

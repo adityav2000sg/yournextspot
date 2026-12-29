@@ -157,6 +157,26 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertEqual((outings(ana).first?["people"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, [ben.id])
     }
 
+    /// Opened and saved with nothing changed: both Bens are still on it, and in the bill. It used to delete the second one
+    /// for everybody.
+    func testSavingUnchangedKeepsEveryone() {
+        let key = log(ana, Self.cafe, with: [ben.name, "Ben Zq"], tag: [ben], guests: ["Ben Zq"], answers: ["cost": "S$30", "costTable": "S$90"])
+        api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": ["Ben Zq"],
+            "bill": ["currency": "S$", "total": 90, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id], ["name": "Ben Zq"]]]])
+        openVisit(as: ana, "Tanjong Beans")
+        XCTAssertTrue(says("Ben Zq").firstMatch.waitForExistence(timeout: 8), "The visit's page left the second Ben out")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        app.buttons["Save changes"].tapWhenReady()
+        sleep(6)   // whatever it was going to send has gone
+        XCTAssertEqual(Set(visits(ana).first?["withNames"] as? [String] ?? []), [ben.name, "Ben Zq"])
+        let o = outings(ana).first
+        XCTAssertEqual(o?["guests"] as? [String], ["Ben Zq"])
+        let parts = ((o?["bill"] as? [String: Any])?["parts"] as? [[String: Any]]) ?? []
+        XCTAssertEqual(parts.compactMap { $0["name"] as? String }, ["Ben Zq"], "\(parts)")
+        XCTAssertEqual(savedShares(ana), [30, 30, 30])
+        shot("everyone's still there")
+    }
+
     // MARK: 5: a café stays a café
 
     func testTheKindStaysPutThroughEveryEdit() {

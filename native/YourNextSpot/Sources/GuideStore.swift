@@ -40,9 +40,27 @@ final class GuideStore: ObservableObject {
             let p = v.place
             return GuideVisit(key: p.id, name: p.name, kind: p.experience.rawValue, cuisine: p.realCuisine, area: p.areaName ?? p.area, lat: p.lat, lng: p.lng,
                               verdict: v.rating.rawValue, when: v.visitDate, justMe: v.isJustMe, dishes: v.orderItems.map { ($0.name, $0.star) }, vibes: v.vibes.filter { VibeWords.isOccasion($0) || VibeWords.praise.contains($0) },
-                              note: v.note, price: p.price.isEmpty ? nil : p.price.count, photoIds: v.photoFiles.compactMap(PhotoSync.shared.id))
+                              note: v.note, price: p.price.isEmpty ? nil : p.price.count, photoIds: v.photoFiles.compactMap(PhotoSync.shared.id) + testPhoto(v))
         }
     }
+    /// The file on this phone behind a backed-up photo.
+    static func file(_ id: String) -> String? {
+        #if DEBUG
+        if id == "test-photo" { return drawn }
+        #endif
+        return PhotoSync.shared.file(id)
+    }
+    #if DEBUG
+    /// -guidePhotos: a drawn plate stands in for the photo on every visit, private ones too, where the server keeps none.
+    private static let drawn = Photos.save(UIGraphicsImageRenderer(size: .init(width: 1200, height: 900)).image { c in
+        UIColor(red: 0.45, green: 0.17, blue: 0.12, alpha: 1).setFill(); c.fill(.init(x: 0, y: 0, width: 1200, height: 900))
+        UIColor(red: 0.96, green: 0.91, blue: 0.84, alpha: 1).setFill(); c.cgContext.fillEllipse(in: .init(x: 300, y: 150, width: 600, height: 600))
+    })
+    private static func testPhoto(_ v: Visit) -> [String] { Launch.has("-guidePhotos") ? ["test-photo"] : [] }
+    #else
+    private static func testPhoto(_ v: Visit) -> [String] { [] }
+    #endif
+
     func draft(_ city: String) -> [GuidePlace] {
         var rank: [String: Int] = [:]
         for e in Experience.allCases { for (i, p) in Store.shared.ranked(e).enumerated() { rank[Outlet.key(p)] = i } }
@@ -101,6 +119,12 @@ final class GuideStore: ObservableObject {
     }
     func stop(_ city: String) async -> Bool {
         guard let o = out(city), !o.places.isEmpty else { return true }
+        // Without Pro there's one city: stopping frees it for another. What you chose stays on this phone.
+        if !Pro.shared.active {
+            guard let s = try? await API.send("DELETE", "/my-guides/\(o.slug)"), s < 300 else { return false }
+            saved.out.removeAll { $0.slug == o.slug }
+            return true
+        }
         if case .ok = await send(city, o.places, live: false) { return true }
         return false
     }

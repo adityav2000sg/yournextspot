@@ -92,7 +92,7 @@ private struct GuideEntry: View {
                     .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.kicker).fixedSize(horizontal: false, vertical: true)
             }
             if let o = place.order {
-                Text("Order the \(Text(o).fontWeight(.semibold).foregroundStyle(Ember.ink))").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text("Order: \(Text(o).fontWeight(.semibold).foregroundStyle(Ember.ink))").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             if let n = place.note { Text(n).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true) }
         }
@@ -126,8 +126,8 @@ struct GuideEditor: View {
     }
     private var out: GuideStore.Out? { guides.out(city) }
     private var live: Bool { out?.live == true }
-    /// Without Pro one city can be out; this would be the second.
-    private var second: Bool { !pro.active && guides.out.contains { $0.live && $0.city.caseInsensitiveCompare(city) != .orderedSame } }
+    /// Without Pro there's one city; this would be the second.
+    private var second: Bool { !pro.active && guides.out.contains { $0.city.caseInsensitiveCompare(city) != .orderedSame } }
 
     var body: some View {
         let all = ready ? guides.draft(city) : []
@@ -247,7 +247,7 @@ struct GuideEditor: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             Text(p.line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            if let o = p.order { Text("Order the \(o)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+            if let o = p.order { Text("Order: \(o)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
             if let n = p.note { Text(n).font(.system(.subheadline)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
@@ -328,7 +328,7 @@ private struct GuidePreview: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 GuidePage(shown: GuideShown(title: GuideEditor.title(session.user?.displayName, city), intro: guides.choices(city).intro, places: places,
-                                            local: Dictionary(places.compactMap { p in p.photoId.flatMap(PhotoSync.shared.file).map { (p.key, $0) } }, uniquingKeysWith: { a, _ in a })))
+                                            local: Dictionary(places.compactMap { p in p.photoId.flatMap(GuideStore.file).map { (p.key, $0) } }, uniquingKeysWith: { a, _ in a })))
                 Text("Anyone with the link sees this page and nothing else. When you went and who with are never on it.")
                     .font(.system(.footnote)).foregroundStyle(Ember.ink3).fixedSize(horizontal: false, vertical: true)
             }

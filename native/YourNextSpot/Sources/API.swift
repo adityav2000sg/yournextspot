@@ -313,9 +313,18 @@ final class Session: NSObject, ObservableObject {
         // What you said in onboarding goes up now; otherwise your account's copy comes down.
         Dietary.shared.adopt(r.user)
         await Store.shared.pullEverything()
+        // A sign-in's answer leaves out who joined through you (your perks), so the whole profile is asked for too.
+        Task { await refresh() }
     }
 
-    func save(_ u: MeUser?) {
+    func save(_ new: MeUser?) {
+        var u = new
+        // Only GET /me counts these. The answer to a changed setting leaves them out: the ones we have stay.
+        if let was = user, was.id == u?.id {
+            if u?.invitedCount == nil { u?.invitedCount = was.invitedCount }
+            if u?.ledCount == nil { u?.ledCount = was.ledCount }
+            if u?.signIns == nil { u?.signIns = was.signIns }
+        }
         user = u
         // The founder's card starts in the Scoville finish; the switch on Friends still turns it off.
         if u?.founder == true, u?.edition == nil, UserDefaults.standard.object(forKey: InviteLadder.finishKey) == nil {

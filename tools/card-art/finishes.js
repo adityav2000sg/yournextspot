@@ -18,3 +18,22 @@ const F=[
 {key:'first',title:'First Edition',name:'First Edition',mode:2,dark:1,satin:['#B0705E','#CB8F7E','#E9BBA9','#FFF0E8'],plate:['#E3B5A6','#D4A192'],front:['#A5121E','#C21A28','#E23A3A'],back:['#7E0C18','#B0141F'],ink:'#34090C',sub:'#5E2620'},
 {key:'scoville',title:'',name:'Scoville',mode:0,plate:['#8A0C12','#3A040A'],front:['#FF3A22','#FF7A2A','#FFD88A'],back:['#C4141C','#FF5A2A'],ink:'#FFF3E8',sub:'#F2A88E'},
 ];
+// Chili Pro: the same card made solid. metal = shadow, body, light, glint; front and back are the C's, solid too.
+const PRO={
+explorer:{metal:['#070D04','#0F1A07','#1B2C0C','#5E7D35'],front:['#5FB51E','#A8E02E','#F2F27A'],back:['#2C6A12','#8CC026']},
+cafe:{metal:['#150B03','#2A1605','#472809','#96662A'],front:['#E8761A','#FFAE2E','#FFE39A'],back:['#8A420C','#E0922A']},
+street:{metal:['#2A040A','#4C0810','#780F18','#B8443C'],front:['#E3202A','#FF5A2E','#FFC06A'],back:['#8E0F1C','#E8402E']},
+cocktail:{metal:['#1A040C','#330815','#560F24','#A8475F'],front:['#F0336E','#FF6A5A','#FFC27A'],back:['#9A1240','#F0527A']},
+gem:{metal:['#02130C','#052619','#0A4029','#327F5E'],front:['#0FA860','#4FD98A','#D6FFC2'],back:['#0A5E38','#2EB872']},
+night:{metal:['#0A0507','#170A0E','#2B1017','#83505A'],front:['#D81E46','#FF4A62','#FFB49A'],back:['#7A0C28','#D8304E']},
+ritual:{metal:['#150C07','#28180E','#432A19','#8C6646'],front:['#A8622E','#E0A25E','#FFE6C2'],back:['#6A3E20','#B8783E']},
+connoisseur:{metal:['#070605','#12100B','#221E14','#7A6A42'],front:['#A07A2E','#E0BC68','#FFF0C6'],back:['#5A4418','#A8843A']},
+globetrotter:{metal:['#200706','#3E100B','#681E12','#B05A3A'],front:['#F0466E','#FF7A4A','#FFC46A'],back:['#A02A34','#F0603E']},
+loyalist:{metal:['#1E050C','#390A17','#5C1226','#A25A50'],front:['#B87258','#EBB496','#FFECDC'],back:['#7E4030','#C08468']},
+critic:{metal:['#1C1C1F','#35353A','#505057','#787880'],front:['#8A8A92','#CFCFD6','#FFFFFF'],back:['#4A4A50','#9A9AA2']},
+enthusiast:{metal:['#7E1606','#B0300F','#D2481A','#CF5A24'],front:['#FFA03A','#FFD86A','#FFF6D2'],back:['#D8641E','#FFB04A']},
+newcomer:{metal:['#C6B39F','#DECDBA','#F3E8DB','#FFFFFF'],front:['#E0302E','#FF6A4A','#FFA27A'],back:['#B81E24','#F0705A'],dark:1},
+brunch:{metal:['#B98243','#D9A661','#F2CD93','#FFF4DC'],front:['#E8541A','#FF8A22','#FFC040'],back:['#B83C0E','#F0782A'],dark:1},
+aesthete:{metal:['#B4ADA9','#CFC9C5','#EBE6E2','#FFFFFF'],front:['#FF6E9C','#FF9E6E','#5CD09A'],back:['#D04A7A','#58C090'],dark:1},
+scoville:{metal:['#2E0308','#5A070D','#8E1014','#C9482C'],front:['#FF3A22','#FF7A2A','#FFD88A'],back:['#C4141C','#FF5A2A']},
+};

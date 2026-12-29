@@ -3,6 +3,8 @@
 const KINDS = {
   // The card itself (5:7), as the app draws it; the words go on top in the app.
   card: { w: 360, h: 504 },
+  // The same card, solid, for Chili Pro.
+  cardpro: { w: 360, h: 504, pro: true },
   // Apple Wallet on iOS 27 shows x 19 to 339 of this, all of its height, and lays its own panel over it from y 340 down,
   // so the art is the panel's colour by then. The C fills the space between the logo's line (y 11 to 33) and the panel.
   poster: { w: 358, h: 448, o: { foot: 0.26, glowFoot: 0.075, end: 0.75, r: 0.327, width: 0.217, cx: 0.504, cy: 0.41 } },
@@ -21,6 +23,7 @@ function onCream(f) {
 const onDark = (f) => f.mode === 0 ? f : Object.assign({}, f, { mode: 0, satin: null, plate: ['#241310', '#0D0908'], glow: 0.7 });
 window.render = (key, kind, scale) => {
   const k = KINDS[kind]; let f = F.find(x => x.key === key);
+  if (k.pro) f = Object.assign({}, f, PRO[key], { mode: 2, satin: null, dark: PRO[key].dark });
   if (k.cream) f = onCream(f); if (k.dark) f = onDark(f);
   return cardArt(f, k.w * scale, k.h * scale, k.o).toDataURL('image/png');
 };

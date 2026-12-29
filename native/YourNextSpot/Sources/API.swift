@@ -238,7 +238,7 @@ struct MeUser: Codable, Equatable {
     var minVersion: String?
     /// The ways in to this account: apple, google, email. nil from a server that doesn't say yet.
     var signIns: [String]?
-    /// Your founding number: the 142nd person on Chili is No. 0142. nil from an older server.
+    /// The order you joined in. Kept, not shown (memberNumberText). nil from an older server.
     var memberNo: Int?
     /// What people can find you by, when you've picked one.
     var username: String?
@@ -272,13 +272,14 @@ final class Session: NSObject, ObservableObject {
 
     var signedIn: Bool { user != nil || AppConfig.demo }
 
-    /// "No. 0142": your founding number, four digits, for the Chili card, Passport and share cards. nil when unknown.
+    /// "No. 0001", for share cards: only Chili's founder has a number that shows. Everyone's joining number stays on the
+    /// server (memberNo), but nobody else is numbered.
     var memberNumberText: String? {
         #if DEBUG
         if let n = Launch.value("-memberNo").flatMap(Int.init) { return Self.memberNumber(n) }
         #endif
-        if AppConfig.demo { return Self.memberNumber(142) }
-        return user?.memberNo.map(Self.memberNumber)
+        guard let user, user.founder == true, user.memberNo == 1 else { return nil }
+        return Self.memberNumber(1)
     }
 
     static func memberNumber(_ n: Int) -> String { "No. " + String(format: "%04d", n) }

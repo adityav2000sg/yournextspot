@@ -160,16 +160,8 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         // Some spots are on Apple Maps only in Arabic, and Apple finds nothing for an English spelling of them. Ask it
         // again with the likely Arabic ones, and keep what sounds like the name typed.
         if text.count >= 4, !namedNearby, SpotNames.arabicSpoken(lat: point.latitude, lng: point.longitude) {
-            let around = MKCoordinateRegion(center: point, span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
-            let spellings = SpotNames.arabicSpellings(expanded)
-            let found = await withTaskGroup(of: (Int, [MKMapItem]).self) { group in
-                for (i, s) in spellings.enumerated() { group.addTask { (i, await self.run(s, region: around)) } }
-                var out: [Int: [MKMapItem]] = [:]
-                for await (i, items) in group { out[i] = items }
-                return spellings.indices.flatMap { out[$0] ?? [] }
-            }
+            let hits = await inArabic(expanded, near: point).filter(close)
             guard text == query.trimmingCharacters(in: .whitespaces) else { return }
-            let hits = found.filter { SpotNames.sounds($0.name ?? "", like: expanded) && close($0) }
             if !hits.isEmpty {
                 all = Self.merged(hits + all)
                 namedNearby = true
@@ -339,6 +331,20 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         request.pointOfInterestFilter = Self.nearFilter
         nearbyItems = Self.merged(Self.clean((try? await MKLocalSearch(request: request).start().mapItems) ?? []))
         loading = false
+    }
+
+    /// Spots Apple lists only in Arabic, by an English spelling of the name. Nothing where signs aren't in Arabic.
+    func inArabic(_ name: String, near c: CLLocationCoordinate2D) async -> [MKMapItem] {
+        guard SpotNames.arabicSpoken(lat: c.latitude, lng: c.longitude) else { return [] }
+        let around = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.5))
+        let spellings = SpotNames.arabicSpellings(name)
+        let found = await withTaskGroup(of: (Int, [MKMapItem]).self) { group in
+            for (i, s) in spellings.enumerated() { group.addTask { (i, await self.run(s, region: around)) } }
+            var out: [Int: [MKMapItem]] = [:]
+            for await (i, items) in group { out[i] = items }
+            return spellings.indices.flatMap { out[$0] ?? [] }
+        }
+        return found.filter { SpotNames.sounds($0.name ?? "", like: name) }
     }
 
     /// Free-text search around a point.

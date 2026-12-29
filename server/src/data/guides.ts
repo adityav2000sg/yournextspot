@@ -1,3 +1,5 @@
+import { LOCAL_ROWS } from "./locals.js";
+
 /**
  * The lists that vouch for a place: published guides and awards, latest editions. Names, ranks and a link back only;
  * no reviews or descriptions are copied. One line per place: "rank|name|city" (rank may be blank), city as people say it.
@@ -10,6 +12,8 @@ export type GuideList = {
   group?: string;
   /** How much a place on this list should count: awards and the 50 Best lists highest, a magazine round-up less. */
   weight: number;
+  /** Where locals go (data/locals.ts). Vouches for a pick, but isn't a list to tick off, so it earns no creds. */
+  local?: boolean;
   /** How a place on it is described: "No. 9 on Asia's 50 Best Bars 2026". */
   line: (rank?: number, award?: string) => string;
   rows: string;
@@ -20,7 +24,7 @@ const ranked = (label: string) => (rank?: number) => (rank ? `No. ${rank} on ${l
 const starLine = (guide: string) => (stars?: number) =>
   `${stars === 3 ? "Three" : stars === 2 ? "Two" : "One"} MICHELIN star${stars === 1 ? "" : "s"}, ${guide}`;
 
-export const GUIDE_LISTS: GuideList[] = [
+const AWARDS: GuideList[] = [
   {
     id: "asia-bars-2026", kind: "bar", label: "Asia's 50 Best Bars 2026", year: 2026, weight: 3,
     url: "https://www.the50.com/stories/News/asias-50-best-bars-2026-the-list-revealed.html",
@@ -405,27 +409,103 @@ export const GUIDE_LISTS: GuideList[] = [
     id: "world-coffee-2026", kind: "coffee", label: "the World's 100 Best Coffee Shops 2026", year: 2026, weight: 3,
     url: "https://danielfooddiary.com/2026/02/19/worldsbestcoffee/",
     line: ranked("the World's 100 Best Coffee Shops 2026"),
-    // Only shops whose city is certain; the list itself names countries.
-    rows: `2|Tim Wendelboe|Oslo
+    // Full list with cities: https://www.theatlasindex.com/awards/the-worlds-100-best-coffee-shops/ (43, 59, 69, 74 and 75 left out: unsure).
+    rows: `1|Onyx Coffee Lab|Rogers
+2|Tim Wendelboe|Oslo
+3|Alquimia Coffee|San Salvador
 4|Only Coffee Project|Sydney
 5|Toby's Estate Coffee Roasters|Sydney
 6|Apartment Coffee|Singapore
 7|Gota Coffee Experts|Vienna
 8|Story of Ono|Kuala Lumpur
+8|Story of Ono|Petaling Jaya
 9|Tropicalia Coffee|Bogotá
 10|Tanat|Paris
+11|FANKØR/Fankor|Quito
+12|Arcane Estate Coffee|New York
+13|Beta Coffee|Sydney
+14|Nomadic Specialty Coffee/Nomadic|Cairo
 15|Nemesis Coffee|Vancouver
+16|Nomad Frutas Selectas|Barcelona
+17|Kafi Wasi Café Tostaduría/Kafi Wasi|Arequipa
+18|Benchmark Coffee|Sharjah
 19|Hola Coffee|Madrid
+20|BlendIn Coffee Club|Sugar Land
+21|Holaste! Specialty Coffee/Holaste|Puerto Natales
 22|Momos Coffee|Busan
+23|Monotono Specialty Coffee/Monotono|Lima
+24|Ult Coffee/Ult|Osaka
+25|El Injerto|Guatemala City
+26|Three Monkeys Coffee|Cusco
 27|Proud Mary Coffee|Melbourne
 28|Koffee Mameya Kakeru|Tokyo
-29|Coffee Anthology|Melbourne
+29|Coffee Anthology|Brisbane
+30|7g Roaster|Vila Nova de Gaia
+31|Espresso Alchemy|Hong Kong
+32|Coffeewerk + Press|Galway
+33|Typica Café/Typica|La Paz
 34|Yardstick|Makati
+35|Histórico|San Cristóbal de las Casas
+36|Coffee Sind|Taipei
+37|DeLafinca Specialty Coffee/DeLaFinca|Managua
+38|Ottoman Coffee House|Glasgow
+39|Casa Canela|Caracas
+40|Espresso Lab Microroasters/Espresso Lab|Cape Town
+41|Seven Mystery|Toronto
 42|Faro|Rome
-54|Single O|Sydney
-63|Ditta Artigianale|Florence
+44|Harvest Coffee|Doha
+45|Origen Tostadores de Café|Lima
+46|Keep Coffee Roastery/Keep Coffee|Kaohsiung
+47|Meet Lab Coffee|Istanbul
+48|Mulano Coffee Shop|Piñas
+49|La Cabra|Copenhagen
+50|Birch Coffee/Birch|Portree
+51|Ruli Coffee|Seoul
+52|Atte for Coffee|Antigua Guatemala
+53|Single O|Sydney
+54|Rubia Coffee Roasters|Kigali
+55|Bob Coffee Lab|Bucharest
+56|Unfiltered Coffee|Dublin
+57|Tomorrow Coffee Roasters|Taichung
+58|Ca Passe Crème|Lausanne
+60|43.12 Coffee|Varna
+61|Fika & Co. Cafe|Bangkok
+62|Ditta Artigianale|Milan
+63|Café Nativo|Tegucigalpa
+64|Caferatto|Manizales
+65|Kross Coffee Roasters|Chania
+66|Prevail Coffee|Montgomery
+67|MOK Coffee/MOK|Brussels
+68|Azura The Coffee Company/Azura|Muscat
+70|The Golden Pig|San Pedro Sula
+71|Little Victories Coffee|Ottawa
+72|Push x Pull/Push Pull|Portland
+73|Galani Coffee|Addis Ababa
+76|Café de Reyes|Quetzaltenango
+77|Savaya Coffee Market/Savaya Coffee|Tucson
+78|Coffee Stopover Black|Taichung
+79|Fuku|Amsterdam
+80|The Miners Coffee/The Miners|Prague
+81|Cupping Café|São Paulo
+82|Coffea Guatemala|Antigua Guatemala
 83|D·Origen Coffee Roasters|Barcelona
-95|Metric|Chicago`,
+84|Coffee Stain|Kuala Lumpur
+85|The Dude Specialty Coffee|Skopje
+86|Story and Soil Coffee|Hartford
+87|Exploradores/Exploradores de Café|Mexico City
+88|The Folks|Lisbon
+89|Casa Barista & Co./Casa Barista|Santo Domingo
+90|Cypher Urban Roastery/Cypher|Dubai
+91|Cafetano Coffee Roasters/Cafetano|Tegucigalpa
+92|Coffee Five|Rio de Janeiro
+93|Kima Coffee|Málaga
+94|Negro|Buenos Aires
+95|Metric|Chicago
+96|El Terrible Juan Café/El Terrible Juan|Guadalajara
+97|Flat White Specialty Coffee|Doha
+98|Cafeoteca|San José
+99|Surry Hills Coffee|Buenos Aires
+100|Vacation Coffee|Melbourne`,
   },
   {
     id: "apac-coffee-2026", kind: "coffee", label: "Asia Pacific's 100 Best Coffee Shops 2026", year: 2026, weight: 2.5,
@@ -2840,7 +2920,7 @@ export const GUIDE_LISTS: GuideList[] = [
 1|POTONG|Bangkok
 1|Nusara|Bangkok
 1|Le Du|Bangkok
-1|80/20|Bangkok
+1|80 20|Bangkok
 1|Bo.lan|Bangkok
 1|R-Haan|Bangkok
 1|Nahm|Bangkok
@@ -3852,3 +3932,122 @@ export const GUIDE_LISTS: GuideList[] = [
 |Stay Gold|Singapore`,
   },
 ];
+
+/** The world's old institutions, each known for one dish: everyday places, so they count as local. */
+const LEGENDS: GuideList = {
+  id: "tasteatlas-legends", kind: "restaurant", label: "TasteAtlas' 100 legendary restaurants", year: 2026, weight: 2.5, local: true,
+  url: "https://www.tasteatlas.com/best/legendary-restaurants",
+  line: () => "On TasteAtlas' 100 legendary restaurants",
+  rows: `|La Fonda del Tío|Bariloche
+|Don Julio|Buenos Aires
+|El Cuartito|Buenos Aires
+|Güerrín|Buenos Aires
+|St. Peter Stiftskulinarium|Salzburg
+|Figlmüller|Vienna
+|Chez Léon|Brussels
+|Ćevabdžinica Željo/Željo|Sarajevo
+|Bolinha|São Paulo
+|Mocotó|São Paulo
+|La Banquise|Montreal
+|Schwartz's Deli/Schwartz's|Montreal
+|Quanjude Roast Duck/Quanjude|Beijing
+|Mak's Noodle|Hong Kong
+|Restaurante Fernando/Fernando's|Macau
+|La Puerta Falsa|Bogotá
+|Café Imperial|Prague
+|Koshary Abou Tarek/Abou Tarek|Cairo
+|Sobhy Kaber|Cairo
+|E Pellicci/E. Pellicci|London
+|Goddards at Greenwich|London
+|Poppies Fish and Chips/Poppies|London
+|Rules Restaurant/Rules|London
+|Brasserie Georges|Lyon
+|Au Pied de Cochon|Paris
+|Bouillon Chartier|Paris
+|Le Procope|Paris
+|Le Relais de l'Entrecôte|Paris
+|Früh am Dom|Cologne
+|Hofbräuhaus München/Hofbräuhaus|Munich
+|O Thanasis|Athens
+|Strofi|Athens
+|Gundel|Budapest
+|Peter Cat|Kolkata
+|Paragon Restaurant/Paragon|Kozhikode
+|Tunday Kababi|Lucknow
+|Gulati|New Delhi
+|Karim's|New Delhi
+|Warung Mak Beng|Sanur
+|Trattoria della Gigina|Bologna
+|Trattoria Mario|Florence
+|Antica Trattoria della Pesa|Milan
+|Gino e Toto Sorbillo/Sorbillo|Naples
+|The Ancient Pizzeria by Michele/L'Antica Pizzeria da Michele/Da Michele|Naples
+|Trattoria da Nennella/Da Nennella|Naples
+|Pizzeria Starita a Materdei/Starita|Naples
+|Felice a Testaccio|Rome
+|Da Enzo al 29|Rome
+|Trattoria Al Gazzettino|Venice
+|Antica Bottega del Vino|Verona
+|Bannai Shokudo|Kitakata
+|Sapporo Beer Garden|Sapporo
+|Okonomiyaki Mizuno/Mizuno|Osaka
+|Jabri Restaurant/Jabri|Amman
+|The Carnivore/Carnivore|Nairobi
+|Senoji Kibininė|Trakai
+|Karne Garibaldi|Guadalajara
+|Café de Tacuba|Mexico City
+|El Cardenal|Mexico City
+|Los Panchos|Mexico City
+|El Rey del Cabrito|Monterrey
+|Caesar's|Tijuana
+|Bolsi|Asunción
+|El Bolivariano|Lima
+|Cafe Adriatico|Manila
+|Pod Aniolami/Pod Aniołami|Krakow
+|Stary Dom|Warsaw
+|Adega das Gravatas|Lisbon
+|Laurentina Restaurante/Laurentina - O Rei do Bacalhau/Laurentina|Lisbon
+|Café Santiago|Porto
+|Tri Šešira|Belgrade
+|Jumbo Seafood|Singapore
+|Tosokchon|Seoul
+|7 Portes|Barcelona
+|Can Culleretes|Barcelona
+|El Faro de Cádiz|Cádiz
+|Sobrino de Botín/Restaurante Botín|Madrid
+|Casa Alberto|Madrid
+|Casa Labra|Madrid
+|El Pimpi|Málaga
+|Gandarias/Taberna Gandarias|San Sebastián
+|El Rinconcillo|Seville
+|Swiss Chuchi|Zürich
+|Zeughauskeller|Zürich
+|Thipsamai|Bangkok
+|Uludağ Kebapçısı Cemal & Cemil Usta/Uludağ Kebapçısı|Bursa
+|İmam Çağdaş|Gaziantep
+|Hacı Abdullah Lokantası|Istanbul
+|Union Oyster House|Boston
+|82 Queen|Charleston
+|Hyman's Seafood|Charleston
+|Musso & Frank Grill|Los Angeles
+|Joe's Stone Crab|Miami Beach
+|Antoine's Restaurant/Antoine's|New Orleans
+|Commander's Palace|New Orleans
+|Mother's Restaurant/Mother's|New Orleans
+|Katz's Delicatessen|New York
+|Tadich Grill|San Francisco
+|Skylight Inn/The Skylight Inn|Ayden
+|Phở Gia Truyền Bát Đàn/Phở Bát Đàn|Hanoi`,
+};
+
+/** data/locals.ts as lists. One publisher's lists for a city share a group, so they count as one voice. */
+const LOCALS: GuideList[] = LOCAL_ROWS.trim().split("\n").map((row, i) => {
+  const [kind, city, type, by, url, names] = row.split("|");
+  return {
+    id: `local-${i}`, group: `local-${by}-${city}`, kind: kind as GuideKind, label: by, year: 2026, url, weight: 2, local: true,
+    line: () => `A ${type === "classic" ? "local classic" : "city favourite"}, from ${by}`,
+    rows: names.split(";").map((n) => `|${n}|${city}`).join("\n"),
+  };
+});
+
+export const GUIDE_LISTS: GuideList[] = [...AWARDS, LEGENDS, ...LOCALS];

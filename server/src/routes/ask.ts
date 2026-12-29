@@ -116,7 +116,7 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
     }
     if (city) for (const g of guideFor(city, kind ?? undefined)) {
       if (want && !isKind({ name: g.name }, want)) continue;
-      inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight) });
+      inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight), everyday: g.everyday });
     }
     return { inputs, mine };
   };
@@ -124,7 +124,7 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
   /** Best first, without anywhere they disliked, or have been when they want somewhere new. */
   const rank = (inputs: PlanInput[], mine: { customName: string | null; verdict: number | null }[], near: { lat: number; lng: number } | null) => {
     // Starred tables lead only when they want somewhere special. Otherwise two at most lead, and none show when it should be cheap.
-    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" ? 6 : 2).filter((s) => {
+    const spots = buildPlan(inputs, mine.filter((v) => (v.verdict ?? 3) <= 2 || f.isNew).map((v) => v.customName ?? ""), f.price === "special" ? 6 : 2, f.price !== "special").filter((s) => {
       if (f.price === "cheap" && isStarred(s)) return false;
       // Google says it's the wrong price, or it can't be placed when they asked for near here.
       if (prices.get(brandKey(s.name)) === false) return false;

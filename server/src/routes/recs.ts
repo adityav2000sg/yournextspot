@@ -512,7 +512,8 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
 
     let score = qualityScore({ rating: g?.rating, count: g?.count, reputation: t?.reputation, buzz: bz ? 1 + bz.score : 0, peers });
     if (c.website) score += 0.3;
-    if (gv) score += gv.weight;
+    // Where locals go counts nearly as much as an award, so the two take turns at the top.
+    if (gv) score += gv.everyday ? Math.max(2.5, gv.weight) : gv.weight;
     if (fv) score += 2 + 0.5 * Math.min(2, fv.length - 1);
     if (loved >= MIN_PEERS) score += 1 + 0.25 * Math.min(4, loved - MIN_PEERS);
     if (iv) score += 1.5;
@@ -756,7 +757,7 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
     const n = new Set(g.items).size;
     if (n >= MIN_PEERS) inputs.push({ name: g.place.name, kind: g.place.experience, place: g.place, vote: { kind: "chili", line: `Loved by ${n} people on Chili` }, weight: 6 + Math.min(3, n / 3) });
   }
-  for (const g of guideFor(city)) inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight) });
+  for (const g of guideFor(city)) inputs.push({ name: g.name, kind: g.kind, vote: { kind: "guide", line: g.line, source: g.source, ...(g.url ? { url: g.url } : {}) }, weight: 4 + Math.min(3, g.weight), everyday: g.everyday });
   if (country && dishes.length) {
     // A friend who loved a place here and had that dish. Only friends who share their visits, never a "just me" one.
     const friends = await sharingFriends(userId);
@@ -859,7 +860,7 @@ recsRouter.get("/recs/guide", requireAuth, async (req, res) => {
   const kind = String(req.query.kind ?? "");
   const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 60) || 60));
   const places = guideFor(city, ["bar", "restaurant", "coffee"].includes(kind) ? kind : undefined).slice(0, limit);
-  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, ...p }) => p) });
+  res.json({ city, covered: places.length > 0, cities: guideCities().length, places: places.map(({ weight: _w, everyday: _e, local: _l, lead: _d, ...p }) => p) });
 });
 
 /**

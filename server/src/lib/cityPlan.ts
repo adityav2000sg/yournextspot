@@ -1,5 +1,5 @@
 import { GUIDE_CITY_PLACES } from "../data/guideCityPlaces.js";
-import { cityKey, guideFor } from "./guide.js";
+import { cityKey, guideFor, takeTurns } from "./guide.js";
 import { brandKey, metres, type MatchPlace } from "./placeMatch.js";
 
 /**
@@ -23,7 +23,7 @@ export type PlanSpot = {
   /** A dish the person loves that this place is a good bet for, so the phone can put it at dinner. */
   dish?: string;
 };
-export type PlanInput = { name: string; kind: string; place?: MatchPlace | null; hint?: { lat: number; lng: number }; vote: PlanVote; weight: number; dish?: string };
+export type PlanInput = { name: string; kind: string; place?: MatchPlace | null; hint?: { lat: number; lng: number }; vote: PlanVote; weight: number; dish?: string; /** Somewhere people go on a normal day, not an award. */ everyday?: boolean };
 
 const kindFor = (k: string): PlanKind => (k === "coffee" || k === "cafe" ? "coffee" : k === "bar" ? "bar" : "restaurant");
 
@@ -34,43 +34,56 @@ export const PLAN_LIMIT: Record<PlanKind, number> = { restaurant: 24, coffee: 14
 export const STAR_LIMIT = 7;
 export const isStarred = (s: PlanSpot) => s.votes.some((v) => v.kind === "guide" && /\bMICHELIN stars?\b/.test(v.line)) && !s.votes.some((v) => v.kind === "friend" || v.kind === "chili");
 
-export function buildPlan(inputs: PlanInput[], never: Iterable<string> = [], stars = STAR_LIMIT): PlanSpot[] {
+export function buildPlan(inputs: PlanInput[], never: Iterable<string> = [], stars = STAR_LIMIT, mix = true): PlanSpot[] {
   const no = new Set([...never].map(brandKey).filter(Boolean));
-  const spots = new Map<string, PlanSpot & { top: number }>();
+  const spots = new Map<string, PlanSpot & { top: number; everyday: boolean }>();
   for (const i of inputs) {
     const key = brandKey(i.name);
     if (!key || no.has(key)) continue;
     const cur = spots.get(key);
     if (!cur) {
-      spots.set(key, { name: i.name, kind: kindFor(i.kind), place: i.place ?? null, ...(i.hint ? { hint: i.hint } : {}), votes: [i.vote], score: i.weight, ...(i.dish ? { dish: i.dish } : {}), top: i.weight });
+      spots.set(key, { name: i.name, kind: kindFor(i.kind), place: i.place ?? null, ...(i.hint ? { hint: i.hint } : {}), votes: [i.vote], score: i.weight, ...(i.dish ? { dish: i.dish } : {}), top: i.weight, everyday: Boolean(i.everyday) });
       continue;
     }
     // A second vote for the same place counts for half: agreement matters, but not as much as who said it.
     cur.score += i.weight / 2;
-    if (i.weight > cur.top) { cur.votes.unshift(i.vote); cur.top = i.weight; } else cur.votes.push(i.vote);
+    if (i.weight > cur.top) { cur.votes.unshift(i.vote); cur.top = i.weight; cur.everyday = Boolean(i.everyday); } else cur.votes.push(i.vote);
     if (!cur.place && i.place) { cur.place = i.place; cur.name = i.name; cur.kind = kindFor(i.kind); }
     if (!cur.hint && i.hint) cur.hint = i.hint;
     if (!cur.dish && i.dish) cur.dish = i.dish;
   }
   const left = { ...PLAN_LIMIT };
   let tables = stars;
-  const best = [...spots.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const people = (s: PlanSpot) => s.votes.some((v) => v.kind === "friend" || v.kind === "chili") || Boolean(s.dish);
+  // On a tie, people come before lists, by name; lists keep their own order, so the higher rank stays first.
+  const best = [...spots.values()].sort((a, b) => b.score - a.score || Number(people(b)) - Number(people(a)) || (people(a) ? a.name.localeCompare(b.name) : 0));
   const spare = new Set(best.filter((s) => isStarred(s) && tables-- <= 0));
-  return [...best.filter((s) => !spare.has(s)), ...spare]
+  // People first. Then awards and everyday places take turns, so a trip is where locals go as well as what critics rate.
+  const main = best.filter((s) => !spare.has(s));
+  const lists = main.filter((s) => !people(s) && s.votes.some((v) => v.kind === "guide")), crowd = main.filter((s) => !people(s) && !lists.includes(s));
+  const mixed = mix ? [...main.filter(people), ...takeTurns(lists, (s) => s.everyday), ...crowd] : main;
+  return [...mixed, ...spare]
     .filter((s) => left[s.kind]-- > 0)
-    .map(({ top: _top, ...s }) => ({ ...s, score: Math.round(s.score * 100) / 100 }));
+    .map(({ top: _top, everyday: _everyday, ...s }) => ({ ...s, score: Math.round(s.score * 100) / 100 }));
 }
 
 export type TripCity = { name: string; country: string; lat: number; lng: number; votes: number };
 /** A friend's favourite counts for three places on a list. */
 const FRIEND_VOTE = 3;
 
+/** Local favourites count a little: how many there are says how many magazines were read, not how good the city is. */
+const LOCAL_VOTES = 5;
+const votesFor = (city: string) => {
+  const places = guideFor(city), local = places.filter((p) => p.local).length;
+  return places.length - local + Math.min(LOCAL_VOTES, local);
+};
+
 /** The cities worth a trip in one country, best first: the guides' cities, and wherever friends loved somewhere. */
 export function tripCities(country: string, friendPlaces: { city: string | null; lat: number | null; lng: number | null }[]): TripCity[] {
   const cc = country.toUpperCase(), out = new Map<string, TripCity>();
   for (const row of GUIDE_CITY_PLACES.trim().split("\n")) {
     const [name, c, lat, lng] = row.split("|");
-    if (c === cc) out.set(cityKey(name), { name, country: cc, lat: Number(lat), lng: Number(lng), votes: guideFor(name).length });
+    if (c === cc) out.set(cityKey(name), { name, country: cc, lat: Number(lat), lng: Number(lng), votes: votesFor(name) });
   }
   for (const p of friendPlaces) {
     if (!p.city || p.lat == null || p.lng == null) continue;

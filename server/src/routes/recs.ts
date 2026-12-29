@@ -18,7 +18,9 @@ import {
 } from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
 import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
+import { langFrom } from "../lib/pushText.js";
 import { slidingWindow } from "../lib/rateLimit.js";
+import { votesIn } from "../lib/voteText.js";
 
 /**
  * Smart picks for Recommend me and Surprise me. The phone sends nearby candidates (Apple Maps, free) and a summary
@@ -782,7 +784,7 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
       }
     });
   }
-  res.set("Cache-Control", "private, no-store").json({ city, friendCount: fav.friends, crowd, dishes, spots: buildPlan(inputs, mine.map((v) => v.customName ?? "")) });
+  res.set("Cache-Control", "private, no-store").json({ city, friendCount: fav.friends, crowd, dishes, spots: votesIn(buildPlan(inputs, mine.map((v) => v.customName ?? "")), langFrom(req.headers["accept-language"])) });
 });
 
 /**

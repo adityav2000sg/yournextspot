@@ -1,6 +1,6 @@
 import { GUIDE_CITY_PLACES } from "../data/guideCityPlaces.js";
 import { cityKey, guideFor } from "./guide.js";
-import { brandKey, type MatchPlace } from "./placeMatch.js";
+import { brandKey, metres, type MatchPlace } from "./placeMatch.js";
 
 /**
  * The city guide (Chili Pro): the places worth a trip's time in one city, best first, each with the vote behind it.
@@ -79,4 +79,12 @@ export function tripCities(country: string, friendPlaces: { city: string | null;
     else out.set(k, { name: p.city, country: cc, lat: p.lat, lng: p.lng, votes: FRIEND_VOTE });
   }
   return [...out.values()].sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name)).slice(0, 12);
+}
+
+/** The guides' cities around a spot, nearest first, for when the city they asked about has no votes. */
+export function citiesNear(at: { lat: number; lng: number }, within: number, not = ""): { name: string; country: string; lat: number; lng: number; metres: number }[] {
+  return GUIDE_CITY_PLACES.trim().split("\n").map((row) => {
+    const [name, country, lat, lng] = row.split("|");
+    return { name, country, lat: Number(lat), lng: Number(lng), metres: metres(at, { lat: Number(lat), lng: Number(lng) }) };
+  }).filter((c) => c.metres <= within && cityKey(c.name) !== cityKey(not)).sort((a, b) => a.metres - b.metres);
 }

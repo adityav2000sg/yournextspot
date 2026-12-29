@@ -3,10 +3,10 @@ import SwiftUI
 
 // MARK: - 25% off the first year of Pro for bringing three new friends
 //
-// The server says whether it's on, how many have joined and how many of its hundred places are left, and once it's earned
+// The server says whether it's on, how many have joined and whether there's still a place (how many is ours to know: Boss, never say it), and once it's earned
 // gives a link of one's own to Apple's sheet, which shows the exact price. Chili can't know that price in every country, so it
 // never writes one. A day it's shown is a day without a rating request (ProNudge): the two must never look like a trade.
-// See it: -demo -friendsOffer 2 (joined so far), or 3 for earned.
+// See it: -demo -friendsOffer 2 (joined so far), 3 for earned, or 4 for earned with no link yet.
 
 @MainActor
 final class FriendsOffer: ObservableObject {
@@ -19,7 +19,7 @@ final class FriendsOffer: ObservableObject {
     func load() async {
         #if DEBUG
         if let n = Launch.value("-friendsOffer").flatMap(Int.init) {
-            state = State(live: true, need: 3, joined: n, left: 61, redeemUrl: n >= 3 ? "https://apps.apple.com/redeem" : nil); return
+            state = State(live: true, need: 3, joined: n, left: 61, redeemUrl: n == 3 ? "https://apps.apple.com/redeem" : nil); return
         }
         #endif
         guard !AppConfig.demo, API.token != nil, let me = Session.shared.user?.id else { state = nil; return }
@@ -31,10 +31,14 @@ final class FriendsOffer: ObservableObject {
 
     /// Theirs to use: Apple's sheet, at the lower price.
     var redeem: URL? { Pro.shared.active || state?.live != true ? nil : state?.redeemUrl.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } }
+    /// Three have joined, but Apple's link for them isn't there yet: it's promised, and asked for again at the next opening.
+    var coming: Bool { !Pro.shared.active && redeem == nil && state?.live == true && (state?.joined ?? 0) >= (state?.need ?? .max) }
+    /// Any of it on screen.
+    var shows: Bool { redeem != nil || coming || underway != nil }
     /// Still on the way: how many of how many, while there's a place left.
-    var underway: (joined: Int, need: Int, left: Int)? {
+    var underway: (joined: Int, need: Int)? {
         guard !Pro.shared.active, let s = state, s.live, redeem == nil, let need = s.need, let joined = s.joined, let left = s.left, left > 0, joined < need else { return nil }
-        return (joined, need, left)
+        return (joined, need)
     }
 }
 
@@ -69,14 +73,17 @@ struct FriendsOfferRow: View {
                     row(String(localized: "Three friends. A quarter off."), String(localized: "Your first year of Pro is 25% off. Pick it up here."), 3, 3)
                 }
                 .buttonStyle(.row).accessibilityIdentifier("friendsOffer.earned")
+            } else if offer.coming {
+                row(String(localized: "You've earned it."), String(localized: "Your 25% off is on its way."), 3, 3)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("friendsOffer.coming")
             } else if let o = offer.underway {
                 row(String(localized: "\(o.need - o.joined) more friends and your first year of Pro is 25% off."),
-                    String(localized: "For the first 100 people to bring three. \(o.left) left."), o.joined, o.need)
+                    String(localized: "Friends who are new to Chili count."), o.joined, o.need)
                     .accessibilityElement(children: .combine).accessibilityIdentifier("friendsOffer.underway")
             }
         }
-        .onAppear { if offer.redeem != nil || offer.underway != nil { ProNudge.shared.discountShown() } }
-        .onChange(of: offer.redeem != nil || offer.underway != nil) { _, on in if on { ProNudge.shared.discountShown() } }
+        .onAppear { if offer.shows { ProNudge.shared.discountShown() } }
+        .onChange(of: offer.shows) { _, on in if on { ProNudge.shared.discountShown() } }
         // The card around it asks the server (InviteLadder): with nothing to show yet, nothing here would ever appear and ask.
         .fullScreenCover(isPresented: $picking) { ChiliProView(from: .other) }
     }

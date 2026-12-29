@@ -21,6 +21,8 @@ final class ProNudge: ObservableObject {
 
     /// This opening of Chili is for something else.
     private var taken = false, looked = false, shown = false
+    /// This opening has had its one thing: the others leave it alone.
+    private(set) var used = false
     private var left: Date?, tapped = false, opening = 0
     private let d = UserDefaults.standard
     private init() {}
@@ -36,7 +38,7 @@ final class ProNudge: ObservableObject {
 
     func opened(calm here: @escaping () -> Bool) {
         // Tapped from the background, `taken` can come before this: only a visit that's really over starts a new one.
-        if let l = left { left = nil; if Date.now.timeIntervalSince(l) >= ProTiming.away { looked = false; shown = false; opening += 1 } else { return } }
+        if let l = left { left = nil; if Date.now.timeIntervalSince(l) >= ProTiming.away { looked = false; shown = false; used = false; opening += 1 } else { return } }
         guard !looked else { return }
         looked = true
         Task { await look(opening, here) }
@@ -46,8 +48,12 @@ final class ProNudge: ObservableObject {
         let started = Date.now
         try? await Task.sleep(for: .seconds(1))
         if tapped { await showTapped(); return }
+        // The two questions Chili asks once ever go first, or with one of these at every opening they'd never get a turn.
+        if await onceFirst() { return }
         #if DEBUG
         if let v = Launch.value("-proNudge") {
+            guard !taken else { return }
+            used = true
             if v == "offer" { await Pro.shared.loadPlans(); offering = true } else { ending = Week(ends: .now + 47 * 3600, renews: v == "renewing") }
             return
         }
@@ -65,6 +71,7 @@ final class ProNudge: ObservableObject {
         if let w = week, let n = ProTiming.reminder(ends: w.ends, renews: w.renews, now: .now) {
             guard reminded != mark(w, n), calm() else { return }
             reminded = mark(w, n)
+            used = true
             ending = w
             return
         }
@@ -79,15 +86,24 @@ final class ProNudge: ObservableObject {
         switch now {
         case .offer:
             guard Pro.shared.canBuy else { return }
+            used = true
             offering = true
         case .rate:
             guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return }
             // Apple decides whether it shows, and never says.
+            used = true
             ReviewAsk.asked()
             AppStore.requestReview(in: scene)
         case nil: break
         }
         seen = ProTiming.next(seen, did: now)
+    }
+
+    /// "Been out with friends before?" or the photo question is still to come, so this opening is theirs (YourNextSpotApp asks them).
+    private func onceFirst() async -> Bool {
+        let past = PastVisits.shared
+        if past.mayOffer { await past.load(); if !past.open.isEmpty { return true } }
+        return !AppConfig.demo && Store.shared.visits.contains { !$0.photoFiles.isEmpty } && PhotoShareAsk.due(Session.shared.user)
     }
 
     // MARK: Offering

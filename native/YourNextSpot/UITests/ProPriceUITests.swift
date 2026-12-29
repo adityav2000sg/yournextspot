@@ -99,4 +99,18 @@ final class ProPriceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '25% off'")).firstMatch.exists, "The discount shows with the server's switch off")
     }
+    /// The invite card in Friends: on the way, earned, and nothing at all with the server's switch off.
+    @MainActor func testTheFriendsDiscountInFriends() throws {
+        let any = app.descendants(matching: .any)
+        for (args, id) in [(["-friendsOffer", "2"], "friendsOffer.underway"), (["-friendsOffer", "3"], "friendsOffer.earned"), (["-friendsOffer", "4"], "friendsOffer.coming"), ([], "")] {
+            app.terminate()
+            app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-tab", "friends"] + args + extra; app.launch()
+            let invite = app.staticTexts["Bring friends, get perks"]
+            for _ in 0..<14 where !(invite.exists && invite.isHittable) { app.swipeUp() }
+            XCTAssertTrue(invite.isHittable, "No invite card"); app.swipeUp(velocity: .slow)
+            XCTAssertFalse(any.matching(NSPredicate(format: "label CONTAINS '100' OR label CONTAINS '61'")).firstMatch.exists, "Tells how many places there are")
+            if id.isEmpty { XCTAssertEqual(any.matching(NSPredicate(format: "identifier BEGINSWITH 'friendsOffer.'")).count, 0, "The discount shows with the server's switch off") }
+            else { XCTAssertTrue(any[id].firstMatch.waitForExistence(timeout: 8), "No row for \(id)"); look("d3 \(id)") }
+        }
+    }
 }

@@ -64,6 +64,14 @@ final class PastVisits: ObservableObject {
 
     var offered: Bool { UserDefaults.standard.bool(forKey: Self.offeredKey) }
 
+    /// Still to be offered, to someone it's for. (-pastOffer: in the demo too, every time.)
+    var mayOffer: Bool {
+        #if DEBUG
+        if AppConfig.demo { return Launch.has("-pastOffer") }
+        #endif
+        return !AppConfig.demo && API.token != nil && Session.shared.user != nil && !offered
+    }
+
     /// The one-time sheet: shown, and remembered as shown, however it's closed.
     func offer() {
         UserDefaults.standard.set(true, forKey: Self.offeredKey)

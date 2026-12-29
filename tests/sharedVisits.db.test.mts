@@ -411,3 +411,34 @@ test("a link opened before the visit is saved: their name is on the sender's vis
     assert.deepEqual((await a.visits())[0].withNames, ["Cleo Ong"]);
   } finally { await t.done(); }
 });
+
+test("a bill typed by somebody who never saw there was one doesn't replace it", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Wee"), cleo = await t.join("Cleo Ong"), ben = await t.join("Ben Ong");
+    await t.befriend(a, cleo); await t.befriend(a, ben);
+    await a.log("n1");
+    const bill = { currency: "S$", total: 180, mode: "amount", parts: [{ userId: a.id, value: 80 }, { userId: cleo.id, value: 60 }, { userId: ben.id, value: 40 }] };
+    const one = (await a.tag("n1", { friendIds: [cleo.id, ben.id], guests: [], bill, takenOff: [], namesOff: [] })).outing;
+    const of = async (p: typeof a) => (await p.call("GET", `/outings/${one.id}`)).outing.bill;
+    // Asked, nothing about the bill. Said yes: the form opens on it.
+    assert.equal((await cleo.waiting()).invites[0].bill, undefined);
+    assert.equal((await cleo.call("POST", `/outings/${one.id}/accept`)).outing.bill.total, 180);
+    assert.equal((await ben.waiting()).invites[0].bill, undefined);
+    // Typed without having seen it (no internet when the form opened).
+    await cleo.log("c1", { outingId: one.id });
+    const mine = { currency: "AED", total: 90, mode: "even", parts: [{ userId: a.id }, { userId: cleo.id }, { userId: ben.id }] };
+    const sent = { friendIds: [a.id, ben.id], guests: [], bill: mine, newBill: true, takenOff: [], namesOff: [] };
+    assert.equal((await cleo.tag("c1", sent)).billKept, true);
+    assert.equal((await of(a)).total, 180); assert.equal((await of(cleo)).total, 180);
+    // Seen, and changed on purpose.
+    assert.equal((await cleo.tag("c1", { ...sent, newBill: undefined })).billKept, undefined);
+    assert.equal((await of(a)).total, 90);
+    // No bill yet: the first one goes on, and the same one sent again is fine.
+    await a.log("n2", { visitDate: nextDay });
+    const two = (await a.tag("n2", { friendIds: [cleo.id], guests: [], takenOff: [], namesOff: [] })).outing;
+    await cleo.log("c2", { outingId: two.id, visitDate: nextDay });
+    const first = { ...sent, friendIds: [a.id], bill: { ...mine, parts: [{ userId: a.id }, { userId: cleo.id }] } };
+    for (let i = 0; i < 2; i++) { const r = await cleo.tag("c2", first); assert.equal(r.billKept, undefined); assert.equal(r.outing.bill.total, 90); }
+  } finally { await t.done(); }
+});

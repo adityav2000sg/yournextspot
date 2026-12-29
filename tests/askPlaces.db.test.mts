@@ -42,9 +42,9 @@ test("places to go come from friends, three people or more, and the lists, and n
   const users = await Promise.all(names.map((displayName, n) => prisma.user.create({ data: { email: `${id}-${n}@example.com`, displayName, shareVisits: n !== 2 } })));
   const [me, asha, pat, sam, lee, kim] = users;
   const log = (u: { id: string }, name: string, over = {}) => prisma.visitEntry.create({ data: { userId: u.id, customName: name, customCategory: "restaurant" as const, city, lat: 10, lng: 10, verdict: 5, visitDate: new Date("2026-06-01"), ...over } });
-  const ask = async (over: Partial<AskFilters>, body = {}) => {
-    const r = await fetch(url, { method: "POST", headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}`, "content-type": "application/json" }, body: JSON.stringify({ filters: { ...none, ...over }, city, ...body }) });
-    return { status: r.status, ...((await r.json()) as { spots: { name: string; been: boolean; votes: { kind: string; line: string }[] }[]; unproven: string[]; crowd: boolean }) };
+  const ask = async (over: Partial<AskFilters>, body = {}, lang = "en") => {
+    const r = await fetch(url, { method: "POST", headers: { authorization: `Bearer ${signToken({ userId: me.id, email: me.email })}`, "content-type": "application/json", "accept-language": lang }, body: JSON.stringify({ filters: { ...none, ...over }, city, ...body }) });
+    return { status: r.status, ...((await r.json()) as { spots: { name: string; been: boolean; votes: { kind: string; line: string }[] }[]; unproven: string[]; crowd: boolean; nearby: { city: string; country: string } | null }) };
   };
   try {
     for (const f of [asha, pat]) await prisma.friendship.create({ data: { requesterId: me.id, addresseeId: f.id, status: "accepted" } });
@@ -71,6 +71,16 @@ test("places to go come from friends, three people or more, and the lists, and n
     assert.equal((await ask({ intent: "safety" })).status, 400);
     assert.equal((await ask({}, { city: "" })).status, 400);
     const tokyo = await ask({ kind: "bar" }, { city: "Tokyo", country: "JP" });
+    assert.equal(tokyo.nearby, null);
+    const pl = await ask({ dishes: ["ramen"], party: 8 }, {}, "pl-PL,pl;q=0.9");
+    assert.deepEqual([pl.spots[0].votes[0].line, pl.spots[1].votes[0].line, pl.unproven], ["Asha poleca stąd: ramen", "Uwielbiane w Chili przez 3 osoby", ["stolik na 8"]]);
+    // Nothing in a small town: the closest city that can answer the same question, and only if it can.
+    const village = { city: `Village ${id}`, country: "IT", lat: 43.6, lng: 11.4 };
+    const near = await ask({ kind: "restaurant" }, village);
+    assert.deepEqual([near.spots, near.nearby], [[], { city: "Florence", country: "IT" }]);
+    assert.equal((await ask({ kind: "restaurant" }, { ...near.nearby, lat: 43.77, lng: 11.25 })).spots.length, 6);
+    assert.equal((await ask({ dishes: ["xiaolongbao of nowhere"] }, village)).nearby, null);
+    assert.equal((await ask({ kind: "restaurant" }, { city: "Atlantis", lat: 0, lng: -30 })).nearby, null);
     assert.ok(tokyo.spots.length > 0 && tokyo.spots.every((s) => s.votes[0].kind === "guide"));
   } finally {
     await prisma.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });

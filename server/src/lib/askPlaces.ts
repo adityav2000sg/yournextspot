@@ -1,5 +1,7 @@
 import type { AskFilters } from "./askChili.js";
 import { visitDishes } from "./dishes.js";
+import type { Lang } from "./pushText.js";
+import { tableFor } from "./voteText.js";
 
 /**
  * Ask Chili, "somewhere to go": which visits are about what was asked, and the words to ask Google's crowd with.
@@ -52,6 +54,6 @@ export function priceFits(level: string | undefined, price: AskFilters["price"])
 }
 
 /** What was asked for that no vote speaks to, in their own words, so the phone can say "check with them first". */
-export function unproven(f: AskFilters): string[] {
-  return [...f.diets, ...f.vibes, ...(f.party > 4 ? [`a table for ${f.party}`] : [])];
+export function unproven(f: AskFilters, l: Lang = "en"): string[] {
+  return [...f.diets, ...f.vibes, ...(f.party > 4 ? [tableFor(f.party, l)] : [])];
 }

@@ -107054,6 +107054,35 @@
           }
         }
       }
+    },
+    "That photo couldn't be added. Try another.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo añadir esa foto. Prueba con otra."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para adicionar essa foto. Tente outra."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não deu para adicionar essa foto. Experimenta outra."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się dodać tego zdjęcia. Spróbuj z innym."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -340,11 +340,10 @@ struct VisitConversation: View {
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 16)
-                EmberHairline()
+                Hairline()
             }
             ForEach(list) { c in
-                row(c)
-                EmberHairline()
+                row(c).lineBelow()
             }
             composer
         }
@@ -365,6 +364,7 @@ struct VisitConversation: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
+            .words()
             Spacer(minLength: 0)
         }
         .padding(.vertical, 12)

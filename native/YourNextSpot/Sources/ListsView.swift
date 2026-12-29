@@ -29,7 +29,7 @@ struct SaveToListSheet: View {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                                Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
                                 Text("Name it, and \(place.name) goes straight in").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(4).minimumScaleFactor(0.75)
                             }
                             Spacer()
@@ -127,6 +127,7 @@ struct ListRow: View {
                     Text(name).font(Typo.headline)
                     Text(progress?.line ?? String(localized: "\(count) spots")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
+                .words()
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .scaledFont(24, cap: 1.35).foregroundStyle(on ? Ember.yes : Ember.ring)
@@ -230,10 +231,12 @@ struct ListDetailView: View {
                               reason: isHitList ? reasons.reason(p) : nil)
         if selecting {
             SelectableRow(on: picked.contains(p.id), toggle: { toggle(p.id) }) { row }
+                .lineBelow(!last)
                 .transition(.opacity)
         } else {
         ZoomLink(value: Route.place(p)) { row }
         .buttonStyle(.row)
+        .lineBelow(!last)
         .swipeRow("list-\(p.id)", [
             .share { sharing = ShareCardContent.make(place: p, visit: store.visits(at: p).first, store: store) },
             .addToList { saving = p },
@@ -245,7 +248,6 @@ struct ListDetailView: View {
             Button("Remove from \(name)", systemImage: "minus.circle") { remove(p, from: name) }
         }
         }
-        if !last { EmberHairline() }
     }
 
     var body: some View {
@@ -429,7 +431,7 @@ struct ListSpotRow: View {
                 if let done { ticked(done) }
                 if gone { ClosedForGoodLabel() } else if done == nil { facts }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             EmberChevron()
         }
         // Closed for good: still there (you may want the memory), but dimmed.

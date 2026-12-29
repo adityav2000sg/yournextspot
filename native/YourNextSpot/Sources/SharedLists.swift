@@ -35,7 +35,7 @@ struct ListEditorsSheet: View {
                                     HStack(spacing: 16) {
                                         Avatar(friend: f, size: 40)
                                         Text(f.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .frame(maxWidth: .infinity, alignment: .leading).words()
                                         Image(systemName: picked.contains(f.id) ? "checkmark.circle.fill" : "circle")
                                             .scaledFont(24).foregroundStyle(picked.contains(f.id) ? Ember.kicker : Ember.ink3)
                                             .contentTransition(.symbolEffect(.replace))

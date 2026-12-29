@@ -314,7 +314,7 @@ struct CrewsSection: View {
                     Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                     Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).words()
                 EmberChevron()
             }
             .padding(.vertical, 12)
@@ -630,7 +630,7 @@ struct CrewView: View {
                         Text(item.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text(rowLine(item, c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading).words()
                 }
                 .padding(.vertical, 12)
                 .contentShape(Rectangle())

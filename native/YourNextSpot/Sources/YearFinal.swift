@@ -118,7 +118,7 @@ struct YearFinalView: View {
                     }
                     .buttonStyle(.row)
                     .disabled(tapped != nil)
-                    if i < run.contenders.count - 1 { EmberHairline() }
+                    .lineBelow(i < run.contenders.count - 1)
                 }
             }
         }
@@ -138,7 +138,7 @@ struct YearFinalView: View {
                                 Text(verbatim: "\(i + 1)").typo(i == 0 ? .large : .title)
                                     .foregroundStyle(i == 0 ? Ember.ember : Ember.ink2)
                             }
-                            if i < d.picks.count - 1 { EmberHairline() }
+                            .lineBelow(i < d.picks.count - 1)
                         }
                     }
                 }
@@ -154,7 +154,7 @@ struct YearFinalView: View {
                 Text(p.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75).multilineTextAlignment(.leading)
                 Text(line.filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             trailing()
         }
         .padding(.vertical, 12)

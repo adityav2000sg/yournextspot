@@ -416,12 +416,12 @@ struct FriendVisitView: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Image(systemName: r.0).font(.system(.subheadline)).foregroundStyle(Ember.ink2).frame(width: 22)
-                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        Text(r.1).font(.system(.subheadline)).foregroundStyle(Ember.ink2).words()
                         Spacer(minLength: 12)
                         Text(r.2).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.trailing)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
-                    if i < rows.count - 1 { Hairline().padding(.leading, 48) }
+                    .lineBelow(i < rows.count - 1)
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))

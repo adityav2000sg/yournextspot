@@ -515,17 +515,18 @@ struct MySpotsView: View {
             ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                 if selecting {
                     SelectableRow(on: ticked.contains(r.id), toggle: { toggle(r.id) }) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
+                        .lineBelow(i < rows.count - 1)
                         .transition(.opacity)
                 } else {
                 ZoomLink(value: Route.place(r.place)) { row(r, number: numbered ? i + 1 : nil, gutter: gutter) }
                     .buttonStyle(.row)
+                    .lineBelow(i < rows.count - 1)
                     // A spot is every visit to it, so there's no delete here: that lives on each visit.
                     .swipeRow("spot-\(r.id)", [
                         .share { sharing = ShareCardContent.make(place: r.place, visit: store.visits(at: r.place).first, store: store) },
                         .addToList { saving = r.place },
                     ])
                 }
-                if i < rows.count - 1 { EmberHairline() }
             }
         }
     }
@@ -548,16 +549,17 @@ struct MySpotsView: View {
                 ForEach(Array(day.visits.enumerated()), id: \.element.id) { i, v in
                     if selecting {
                         SelectableRow(on: ticked.contains(v.id), toggle: { toggle(v.id) }) { visitRow(v, dated: day.title.isEmpty) }
+                            .lineBelow(i < day.visits.count - 1)
                             .transition(.opacity)
                     } else {
                     ZoomLink(value: Route.place(v.place)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
+                        .lineBelow(i < day.visits.count - 1)
                         .swipeRow("visit-\(v.id)", [
                             .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
                             .addToList { saving = v.place },
                             .delete { withAnimation(Weight.settle) { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } },
                         ])
                     }
-                    if i < day.visits.count - 1 { EmberHairline() }
                 }
             }
         }
@@ -589,7 +591,7 @@ struct MySpotsView: View {
                         .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             EmberChevron()
         }
         .padding(.vertical, 12)
@@ -631,7 +633,7 @@ struct MySpotsView: View {
                             .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).words()
                 EmberChevron()
             }
         }

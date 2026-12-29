@@ -107,7 +107,7 @@ struct FriendListRow: View {
                 Text(row.friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Text(Self.line(row)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             if s.sharing {
                 Text("\(s.spots) spots").font(.system(.subheadline)).monospacedDigit()
                     .foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()

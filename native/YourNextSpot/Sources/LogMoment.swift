@@ -27,6 +27,8 @@ struct MomentView: View {
     @State private var cover: String?
     @State private var added: [String] = []
     @State private var picking = false
+    /// The last photo you picked couldn't be opened or saved.
+    @State private var failed = false
     @ScaledMetric(relativeTo: .body) private var artHeight: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
 
     private enum Stage: Int, Comparable {
@@ -80,7 +82,14 @@ struct MomentView: View {
         .preferredColorScheme(.dark)
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         // Apple's picker in a sheet of its own. SwiftUI's .photosPicker rebuilt this cover as it opened, and closed with it.
-        .sheet(isPresented: $picking) { OnePhoto { data in picking = false; if let data { Task { await add(data) } } }.ignoresSafeArea() }
+        .sheet(isPresented: $picking) { OnePhoto { picked in
+            picking = false
+            switch picked {
+            case .none: break
+            case .failed: withAnimation(Weight.fade) { failed = true }
+            case .photo(let data): Task { await add(data) }
+            }
+        }.ignoresSafeArea() }
         .task { await play() }
     }
 
@@ -221,6 +230,10 @@ struct MomentView: View {
                 pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
             }
             .buttonStyle(.row)
+            if failed {
+                Text("That photo couldn't be added. Try another.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12).transition(.opacity)
+            }
         }
     }
     @ViewBuilder private func pair(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {
@@ -269,8 +282,11 @@ struct MomentView: View {
     }
 
     private func add(_ data: Data) async {
-        guard let img = await PhotoLoad.image(data) else { return }
-        guard let file = await Task.detached(priority: .userInitiated, operation: { Photos.save(img) }).value else { return }
+        withAnimation(Weight.fade) { failed = false }
+        guard let img = await PhotoLoad.image(data), let file = await Task.detached(priority: .userInitiated, operation: { Photos.save(img) }).value else {
+            withAnimation(Weight.fade) { failed = true }
+            return
+        }
         var v = store.visits.first { $0.id == visit.id } ?? visit
         v.photoFiles.append(file)
         store.log(v, rankPosition: nil)
@@ -334,10 +350,16 @@ struct MomentView: View {
         return VStack(spacing: 4) {
             Text("\(n)").typo(.large).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(n)))
                 .offset(x: inkShift(s.n))
-            Text(s.words(s.n).trimmingCharacters(in: CharacterSet.letters.inverted)).font(.system(.subheadline)).opacity(0.9)
+            Text(Self.label(s.words(s.n), n: s.n)).font(.system(.subheadline)).opacity(0.9)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(s.words(s.n))
+    }
+    /// "7 in Washington, D.C." without its number: "in Washington, D.C."
+    private static func label(_ words: String, n: Int) -> String {
+        var t = words
+        for d in [n.formatted(), "\(n)"] { if let r = t.range(of: d) { t.removeSubrange(r); break } }
+        return t.trimmingCharacters(in: .whitespaces)
     }
     /// A 1 carries more empty room on one side than the other: moved so the digits you see are what's centred.
     private func inkShift(_ n: Int) -> CGFloat {
@@ -368,9 +390,9 @@ struct MomentView: View {
         .background {
             // The foot of the light, darkened with the rest of the screen for a Never.
             let foot = visit.rating == .never ? place.experience.deep.mix(with: .black, by: 0.2) : place.experience.deep
-            // Whatever scrolls under it has faded out completely before it reaches the button.
+            // Whatever scrolls under it has faded out completely 8 points before it reaches the button.
             VStack(spacing: 0) {
-                LinearGradient(colors: [foot.opacity(0), foot], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                LinearGradient(stops: [.init(color: foot.opacity(0), location: 0), .init(color: foot.opacity(0.85), location: 0.6), .init(color: foot, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 24)
                 foot
             }
                 .ignoresSafeArea()
@@ -474,9 +496,11 @@ struct MomentView: View {
     }
 }
 
-/// Apple's photo picker, one picture. Hands back its data, or nil when it's closed without one.
+/// Apple's photo picker, one picture.
 private struct OnePhoto: UIViewControllerRepresentable {
-    var done: (Data?) -> Void
+    /// Closed without one, one that wouldn't open, or its data.
+    enum Picked { case none, failed, photo(Data) }
+    var done: (Picked) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var c = PHPickerConfiguration()
@@ -487,12 +511,13 @@ private struct OnePhoto: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ v: PHPickerViewController, context: Context) {}
     final class Coordinator: NSObject, PHPickerViewControllerDelegate {
-        let done: (Data?) -> Void
-        init(done: @escaping (Data?) -> Void) { self.done = done }
+        let done: (Picked) -> Void
+        init(done: @escaping (Picked) -> Void) { self.done = done }
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            guard let p = results.first?.itemProvider, p.hasItemConformingToTypeIdentifier("public.image") else { done(nil); return }
+            guard let p = results.first?.itemProvider else { done(.none); return }
+            guard p.hasItemConformingToTypeIdentifier("public.image") else { done(.failed); return }
             let done = self.done
-            p.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in DispatchQueue.main.async { done(data) } }
+            p.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in DispatchQueue.main.async { done(data.map { .photo($0) } ?? .failed) } }
         }
     }
 }

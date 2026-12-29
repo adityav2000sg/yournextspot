@@ -109,7 +109,7 @@ struct ListPickerSheet: View {
                     Button { naming = true } label: {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
-                            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
                             Spacer()
                         }
                         .padding(.vertical, 12)

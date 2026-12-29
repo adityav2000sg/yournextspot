@@ -211,7 +211,7 @@ struct WalletRow: View {
                 Text("Chili card").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Text(types.current?.title ?? String(localized: "Your eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             if added || card.inWallet {
                 Label("In Wallet", systemImage: "checkmark.circle.fill").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
             } else if let pass = card.pass {

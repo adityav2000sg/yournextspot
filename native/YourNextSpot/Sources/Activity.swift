@@ -140,8 +140,7 @@ struct ActivityView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let items, !items.isEmpty {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                        if i > 0 { EmberHairline() }
-                        row(a).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
+                        row(a).lineAbove(i > 0).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
                     }
                 } else if items != nil {
                     Text("Nothing yet. Likes, comments and friend requests show up here.")
@@ -182,7 +181,7 @@ struct ActivityView: View {
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).words()
                 if opening == a.id {
                     ProgressView().tint(Ember.ink3)
                 } else if fresh.contains(a.id) {
@@ -269,7 +268,6 @@ struct FriendFeedView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, v in
-                    if i > 0 { EmberHairline() }
                     HStack(spacing: 0) {
                         ZoomLink(value: Route.friendVisit(v)) { CompactVisitRow(visit: v, showName: true) }
                             .buttonStyle(.row)
@@ -285,6 +283,7 @@ struct FriendFeedView: View {
                             .buttonStyle(.circle(.light))
                             .accessibilityHint("Opens \(TasteMatch.first(v.friend.name))'s take and its comments")
                     }
+                    .lineAbove(i > 0)
                     .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))
                 }
                 if failed {

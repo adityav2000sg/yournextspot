@@ -1134,7 +1134,6 @@ struct ImportHistoryView: View {
                 if !landed.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(Array(landed.prefix(5).enumerated()), id: \.offset) { i, l in
-                            if i > 0 { Hairline().padding(.leading, 16) }
                             HStack(spacing: 12) {
                                 PlaceThumb(place: l.place, size: CGSize(width: 96, height: 96), corner: 10).frame(width: 44, height: 44).clipped()
                                 VStack(alignment: .leading, spacing: 4) {
@@ -1142,10 +1141,12 @@ struct ImportHistoryView: View {
                                     Text([l.place.area, l.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
                                         .font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
                                 }
+                                .words()
                                 Spacer(minLength: 8)
                                 Text(l.note).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                             }
-                            .padding(.horizontal, 12).frame(minHeight: 64)
+                            .padding(.horizontal, 16).frame(minHeight: 64)
+                            .lineAbove(i > 0)
                         }
                         if landed.count > 5 {
                             Hairline().padding(.leading, 16)

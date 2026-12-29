@@ -30,6 +30,9 @@ Numbers in a column are tabular and right-aligned in a fixed column.
 
 4, 8, 12, 16, 20, 24, 32, 48. The screen margin is 20. A heading is closer to what it heads than to what came before.
 
+Lines between rows start exactly where the row's words start (`.words()` on the words, `.lineBelow()` on the row), or at the row's own left
+edge. Never at a number typed in by hand.
+
 ## Colour
 
 - Flat chili (`Ember.yes`) for the main action and for special moments. No gradient bands, no gradient-filled numbers or words, no glow.

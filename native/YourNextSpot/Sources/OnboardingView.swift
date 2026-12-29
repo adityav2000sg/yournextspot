@@ -605,10 +605,10 @@ private struct NameStep: View {
         }
         VStack(spacing: 0) {
             ForEach(Array(found.enumerated()), id: \.offset) { i, p in
-                if i > 0 { Hairline().padding(.leading, 16) }
                 let on = places.contains { Self.same($0, p) }
                 Button { withAnimation { toggle(p) } } label: { row(p, on: on) }
                     .buttonStyle(.row)
+                    .lineAbove(i > 0)
                     .accessibilityIdentifier("result")
                     .accessibilityAddTraits(on ? .isSelected : [])
             }
@@ -623,7 +623,7 @@ private struct NameStep: View {
                 FullName(p.name).foregroundStyle(Ember.ink)
                 Text(whereabouts(p)).font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").font(.title3).foregroundStyle(on ? Ember.ember : Ember.ink3).accessibilityHidden(true)
         }
         .padding(.horizontal, 8).padding(.vertical, 12).frame(minHeight: 58)

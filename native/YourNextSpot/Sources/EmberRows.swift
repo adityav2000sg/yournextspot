@@ -18,7 +18,7 @@ struct EmberRowLabel<Trailing: View>: View {
                     Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
             trailing()
         }
         .padding(.vertical, 12)
@@ -57,10 +57,34 @@ struct EmberChevron: View {
     }
 }
 
-/// A hairline between rows, starting under the text, not the icon.
-struct EmberHairline: View {
-    var inset: CGFloat = 44
-    var body: some View { Rectangle().fill(Ember.line).frame(height: 1).padding(.leading, inset) }
+// MARK: Lines between rows
+
+/// Where a row's words start, for the line under it.
+private struct WordsStart: PreferenceKey {
+    static let defaultValue: Anchor<CGPoint>? = nil
+    static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) { value = value ?? nextValue() }
+}
+
+extension View {
+    /// Marks a row's words. Its line starts exactly here, whatever sits in front: a picture, a numeral, a tick, at any text size.
+    func words() -> some View { anchorPreference(key: WordsStart.self, value: .topLeading) { $0 } }
+
+    /// The hairline under a row, from where its words start. A row with nothing in front has no mark, and gets the full width.
+    func lineBelow(_ show: Bool = true) -> some View { rowLine(show, .bottom) }
+    /// The same line over a row.
+    func lineAbove(_ show: Bool = true) -> some View { rowLine(show, .top) }
+
+    private func rowLine(_ show: Bool, _ edge: Alignment) -> some View {
+        overlayPreferenceValue(WordsStart.self) { start in
+            if show {
+                GeometryReader { g in
+                    Hairline().padding(.leading, max(0, start.map { g[$0].x } ?? 0))
+                        .frame(maxHeight: .infinity, alignment: edge)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+    }
 }
 
 /// Rows with a hairline between each. Hidden rows leave no gap or double line.
@@ -73,8 +97,7 @@ struct EmberRowGroup<Content: View>: View {
         func body(children: _VariadicView.Children) -> some View {
             VStack(spacing: 0) {
                 ForEach(children) { child in
-                    child
-                    if child.id != children.last?.id { EmberHairline() }
+                    child.lineBelow(child.id != children.last?.id)
                 }
             }
         }

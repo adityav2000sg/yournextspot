@@ -134,8 +134,7 @@ struct SharedListView: View {
             if !places.isEmpty { saveAll }
             LazyVStack(spacing: 0) {
                 ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
-                    row(p)
-                    if i < places.count - 1 { EmberHairline() }
+                    row(p).lineBelow(i < places.count - 1)
                 }
             }
         }
@@ -190,7 +189,7 @@ struct SharedListView: View {
                         Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
                         Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading).words()
                 }
                 .contentShape(Rectangle())
             }

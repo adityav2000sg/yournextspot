@@ -144,7 +144,7 @@ struct FriendOfFriendRow: View {
                     Text(verbatim: "@" + u).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
         }
         return Group {
             if type.isAccessibilitySize {

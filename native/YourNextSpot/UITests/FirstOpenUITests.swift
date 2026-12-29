@@ -1,12 +1,19 @@
 import XCTest
+import StoreKitTest
 
 /// The first open from a new install to tapping round Home: what somebody does in their first minute.
 /// Needs the network (places come from Apple Maps) and a simulator on Dubai time or any city with well-known spots.
 final class FirstOpenUITests: XCTestCase {
     private var app: XCUIApplication!
+    private var store: SKTestSession!
 
-    override func setUp() {
+    override func setUpWithError() throws {
         continueAfterFailure = false
+        // Test prices, so the offer after setup has something to show.
+        store = try SKTestSession(configurationFileNamed: "ChiliPro")
+        store.resetToDefaultState()
+        store.clearTransactions()
+        store.disableDialogs = true
         app = XCUIApplication()
         // TEST_RUNNER_CHILI_ARGS="-appearance 1" runs the same thing in light mode.
         app.launchArguments = ["-freshStart"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
@@ -109,10 +116,82 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rate"].isHittable, "The way on is there with the keyboard up")
     }
 
+    /// Killed on every screen of setup: it comes back to that screen with the places and verdicts kept, and each spot is
+    /// logged once.
+    func testKilledHalfwayComesBackToTheSameScreen() {
+        app.launch()
+        app.buttons["Start my list"].waitThenTap()
+        XCTAssertTrue(app.staticTexts["One is enough to start."].waitForExistence(timeout: 8))
+        for n in ["% Arabica", "Arabian Tea House"] { tapTile(n) }
+        look("named two")
+        comeBack()
+        XCTAssertTrue(app.buttons["rate"].waitForExistence(timeout: 12), "Not back on the places")
+        XCTAssertTrue(app.buttons["Rate these 2"].exists, "The two places are gone")
+        look("back on the places")
+        tapTile("Zuma")
+        app.buttons["rate"].waitThenTap()
+
+        XCTAssertTrue(app.staticTexts["1 of 3"].waitForExistence(timeout: 8))
+        slide()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 8))
+        comeBack()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 12), "Not back on the second verdict")
+        look("back on the second verdict")
+        slide()
+        XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 8))
+        slide()
+
+        app.buttons["seeMap"].waitForIt(15)
+        comeBack()
+        app.buttons["seeMap"].waitThenTap(20)
+        app.buttons["later"].waitForIt()
+        comeBack()
+        XCTAssertTrue(app.staticTexts["Keep your 3 spots."].waitForExistence(timeout: 12), "Not back on the last screen")
+        app.buttons["later"].waitThenTap()
+        // Killed on the offer itself: setup is done, and it doesn't come back.
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "No offer after setup")
+        comeBack()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Home never came")
+        XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "The offer came back")
+        XCTAssertTrue(app.buttons.matching(identifier: "pin").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "pin").count, 3)
+        // Finished: the next open is Home, not setup.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        comeBack()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Setup came back after it was finished")
+    }
+
     // MARK: Steps
 
-    private func finishSetup(_ names: [String], signedIn: Bool = false) {
-        app.buttons["Start my list"].waitThenTap()
+    /// Killed, then opened again the ordinary way.
+    private func comeBack() {
+        sleep(1)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-freshStart" }
+        app.launch()
+    }
+
+    private func look(_ name: String) {
+        if let o = ProcessInfo.processInfo.environment["LOOK_OUT"] { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/\(name.replacingOccurrences(of: " ", with: "-")).png")) }
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+
+    private func tapTile(_ n: String) {
+        let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
+        for i in 0..<8 where !tile.waitForExistence(timeout: i == 0 ? 12 : 2) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(tile.exists, "\(n) isn't among the spots to tap")
+        for _ in 0..<5 where !tile.isHittable { app.swipeUp(velocity: .slow) }
+        tile.tap()
+    }
+
+    private func slide() {
+        let y = 0.86
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y)))
+    }
+
+    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true, start: String = "Start my list") {
+        app.buttons[start].waitThenTap()
         for n in names {
             let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
             // On a small phone the later ones aren't there until you scroll.
@@ -123,7 +202,8 @@ final class FirstOpenUITests: XCTestCase {
         }
         app.buttons["rate"].waitThenTap()
         for i in 1...names.count {
-            XCTAssertTrue(app.staticTexts["\(i) of \(names.count)"].waitForExistence(timeout: 8))
+            // Just the one has no count.
+            if names.count > 1 { XCTAssertTrue(app.staticTexts["\(i) of \(names.count)"].waitForExistence(timeout: 8)) } else { sleep(2) }
             // Far left is Never again, far right is Obsessed.
             let y = 0.86
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y))
@@ -131,6 +211,50 @@ final class FirstOpenUITests: XCTestCase {
         }
         app.buttons["seeMap"].waitThenTap(15)
         app.buttons[signedIn ? "Show me my map" : "later"].waitThenTap()
+        if offered { closeOffer() }
+    }
+
+    /// The one look at Chili Pro after setup: Close is there from the start, and Home is behind it.
+    private func closeOffer() {
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "No offer after setup")
+        let x = app.buttons["Close"].firstMatch
+        XCTAssertTrue(x.exists, "No way to close the offer")
+        look("offer after setup")
+        x.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10), "Home never came after the offer")
+    }
+
+    /// Bought from the offer after setup: the welcome, and Home once it's closed.
+    func testBuyingRightAfterSetup() {
+        app.launch()
+        finishSetup(["% Arabica"], offered: false)
+        app.buttons["Try a week free"].waitThenTap()
+        XCTAssertTrue(app.staticTexts["You're Pro."].waitForExistence(timeout: 20))
+        look("bought after setup")
+        app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10))
+    }
+
+    /// Here because of a friend's link: no offer.
+    func testInviteLinkMeansNoOffer() {
+        app.launch()
+        app.buttons["Start my list"].waitForIt()
+        app.open(URL(string: "yournextspot://invite/TESTCODE")!)
+        sleep(4)
+        look("opened by a link")
+        // Opening a link launches it again, on the arguments it had: a new install that came in by a link.
+        finishSetup(["% Arabica"], offered: false, start: "Join them")
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10), "Home never came")
+        XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "An offer, for somebody a friend invited")
+    }
+
+    /// The App Store isn't answering: straight to Home, not a page with no prices.
+    func testNoPricesMeansNoOffer() {
+        app.launchArguments.append("-proFail")
+        app.launch()
+        finishSetup(["% Arabica"], offered: false)
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10), "Home never came")
+        XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4))
     }
 
     private func noSystemQuestion() {
@@ -148,6 +272,7 @@ final class FirstOpenUITests: XCTestCase {
 }
 
 private extension XCUIElement {
+    func waitForIt(_ t: TimeInterval = 12) { XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came") }
     func waitThenTap(_ t: TimeInterval = 12) {
         XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)

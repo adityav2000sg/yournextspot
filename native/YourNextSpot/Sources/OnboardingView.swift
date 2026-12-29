@@ -34,7 +34,8 @@ enum OnboardStep: String, CaseIterable {
 }
 
 struct OnboardingView: View {
-    var onFinish: () -> Void
+    /// True when they went all the way through, false for "I already have an account" on the first screen.
+    var onFinish: (Bool) -> Void
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
 
@@ -44,6 +45,9 @@ struct OnboardingView: View {
     /// Your verdicts from the rate step, by place.
     @State private var ratings: [String: Rating] = [:]
     @State private var committed = Set<String>()
+    /// Each place's visit, named before it's logged: logging it again after a restart finds it already there.
+    @State private var visitIDs: [String: String] = [:]
+    @State private var finished = false
     @State private var signIn = false
     /// The last beat: the camera pulling back into Home's map before the cover goes.
     @State private var leaving = false
@@ -76,9 +80,16 @@ struct OnboardingView: View {
             guard u != nil else { return }
             signIn = false
             // From the last step, or "I already have an account" on the first: your map comes back from the account.
-            if step == .save { arrive() } else if step == .welcome { finish() }
+            if step == .save { arrive() } else if step == .welcome { finish(false) }
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
+        .onAppear(perform: resume)
+        .onChange(of: step) { keep() }
+        .onChange(of: places) {
+            for p in places where visitIDs[p.id] == nil { visitIDs[p.id] = UUID().uuidString.lowercased() }
+            keep()
+        }
+        .onChange(of: ratings) { keep() }
         .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(300)]) }
         // The city's spots are looked up during the film, so the next screen has them waiting.
         .task { await starter.load(store) }
@@ -118,6 +129,24 @@ struct OnboardingView: View {
         }
     }
 
+    // MARK: Leaving halfway
+
+    /// Closed or killed partway: the same screen again, with the places and verdicts still there.
+    private func resume() {
+        guard !AppConfig.demo, !Launch.has("-step"), step == .welcome, places.isEmpty, let d = SetupDraft.load(), let s = OnboardStep(rawValue: d.step), s != .welcome else { return }
+        places = d.places
+        visitIDs = d.visitIDs
+        ratings = d.ratings.compactMapValues(Rating.init(rawValue:))
+        history = s == .rate ? [.welcome, .name] : [.welcome]
+        step = s
+        // Closed before the phone had finished saving them: only the missing ones go in.
+        if s == .reveal || s == .save { commit() }
+    }
+    private func keep() {
+        guard !AppConfig.demo, !finished, step != .welcome || !places.isEmpty else { return }
+        SetupDraft(step: step.rawValue, places: places, ratings: ratings.mapValues(\.rawValue), visitIDs: visitIDs).save()
+    }
+
     // MARK: Moving around
 
     private func go(_ next: OnboardStep) {
@@ -141,12 +170,12 @@ struct OnboardingView: View {
             let x = (ratings[a.element.id] ?? .goBack).rawValue, y = (ratings[b.element.id] ?? .goBack).rawValue
             return x != y ? x > y : a.offset < b.offset
         }.map(\.element)
-        for p in ordered where committed.insert(p.id).inserted && !AppConfig.demo {
+        for p in ordered where committed.insert(p.id).inserted && !AppConfig.demo && !store.visits.contains(where: { $0.id == visitIDs[p.id] }) {
             // Each kind ranks apart, country by country.
             let shelf = p.experience.rawValue + "|" + store.countryKey(p)
             let position = rankedNext[shelf, default: 0]
             rankedNext[shelf] = position + 1
-            let v = Visit(id: UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
+            let v = Visit(id: visitIDs[p.id] ?? UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
                           rating: ratings[p.id] ?? .goBack, rank: nil, vibes: [], answers: [:], note: "", with: [])
             _ = store.log(v, rankPosition: position)
             RateQueue.shared.remove(p)
@@ -177,15 +206,17 @@ struct OnboardingView: View {
         withAnimation(.easeInOut(duration: 0.9)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
-            finish()
+            finish(true)
         }
     }
 
-    private func finish() {
+    private func finish(_ through: Bool) {
+        SetupDraft.clear()
+        finished = true
         SetupSteps.reached(.done)
         Retention.schedule(spots: store.spotCount)
         CheckIn.schedule(visits: store.visits, spots: store.spotCount)
-        onFinish()
+        onFinish(through)
     }
 
     /// For `-demo -onboarding -step X`: fill in what the earlier steps would have produced.
@@ -195,6 +226,18 @@ struct OnboardingView: View {
         places = Array(store.visits.map(\.place).filter { (!DemoSpots.singapore || $0.city == "Singapore") && seen.insert($0.id).inserted }.prefix(3))
         for (p, r) in zip(places, [Rating.obsessed, .goBack, .obsessed]) { ratings[p.id] = r }
     }
+}
+
+/// What you'd said when setup was left halfway. On this phone only, gone once you're in.
+private struct SetupDraft: Codable {
+    var step: String
+    var places: [Place]
+    var ratings: [String: Int]
+    var visitIDs: [String: String]
+    private static let key = "setup.draft"
+    static func load() -> SetupDraft? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(SetupDraft.self, from: $0) } }
+    func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: Self.key) } }
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
 }
 
 // MARK: - 1. The film, then the way in
@@ -375,6 +418,10 @@ private struct NameStep: View {
                         .padding(.horizontal, 4)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
+                    if places.isEmpty {
+                        Text("One is enough to start.").font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 4).padding(.top, -10).transition(.opacity)
+                    }
                 }
                 slots
                 if !full { field.transition(.opacity) }
@@ -605,6 +652,7 @@ private struct RateStep: View {
     @Binding var ratings: [String: Rating]
     var next: () -> Void
     @State private var i = 0
+    @State private var opened = false
     @State private var moving: Task<Void, Never>?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -641,6 +689,8 @@ private struct RateStep: View {
             .dynamicTypeSize(...(UIScreen.main.bounds.height < 700 ? DynamicTypeSize.xxxLarge : .accessibility2))
             .id(p.id)
             .transition(.opacity)
+            // Back after leaving halfway: on to the first one without a verdict.
+            .onAppear { if !opened { opened = true; i = pool.firstIndex { ratings[$0.id] == nil } ?? 0 } }
         }
     }
 
@@ -887,8 +937,8 @@ private struct SignInSheet: View {
 #else
 /// The App Clip opens straight onto a game: it has no first open.
 struct OnboardingView: View {
-    var onFinish: () -> Void
-    var body: some View { Color.clear.onAppear(perform: onFinish) }
+    var onFinish: (Bool) -> Void
+    var body: some View { Color.clear.onAppear { onFinish(false) } }
 }
 #endif
 

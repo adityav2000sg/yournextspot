@@ -54,6 +54,13 @@ enum InviteWaiting {
     }
 }
 
+/// Came in on somebody's link before setup was done (RootView.waitForLater): no offer at the end of it.
+enum ByLink {
+    private static let key = "setup.byLink"
+    static func note() { if !UserDefaults.standard.bool(forKey: "onboarded") { UserDefaults.standard.set(true, forKey: key) } }
+    static var came: Bool { UserDefaults.standard.bool(forKey: key) }
+}
+
 /// What a crew link leads to, before you say yes. No sign-in needed.
 struct CrewLinkInfo: Decodable, Equatable {
     struct Crew: Decodable, Equatable { let name: String; let count: Int }

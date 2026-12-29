@@ -500,6 +500,9 @@ struct SurpriseReveal: View {
     @State private var skipped: Set<String> = []
     @State private var run = 0
     @State private var haptics = RevealHaptics()
+    /// Out of free picks: the offer first, and once bought, straight on to what was asked for.
+    @State private var offering = false
+    @State private var then: (() -> Void)?
     /// The whole screen fades in over what's under it, and out again: never a slide.
     @State private var shown = false
 
@@ -516,6 +519,13 @@ struct SurpriseReveal: View {
                              paused: stage != .tunnel && stage != .exit)
                     .opacity(stage == .tunnel || stage == .exit ? 1 : 0)
                     .animation(.easeOut(duration: 0.45), value: stage)
+            }
+            // Tap anywhere during the reveal to skip to the spot. A layer of its own: on the whole page, VoiceOver took the X
+            // to be as big as the screen.
+            if stage == .tunnel {
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { skip() }
+                    .accessibilityElement().accessibilityLabel("Skip").accessibilityAddTraits(.isButton)
+                    .accessibilityAction { skip() }
             }
             if stage == .result, let pick {
                 ResultCard(pick: pick, votes: votes, onGo: { go(pick.place) }, onOpen: { open(pick.place) },
@@ -534,25 +544,42 @@ struct SurpriseReveal: View {
             .accessibilityLabel("Close")
             .padding(.horizontal, Theme.margin).padding(.top, 8)
         }
-        // Tap anywhere during the reveal to skip to the spot.
-        .contentShape(Rectangle())
-        .onTapGesture { if stage == .tunnel { skip() } }
-        .accessibilityAction(named: "Skip") { if stage == .tunnel { skip() } }
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
         .alwaysDarkScreen()
         .statusBarHidden(stage == .tunnel || stage == .exit)
         .onAppear {
             guard run == 0 else { return }
-            // The pull-in starts from exactly what was on screen, so the cover can appear at once without a seam.
-            if !reduceMotion { snapshot = WormholeView.screen() }
-            if snapshot != nil { shown = true } else { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
-            #if DEBUG
-            if Launch.has("-surpriseResult") { snapshot = nil; start(length: 0); return }
-            #endif
-            start(length: 1.9)
+            guard Pro.shared.canPick else { offer { appear() }; return }
+            appear()
         }
+        #if !APPCLIP
+        .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true) }
+        #endif
         .onDisappear { haptics.stop() }
+    }
+
+    private func appear() {
+        // The pull-in starts from exactly what was on screen, so the cover can appear at once without a seam.
+        if !reduceMotion { snapshot = WormholeView.screen() }
+        if snapshot != nil { shown = true } else { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
+        #if DEBUG
+        if Launch.has("-surpriseResult") { snapshot = nil; start(length: 0); return }
+        #endif
+        start(length: 1.9)
+    }
+
+    private func offer(_ next: @escaping () -> Void) { then = next; offering = true }
+    private func offered() {
+        let next = then
+        then = nil
+        if Pro.shared.active { next?() } else if !shown { close() }
+    }
+
+    /// On screen, with its vote: that's a pick.
+    private func landed(_ p: Surprise.Pick) {
+        Pro.shared.usedPick(p.place)
+        withAnimation(settle) { stage = .result }
     }
 
     // MARK: Running the reveal
@@ -599,7 +626,7 @@ struct SurpriseReveal: View {
             _ = RecentPick.remember(p)
             guard !reduceMotion, length > 0 else {
                 haptics.thud()
-                withAnimation(settle) { stage = .result }
+                landed(p)
                 return
             }
             // Out through the aperture onto the spot, then the thud as it fills the screen.
@@ -610,7 +637,7 @@ struct SurpriseReveal: View {
                 guard id == run, stage == .exit else { return }
                 haptics.thud()
                 snapshot = nil
-                withAnimation(settle) { stage = .result }
+                landed(p)
             }
         case .nothing(let n):
             nearest = n
@@ -627,6 +654,7 @@ struct SurpriseReveal: View {
     }
 
     private func another(after p: Surprise.Pick) {
+        guard Pro.shared.canPick else { offer { another(after: p) }; return }
         skipped.insert(p.place.id)
         snapshot = nil
         exitLength = 0.7
@@ -690,7 +718,7 @@ struct SurpriseReveal: View {
                     haptics.thud()
                     pick = n.pick; votes = []
                     _ = RecentPick.remember(n.pick)
-                    withAnimation(settle) { stage = .result }
+                    landed(n.pick)
                 } else {
                     close { onSearch?() }
                 }
@@ -734,7 +762,8 @@ private struct ResultCard: View {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 14) {
                         PlaceThumb(place: place, size: CGSize(width: 900, height: 700), corner: 22, hero: true, googleMark: true)
-                            .frame(height: 300)
+                            // A small iPhone: the reason and what follows it stay above the buttons.
+                            .frame(height: UIScreen.main.bounds.height < 700 ? 180 : 300)
                             .frame(maxWidth: .infinity)
                             .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                         VStack(alignment: .leading, spacing: 8) {
@@ -760,6 +789,10 @@ private struct ResultCard: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.top, 16)
+                if Pro.shared.wasLastFree(place) {
+                    Text("That was your last free pick.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).padding(.top, 10)
+                }
             }
             .padding(14)
             .padding(.bottom, 6)

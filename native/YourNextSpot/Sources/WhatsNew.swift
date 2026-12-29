@@ -126,11 +126,54 @@ struct NewsOpening: View {
             }
             .ignoresSafeArea()
         }
-        .task { guide = NewsGuide.yours(store: store, name: session.user?.displayName) ?? .example }
+        .task { if show.features.contains(.guide) { guide = NewsGuide.yours(store: store, name: session.user?.displayName) ?? .example } }
         .task { await start() }
+        .task(id: phase == .background) { await neverStuck() }
         // Opened by the system in the background: it waits until somebody is looking. Then a beat on the logo, because the
         // app is already active while its launch screen is still opening on top.
-        .onChange(of: phase, initial: true) { _, p in if p == .active, clock == nil { clock = NewsClock(at: .now + (still ? 0 : Self.beat)) } }
+        .onChange(of: phase, initial: true) { _, p in
+            #if DEBUG
+            if Launch.has("-newsLate") { return }
+            #endif
+            if p == .active, clock == nil { clock = NewsClock(at: .now + (still ? 0 : Self.beat)) }
+            // Time in another app doesn't count: the film carries on from where it was left.
+            if p == .background { away = away ?? .now } else if let left = away {
+                away = nil; back = .now
+                clock?.wait(Date.now.timeIntervalSince(left), until: .now)
+            }
+        }
+    }
+
+    /// Nobody waits on a logo. Two seconds after the screen is up the film is moving, or Chili opens without it: once more on
+    /// the next open, and if it's late then too, that's it for this version.
+    private func neverStuck() async {
+        guard phase != .background, !progress.moving else { return }
+        try? await Task.sleep(for: .seconds(2))
+        guard !Task.isCancelled, !progress.moving else { return }
+        let d = UserDefaults.standard, late = "whatsnew.late"
+        if d.string(forKey: late) == AppNews.version { seen() } else { d.set(AppNews.version, forKey: late) }
+        close(nil)
+    }
+
+    /// What has really been drawn, kept out of the view's state so noting it never redraws anything.
+    private final class Progress {
+        var moving = false
+        /// Seconds of stalls waited out so far. Capped: on a phone too busy to keep up, the film drops frames instead of stopping.
+        var waited = 0.0
+    }
+    @State private var progress = Progress()
+    @State private var away: Date?
+    @State private var back = Date.distantPast
+
+    private func drew(_ t: Double, after a: Date, at b: Date) {
+        #if DEBUG
+        if Launch.has("-newsSlow") { Thread.sleep(forTimeInterval: 0.2) }
+        #endif
+        if t > 0.3 || skipped != nil { progress.moving = true }
+        let gap = b.timeIntervalSince(a), more = min(gap, 1 - progress.waited)
+        guard gap > 0.12, more > 0, away == nil, back < a else { return }
+        progress.waited += more
+        clock?.wait(more, until: b)
     }
 
     /// The card scene shows your own type, so the title holds for a moment if it's still on its way.
@@ -142,12 +185,10 @@ struct NewsOpening: View {
             return
         }
         guard !typeReady else { return }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await ArchetypeStore.shared.load() }
-            group.addTask { try? await Task.sleep(for: .seconds(2.2)) }
-            await group.next()
-            group.cancelAll()
-        }
+        // On its own, so an answer that never comes holds nothing up: the title is on screen meanwhile.
+        Task { await ArchetypeStore.shared.load() }
+        let until = Date.now + 1.8
+        while types.current == nil, Date.now < until, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
         // Both at once, so no frame is ever drawn at the time that passed while it waited.
         if show.features.first == .card { clock?.resume(from: Self.lead) }
         typeReady = true
@@ -178,8 +219,8 @@ struct NewsOpening: View {
                 skip(t, list, s)
                 lobby(t)
             }
-            // A stall, or a moment in another app, is waited out: the film carries on from the frame it stopped on.
-            .onChange(of: tl.date) { a, b in if b.timeIntervalSince(a) > 0.12 { clock?.wait(b.timeIntervalSince(a), until: b) } }
+            // A stall is waited out, up to a second in all: the film carries on from the frame it stopped on.
+            .onChange(of: tl.date) { a, b in drew(t, after: a, at: b) }
             .onChange(of: list > 1.3) { _, over in if over { done = true; seen() } }
             .sensoryFeedback(trigger: landed(t)) { old, new in
                 new <= old || skipped != nil || still ? nil : new == 1 ? .impact(weight: .heavy, intensity: 0.8) : .impact(flexibility: .soft, intensity: 0.7)
@@ -315,6 +356,7 @@ struct NewsOpening: View {
                 .position(x: s.size.width / 2, y: s.size.height * 0.75 + 37)
                 lobby(t)
             }
+            .onChange(of: t > 0.3, initial: true) { _, on in if on { progress.moving = true } }
         }
         .contentShape(Rectangle())
         .onTapGesture { seen(); close(nil) }

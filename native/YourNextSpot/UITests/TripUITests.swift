@@ -132,7 +132,7 @@ final class TripUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(kept.waitForExistence(timeout: 8)); XCTAssertTrue(kept.label.contains("Rome")); XCTAssertFalse(app.staticTexts["Milan"].exists, "The old one is still there")
         tokyo("t24")
         // Taking it away doesn't give another free one.
-        app.buttons["Not now"].tap(); XCTAssertTrue(kept.waitForExistence(timeout: 8)); kept.press(forDuration: 1.2); app.buttons["Remove trip"].tap()
+        app.buttons["Not now"].tap(); XCTAssertTrue(kept.waitForExistence(timeout: 8)); kept.press(forDuration: 1.2); app.buttons["Cancel trip"].tap()
         XCTAssertTrue(kept.waitForNonExistence(timeout: 6)); sleep(1); shot("t25 removed")
         tokyo("t26")
         app.buttons["See Chili Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came")
@@ -156,10 +156,57 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Trips"].wait(for: \.isSelected, toEqual: true, timeout: 15))
         XCTAssertTrue(app.buttons["See every day"].waitForExistence(timeout: 90), "Planning it again never finished"); sleep(3); shot("f7 again")
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
-        XCTAssertFalse(app.staticTexts["Your other trips"].exists, "The old one is still there")
+        XCTAssertFalse(app.staticTexts["Coming up"].exists, "The old one is still there")
         // Half a sentence, then the rest.
         app.tabBars.buttons["Ask"].tap(); ask("Make me a food trip"); XCTAssertTrue(app.staticTexts["Where to?"].waitForExistence(timeout: 12)); shot("f8 where to")
         ask("Tokyo, 3 to 8 April"); XCTAssertTrue(app.buttons["See Chili Pro"].waitForExistence(timeout: 20), "A second country was free"); shot("f9 pro")
+    }
+
+    // MARK: Every state Trips can be in
+
+    /// Pro, with ten to come, four been to and two called off: each in its own part, in its own order.
+    func testTenTripsComingUp() {
+        open("none", nil, pro: true, also: ["-tripsMade", "many"])
+        XCTAssertTrue(id("trips.next").label.contains("Milan and Rome")); shot("s1 ten")
+        app.swipeUp(); sleep(1); shot("s2 coming up")
+        let all = app.buttons["See all 9"]; scrollTo(all); all.tap(); sleep(1); shot("s3 all of them")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mexico City'")).firstMatch.exists)
+        scrollTo(head("Finished")); shot("s4 been there")
+        scrollTo(head("Cancelled")); app.swipeUp(); sleep(1); shot("s5 cancelled")
+        // Lisbon is changed from its own page, not the trip that comes next.
+        app.terminate(); app.launch(); let l = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lisbon'")).firstMatch
+        XCTAssertTrue(id("trips.next").waitForExistence(timeout: 30)); scrollTo(l); l.tap()
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8)); sleep(1); shot("s6 inside"); id("trip.more").tap(); sleep(1); shot("s7 what it can do")
+        app.buttons["Change trip"].tap(); let f = id("tripChange"); XCTAssertTrue(f.waitForExistence(timeout: 8)); sleep(1); shot("s8 what's changing")
+        f.tap(); f.typeText("make it two days"); app.buttons["Change my trip"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Lisbon"].firstMatch.waitForExistence(timeout: 90)); sleep(1); shot("s9 changing")
+    }
+    /// Been to: the places they logged are ticked with their verdict, counted on the trip, in the list and on Passport.
+    func testAFinishedTripCountsWhereTheyWent() {
+        log(me, "Roscioli", "restaurant", "Italian", "Rome", "IT", 41.8941, 12.4740); log(me, "Faro", "coffee", "Coffee", "Rome", "IT", 41.9092, 12.4977)
+        open("none", nil, also: ["-tripsMade", "done"])
+        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rome'")).firstMatch; scrollTo(r); shot("s10 finished")
+        XCTAssertTrue(r.label.contains("You went to 2 of 4"), r.label)
+        r.tap(); XCTAssertTrue(id("trip.went").waitForExistence(timeout: 10)); sleep(1); shot("s11 ticked")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Roscioli' AND label CONTAINS 'You went. Obsessed'")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["See every day"].exists, "A trip that's over is still selling")
+        app.tabBars.buttons["Passport"].tap(); let p = id("passport.trips"); for _ in 0..<16 where !(p.exists && p.isHittable) { app.swipeUp() }
+        XCTAssertTrue(p.exists); XCTAssertTrue(p.label.contains("2 places"), p.label); shot("s12 passport")
+    }
+    /// Under way: it opens on today, and only the days still to come are Pro's.
+    func testATripUnderWay() {
+        open("none", nil, also: ["-tripsMade", "now"])
+        XCTAssertTrue(id("trips.next").label.contains("You're there now")); shot("s13 there now"); id("trips.next").tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 10)); sleep(2); shot("s14 today")
+    }
+    /// Called off, brought back, called off again and deleted.
+    func testCancelledAndBroughtBack() {
+        open("none", nil, also: ["-tripsMade", "cancelled"])
+        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Milan'")).firstMatch; scrollTo(r); shot("s15 cancelled"); r.tap()
+        XCTAssertTrue(app.staticTexts["You cancelled this trip."].waitForExistence(timeout: 8)); sleep(1); shot("s16 its page")
+        app.buttons["Bring it back"].tap(); XCTAssertTrue(app.staticTexts["You cancelled this trip."].waitForNonExistence(timeout: 5)); sleep(1); shot("s17 back")
+        id("trip.more").tap(); app.buttons["Cancel trip"].tap(); XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 8)); sleep(1); shot("s18 off again")
+        scrollTo(r); r.press(forDuration: 1.2); app.buttons["Delete trip"].tap(); XCTAssertTrue(r.waitForNonExistence(timeout: 6)); sleep(1); shot("s19 deleted")
     }
 
     /// One take, no pictures taken along the way. Only for filming: TEST_RUNNER_FILM=1.
@@ -190,6 +237,7 @@ final class TripUITests: XCTestCase {
         ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tripAccess", access, "-tab", "trips", "-askYes"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
     }
+    private func head(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
     private func say(_ s: String) { let f = id("tripSentence"); XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); f.tap(); f.typeText(s) }
     private func ask(_ q: String) { let f = id("ask.field"); XCTAssertTrue(f.waitForExistence(timeout: 12)); f.tap(); _ = app.keyboards.firstMatch.waitForExistence(timeout: 5); f.typeText(q + "\n") }

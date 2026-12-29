@@ -366,39 +366,79 @@ struct TripDaysView: View {
     @StateObject private var own = TripSceneModel()
     private let given: TripSceneModel?
     @ObservedObject private var pro = Pro.shared
+    @ObservedObject private var built = BuiltTrips.shared
+    @ObservedObject private var store = Store.shared
     @State private var offering = false
+    @State private var changing = false
+    @State private var change: String?
+    @Environment(\.dismiss) private var dismiss
+    private let today = TripDay(.now, .current)
+    /// As it is now: it may have been called off, or brought back, since this page opened.
+    private var now: BuiltTrip { built.all.first { $0.id == trip.id } ?? trip }
+    private var off: Bool { now.cancelled != nil }
+    /// The first day is everyone's, and so is a day that's been. The rest are Pro's.
+    private func isOpen(_ d: TripDayPlan) -> Bool { pro.active || d.day == trip.first || d.day == trip.again || d.day < today }
+    private var shut: Int { trip.days.filter { !isOpen($0) }.count }
     init(trip: BuiltTrip, facesShown: Bool = true, mapShown: Bool = true, scene: TripSceneModel? = nil) { self.trip = trip; self.facesShown = facesShown; self.mapShown = mapShown; given = scene }
 
     var body: some View {
+        let went = Facts.went(now, store.visits)
+        ScrollViewReader { page in
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 TripScene(model: given ?? own).frame(height: Self.mapHeight).opacity(mapShown ? 1 : 0)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(trip.title).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                    Text("\(trip.first.short) – \(trip.last.short)").font(Typo.body).foregroundStyle(Ember.ink2)
+                    Text(trip.dates).font(Typo.body).foregroundStyle(Ember.ink2)
+                    if off { Text("You cancelled this trip.").font(Typo.body).foregroundStyle(Ember.ink2) }
+                    else if !went.isEmpty { Text("You went to \(went.count) of \(Facts.planned(trip)) places.").font(Typo.body).foregroundStyle(Ember.ink).accessibilityIdentifier("trip.went") }
+                    else if trip.isOver { Text("Been to any of these? Tap one to log it.").font(Typo.body).foregroundStyle(Ember.ink2) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
-                ForEach(Array(trip.days.enumerated()), id: \.element.id) { i, d in
-                    if i == 0 || pro.active { day(d) } else { closed(d) }
-                    if i == 0, !pro.active, trip.days.count > 1 { offer }
+                if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
+                let first = trip.days.first { !isOpen($0) }
+                ForEach(trip.days) { d in
+                    if d == first, !off { offer }
+                    Group { if isOpen(d) { day(d, went) } else { closed(d) } }.id(d.id)
                 }
                 .padding(.horizontal, Theme.margin)
             }
             .padding(.bottom, 48)
             .readableColumn()
         }
+        .task {
+            guard given == nil else { return }
+            own.show(trip)
+            // Under way: it opens on today.
+            guard !off, trip.first < today, today <= trip.last, let d = trip.days.first(where: { $0.day == today }) else { return }
+            try? await Task.sleep(for: .seconds(0.4))
+            withAnimation(Weight.settle) { page.scrollTo(d.id, anchor: .top) }
+        }
+        }
         .background(Theme.ground)
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
+                    if !off { ShareLink(item: trip.words(isOpen)) { Label("Share the plan", systemImage: "square.and.arrow.up") } }
+                    TripActions(trip: now) { dismiss() }
+                } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
+                    .accessibilityLabel("More").accessibilityIdentifier("trip.more")
+            }
+        }
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
-        .task { if given == nil { own.show(trip) } }
+        .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
+            TripChangeSheet { change = $0; changing = false }
+        }
         // All of its days open: that's one Pro planned.
         .task(id: pro.active) { if pro.active { ProTally.planned(trip.id, cities: trip.cities.map(\.name)) } }
     }
 
     private var offer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(trip.days.count == 2 ? "Your other day is planned too." : "Your other \(trip.days.count - 1) days are planned too.").font(Typo.body).foregroundStyle(Ember.ink)
+            Text(shut == 1 ? "Your other day is planned too." : "Your other \(shut) days are planned too.").font(Typo.body).foregroundStyle(Ember.ink)
             EmberButton(title: String(localized: "See every day")) { offering = true }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -406,11 +446,12 @@ struct TripDaysView: View {
 
     private func head(_ d: TripDayPlan) -> some View {
         VStack(alignment: .leading, spacing: 4) {
+            if d.day == today, !off { Text("Today").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link) }
             Text(d.day.full).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             if trip.cities.count > 1 { Text(d.cities.map(\.name).formatted(.list(type: .and))).font(Typo.secondary).foregroundStyle(Ember.ink2) }
         }
     }
-    private func day(_ d: TripDayPlan) -> some View {
+    private func day(_ d: TripDayPlan, _ went: [String: Visit]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             head(d)
             if d.meals.isEmpty { Text("Nothing planned. You're travelling or busy.").font(Typo.body).foregroundStyle(Ember.ink2) }
@@ -419,15 +460,20 @@ struct TripDaysView: View {
                 case .booked(_, let name, let at):
                     row(m, name, String(localized: "Already booked, \(time(at, m.city))"), nil)
                 case .spot(let s):
-                    NavigationLink(value: Route.place(place(s, m.city))) { row(m, s.name, TripWords.dish(s, trip.dishes) ?? s.votes.first?.line ?? "", s) }.buttonStyle(.plain)
+                    let v = went[s.id], p = v?.place ?? place(s, m.city)
+                    NavigationLink(value: Route.place(p)) {
+                        row(m, s.name, v.map { String(localized: "You went. \($0.rating.word)") } ?? TripWords.dish(s, trip.dishes) ?? s.votes.first?.line ?? "", s, went: v != nil)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { if d.day <= today { Button("Log a visit", systemImage: "square.and.pencil") { Trips.shared.logPlace = p } } }
                 }
             }
         }
     }
-    private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?) -> some View {
+    private func row(_ m: TripMeal, _ name: String, _ why: String, _ s: TripSpot?, went: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Group {
-                if let s { TripFace(spot: s).opacity(facesShown ? 1 : 0) }
+                if let s { TripFace(spot: s).overlay(alignment: .bottomTrailing) { if went { tick } }.opacity(facesShown ? 1 : 0) }
                 else { Image(systemName: "checkmark").scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Circle()).accessibilityHidden(true) }
             }
             .background(GeometryReader { g in Color.clear.preference(key: TripFaceFrames.self, value: [m.id: g.frame(in: .named("trip"))]) })
@@ -441,6 +487,11 @@ struct TripDaysView: View {
         }
         .frame(minHeight: 72).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+    private var tick: some View {
+        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)   // design-ok: a badge as big as its circle
+            .frame(width: 20, height: 20).background(Theme.primary, in: Circle()).overlay(Circle().stroke(Theme.ground, lineWidth: 2))
+            .offset(x: 4, y: 4).accessibilityHidden(true)
     }
     /// Planned, and not named: the shapes stand in for the words, so nothing behind them can be read or heard.
     private func closed(_ d: TripDayPlan) -> some View {

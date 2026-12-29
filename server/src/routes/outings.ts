@@ -433,6 +433,25 @@ export async function attachDrafts(userId: string, clientKey: string, outingId: 
   }
 }
 
+/** The names on somebody's visit, with whoever came in through a guest link by their own name in place of the typed one. */
+export async function claimedNames(outingId: string, names: string[]): Promise<string[]> {
+  if (!names.length) return names;
+  const links = (await prisma.outingGuest.findMany({ where: { outingId, claimedById: { not: null } }, select: { name: true, claimedById: true } }))
+    .filter((l) => names.some((n) => lower(n) === lower(l.name)));
+  if (!links.length) return names;
+  const people = await prisma.outingMember.findMany({
+    where: { outingId, userId: { in: links.map((l) => l.claimedById!) }, status: { in: ["invited", "joined"] } },
+    select: { userId: true, user: { select: { displayName: true } } },
+  });
+  const out: string[] = [];
+  for (const n of names) {
+    const by = links.find((l) => lower(l.name) === lower(n))?.claimedById;
+    const called = (by && people.find((p) => p.userId === by)?.user.displayName?.trim()) || n;
+    if (!out.some((o) => lower(o) === lower(called))) out.push(called);
+  }
+  return out;
+}
+
 /** Whoever opened a guest link takes that name's place: on the visit, off the guest list, and their share is theirs. */
 async function seatGuest(outingId: string, name: string, userId: string, inviterId: string) {
   const member = await prisma.outingMember.findUnique({ where: { outingId_userId: { outingId, userId } } });

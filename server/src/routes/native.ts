@@ -38,7 +38,7 @@ import { ALERT_GROUPS, hasPush, pushFollowEvent, pushFriendEvent, pushToUser, ty
 import { firstOf, pushText } from "../lib/pushText.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
-import { joinOuting, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
+import { joinOuting, claimedNames, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { usernameTaken } from "../lib/usernameRequests.js";
 import { foundingGrant, giftedPro } from "../lib/foundingCreators.js";
@@ -683,6 +683,8 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
     ...(rest.justMe !== undefined ? { justMe: rest.justMe } : {}),
   };
   const before = await prisma.visitEntry.findUnique({ where: { userId_clientKey: { userId, clientKey: clientKey.data } } });
+  // A phone that hasn't heard yet that "Zed" opened their link and is Cleo.
+  if (before?.outingId) data.withNames = await claimedNames(before.outingId, data.withNames);
   // Edited: only what was changed goes over what's here.
   const edit = changed && before ? pickEdit(data, before, { changed, changedAnswers, baseNames }) : data;
   let visit = await prisma.visitEntry.upsert({

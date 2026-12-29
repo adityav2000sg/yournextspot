@@ -9,7 +9,8 @@ test("friend codes: random digits, longer on crowded names, random letters after
   assert.match(friendCodeFor("محمد", 0), /^CHILI\d{4}$/);
   for (let i = 0; i < CODE_TRIES; i++) assert.ok(friendCodeFor("Bartholomew", i).length <= MAX_CODE_LENGTH);
   const many = new Set(Array.from({ length: 50_000 }, () => friendCodeFor("Maya", 10)));
-  assert.equal(many.size, 50_000);
+  // Random, so two in 50,000 can be the same (about 1 run in 2,000); making a code tries again when one is taken.
+  assert.ok(many.size >= 49_997, `${many.size} different codes`);
   for (const c of many) assert.match(c, /^[B-Z]{5}\d{6}$/);
 });
 

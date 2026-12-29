@@ -647,7 +647,7 @@ final class Showdown: ObservableObject {
     private static let botNames = ["Priya", "Arjun", "Mei"]
 
     private func demoRoom() -> SDRoom {
-        SDRoom(code: "K7MX", version: 1, phase: .lobby, hostId: "me", vibe: vibe.id, serverNow: now,
+        SDRoom(code: "K7MXQ4", version: 1, phase: .lobby, hostId: "me", vibe: vibe.id, serverNow: now,
                players: [SDPlayer(id: "me", name: myName, swiped: false, offered: 0)], nearbyCount: 0, deck: [],
                swipeEndsAt: nil, tally: [:], finalists: [], matches: [], winner: nil, city: SDCity(name: "Singapore", country: "SG"))
     }
@@ -850,7 +850,7 @@ final class Nearby: NSObject, ObservableObject {
     }
 
     func browse() {
-        if AppConfig.demo { games = [Game(code: "K7MX", host: "Priya")]; return }
+        if AppConfig.demo { games = [Game(code: "K7MXQ4", host: "Priya")]; return }
         guard browser == nil else { return }
         let b = MCNearbyServiceBrowser(peer: peer, serviceType: Self.service)
         b.delegate = self

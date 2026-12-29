@@ -150,11 +150,12 @@ struct BestDishRow: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // The name first, so every name starts on the same line down the page.
+                    Text(dish.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                     if dish.starred {
                         Image(systemName: "star.fill").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")
                     }
-                    Text(dish.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 }
                 Text(dish.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3)
             }
@@ -240,12 +241,12 @@ struct BestDishPlacesView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(s.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
+                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: ", "))
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                     if s.star {
                         Image(systemName: "star.fill").scaledFont(12, .semibold, cap: 1.35).foregroundStyle(Ember.ember)
                             .accessibilityLabel("Standout dish")
                     }
-                    Text([s.rating.word, s.place.area].filter { !$0.isEmpty }.joined(separator: ", "))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

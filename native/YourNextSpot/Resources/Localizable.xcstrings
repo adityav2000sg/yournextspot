@@ -62104,35 +62104,6 @@
         }
       }
     },
-    "Pick the one you'd go back to.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige al que volverías."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha aquele a que você voltaria."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolhe aquele a que voltavas."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wybierz to, do którego wrócisz."
-          }
-        }
-      }
-    },
     "Pick the photo everyone sees at the top of %@.": {
       "extractionState": "manual",
       "localizations": {
@@ -63133,35 +63104,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skieruj aparat na witrynę lub menu, żeby znaleźć miejsce i je zapisać"
-          }
-        }
-      }
-    },
-    "Press and hold to scrub. Tap a bar to keep it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsado y desliza para recorrerla. Toca una barra para fijarla."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque e segure para percorrer. Toque em uma barra para fixar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantém o dedo premido para percorrer. Toca numa barra para a fixar."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przytrzymaj i przesuwaj. Stuknij słupek, żeby go zatrzymać."
           }
         }
       }
@@ -83427,6 +83369,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Które to?"
+          }
+        }
+      }
+    },
+    "Which one wins?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cuál gana?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual vence?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual deles ganha?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Które wygrywa?"
           }
         }
       }
@@ -108532,6 +108503,146 @@
         }
       }
     },
+    "See all": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz wszystko"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tudo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tudo"
+          }
+        }
+      }
+    },
+    "Closes the answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cierra la respuesta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamyka odpowiedź"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha a resposta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha a resposta"
+          }
+        }
+      }
+    },
+    "Opens the answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre la respuesta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwiera odpowiedź"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a resposta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a resposta"
+          }
+        }
+      }
+    },
+    "Nothing from %@ to compare with.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada de %@ con lo que comparar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak wizyt z %@ do porównania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nada de %@ para comparar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nada de %@ para comparar."
+          }
+        }
+      }
+    },
+    "Hold and slide along the bars, or tap one to keep it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado y desliza por las barras, o toca una para fijarla."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przytrzymaj i przesuń palcem po słupkach albo stuknij jeden, żeby go zatrzymać."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure e deslize pelas barras, ou toque em uma para fixá-la."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantém o dedo premido e desliza pelas barras, ou toca numa para a fixar."
+          }
+        }
+      }
+    },
     "Rated it. Add yours to see.": {
       "extractionState": "manual",
       "localizations": {
@@ -108644,35 +108755,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "W przeglądarce: %@. Stuknij, żeby zostawić, albo zmień zdanie."
-          }
-        }
-      }
-    },
-    "Which one wins?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cuál gana?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qual vence?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qual deles ganha?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Które wygrywa?"
           }
         }
       }

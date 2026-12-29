@@ -139,22 +139,22 @@ private struct UsernameAsk: View {
     var body: some View {
         Section {
             if let line {
-                Text(line).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("usernameAsked")
+                Text(line).fixedSize(horizontal: false, vertical: true).padding(.vertical, 16).accessibilityIdentifier("usernameAsked")
             }
             // The answer sits under the name itself: below the section, a small iPhone's keyboard covers it.
             VStack(alignment: .leading, spacing: 8) {
                 UsernameField(text: $text, answer: $answer, asking: true) { send() }.disabled(sending)
                 UsernameLine(name: name, answer: answer).font(.system(.footnote))
             }
+            .padding(.vertical, 8)
             TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
                 .accessibilityIdentifier("whyUsername")
                 // Return closes the keyboard: on a small iPhone it covers the button.
                 .focused($writing).submitLabel(.done)
                 .onChange(of: reason) { _, r in if r.contains("\n") { reason = r.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces); writing = false } }
-            Button { send() } label: {
-                HStack { Text("Send request"); if sending { Spacer(); ProgressView() } }
-            }
+            EmberButton(title: sending ? String(localized: "Sending…") : String(localized: "Send request")) { send() }
             .disabled(!ready)
+            .padding(.vertical, 12)
             .accessibilityIdentifier("askUsername")
         } header: { Text("Need a different one?") } footer: {
             VStack(alignment: .leading, spacing: 8) {
@@ -235,9 +235,8 @@ struct UsernamePage: View {
                         .focused($typing)
                         .onChange(of: text) { problem = nil }
                         .disabled(checking)
-                    Button { check() } label: {
-                        HStack { Text("Continue"); if checking { Spacer(); ProgressView() } }
-                    }
+                    EmberButton(title: checking ? String(localized: "Checking…") : String(localized: "Continue")) { check() }
+                        .padding(.vertical, 12)
                     .disabled(checking || !Username.valid(name) || answer == .taken || answer == .refused)
                     .accessibilityIdentifier("pickUsername")
                 } footer: {

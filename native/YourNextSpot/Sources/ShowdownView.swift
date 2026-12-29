@@ -28,12 +28,7 @@ struct ShowdownView: View {
         .animation(.easeOut(duration: 0.3), value: sd.room?.phase)
         .overlay(alignment: .topLeading) {
             if sd.room?.phase != .done {
-                Button { sd.close() } label: {
-                    Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
-                        .frame(width: 36, height: 36).glass(Circle(), shadow: false)
-                        .shadow(color: Ember.shadow.opacity(0.08), radius: 6, y: 2).tapTarget()
-                }
-                .accessibilityLabel("Leave the game")
+                IconCircle(icon: "xmark", label: String(localized: "Leave the game"), size: 44) { sd.close() }
                 .padding(.leading, Theme.margin).padding(.top, 8)
             }
         }
@@ -254,7 +249,10 @@ struct SDFace: View {
     var ring: Color? = nil
     var body: some View {
         let p = SDPlayer(id: name, name: name, swiped: false, offered: 0)
-        Monogram(initial: p.initial, hue: p.hue, size: size)
+        // A friend looks the way they do everywhere else: their photo, or their own colour.
+        Group {
+            if let f = Store.shared.friend(named: name) { Avatar(friend: f, size: size) } else { Monogram(initial: p.initial, hue: p.hue, size: size) }
+        }
             .overlay { if let ring { Circle().strokeBorder(ring, lineWidth: 3).padding(-4) } }
     }
 }
@@ -637,6 +635,11 @@ struct SDSwipeScreen: View {
             let leftMs = max(0, (room.swipeEndsAt ?? sd.now) - sd.now)
             let total = max(swipeTotal, leftMs, 1000)
             HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Would you go?").typo(.section)
+                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count), \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                }
+                Spacer()
                 ZStack {
                     Circle().stroke(Ember.ink.opacity(0.1), lineWidth: 6)
                     Circle().trim(from: 0, to: leftMs / total)
@@ -646,13 +649,9 @@ struct SDSwipeScreen: View {
                     Text("\(Int(ceil(leftMs / 1000)))").typo(.group).contentTransition(.numericText(countsDown: true))
                 }
                 .frame(width: 54, height: 54)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Would you go?").typo(.section)
-                    Text("\(min(sd.swipedIDs.count + 1, room.deck.count)) of \(room.deck.count), \(loc(room.vibe))").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                }
-                Spacer()
             }
-            .padding(.horizontal, 20)
+            // Beside the X, which floats over the top left corner.
+            .padding(.leading, Theme.margin + 44 + 12).padding(.trailing, Theme.margin)
             .onChange(of: leftMs <= 0) { _, out in if out { Task { await sd.sendSwipes() } } }
         }
         .task(id: room.swipeEndsAt) { swipeTotal = max(1000, (room.swipeEndsAt ?? sd.now) - sd.now) }
@@ -861,9 +860,6 @@ struct SDFinalsScreen: View {
             Text(waiting && i == 0 ? String(localized: "The top four") : name).typo(.title).accessibilityAddTraits(.isHeader)
             Text(waiting ? "Get ready…" : "Tap the one you want. Everyone's voting live.")
                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
-            if !waiting {
-                FirstUseHint("showdown", String(localized: "Pick the one you'd go back to.")).fixedSize().padding(.top, 4)
-            }
         }
         .frame(maxWidth: .infinity)
     }

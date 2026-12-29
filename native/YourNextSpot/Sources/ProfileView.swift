@@ -340,7 +340,7 @@ struct SettingsPage<Content: View>: View {
                         .clipShape(Corner.shape(Corner.card))
                         .plate(Corner.shape(Corner.card))
                         s.footer.font(.system(.footnote)).foregroundStyle(Ember.ink2)
-                            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -629,8 +629,9 @@ struct AboutPage: View {
                 // and the "good to know" details come from it.
                 Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) {
                     Text("City counts, opening hours and spot details © OpenStreetMap contributors.")
+                        .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading)
                 }
-                .font(Typo.caption).foregroundStyle(Ember.ink2)
+                .buttonStyle(.plain)   // small print, not a row
             }
         }
     }

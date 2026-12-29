@@ -345,7 +345,7 @@ struct TypePageView: View {
         let parts = zip(m, Facts.percents(m.map(\.visits))).filter { $0.0.visits > 0 }.map { (kind: $0.0.kind, share: $0.1) }
         let key = ForEach(parts, id: \.kind) { e, share in
             HStack(spacing: 8) {
-                Circle().fill(e.color).frame(width: 8, height: 8)
+                Circle().fill(e.flat).frame(width: 8, height: 8)
                 Text("\(e.name) \(share)%").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     .lineLimit(1)
             }
@@ -356,7 +356,7 @@ struct TypePageView: View {
                 let room = g.size.width - 3 * CGFloat(parts.count - 1)
                 HStack(spacing: 4) {
                     ForEach(parts, id: \.kind) { e, share in
-                        Capsule().fill(e.color).frame(width: max(6, room * Double(share) / 100))
+                        Capsule().fill(e.flat).frame(width: max(6, room * Double(share) / 100))
                     }
                 }
             }

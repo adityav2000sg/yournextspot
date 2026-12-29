@@ -214,9 +214,10 @@ struct TripPlanView: View {
         }
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() } } label: { Image(systemName: "ellipsis") }
+                Menu { Button("Remove trip", systemImage: "trash", role: .destructive) { trips.remove(id); dismiss() } } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More")
             }
         }
@@ -243,22 +244,22 @@ struct TripPlanView: View {
     private func row(_ p: Place, _ sub: String) -> some View { row(p, sub) { EmptyView() } }
     private func row<V: View>(_ p: Place, _ sub: String, @ViewBuilder extra: @escaping () -> V) -> some View {
         ZoomLink(value: Route.place(p)) {
-            VStack(spacing: 0) {
-                HStack(spacing: 14) {
-                    PlaceThumb(place: p, size: CGSize(width: 150, height: 150), corner: 14).frame(width: 60, height: 60)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).minimumScaleFactor(0.75)
-                        Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
-                        extra()
-                    }
-                    Spacer(minLength: 0)
+            // The row every other list of spots uses: 56 picture, name, one line, chevron, and a line from where the words start.
+            HStack(spacing: 16) {
+                PlaceThumb(place: p, size: CGSize(width: 120, height: 120), corner: 16).frame(width: 56, height: 56).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.name).typo(.group).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(sub).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    extra()
                 }
-                .padding(.vertical, 10)
-                Hairline()
+                .frame(maxWidth: .infinity, alignment: .leading).words()
+                EmberChevron()
             }
+            .padding(.vertical, 12)
+            .lineBelow()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.row)
     }
 
     /// The lists give a name and who vouched for it: tapping finds the place itself on Apple Maps.

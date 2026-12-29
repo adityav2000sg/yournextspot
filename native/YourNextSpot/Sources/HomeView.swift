@@ -611,6 +611,8 @@ struct FullMapView: View {
     /// Worked out when the visits or the filter change, not on every frame the camera moves.
     @State private var placesVisited: [Place] = []
     @State private var framed = false
+    /// Opened on the streets around you, not the whole city.
+    @State private var aroundYou = false
     @State private var taps = 0
     /// Zoomed in far enough for Apple's own spots to show, and the one you tapped.
     @State private var close = false
@@ -635,10 +637,10 @@ struct FullMapView: View {
         map
         // Everywhere floats on the map, top left (Apple's own controls sit top right).
         .overlay(alignment: .topLeading) {
-            if store.cities.count > 1 {
+            if store.cities.count > 1 || (aroundYou && !store.cities.isEmpty) {
                 fitButton
                     .shadow(color: Ember.shadow.opacity(0.12), radius: 6, y: 2)
-                    .padding(.leading, 12)
+                    .padding(.leading, Theme.margin)
                     .padding(.top, 8)
             }
         }
@@ -647,7 +649,16 @@ struct FullMapView: View {
             // Frame once; coming back from a place page keeps where you were.
             guard !framed else { return }
             framed = true
-            position = .region(opening ?? MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+            // The crowd of pins you opened it on. Otherwise on you, when the phone knows where you are, close enough that the
+            // cafés on your street have their names. Everywhere pulls back to all your spots.
+            if let opening {
+                position = .region(opening)
+            } else if !AppConfig.demo, let here = Whereabouts.shared.here {
+                aroundYou = true
+                position = .region(MKCoordinateRegion(center: here, latitudinalMeters: 1100, longitudinalMeters: 1100))
+            } else {
+                position = .region(MKCoordinateRegion(center: store.city.center, span: .init(latitudeDelta: store.city.span * 1.6, longitudeDelta: store.city.span * 1.6)))
+            }
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom) {
@@ -673,6 +684,9 @@ struct FullMapView: View {
         }
         // Closing the card, or picking one of your own pins, lets go of Apple's.
         .onChange(of: selected?.id) { _, id in if id == nil { tapped = nil } }
+        // Logged from its card: Chili's pin takes over from Apple's marker.
+        .onChange(of: store.visits.count) { _, _ in tapped = nil }
+        .onChange(of: store.wantToGo.count) { _, _ in tapped = nil }
         .sensoryFeedback(.selection, trigger: taps)
     }
 
@@ -712,7 +726,7 @@ struct FullMapView: View {
                     }
                 }
                 .buttonStyle(.pressable)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
             }
             .scrollClipDisabled()
         }
@@ -728,6 +742,7 @@ struct FullMapView: View {
         let bunches = PinBunch.make((placesVisited + wants.filter { !beenIDs.contains($0.id) }).filter { $0.id != picked }, scale: scale) { _ in 26 }
         let alone = Set(bunches.compactMap { $0.only?.id } + [picked].compactMap { $0 })
         return Map(position: $position, selection: $tapped) {
+            UserAnnotation()
             ForEach(bunches.filter { $0.only == nil }) { b in
                 Annotation("", coordinate: b.centre, anchor: .center) {
                     Button { taps += 1; withAnimation(.smooth(duration: 0.6)) { position = .region(b.region) } } label: { CountPin(count: b.places.count).tapTarget() }
@@ -766,6 +781,7 @@ struct FullMapView: View {
             withAnimation(Weight.fade) { scale = ctx.rect.width / max(1, UIScreen.main.bounds.width) }
         }
         .mapControls { MapUserLocationButton(); MapCompass() }
+        .safeAreaPadding(.horizontal, 8)   // Apple sets its controls 12 in: this puts them on the margin
     }
 
     /// Pull back until every city you've eaten in is on screen at once.

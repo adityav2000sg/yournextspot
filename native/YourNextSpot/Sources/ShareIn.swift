@@ -131,15 +131,6 @@ enum SpotFinder {
         return Array(found.prefix(3))
     }
 
-    // Google Maps and Apple Maps links carry the name (and often the spot) in the link itself.
-    struct MapsHint { var name: String; var near: CLLocationCoordinate2D? }
-    static func mapsHint(_ url: URL) async -> MapsHint? {
-        guard MapsLink.isMaps(url) else { return nil }
-        let found = await MapsLink.read(url.absoluteString)
-        guard let name = found.name else { return nil }
-        return MapsHint(name: name, near: found.coord)
-    }
-
     /// When the server's reader can't help: the page's own title (og:title, then <title>).
     static func pageTitle(_ url: URL) async -> String? {
         var req = URLRequest(url: url, timeoutInterval: 6)
@@ -201,8 +192,13 @@ final class ShareIn: ObservableObject {
         var names: [String] = []
         var near: CLLocationCoordinate2D?
         if let url {
-            if let hint = await SpotFinder.mapsHint(url) {
-                names = [hint.name]; near = hint.near
+            if MapsLink.isMaps(url), case let found = await MapsLink.read(url.absoluteString), let name = found.name {
+                // The same way Paste a link does it, so a shared link opens whatever a pasted one would.
+                if let item = await PlaceSearch().spot(found) {
+                    guard current?.id == t.id else { return }
+                    phase = .found([item]); return
+                }
+                names = [name]; near = found.coord
             } else if API.token != nil, !AppConfig.demo,
                       let r: LinkRead = try? await API.call("POST", "/links/read", body: ["url": url.absoluteString], timeout: 15) {
                 // The server's reader, when it answers with JSON. Anything else (an older server, a web page) falls through.

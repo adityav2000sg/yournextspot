@@ -29,6 +29,9 @@ struct HabitCompare {
     /// Some costs were changed from another currency.
     let approx: Bool
 
+    /// Nothing the year before (up to the same day): there's nothing to hold this one against.
+    var alone: Bool { months.allSatisfy { $0.before == 0 } }
+
     static func years(_ visits: [Visit]) -> [Int] {
         Array(Set(visits.map(\.year))).sorted(by: >)
     }
@@ -97,7 +100,10 @@ struct YearHabitsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 48) {
                 VStack(alignment: .leading, spacing: 12) {
-                    if running {
+                    if let d, d.alone {
+                        Text("Nothing from \(last) to compare with.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if running {
                         Text("Both up to \(Date.now.formatted(.dateTime.day().month(.wide))), so it's fair.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -112,7 +118,7 @@ struct YearHabitsView: View {
             .readableColumn()
         }
         .background(Theme.ground)
-        .navigationTitle("\(String(year)) against \(last)")
+        .navigationTitle(d?.alone == true ? Text(verbatim: String(year)) : Text("\(String(year)) against \(last)"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -159,18 +165,18 @@ struct YearHabitsView: View {
     private func row(_ d: HabitCompare, _ step: TypoStep, stacked: Bool) -> some View {
         let box = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
         return box {
-            fact(String(localized: "Visits"), "\(d.now.visits)", "\(d.before.visits)", step)
-            fact(String(localized: "New spots"), "\(d.now.newSpots)", "\(d.before.newSpots)", step)
+            fact(String(localized: "Visits"), "\(d.now.visits)", d.alone ? nil : "\(d.before.visits)", step)
+            fact(String(localized: "New spots"), "\(d.now.newSpots)", d.alone ? nil : "\(d.before.newSpots)", step)
             if pro.active, let sym = d.symbol {
-                fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), Money.format(sym, d.before.spend), step)
+                fact(String(localized: "Spent"), (d.approx ? "≈ " : "") + Money.format(sym, d.now.spend), d.alone ? nil : Money.format(sym, d.before.spend), step)
             }
         }
     }
-    private func fact(_ title: String, _ now: String, _ before: String, _ step: TypoStep) -> some View {
+    private func fact(_ title: String, _ now: String, _ before: String?, _ step: TypoStep) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
             Text(now).typo(step).foregroundStyle(Ember.ember).contentTransition(.numericText())
-            Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2)
+            if let before { Text(verbatim: "\(last): \(before)").font(.system(.footnote)).foregroundStyle(Ember.ink2) }
         }
         .fixedSize()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -215,7 +221,7 @@ struct YearHabitsView: View {
                     Button { withAnimation(Weight.fade) { month = month == m + 1 ? nil : m + 1 } } label: {
                         VStack(spacing: 8) {
                             HStack(alignment: .bottom, spacing: 4) {
-                                Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top)
+                                if !d.alone { Capsule().fill(Ember.ink.opacity(d.months[m].before > 0 ? 0.3 : 0.12)).frame(height: 4 + 86 * CGFloat(d.months[m].before) / top) }
                                 Capsule().fill(d.months[m].now > 0 ? AnyShapeStyle(Ember.yes) : AnyShapeStyle(Ember.ink.opacity(0.12))).frame(height: 4 + 86 * CGFloat(d.months[m].now) / top)
                             }
                             .frame(height: 92, alignment: .bottom)
@@ -228,14 +234,16 @@ struct YearHabitsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(cal.standaloneMonthSymbols[m])
-                    .accessibilityValue("\(String(year)): \(d.months[m].now). \(last): \(d.months[m].before)")
+                    .accessibilityValue(d.alone ? "\(d.months[m].now)" : "\(String(year)): \(d.months[m].now). \(last): \(d.months[m].before)")
                     .accessibilityAddTraits(month == m + 1 ? .isSelected : [])
                 }
             }
-            HStack(spacing: 16) {
-                key(Ember.ember, String(year)); key(Ember.ink.opacity(0.3), last)
+            if !d.alone {
+                HStack(spacing: 16) {
+                    key(Ember.yes, String(year)); key(Ember.ink.opacity(0.3), last)
+                }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
         }
     }
     private func key(_ c: Color, _ t: String) -> some View {

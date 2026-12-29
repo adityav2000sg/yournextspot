@@ -81,6 +81,8 @@ struct ProPromoView: View {
                     }
                 }
                 .frame(maxWidth: 560, maxHeight: size.height - g.safeAreaInsets.top - 64, alignment: .bottomLeading)
+                // Any larger and the words under it push the big one off its own picture.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .padding(.horizontal, Theme.margin).padding(.bottom, max(g.safeAreaInsets.bottom, 12) + 8)
             }
             .frame(width: size.width, height: size.height)

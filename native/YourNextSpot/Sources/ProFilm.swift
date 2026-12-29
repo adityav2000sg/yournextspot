@@ -24,6 +24,7 @@ struct ProFilm: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.accessibilityVoiceOverEnabled) private var spoken
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var clock = Clock()
     @State private var at = 0
     /// Read once, so nothing changes under them.
@@ -112,6 +113,8 @@ struct ProFilm: View {
             }
             .padding(.horizontal, 24).padding(.bottom, 72 * u)
             .frame(maxWidth: 640, alignment: .leading)
+            // Any larger and the words under the number push it off the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
@@ -214,20 +217,9 @@ struct ProFilm: View {
 
     private func end(_ t: Double, _ insets: EdgeInsets, _ size: CGSize) -> some View {
         VStack(spacing: 0) {
-            MetalCard(a: type, name: session.user?.displayName ?? "", spots: store.spotCount, solid: true)
-                .aspectRatio(MetalCard.ratio, contentMode: .fit)
-                .frame(maxWidth: min(size.width * 0.66, 320), maxHeight: size.height * 0.42)
-                .frame(minHeight: 120)
-                .brightness(-0.5 * (1 - Ease.out(t, 0.3, 1.8)))
-                .modifier(Come(q: Ease.out(t, 0, 1.1), from: 120))
-                .layoutPriority(-1)
-            VStack(spacing: 14) {
-                Text(headline).typo(.large).foregroundStyle(Ember.ink).lineLimit(3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("proFilm.end")
-                Text(line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.76)).fixedSize(horizontal: false, vertical: true)
-            }
-            .multilineTextAlignment(.center).frame(maxWidth: 420)
-            .padding(.top, 28)
-            .modifier(Come(q: Ease.out(t, 1.1, 1.9), from: 24))
+            // At the largest text sizes the words scroll, and the buttons stay where they are.
+            if textSize.isAccessibilitySize { ScrollView { card(t, size).frame(height: 160); closing(t) }.scrollBounceBehavior(.basedOnSize) }
+            else { card(t, size).frame(minHeight: 120).layoutPriority(-1); closing(t) }
             Spacer(minLength: 16)
             if case .week = ending {
                 VStack(spacing: 4) {
@@ -247,6 +239,23 @@ struct ProFilm: View {
         .frame(width: size.width, height: size.height)
     }
 
+    private func card(_ t: Double, _ size: CGSize) -> some View {
+        MetalCard(a: type, name: session.user?.displayName ?? "", spots: store.spotCount, solid: true)
+            .aspectRatio(MetalCard.ratio, contentMode: .fit)
+            .frame(maxWidth: min(size.width * 0.66, 320), maxHeight: size.height * 0.42)
+            .brightness(-0.5 * (1 - Ease.out(t, 0.3, 1.8)))
+            .modifier(Come(q: Ease.out(t, 0, 1.1), from: 120))
+    }
+    private func closing(_ t: Double) -> some View {
+        VStack(spacing: 14) {
+            Text(headline).typo(.large).foregroundStyle(Ember.ink).lineLimit(textSize.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("proFilm.end")
+            Text(line).font(.system(.body)).foregroundStyle(Ember.ink.opacity(0.76)).fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center).frame(maxWidth: 420)
+        .padding(.top, 28)
+        .modifier(Come(q: Ease.out(t, 1.1, 1.9), from: 24))
+    }
+
     /// As it is now: they may have just said no, or changed their mind.
     private var renews: Bool {
         guard case .week(let w) = ending else { return false }
@@ -264,7 +273,7 @@ struct ProFilm: View {
     }
 
     // The same words on the alerts.
-    static func day(_ d: Date) -> String { d.formatted(.dateTime.day().month(.wide)) }
+    static func day(_ d: Date) -> String { d.formatted(.dateTime.day().month(.wide)).replacingOccurrences(of: " ", with: "\u{00A0}") }
     static func goesOn(ends: Date, renews: Bool, price: String?) -> String {
         guard renews else { return String(localized: "Pro ends on \(day(ends)). Your places, your map and Chili itself stay yours.") }
         // Apple counts a change on the last day as too late.

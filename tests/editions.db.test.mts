@@ -29,12 +29,18 @@ test("editors give First Edition by friend code; nobody else can", { skip: !proc
     assert.equal((await call(boss, "POST", "/admin/editions/find", { who: `@${tag}` })).body.person.id, b.id);
 
     assert.equal((await call(a, "GET", "/me")).body.user.edition, null);
+    assert.equal((await call(a, "GET", "/me")).body.user.gift, false);
     const [x, y] = await Promise.all([call(boss, "POST", `/admin/editions/${a.id}`), call(boss, "POST", `/admin/editions/${b.id}`)]);
     assert.deepEqual([x.body.person.has, y.body.person.has, (await call(boss, "POST", `/admin/editions/${a.id}`)).body.person.has], [true, true, true]);
     const mine = (await call(a, "GET", "/me")).body.user;
     assert.equal(mine.edition, "First Edition");   // never a number
     assert.equal(mine.founder, false);   // 1.3.5 would show the old red card
     assert.equal(mine.pro, true);
+    // Still to be opened, on any phone, until one of them says it has been. Changing something else doesn't open it.
+    assert.equal(mine.gift, true);
+    assert.equal((await call(a, "PATCH", "/me", { homeCity: "Dubai" })).body.user.gift, true);
+    assert.equal((await call(a, "PATCH", "/me", { giftSeen: true })).body.user.gift, false);
+    assert.equal((await call(a, "GET", "/me")).body.user.gift, false);
     assert.equal((await call(boss, "GET", "/admin/editions")).body.people.filter((p: any) => [a.id, b.id].includes(p.id)).length, 2);
 
     // A subscription ending never ends the gift; taking the gift back never ends a subscription.
@@ -44,6 +50,10 @@ test("editors give First Edition by friend code; nobody else can", { skip: !proc
     for (const u of [a, b]) assert.equal((await call(boss, "DELETE", `/admin/editions/${u.id}`)).status, 200);
     const [a2, b2] = [(await call(a, "GET", "/me")).body.user, (await call(b, "GET", "/me")).body.user];
     assert.deepEqual([a2.edition, a2.pro, b2.edition, b2.pro], [null, false, null, true]);
+    // Pro they pay for is no gift, and one given again is a new one to open.
+    assert.equal(b2.gift, false);
+    await call(boss, "POST", `/admin/editions/${a.id}`);
+    assert.equal((await call(a, "GET", "/me")).body.user.gift, true);
   } finally {
     await prisma.user.deleteMany({ where: { id: { in: [boss.id, a.id, b.id] } } });
     server.close();

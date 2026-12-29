@@ -117,7 +117,7 @@ async function ensureInviteCode(userId: string, rename = false) {
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; cardFinish?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; cardFinish?: string | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -152,6 +152,8 @@ function serializeMe(user: {
     // the old red card and a "Founding stamp", so there it shows nothing until they update.
     // Set for the people with First Edition, else null. Never a number.
     edition: foundingGrant(user) ? "First Edition" : null,
+    // Their First Edition and the free Pro with it are still to be opened: the app plays that once (1.3.6+).
+    gift: isPro(user) && foundingGrant(user) !== null && !user.giftSeenAt,
     // @name for people search. Null until picked.
     username: user.username ?? null,
     // Confirmed on the "yours for good" screen: can't change any more.
@@ -404,6 +406,8 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     username: z.string().trim().max(40).optional(),
     // 1.3.6+: sent from the "yours for good" confirm. Locks the username for good.
     confirmUsername: z.boolean().optional(),
+    // 1.3.6+: they opened their First Edition.
+    giftSeen: z.literal(true).optional(),
     // "type": someone with First Edition who'd rather wear their eating type's own card. Free, like that card is.
     cardFinish: z.string().refine((k) => k === "type" || Object.hasOwn(CARD_COLOURS, k)).nullable().optional(),
   }).safeParse(req.body);
@@ -422,9 +426,10 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     if (cur?.username === body.data.username) delete body.data.username;
     if (body.data.username && (await usernameTaken(body.data.username, me(req).userId))) return res.status(409).json({ error: "That username is taken. Try another." });
   }
-  const { confirmUsername, ...fields } = body.data;
-  const data: typeof fields & { usernameLockedAt?: Date } = fields.dietary ? { ...fields, dietary: [...new Set(fields.dietary)] } : { ...fields };
+  const { confirmUsername, giftSeen, ...fields } = body.data;
+  const data: typeof fields & { usernameLockedAt?: Date; giftSeenAt?: Date } = fields.dietary ? { ...fields, dietary: [...new Set(fields.dietary)] } : { ...fields };
   if (confirmUsername && (data.username || (await prisma.user.findUnique({ where: { id: me(req).userId }, select: { username: true } }))?.username)) data.usernameLockedAt = new Date();
+  if (giftSeen) data.giftSeenAt = new Date();
   // Public/private sets photos too. An older app's photo switch changes photos only, never the friend list.
   if (data.publicProfile !== undefined) data.sharePhotos = data.publicProfile;
   let user;

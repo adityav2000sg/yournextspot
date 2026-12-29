@@ -103,6 +103,7 @@ enum GuideDraft {
     /// that isn't here yet hasn't been deleted.
     static func trimmed(_ out: [GuidePlace], visits: [GuideVisit], _ c: GuideChoices, known: Set<String>) -> [GuidePlace] {
         let open = Dictionary(grouping: visits.filter { !$0.justMe }, by: \.key)
+        let known = known.union(visits.map(\.key)).union(visits.flatMap(\.photoIds))
         return out.compactMap { was in
             guard let vs = open[was.key]?.sorted(by: { $0.when > $1.when }), let last = vs.first else { return known.contains(was.key) ? nil : was }
             guard last.verdict >= lowest else { return nil }

@@ -453,6 +453,8 @@ struct GuideSheets: ViewModifier {
                 // -guide <city>: your guide to it, open.
                 if let c = Launch.value("-guide") { try? await Task.sleep(for: .seconds(2)); router.makeGuide = GuideRef(id: c) }
                 #endif
+                // Anything taken back while offline, or on another phone, leaves the open page now.
+                if session.user != nil { await GuideStore.shared.load() }
             }
     }
 }

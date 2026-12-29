@@ -69,6 +69,9 @@ final class GuideDraftTests: XCTestCase {
         let was = GuideDraft.places([v("a", 5), v("b", 5)], .init())
         XCTAssertEqual(GuideDraft.trimmed(was, visits: [], .init(), known: []), was)
     }
+    func testPrivateOnAPhoneThatNeverSawIt() {
+        XCTAssertTrue(GuideDraft.trimmed(GuideDraft.places([v("a", 5)], .init()), visits: [v("a", 5, justMe: true)], .init(), known: []).isEmpty)
+    }
     func testYourOwnWordsStay() {
         var c = GuideChoices(); c.lines["a"] = "Ask for the corner"; c.orders["a"] = "The crab"
         let was = GuideDraft.places([v("a", 5)], c)

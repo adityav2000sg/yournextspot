@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { prisma } from "../prisma.js";
 import { env } from "../env.js";
-import { bestPlaces, latestFirst } from "../lib/friendStats.js";
+import { bestPlaces, latestFirst, saidSelect } from "../lib/friendStats.js";
 import { cleanInviteCode, findInviter, firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
 import { crewLinkPeek } from "./crews.js";
 import { crewToken } from "../lib/crewLinks.js";
@@ -461,8 +461,8 @@ pagesRouter.get("/u/:code", async (req, res) => {
   const visits = await prisma.visitEntry.findMany({
     where: { userId: owner.id, verdict: { not: null }, justMe: false },
     select: {
-      applePlaceId: true, customName: true, customCategory: true, customCuisine: true, customArea: true,
-      city: true, lat: true, lng: true, verdict: true, visitDate: true,
+      ...saidSelect, applePlaceId: true, customName: true, customCuisine: true, customArea: true,
+      city: true, lat: true, lng: true, verdict: true,
       spot: { select: { name: true, category: true, area: true } },
     },
     orderBy: latestFirst,

@@ -12,7 +12,7 @@ import { crowdLine, isChain, junkType, qualityScore } from "../lib/recsEngine.js
 import { blockedIds } from "../lib/social.js";
 import { votesIn } from "../lib/voteText.js";
 import { prisma } from "../prisma.js";
-import { latestFirst, latestPer, stillLoved } from "../lib/friendStats.js";
+import { latestFirst, latestPer, saidSelect, stillLoved } from "../lib/friendStats.js";
 import { sealedFor } from "../lib/sealed.js";
 import { sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { MIN_PEERS, googleArea } from "./recs.js";
@@ -80,14 +80,14 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
       ? { lat: { gte: near.lat - dLat, lte: near.lat + dLat }, lng: { gte: near.lng - dLng, lte: near.lng + dLng } }
       : { city: { equals: city, mode: "insensitive" as const }, ...(country ? { OR: [{ country: { equals: country, mode: "insensitive" as const } }, { country: null }] } : {}) };
     const [visits, everyone] = await Promise.all([
-      prisma.visitEntry.findMany({ where: { userId, ...here }, select: { customName: true, city: true, verdict: true }, orderBy: latestFirst, take: 3000 }),
+      prisma.visitEntry.findMany({ where: { userId, ...here }, select: { ...saidSelect, customName: true, verdict: true }, orderBy: latestFirst, take: 3000 }),
       prisma.visitEntry.findMany({
         where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
-        select: { ...visitSelect, answers: true, favoriteItem: true }, orderBy: latestFirst, take: 8000,
+        select: { ...visitSelect, ...saidSelect, favoriteItem: true }, orderBy: latestFirst, take: 8000,
       }),
     ]);
     // Your last word on each place (a visit you never rated doesn't count as one), and the places people still love.
-    const mine = latestPer([...visits.filter((v) => v.verdict !== null), ...visits.filter((v) => v.verdict === null)], (v) => brandKey(v.customName ?? ""));
+    const mine = [...latestPer(visits.filter((v) => v.verdict !== null), (v) => brandKey(v.customName ?? "")), ...visits.filter((v) => v.verdict === null)];
     const theirs = stillLoved(everyone);
 
     const inputs: PlanInput[] = [];

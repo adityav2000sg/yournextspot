@@ -34,4 +34,7 @@ jobs:
         run: npx prisma migrate deploy
         working-directory: server
       - name: Tests
-        run: npx tsx --test tests/*.test.mts
+        run: npx tsx --test $(ls tests/*.test.mts | grep -v '\.db\.')
+      # One file at a time: they share one database, and some count everyone in it.
+      - name: Database tests
+        run: npx tsx --test --test-concurrency=1 tests/*.db.test.mts

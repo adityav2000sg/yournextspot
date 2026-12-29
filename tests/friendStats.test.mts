@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   bestPlaces, cityBreakdown, distinctPlaces, favouritePlaces, latestPerSpot, stillLoved, monthKey, monthWindow, placeKey, profileStats, safeTimeZone,
-  thisMonthPlaces, visitPlace, type StatVisit,
+  thisMonthPlaces, visitPlace, type Said, type StatVisit,
 } from "../server/src/lib/friendStats.ts";
 
 let n = 0;
 // Spots count one brand per city (like the app), so each Apple place gets its own name unless a test sets one.
-const v = (o: Partial<StatVisit>): StatVisit => ({
+const v = (o: Partial<StatVisit & Said>): StatVisit & Said => ({
+  createdAt: new Date("2026-11-10T12:00:00Z"), moment: "Dinner", answers: {},
   id: `v${n++}`, applePlaceId: null, googlePlaceId: null, customName: o.applePlaceId ? `Place ${o.applePlaceId}` : "Somewhere", customCategory: "restaurant", customCuisine: null,
   customArea: null, city: "Singapore", country: "SG", lat: null, lng: null, verdict: 4, visitDate: new Date("2026-11-10T12:00:00Z"), ...o,
 });
@@ -113,8 +114,20 @@ test("best places: by the latest verdict, Obsessed first, then most visited, nev
 
 test("a spot someone has gone off stops being one they love, for them alone", () => {
   const row = (userId: string, name: string, verdict: number) => ({ ...v({ customName: name, verdict }), userId });
-  // Latest first, as the routes ask for them. Two outlets of one brand are one spot.
+  // The one logged last comes first here. Two outlets of one brand are one spot.
   const rows = [row("ana", "Kiln (Soho)", 1), row("ben", "Kiln", 5), row("ana", "Kiln", 5), row("ana", "Atlas", 4), row("ana", "Atlas", 2)];
-  assert.deepEqual(stillLoved(rows).map((r) => `${r.userId} ${r.customName}`), ["ben Kiln", "ana Atlas"]);
+  rows.forEach((r, i) => { r.createdAt = new Date(Date.UTC(2026, 10, 10, 12, 60 - i)); });
+  assert.deepEqual(stillLoved([...rows].reverse()).map((r) => `${r.userId} ${r.customName}`), ["ben Kiln", "ana Atlas"]);
   assert.deepEqual(latestPerSpot(rows).map((r) => `${r.userId} ${r.customName} ${r.verdict}`), ["ana Kiln (Soho) 1", "ben Kiln 5", "ana Atlas 4"]);
+});
+
+test("the later of two visits on a day is the later meal, then the one logged last, as in the app", () => {
+  const at = (day: string, moment: string | null, verdict: number, hour: number, logged = 0, customCategory = "restaurant") =>
+    v({ customName: "Kiln", customCategory, moment, verdict, visitDate: new Date(Date.UTC(2026, 5, 1, hour)), createdAt: new Date(Date.UTC(2026, 5, 2, 0, logged)), answers: { _day: day } });
+  const says = (...vs: ReturnType<typeof at>[]) => { for (const x of [vs, [...vs].reverse()]) assert.equal(latestPerSpot(x)[0].verdict, 5); };
+  says(at("2026-06-01", "Dinner", 5, 9, 0), at("2026-06-01", "Lunch", 1, 13, 5));      // dinner, written down first
+  says(at("2026-06-01", "Dinner", 5, 9, 5), at("2026-06-01", "Dinner", 1, 9, 0));      // same meal: logged last
+  says(at("2026-06-01", "Lunch", 5, 9), at("2026-06-01", null, 1, 13));                 // no meal comes first
+  says(at("2026-06-02", "Breakfast", 5, 0), at("2026-06-01", "Late night", 1, 15));     // the day where they were, not in London
+  says(at("2026-06-01", "Evening", 5, 9, 0, "bar"), at("2026-06-01", "Midday", 1, 13, 5, "bar"));
 });

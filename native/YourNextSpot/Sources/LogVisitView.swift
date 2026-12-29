@@ -16,6 +16,8 @@ struct LogVisitView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var store: Store
     @State private var visitDate = Date.now
+    /// The line under the split, saying whether it adds up, is on screen.
+    @State private var sumSeen = false
     @State private var result: LogResult?
     /// Nil until you say. Nothing is ever saved with a verdict nobody gave.
     @State private var rating: Rating?
@@ -388,7 +390,7 @@ struct LogVisitView: View {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(tint)
+                                Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(spot.experience.textColor)
                                     .frame(width: 28)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
@@ -457,7 +459,7 @@ struct LogVisitView: View {
                             .padding(.horizontal, 16).padding(.vertical, 8)
                             .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                         }
-                        ReceiptButton(tint: tint, people: people, shared: costIsTable) { r in
+                        ReceiptButton(tint: spot.experience.textColor, people: people, shared: costIsTable) { r in
                             withAnimation(Weight.settle) {
                                 // Fill in what you had only if you haven't typed it yourself.
                                 if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
@@ -481,7 +483,8 @@ struct LogVisitView: View {
                                                 onDone: { tidySplit() },
                                                 onName: nameInSplit,
                                                 onAdd: { tableSize = people + 1 },
-                                                names: $splitNames)
+                                                names: $splitNames,
+                                                onSeen: { sumSeen = $0 })
                                     .padding(.top, 4)
                                     .onChange(of: splitPeople.map(\.id)) { _, _ in settleSplit() }
                                     .onChange(of: tableTotal?.value) { _, t in totalChanged(t) }
@@ -565,7 +568,8 @@ struct LogVisitView: View {
                 if !numberPad {
                 VStack(spacing: 8) {
                     // Says why Save waits: a split that doesn't add up.
-                    if let splitProblem {
+                    // Not when the split is on screen saying the same.
+                    if let splitProblem, !sumSeen {
                         Text(splitProblem).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ember)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .transition(.opacity)
@@ -583,6 +587,7 @@ struct LogVisitView: View {
                     }
                 }
                 .animation(Weight.settle, value: splitProblem)
+                .animation(Weight.settle, value: sumSeen)
                 .animation(Weight.fade, value: sameDay?.id)
                 .animation(Weight.settle, value: asked > 0 && rating == nil)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
@@ -1103,7 +1108,7 @@ struct LogVisitView: View {
                     ForEach(strangers, id: \.self) { n in
                         GuestLinkMenu(visitID: invite.visitID, name: n, place: invite.place, onMade: invite.onMade) { _ in
                             Label("Invite \(FirstName.of(n))", systemImage: "paperplane.fill")
-                                .scaledFont(15, .semibold).foregroundStyle(tint)
+                                .scaledFont(15, .semibold).foregroundStyle(spot.experience.textColor)
                                 .frame(minHeight: 44).contentShape(Rectangle())
                         }
                     }
@@ -1261,7 +1266,7 @@ struct LogVisitView: View {
             }
             Label {
                 Text(justMe == true ? "Private to you. Only you can see this visit."
-                     : !withIds.isEmpty || joining != nil ? "The friends you were with can see these photos."
+                     : !withIds.isEmpty || isShared || sentLink ? "The friends you were with can see these photos."
                      : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
                      : "Private to you. Friends see photos only if you turn that on in Privacy.")
             } icon: { Image(systemName: "lock.fill") }

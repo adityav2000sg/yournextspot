@@ -124,6 +124,7 @@ struct RatingSlider: View {
     @State private var drag: CGFloat? = nil
     @State private var pulse = 0
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static func thump(_ r: Rating) -> SensoryFeedback? {
         if r == .obsessed { return .impact(weight: .heavy, intensity: 1) }
@@ -155,7 +156,7 @@ struct RatingSlider: View {
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
             .sensoryFeedback(trigger: rating) { _, r in r.flatMap(Self.thump) }
         }
-        .frame(height: 250)
+        .frame(height: typeSize.isAccessibilitySize ? 400 : 250)
         // VoiceOver can't drag the card: it's one adjustable control instead (swipe up or down for the next verdict).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Verdict")

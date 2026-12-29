@@ -77,7 +77,7 @@ struct QuietButtonStyle: ButtonStyle {
             .scaledFont(17, .semibold, cap: 1.6)
             .foregroundStyle(tint)
             .lineLimit(2).minimumScaleFactor(0.8)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 16).padding(.vertical, 8)   // two lines at large text keep off the edges
             .frame(maxWidth: .infinity, minHeight: height)
             .quiet(Capsule())
             .contentShape(Capsule())

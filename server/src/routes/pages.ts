@@ -153,7 +153,7 @@ pagesRouter.get("/.well-known/apple-app-site-association", (_req, res) => {
 
 pagesRouter.get("/privacy", (_req, res) => {
   res.type("html").send(page("Privacy policy", `
-<h1>Privacy policy</h1><p class="muted">Last updated 28 December 2026</p>
+<h1>Privacy policy</h1><p class="muted">Last updated 29 December 2026</p>
 <p>Chili is a personal log of the restaurants, cafés and bars you visit. This page explains what we keep and why.</p>
 <h2>What we store on our servers</h2>
 <p>Your account (your name, your email address from Apple or Google, and an account ID), the places you log and what you note about them (date, verdict, ranking, time of day, vibe, notes and the first names of who you went with), the photos you add to your visits, your lists, your friends and the people you've blocked, and any reports you send.</p>
@@ -161,8 +161,16 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p>Photos you add to a visit are backed up to your account so they follow you to a new phone. They're stored privately with Cloudflare R2. Friends you've accepted see them only if you set your account to Public (or turn on photo sharing in an older version of the app); otherwise only you can see them. Your profile photo is visible to you, your friends, people you've sent a request to or had one from, and people who can see you in a Public friend's friend list.</p>
 <h2>Receipts</h2>
 <p>When you snap a receipt, your phone reads it on the device. Only if it can't read it clearly do we send that one photo to Google's Gemini service to read the items and total. Google processes it under its paid terms, which don't use it to train its models, and we don't keep the photo. Just the items and amounts you save are stored with your visit.</p>
+<h2>Ask Chili</h2>
+<p>When you ask Chili a question, it needs to understand your words. If you say yes the first time, we send the question you typed, today's date and what we understood from your question before it to Claude, an AI made by Anthropic. We never send your visits, your photos, your name, your account or where you are, though anything you type yourself, such as a friend's name, is part of the question. Anthropic doesn't use it to train its models by default, and deletes it within 30 days unless it has to keep it longer by law or to look into misuse. The AI never writes the answer: Chili finds that in your own visits, your friends' and in real votes from people and guides. We don't store your questions. If you say no, Ask still works by matching your words on your phone. You can change your mind in your profile.</p>
+<h2>Trips and calendar</h2>
+<p>If you let Chili read your calendar to plan a trip, that happens on your phone. Only the city or country you're going to is sent to us, to find good places there, never your events.</p>
+<h2>Your city guides</h2>
+<p>If you share a city guide, anyone with its link can see your name, the places in it and what you wrote about them. A photo appears only if you picked it for that guide. We count how often a guide is opened and saved, not who opened it. You can stop sharing it at any time.</p>
+<h2>Where you are</h2>
+<p>When you ask for somewhere near you, your phone sends where you are so we can look there. We may ask Google for well-rated places around that spot, with nothing that says it's you, and we don't store it.</p>
 <h2>What never leaves your phone</h2>
-<p>Your precise location is used on your device to find places near you and is not stored by us. If you turn on walk-past nudges, your phone watches for the places on your hit list itself; your location isn't sent to us. When you arrive in a new city, only the city's name is sent, to find your friends' favourites there. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
+<p>Apart from that, your precise location stays on your device. If you turn on walk-past nudges, your phone watches for the places on your hit list itself; your location isn't sent to us. When you arrive in a new city, only the city's name is sent, to find your friends' favourites there. Calendar events and photo metadata used by the "From calendar" and "From a photo" shortcuts are read on your device only.</p>
 <h2>Finding friends from your contacts</h2>
 <p>Only if you tap Find friends from contacts and allow access. Your phone turns each email address and phone number in your contacts into a one-way code (a SHA-256 hash) and sends just those codes, to see who is already on Chili. Names, numbers and addresses themselves never leave your phone. Codes that match nobody yet are kept for up to 180 days, only so we can tell you when that person joins Chili ("Sam just joined"); they're deleted once used, after 180 days, or when you delete your account. Nobody is added or messaged without you choosing to.</p>
 <h2>Your phone number</h2>
@@ -184,7 +192,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <h2>Chili Pro</h2>
 <p>Apple takes the payment and handles refunds; we never see your card. We keep which plan you have, its price and when it runs until, so your card finish works in Apple Wallet and we know how many people have Pro.</p>
 <h2>Services we use</h2>
-<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places, Google Places for photos of venues (we send Google the place name and location, never anything about you), and Google Gemini to read receipts the phone couldn't. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
+<p>Sign in with Apple and Google Sign-In to sign you in. Apple Maps to search for places, Google Places for photos of venues (we send Google the place name and location, never anything about you), Google Gemini to read receipts the phone couldn't, and Anthropic's Claude to understand what you ask in Ask Chili, if you allow it. OpenStreetMap data to count how many places a city has. Our servers are hosted on Railway, and visit photos are stored with Cloudflare R2.</p>
 <h2>What we don't do</h2>
 <p>We don't sell your data, show ads, or track you across other apps or websites.</p>
 <h2>Deleting your data</h2>

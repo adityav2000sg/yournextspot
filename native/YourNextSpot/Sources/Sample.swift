@@ -88,10 +88,12 @@ enum Sample {
         ]
         #if DEBUG
         let noFriends = Launch.has("-noFriends")
+        // Ten made-up people with a K, to see and test a long row of names (FriendBubbles).
+        let more = Launch.has("-manyK") ? ["Kabir Shah", "Kai Tan", "Karim Haddad", "Kate Moore", "Kavya Rao", "Keiko Mori", "Kenji Ito", "Khalid Aziz", "Kim Park", "Kofi Mensah"].map { Friend(id: "f-" + $0, name: $0) } : []
         #else
-        let noFriends = false
+        let noFriends = false, more: [Friend] = []
         #endif
-        store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: noFriends ? [] : friends, feed: noFriends ? [] : feed,
+        store.seedDemo(visits: visits, wants: [odette, burnt, tippling, candlenut, chye, brat, satans, prufrock], lists: lists, friends: noFriends ? [] : friends + more, feed: noFriends ? [] : feed,
                        indexes: ["Singapore": CityIndex(restaurant: 9_800, coffee: 2_600, bar: 1_800), "London": CityIndex(restaurant: 15_000, coffee: 4_600, bar: 4_200),
                                  "New York": CityIndex(restaurant: 24_000, coffee: 4_000, bar: 5_500), "Tokyo": CityIndex(restaurant: 80_000, coffee: 7_000, bar: 14_000)])
     }

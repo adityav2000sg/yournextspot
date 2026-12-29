@@ -51,6 +51,8 @@ struct AskView: View {
     @State private var top: CGFloat = 0
     @State private var bottom: CGFloat = 0
 
+    /// Part-way through a friend's name: they're offered above the field, in the place of what to ask next.
+    private var naming: Bool { writing && !FriendBubbles.fitting(text, store).isEmpty }
     private var locked: Bool { reply?.counts == true && paid != talk.turn && !pro.canAsk(talk.question) }
     /// Nothing is on top of it, so the shape may draw.
     private var isBare: Bool { isOn && path.isEmpty && !adding && offering == nil && !thanking }
@@ -107,8 +109,9 @@ struct AskView: View {
                                 ScrollView { words }.scrollBounceBehavior(.basedOnSize)
                             }
                         }
-                        followUps
+                        if naming { FriendBubbles(text: $text).padding(.vertical, 8) } else { followUps }
                     }
+                    .animation(Weight.fade, value: naming)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
                     field
                 }

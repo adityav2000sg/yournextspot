@@ -410,6 +410,7 @@ struct ShareComposer: View {
             }
             .background(Theme.ground.ignoresSafeArea())
             .navigationTitle("Show it off")
+            .ownClock()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .safeAreaInset(edge: .bottom) {

@@ -199,7 +199,7 @@ struct ClinkView: View {
             content
         }
         .alwaysDarkScreen()
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             CloseButton { link.stop(); dismiss() }.padding(16)
         }
         .onAppear { link.start(); pulse = !still }

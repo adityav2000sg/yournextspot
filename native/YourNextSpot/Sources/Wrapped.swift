@@ -226,6 +226,11 @@ struct WrappedView: View {
                     if index < s.count - 1 { index += 1 }
                 }
                 HStack(spacing: 10) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
+                            .background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
+                    }
+                    .accessibilityLabel("Close")
                     Text("Chili \(WrappedData.name)").font(Typo.fixedDisplay(19)).tracking(-0.5)
                     Spacer()
                     if RecapMusic.available {
@@ -237,11 +242,6 @@ struct WrappedView: View {
                         }
                         .accessibilityLabel(music.muted ? "Turn music on" : "Turn music off")
                     }
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 40, height: 40)
-                            .background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
-                    }
-                    .accessibilityLabel("Close")
                 }
                 .foregroundStyle(HT.cream)
             }

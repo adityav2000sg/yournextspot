@@ -1508,6 +1508,7 @@ struct ExploreRow: View {
             .accessibilityLabel(saved ? "Take off your hit list" : "Save to your hit list")
         }
         .task(id: spot.id) {
+            _ = await CityClock.known(spot.place)
             open = RightNow.today(spot.place)
             // Hours for the spots with a vote, which are the ones you'll most likely open.
             guard spot.vouched, open == .unknown, !AppConfig.demo else { return }

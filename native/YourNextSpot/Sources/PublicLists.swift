@@ -98,6 +98,7 @@ struct SharedListView: View {
             .background(Theme.ground)
             .navigationTitle(state == .ready ? "\(first)'s list" : "")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .sensoryFeedback(.impact(weight: .light), trigger: taps)
             .appDestinations()

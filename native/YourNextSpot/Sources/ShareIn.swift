@@ -276,10 +276,10 @@ struct ShareInSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(SpotFinder.shown(model.source)).font(.subheadline.weight(.semibold)).foregroundStyle(Ember.kicker)
-                    Spacer()
+                HStack(spacing: 12) {
                     CloseButton { dismiss() }
+                    Text(SpotFinder.shown(model.source)).font(.subheadline.weight(.semibold)).foregroundStyle(Ember.kicker)
+                    Spacer(minLength: 0)
                 }
                 content.transition(.opacity)
             }

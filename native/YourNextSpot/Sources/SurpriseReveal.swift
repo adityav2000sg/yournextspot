@@ -532,7 +532,7 @@ struct SurpriseReveal: View {
             }
             if stage == .nothing { nothing.transition(.opacity) }
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)

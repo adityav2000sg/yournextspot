@@ -247,7 +247,7 @@ private struct EditionsSection: View {
                 ForEach(given.people) { p in
                     EmberRowLabel(icon: "sparkles", title: p.name, subtitle: p.detail) {
                         if p.canTakeBack {
-                            Button("Take back") { takingBack = p }.buttonStyle(.glass(height: 38)).disabled(busy)
+                            Button("Take back") { takingBack = p }.buttonStyle(.glass(height: 44)).disabled(busy)
                         }
                     }
                 }

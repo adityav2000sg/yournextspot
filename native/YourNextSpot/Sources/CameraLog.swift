@@ -32,8 +32,8 @@ struct CameraLogView: View {
                 .accessibilityLabel("Camera")
             VStack(spacing: 0) {
                 HStack {
-                    Spacer()
                     CloseButton { dismiss() }
+                    Spacer()
                 }
                 .padding(.horizontal, Theme.margin).padding(.top, 8)
                 Spacer()

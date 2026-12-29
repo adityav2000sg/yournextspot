@@ -270,6 +270,6 @@ struct TasteSharePreview: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
-        .overlay(alignment: .topTrailing) { CloseButton { dismiss() }.padding(16) }
+        .overlay(alignment: .topLeading) { CloseButton { dismiss() }.padding(16) }
     }
 }

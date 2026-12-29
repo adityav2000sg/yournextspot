@@ -174,7 +174,7 @@ struct RootView: View {
         }
         #if !APPCLIP
         // Prices ready before it's needed, or there's no offer.
-        .task { if Pro.offersAfterSetup, !AppConfig.demo { await Pro.shared.loadPlans() } }
+        .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
         .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView() }
         #endif
         .tint(Theme.primary)
@@ -238,6 +238,7 @@ struct RootView: View {
                 // Cancelled, refunded or renewed while it was away.
                 Task { await Pro.shared.refresh() }
                 #if !APPCLIP
+                if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") { Task { await Pro.shared.loadPlans() } }
                 OutNow.tidy()
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.

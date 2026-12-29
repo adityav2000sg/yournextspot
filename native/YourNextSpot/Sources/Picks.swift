@@ -12,8 +12,11 @@ extension Pro {
     /// The offer, once, straight after setup. False here switches it off everywhere.
     nonisolated static let offersAfterSetup = true
 
-    /// Another pick can be shown.
-    var canPick: Bool { active || PickCount.shared.used < Self.freePicks || PickCount.off }
+    /// Another pick can be shown. With no plan to buy (the App Store returned none, or hasn't answered), nothing locks:
+    /// picks go on counting, and the lock starts once there are prices.
+    var canPick: Bool { active || PickCount.shared.used < Self.freePicks || PickCount.off || !canBuy }
+    /// The free ones are gone and the prices are still on their way: worth a moment's wait before choosing.
+    var worthWaiting: Bool { !active && !canBuy && loadingPlans && !PickCount.off && PickCount.shared.used >= Self.freePicks }
     /// This one can: you've already had it today, or there's one left.
     func canPick(_ p: Place) -> Bool { canPick || PickCount.shared.had(p) }
     /// It's on screen, with its vote.

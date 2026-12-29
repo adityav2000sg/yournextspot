@@ -133,6 +133,10 @@ struct Visit: Identifiable, Hashable, Codable {
     var outingId: String? = nil
     /// Chili friends tagged on this visit by id (they get a notification). Older visits only have names in `with`.
     var withIds: [String] = []
+    /// Who you took off a shared visit, by id and by typed name, until the server has heard. Only they go: anyone else
+    /// this phone leaves out is somebody it hasn't heard of, tagged from another phone or before you signed in here.
+    var takenOff: [String]? = nil
+    var namesOff: [String]? = nil
     /// The table's bill and how it's split, when it was a shared bill.
     var bill: OutingBill? = nil
     /// Set when you took the bill off a shared visit, until the server has heard.
@@ -566,6 +570,8 @@ extension Visit {
         withIds = (try? c.decodeIfPresent([String].self, forKey: .withIds)) ?? []
         bill = (try? c.decodeIfPresent(OutingBill.self, forKey: .bill)) ?? nil
         clearBill = (try? c.decodeIfPresent(Bool.self, forKey: .clearBill)) ?? nil
+        takenOff = (try? c.decodeIfPresent([String].self, forKey: .takenOff)) ?? nil
+        namesOff = (try? c.decodeIfPresent([String].self, forKey: .namesOff)) ?? nil
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
         fromHitList = (try? c.decodeIfPresent(Bool.self, forKey: .fromHitList)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
@@ -598,7 +604,7 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends.map(\.id)); FirstName.know(friends) } }
+    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends); FirstName.know(friends) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
@@ -741,13 +747,15 @@ final class Store: ObservableObject {
         }
     }
 
-    private struct Snap { var id = UUID(); let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]] }
+    private struct Snap { var id = UUID(); let visits: [Visit]; let wantToGo: [Place]; let lists: [SpotList]; let rankings: [String: [String]]
+        /// The bill on each shared visit as everyone saw it then; nil inside: it had none.
+        var bills: [String: OutingBill?] = [:] }
 
     /// Runs a change and offers to take it back for five seconds. The newest change is the one Undo takes back.
     /// `held`: the after-log screen comes up next, so the offer waits until it closes (`releaseUndo`).
     @discardableResult
     func undoable<T>(_ text: String, held: Bool = false, _ change: () -> T) -> T {
-        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings)
+        let snap = Snap(visits: visits, wantToGo: wantToGo, lists: lists, rankings: rankings, bills: OutingStore.shared.byId.mapValues(\.bill))
         newestChange = snap.id
         let deleting = queuedDeletes
         let out = change()
@@ -820,12 +828,24 @@ final class Store: ObservableObject {
         let then = Dictionary(snap.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let made = Dictionary(after.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let touched = Set(then.keys).union(made.keys).filter { then[$0] != made[$0] }
+        var retag: Set<String> = []
         let back = snap.visits.filter { touched.contains($0.id) }.map { v -> Visit in
             // Photos that reached it since, from the library or another phone, aren't part of what's undone.
             guard let n = now[v.id], let m = made[v.id] else { return v }
             var v = v
             v.photoFiles += n.photoFiles.filter { !m.photoFiles.contains($0) && !v.photoFiles.contains($0) }
             v.videoFiles += n.videoFiles.filter { !m.videoFiles.contains($0) && !v.videoFiles.contains($0) }
+            // Shared by the change: the server has it by now, so what's undone goes to everyone there too.
+            guard !v.isJustMe, v.withIds != n.withIds || v.with != n.with || v.bill != n.bill else { return v }
+            if v.outingId == nil { v.outingId = n.outingId }
+            guard v.outingId != nil || sharedPartWaiting(v.id) else { return v }
+            v.takenOff = Array(Set(n.takenOff ?? []).union(n.withIds).subtracting(v.withIds))
+            v.namesOff = Array(Set(n.namesOff ?? []).union(n.with).subtracting(v.with))
+            // The bill it had, as everyone saw it. It only comes off when it's sure there was none.
+            var none = then[v.id]?.outingId == nil
+            if let id = v.outingId, let was = snap.bills[id] { v.bill = was; none = was == nil }
+            v.clearBill = none && v.bill == nil && n.bill != nil ? true : nil
+            retag.insert(v.id)
             return v
         }
         visits = (visits.filter { !touched.contains($0.id) } + back).sorted(by: Facts.newer)
@@ -837,6 +857,7 @@ final class Store: ObservableObject {
         })
         for id in touched where then[id] == nil && now[id] != nil { enqueue(.deleteVisit(id)) }
         for id in touched { if let v = then[id], now[id] != v { enqueue(.putVisit(id)) } }
+        for id in retag { enqueue(.tagOuting(id)) }
         if snap.wantToGo != after.wantToGo {
             let had = Set(snap.wantToGo.map(\.id)), got = Set(after.wantToGo.map(\.id)), have = Set(wantToGo.map(\.id))
             // In both before and after, but gone now: taken off since, so it stays off.
@@ -1229,7 +1250,9 @@ final class Store: ObservableObject {
         }
         guard with != visits[i].with || ids != visits[i].withIds else { return }
         visits[i].with = with; visits[i].withIds = ids; visits[i].bill = bill
-        enqueue(.putVisit(visits[i].id))
+        // Kept here only: the server put their name on your visit when they opened the link. Sent from here, this phone's
+        // copy, which can be older than what your other phone saved, went over the newer one.
+        save()
         // Opening the link made you friends: their name and photo come with that.
         if came.contains(where: { m in !friends.contains { $0.id == m.id } }) { Task { await pullFriends() } }
     }
@@ -1245,10 +1268,6 @@ final class Store: ObservableObject {
         // Yours on its way up, or changed since we asked: newer than this answer.
         let newer = changed(since: asked)
         guard !onItsWay(v.id), !sharedPartWaiting(v.id), !newer.contains("v:" + v.id), !newer.contains("o:" + v.id) else { return }
-        // Saving a visit sends its place, day and time along. If a friend moved those and this phone hasn't heard yet,
-        // that would move them back for everyone: next time, then.
-        guard abs(v.visitDate.timeIntervalSince(o.visitDate)) < 1, v.moment == o.moment ?? "",
-              v.place.id == o.place.place.id || v.place.name.caseInsensitiveCompare(o.place.name) == .orderedSame else { return }
         func same(_ saved: String, _ amount: Double) -> Bool {
             Money.parse(saved).map { $0.symbol == bill.currency && abs($0.value - amount) < 0.005 } ?? false
         }
@@ -1257,7 +1276,8 @@ final class Store: ObservableObject {
         guard cost != spent || table != whole else { return }
         visits[i].answers["cost"] = spent
         visits[i].answers["costTable"] = whole
-        enqueue(.putVisit(v.id))
+        // Never sent: this phone's copy may be older than what your other phone saved, and every phone works it out itself.
+        save()
     }
 
     /// Links friends to a past visit (PastVisits): they're tagged, alongside whoever was on it already, and their typed
@@ -1275,12 +1295,14 @@ final class Store: ObservableObject {
             for g in o.guestNames where !v.with.contains(where: { $0.caseInsensitiveCompare(g) == .orderedSame }) { v.with.append(g) }
         }
         for f in friends where !v.withIds.contains(f.id) { v.withIds.append(f.id) }
+        let named = v.with
         for f in friends {
             func first(_ n: String) -> String { n.split(separator: " ").first.map { $0.lowercased() } ?? "" }
             // You've just said it's them, so a different surname, as your contacts have it, is them too when it's the only one.
             let alike = v.with.filter { first($0) == first(f.name) }
             v.with.removeAll { PastVisits.sameName($0, f.name) || alike == [$0] }
         }
+        v.namesOff = Array(Set(v.namesOff ?? []).union(named).subtracting(v.with))
         visits[i] = v
         enqueue(.putVisit(visitID))
         enqueue(.tagOuting(visitID))
@@ -1314,7 +1336,7 @@ final class Store: ObservableObject {
     func setArea(_ area: String, forPlace id: String) {
         for i in visits.indices where visits[i].place.id == id && visits[i].place.area != area {
             visits[i].place.area = area
-            enqueue(.putVisit(visits[i].id))
+            enqueue(.putPlace(visits[i].id))
         }
         if let i = wantToGo.firstIndex(where: { $0.id == id }), wantToGo[i].area != area {
             wantToGo[i].area = area
@@ -1336,7 +1358,7 @@ final class Store: ObservableObject {
             return changed
         }
         for i in visits.indices where visits[i].place.id == id {
-            if fix(&visits[i].place) { enqueue(.putVisit(visits[i].id)) }
+            if fix(&visits[i].place) { enqueue(.putPlace(visits[i].id)) }
         }
         if let i = wantToGo.firstIndex(where: { $0.id == id }), fix(&wantToGo[i]) { enqueue(.putList(Self.hitListKey)) }
         for i in lists.indices {
@@ -1352,7 +1374,7 @@ final class Store: ObservableObject {
             old = visits[i].place.experience
             if visits[i].place.cuisine == visits[i].place.experience.single { visits[i].place.cuisine = e.single }
             visits[i].place.experience = e
-            enqueue(.putVisit(visits[i].id))
+            enqueue(.putPlace(visits[i].id))
         }
         if let i = wantToGo.firstIndex(where: { $0.id == id }), wantToGo[i].experience != e {
             wantToGo[i].experience = e
@@ -1638,9 +1660,11 @@ final class Store: ObservableObject {
         case tagOuting(String)
         /// Your ranking's order, whole.
         case putRankings
+        /// A visit's place tidied (its area, city or kind): only that goes, never the rest of this phone's copy.
+        case putPlace(String)
         var target: String {
             switch self {
-            case .putVisit(let id), .deleteVisit(let id): "v:" + id
+            case .putVisit(let id), .deleteVisit(let id), .putPlace(let id): "v:" + id
             case .tagOuting(let id): "o:" + id
             case .putRankings: "r:order"
             case .putList(let id), .deleteList(let id): "l:" + id
@@ -1660,6 +1684,9 @@ final class Store: ObservableObject {
     }
 
     private func enqueue(_ op: PendingOp) {
+        // The whole visit is going up already, or was refused and is offered again whole: the place goes with it.
+        var op = op
+        if case .putPlace(let id) = op, rejected.contains(op.target) || pending.contains(.putVisit(id)) { op = .putVisit(id) }
         pending.removeAll { $0.target == op.target }
         pending.append(op)
         // The tags on a visit go after the visit itself, or the server hasn't got it to tag.
@@ -1748,16 +1775,28 @@ final class Store: ObservableObject {
         case .putVisit(let id):
             guard let v = visits.first(where: { $0.id == id }) else { return 200 }   // gone since; nothing to send
             return try await API.send("PUT", "/visits/\(id)", body: VisitDTO(v))
+        case .putPlace(let id):
+            guard let v = visits.first(where: { $0.id == id }) else { return 200 }
+            var body = VisitDTO(v)
+            body.placeOnly = true
+            return try await API.send("PUT", "/visits/\(id)", body: body)
         case .tagOuting(let id):
             // Made Just me since: there's nobody to tag.
             guard let v = visits.first(where: { $0.id == id }), !v.isJustMe else { return 200 }
             // Friends go by id; only the names that aren't a friend go as guests, so nobody shows up twice.
             let body = OutingTagBody(friendIds: v.withIds, guests: guestNames(v.with, tagged: v.withIds), bill: v.bill,
-                                     clearBill: v.bill == nil && v.clearBill == true ? true : nil)
+                                     clearBill: v.bill == nil && v.clearBill == true ? true : nil,
+                                     takenOff: (v.takenOff ?? []).filter { !v.withIds.contains($0) }, namesOff: v.namesOff ?? [])
             let (status, data) = try await API.sendReading("PUT", "/outings/by-visit/\(id)", body: body)
             // The visit now belongs to a shared visit: remember which, so the Together section can show it.
             struct R: Decodable { struct O: Decodable { let id: String }; let outing: O? }
             if (200..<300).contains(status), let i = visits.firstIndex(where: { $0.id == id }), visits[i].clearBill != nil { visits[i].clearBill = nil }
+            // Gone from the server: said once, so a friend putting them back later isn't undone from here.
+            if (200..<300).contains(status), let i = visits.firstIndex(where: { $0.id == id }), visits[i].takenOff != nil || visits[i].namesOff != nil {
+                let ids = Set(visits[i].takenOff ?? []).subtracting(v.takenOff ?? []), names = Set(visits[i].namesOff ?? []).subtracting(v.namesOff ?? [])
+                visits[i].takenOff = ids.isEmpty ? nil : Array(ids)
+                visits[i].namesOff = names.isEmpty ? nil : Array(names)
+            }
             if (200..<300).contains(status), let r = try? JSONDecoder.api.decode(R.self, from: data),
                let i = visits.firstIndex(where: { $0.id == id }), visits[i].outingId != r.outing?.id, let o = r.outing {
                 visits[i].outingId = o.id
@@ -1933,9 +1972,30 @@ final class Store: ObservableObject {
         await pullEverything(waitForPhotos: false)
     }
 
+    /// When the server's copy last came down.
+    private var pulledAt: Date?
+    private var pulling = false
+
+    /// Back in Chili after a while: whatever your other phone saved meanwhile comes down before you change anything here.
+    func pullIfStale() async {
+        guard !pulling, pulledAt.map({ Date.now.timeIntervalSince($0) > 120 }) ?? true else { return }
+        await pullEverything(waitForPhotos: false)
+    }
+
+    /// Before anything is tidied without being asked: this phone has the server's copy (or nobody's signed in).
+    func caughtUp() async -> Bool {
+        for _ in 0..<60 {
+            if demo || API.token == nil || pulledAt != nil { return true }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return false
+    }
+
     /// After sign-in and on launch: push local changes, then take the server's copy.
     func pullEverything(waitForPhotos: Bool = true) async {
         guard !demo, !loadBlocked, API.token != nil else { return }
+        pulling = true
+        defer { pulling = false }
         await flush()
         let who = owner, asked = changeMark
         do {
@@ -1961,6 +2021,7 @@ final class Store: ObservableObject {
                 v.videoFiles = videoIndex[o.clientKey] ?? PhotoIndex.clips(for: o.clientKey)
                 if let l = localIndex[o.clientKey] {
                     v.withIds = l.withIds; v.bill = l.bill
+                    v.takenOff = l.takenOff; v.namesOff = l.namesOff; v.clearBill = l.clearBill
                     v.loggedAt = l.loggedAt ?? v.loggedAt
                     // A server that doesn't say: what you chose on this phone stands.
                     if o.justMe == nil { v.justMe = l.justMe }
@@ -1973,6 +2034,8 @@ final class Store: ObservableObject {
             // A delete on its way up isn't here, so the server's old copy doesn't come back either.
             for v in visits where waiting.contains("v:" + v.id) && have.insert(v.id).inserted { merged.append(v) }
             visits = merged.sorted(by: Facts.newer)
+            // Worked out on the phone from the shared visit: again on the fresh copy, so totals don't step back and forth.
+            for o in OutingStore.shared.byId.values { nameGuests(from: o); takeShare(from: o, asked: asked) }
 
             if !waiting.contains("l:" + Self.hitListKey) {
                 wantToGo = lr.lists.items.first { $0.clientKey == Self.hitListKey && !$0.isEditor }?.items.map { $0.place.place } ?? wantToGo
@@ -1988,6 +2051,7 @@ final class Store: ObservableObject {
             // The server has never had your order (or lost it): it gets this phone's.
             if let order, order.rankings == nil, rankings.values.contains(where: { !$0.isEmpty }) { enqueue(.putRankings) }
             save()
+            pulledAt = .now
             if waitForPhotos { await PhotoSync.shared.run(download: true) } else { Task { await PhotoSync.shared.run(download: true) } }
         } catch {}   // signed out on the server: already dealt with (API.raw)
     }
@@ -2426,6 +2490,8 @@ struct VisitDTO: Encodable {
     let outingId: String?
     /// Left out until it's been chosen, so nothing here can show friends a visit another phone set to Just me.
     let justMe: Bool?
+    /// Only the place is new (its area, city or kind): the server leaves the rest of the visit as it has it.
+    var placeOnly: Bool? = nil
     init(_ v: Visit) {
         justMe = v.justMe
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank

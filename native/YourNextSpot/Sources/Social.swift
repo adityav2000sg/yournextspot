@@ -155,6 +155,8 @@ struct SocialHooks: ViewModifier {
                 FriendWatch.announce(store: store)
                 FriendWatch.markSeen(store: store, social: social)
                 await social.checkCity(await Here.shared.coordinate(ask: false).map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }, notify: false)
+                // Tidied on the server's copy, never on an old one: a list goes up whole.
+                guard await store.caughtUp() else { return }
                 KindRepair.run(store)
                 await AreaRepair.run(store)
             }
@@ -171,6 +173,7 @@ struct SocialHooks: ViewModifier {
                 guard p == .active else { return }
                 Push.register()
                 Task {
+                    await store.pullIfStale()
                     await store.pullFriends()
                     await social.refresh()
                     FriendWatch.announce(store: store)

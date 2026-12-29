@@ -374,6 +374,25 @@ final class SharedVisitUITests: XCTestCase {
         shot("the other phone's changes")
     }
 
+    /// The same, with this phone open all along on the older copy: what's changed here goes up, and only that.
+    func testAnOpenOlderCopySendsOnlyWhatChanged() {
+        let key = log(ana, Self.cafe, verdict: 4, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        var saved = visits(ana).first { $0["clientKey"] as? String == key } ?? [:]
+        saved["verdict"] = 1; saved["note"] = "Cold and slow"
+        api(ana, "PUT", "/visits/\(key)", saved)
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons[ben.name].firstMatch).tapWhenReady()
+        app.buttons["Save changes"].tapWhenReady()
+        until("Ben off it") { (self.outings(self.ana).first?["people"] as? [[String: Any]])?.isEmpty ?? true }
+        let now = visits(ana).first { $0["clientKey"] as? String == key }
+        XCTAssertEqual(now?["withNames"] as? [String], [])
+        XCTAssertEqual(now?["verdict"] as? Int, 1, "The older rating went over the newer one")
+        XCTAssertEqual(now?["note"] as? String, "Cold and slow")
+        XCTAssertTrue(says("Cold and slow").firstMatch.waitForExistence(timeout: 8), "What the other phone saved isn't shown")
+        shot("only what changed")
+    }
+
     /// Yen has no cents: a thousand between three is 333, 333 and 334.
     func testYenHasNoDecimals() {
         let cleo = person("Cleo"); friends(ana, cleo)

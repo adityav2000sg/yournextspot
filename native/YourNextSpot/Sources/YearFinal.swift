@@ -101,7 +101,8 @@ struct YearFinalView: View {
 
     @ViewBuilder private func question(_ e: Experience) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            title(String(localized: "Which one wins?"))
+            // The kind is in the question: the best restaurant in a country isn't always the best spot there.
+            title(e == .restaurant ? String(localized: "Which restaurant wins?") : e == .coffee ? String(localized: "Which café wins?") : String(localized: "Which bar wins?"))
             Text("Your best from each country, head to head.").font(Typo.body).foregroundStyle(Ember.ink2)
         }
         VStack(spacing: 0) {
